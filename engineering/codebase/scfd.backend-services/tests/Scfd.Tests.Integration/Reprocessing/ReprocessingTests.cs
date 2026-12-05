@@ -59,7 +59,7 @@ public sealed class ReprocessingTests
             .Which.Error.Type.Should().Be(AppErrorType.Forbidden);
 
         await host.ExecuteAsync("""
-            INSERT INTO scfd.post_work(post_id,kind,content_hash,queued_at,not_before,explicit)
+            INSERT INTO scfd.post_work(post_id,kind,content_hash,queued_at,not_before,is_explicit)
             SELECT id,'post-tags',sha256('x'::bytea),@now,@now,true FROM scfd.posts WHERE id=@post
             """, ("post", queued.Post.Id), ("now", host.Clock.GetUtcNow()));
 
@@ -90,7 +90,7 @@ public sealed class ReprocessingTests
         named.Refused.Should().Be(1);
         named.ByUseCase[PostTagsConstants.UseCase].NotEligible.Should().Be(1, "the third post does not exist");
         named.Skipped.Should().Be(1);
-        (await host.ScalarAsync<string>("SELECT run_id::text || '|' || explicit FROM scfd.post_work WHERE post_id=@post",
+        (await host.ScalarAsync<string>("SELECT run_id::text || '|' || is_explicit FROM scfd.post_work WHERE post_id=@post",
             ("post", manual.Post.Id))).Should().Be($"{named.RunId:D}|true");
         host.Caller.Enqueue(ScriptedAiModelCaller.Answer(TagsHost.Answer()));
         (await host.Tags.ProcessDueAsync()).Should().Be(1);
@@ -105,7 +105,7 @@ public sealed class ReprocessingTests
         byPostSource.Queued.Should().Be(1, "listing a manual source is an explicit choice, like naming its posts");
         byPostSource.ByUseCase[PostTagsConstants.UseCase].Manual.Should().Be(0);
         byPostSource.Refused.Should().Be(1, "an off source is refused whatever the scope");
-        (await host.ScalarAsync<string>("SELECT run_id::text || '|' || explicit FROM scfd.post_work WHERE post_id=@post",
+        (await host.ScalarAsync<string>("SELECT run_id::text || '|' || is_explicit FROM scfd.post_work WHERE post_id=@post",
             ("post", manual.Post.Id))).Should().Be($"{byPostSource.RunId:D}|true");
         host.Caller.Enqueue(ScriptedAiModelCaller.Answer(TagsHost.Answer()));
         (await host.Tags.ProcessDueAsync()).Should().Be(1);

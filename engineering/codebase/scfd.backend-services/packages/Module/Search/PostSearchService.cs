@@ -162,7 +162,7 @@ internal sealed partial class PostSearchService(PostSearchStore store, PostSearc
         bool more = through < snapshot.LastPosition;
 
         return new(hits, snapshot.Method, snapshot.Id, pagination.PageSize, pagination.PageIndex,
-            more ? pagination.PageIndex + 1 : null, more, snapshot.ExpiresAt, snapshot.CandidateLimitReached);
+            more ? pagination.PageIndex + 1 : null, more, snapshot.ExpiresAt, snapshot.IsCandidateLimitReached);
     }
 
     private static bool IsValidPage(int? pageSize, int pageIndex) =>

@@ -146,7 +146,7 @@ internal sealed class PostExtractionBroker(
                 // The mode is read now: auto for any row, any mode but off for a row an operator named. A re-run's row
                 // was chosen for its use case already; it needs only tags of the use case's subject type, not the demand.
                 // Any other row needs a pair wanted in the post's own container or in every one.
-                if (subject is not { Current: true } || !subject.Allows(claim.Explicit) || tags is null || !PostTagsContent.HasContent(subject.Post.Base)
+                if (subject is not { Current: true } || !subject.Allows(claim.IsExplicit) || tags is null || !PostTagsContent.HasContent(subject.Post.Base)
                     || (claim.RunId is null
                         ? PostExtractionDemand.Match(wanted, tags.SubjectType, tags.Domains)
                         : PostExtractionConstants.UseCaseFor(tags.SubjectType)) != claim.UseCase)

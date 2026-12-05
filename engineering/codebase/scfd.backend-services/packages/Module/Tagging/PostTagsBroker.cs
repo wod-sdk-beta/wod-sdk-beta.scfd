@@ -126,19 +126,19 @@ internal sealed class PostTagsBroker(
 
                 // The mode is read now, not when the row was queued: auto for any row, and for a row an operator named
                 // any mode but off.
-                if (subject is null || !subject.Current || !subject.Allows(claim.Explicit) || !PostTagsContent.HasContent(subject.Post.Base))
+                if (subject is null || !subject.Current || !subject.Allows(claim.IsExplicit) || !PostTagsContent.HasContent(subject.Post.Base))
                 {
                     await PostTagsStore.DropAsync(dataSource, claim, cancellationToken);
                     continue;
                 }
                 // A post whose source sections imply its tags gets them in code, not from a model, unless an operator named it.
-                if (!claim.Explicit && await posts.ApplyImpliedTagsAsync(claim.PostId, cancellationToken))
+                if (!claim.IsExplicit && await posts.ApplyImpliedTagsAsync(claim.PostId, cancellationToken))
                 {
                     await PostTagsStore.DropAsync(dataSource, claim, cancellationToken);
                     continue;
                 }
 
-                await TagAsync(subject, claim.Attempts, dryRun: false, claim.RunId, claim.Explicit, cancellationToken);
+                await TagAsync(subject, claim.Attempts, dryRun: false, claim.RunId, claim.IsExplicit, cancellationToken);
             }
             catch (Exception error) when (error is not OperationCanceledException)
             {

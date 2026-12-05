@@ -357,7 +357,7 @@ public static partial class SubscriptionsVerb
             }
 
             var change = Value(await delivery.SetSelectorAsync(subscription.Id,
-                new SelectorChange { Selector = wanted, WindowSinceUtc = request.Since, ChangedBy = request.By ?? DefaultBy }, ct));
+                new SelectorChange { Selector = wanted, WindowSinceUtc = request.Since, UpdatedBy = request.By ?? DefaultBy }, ct));
             int version = change.Subscription.SelectorVersion ?? 0;
             await error.WriteLineAsync(change.Changed
                 ? $"{label}: selector changed to v{version}; window since {Time(change.WindowSinceUtc)}: {change.Considered} considered, {change.NewMatches} new, "

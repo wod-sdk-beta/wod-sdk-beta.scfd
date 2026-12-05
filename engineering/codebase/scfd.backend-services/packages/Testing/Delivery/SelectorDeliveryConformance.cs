@@ -64,9 +64,9 @@ public abstract class SelectorDeliveryConformance
     protected abstract IDeliveryBroker Delivery { get; }
     /// <summary>Gets the implementation's clock.</summary>
     protected abstract TimeProvider Clock { get; }
-    /// <summary>Gets whether the implementation keeps the <see cref="SelectorChange.ChangedBy"/> its caller gives. The HTTP
+    /// <summary>Gets whether the implementation keeps the <see cref="SelectorChange.UpdatedBy"/> its caller gives. The HTTP
     /// route names the changer itself from the calling key, so the client's runner turns this off.</summary>
-    protected virtual bool KeepsTheGivenChangedBy => true;
+    protected virtual bool KeepsTheGivenUpdatedBy => true;
 
     /// <summary>A selector backfills the posts that carry the type and a domain at or under it, and later writes of such
     /// posts arrive as <c>post.new</c> with the verdict, the selector version and the subscription's context.</summary>
@@ -231,7 +231,7 @@ public abstract class SelectorDeliveryConformance
 
         first.Data.Should().ContainSingle().Which.PostId.Should().Be(leaving.Post.Id);
 
-        var change = Value(await Delivery.SetSelectorAsync(subscription.Id, new SelectorChange { Selector = Sports, ChangedBy = "conformance" }));
+        var change = Value(await Delivery.SetSelectorAsync(subscription.Id, new SelectorChange { Selector = Sports, UpdatedBy = "conformance" }));
 
         change.Changed.Should().BeTrue();
         change.Subscription.SelectorVersion.Should().Be(2);
@@ -372,19 +372,19 @@ public abstract class SelectorDeliveryConformance
     }
 
     /// <summary>A selector change refuses a changer's name over 200 characters and writes nothing, while a name of 200 is
-    /// kept. It asserts nothing where <see cref="KeepsTheGivenChangedBy"/> is off, as xunit v2 has no runtime skip.</summary>
+    /// kept. It asserts nothing where <see cref="KeepsTheGivenUpdatedBy"/> is off, as xunit v2 has no runtime skip.</summary>
     [Fact]
-    public async Task SetSelector_ShouldRefuseAnOverlongChangedBy()
+    public async Task SetSelector_ShouldRefuseAnOverlongUpdatedBy()
     {
-        if (!KeepsTheGivenChangedBy) return;
+        if (!KeepsTheGivenUpdatedBy) return;
 
         var context = await ContextAsync();
         var subscription = Value(await Delivery.SubscribeAsync(Declaration(context, Fashion)));
 
-        await ChangeRefusedAsync(subscription.Id, new SelectorChange { Selector = Sports, ChangedBy = new string('x', 201) }, AppErrorType.Validation);
+        await ChangeRefusedAsync(subscription.Id, new SelectorChange { Selector = Sports, UpdatedBy = new string('x', 201) }, AppErrorType.Validation);
 
         Value(await Delivery.GetSubscriptionAsync(subscription.Id)).SelectorVersion.Should().Be(1);
-        Value(await Delivery.SetSelectorAsync(subscription.Id, new SelectorChange { Selector = Sports, ChangedBy = new string('x', 200) }))
+        Value(await Delivery.SetSelectorAsync(subscription.Id, new SelectorChange { Selector = Sports, UpdatedBy = new string('x', 200) }))
             .Subscription.SelectorVersion.Should().Be(2);
     }
 

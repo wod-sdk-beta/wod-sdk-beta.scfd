@@ -410,7 +410,7 @@ public sealed class PipelineAutoOffTests
     }
 
     private static Task<bool> EnabledAsync(EngineHost host, Guid pipeline, string kind) =>
-        host.ScalarAsync<bool>("SELECT enabled FROM scfd.schedules WHERE pipeline_id=@p AND kind=@k", ("p", pipeline), ("k", kind));
+        host.ScalarAsync<bool>("SELECT is_enabled FROM scfd.schedules WHERE pipeline_id=@p AND kind=@k", ("p", pipeline), ("k", kind));
 
     /// <summary>Keeps the warnings the auto-off logs, to check what they name.</summary>
     private sealed class CapturedLogs : ILoggerProvider

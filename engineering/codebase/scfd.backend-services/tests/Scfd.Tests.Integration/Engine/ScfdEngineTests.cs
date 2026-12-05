@@ -162,7 +162,7 @@ public sealed class ScfdEngineTests
         saved.Schedules.Single(row => row.Kind == WorkKind.PostFollowUpCapture).Stage!.BatchSize.Should().Be(7);
 
         // A mixed row created before the policy cannot queue duplicate capture work.
-        await host.ExecuteAsync("UPDATE scfd.schedules SET enabled=true WHERE pipeline_id=@pipeline AND kind='capture'",
+        await host.ExecuteAsync("UPDATE scfd.schedules SET is_enabled=true WHERE pipeline_id=@pipeline AND kind='capture'",
             ("pipeline", pipeline.Id));
         // The scheduled Post FollowUp Capture queues a run only when a discovery is due, so the section holds one.
         Fixtures(host, "mstar.uz", count: 1);

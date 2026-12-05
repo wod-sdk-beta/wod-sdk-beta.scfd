@@ -41,11 +41,11 @@ public sealed class PostSourceCatalogBrokerTests
 
         list.Select(entry => (entry.Key, entry.State)).Should().Equal((Afisha, CatalogState.On), (Anons, CatalogState.Off), (Caex, CatalogState.New));
         var afisha = list[0];
-        afisha.ChangedAtUtc.Should().BeNull("a source set up without a record has none to show");
+        afisha.UpdatedAtUtc.Should().BeNull("a source set up without a record has none to show");
         afisha.PostSources.Should().ContainSingle().Which.Should().Match<CatalogPostSourceRef>(item => item.PostSourceId == stamped
             && item.Name == "mstar.uz");
-        list[1].Should().Match<CatalogPostSourceModel>(entry => entry.ChangedBy == "test" && entry.ChangedAtUtc != null && entry.PostSources.Count == 0);
-        list[2].Should().Match<CatalogPostSourceModel>(entry => entry.ChangedAtUtc == null && entry.ChangedBy == null && entry.PostSources.Count == 0);
+        list[1].Should().Match<CatalogPostSourceModel>(entry => entry.UpdatedBy == "test" && entry.UpdatedAtUtc != null && entry.PostSources.Count == 0);
+        list[2].Should().Match<CatalogPostSourceModel>(entry => entry.UpdatedAtUtc == null && entry.UpdatedBy == null && entry.PostSources.Count == 0);
     }
 
     [Fact]
@@ -61,14 +61,14 @@ public sealed class PostSourceCatalogBrokerTests
 
         var off = EngineHost.Data(await broker.SwitchAsync(Caex, false, "operator-key"));
 
-        off.Should().Match<CatalogPostSourceModel>(entry => entry.State == CatalogState.Off && entry.ChangedBy == "operator-key" && entry.PostSources.Count == 0);
+        off.Should().Match<CatalogPostSourceModel>(entry => entry.State == CatalogState.Off && entry.UpdatedBy == "operator-key" && entry.PostSources.Count == 0);
         catalog.SetUps.Should().BeEmpty("a new entry turned off gets an off record and nothing is set up");
 
         var on = EngineHost.Data(await broker.SwitchAsync(Caex, true, "subject-7"));
 
         catalog.SetUps.Should().Equal(new[] { Caex });
         on.State.Should().Be(CatalogState.On);
-        on.ChangedBy.Should().Be("subject-7");
+        on.UpdatedBy.Should().Be("subject-7");
         on.PostSources.Should().ContainSingle().Which.PostSourceId.Should().Be(source);
         (await host.ScalarAsync<string>("SELECT catalog_key FROM scfd.post_sources WHERE id=@id", ("id", source))).Should().Be(Caex);
     }
@@ -153,14 +153,14 @@ public sealed class PostSourceCatalogBrokerTests
 
         (await host.ScalarAsync<string>("SELECT string_agg(handle || '=' || coalesce(catalog_key,'-'), ',' ORDER BY handle) FROM scfd.post_sources"))
             .Should().Be("anons.uz=test.anons,by-hand.example=-,caex.uz=test.caex,mstar.uz=test.afisha");
-        (await host.ScalarAsync<string>("SELECT string_agg(key || ':' || turned_on || ':' || changed_by, ',' ORDER BY key) FROM scfd.catalog_sources"))
+        (await host.ScalarAsync<string>("SELECT string_agg(key || ':' || is_turned_on || ':' || updated_by, ',' ORDER BY key) FROM scfd.catalog_sources"))
             .Should().Be("test.afisha:true:existing,test.anons:false:test,test.caex:true:existing", "an existing record, the off one included, never changes");
 
-        var recorded = await host.ScalarAsync<string>("SELECT string_agg(key || changed_at::text, ',' ORDER BY key) FROM scfd.catalog_sources");
+        var recorded = await host.ScalarAsync<string>("SELECT string_agg(key || updated_at::text, ',' ORDER BY key) FROM scfd.catalog_sources");
 
         await host.Services.ReconcileScfdPostSourceCatalogAsync(CancellationToken.None);
 
-        (await host.ScalarAsync<string>("SELECT string_agg(key || changed_at::text, ',' ORDER BY key) FROM scfd.catalog_sources")).Should().Be(recorded);
+        (await host.ScalarAsync<string>("SELECT string_agg(key || updated_at::text, ',' ORDER BY key) FROM scfd.catalog_sources")).Should().Be(recorded);
         (await host.ScalarAsync<long>("SELECT count(*) FROM scfd.post_sources WHERE catalog_key IS NOT NULL")).Should().Be(3);
         using var again = host.Services.CreateScope();
         var list = await again.ServiceProvider.GetRequiredService<PostSourceCatalogBroker>().ListAsync();

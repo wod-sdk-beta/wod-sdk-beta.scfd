@@ -141,7 +141,7 @@ internal sealed partial class ModulePostBroker(
 
         await PostSql.ExecuteAsync(connection, transaction, """
             UPDATE scfd.link_schedule SET last_seen_at=GREATEST(last_seen_at,@at),
-                consecutive_missing=0,fail_count=0,next_check_at=GREATEST(next_check_at,@next),due=true WHERE link_id=@id
+                consecutive_missing=0,fail_count=0,next_check_at=GREATEST(next_check_at,@next),is_due=true WHERE link_id=@id
             """, cancellationToken, ("at", capture.CapturedAtUtc), ("next", capture.CapturedAtUtc.AddHours(6)), ("id", link.Id));
         if (restored)
             await SetLinkStateAsync(connection, transaction, link, LinkState.Relisted, "seen_again", runId, now, cancellationToken);

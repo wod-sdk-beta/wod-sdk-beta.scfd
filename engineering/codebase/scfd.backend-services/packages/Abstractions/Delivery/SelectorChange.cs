@@ -12,7 +12,7 @@ public sealed record SelectorChange
     public DateTimeOffset? WindowSinceUtc { get; init; }
 
     /// <summary>Gets who changed it, kept in the selector's history; a host sets it from the caller.</summary>
-    public string? ChangedBy { get; init; }
+    public string? UpdatedBy { get; init; }
 }
 
 /// <summary>Represents what a selector change did: the subscription as it stands and what the change window wrote.</summary>

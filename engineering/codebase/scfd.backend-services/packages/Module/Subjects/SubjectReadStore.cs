@@ -34,7 +34,7 @@ internal static class SubjectReadStore
     private const string DomainFilter =
         "(CAST(@domain AS text) IS NULL OR {0}=@domain OR left({0},length(@domain)+1)=@domain || '/')";
 
-    private const string OccurrenceColumns = "o.id,o.label,o.starts,o.ends,o.precision,o.certainty,o.predicted,o.status,o.place::text";
+    private const string OccurrenceColumns = "o.id,o.label,o.starts,o.ends,o.precision,o.certainty,o.is_predicted,o.status,o.place::text";
 
     /// <summary>Reads a subject, following merges to the one that stays; null when there is no such subject.</summary>
     internal static async Task<SubjectRow?> ResolveAsync(NpgsqlConnection connection, Guid subjectId, CancellationToken ct)
@@ -86,8 +86,8 @@ internal static class SubjectReadStore
 
         await using var command = PostSql.Command(connection, null, $"""
             SELECT subject_id,year,CAST(sum(occurrences) AS bigint),bool_or(predicted),CAST(sum(posts) AS bigint) FROM (
-                SELECT o.subject_id,CAST(extract(year FROM o.starts) AS integer) AS year,count(*) FILTER (WHERE NOT o.predicted) AS occurrences,
-                    bool_or(o.predicted) AS predicted,CAST(0 AS bigint) AS posts
+                SELECT o.subject_id,CAST(extract(year FROM o.starts) AS integer) AS year,count(*) FILTER (WHERE NOT o.is_predicted) AS occurrences,
+                    bool_or(o.is_predicted) AS predicted,CAST(0 AS bigint) AS posts
                 FROM scfd.subject_occurrences o WHERE o.subject_id=ANY(@ids) GROUP BY 1,2
                 UNION ALL
                 SELECT r.subject_id,{PostYear},CAST(0 AS bigint),false,count(*)
@@ -115,8 +115,8 @@ internal static class SubjectReadStore
 
         await using var command = PostSql.Command(connection, null, $"""
             SELECT e.id,
-                (SELECT count(*) FROM scfd.subject_occurrences o WHERE o.subject_id=e.id AND NOT o.predicted),
-                (SELECT min(o.starts) FROM scfd.subject_occurrences o WHERE o.subject_id=e.id AND o.predicted),
+                (SELECT count(*) FROM scfd.subject_occurrences o WHERE o.subject_id=e.id AND NOT o.is_predicted),
+                (SELECT min(o.starts) FROM scfd.subject_occurrences o WHERE o.subject_id=e.id AND o.is_predicted),
                 (SELECT count(*) FROM scfd.subject_relations r {LivePost} WHERE r.subject_id=e.id),
                 (SELECT count(DISTINCT l.post_source_id) FROM scfd.subject_relations r {LivePost}
                     JOIN scfd.post_links l ON l.post_id=r.post_id WHERE r.subject_id=e.id)

@@ -110,7 +110,7 @@ describe('standalone demo client', () => {
     expect(ofState('on').flatMap((entry) => entry.postSources)).toHaveLength(12);
     const off = ofState('off')[0]!;
     expect(off).toMatchObject({ key: 'ocharo.kultura', name: 'Kultura', catalog: 'ocharo' });
-    expect(off.changedAtUtc).toBeTruthy();
+    expect(off.updatedAtUtc).toBeTruthy();
 
     const shown = await overview();
     expect(shown).toHaveLength(12);

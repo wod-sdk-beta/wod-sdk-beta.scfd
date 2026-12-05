@@ -30,8 +30,8 @@ export function catalogChannelsText(entry: Pick<CatalogPostSourceModel, 'channel
 }
 
 /** Says when an off entry was turned off, as a pill label: `turned off 18 Nov 2026`, or `turned off` when the date is unknown. */
-export function catalogOffText(entry: Pick<CatalogPostSourceModel, 'changedAtUtc'>) {
-  return entry.changedAtUtc ? `turned off ${dateOf(entry.changedAtUtc)}` : 'turned off';
+export function catalogOffText(entry: Pick<CatalogPostSourceModel, 'updatedAtUtc'>) {
+  return entry.updatedAtUtc ? `turned off ${dateOf(entry.updatedAtUtc)}` : 'turned off';
 }
 
 /** Whether the entry matches a lower-cased search over its name, key and addresses. */

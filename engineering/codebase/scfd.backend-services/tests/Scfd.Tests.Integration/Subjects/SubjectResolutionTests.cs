@@ -39,7 +39,7 @@ public sealed class SubjectResolutionTests
         var subjectId = created.SubjectId.Value;
         (await host.ScalarAsync<long>("SELECT count(*) FROM scfd.subjects")).Should().Be(1);
         (await host.ScalarAsync<string>("""
-            SELECT string_agg(label || ':' || starts || ':' || COALESCE(ends::text,'') || ':' || certainty || ':' || predicted || ':' || status, ','
+            SELECT string_agg(label || ':' || starts || ':' || COALESCE(ends::text,'') || ':' || certainty || ':' || is_predicted || ':' || status, ','
                 ORDER BY starts) FROM scfd.subject_occurrences
             """)).Should().Be("2025:2025-10-20:2025-10-25:stated:false:scheduled,2026:2026-10-19:2026-10-24:stated:false:scheduled,"
             + "2027:2027-10-19:2027-10-24:estimated:true:scheduled");
@@ -70,7 +70,7 @@ public sealed class SubjectResolutionTests
 
         confirmed.Outcome.Should().Be("bound");
         (await host.ScalarAsync<string>("""
-            SELECT string_agg(starts || ':' || predicted, ',' ORDER BY starts) FROM scfd.subject_occurrences WHERE starts>='2027-01-01'
+            SELECT string_agg(starts || ':' || is_predicted, ',' ORDER BY starts) FROM scfd.subject_occurrences WHERE starts>='2027-01-01'
             """)).Should().Be("2027-10-18:false,2028-10-18:true", "the real run replaces the prediction, and the next one is predicted");
         (await host.ScalarAsync<string>("""
             SELECT h->>'field' FROM scfd.subject_occurrences o, jsonb_array_elements(o.history) h WHERE o.starts='2027-10-18'
@@ -427,7 +427,7 @@ public sealed class SubjectResolutionTests
 
     private static Task<string> SnapshotAsync(TagsHost host) => host.ScalarAsync<string>("""
         SELECT (SELECT string_agg(name || facts::text || cadence || status || array_to_string(aliases, '|'), ',') FROM scfd.subjects)
-            || (SELECT COALESCE(string_agg(o.id || o.starts::text || o.status || o.history::text || o.predicted, ',' ORDER BY o.starts), '')
+            || (SELECT COALESCE(string_agg(o.id || o.starts::text || o.status || o.history::text || o.is_predicted, ',' ORDER BY o.starts), '')
                 FROM scfd.subject_occurrences o)
         """);
 

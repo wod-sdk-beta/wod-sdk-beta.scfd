@@ -389,16 +389,16 @@ export function createDemoScfdClient(): ScfdClient {
         hosts: members.map((demo) => ({ family: demo.family, handle: demo.handle })),
         channels: members.reduce((total, demo) => total + Math.max(1, demo.sections.length), 0),
         state: off ? 'off' : 'on',
-        changedAtUtc: ago(off ? 60 * 24 * 3 : 60 * 24 * 30),
-        changedBy: off ? 'demo-operator' : 'existing',
+        updatedAtUtc: ago(off ? 60 * 24 * 3 : 60 * 24 * 30),
+        updatedBy: off ? 'demo-operator' : 'existing',
       };
     }),
     ...DemoNewEntries.map((entry): DemoCatalogRow => ({
       ...entry,
       catalog: entry.key.split('.')[0]!,
       state: 'new',
-      changedAtUtc: null,
-      changedBy: null,
+      updatedAtUtc: null,
+      updatedBy: null,
     })),
   ];
   /** An entry with the sources it set up on this instance. */
@@ -433,8 +433,8 @@ export function createDemoScfdClient(): ScfdClient {
     const next: DemoCatalogRow = {
       ...row,
       state: (turnedOn ? 'on' : 'off') satisfies CatalogPostSourceState,
-      changedAtUtc: now(),
-      changedBy: 'demo-operator',
+      updatedAtUtc: now(),
+      updatedBy: 'demo-operator',
     };
     catalogRows[catalogRows.indexOf(row)] = next;
     return next;

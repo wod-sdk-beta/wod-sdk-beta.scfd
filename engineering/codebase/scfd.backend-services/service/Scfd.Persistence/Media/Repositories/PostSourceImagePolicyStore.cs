@@ -10,7 +10,7 @@ public sealed class PostSourceImagePolicyStore([FromKeyedServices(ScfdModuleCons
 {
     public async Task<string[]> ReadAsync(CancellationToken ct)
     {
-        await using var command = database.CreateCommand("SELECT post_presets FROM scfd.source_image_policy WHERE singleton");
+        await using var command = database.CreateCommand("SELECT post_presets FROM scfd.source_image_policy WHERE is_singleton");
 
         return (string[])(await command.ExecuteScalarAsync(ct))!;
     }
@@ -18,7 +18,7 @@ public sealed class PostSourceImagePolicyStore([FromKeyedServices(ScfdModuleCons
     public async Task<string[]> SaveAsync(string[] presets, CancellationToken ct)
     {
         await using var command = database.CreateCommand("""
-            UPDATE scfd.source_image_policy SET post_presets = @presets WHERE singleton RETURNING post_presets
+            UPDATE scfd.source_image_policy SET post_presets = @presets WHERE is_singleton RETURNING post_presets
             """);
         command.Parameters.AddWithValue("presets", presets);
 

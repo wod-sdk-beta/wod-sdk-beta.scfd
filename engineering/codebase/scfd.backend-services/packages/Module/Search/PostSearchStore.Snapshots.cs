@@ -8,12 +8,12 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Search;
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Search;
 
 internal sealed record SearchSnapshot(Guid Id, PostSearchCriteria Criteria, PostSearchMethod Method, DateTimeOffset ExpiresAt,
-    int PageSize, bool CandidateLimitReached, int LastPosition);
+    int PageSize, bool IsCandidateLimitReached, int LastPosition);
 
 internal sealed partial class PostSearchStore
 {
     private const string SnapshotSelect = """
-        SELECT s.id, s.criteria::text, s.method::text, s.expires_at, s.page_size, s.candidate_limit_reached,
+        SELECT s.id, s.criteria::text, s.method::text, s.expires_at, s.page_size, s.is_candidate_limit_reached,
             coalesce((SELECT max(position) FROM scfd.search_matches WHERE search_id = s.id), 0)
         FROM scfd.search_snapshots s
         WHERE s.tenant_id IS NOT DISTINCT FROM @tenant AND s.expires_at > @now
@@ -34,7 +34,7 @@ internal sealed partial class PostSearchStore
 
         await using var insert = new NpgsqlCommand("""
             INSERT INTO scfd.search_snapshots (id, tenant_id, expires_at, criteria, method,
-                candidate_limit_reached, page_size, request_hash, reusable_until)
+                is_candidate_limit_reached, page_size, request_hash, reusable_until)
             VALUES (@id, @tenant, @expires, @criteria, @method, @limited, @pageSize, @hash, @reusableUntil)
             """, connection, transaction);
         AddScope(insert, tenantId);
@@ -42,7 +42,7 @@ internal sealed partial class PostSearchStore
         insert.Parameters.AddWithValue("expires", snapshot.ExpiresAt);
         insert.Parameters.AddWithValue("criteria", NpgsqlDbType.Jsonb, StoreJson.Write(snapshot.Criteria));
         insert.Parameters.AddWithValue("method", NpgsqlDbType.Jsonb, StoreJson.Write(snapshot.Method));
-        insert.Parameters.AddWithValue("limited", snapshot.CandidateLimitReached);
+        insert.Parameters.AddWithValue("limited", snapshot.IsCandidateLimitReached);
         insert.Parameters.AddWithValue("pageSize", snapshot.PageSize);
         insert.Parameters.AddWithValue("hash", NpgsqlDbType.Bytea, (object?)requestHash ?? DBNull.Value);
         insert.Parameters.AddWithValue("reusableUntil", NpgsqlDbType.TimestampTz, (object?)reusableUntil ?? DBNull.Value);

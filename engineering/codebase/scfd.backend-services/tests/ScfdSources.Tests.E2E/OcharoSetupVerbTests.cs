@@ -379,7 +379,7 @@ public sealed class OcharoSetupVerbTests
             var edited = Assert.IsType<Result<SelectorChangeModel>.Success>(await delivery.SetSelectorAsync(id, new()
             {
                 Selector = (await SelectorSubscriptionsAsync(host)).Single().Selector! with { ExcludeTopics = ["marathon"] },
-                ChangedBy = "a client",
+                UpdatedBy = "a client",
             })).Value;
 
             edited.Subscription.SelectorVersion.Should().Be(2);

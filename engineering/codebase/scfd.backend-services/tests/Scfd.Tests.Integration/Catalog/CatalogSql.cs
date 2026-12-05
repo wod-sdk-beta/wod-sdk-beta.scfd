@@ -29,8 +29,8 @@ internal static class CatalogSql
 
     /// <summary>Writes the entry's record.</summary>
     internal static Task SetAsync(string connectionString, string key, bool turnedOn) => ExecuteAsync(connectionString, """
-        INSERT INTO scfd.catalog_sources(key,turned_on,changed_by) VALUES(@key,@on,'test')
-        ON CONFLICT(key) DO UPDATE SET turned_on=@on
+        INSERT INTO scfd.catalog_sources(key,is_turned_on,updated_by) VALUES(@key,@on,'test')
+        ON CONFLICT(key) DO UPDATE SET is_turned_on=@on
         """, ("key", key), ("on", turnedOn));
 }
 

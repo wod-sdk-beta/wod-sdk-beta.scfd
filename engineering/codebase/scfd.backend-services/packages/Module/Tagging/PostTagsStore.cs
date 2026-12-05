@@ -26,7 +26,7 @@ internal sealed record PostTagsSubject(PostModel Post, bool Current, ModelProces
 }
 
 /// <summary>Represents one claimed queue row; a re-run's row carries its run and whether an operator named the post.</summary>
-internal sealed record PostTagsClaim(Guid PostId, byte[] ContentHash, int Attempts, Guid? RunId = null, bool Explicit = false);
+internal sealed record PostTagsClaim(Guid PostId, byte[] ContentHash, int Attempts, Guid? RunId = null, bool IsExplicit = false);
 
 /// <summary>Holds the pass's SQL over <c>scfd.post_work</c>, <c>scfd.post_tags</c> and <c>scfd.taxonomy_nodes</c>.</summary>
 internal static class PostTagsStore
@@ -66,7 +66,7 @@ internal static class PostTagsStore
         var lines = new List<string>();
         await using var connection = await dataSource.OpenConnectionAsync(ct);
         await using var command = PostSql.Command(connection, null,
-            "SELECT key,label FROM scfd.taxonomy_nodes WHERE active ORDER BY key COLLATE \"C\"");
+            "SELECT key,label FROM scfd.taxonomy_nodes WHERE is_active ORDER BY key COLLATE \"C\"");
         await using var reader = await command.ExecuteReaderAsync(ct);
         while (await reader.ReadAsync(ct))
         {
@@ -139,7 +139,7 @@ internal static class PostTagsStore
                   WHERE kind=@kind AND not_before<=@now AND (lease_until IS NULL OR lease_until<@now)
                   ORDER BY not_before,post_id LIMIT @batch FOR UPDATE SKIP LOCKED) due
             WHERE w.post_id=due.post_id AND w.kind=@kind
-            RETURNING w.post_id,w.content_hash,w.attempts,w.run_id,w.explicit
+            RETURNING w.post_id,w.content_hash,w.attempts,w.run_id,w.is_explicit
             """, ("owner", owner), ("until", now + lease), ("kind", PostTagsConstants.WorkKind), ("now", now), ("batch", batch));
         await using var reader = await command.ExecuteReaderAsync(ct);
         while (await reader.ReadAsync(ct))

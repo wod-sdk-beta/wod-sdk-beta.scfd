@@ -114,7 +114,7 @@ public sealed class SubjectEndpointTests(ScfdApiFixture fixture)
         await using var command = new NpgsqlCommand("""
             INSERT INTO scfd.subjects(id,subject_type,name,name_key,primary_domain,cadence,first_seen_at,last_seen_at,created_at,updated_at)
             VALUES(@subject,'event',@name,lower(@name),'style-fashion','annual',now(),now(),now(),now());
-            INSERT INTO scfd.subject_occurrences(id,subject_id,label,starts,ends,precision,certainty,predicted,status,place,created_at,updated_at)
+            INSERT INTO scfd.subject_occurrences(id,subject_id,label,starts,ends,precision,certainty,is_predicted,status,place,created_at,updated_at)
             VALUES(@held,@subject,'2025','2025-10-20','2025-10-25','day','stated',false,'held','{"city":"Tashkent"}',now(),now()),
                   (@predicted,@subject,'2026','2026-10-19','2026-10-24','day','estimated',true,'scheduled',NULL,now(),now());
             INSERT INTO scfd.subject_relations(post_id,subject_id,content_hash,use_case,occurrence_id,role,confidence,created_at,updated_at)

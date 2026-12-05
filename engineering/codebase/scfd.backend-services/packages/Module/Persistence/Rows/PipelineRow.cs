@@ -25,7 +25,7 @@ internal sealed class PipelineRow
 
     public required DateTimeOffset StateSince { get; set; }
 
-    public required bool Pinned { get; set; }
+    public required bool IsPinned { get; set; }
 
     public required AiMode AiMode { get; set; }
 

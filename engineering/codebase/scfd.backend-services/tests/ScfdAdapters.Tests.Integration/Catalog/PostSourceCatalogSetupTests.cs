@@ -35,15 +35,15 @@ public sealed class PostSourceCatalogSetupTests
 
         (await host.ScalarAsync<long>("SELECT count(*) FROM scfd.post_sources WHERE catalog_key IS NULL")).Should().Be(0);
         (await host.ScalarAsync<string>("SELECT catalog_key FROM scfd.post_sources WHERE handle='www.afisha.uz'")).Should().Be("ocharo.afisha");
-        (await host.ScalarAsync<long>("SELECT count(*) FROM scfd.catalog_sources WHERE turned_on AND changed_by='setup'"))
+        (await host.ScalarAsync<long>("SELECT count(*) FROM scfd.catalog_sources WHERE is_turned_on AND updated_by='setup'"))
             .Should().Be(setup.PostSources.Select(row => row.PostPublisherId).Distinct().Count(), "one on record per entry setup set up");
         (await host.ScalarAsync<long>("SELECT count(*) FROM scfd.catalog_sources")).Should().BeLessThan(57, "an entry nothing of which setup ran has no record");
 
-        var records = await host.ScalarAsync<string>("SELECT string_agg(key || changed_at::text, ',' ORDER BY key) FROM scfd.catalog_sources");
+        var records = await host.ScalarAsync<string>("SELECT string_agg(key || updated_at::text, ',' ORDER BY key) FROM scfd.catalog_sources");
 
         Value(await host.Scoped<OcharoPostSourceProvisioner>().EnsureAsync());
 
-        (await host.ScalarAsync<string>("SELECT string_agg(key || changed_at::text, ',' ORDER BY key) FROM scfd.catalog_sources")).Should().Be(records);
+        (await host.ScalarAsync<string>("SELECT string_agg(key || updated_at::text, ',' ORDER BY key) FROM scfd.catalog_sources")).Should().Be(records);
     }
 
     [Fact]
@@ -57,14 +57,14 @@ public sealed class PostSourceCatalogSetupTests
         bulk.Skipped.Should().Equal("ocharo.afisha");
         bulk.PostSources.Should().NotContain(row => row.PostPublisherId == "afisha");
         (await host.ScalarAsync<long>("SELECT count(*) FROM scfd.post_sources WHERE handle='www.afisha.uz'")).Should().Be(0);
-        (await host.ScalarAsync<bool>("SELECT turned_on FROM scfd.catalog_sources WHERE key='ocharo.afisha'")).Should().BeFalse("a bulk setup never turns it back on");
+        (await host.ScalarAsync<bool>("SELECT is_turned_on FROM scfd.catalog_sources WHERE key='ocharo.afisha'")).Should().BeFalse("a bulk setup never turns it back on");
 
         var named = Value(await host.Scoped<OcharoPostSourceProvisioner>().EnsureAsync(postPublisherIds: ["afisha"]));
 
         named.Skipped.Should().BeEmpty();
         named.PostSources.Should().NotBeEmpty();
         (await host.ScalarAsync<string>("SELECT catalog_key FROM scfd.post_sources WHERE handle='www.afisha.uz'")).Should().Be("ocharo.afisha");
-        (await host.ScalarAsync<string>("SELECT turned_on || ':' || changed_by FROM scfd.catalog_sources WHERE key='ocharo.afisha'")).Should().Be("true:setup");
+        (await host.ScalarAsync<string>("SELECT is_turned_on || ':' || updated_by FROM scfd.catalog_sources WHERE key='ocharo.afisha'")).Should().Be("true:setup");
     }
 
     [Fact]
@@ -83,19 +83,19 @@ public sealed class PostSourceCatalogSetupTests
 
         (await host.ScalarAsync<long>("SELECT count(*) FROM scfd.post_sources WHERE catalog_key IS NULL")).Should().Be(0, "every collectible channel's host in the tenant's container is matched");
         (await host.ScalarAsync<string>("SELECT catalog_key FROM scfd.post_sources WHERE handle='www.afisha.uz'")).Should().Be("ocharo.afisha");
-        (await host.ScalarAsync<string>("SELECT turned_on || ':' || changed_by FROM scfd.catalog_sources WHERE key='ocharo.afisha'")).Should().Be("true:existing");
-        (await host.ScalarAsync<string>("SELECT turned_on || ':' || changed_by FROM scfd.catalog_sources WHERE key='ocharo.anons'")).Should().Be("false:subject-1",
+        (await host.ScalarAsync<string>("SELECT is_turned_on || ':' || updated_by FROM scfd.catalog_sources WHERE key='ocharo.afisha'")).Should().Be("true:existing");
+        (await host.ScalarAsync<string>("SELECT is_turned_on || ':' || updated_by FROM scfd.catalog_sources WHERE key='ocharo.anons'")).Should().Be("false:subject-1",
             "an existing record never changes");
 
         var state = await host.ScalarAsync<string>("""
-            SELECT (SELECT string_agg(key || turned_on || changed_by || changed_at::text, ',' ORDER BY key) FROM scfd.catalog_sources)
+            SELECT (SELECT string_agg(key || is_turned_on || updated_by || updated_at::text, ',' ORDER BY key) FROM scfd.catalog_sources)
                 || '|' || (SELECT string_agg(handle || coalesce(catalog_key,'-'), ',' ORDER BY id) FROM scfd.post_sources)
             """);
 
         await host.Provider.ReconcileScfdPostSourceCatalogAsync(CancellationToken.None);
 
         (await host.ScalarAsync<string>("""
-            SELECT (SELECT string_agg(key || turned_on || changed_by || changed_at::text, ',' ORDER BY key) FROM scfd.catalog_sources)
+            SELECT (SELECT string_agg(key || is_turned_on || updated_by || updated_at::text, ',' ORDER BY key) FROM scfd.catalog_sources)
                 || '|' || (SELECT string_agg(handle || coalesce(catalog_key,'-'), ',' ORDER BY id) FROM scfd.post_sources)
             """)).Should().Be(state, "a rerun changes nothing");
 
@@ -115,7 +115,7 @@ public sealed class PostSourceCatalogSetupTests
         var on = Value(await broker.SwitchAsync("ocharo.afisha", true, "subject-1"));
 
         on.State.Should().Be(CatalogState.On);
-        (on.ChangedBy, on.PostSources.Count).Should().Be(("subject-1", 2));
+        (on.UpdatedBy, on.PostSources.Count).Should().Be(("subject-1", 2));
         var registry = host.Scoped<IRegistrationBroker>();
         var sources = Value(await registry.ListPostSourcesAsync());
 
@@ -171,7 +171,7 @@ public sealed class PostSourceCatalogSetupTests
         (await host.ScalarAsync<long>("SELECT count(*) FROM scfd.post_sources WHERE handle='www.olx.uz'")).Should().Be(0);
         (await host.ScalarAsync<string>("SELECT string_agg(catalog_key, ',' ORDER BY catalog_key) FROM scfd.post_sources"))
             .Should().Be("marketplace.birbir_uz,marketplace.birbir_uz,marketplace.domtut_uz,marketplace.joymee_uz");
-        (await host.ScalarAsync<string>("SELECT string_agg(key || ':' || turned_on || ':' || changed_by, ',' ORDER BY key) FROM scfd.catalog_sources"))
+        (await host.ScalarAsync<string>("SELECT string_agg(key || ':' || is_turned_on || ':' || updated_by, ',' ORDER BY key) FROM scfd.catalog_sources"))
             .Should().Be("marketplace.birbir_uz:true:setup,marketplace.domtut_uz:true:setup,marketplace.joymee_uz:true:setup,marketplace.olx_uz:false:subject-1");
     }
 

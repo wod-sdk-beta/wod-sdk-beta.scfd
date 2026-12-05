@@ -112,8 +112,8 @@ describe('SCFD console client', () => {
       hosts: [{ family: 'site', handle: 'www.afisha.uz' }],
       channels: 4,
       state: 'new',
-      changedAtUtc: null,
-      changedBy: null,
+      updatedAtUtc: null,
+      updatedBy: null,
       postSources: [],
     };
 

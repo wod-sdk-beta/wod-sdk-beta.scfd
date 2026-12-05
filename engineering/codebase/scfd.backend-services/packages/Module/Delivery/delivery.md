@@ -67,7 +67,7 @@ selectors.
 - Change: `SetSelectorAsync` takes the container lock, writes nothing for an equal selector, and otherwise raises the
   version and re-judges one window on the same cursor: every post the log has an event of, plus live posts changed since
   the window (30 days by default, at most 365 days and 10,000 posts, else refused whole). Its item ids carry `:s{version}`,
-  and the version row keeps the window, the counts and `changed_by`.
+  and the version row keeps the window, the counts and `updated_by`.
 - State: `SetStateAsync` swaps `active` and `suspended`, takes any state to `archived`, and refuses a way out of
   `archived`; only an active subscription receives writes, and an archived one frees its name.
 - Read: `PullAsync` renders `DeliveryEvent.Match` from `matched` and sets the payload's top-level `context` to its stored

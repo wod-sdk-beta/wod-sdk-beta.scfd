@@ -20,7 +20,7 @@ internal sealed record PostTagsRecord(
     ValidatedPostTags? Tags,
     DateTimeOffset? RetryAtUtc,
     Guid? RunId = null,
-    bool Explicit = false);
+    bool IsExplicit = false);
 
 /// <summary>Represents what storing an answer did to the post.</summary>
 internal sealed record PostTagsWriteResult(bool Stored, int? NewRevision);
@@ -86,7 +86,7 @@ internal sealed partial class ModulePostBroker
             await QueueRerunExtractionAsync(connection, transaction, record, runId,
                 before != await ExtractionInputsAsync(connection, transaction, record.PostId, record.ContentHash, ct), now, ct);
         else if (done && current)
-            await QueueExtractionAsync(connection, transaction, record.PostId, record.ContentHash, now, ct, record.Explicit);
+            await QueueExtractionAsync(connection, transaction, record.PostId, record.ContentHash, now, ct, record.IsExplicit);
         await PostSql.ExecuteAsync(connection, transaction, """
             UPDATE scfd.post_work SET lease_owner=NULL,lease_until=NULL WHERE post_id=@post AND kind=@kind;
             DELETE FROM scfd.post_work WHERE post_id=@post AND kind=@kind AND content_hash=@hash AND @done;

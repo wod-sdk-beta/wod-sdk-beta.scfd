@@ -118,7 +118,7 @@ internal static class SubjectMatchLookup
                     AND COALESCE(o.ends,o.starts)>=CAST(@start AS date) AS exact_dates,
                   CAST(@venue AS text) IS NOT NULL
                     AND lower(trim(COALESCE(o.place->>'venue',e.facts->'place'->>'venue','')))=lower(trim(@venue)) AS same_venue
-                FROM scfd.subject_occurrences o WHERE o.subject_id=e.id AND NOT o.predicted
+                FROM scfd.subject_occurrences o WHERE o.subject_id=e.id AND NOT o.is_predicted
                 ORDER BY exact_dates DESC,same_venue DESC,
                   abs(o.starts-COALESCE(CAST(@start AS date),current_date)),o.id LIMIT 1
               ) o ON true

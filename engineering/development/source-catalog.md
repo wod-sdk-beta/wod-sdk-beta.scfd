@@ -66,15 +66,15 @@ Developer, 2026-11-25: every source has a publisher, a lone source included.
 | State | Record | Sources page | Available | Runs, captures, AI, delivery |
 |---|---|---|---|---|
 | `new` | none, and no source set up | — | listed | nothing exists to run |
-| `on` | `turned_on = true`, or none with a source set up | listed | — | as the source's own settings say |
-| `off` | `turned_on = false` | hidden | listed, `Turned off {date}` | none |
+| `on` | `is_turned_on = true`, or none with a source set up | listed | — | as the source's own settings say |
+| `off` | `is_turned_on = false` | hidden | listed, `Turned off {date}` | none |
 
 ## Record
 
 Migration `019-source-catalog` (expand-only, lock-safe, as the migration lint requires):
 
-- `scfd.catalog_sources`: `key text primary key`, `turned_on boolean not null`, `changed_at timestamptz not null`,
-  `changed_by text not null` (an Identity subject, `operator-key`, `setup` or `existing`)
+- `scfd.catalog_sources`: `key text primary key`, `is_turned_on boolean not null`, `updated_at timestamptz not null`,
+  `updated_by text not null` (an Identity subject, `operator-key`, `setup` or `existing`)
 - `scfd.post_sources.catalog_key text null`, indexed
 - the rollback drops both
 
@@ -83,7 +83,7 @@ their own in their own database, and both list every registered entry.
 
 ## What an off source never does
 
-A source is off when `scfd.catalog_sources` holds `turned_on = false` for its `catalog_key`; one SQL fragment states
+A source is off when `scfd.catalog_sources` holds `is_turned_on = false` for its `catalog_key`; one SQL fragment states
 it, and every gate reads it when it acts, not when the work was queued.
 
 | Work | Gate | An off source |
@@ -107,7 +107,7 @@ it, and every gate reads it when it acts, not when the work was queued.
 ## Defaults
 
 - Existing sources stay on: at boot, each catalog stamps `catalog_key` on the sources it set up, matched by family and
-  handle, and writes `on` (`changed_by` `existing`) for each stamped key with no record. An existing
+  handle, and writes `on` (`updated_by` `existing`) for each stamped key with no record. An existing
   record never changes, and a rerun changes nothing.
 - On `harvest-dev`, Afisha, ANONS, CAEx, Uzexpocentre and Haven's listing sites therefore stay on.
 - A fresh instance starts with every entry `new`.

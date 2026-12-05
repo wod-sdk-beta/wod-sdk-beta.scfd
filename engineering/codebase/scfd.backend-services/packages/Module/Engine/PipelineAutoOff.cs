@@ -111,8 +111,8 @@ public sealed class PipelineAutoOff(
         var kinds = new List<string>();
         await using (NpgsqlCommand off = EngineSql.Command(connection, transaction,
             $"""
-            UPDATE scfd.schedules SET enabled=false,next_due_at=NULL
-            WHERE pipeline_id=@pipeline AND kind IN ({Kinds}) AND enabled AND mode<>'manual' RETURNING kind
+            UPDATE scfd.schedules SET is_enabled=false,next_due_at=NULL
+            WHERE pipeline_id=@pipeline AND kind IN ({Kinds}) AND is_enabled AND mode<>'manual' RETURNING kind
             """, ("pipeline", pipelineId)))
         {
             await using NpgsqlDataReader reader = await off.ExecuteReaderAsync(ct);

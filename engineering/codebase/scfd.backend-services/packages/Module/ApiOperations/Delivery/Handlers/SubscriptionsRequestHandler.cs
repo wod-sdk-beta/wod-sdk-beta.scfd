@@ -64,7 +64,7 @@ internal sealed class SubscriptionsRequestHandler(IDeliveryBroker delivery)
         if (caller is null || await OwnedAsync(caller, subscriptionId, ct, resolvedCaller) is null)
             return AppResult<SelectorChangeModel>.Fail(AppErrorFactory.NotFound("The subscription was not found."));
 
-        var named = change with { ChangedBy = caller.IsOperator ? "operator" : $"tenant:{caller.TenantId}" };
+        var named = change with { UpdatedBy = caller.IsOperator ? "operator" : $"tenant:{caller.TenantId}" };
 
         return (await delivery.SetSelectorAsync(subscriptionId, named, ct)).ToAppResult();
     }

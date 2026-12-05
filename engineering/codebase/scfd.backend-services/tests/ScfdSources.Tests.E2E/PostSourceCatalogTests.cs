@@ -62,7 +62,7 @@ public sealed class PostSourceCatalogTests
 
         var anons = await DataAsync(off);
 
-        (anons.GetProperty("state").GetString(), anons.GetProperty("changedBy").GetString()).Should().Be(("off", "operator-key"));
+        (anons.GetProperty("state").GetString(), anons.GetProperty("updatedBy").GetString()).Should().Be(("off", "operator-key"));
         anons.GetProperty("postSources").GetArrayLength().Should().Be(0, "a new entry turned off is not set up");
 
         var on = await client.PutAsJsonAsync("/api/post-sources/catalog/ocharo.afisha", new { turnedOn = true });
@@ -121,7 +121,7 @@ public sealed class PostSourceCatalogTests
         Parse(list.Output).GetProperty("entries").GetArrayLength().Should().Be(77);
         off.Exit.Should().Be(0, off.Error);
         var anons = Parse(off.Output).GetProperty("entry");
-        (anons.GetProperty("key").GetString(), anons.GetProperty("state").GetString(), anons.GetProperty("changedBy").GetString()).Should().Be(("ocharo.anons", "off", "operator-key"));
+        (anons.GetProperty("key").GetString(), anons.GetProperty("state").GetString(), anons.GetProperty("updatedBy").GetString()).Should().Be(("ocharo.anons", "off", "operator-key"));
         Parse(offOnly.Output).GetProperty("entries").EnumerateArray().Select(entry => entry.GetProperty("key").GetString()).Should().Equal("ocharo.anons");
         on.Exit.Should().Be(0, on.Error);
         var afisha = Parse(on.Output).GetProperty("entry");

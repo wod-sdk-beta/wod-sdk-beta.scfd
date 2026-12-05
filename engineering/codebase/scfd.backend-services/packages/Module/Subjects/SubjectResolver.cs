@@ -199,7 +199,7 @@ internal sealed class SubjectResolver(NpgsqlConnection connection, NpgsqlTransac
                     rows.Add(target = NewOccurrence(subject, spans[0], "held", answer.EditionLabel, place));
                 else if (target is not null)
                 {
-                    if (target.Predicted)
+                    if (target.IsPredicted)
                         Confirm(target, spans.FirstOrDefault(span => Overlaps(target, span)), place, post.PostId);
                     SetStatus(target, "held", post.PostId);
                 }
@@ -315,11 +315,11 @@ internal sealed class SubjectResolver(NpgsqlConnection connection, NpgsqlTransac
     /// after today (<see cref="SubjectCadence.Predict"/>), while the cadence predicts; otherwise none.</summary>
     internal void Recompute(SubjectRow subject, List<OccurrenceRow> rows)
     {
-        var real = rows.Where(row => !row.Deleted && !row.Predicted).ToList();
+        var real = rows.Where(row => !row.Deleted && !row.IsPredicted).ToList();
         var estimate = SubjectCadence.Infer(real.Where(row => row.Certainty == "stated").Select(row => row.Starts), options.Cadence);
         subject.Cadence = estimate.Cadence;
         subject.CadenceConfidence = estimate.Confidence;
-        var predicted = rows.Where(row => !row.Deleted && row.Predicted).ToList();
+        var predicted = rows.Where(row => !row.Deleted && row.IsPredicted).ToList();
         var last = real.MaxBy(row => row.Starts);
         OccurrenceRow? keep = null;
         if (last is not null && SubjectCadence.Predicts(estimate, options.Cadence)
@@ -332,7 +332,7 @@ internal sealed class SubjectResolver(NpgsqlConnection connection, NpgsqlTransac
                 {
                     Id = Guid.CreateVersion7(now), SubjectId = subject.Id, Label = next.Year.ToString(CultureInfo.InvariantCulture), Starts = next,
                     Ends = ends, Precision = last.Precision is "year" or "month" ? last.Precision : "day", Certainty = "estimated",
-                    Predicted = true, Status = "scheduled", Place = last.Place?.DeepClone() as JsonObject, IsNew = true,
+                    IsPredicted = true, Status = "scheduled", Place = last.Place?.DeepClone() as JsonObject, IsNew = true,
                 });
         }
         foreach (var row in predicted.Where(row => row != keep))
@@ -354,7 +354,7 @@ internal sealed class SubjectResolver(NpgsqlConnection connection, NpgsqlTransac
     }
 
     private static OccurrenceRow? Closest(IEnumerable<OccurrenceRow> rows, EventSpan span) =>
-        rows.OrderBy(row => row.Predicted)
+        rows.OrderBy(row => row.IsPredicted)
             .ThenBy(row => Math.Abs(row.Starts.DayNumber - span.Starts.DayNumber)).FirstOrDefault();
 
     private bool Overlaps(OccurrenceRow row, EventSpan span) =>
@@ -387,7 +387,7 @@ internal sealed class SubjectResolver(NpgsqlConnection connection, NpgsqlTransac
             return bound;
 
         var reference = spans.Count > 0 ? spans[0].Starts : post.PostedOn ?? DateOnly.FromDateTime(now.UtcDateTime);
-        var real = rows.Where(row => !row.Deleted && !row.Predicted
+        var real = rows.Where(row => !row.Deleted && !row.IsPredicted
             && Math.Abs(row.Starts.DayNumber - reference.DayNumber) <= options.UpdateWindowDays).ToList();
 
         if (report)
@@ -408,10 +408,10 @@ internal sealed class SubjectResolver(NpgsqlConnection connection, NpgsqlTransac
     /// states what was estimated or states it more precisely.</summary>
     private void Confirm(OccurrenceRow row, EventSpan? span, JsonObject? place, Guid postId)
     {
-        if (row.Predicted)
+        if (row.IsPredicted)
         {
             row.Record("predicted", row.Dates(), span is null ? null : Dates(span), postId, now);
-            row.Predicted = false;
+            row.IsPredicted = false;
             if (span is not null)
                 SetDates(row, span);
             if (row.Place is null && place is not null)

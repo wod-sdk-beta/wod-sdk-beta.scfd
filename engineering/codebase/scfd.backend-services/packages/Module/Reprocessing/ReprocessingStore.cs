@@ -120,10 +120,10 @@ internal static class ReprocessingStore
                   {demand} {before} {follows}),
             eligible AS (SELECT * FROM scope WHERE mode='auto' OR mode='manual' AND @explicit),
             queued AS (
-                INSERT INTO scfd.post_work(post_id,kind,content_hash,queued_at,not_before,run_id,explicit)
+                INSERT INTO scfd.post_work(post_id,kind,content_hash,queued_at,not_before,run_id,is_explicit)
                 SELECT id,@kind,hash,@now,@now,@run,@explicit FROM eligible
                 ON CONFLICT (post_id,kind) DO UPDATE SET content_hash=EXCLUDED.content_hash,queued_at=EXCLUDED.queued_at,
-                    not_before=EXCLUDED.not_before,attempts=0,last_error=NULL,run_id=EXCLUDED.run_id,explicit=EXCLUDED.explicit
+                    not_before=EXCLUDED.not_before,attempts=0,last_error=NULL,run_id=EXCLUDED.run_id,is_explicit=EXCLUDED.is_explicit
                 WHERE scfd.post_work.lease_owner IS NULL OR scfd.post_work.lease_until<@now
                 RETURNING post_id)
             SELECT (SELECT count(*) FROM queued),(SELECT count(*) FROM eligible),

@@ -256,7 +256,7 @@ public sealed partial class PostSourceAssetsTests
         fixture.Fetcher.Requests.Should().ContainSingle().Which.Uri.ToString().Should().Be(SecondImage, "nothing was fetched for the off source");
         (await fixture.ScalarAsync<long>("SELECT count(*) FROM scfd.source_assets WHERE file_id IS NULL")).Should().Be(1, "its row stays queued");
 
-        await fixture.ExecuteAsync("UPDATE scfd.catalog_sources SET turned_on=true WHERE key=@key", ("key", Fixture.OffKey));
+        await fixture.ExecuteAsync("UPDATE scfd.catalog_sources SET is_turned_on=true WHERE key=@key", ("key", Fixture.OffKey));
         var resumed = (await fixture.ClaimAssetAsync())!;
 
         resumed.Url.Should().Be(CdnImage, "turning the source on resumes the queued copy as it was");
@@ -577,7 +577,7 @@ public sealed partial class PostSourceAssetsTests
         /// <summary>Stamps the source with a catalog entry and records the entry as turned off.</summary>
         public async Task TurnOffAsync(Lane lane) => await ExecuteAsync("""
             UPDATE scfd.post_sources SET catalog_key=@key WHERE id=@source;
-            INSERT INTO scfd.catalog_sources(key,turned_on,changed_by) VALUES (@key,false,'subject-1') ON CONFLICT (key) DO UPDATE SET turned_on=false
+            INSERT INTO scfd.catalog_sources(key,is_turned_on,updated_by) VALUES (@key,false,'subject-1') ON CONFLICT (key) DO UPDATE SET is_turned_on=false
             """, ("key", OffKey), ("source", Guid.Parse(lane.PostSource)));
 
         public async Task<HttpClient> ReaderAsync(string tenant, string scope)

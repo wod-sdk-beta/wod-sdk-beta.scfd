@@ -86,7 +86,7 @@ internal sealed class ImpliedTagResolver(IServiceProvider services)
         var nodes = declared.Select(implied => implied.Domain.Trim().ToLowerInvariant()).Distinct(StringComparer.Ordinal).ToArray();
         var known = new HashSet<string>(StringComparer.Ordinal);
         await using (var command = PostSql.Command(connection, transaction,
-                         "SELECT key FROM scfd.taxonomy_nodes WHERE active AND key=ANY(@nodes)", ("nodes", nodes)))
+                         "SELECT key FROM scfd.taxonomy_nodes WHERE is_active AND key=ANY(@nodes)", ("nodes", nodes)))
         await using (var reader = await command.ExecuteReaderAsync(ct))
             while (await reader.ReadAsync(ct))
                 known.Add(reader.GetString(0));

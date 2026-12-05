@@ -339,7 +339,7 @@ public sealed class SelectorRulesTests
             TenantId = Guid.NewGuid(), Name = "ocharo-events", Selector = selector, Schema = "wow2.event.v1",
         };
         var match = new SubscriptionMatch { SelectorVersion = 2, Verdict = SelectorVerdict.NoMatch, Clauses = ["exclude-timeframe:past"] };
-        var change = new SelectorChange { Selector = selector, WindowSinceUtc = new DateTimeOffset(2026, 11, 1, 0, 0, 0, TimeSpan.Zero), ChangedBy = "operator" };
+        var change = new SelectorChange { Selector = selector, WindowSinceUtc = new DateTimeOffset(2026, 11, 1, 0, 0, 0, TimeSpan.Zero), UpdatedBy = "operator" };
 
         var declarationJson = JsonSerializer.Serialize(declaration, JsonOptionsConstants.Default);
         var matchJson = JsonSerializer.Serialize(match, JsonOptionsConstants.Default);

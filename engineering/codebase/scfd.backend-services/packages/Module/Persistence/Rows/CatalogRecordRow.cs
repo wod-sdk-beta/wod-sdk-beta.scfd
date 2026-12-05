@@ -7,9 +7,9 @@ internal sealed class CatalogRecordRow
 
     public required string Key { get; set; }
 
-    public required bool TurnedOn { get; set; }
+    public required bool IsTurnedOn { get; set; }
 
-    public required DateTimeOffset ChangedAt { get; set; }
+    public required DateTimeOffset UpdatedAt { get; set; }
 
-    public required string ChangedBy { get; set; }
+    public required string UpdatedBy { get; set; }
 }

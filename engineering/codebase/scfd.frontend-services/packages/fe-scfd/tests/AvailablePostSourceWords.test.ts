@@ -8,7 +8,7 @@ describe('available source words', () => {
   });
 
   it('says when an entry was turned off as a lowercase pill label', () => {
-    expect(catalogOffText({ changedAtUtc: '2026-11-18T12:00:00Z' })).toBe('turned off 18 Nov 2026');
-    expect(catalogOffText({ changedAtUtc: undefined })).toBe('turned off');
+    expect(catalogOffText({ updatedAtUtc: '2026-11-18T12:00:00Z' })).toBe('turned off 18 Nov 2026');
+    expect(catalogOffText({ updatedAtUtc: undefined })).toBe('turned off');
   });
 });

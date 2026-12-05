@@ -131,7 +131,7 @@ public sealed class SubscriptionsVerbTests
             "the three held posts and every live post in the window are re-judged: the fashion week leaves, the untagged post waits");
         set.Error.Should().Contain("selector changed to v2").And.Contain("1 unmatched");
         (await world.CountAsync("SELECT count(*) FROM scfd.subscription_selectors WHERE subscription_id=@id", subscription.Id)).Should().Be(2);
-        (await world.TextAsync("SELECT changed_by FROM scfd.subscription_selectors WHERE subscription_id=@id AND version=2", subscription.Id)).Should().Be("dev-check");
+        (await world.TextAsync("SELECT updated_by FROM scfd.subscription_selectors WHERE subscription_id=@id AND version=2", subscription.Id)).Should().Be("dev-check");
         (await world.CountAsync("SELECT count(*) FROM scfd.subscription_event WHERE subscription_id=@id AND type='post.unmatched' AND reason='resync'", subscription.Id))
             .Should().Be(1);
 

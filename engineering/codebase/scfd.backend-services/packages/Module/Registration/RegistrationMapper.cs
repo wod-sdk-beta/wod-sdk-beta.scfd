@@ -19,7 +19,7 @@ internal static class RegistrationMapper
         Slug = row.Slug,
         Name = row.Name,
         State = row.State,
-        PlatformCredentialsAllowed = row.PlatformCredentialsAllowed,
+        PlatformCredentialsAllowed = row.IsPlatformCredentialsAllowed,
         CreatedAtUtc = row.CreatedAt,
     };
 
@@ -83,7 +83,7 @@ internal static class RegistrationMapper
         Name = row.Name,
         State = row.State,
         PauseReason = row.PauseReason,
-        Pinned = row.Pinned,
+        Pinned = row.IsPinned,
         Ai = row.AiMode,
         Limits = StoreJson.Read(row.Limits, new PipelineLimits()),
         Steps = StoreJson.Read<IReadOnlyDictionary<string, StepOverride>>(row.StepOverrides, new Dictionary<string, StepOverride>()),
@@ -104,7 +104,7 @@ internal static class RegistrationMapper
         Cron = row.Cron,
         TimeZone = row.TimeZone,
         Window = row.WindowStart is { } start && row.WindowEnd is { } end ? new ScheduleWindow { Start = start, End = end } : null,
-        Enabled = row.Enabled,
+        Enabled = row.IsEnabled,
         NextDueAtUtc = row.NextDueAt,
         Stage = row.StageOptions is not null
             && JsonSerializer.Deserialize<PipelineStageOptions>(row.StageOptions, JsonOptionsConstants.Default) is { } stage

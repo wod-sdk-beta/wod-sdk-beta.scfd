@@ -165,7 +165,7 @@ public sealed class SelectorContractPagesTests
                     Include = [new SelectorPostSourceRef { PostPublisherId = Guid.Parse(postPublisherId), Context = new Dictionary<string, string> { ["defaultKind"] = "exhibition" } }],
                 },
             },
-            ChangedBy = "contract",
+            UpdatedBy = "contract",
         })).ValueOrThrow();
 
         change.Changed.Should().BeTrue();

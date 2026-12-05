@@ -212,7 +212,7 @@ public sealed class PipelineStages(
                        COALESCE(@disabled::boolean, (SELECT stage_options->>'disabled'='true'
                            FROM scfd.schedules WHERE pipeline_id=@pipeline AND kind=@kind), false),
                        EXISTS (SELECT 1 FROM scfd.schedules
-                           WHERE pipeline_id=@pipeline AND kind='capture' AND enabled AND mode<>'manual')
+                           WHERE pipeline_id=@pipeline AND kind='capture' AND is_enabled AND mode<>'manual')
                 """, ("pipeline", pipeline.Id), ("kind", kind), ("disabled", schedule.Stage.Disabled));
             await using var reader = await command.ExecuteReaderAsync(ct);
             await reader.ReadAsync(ct);
@@ -235,22 +235,22 @@ public sealed class PipelineStages(
         bool wasLive = tracksLiveness && await IsLiveAsync(connection, transaction, pipeline.Id, kind, ct);
         int changed = await EngineSql.ExecuteAsync(connection, transaction, """
             INSERT INTO scfd.schedules(id,pipeline_id,kind,mode,every_interval,max_interval,cron,
-                time_zone,window_start,window_end,enabled,created_at,stage_options)
+                time_zone,window_start,window_end,is_enabled,created_at,stage_options)
             VALUES(@id,@pipeline,@kind,@mode,@every,@max,@cron,@zone,@start,@end,@enabled,@now,@stage::jsonb)
             ON CONFLICT(pipeline_id,kind) DO UPDATE SET
                 mode=excluded.mode,every_interval=excluded.every_interval,max_interval=excluded.max_interval,cron=excluded.cron,
                 time_zone=excluded.time_zone,window_start=excluded.window_start,window_end=excluded.window_end,
-                enabled=excluded.enabled,
+                is_enabled=excluded.is_enabled,
                 stage_options=CASE WHEN excluded.stage_options->>'disabled' IS NULL
                     AND scfd.schedules.stage_options->>'disabled' IS NOT NULL
                     THEN jsonb_set(excluded.stage_options,'{disabled}',scfd.schedules.stage_options->'disabled')
                     ELSE excluded.stage_options END,
                 next_due_at=CASE WHEN (scfd.schedules.mode,scfd.schedules.every_interval,scfd.schedules.max_interval,
                     scfd.schedules.cron,scfd.schedules.time_zone,scfd.schedules.window_start,scfd.schedules.window_end,
-                    scfd.schedules.enabled, scfd.schedules.stage_options->>'startsOn',
+                    scfd.schedules.is_enabled, scfd.schedules.stage_options->>'startsOn',
                     coalesce(scfd.schedules.stage_options->>'disabled','false')) IS DISTINCT FROM
                     (excluded.mode,excluded.every_interval,excluded.max_interval,excluded.cron,excluded.time_zone,
-                    excluded.window_start,excluded.window_end,excluded.enabled,excluded.stage_options->>'startsOn',
+                    excluded.window_start,excluded.window_end,excluded.is_enabled,excluded.stage_options->>'startsOn',
                     coalesce(excluded.stage_options->>'disabled',scfd.schedules.stage_options->>'disabled','false'))
                     THEN NULL ELSE scfd.schedules.next_due_at END
             WHERE NOT @seed OR scfd.schedules.stage_options IS NULL
@@ -335,7 +335,7 @@ public sealed class PipelineStages(
         CancellationToken ct)
     {
         await using var command = EngineSql.Command(connection, transaction, """
-            SELECT EXISTS (SELECT 1 FROM scfd.schedules WHERE pipeline_id=@pipeline AND kind=@kind AND enabled AND mode<>'manual'
+            SELECT EXISTS (SELECT 1 FROM scfd.schedules WHERE pipeline_id=@pipeline AND kind=@kind AND is_enabled AND mode<>'manual'
                 AND stage_options->>'disabled' IS DISTINCT FROM 'true')
             """, ("pipeline", pipelineId), ("kind", kind));
 

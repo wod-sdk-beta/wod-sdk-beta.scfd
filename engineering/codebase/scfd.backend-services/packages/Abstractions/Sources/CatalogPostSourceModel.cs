@@ -28,10 +28,10 @@ public sealed record CatalogPostSourceModel
     public required CatalogState State { get; init; }
 
     /// <summary>Gets when the entry's record last changed (UTC); null when the entry has no record.</summary>
-    public DateTimeOffset? ChangedAtUtc { get; init; }
+    public DateTimeOffset? UpdatedAtUtc { get; init; }
 
     /// <summary>Gets who changed it: an Identity subject, <c>operator-key</c>, <c>setup</c> or <c>existing</c>; null with no record.</summary>
-    public string? ChangedBy { get; init; }
+    public string? UpdatedBy { get; init; }
 
     /// <summary>Gets the sources the entry set up on this instance, across containers.</summary>
     public required IReadOnlyList<CatalogPostSourceRef> PostSources { get; init; }

@@ -41,7 +41,7 @@ public sealed class PostSourceAssetStore([FromKeyedServices(ScfdModuleConstants.
                 CROSS JOIN LATERAL (SELECT lower(substring(m.value->>'url' from '^https://([A-Za-z0-9.-]+)/')) AS host) h
                 WHERE s.state='active' AND s.permission IN ('open','granted')
                     AND p.merged_into IS NULL AND p.state<>'gone' AND l.retired_at IS NULL
-                    AND l.first_seen_at >= (SELECT collect_after FROM scfd.source_image_policy WHERE singleton)
+                    AND l.first_seen_at >= (SELECT collect_after FROM scfd.source_image_policy WHERE is_singleton)
                     AND m.value->>'kind'='image' AND m.position<=COALESCE(lim.max_images,@images)
                     AND length(m.value->>'url')<=2000
                     AND ((s.family IN ('site','page','structured','render','feed','listing') AND s.posture='own_fetch'
@@ -89,7 +89,7 @@ public sealed class PostSourceAssetStore([FromKeyedServices(ScfdModuleConstants.
                             -- is a source the instance turned off is not fetched; its copy stays queued and unclaimed until one is on.
                             AND EXISTS (SELECT 1 FROM scfd.post_links gl JOIN scfd.post_sources gs ON gs.id=gl.post_source_id
                                 WHERE gl.post_id=p.id AND gl.retired_at IS NULL
-                                    AND NOT EXISTS (SELECT 1 FROM scfd.catalog_sources cg WHERE cg.key=gs.catalog_key AND NOT cg.turned_on))))
+                                    AND NOT EXISTS (SELECT 1 FROM scfd.catalog_sources cg WHERE cg.key=gs.catalog_key AND NOT cg.is_turned_on))))
                     AND (h.paused_until IS NULL OR h.paused_until<=now())
                     AND (h.retry_after_until IS NULL OR h.retry_after_until<=now())
                 ORDER BY CASE WHEN a.kind='favicon' THEN 0 ELSE 1 END,a.retry_at,a.id

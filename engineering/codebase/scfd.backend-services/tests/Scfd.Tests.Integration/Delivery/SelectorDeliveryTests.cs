@@ -228,7 +228,7 @@ public sealed class SelectorDeliveryTests
 
         first.Data.Should().ContainSingle().Which.PostId.Should().Be(leaving.Post.Id);
 
-        var change = PostHost.Value(await host.Delivery.SetSelectorAsync(subscription.Id, new SelectorChange { Selector = Sports, ChangedBy = "operator" }));
+        var change = PostHost.Value(await host.Delivery.SetSelectorAsync(subscription.Id, new SelectorChange { Selector = Sports, UpdatedBy = "operator" }));
 
         change.Changed.Should().BeTrue();
         change.Subscription.SelectorVersion.Should().Be(2);
@@ -248,7 +248,7 @@ public sealed class SelectorDeliveryTests
         page.Data[0].ItemId.Should().Be(Item(leaving.Post.Id, 1, DeliveryEventType.PostUnmatched, ":s2"));
         page.Data[1].ItemId.Should().Be(Item(joining.Post.Id, 1, DeliveryEventType.PostNew, ":s2"));
         (await host.ScalarAsync<string>("""
-            SELECT changed_by || '|' || (counts->>'considered') || ',' || (counts->>'newMatches') || ',' || (counts->>'unmatched') || ',' || (counts->>'rematched')
+            SELECT updated_by || '|' || (counts->>'considered') || ',' || (counts->>'newMatches') || ',' || (counts->>'unmatched') || ',' || (counts->>'rematched')
                 || ',' || (counts->>'pending') FROM scfd.subscription_selectors WHERE subscription_id=@id AND version=2
             """, ("id", subscription.Id))).Should().Be("operator|3,1,1,0,1");
         (await host.ScalarAsync<long>("SELECT count(*) FROM scfd.subscription_selectors WHERE subscription_id=@id", ("id", subscription.Id))).Should().Be(2);

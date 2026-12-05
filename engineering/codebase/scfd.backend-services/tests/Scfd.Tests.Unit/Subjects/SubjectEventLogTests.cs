@@ -41,7 +41,7 @@ public sealed class SubjectEventLogTests
         var held = Row(subject, new DateOnly(2025, 10, 20));
         var predicted = Row(subject, new DateOnly(2026, 10, 19), predicted: true);
         var before = SubjectEventLog.Take(subject, [held, predicted]);
-        predicted.Predicted = false;
+        predicted.IsPredicted = false;
         predicted.Certainty = "stated";
         predicted.Starts = new DateOnly(2026, 10, 18);
         var next = Row(subject, new DateOnly(2027, 10, 18), predicted: true);
@@ -150,7 +150,7 @@ public sealed class SubjectEventLogTests
     private static OccurrenceRow Row(SubjectRow subject, DateOnly starts, bool predicted = false) => new()
     {
         Id = Guid.NewGuid(), SubjectId = subject.Id, Label = starts.Year.ToString(System.Globalization.CultureInfo.InvariantCulture), Starts = starts,
-        Ends = starts.AddDays(5), Precision = "day", Certainty = predicted ? "estimated" : "stated", Predicted = predicted, Status = "scheduled",
+        Ends = starts.AddDays(5), Precision = "day", Certainty = predicted ? "estimated" : "stated", IsPredicted = predicted, Status = "scheduled",
         Place = new JsonObject { ["venue"] = "Uzexpocentre", ["city"] = "Tashkent", ["country"] = "Uzbekistan" }, IsNew = true,
     };
 }

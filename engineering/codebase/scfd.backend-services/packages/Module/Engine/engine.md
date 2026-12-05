@@ -9,7 +9,7 @@ calls the adapter's brokers.
 | the caller side of `Steps.ISourceAdapter` · `IStepBroker` | plans from `AdapterDescriptor`, layered adapter → source → pipeline → step, frozen into `runs.frozen` |
 | `Runs.*` vocabulary | statuses, triggers, reasons, item states, priorities |
 
-- Owns: `scfd.schedules.next_due_at` and the automatic `scfd.schedules.enabled=false`, `scfd.pipelines.failures_since`
+- Owns: `scfd.schedules.next_due_at` and the automatic `scfd.schedules.is_enabled=false`, `scfd.pipelines.failures_since`
   and `auto_off_*`, `scfd.runs`, `scfd.work_item` (the frontier), lane backoff and resource usage attribution, and the operator's reading pace (`scfd.host_state.min_delay_ms`, `IRunBroker.SetReadingPaceAsync`:
   1000–60000 ms per resolved host; it returns the source's health from `Sources/`). An adapter may declare a
   `SourceUrl` and matching `HostKey` separately from the source identity; legacy host sources use their handle.

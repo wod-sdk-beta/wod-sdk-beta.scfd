@@ -76,11 +76,11 @@ public sealed class ScfdEngine(
             $"""
             SELECT s.id,s.pipeline_id,s.next_due_at,s.kind FROM scfd.schedules s
             JOIN scfd.pipelines p ON p.id=s.pipeline_id JOIN scfd.post_sources src ON src.id=p.post_source_id
-            WHERE s.enabled AND s.mode<>'manual' AND p.state='active' AND src.state='active'
+            WHERE s.is_enabled AND s.mode<>'manual' AND p.state='active' AND src.state='active'
               AND s.stage_options->>'disabled' IS DISTINCT FROM 'true'
               AND (s.kind<>'capture' OR NOT EXISTS (
                   SELECT 1 FROM scfd.schedules staged WHERE staged.pipeline_id=s.pipeline_id
-                    AND staged.kind IN ('post_preview_capture','post_follow_up_capture') AND staged.enabled AND staged.mode<>'manual'
+                    AND staged.kind IN ('post_preview_capture','post_follow_up_capture') AND staged.is_enabled AND staged.mode<>'manual'
                     AND staged.stage_options->>'disabled' IS DISTINCT FROM 'true'))
               AND src.permission IN ('open','granted') AND NOT {CatalogGate.Off("src")} AND (s.next_due_at IS NULL OR s.next_due_at<=@now)
             ORDER BY s.next_due_at NULLS FIRST,s.id LIMIT 100
@@ -146,7 +146,7 @@ public sealed class ScfdEngine(
         {
             logger.LogWarning(error, "Disabling invalid {ScheduleKind} schedule {ScheduleId}", KindName(schedule.Kind), id);
             await EngineSql.ExecuteAsync(connection, transaction,
-                "UPDATE scfd.schedules SET enabled=false WHERE id=@id", cancellationToken, ("id", id));
+                "UPDATE scfd.schedules SET is_enabled=false WHERE id=@id", cancellationToken, ("id", id));
             return false;
         }
 
@@ -423,7 +423,7 @@ public sealed class ScfdEngine(
               AND w.due_at<=@now AND w.not_before<=@now
               AND (r.status IN ('queued','running') OR (r.status='paused' AND r.kind IN ('capture','sweep')
                 AND r.fetch_outcome='rate_limited' AND w.state='queued' AND w.outcome='rate_limited'))
-              AND NOT r.cancellation_requested AND p.state='active' AND s.permission IN ('open','granted')
+              AND NOT r.is_cancellation_requested AND p.state='active' AND s.permission IN ('open','granted')
               AND (s.state='active' OR (s.state='paused' AND r.status IN ('running','paused')))
               AND NOT {CatalogGate.PostSourceOff}
               AND (h.paused_until IS NULL OR h.paused_until<=@now)
@@ -567,7 +567,7 @@ public sealed class ScfdEngine(
         await using (NpgsqlCommand fence = EngineSql.Command(connection, transaction,
             """
             SELECT r.id FROM scfd.runs r WHERE r.id=@run AND r.status IN ('queued','running')
-              AND NOT r.cancellation_requested FOR UPDATE
+              AND NOT r.is_cancellation_requested FOR UPDATE
             """, ("run", claim.Item.RunId)))
         {
             if (await fence.ExecuteScalarAsync(ct) is not Guid)
@@ -656,7 +656,7 @@ public sealed class ScfdEngine(
             discovered = found;
             if (pageLimit)
                 await EngineSql.ExecuteAsync(connection, transaction,
-                    "UPDATE scfd.runs SET completion_reason=COALESCE(completion_reason,@reason),enumeration_complete=false WHERE id=@id",
+                    "UPDATE scfd.runs SET completion_reason=COALESCE(completion_reason,@reason),is_enumeration_complete=false WHERE id=@id",
                     ct, ("id", claim.Item.RunId), ("reason", SnakeCaseEnum<RunReason>.ToText(RunReason.PageLimit)));
         }
         else if (limit is null && result.Outcome == FetchOutcome.Ok && claim.Frozen.Kind != WorkKind.PostFollowUpCapture)
@@ -674,7 +674,7 @@ public sealed class ScfdEngine(
                 if (existing >= max)
                 {
                     await EngineSql.ExecuteAsync(connection, transaction,
-                        "UPDATE scfd.runs SET completion_reason=@reason,enumeration_complete=false WHERE id=@id", ct,
+                        "UPDATE scfd.runs SET completion_reason=@reason,is_enumeration_complete=false WHERE id=@id", ct,
                         ("id", claim.Item.RunId), ("reason", SnakeCaseEnum<RunReason>.ToText(RunReason.ItemLimit)));
                     break;
                 }
@@ -690,7 +690,7 @@ public sealed class ScfdEngine(
             }
             if (pageLimit)
                 await EngineSql.ExecuteAsync(connection, transaction,
-                    "UPDATE scfd.runs SET completion_reason=coalesce(completion_reason,@reason),enumeration_complete=false WHERE id=@id",
+                    "UPDATE scfd.runs SET completion_reason=coalesce(completion_reason,@reason),is_enumeration_complete=false WHERE id=@id",
                     ct, ("id", claim.Item.RunId), ("reason", SnakeCaseEnum<RunReason>.ToText(RunReason.PageLimit)));
         }
 
@@ -736,7 +736,7 @@ public sealed class ScfdEngine(
             UPDATE scfd.runs SET pages=pages+CASE WHEN @deferred THEN 0 ELSE 1 END,
               captured=captured+@captured,new_posts=new_posts+@created,unchanged=unchanged+@unchanged,
               discovered=discovered+@discovered,failed=failed+@failed,requests=requests+@requests,bytes=bytes+@bytes,
-              cost_usd_est=cost_usd_est+@cost,enumeration_complete=(enumeration_complete OR @complete) AND completion_reason IS NULL,
+              cost_usd_est=cost_usd_est+@cost,is_enumeration_complete=(is_enumeration_complete OR @complete) AND completion_reason IS NULL,
               fetch_outcome=CASE WHEN @ok THEN fetch_outcome ELSE @outcome END,message=@message WHERE id=@run
             """, ct, ("id", claim.Item.WorkItemId), ("run", claim.Item.RunId), ("now", now),
             ("state", deferred ? "queued" : ok ? "done" : refused ? "blocked" : "failed"),
@@ -780,7 +780,7 @@ public sealed class ScfdEngine(
             await using NpgsqlCommand finish = EngineSql.Command(connection, transaction,
                 $"""
                 UPDATE scfd.runs r SET status='partial',finished_at=@now,completion_reason=@reason,
-                  enumeration_complete=false WHERE r.id=@run RETURNING {PipelineAutoOff.Verdict}
+                  is_enumeration_complete=false WHERE r.id=@run RETURNING {PipelineAutoOff.Verdict}
                 """, ("run", claim.Item.RunId), ("now", now),
                 ("reason", SnakeCaseEnum<RunReason>.ToText(limit ?? RunReason.SourceOutcome)));
             verdict = await finish.ExecuteScalarAsync(ct) as string;

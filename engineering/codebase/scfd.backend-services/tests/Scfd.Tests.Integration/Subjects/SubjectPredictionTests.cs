@@ -64,7 +64,7 @@ public sealed class SubjectPredictionTests
     }
 
     private static Task<string> PredictedAsync(TagsHost host, Guid subjectId) => host.ScalarAsync<string>("""
-        SELECT COALESCE(string_agg(starts::text, ',' ORDER BY starts), '') FROM scfd.subject_occurrences WHERE subject_id=@subject AND predicted
+        SELECT COALESCE(string_agg(starts::text, ',' ORDER BY starts), '') FROM scfd.subject_occurrences WHERE subject_id=@subject AND is_predicted
         """, ("subject", subjectId));
 
     private static Task<int> RollAsync(TagsHost host) => SubjectBroker.RollPredictionsAsync(

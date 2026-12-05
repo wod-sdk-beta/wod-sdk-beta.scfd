@@ -15,7 +15,7 @@ internal sealed class TenantRow
 
     public required TenantState State { get; set; }
 
-    public required bool PlatformCredentialsAllowed { get; set; }
+    public required bool IsPlatformCredentialsAllowed { get; set; }
 
     public required DateTimeOffset CreatedAt { get; set; }
 }

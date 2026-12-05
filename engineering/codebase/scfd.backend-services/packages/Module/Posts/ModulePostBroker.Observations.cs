@@ -65,7 +65,7 @@ internal sealed partial class ModulePostBroker
         var missing = Convert.ToInt32(await PostSql.ScalarAsync(connection, transaction, """
             UPDATE scfd.link_schedule SET last_checked_at=@now,check_count=check_count+1,
                 consecutive_missing=CASE WHEN @present THEN 0 ELSE consecutive_missing+1 END,last_outcome=@outcome,
-                last_seen_at=CASE WHEN @present THEN @now ELSE last_seen_at END,next_check_at=@next,due=true
+                last_seen_at=CASE WHEN @present THEN @now ELSE last_seen_at END,next_check_at=@next,is_due=true
             WHERE link_id=@link RETURNING consecutive_missing
             """, cancellationToken, ("now", now), ("present", observation.Signal == LinkSignal.Present),
             ("outcome", observation.Signal.ToString()), ("next", now.AddHours(6)), ("link", link.Id)));

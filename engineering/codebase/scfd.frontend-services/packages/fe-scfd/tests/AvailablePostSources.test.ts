@@ -33,8 +33,8 @@ const afisha: CatalogPostSourceModel = {
   ],
   channels: 6,
   state: 'on',
-  changedAtUtc: '2026-10-01T09:00:00Z',
-  changedBy: 'existing',
+  updatedAtUtc: '2026-10-01T09:00:00Z',
+  updatedBy: 'existing',
   postSources: [
     { postSourceId: 'source-1', name: 'Afisha.uz' },
     { postSourceId: 'source-2', name: 'Afisha Telegram' },
@@ -48,8 +48,8 @@ const kultura: CatalogPostSourceModel = {
   hosts: [{ family: 'site', handle: 'kultura.uz' }],
   channels: 2,
   state: 'off',
-  changedAtUtc: '2026-11-08T12:00:00Z',
-  changedBy: 'operator-key',
+  updatedAtUtc: '2026-11-08T12:00:00Z',
+  updatedBy: 'operator-key',
   postSources: [{ postSourceId: 'source-3', name: 'Kultura.uz' }],
 };
 const philharmonic: CatalogPostSourceModel = {
@@ -131,8 +131,8 @@ function service(catalog: CatalogPostSourceModel[] = [afisha, kultura, philharmo
         const next: CatalogPostSourceModel = {
           ...entry,
           state: turnedOn ? 'on' : 'off',
-          changedAtUtc: '2026-11-10T12:00:00Z',
-          changedBy: 'operator-key',
+          updatedAtUtc: '2026-11-10T12:00:00Z',
+          updatedBy: 'operator-key',
         };
         state.catalog = state.catalog.map((item) => (item.key === key ? next : item));
         return Response.json({ data: next });

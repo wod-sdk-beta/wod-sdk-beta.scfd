@@ -19,7 +19,7 @@ internal sealed class PostSourceSectionRegistration(ScfdDbContext db, IEnumerabl
             return;
 
         // A source the instance turned off is skipped: staging adds dormant pipelines to it, and nothing of it changes while it is off.
-        var off = await db.CatalogRecords.AsNoTracking().Where(record => !record.TurnedOn).Select(record => record.Key).ToListAsync(ct);
+        var off = await db.CatalogRecords.AsNoTracking().Where(record => !record.IsTurnedOn).Select(record => record.Key).ToListAsync(ct);
         var sources = await db.PostSources.AsNoTracking().Where(row => row.State == PostSourceState.Active
             && row.Permission != PostSourcePermission.Denied && (row.CatalogKey == null || !off.Contains(row.CatalogKey))).ToListAsync(ct);
         foreach (PostSourceRow row in sources)
@@ -75,7 +75,7 @@ internal sealed class PostSourceSectionRegistration(ScfdDbContext db, IEnumerabl
             {
                 Id = Guid.CreateVersion7(now), PostSourceId = source.Id,
                 Name = $"{section.Label} ({section.Locale})", ScopeKey = key!, Scope = StoreJson.Write(scope),
-                State = PipelineRules.InitialState(source.Permission), StateSince = now, Pinned = false, AiMode = AiMode.Off,
+                State = PipelineRules.InitialState(source.Permission), StateSince = now, IsPinned = false, AiMode = AiMode.Off,
                 Limits = StoreJson.Write(new PipelineLimits
                 {
                     MaxPages = 5, MaxItems = 150, MaxRequests = 180, MaxBytes = 30_000_000,

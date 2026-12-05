@@ -294,7 +294,7 @@ camelCase, enums as labels, nulls omitted (§ Wire):
 ```
 
 - A request: `SubscriptionDeclaration` with `selector` and `name` (`pipelineId` is now optional: a channel needs it, a
-  selector refuses it); a change: `SelectorChange { selector, windowSinceUtc?, changedBy? }`.
+  selector refuses it); a change: `SelectorChange { selector, windowSinceUtc?, updatedBy? }`.
 - A subscription reads back `name`, `selector` and `selectorVersion` (from 1, raised by each change).
 
 ### Limits
@@ -411,7 +411,7 @@ other type is a lifecycle write (`link.state`, `post.merged`, `post.unmerged`, `
   most 10,000 posts; a larger window is refused and nothing is written). A post held and no longer matching arrives as
   `post.unmatched` (reason `resync`), an unmatched post that matches again as `post.changed` (`resync`), a live post not
   held that now matches as `post.new` (`backfill`); a pending post is counted. Item ids carry `:s{version}`. Each version
-  and its counts are kept in `scfd.subscription_selectors`, with `changedBy`.
+  and its counts are kept in `scfd.subscription_selectors`, with `updatedBy`.
 - `SetStateAsync`: `active` ↔ `suspended`; any state → `archived`; `archived` → another state is a `Conflict`; the same
   state returns the subscription unchanged.
 - After a subscribe or a change commits, the module calls each registered selector-change hook with the subscription and

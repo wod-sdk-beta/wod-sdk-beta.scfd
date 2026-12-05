@@ -28,7 +28,7 @@ internal sealed class ScheduleRow
 
     public TimeOnly? WindowEnd { get; set; }
 
-    public required bool Enabled { get; set; }
+    public required bool IsEnabled { get; set; }
 
     public string? StageOptions { get; set; }
 

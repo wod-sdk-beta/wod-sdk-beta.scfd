@@ -43,7 +43,7 @@ public sealed class PostSourceCatalogController(ISender sender) : ControllerBase
     [ProducesResponseType<ApiResponse<CatalogPostSourceModel>>(StatusCodes.Status200OK)]
     public async Task<IActionResult> Switch(string key, [FromBody] CatalogSwitchRequest request, CancellationToken ct)
     {
-        var command = new SwitchCatalogPostSourceCommand(key, request.TurnedOn, ChangedBy());
+        var command = new SwitchCatalogPostSourceCommand(key, request.TurnedOn, UpdatedBy());
         var result = await sender.SendAsync(command, ct);
 
         return result.Match<IActionResult>(
@@ -51,7 +51,7 @@ public sealed class PostSourceCatalogController(ISender sender) : ControllerBase
             failure => this.ToProblem(failure.Error));
     }
 
-    private string ChangedBy()
+    private string UpdatedBy()
     {
         var key = User.Identities.Where(identity => identity.IsAuthenticated)
             .Select(identity => identity.FindFirst(ApiKeyAuthenticationDefaults.KeyIdClaim)?.Value)
@@ -59,10 +59,10 @@ public sealed class PostSourceCatalogController(ISender sender) : ControllerBase
 
         if (key is not null)
         {
-            return PostSourceCatalogConstants.ChangedByOperatorKey;
+            return PostSourceCatalogConstants.UpdatedByOperatorKey;
         }
 
         string? subject = User.FindFirst("sub")?.Value;
-        return string.IsNullOrWhiteSpace(subject) ? PostSourceCatalogConstants.ChangedByOperatorKey : subject;
+        return string.IsNullOrWhiteSpace(subject) ? PostSourceCatalogConstants.UpdatedByOperatorKey : subject;
     }
 }

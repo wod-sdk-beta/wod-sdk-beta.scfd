@@ -136,7 +136,7 @@ internal sealed class SubjectBroker(
         int moved = 0;
         foreach (var row in fromRows)
         {
-            if (row.Predicted)
+            if (row.IsPredicted)
             {
                 row.Deleted = true;
                 continue;
@@ -145,7 +145,7 @@ internal sealed class SubjectBroker(
             moved++;
             var match = resolver.Match(intoRows, new EventSpan(row.Starts, row.Ends, row.Precision, row.Certainty), SubjectNames.Year(row.Label));
 
-            if (match is { Predicted: false })
+            if (match is { IsPredicted: false })
             {
                 Fold(row, match, now);
                 repoint.Add((row.Id, match.Id));
@@ -153,7 +153,7 @@ internal sealed class SubjectBroker(
                 continue;
             }
 
-            if (match is { Predicted: true })
+            if (match is { IsPredicted: true })
             {
                 repoint.Add((match.Id, row.Id));
                 match.Deleted = true;
@@ -286,7 +286,7 @@ internal sealed class SubjectBroker(
         await using (var connection = await dataSource.OpenConnectionAsync(ct))
         await using (var command = PostSql.Command(connection, null, """
                          SELECT DISTINCT o.subject_id FROM scfd.subject_occurrences o JOIN scfd.subjects e ON e.id=o.subject_id
-                         WHERE o.predicted AND o.starts<@today AND e.merged_into IS NULL AND e.subject_type=@type
+                         WHERE o.is_predicted AND o.starts<@today AND e.merged_into IS NULL AND e.subject_type=@type
                          ORDER BY o.subject_id
                          """, ("today", today), ("type", SubjectConstants.EventType)))
         await using (var reader = await command.ExecuteReaderAsync(ct))
@@ -407,7 +407,7 @@ internal sealed class SubjectBroker(
     private static SubjectOccurrenceModel Model(OccurrenceRow row) => new()
     {
         Id = row.Id, Label = row.Label, Starts = row.Starts, Ends = row.Ends, Precision = row.Precision, Certainty = row.Certainty,
-        Predicted = row.Predicted, Status = row.Status, Place = Element(row.Place), History = Element(row.History)!.Value,
+        Predicted = row.IsPredicted, Status = row.Status, Place = Element(row.Place), History = Element(row.History)!.Value,
     };
 
     private static JsonElement? Element(JsonNode? node) =>

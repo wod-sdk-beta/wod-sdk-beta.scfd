@@ -8,4 +8,4 @@ namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.ApiOperations.Sources.Commands;
 internal sealed record SwitchCatalogPostSourceCommand(
     string Key,
     bool TurnedOn,
-    string ChangedBy) : ICommand<AppResult<CatalogPostSourceModel>>;
+    string UpdatedBy) : ICommand<AppResult<CatalogPostSourceModel>>;

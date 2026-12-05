@@ -8,7 +8,7 @@ namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.PostExtraction;
 /// <summary>Represents one claimed queue row: the post, its use case and the content it waits to process; a re-run's row
 /// carries its run and whether an operator named the post.</summary>
 internal sealed record PostExtractionClaim(Guid PostId, string UseCase, byte[] ContentHash, int Attempts,
-    Guid? RunId = null, bool Explicit = false);
+    Guid? RunId = null, bool IsExplicit = false);
 
 /// <summary>Represents one extraction answer to store: a done answer carries the validated answer, role and flags. The cost of
 /// the run that gave it, in millionths of a dollar, is not stored here (the inference log keeps it); a delivered listing answer
@@ -74,7 +74,7 @@ internal static class PostExtractionStore
         byte[] contentHash, string useCase, DateTimeOffset now, CancellationToken ct, Guid? runId = null, bool explicitRow = false,
         bool force = false) =>
         PostSql.ExecuteAsync(connection, transaction, $"""
-            INSERT INTO scfd.post_work(post_id,kind,content_hash,queued_at,not_before,run_id,explicit)
+            INSERT INTO scfd.post_work(post_id,kind,content_hash,queued_at,not_before,run_id,is_explicit)
             SELECT p.id,@kind,@hash,@now,@now,CAST(@run AS uuid),@explicit FROM scfd.posts p
             WHERE p.id=@post AND p.merged_into IS NULL AND p.purged_at IS NULL
               AND (@force OR NOT EXISTS(SELECT 1 FROM scfd.post_extractions e
@@ -82,7 +82,7 @@ internal static class PostExtractionStore
               AND (@explicit AND {PostTagsStore.ModeSql}<>'off' OR NOT @explicit AND {PostTagsStore.AutoSql})
             ON CONFLICT (post_id,kind) DO UPDATE SET content_hash=EXCLUDED.content_hash,queued_at=EXCLUDED.queued_at,
                 not_before=EXCLUDED.not_before,attempts=0,last_error=NULL,run_id=COALESCE(EXCLUDED.run_id,scfd.post_work.run_id),
-                explicit=scfd.post_work.explicit OR EXCLUDED.explicit
+                is_explicit=scfd.post_work.is_explicit OR EXCLUDED.is_explicit
             WHERE scfd.post_work.content_hash<>EXCLUDED.content_hash
                OR @force AND (scfd.post_work.lease_owner IS NULL OR scfd.post_work.lease_until<@now)
             """, ct, ("kind", useCase), ("hash", contentHash), ("now", now), ("post", postId),
@@ -100,7 +100,7 @@ internal static class PostExtractionStore
                   WHERE kind=ANY(@kinds) AND not_before<=@now AND (lease_until IS NULL OR lease_until<@now)
                   ORDER BY not_before,post_id,kind LIMIT @batch FOR UPDATE SKIP LOCKED) due
             WHERE w.post_id=due.post_id AND w.kind=due.kind
-            RETURNING w.post_id,w.kind,w.content_hash,w.attempts,w.run_id,w.explicit
+            RETURNING w.post_id,w.kind,w.content_hash,w.attempts,w.run_id,w.is_explicit
             """, ("owner", owner), ("until", now + lease), ("kinds", PostExtractionConstants.UseCases.ToArray()), ("now", now), ("batch", batch));
         await using var reader = await command.ExecuteReaderAsync(ct);
         while (await reader.ReadAsync(ct))

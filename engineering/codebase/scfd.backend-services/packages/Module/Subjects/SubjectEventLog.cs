@@ -126,7 +126,7 @@ internal static class SubjectEventLog
     internal static OccurrenceModel Model(OccurrenceRow row) => new()
     {
         Id = row.Id, Label = row.Label, Starts = row.Starts, Ends = row.Ends, Precision = SubjectJson.Read<DatePrecision>(row.Precision), Certainty = SubjectJson.Read<DateCertainty>(row.Certainty),
-        Predicted = row.Predicted, Status = SubjectJson.Read<OccurrenceStatus>(row.Status), Place = Place(row.Place),
+        Predicted = row.IsPredicted, Status = SubjectJson.Read<OccurrenceStatus>(row.Status), Place = Place(row.Place),
     };
 
     /// <summary>Returns a stored place as the contract shows it; null when it names nothing.</summary>

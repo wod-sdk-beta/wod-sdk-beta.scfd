@@ -296,7 +296,7 @@ public sealed class OcharoPostSourceProvisioner
             }, cancellationToken));
         if (reset)
             return Value(await delivery.SetSelectorAsync(existing.Id,
-                new() { Selector = resolved, ChangedBy = "ocharo setup" }, cancellationToken)).Subscription;
+                new() { Selector = resolved, UpdatedBy = "ocharo setup" }, cancellationToken)).Subscription;
         if (extendPublishers is null || existing.Selector is not { PostSources.Include.Count: > 0 } selector)
             return existing;
 
@@ -310,7 +310,7 @@ public sealed class OcharoPostSourceProvisioner
         var updated = selector with { PostSources = selector.PostSources with { Include = [.. selector.PostSources.Include, .. newPublishers] } };
 
         return Value(await delivery.SetSelectorAsync(existing.Id,
-            new() { Selector = updated, ChangedBy = "ocharo setup" }, cancellationToken)).Subscription;
+            new() { Selector = updated, UpdatedBy = "ocharo setup" }, cancellationToken)).Subscription;
     }
 
     /// <summary>Reads what setup owns on this target, writing nothing: the tenant and each selected channel's

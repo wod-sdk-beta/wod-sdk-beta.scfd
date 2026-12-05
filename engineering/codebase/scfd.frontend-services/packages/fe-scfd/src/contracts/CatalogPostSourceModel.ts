@@ -50,8 +50,8 @@ export interface CatalogPostSourceModel {
   readonly channels: number;
   readonly state: CatalogPostSourceState;
   /** When the entry was last switched; omitted for an entry nobody switched. */
-  readonly changedAtUtc?: string | null;
-  readonly changedBy?: string | null;
+  readonly updatedAtUtc?: string | null;
+  readonly updatedBy?: string | null;
   /** The sources the entry set up on this instance; empty while the entry is `new`. */
   readonly postSources: readonly CatalogPostSourceSetUpModel[];
 }

@@ -149,6 +149,12 @@ pair; a change takes the next free number. Source readers add no schema.
   rerun finds no old value, so it adds no record and keeps those there. Its Rollback restores only the recorded paths of
   the recorded events, skips an event that is gone and drops the table; every other event keeps its names. Decided
   2026-12-06.
+- A boolean column is a predicate and an audit column says updated (`067-flag-and-update-names`): every boolean column
+  takes `is_` (`turned_on` → `is_turned_on`, `wants_ai` → `is_ai_wanted`), and `changed_at` and `changed_by` on
+  `scfd.catalog_sources` and `scfd.subscription_selectors` are `updated_at` and `updated_by`, with the constraints and
+  `ix_link_schedule_is_due` named after them; the rows stand. No stored document is keyed by a column name. Contract
+  members and their wire names are unchanged apart from `changedBy` → `updatedBy` and `changedAtUtc` → `updatedAtUtc`.
+  `last_changed_at` on `scfd.posts` and `scfd.post_links` stays. Its Rollback restores the old names.
 - A new table is created as `scfd.<plain name>`. The unified listings table will be `scfd.residential`; it does not
   exist yet.
 - No plain name is a Postgres reserved word, so every object kept its old name minus `harvest_`.

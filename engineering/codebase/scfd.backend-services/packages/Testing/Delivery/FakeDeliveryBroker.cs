@@ -117,7 +117,7 @@ public sealed class FakeDeliveryBroker : IDeliveryBroker
     {
         cancellationToken.ThrowIfCancellationRequested();
         if (change?.Selector is null) return Invalid<SelectorChangeModel>("A selector change needs its selector.");
-        if (change.ChangedBy is { Length: > 200 }) return Invalid<SelectorChangeModel>("The changer's name is too long.");
+        if (change.UpdatedBy is { Length: > 200 }) return Invalid<SelectorChangeModel>("The changer's name is too long.");
 
         Entry? found;
 

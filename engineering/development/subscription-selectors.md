@@ -70,7 +70,7 @@ read the stored selector with `selector`, edit it and send it back.
   (`resync`), new matches as `post.new` (`backfill`).
 - The window judges the tenant's copy of each post, as § Preview does.
 - stdout: `{ subscriptionId, name, selectorVersion, changed, windowSinceUtc, considered, newMatches, unmatched, rematched, pending }`.
-  `--by` (default `operator`) lands in the version's history row, `scfd.subscription_selectors.changed_by`.
+  `--by` (default `operator`) lands in the version's history row, `scfd.subscription_selectors.updated_by`.
 - An archived subscription keeps its selector: the change is refused.
 
 ### Preview

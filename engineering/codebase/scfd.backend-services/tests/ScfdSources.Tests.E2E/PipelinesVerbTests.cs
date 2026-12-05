@@ -698,7 +698,7 @@ public sealed class PipelinesVerbTests(ITestOutputHelper log)
         await SetStatusAsync(host.Services, runId.ToString("D"), "failed");
         await SqlAsync(host.Services,
             """
-            UPDATE scfd.schedules SET enabled=false,next_due_at=NULL WHERE pipeline_id=@id;
+            UPDATE scfd.schedules SET is_enabled=false,next_due_at=NULL WHERE pipeline_id=@id;
             UPDATE scfd.pipelines SET auto_off_at=now(),auto_off_run_id=@run,auto_off_failures=10,auto_off_reason='blocked' WHERE id=@id
             """, ("id", pipelineId), ("run", runId));
 

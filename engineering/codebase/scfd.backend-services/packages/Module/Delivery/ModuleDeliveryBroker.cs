@@ -167,7 +167,7 @@ internal sealed class ModuleDeliveryBroker(
     public async Task<Result<SelectorChangeModel>> SetSelectorAsync(Guid subscriptionId, SelectorChange change, CancellationToken cancellationToken = default)
     {
         if (change?.Selector is null) return Invalid<SelectorChangeModel>("A selector change needs its selector.");
-        if (change.ChangedBy is { Length: > 200 }) return Invalid<SelectorChangeModel>("The changer's name is too long.");
+        if (change.UpdatedBy is { Length: > 200 }) return Invalid<SelectorChangeModel>("The changer's name is too long.");
 
         await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
         await using var transaction = await connection.BeginTransactionAsync(cancellationToken);
@@ -241,7 +241,7 @@ internal sealed class ModuleDeliveryBroker(
             else if (type == DeliveryEventType.PostUnmatched) unmatched++;
             else rematched++;
         }
-        await InsertSelectorVersionAsync(connection, transaction, subscriptionId, next, json, window, (considered, newMatches, unmatched, rematched, pending), change.ChangedBy, now, cancellationToken);
+        await InsertSelectorVersionAsync(connection, transaction, subscriptionId, next, json, window, (considered, newMatches, unmatched, rematched, pending), change.UpdatedBy, now, cancellationToken);
         var model = (await ReadSubscriptionAsync(connection, transaction, subscriptionId, cancellationToken))!;
         await transaction.CommitAsync(cancellationToken);
         await RunHooksAsync(subscriptionId, window, cancellationToken);
@@ -362,11 +362,11 @@ internal sealed class ModuleDeliveryBroker(
 
     /// <summary>Records one selector version in the subscription's history, with the window it re-judged and what that wrote.</summary>
     private static Task<int> InsertSelectorVersionAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid subscriptionId, int version, string selector,
-        DateTimeOffset? window, (int Considered, int NewMatches, int Unmatched, int Rematched, int Pending) counts, string? changedBy, DateTimeOffset now, CancellationToken ct) =>
+        DateTimeOffset? window, (int Considered, int NewMatches, int Unmatched, int Rematched, int Pending) counts, string? updatedBy, DateTimeOffset now, CancellationToken ct) =>
         PostSql.ExecuteAsync(connection, transaction, """
-            INSERT INTO scfd.subscription_selectors(subscription_id,version,selector,window_since,counts,changed_by,created_at)
+            INSERT INTO scfd.subscription_selectors(subscription_id,version,selector,window_since,counts,updated_by,created_at)
             VALUES(@subscription,@version,CAST(@selector AS jsonb),@window,CAST(@counts AS jsonb),@by,@now)
-            """, ct, ("subscription", subscriptionId), ("version", version), ("selector", selector), ("window", window), ("by", changedBy), ("now", now),
+            """, ct, ("subscription", subscriptionId), ("version", version), ("selector", selector), ("window", window), ("by", updatedBy), ("now", now),
             ("counts", StoreJson.Write(new { considered = counts.Considered, newMatches = counts.NewMatches, unmatched = counts.Unmatched, rematched = counts.Rematched, pending = counts.Pending })));
 
     /// <summary>Calls each selector-change hook after the change committed; a hook that fails is logged and never fails the write.</summary>

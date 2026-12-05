@@ -34,12 +34,12 @@ public sealed class PostSourceCatalogBroker(IEnumerable<IPostSourceCatalog> cata
     /// <c>new</c> entry gets an off record and nothing is set up.</remarks>
     /// <param name="key">The entry's key.</param>
     /// <param name="turnedOn">Whether the entry is turned on.</param>
-    /// <param name="changedBy">The caller's subject, or <c>operator-key</c>.</param>
+    /// <param name="updatedBy">The caller's subject, or <c>operator-key</c>.</param>
     /// <param name="cancellationToken">The token that cancels the call.</param>
     /// <returns>The entry as it now stands; <c>NotFound</c> for an unknown key, <c>Conflict</c> for a set-up that failed.</returns>
-    public async Task<Result<CatalogPostSourceModel>> SwitchAsync(string key, bool turnedOn, string changedBy, CancellationToken cancellationToken = default)
+    public async Task<Result<CatalogPostSourceModel>> SwitchAsync(string key, bool turnedOn, string updatedBy, CancellationToken cancellationToken = default)
     {
-        ArgumentException.ThrowIfNullOrWhiteSpace(changedBy);
+        ArgumentException.ThrowIfNullOrWhiteSpace(updatedBy);
 
         IPostSourceCatalog? owner = catalogs.FirstOrDefault(catalog => catalog.Entries().Any(entry => entry.Key == key));
 
@@ -60,7 +60,7 @@ public sealed class PostSourceCatalogBroker(IEnumerable<IPostSourceCatalog> cata
 
             await store.StampAsync(key, value.PostSourceIds, cancellationToken);
         }
-        await store.SetAsync(key, turnedOn, changedBy, cancellationToken);
+        await store.SetAsync(key, turnedOn, updatedBy, cancellationToken);
 
         return Result<CatalogPostSourceModel>.Ok((await ListAsync(cancellationToken)).Single(model => model.Key == key));
     }
@@ -74,8 +74,8 @@ public sealed class PostSourceCatalogBroker(IEnumerable<IPostSourceCatalog> cata
         {
             Key = entry.Key, Catalog = entry.Catalog, Name = entry.Name, Description = entry.Description, Kind = entry.Kind,
             Hosts = entry.Hosts, Channels = entry.Channels,
-            State = record is null ? sources.Count > 0 ? CatalogState.On : CatalogState.New : record.TurnedOn ? CatalogState.On : CatalogState.Off,
-            ChangedAtUtc = record?.ChangedAtUtc, ChangedBy = record?.ChangedBy, PostSources = sources,
+            State = record is null ? sources.Count > 0 ? CatalogState.On : CatalogState.New : record.IsTurnedOn ? CatalogState.On : CatalogState.Off,
+            UpdatedAtUtc = record?.UpdatedAtUtc, UpdatedBy = record?.UpdatedBy, PostSources = sources,
         };
     }
 }

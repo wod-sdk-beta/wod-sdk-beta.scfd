@@ -86,9 +86,9 @@ internal sealed partial class ModulePostBroker
         var (asked, named) = await ReprocessingStore.AskedAsync(connection, transaction, runId, ct);
         if (asked.Contains(useCase) && (named || demanded) || changed && demanded)
             await PostExtractionStore.QueueAsync(connection, transaction, record.PostId, record.ContentHash, useCase, now, ct,
-                runId, record.Explicit, force: true);
+                runId, record.IsExplicit, force: true);
         else if (demanded)
             await PostExtractionStore.QueueAsync(connection, transaction, record.PostId, record.ContentHash, useCase, now, ct,
-                runId, record.Explicit);
+                runId, record.IsExplicit);
     }
 }

@@ -80,7 +80,7 @@ internal sealed class OccurrenceRow
     internal DateOnly? Ends { get; set; }
     internal required string Precision { get; set; }
     internal required string Certainty { get; set; }
-    internal bool Predicted { get; set; }
+    internal bool IsPredicted { get; set; }
     internal string Status { get; set; } = "scheduled";
     internal JsonObject? Place { get; set; }
     internal JsonArray History { get; set; } = new();

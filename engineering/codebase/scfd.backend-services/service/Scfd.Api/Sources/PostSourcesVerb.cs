@@ -157,7 +157,7 @@ public static class PostSourcesVerb
             return 0;
         }
 
-        var result = await broker.SwitchAsync(key, turnedOn!.Value, PostSourceCatalogConstants.ChangedByOperatorKey, ct);
+        var result = await broker.SwitchAsync(key, turnedOn!.Value, PostSourceCatalogConstants.UpdatedByOperatorKey, ct);
 
         if (result is not Result<CatalogPostSourceModel>.Success { Value: var switched })
         {

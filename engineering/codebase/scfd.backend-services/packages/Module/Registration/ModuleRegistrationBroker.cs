@@ -91,7 +91,7 @@ internal sealed class ModuleRegistrationBroker(ScfdDbContext db, TimeProvider ti
             Slug = slug!,
             Name = name!,
             State = TenantState.Active,
-            PlatformCredentialsAllowed = registration.PlatformCredentialsAllowed,
+            IsPlatformCredentialsAllowed = registration.PlatformCredentialsAllowed,
             CreatedAt = now,
         };
         db.Tenants.Add(row);
@@ -271,14 +271,14 @@ internal sealed class ModuleRegistrationBroker(ScfdDbContext db, TimeProvider ti
     /// <summary>Reads whether the instance keeps the row's catalog entry on: a row with no key, or an entry with no record or an
     /// <c>on</c> one, is on.</summary>
     private async Task<bool> TurnedOnAsync(PostSourceRow row, CancellationToken cancellationToken) =>
-        row.CatalogKey is not { } key || !await db.CatalogRecords.AsNoTracking().AnyAsync(record => record.Key == key && !record.TurnedOn, cancellationToken);
+        row.CatalogKey is not { } key || !await db.CatalogRecords.AsNoTracking().AnyAsync(record => record.Key == key && !record.IsTurnedOn, cancellationToken);
 
     /// <inheritdoc />
     public async Task<Result<IReadOnlyList<PostSourceModel>>> ListPostSourcesAsync(CancellationToken cancellationToken = default)
     {
         var keys = await CheckPolicyKeysAsync(cancellationToken);
         var rows = await db.PostSources.AsNoTracking().ToListAsync(cancellationToken);
-        var off = await db.CatalogRecords.AsNoTracking().Where(record => !record.TurnedOn).Select(record => record.Key).ToListAsync(cancellationToken);
+        var off = await db.CatalogRecords.AsNoTracking().Where(record => !record.IsTurnedOn).Select(record => record.Key).ToListAsync(cancellationToken);
 
         return Result<IReadOnlyList<PostSourceModel>>.Ok([.. rows
             .OrderBy(row => row.Family).ThenBy(row => row.Handle, StringComparer.Ordinal)
@@ -447,7 +447,7 @@ internal sealed class ModuleRegistrationBroker(ScfdDbContext db, TimeProvider ti
             Name = declaration.Name?.Trim(),
             State = PipelineRules.InitialState(source.Permission),
             StateSince = now,
-            Pinned = declaration.Pinned,
+            IsPinned = declaration.Pinned,
             AiMode = declaration.Ai,
             Limits = StoreJson.Write(declaration.Limits),
             StepOverrides = StoreJson.Write(declaration.Steps),
@@ -466,7 +466,7 @@ internal sealed class ModuleRegistrationBroker(ScfdDbContext db, TimeProvider ti
             TimeZone = schedule.TimeZone,
             WindowStart = schedule.Window?.Start,
             WindowEnd = schedule.Window?.End,
-            Enabled = schedule.Enabled,
+            IsEnabled = schedule.Enabled,
             StageOptions = schedule.Stage is null ? null : StoreJson.Write(schedule.Stage),
             CreatedAt = now,
         }).ToList();
@@ -533,7 +533,7 @@ internal sealed class ModuleRegistrationBroker(ScfdDbContext db, TimeProvider ti
         {
             if (update.Schedules.All(spec => spec.Kind != row.Kind))
             {
-                row.Enabled = false;
+                row.IsEnabled = false;
                 row.NextDueAt = null;
             }
         }
@@ -547,7 +547,7 @@ internal sealed class ModuleRegistrationBroker(ScfdDbContext db, TimeProvider ti
                 row = new ScheduleRow
                 {
                     Id = Guid.CreateVersion7(Now()), PipelineId = pipelineId,
-                    Kind = spec.Kind, Mode = spec.Mode, TimeZone = spec.TimeZone, Enabled = spec.Enabled, CreatedAt = Now(),
+                    Kind = spec.Kind, Mode = spec.Mode, TimeZone = spec.TimeZone, IsEnabled = spec.Enabled, CreatedAt = Now(),
                 };
                 schedules.Add(row);
                 db.Schedules.Add(row);
@@ -574,7 +574,7 @@ internal sealed class ModuleRegistrationBroker(ScfdDbContext db, TimeProvider ti
             row.TimeZone = spec.TimeZone;
             row.WindowStart = spec.Window?.Start;
             row.WindowEnd = spec.Window?.End;
-            row.Enabled = spec.Enabled;
+            row.IsEnabled = spec.Enabled;
             if (stage is not null)
                 row.StageOptions = StoreJson.Write(stage);
             if (changed)

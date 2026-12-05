@@ -8,7 +8,7 @@ sets from stored posts, so a prompt can change and its answers be re-run and re-
 |---|---|
 | `IPostReprocessingBroker` (re-run, status, eval set) | the Tagging and PostExtraction lanes' queue, gates, options and SQL (`PostTagsStore.ModeSql`, `AutoSql`); the shared AI contract's inference log (`IInferencesBroker`) and eval bench (`IEvalsBroker`) |
 
-- Owns: `scfd.processing_runs`, and the `run_id` and `explicit` columns of `scfd.post_work` (017).
+- Owns: `scfd.processing_runs`, and the `run_id` and `is_explicit` columns of `scfd.post_work` (017).
 - Re-run (`ReprocessingStore.QueueAsync`): one statement per use case, tags first, inside one transaction that records
   the run and its counts. The scope's current posts with a title or text, the since and prompt-version filters, for
   extraction the use case's subject type (and, outside named posts, the demand's pairs), minus the posts the same run

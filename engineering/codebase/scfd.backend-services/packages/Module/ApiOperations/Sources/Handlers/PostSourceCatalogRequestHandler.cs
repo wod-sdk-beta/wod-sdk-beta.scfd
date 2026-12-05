@@ -21,6 +21,6 @@ internal sealed class PostSourceCatalogRequestHandler(PostSourceCatalogBroker ca
 
     public async ValueTask<AppResult<CatalogPostSourceModel>> HandleAsync(SwitchCatalogPostSourceCommand message, CancellationToken ct)
     {
-        return (await catalog.SwitchAsync(message.Key, message.TurnedOn, message.ChangedBy, ct)).ToAppResult();
+        return (await catalog.SwitchAsync(message.Key, message.TurnedOn, message.UpdatedBy, ct)).ToAppResult();
     }
 }

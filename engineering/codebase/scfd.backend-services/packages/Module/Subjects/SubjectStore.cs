@@ -22,7 +22,7 @@ internal static class SubjectStore
         """;
 
     private const string OccurrenceColumns =
-        "o.id,o.subject_id,o.label,o.starts,o.ends,o.precision,o.certainty,o.predicted,o.status,o.place::text,o.history::text";
+        "o.id,o.subject_id,o.label,o.starts,o.ends,o.precision,o.certainty,o.is_predicted,o.status,o.place::text,o.history::text";
 
     /// <summary>Serializes resolution and operator changes within a container.</summary>
     internal static Task LockAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, CancellationToken ct) =>
@@ -234,7 +234,7 @@ internal static class SubjectStore
             {
                 Id = reader.GetGuid(0), SubjectId = reader.GetGuid(1), Label = reader.GetString(2), Starts = reader.GetFieldValue<DateOnly>(3),
                 Ends = reader.IsDBNull(4) ? null : reader.GetFieldValue<DateOnly>(4), Precision = reader.GetString(5),
-                Certainty = reader.GetString(6), Predicted = reader.GetBoolean(7), Status = reader.GetString(8),
+                Certainty = reader.GetString(6), IsPredicted = reader.GetBoolean(7), Status = reader.GetString(8),
                 Place = reader.IsDBNull(9) ? null : SubjectJson.Object(reader.GetString(9)), History = SubjectJson.Array(reader.GetString(10)),
             });
 
@@ -267,16 +267,16 @@ internal static class SubjectStore
             await PostSql.ExecuteAsync(connection, transaction, "DELETE FROM scfd.subject_occurrences WHERE id=@id", ct, ("id", occurrence.Id));
         foreach (var occurrence in occurrences.Where(row => !row.Deleted && (row.IsNew || row.Dirty)))
             await PostSql.ExecuteAsync(connection, transaction, """
-                INSERT INTO scfd.subject_occurrences(id,subject_id,label,starts,ends,precision,certainty,predicted,status,place,history,
+                INSERT INTO scfd.subject_occurrences(id,subject_id,label,starts,ends,precision,certainty,is_predicted,status,place,history,
                     created_at,updated_at)
                 VALUES(@id,@subject,@label,@starts,@ends,@precision,@certainty,@predicted,@status,CAST(@place AS jsonb),CAST(@history AS jsonb),
                     @now,@now)
                 ON CONFLICT (id) DO UPDATE SET subject_id=EXCLUDED.subject_id,label=EXCLUDED.label,starts=EXCLUDED.starts,ends=EXCLUDED.ends,
-                    precision=EXCLUDED.precision,certainty=EXCLUDED.certainty,predicted=EXCLUDED.predicted,status=EXCLUDED.status,
+                    precision=EXCLUDED.precision,certainty=EXCLUDED.certainty,is_predicted=EXCLUDED.is_predicted,status=EXCLUDED.status,
                     place=EXCLUDED.place,history=EXCLUDED.history,updated_at=EXCLUDED.updated_at
                 """, ct, ("id", occurrence.Id), ("subject", occurrence.SubjectId), ("label", occurrence.Label), ("starts", occurrence.Starts),
                 ("ends", occurrence.Ends), ("precision", occurrence.Precision), ("certainty", occurrence.Certainty),
-                ("predicted", occurrence.Predicted), ("status", occurrence.Status), ("place", occurrence.Place?.ToJsonString()),
+                ("predicted", occurrence.IsPredicted), ("status", occurrence.Status), ("place", occurrence.Place?.ToJsonString()),
                 ("history", occurrence.History.ToJsonString()), ("now", now));
     }
 
@@ -430,8 +430,8 @@ internal static class SubjectStore
                     similarity(lower(e.name),lower(@text)),
                     COALESCE((SELECT max(similarity(lower(a),lower(@text))) FROM unnest(e.aliases) a),0)) AS score,
                     (SELECT array_agg(DISTINCT CAST(extract(year FROM o.starts) AS integer) ORDER BY CAST(extract(year FROM o.starts) AS integer))
-                     FROM scfd.subject_occurrences o WHERE o.subject_id=e.id AND NOT o.predicted) AS years,
-                    (SELECT min(o.starts) FROM scfd.subject_occurrences o WHERE o.subject_id=e.id AND o.predicted) AS predicted,
+                     FROM scfd.subject_occurrences o WHERE o.subject_id=e.id AND NOT o.is_predicted) AS years,
+                    (SELECT min(o.starts) FROM scfd.subject_occurrences o WHERE o.subject_id=e.id AND o.is_predicted) AS predicted,
                     (SELECT count(*) FROM scfd.subject_relations r WHERE r.subject_id=e.id) AS posts
                 FROM scfd.subjects e
                 WHERE e.merged_into IS NULL AND (CAST(@type AS text) IS NULL OR e.subject_type=@type)
@@ -470,7 +470,7 @@ internal static class SubjectStore
                 "SELECT cadence,count(*) FROM scfd.subjects WHERE merged_into IS NULL AND subject_type='event' GROUP BY 1", ct),
             Statuses = await CountByAsync(connection, "SELECT status,count(*) FROM scfd.subjects WHERE merged_into IS NULL GROUP BY 1", ct),
             Occurrences = await CountByAsync(connection,
-                "SELECT CASE WHEN predicted THEN 'predicted' ELSE status END,count(*) FROM scfd.subject_occurrences GROUP BY 1", ct),
+                "SELECT CASE WHEN is_predicted THEN 'predicted' ELSE status END,count(*) FROM scfd.subject_occurrences GROUP BY 1", ct),
             Roles = await CountByAsync(connection, "SELECT role,count(*) FROM scfd.subject_relations GROUP BY 1", ct),
             Flags = flags,
             Merged = (long)(await PostSql.ScalarAsync(connection, null, "SELECT count(*) FROM scfd.subjects WHERE merged_into IS NOT NULL", ct))!,

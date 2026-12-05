@@ -57,7 +57,7 @@ public sealed class PostSourceCatalogDeliveryTests
 
         await CatalogSql.TurnOffAsync(host.ConnectionString, host.PostSourceId);
 
-        var change = PostHost.Value(await host.Delivery.SetSelectorAsync(subscription.Id, new SelectorChange { Selector = Sports, ChangedBy = "operator" }));
+        var change = PostHost.Value(await host.Delivery.SetSelectorAsync(subscription.Id, new SelectorChange { Selector = Sports, UpdatedBy = "operator" }));
         var later = PostHost.Value(await host.Delivery.SubscribeAsync(Selector(host, "second", Fashion)));
         await IngestAsync(host, saved.Post.Id, DeliveryEventType.PostChanged);
 
@@ -68,8 +68,8 @@ public sealed class PostSourceCatalogDeliveryTests
         (await host.ScalarAsync<long>("SELECT count(*) FROM scfd.subscription_event WHERE type='post.unmatched'")).Should().Be(0);
 
         await CatalogSql.SetAsync(host.ConnectionString, CatalogSql.Key, true);
-        var resumed = PostHost.Value(await host.Delivery.SetSelectorAsync(subscription.Id, new SelectorChange { Selector = Fashion, ChangedBy = "operator" }));
-        var away = PostHost.Value(await host.Delivery.SetSelectorAsync(subscription.Id, new SelectorChange { Selector = Sports, ChangedBy = "operator" }));
+        var resumed = PostHost.Value(await host.Delivery.SetSelectorAsync(subscription.Id, new SelectorChange { Selector = Fashion, UpdatedBy = "operator" }));
+        var away = PostHost.Value(await host.Delivery.SetSelectorAsync(subscription.Id, new SelectorChange { Selector = Sports, UpdatedBy = "operator" }));
 
         resumed.Unmatched.Should().Be(0);
         away.Unmatched.Should().Be(1, "with the source on, the selector change unmatches its held post as before");

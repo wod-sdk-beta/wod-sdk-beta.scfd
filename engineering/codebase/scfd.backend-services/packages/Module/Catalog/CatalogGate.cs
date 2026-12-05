@@ -7,18 +7,18 @@ internal static class CatalogGate
 {
     /// <summary>The condition, over source alias <c>s</c>, that the instance turned the source's catalog entry off.</summary>
     internal const string PostSourceOff =
-        "EXISTS(SELECT 1 FROM scfd.catalog_sources cg WHERE cg.key=s.catalog_key AND NOT cg.turned_on)";
+        "EXISTS(SELECT 1 FROM scfd.catalog_sources cg WHERE cg.key=s.catalog_key AND NOT cg.is_turned_on)";
 
     /// <summary>Returns the same condition over another source alias.</summary>
     /// <param name="alias">The alias of <c>scfd.post_sources</c> in the query.</param>
     internal static string Off(string alias) =>
-        $"EXISTS(SELECT 1 FROM scfd.catalog_sources cg WHERE cg.key={alias}.catalog_key AND NOT cg.turned_on)";
+        $"EXISTS(SELECT 1 FROM scfd.catalog_sources cg WHERE cg.key={alias}.catalog_key AND NOT cg.is_turned_on)";
 
     /// <summary>The condition, over the parameter <c>@post</c>, that the post has links and every one of them belongs to a source the
     /// instance turned off: delivery writes no event for such a post.</summary>
     internal const string PostOff = """
         (EXISTS(SELECT 1 FROM scfd.post_links gl WHERE gl.post_id=@post AND gl.retired_at IS NULL)
          AND NOT EXISTS(SELECT 1 FROM scfd.post_links gl JOIN scfd.post_sources s ON s.id=gl.post_source_id
-             WHERE gl.post_id=@post AND gl.retired_at IS NULL AND NOT EXISTS(SELECT 1 FROM scfd.catalog_sources cg WHERE cg.key=s.catalog_key AND NOT cg.turned_on)))
+             WHERE gl.post_id=@post AND gl.retired_at IS NULL AND NOT EXISTS(SELECT 1 FROM scfd.catalog_sources cg WHERE cg.key=s.catalog_key AND NOT cg.is_turned_on)))
         """;
 }
