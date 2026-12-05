@@ -4,6 +4,7 @@ using Npgsql;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module.Persistence;
 using WoW.Two.Sdk.Beta.Be.Scfd.Runs;
 using WoW.Two.Sdk.Beta.Be.Scfd.Steps;
+using WoW.Two.Sdk.Beta.Be.Scfd.Steps.Enums;
 
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Engine;
 
@@ -74,10 +75,10 @@ internal sealed class StepTrace(
 
     internal static StepOperationResult Failure(Exception error) => error switch
     {
-        OperationCanceledException => new("interrupted", Message: "The operation was interrupted."),
-        JsonException { LineNumber: long line, BytePositionInLine: long offset } => new("failed",
+        OperationCanceledException => new(StepOperationStatus.Interrupted, Message: "The operation was interrupted."),
+        JsonException { LineNumber: long line, BytePositionInLine: long offset } => new(StepOperationStatus.Failed,
             Message: $"Invalid JSON at line {line + 1}, byte {offset}."),
-        JsonException => new("failed", Message: "The JSON did not match the expected shape."),
-        _ => new("failed", Message: error.GetType().Name),
+        JsonException => new(StepOperationStatus.Failed, Message: "The JSON did not match the expected shape."),
+        _ => new(StepOperationStatus.Failed, Message: error.GetType().Name),
     };
 }

@@ -3,12 +3,16 @@ using AwesomeAssertions;
 using WoW.Two.Sdk.Beta.Be.Ai.Runs;
 using WoW.Two.Sdk.Beta.Be.Foundation.Serialization;
 using System.Text.Json.Serialization;
+using WoW.Two.Sdk.Beta.Be.Scfd.Domain.Search.Enums;
+using WoW.Two.Sdk.Beta.Be.Scfd.Extraction;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module.Persistence;
+using WoW.Two.Sdk.Beta.Be.Scfd.Pipelines.Enums;
 using WoW.Two.Sdk.Beta.Be.Scfd.Posts;
 using WoW.Two.Sdk.Beta.Be.Scfd.Posts.Enums;
 using WoW.Two.Sdk.Beta.Be.Scfd.Runs;
 using WoW.Two.Sdk.Beta.Be.Scfd.Runs.Enums;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources.Enums;
+using WoW.Two.Sdk.Beta.Be.Scfd.Steps.Enums;
 using WoW.Two.Sdk.Beta.Be.Scfd.Subjects.Enums;
 using WoW.Two.Sdk.Beta.Be.Scfd.Tenants;
 using WoW.Two.Sdk.Beta.Be.Scfd.Tenants.Enums;
@@ -30,6 +34,9 @@ public sealed class WireEnumTests
     [InlineData(typeof(PostTimeframe), "evergreen")]
     [InlineData(typeof(SubjectRole), "announcement")]
     [InlineData(typeof(ApiKeyScope), "events:read")]
+    [InlineData(typeof(DiscoveryState), "captured")]
+    [InlineData(typeof(StepOperationStatus), "interrupted")]
+    [InlineData(typeof(PostSearchHitKind), "unknown")]
     public void Read_ShouldRoundTripTheWireValue(Type type, string wire)
     {
         var value = JsonSerializer.Deserialize($"\"{wire}\"", type, JsonOptionsConstants.Default);
@@ -48,6 +55,9 @@ public sealed class WireEnumTests
     [InlineData(typeof(PostTimeframe))]
     [InlineData(typeof(SubjectRole))]
     [InlineData(typeof(ApiKeyScope))]
+    [InlineData(typeof(DiscoveryState))]
+    [InlineData(typeof(StepOperationStatus))]
+    [InlineData(typeof(PostSearchHitKind))]
     public void Read_ShouldRejectAnUnknownValue(Type type)
     {
         var read = () => JsonSerializer.Deserialize("\"nope\"", type, JsonOptionsConstants.Default);
@@ -115,6 +125,29 @@ public sealed class WireEnumTests
     {
         Enum.GetValues<ApiKeyScope>().Select(scope => JsonSerializer.SerializeToElement(scope).GetString())
             .Should().Equal(ScfdScopeConstants.TenantScopes);
+    }
+
+    [Fact]
+    public void PostSearchHitKind_ShouldNameEveryKindAPostCanStore()
+    {
+        // posts.kind is the post's kind in lowercase, or "unknown" when extraction named none.
+        var stored = Enum.GetNames<PostKind>().Append("Unknown").Select(name => name.ToLowerInvariant());
+
+        Enum.GetValues<PostSearchHitKind>().Select(SnakeCaseEnum<PostSearchHitKind>.ToText).Should().BeEquivalentTo(stored);
+    }
+
+    [Fact]
+    public void Write_ShouldRefuseAPostKindOutsideTheSet()
+    {
+        // A post write serializes the envelope in the same statement as its kind column, so this stops the column too.
+        var envelope = new PostEnvelope
+        {
+            Kind = (PostKind)int.MaxValue, Extraction = new ExtractionStamp { NormVersion = "a", RulesVersion = "a" },
+        };
+
+        var write = () => StoreJson.Write(envelope);
+
+        write.Should().Throw<JsonException>();
     }
 
     private static string Link(string field) =>

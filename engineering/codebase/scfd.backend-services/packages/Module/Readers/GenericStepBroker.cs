@@ -3,6 +3,7 @@ using WoW.Two.Sdk.Beta.Be.Sources.Collection.Extensions;
 using WoW.Two.Sdk.Beta.Be.Sources.Fetching;
 using WoW.Two.Sdk.Beta.Be.Sources.Readers;
 using WoW.Two.Sdk.Beta.Be.Scfd.Steps;
+using WoW.Two.Sdk.Beta.Be.Scfd.Steps.Enums;
 
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Readers;
 
@@ -61,7 +62,7 @@ public sealed class GenericStepBroker : IStepBroker
             Pace = context.Plan.Requirements.Pace,
             HtmlPrefixPolicy = StepKey == "enumerate" ? readers.OfType<IFetchHtmlPrefixPolicy>().FirstOrDefault() : null,
         }, cancellationToken), answer => new(
-            answer.Outcome is FetchOutcome.Ok or FetchOutcome.Gone ? "completed" : "failed",
+            answer.Outcome is FetchOutcome.Ok or FetchOutcome.Gone ? StepOperationStatus.Completed : StepOperationStatus.Failed,
             Input: 1, Output: answer.Document is null ? 0 : 1,
             Message: answer.Outcome is FetchOutcome.Ok ? null : answer.Outcome.ToString(),
             HttpStatus: answer.Document?.StatusCode));
@@ -147,8 +148,9 @@ public sealed class GenericStepBroker : IStepBroker
         {
             Result<CaptureReadResult>.Success parsedResponse => new(Input: 1,
                 Output: parsedResponse.Value.Captures.Count + parsedResponse.Value.Discovered.Count),
-            null => new("failed", Input: 1, Message: NoReader),
-            _ => new("failed", Input: 1, Message: ParseFailure((result as Result<CaptureReadResult>.Failure)?.Error.Message)),
+            null => new(StepOperationStatus.Failed, Input: 1, Message: NoReader),
+            _ => new(StepOperationStatus.Failed, Input: 1,
+                Message: ParseFailure((result as Result<CaptureReadResult>.Failure)?.Error.Message)),
         });
 
         if (parsed is null) return new() { Outcome = FetchOutcome.Unrecognized, ResourceUsage = resourceUsage, Message = NoReader };
@@ -204,7 +206,8 @@ public sealed class GenericStepBroker : IStepBroker
     private static Task<LinkObservation?> InspectLinkAsync(ILinkAvailabilityReader availability, FetchedDocument document,
         string externalKey, IStepContext context, CancellationToken ct)
         => context.RunOperationAsync("inspect-link", () => availability.ReadAvailabilityAsync(document, externalKey, ct),
-            evidence => new(evidence is null ? "failed" : "completed", Input: 1, Output: evidence is null ? 0 : 1,
+            evidence => new(evidence is null ? StepOperationStatus.Failed : StepOperationStatus.Completed,
+                Input: 1, Output: evidence is null ? 0 : 1,
                 Message: evidence is null ? "No availability evidence was found." : null));
 
     private static StepResult Redirected(FetchResourceUsage resourceUsage) => new()

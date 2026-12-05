@@ -1,4 +1,5 @@
 using WoW.Two.Sdk.Beta.Be.Scfd.Steps;
+using WoW.Two.Sdk.Beta.Be.Scfd.Steps.Enums;
 
 namespace WoW.Two.Sdk.Beta.Be.ScfdAdapters.Instagram;
 
@@ -20,6 +21,6 @@ public interface IInstagramMediaBroker
     /// <param name="cancellationToken">Cancels the request.</param>
     Task<InstagramMediaPage> ReadTracedAsync(string username, int pageSize, string? after, IStepContext context, CancellationToken cancellationToken)
         => context.RunOperationAsync("fetch", () => ReadAsync(username, pageSize, after, cancellationToken),
-            result => new(result.Outcome == FetchOutcome.Ok ? "completed" : "failed", Input: 1,
+            result => new(result.Outcome == FetchOutcome.Ok ? StepOperationStatus.Completed : StepOperationStatus.Failed, Input: 1,
                 Output: result.Media.Count, HttpStatus: result.HttpStatus, Message: result.Outcome.ToString()));
 }

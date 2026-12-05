@@ -12,6 +12,7 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Registration;
 using WoW.Two.Sdk.Beta.Be.Scfd.Runs;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
 using WoW.Two.Sdk.Beta.Be.Scfd.Steps;
+using WoW.Two.Sdk.Beta.Be.Scfd.Steps.Enums;
 
 namespace Scfd.Tests.Integration.Engine;
 
@@ -210,7 +211,7 @@ public sealed class ScfdEngineTests
 
         var failed = (await audit.AuditAsync(run.Id, 0, 10, CancellationToken.None)).Single().Operations.Single();
 
-        failed.Result!.Status.Should().Be("failed");
+        failed.Result!.Status.Should().Be(StepOperationStatus.Failed);
         failed.FinishedAtUtc.Should().NotBeNull();
     }
 
@@ -233,7 +234,7 @@ public sealed class ScfdEngineTests
         var operations = (await audit.AuditAsync(run.Id, 0, 10, CancellationToken.None)).Single().Operations;
 
         operations.Select(step => step.Key).Should().Equal("load-capture", "deserialize-capture");
-        operations.Select(step => step.Result!.Status).Should().Equal("completed", "failed");
+        operations.Select(step => step.Result!.Status).Should().Equal(StepOperationStatus.Completed, StepOperationStatus.Failed);
         (await host.ScalarAsync<string>("SELECT last_error FROM scfd.work_item WHERE run_id=@run", ("run", run.Id)))
             .Should().Match("The processing result could not be read (*Exception).", "the stored message names the exception's type");
     }

@@ -5,6 +5,7 @@ using WoW.Two.Sdk.Beta.Be.Foundation.Errors;
 using WoW.Two.Sdk.Beta.Be.Foundation.Serialization;
 using WoW.Two.Sdk.Beta.Be.Scfd.Pipelines;
 using WoW.Two.Sdk.Beta.Be.Scfd.Steps;
+using WoW.Two.Sdk.Beta.Be.Scfd.Steps.Enums;
 
 namespace WoW.Two.Sdk.Beta.Be.ScfdAdapters.Marketplace;
 
@@ -35,7 +36,7 @@ internal sealed class RentalTermsProcessor(IServiceProvider services) : ICapture
         var chat = await input.Trace.RunOperationAsync("resolve-model",
             () => Task.FromResult(input.PostSource.AiAllowed && !string.IsNullOrWhiteSpace(model)
                 ? services.GetKeyedService<IChatClient>(model) : null),
-            route => route is null ? new("failed", Message: reason) : new());
+            route => route is null ? new(StepOperationStatus.Failed, Message: reason) : new());
 
         if (chat is null)
             return new(new StepResult { Outcome = FetchOutcome.CapabilityUnavailable, Message = reason });
@@ -44,7 +45,7 @@ internal sealed class RentalTermsProcessor(IServiceProvider services) : ICapture
             return await input.Trace.RunOperationAsync("call-model", () => Task.FromResult(Completed(new
             {
                 schema = Key, title = input.Title, terms = Array.Empty<RentalTerm>(),
-            })), _ => new("skipped", Input: 0, Message: "No description to process."));
+            })), _ => new(StepOperationStatus.Skipped, Input: 0, Message: "No description to process."));
 
         string description = input.Text.Length > 12_000 ? input.Text[..12_000] : input.Text;
         var response = await input.Trace.RunOperationAsync("call-model", () => chat.GetResponseAsync(

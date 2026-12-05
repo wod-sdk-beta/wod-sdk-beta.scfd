@@ -7,10 +7,12 @@ using WoW.Two.Sdk.Beta.Be.Foundation.Serialization;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module.Persistence;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module.Registration;
 using WoW.Two.Sdk.Beta.Be.Scfd.Pipelines;
+using WoW.Two.Sdk.Beta.Be.Scfd.Pipelines.Enums;
 using WoW.Two.Sdk.Beta.Be.Scfd.Runs;
 using WoW.Two.Sdk.Beta.Be.Scfd.Runs.Enums;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
 using WoW.Two.Sdk.Beta.Be.Scfd.Steps;
+using WoW.Two.Sdk.Beta.Be.Scfd.Steps.Enums;
 
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Engine;
 
@@ -282,7 +284,8 @@ public sealed class PipelineStages(
         var rows = new List<PipelineDiscoveryModel>();
         while (await reader.ReadAsync(ct))
             rows.Add(new(reader.GetGuid(0), reader.GetString(1), reader.GetString(2), String(reader, 3), Date(reader, 4),
-                reader.GetFieldValue<DateTimeOffset>(5), reader.GetString(6), reader.GetString(7), reader.GetFieldValue<DateTimeOffset>(8),
+                reader.GetFieldValue<DateTimeOffset>(5), reader.GetString(6),
+                SnakeCaseEnum<DiscoveryState>.Parse(reader.GetString(7)), reader.GetFieldValue<DateTimeOffset>(8),
                 reader.IsDBNull(9) ? null : reader.GetGuid(9),
                 reader.IsDBNull(10) ? null : JsonSerializer.Deserialize<JsonElement>(reader.GetString(10))));
 
@@ -315,7 +318,8 @@ public sealed class PipelineStages(
                     if (operation.FinishedAtUtc is null)
                         operations[i] = operation with
                         {
-                            FinishedAtUtc = end, Result = new("interrupted", Message: "The attempt ended during this operation."),
+                            FinishedAtUtc = end,
+                            Result = new(StepOperationStatus.Interrupted, Message: "The attempt ended during this operation."),
                         };
                 }
             rows.Add(new(reader.GetGuid(0), reader.GetString(1), reader.GetString(2), reader.GetInt32(3),

@@ -7,6 +7,7 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Domain.Search.Enums;
 using WoW.Two.Sdk.Beta.Be.Scfd.Extraction;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module.Catalog;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module.Extraction;
+using WoW.Two.Sdk.Beta.Be.Scfd.Module.Persistence;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module.Tagging;
 using WoW.Two.Sdk.Beta.Be.Scfd.Search;
 
@@ -230,7 +231,8 @@ internal sealed partial class PostSearchStore([FromKeyedServices(ScfdModuleConst
 
             var hit = new PostSearchHit(reader.GetGuid(0), reader.GetInt32(1), reader.GetGuid(2), url,
                 reader.GetFieldValue<string[]>(8).Where(IsExternalUrl).ToArray(),
-                reader.GetString(4), PostTagsContent.Cut(PhoneScrub.Apply(post.Title), 600),
+                SnakeCaseEnum<PostSearchHitKind>.Parse(reader.GetString(4)),
+                PostTagsContent.Cut(PhoneScrub.Apply(post.Title), 600),
                 PostTagsContent.Text(post, 2400),
                 reader.IsDBNull(6) ? null : PostTagsContent.Cut(PhoneScrub.Apply(reader.GetString(6)), 600),
                 reader.IsDBNull(7) ? null : reader.GetFieldValue<DateTimeOffset>(7),

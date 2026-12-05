@@ -129,7 +129,7 @@ public static class PostSearchPrompt
             hit.Title,
             Excerpt = compact ? PostTagsContent.Cut(hit.Excerpt, 750) : hit.Excerpt,
             Summary = compact ? hit.Summary : null,
-            hit.Kind,
+            Kind = hit.Kind.ToString().ToLowerInvariant(),
             hit.PublishedAtUtc,
             Dates = hit.Dates.Select(date => new { Role = date.Role.ToString(), date.Value, date.End, date.YearInferred }),
             hit.Places,

@@ -21,6 +21,7 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Registration;
 using WoW.Two.Sdk.Beta.Be.Scfd.Runs;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
 using WoW.Two.Sdk.Beta.Be.Scfd.Steps;
+using WoW.Two.Sdk.Beta.Be.Scfd.Steps.Enums;
 
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Engine;
 
@@ -234,7 +235,8 @@ public sealed class ScfdEngine(
                 result = await broker.ExecuteAsync(claim.Item, context, lifetime.Token);
             else
                 result = await trace.RunAsync(claim.Item.StepKey, () => broker.ExecuteAsync(claim.Item, context, lifetime.Token),
-                    value => new(value.Outcome is FetchOutcome.Ok or FetchOutcome.Gone ? "completed" : "failed",
+                    value => new(value.Outcome is FetchOutcome.Ok or FetchOutcome.Gone
+                            ? StepOperationStatus.Completed : StepOperationStatus.Failed,
                         Input: 1, Output: value.Captures.Count, Message: value.Outcome.ToString()));
             if (result.Outcome == FetchOutcome.RenderRequired && context.Browser is null)
                 result = result with { Outcome = FetchOutcome.CapabilityUnavailable, Message = "This page needs the unbound browser renderer." };
@@ -352,7 +354,7 @@ public sealed class ScfdEngine(
             logger.LogWarning(refusal, "The post store refused a result of work item {WorkItemId} in run {RunId}",
                 claim.Item.WorkItemId, claim.Item.RunId);
             if (index is int refusedOperation)
-                trace.End(refusedOperation, new("failed", Message: refusal.Message));
+                trace.End(refusedOperation, new(StepOperationStatus.Failed, Message: refusal.Message));
             StepResult refused = result with
             {
                 Outcome = FetchOutcome.UnexpectedContent, Message = refusal.Message, Challenge = null, Captures = [], Next = [],
@@ -717,7 +719,7 @@ public sealed class ScfdEngine(
                     Message: result.Outcome is FetchOutcome.Gone ? "Marked the detail as gone." : null),
             };
             trace.End(index, withinLimits || claim.Frozen.Kind == WorkKind.PostContentProcessing
-                ? measurement : new("skipped", Message: "The run reached its limit before saving."));
+                ? measurement : new(StepOperationStatus.Skipped, Message: "The run reached its limit before saving."));
         }
         await EngineSql.ExecuteAsync(connection, transaction,
             """

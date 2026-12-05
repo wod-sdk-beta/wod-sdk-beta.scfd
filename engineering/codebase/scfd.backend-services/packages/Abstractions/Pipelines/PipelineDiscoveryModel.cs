@@ -1,4 +1,5 @@
 using System.Text.Json;
+using WoW.Two.Sdk.Beta.Be.Scfd.Pipelines.Enums;
 
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Pipelines;
 
@@ -15,5 +16,5 @@ namespace WoW.Two.Sdk.Beta.Be.Scfd.Pipelines;
 /// <param name="PostId">The captured post's identity, if available.</param>
 /// <param name="NativeFields">The source's catalog metadata.</param>
 public sealed record PipelineDiscoveryModel(Guid Id, string ExternalKey, string Url, string? Title,
-    DateTimeOffset? PublishedAtUtc, DateTimeOffset LastSeenAtUtc, string CatalogUrl, string State,
+    DateTimeOffset? PublishedAtUtc, DateTimeOffset LastSeenAtUtc, string CatalogUrl, DiscoveryState State,
     DateTimeOffset NextDetailAtUtc, Guid? PostId, JsonElement? NativeFields);

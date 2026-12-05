@@ -15,6 +15,7 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Module.PostExtraction;
 using WoW.Two.Sdk.Beta.Be.Scfd.Pipelines;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
 using WoW.Two.Sdk.Beta.Be.Scfd.Steps;
+using WoW.Two.Sdk.Beta.Be.Scfd.Steps.Enums;
 
 namespace WoW.Two.Sdk.Beta.Be.ScfdAdapters.Marketplace;
 
@@ -51,7 +52,7 @@ internal sealed class RentalTermsV2Processor(IServiceProvider services, IOptions
     {
         var error = await input.Trace.RunOperationAsync("resolve-model",
             () => Task.FromResult(ValidateInput(input)),
-            result => result is null ? new() : new("failed", Message: result.Message));
+            result => result is null ? new() : new(StepOperationStatus.Failed, Message: result.Message));
 
         if (error is not null)
             return Failure(FetchOutcome.CapabilityUnavailable, error.Message);
@@ -59,19 +60,20 @@ internal sealed class RentalTermsV2Processor(IServiceProvider services, IOptions
         if (string.IsNullOrWhiteSpace(input.Text))
             return await input.Trace.RunOperationAsync("call-model",
                 () => Task.FromResult(Complete(input, RentalTermsAnswer.Empty, truncated: false, run: null)),
-                _ => new("skipped", Input: 0, Message: "No saved description to process."));
+                _ => new(StepOperationStatus.Skipped, Input: 0, Message: "No saved description to process."));
 
         // A newer capture of the link whose description did not change (a price or photo edit) keeps the answer already checked
         // against that description under the same route and prompt, so the model is not paid again for it.
         if (await ProcessingStore.FindReusableAsync(services, input, Key, DescriptionHash(input.Text), cancellationToken) is { } stored)
             return await input.Trace.RunOperationAsync("call-model", () => Task.FromResult(Reused(stored)),
-                _ => new("skipped", Input: 1, Output: 1, Message: "Reused the answer to an earlier capture with the same description."));
+                _ => new(StepOperationStatus.Skipped, Input: 1, Output: 1,
+                    Message: "Reused the answer to an earlier capture with the same description."));
 
         string route = input.Model!;
         int version = input.PromptVersion!.Value;
         string? promptHash = await input.Trace.RunOperationAsync("resolve-prompt",
             () => ResolvePromptHashAsync(route, version, cancellationToken),
-            hash => hash is null ? new("failed", Message: PromptUnavailableMessage) : new());
+            hash => hash is null ? new(StepOperationStatus.Failed, Message: PromptUnavailableMessage) : new());
 
         if (promptHash is null)
             return Failure(FetchOutcome.CapabilityUnavailable, PromptUnavailableMessage);
@@ -83,7 +85,8 @@ internal sealed class RentalTermsV2Processor(IServiceProvider services, IOptions
         if (spend is { State: BudgetState.Hard })
         {
             string exhausted = $"{ProcessingBudgetConstants.ExhaustedReason}: {spend.RefusalMessage()}";
-            await input.Trace.RunOperationAsync("call-model", () => Task.FromResult(0), _ => new("failed", Input: 0, Output: 0, Message: exhausted));
+            await input.Trace.RunOperationAsync("call-model", () => Task.FromResult(0),
+                _ => new(StepOperationStatus.Failed, Input: 0, Output: 0, Message: exhausted));
 
             return Failure(FetchOutcome.CapabilityUnavailable, exhausted);
         }
@@ -112,7 +115,8 @@ internal sealed class RentalTermsV2Processor(IServiceProvider services, IOptions
             IsPinned(run, route, version, promptHash)
                 ? RentalTermEvidence.Parse(run.Output, input.Text, description.Length)
                 : (null, "Inference metadata did not match the pinned prompt and route.")),
-            result => result.Item1 is null ? new("failed", Input: 1, Message: result.Item2) : new(Input: 1, Output: 1));
+            result => result.Item1 is null ? new(StepOperationStatus.Failed, Input: 1, Message: result.Item2)
+                : new(Input: 1, Output: 1));
 
         return validated.Item1 is { } answer
             ? Complete(input, answer, truncated, run)
@@ -206,8 +210,8 @@ internal sealed class RentalTermsV2Processor(IServiceProvider services, IOptions
     private static StepOperationResult DescribeCall(Result<AiRunModel> result) =>
         result is Result<AiRunModel>.Success { Value: var run }
             ? run.Outcome == AiOutcome.Succeeded ? new(Input: 1, Output: 1)
-                : new("failed", Input: 1, Output: 0, Message: CallFailure(run))
-            : new("failed", Input: 1, Output: 0, Message: "The pinned rental-terms prompt or model is unavailable.");
+                : new(StepOperationStatus.Failed, Input: 1, Output: 0, Message: CallFailure(run))
+            : new(StepOperationStatus.Failed, Input: 1, Output: 0, Message: "The pinned rental-terms prompt or model is unavailable.");
 
     private static string CallFailure(AiRunModel run) => run.Outcome switch
     {

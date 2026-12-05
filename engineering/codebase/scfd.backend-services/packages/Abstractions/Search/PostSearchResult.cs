@@ -10,7 +10,7 @@ public sealed record PostSearchHit(
     Guid PostSourceId,
     string ExternalUrl,
     IReadOnlyList<string> SupportingUrls,
-    string Kind,
+    PostSearchHitKind Kind,
     string? Title,
     string Excerpt,
     string? Summary,

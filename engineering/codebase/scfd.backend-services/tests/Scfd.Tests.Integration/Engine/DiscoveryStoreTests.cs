@@ -3,6 +3,7 @@ using Microsoft.Extensions.DependencyInjection;
 using WoW.Two.Sdk.Beta.Be.Sources.Fetching;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module.Engine;
 using WoW.Two.Sdk.Beta.Be.Scfd.Pipelines;
+using WoW.Two.Sdk.Beta.Be.Scfd.Pipelines.Enums;
 using WoW.Two.Sdk.Beta.Be.Scfd.Registration;
 using WoW.Two.Sdk.Beta.Be.Scfd.Runs;
 
@@ -94,7 +95,8 @@ public sealed class DiscoveryStoreTests
         using var scope = host.Services.CreateScope();
         var stages = scope.ServiceProvider.GetRequiredService<PipelineStages>();
         (await stages.DiscoveriesAsync(registration.PipelineId, "failed", 0, 10, CancellationToken.None))
-            .Should().ContainSingle(row => row.Id == id && row.State == "failed", "the console still lists a parked discovery");
+            .Should().ContainSingle(row => row.Id == id && row.State == DiscoveryState.Failed,
+                "the console still lists a parked discovery");
         (await stages.DiscoveriesAsync(registration.PipelineId, null, 0, 10, CancellationToken.None)).Should().ContainSingle();
     }
 

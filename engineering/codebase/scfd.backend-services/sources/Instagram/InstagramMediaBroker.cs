@@ -1,5 +1,6 @@
 using Microsoft.Extensions.Options;
 using WoW.Two.Sdk.Beta.Be.Scfd.Steps;
+using WoW.Two.Sdk.Beta.Be.Scfd.Steps.Enums;
 using WoW.Two.Sdk.Beta.Be.Integrations.Instagram;
 
 namespace WoW.Two.Sdk.Beta.Be.ScfdAdapters.Instagram;
@@ -34,7 +35,9 @@ public sealed class InstagramMediaBroker(IInstagramClient client, IOptions<Insta
                     Outcome = FetchOutcome.CapabilityUnavailable,
                     Message = "Configure the Scfd:Instagram endpoint, token, account ID, API version and request budget.",
                 }
-                : null), result => result is null ? new(Message: "Configured credentials are available.") : new("failed", Message: result.Message));
+                : null),
+            result => result is null ? new(Message: "Configured credentials are available.")
+                : new(StepOperationStatus.Failed, Message: result.Message));
 
         if (rejected is not null)
             return rejected;
@@ -49,7 +52,7 @@ public sealed class InstagramMediaBroker(IInstagramClient client, IOptions<Insta
             success => new StepOperationResult(Input: checked((int)success.Diagnostics.Requests), Output: success.Media.Count,
                 HttpStatus: success.Diagnostics.HttpStatus, Message: sample.AppUsagePercent >= QuotaPausePercent
                     ? $"Meta app quota reached {sample.AppUsagePercent}%. Pausing queued requests for at least 5 minutes." : null),
-            failure => new StepOperationResult("failed", Input: checked((int)failure.Diagnostics.Requests),
+            failure => new StepOperationResult(StepOperationStatus.Failed, Input: checked((int)failure.Diagnostics.Requests),
                 HttpStatus: failure.Diagnostics.HttpStatus, Message: failure.Diagnostics.ProviderCode is int code
                     ? $"{failure.Message} Meta error code {code}." : failure.Message)));
 
@@ -66,7 +69,8 @@ public sealed class InstagramMediaBroker(IInstagramClient client, IOptions<Insta
                 RetryAfter = failure.Kind == InstagramFailureKind.RateLimited && failure.Diagnostics.RetryAfter.GetValueOrDefault() <= TimeSpan.Zero
                     ? RateLimitPause : failure.Diagnostics.RetryAfter,
             })),
-            result => new(result.Outcome == FetchOutcome.Ok ? "completed" : "failed", Input: 1, Output: result.Media.Count, Message: result.Outcome.ToString()));
+            result => new(result.Outcome == FetchOutcome.Ok ? StepOperationStatus.Completed : StepOperationStatus.Failed,
+                Input: 1, Output: result.Media.Count, Message: result.Outcome.ToString()));
     }
 
     private static InstagramMediaPage FromDiagnostics(InstagramRequestDiagnostics diagnostics) => new()

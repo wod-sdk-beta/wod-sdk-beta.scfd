@@ -8,6 +8,7 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Pipelines;
 using WoW.Two.Sdk.Beta.Be.Scfd.Registration;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
 using WoW.Two.Sdk.Beta.Be.Scfd.Steps;
+using WoW.Two.Sdk.Beta.Be.Scfd.Steps.Enums;
 
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Engine;
 
@@ -115,7 +116,8 @@ internal static class ProcessingStore
 
         var (capture, link) = InputIds(item);
         var reading = await trace.RunAsync("load-capture", () => LoadReadingAsync(database, frozen, item, capture, link, ct),
-            value => new(value is null ? "skipped" : "completed", Input: 1, Output: value is null ? 0 : 1,
+            value => new(value is null ? StepOperationStatus.Skipped : StepOperationStatus.Completed,
+                Input: 1, Output: value is null ? 0 : 1,
                 Message: value is null ? "The source has a newer capture." : null));
 
         if (reading is null)
