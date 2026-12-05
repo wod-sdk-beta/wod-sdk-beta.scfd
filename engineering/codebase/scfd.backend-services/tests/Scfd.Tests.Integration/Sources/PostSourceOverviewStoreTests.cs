@@ -9,6 +9,7 @@ using WoW.Two.Sdk.Beta.Be.Sources.Readers;
 using WoW.Two.Sdk.Beta.Be.Scfd.Runs;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
 using WoW.Two.Sdk.Beta.Be.Scfd.Steps;
+using WoW.Two.Sdk.Beta.Be.Sources.PostPublishers.Models;
 
 namespace Scfd.Tests.Integration.Sources;
 

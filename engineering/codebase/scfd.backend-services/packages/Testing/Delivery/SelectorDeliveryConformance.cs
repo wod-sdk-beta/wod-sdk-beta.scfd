@@ -12,6 +12,7 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Registration;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
 using WoW.Two.Sdk.Beta.Be.Scfd.Steps;
 using WoW.Two.Sdk.Beta.Be.Scfd.Tenants;
+using WoW.Two.Sdk.Beta.Be.Sources.PostPublishers.Models;
 using Xunit;
 
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Testing.Delivery;

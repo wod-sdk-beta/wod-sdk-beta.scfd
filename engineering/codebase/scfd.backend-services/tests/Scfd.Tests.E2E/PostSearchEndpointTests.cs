@@ -25,6 +25,7 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Registration;
 using WoW.Two.Sdk.Beta.Be.Scfd.Search;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
 using WoW.Two.Sdk.Beta.Be.Scfd.Tenants;
+using WoW.Two.Sdk.Beta.Be.Sources.PostPublishers.Models;
 using WoW.Two.Sdk.Beta.Be.Testing;
 using RealEstateProgram = Scfd.RealEstate.Api.Program;
 

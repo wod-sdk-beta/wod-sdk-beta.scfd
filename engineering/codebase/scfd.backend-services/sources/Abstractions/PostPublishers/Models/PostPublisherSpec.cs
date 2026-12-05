@@ -1,4 +1,4 @@
-namespace WoW.Two.Sdk.Beta.Be.Sources.PostPublishers;
+namespace WoW.Two.Sdk.Beta.Be.Sources.PostPublishers.Models;
 
 /// <summary>Represents the publisher a caller wants declared; declaring a taken key or name returns that publisher
 /// unchanged, the key's holder first.</summary>

@@ -16,6 +16,7 @@ using Xunit;
 using WoW.Two.Sdk.Beta.Be.Scfd.Posts.Enums;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources.Enums;
 using WoW.Two.Sdk.Beta.Be.Scfd.Subjects.Enums;
+using WoW.Two.Sdk.Beta.Be.Sources.PostPublishers.Models;
 
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Testing.Sources;
 
