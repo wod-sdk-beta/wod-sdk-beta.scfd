@@ -26,7 +26,7 @@ the breadcrumbs in `var afterSsrData=`, and the server-rendered blocks marked wi
   `updatedAtText` and `updatedAtUtc`.
 
 Register `tashkent.etagi.com` as a site source with its group first, the same way as Realt24.
-`MarketplaceSite.Etagi` (key `etagi-tashkent`, check policy `none`) is ready for a profile search, but no profile
+`MarketplaceSite.Etagi` (key `etagi_tashkent`, check policy `none`) is ready for a profile search, but no profile
 uses it yet.
 
 ## Envelope `etagi.ad.v1` (parser `etagi-html@1`)
