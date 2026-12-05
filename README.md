@@ -27,8 +27,8 @@ See [Source inventory](engineering/sources.md) for named website readers, publis
 | `WoW2.Sdk.Beta.Be.Scfd.Client` — Forms 2 and 3, over HTTP | nuget.org | `11.y.z-beta` · `be-v*` | `dotnet add package WoW2.Sdk.Beta.Be.Scfd.Client --prerelease` |
 | `WoW2.Sdk.Beta.Be.Scfd.Testing` — fake and conformance suite | nuget.org | `11.y.z-beta` · `be-v*` | `dotnet add package WoW2.Sdk.Beta.Be.Scfd.Testing --prerelease` |
 | `WoW2.Sdk.Beta.Be.Scfd.Hosting` — shared HTTP hosting, machine access and database startup | nuget.org | `11.y.z-beta` · `be-v*` | `dotnet add package WoW2.Sdk.Beta.Be.Scfd.Hosting --prerelease` |
-| `WoW2.Sdk.Beta.Be.Sources.Domain` — the Sources entities | nuget.org | `11.y.z-beta` · `be-v*` | `dotnet add package WoW2.Sdk.Beta.Be.Sources.Domain --prerelease` |
 | `WoW2.Sdk.Beta.Be.Sources.Abstractions` — the Sources contract, free of any registry | nuget.org | `11.y.z-beta` · `be-v*` | `dotnet add package WoW2.Sdk.Beta.Be.Sources.Abstractions --prerelease` |
+| `WoW2.Sdk.Beta.Be.Sources.Aggregates` — the Sources entities, over the Sources contract | nuget.org | `11.y.z-beta` · `be-v*` | `dotnet add package WoW2.Sdk.Beta.Be.Sources.Aggregates --prerelease` |
 | `WoW2.Sdk.Beta.Be.Sources.Collection` — paced, robots-aware fetching | nuget.org | `11.y.z-beta` · `be-v*` | `dotnet add package WoW2.Sdk.Beta.Be.Sources.Collection --prerelease` |
 | `WoW2.Sdk.Beta.Be.Sources.Testing` — Sources fakes and conformance suite | nuget.org | `11.y.z-beta` · `be-v*` | `dotnet add package WoW2.Sdk.Beta.Be.Sources.Testing --prerelease` |
 | `@wow-two-beta/fe-scfd` — contract mirror, registry client, admin panels | npm | `0.0.z` · `fe-v*` | `pnpm add @wow-two-beta/fe-scfd` |

@@ -1,6 +1,6 @@
 # wow-two-sdk-beta.scfd — Package registry
 
-*Last updated: 2026-12-05*
+*Last updated: 2026-12-06*
 
 > Every package this repo publishes, one version line per registry, then the source readers that ship only inside the
 > image. Layer rules: wow-two-ws/conventions/development/repo/structure/domain-structure.md § Layers.
@@ -9,18 +9,18 @@
 |---|---|---|---|---|---|
 | `WoW2.Sdk.Beta.Be.Scfd.Domain` | domain | BCL | none | all | SCFD Abstractions and its consumers |
 | `WoW2.Sdk.Beta.Be.Scfd.Abstractions` | contract | SCFD Domain, `Sources.Abstractions`, the AI contract `WoW2.Sdk.Beta.Be.Ai.Abstractions` and the kernel `WoW2.Sdk.Beta.Be.Abstractions` | none | all | product Domain/Application projects and `sources/*` |
-| `WoW2.Sdk.Beta.Be.Scfd.Module` | forms | Abstractions, `Sources.Collection`, core (Npgsql, EF Core, SQL migrator), Identity.Auth, the AI contract `WoW2.Sdk.Beta.Be.Ai.Abstractions` (post-tags, extraction), AngleSharp, Cronos | HTML parser; no browser engine | 1 | products (Form 1), `sources/Module`, both hosts |
+| `WoW2.Sdk.Beta.Be.Scfd.Module` | forms | Abstractions, `Sources.Aggregates`, `Sources.Collection`, core (Npgsql, EF Core, SQL migrator), Identity.Auth, the AI contract `WoW2.Sdk.Beta.Be.Ai.Abstractions` (post-tags, extraction), AngleSharp, Cronos | HTML parser; no browser engine | 1 | products (Form 1), `sources/Module`, both hosts |
 | `WoW2.Sdk.Beta.Be.Scfd.Client` | forms | Abstractions, core, Identity.Auth | none | 2, 3 | Events, Haven, the ListingShelf view |
 | `WoW2.Sdk.Beta.Be.Scfd.Hosting` | hosting | Module, core, Identity.Client, ASP.NET shared framework | optional durable BFF session cache; no source or provider dependency | 2, 3 | `service/Scfd.Api` |
 | `WoW2.Sdk.Beta.Be.Scfd.Testing` | test kit | Abstractions, `WoW2.Sdk.Beta.Be.Testing`; declared exception: core `WoW2.Sdk.Beta.Be` for its keyset paging (`Web.Contracts.Paging` in the fakes) | xunit (via be Testing) | all | test projects |
-| `WoW2.Sdk.Beta.Be.Sources.Domain` | domain (Sources family) | the kernel `WoW2.Sdk.Beta.Be.Abstractions`, `WoW2.Sdk.Beta.Be.Data.Abstractions` | none | all | Sources.Abstractions, Scfd.Module |
-| `WoW2.Sdk.Beta.Be.Sources.Abstractions` | contract (Sources family) | the kernel `WoW2.Sdk.Beta.Be.Abstractions`, Sources.Domain | none | all | SCFD Abstractions, the Sources family, products that read one registry without SCFD |
+| `WoW2.Sdk.Beta.Be.Sources.Abstractions` | contract (Sources family) | the kernel `WoW2.Sdk.Beta.Be.Abstractions` | none | all | SCFD Abstractions, the Sources family, products that only declare or read, products that read one registry without SCFD |
+| `WoW2.Sdk.Beta.Be.Sources.Aggregates` | aggregates (Sources family) | Sources.Abstractions, the kernel `WoW2.Sdk.Beta.Be.Abstractions`, `WoW2.Sdk.Beta.Be.Data.Abstractions` | none | all | Scfd.Module, products that store what the family declares |
 | `WoW2.Sdk.Beta.Be.Sources.Collection` | edge (Sources family) | Sources.Abstractions, core, ASP.NET shared framework | none | all | Scfd.Module, `Sources.Olx`, `ScfdAdapters.Integrations`, products that read one registry without SCFD |
 | `WoW2.Sdk.Beta.Be.Sources.Testing` | test kit (Sources family) | Sources.Abstractions, `WoW2.Sdk.Beta.Be.Testing` | xunit (via be Testing) | all | `Sources.Tests.Unit`, test projects |
 | `WoW2.Sdk.Beta.Be.Sources.Olx` | edge (Sources family) | Sources.Abstractions, Sources.Collection, AngleSharp | HTML parser; no browser engine | all | `ScfdAdapters.Olx`, products that read one registry without SCFD |
 | `@wow-two-beta/fe-scfd` | fe | peers `@wow-two-beta/fe` `>=0.0.81 <0.1.0`, `lucide-vue-next`, `vue` | none | all | `apps/web`, consoles and product admin pages |
 
-The Sources family (`sources/{Abstractions,Collection,Olx,Testing}`) releases on the same `be-v*` line; its rules:
+The Sources family (`sources/{Abstractions,Aggregates,Collection,Olx,Testing}`) releases on the same `be-v*` line; its rules:
 `engineering/development/sources-family.md`.
 
 ## Source readers
