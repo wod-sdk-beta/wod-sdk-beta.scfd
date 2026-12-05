@@ -86,7 +86,7 @@ jobs:
           exit 1
 
       # The Client suites whose fixtures reach the service over HTTP only: registration, reads, the pull feed, selector
-      # delivery and the subscription preview. The Run, Entities and SourceOverview fixtures seed rows over a direct
+      # delivery and the subscription preview. The Run, Subjects and SourceOverview fixtures seed rows over a direct
       # database connection, so they cannot run against the image. A filter that matches no test fails the run.
       - name: Run the conformance suite against the image
         env:

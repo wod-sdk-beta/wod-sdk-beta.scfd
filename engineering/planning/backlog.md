@@ -1,6 +1,6 @@
 # SCFD — Backlog
 
-*Last updated: 2026-12-05*
+*Last updated: 2026-12-06*
 
 Every unbuilt item, grouped; top of each group = next. Shipped work lives in [`version-track/`](version-track/).
 Shape: wow-two-ws/conventions/planning/version-track/version-track.md
@@ -23,9 +23,9 @@ Shape: wow-two-ws/conventions/planning/version-track/version-track.md
 
 - [ ] Ability to measure both extraction prompts on a labeled dev sample
 
-### Iteration 12 — Entities
+### Iteration 12 — Subjects
 
-- [ ] Ability to review `entities report` and its flags on dev
+- [ ] Ability to review `subjects report` and its flags on dev
 
 ### Iteration 14 — AI evals
 
@@ -266,7 +266,7 @@ Shape: wow-two-ws/conventions/planning/version-track/version-track.md
 |---|---|---|
 | Instagram Capture stage controls | feature | Phase 1: expose the adapter's supported Capture operation and cadence in the generic pipeline overview. Current stage cards cover only Post Preview Capture, Post FollowUp Capture and Post Content Processing; Instagram has neither a preview catalog nor a follow-up step, so the two capture cards cannot collect it. Source Settings already offers working Capture now. The engine accepts `kind=capture` schedules through pipeline updates; the generic stage-settings API/UI must expose that supported path without inventing a catalog or treating Post Content Processing as collection. |
 | Console UI extraction | engineering | once each look is approved: the knob button, the photo gallery, the pipeline step flow, the sparkline bar readout, option tiles with pending values, scroll edges |
-| Unbounded console lists | engineering | window the posts grid, which loads on scroll with no cap; page Entities by cursor past the first 100 |
+| Unbounded console lists | engineering | window the posts grid, which loads on scroll with no cap; page Subjects by cursor past the first 100 |
 | Post card composition | engineering | review date layout first, then isolate the card from list state and adopt the SDK primitives that preserve card links and controls |
 | Adaptive pagination in the frontend SDK | engineering | extract the cursor loader and scroll-velocity prefetch after reviewing both SCFD views. Reuse the SDK virtual windowing, test slow networks and keyboard navigation, and expose page-size bounds to consumers. |
 | Afisha publisher category coverage | feature | review categories beyond Fashion, Exhibitions and Concerts against saved publisher evidence. Keep publisher category, event timing and Post FollowUp Capture section available as facets. |
@@ -317,7 +317,7 @@ Picks for `system/sessions/events-integration` in wow-two-ws (P1 = this goal, P2
 | Webhook delivery | planned | — |
 | Link intake and manual entries | planned | — |
 | AI extraction tiers | partial v0.2: Layer 1 `post-tags` (iteration 10) and Layer 2 `extract-event` · `extract-listing` (iteration 11) | `development/post-tags.md` · `development/extraction.md` |
-| Entity layer: entity types over the collector | partial v0.2: events and listings resolved from extraction answers (iteration 12); entity reads and the entity change feed (iteration 13); the `fe-scfd` mirror and the console's Entities page (2026-11-19); per-subscription routing of entity events (S09) remains | `development/entities.md` · wow-two-ws `ideas/scfd-entity-model.md` |
+| Subject layer: subject types over the collector | partial v0.2: events and listings resolved from extraction answers (iteration 12); subject reads and the subject change feed (iteration 13); the `fe-scfd` mirror and the console's Subjects page (2026-11-19); per-subscription routing of subject events (S09) remains | `development/subjects.md` · wow-two-ws `ideas/scfd-entity-model.md` |
 
 ## Specced next
 
@@ -364,24 +364,24 @@ ChatGPT builds these in the pull order of wow-two-ws `system/sessions/events-int
 | Item | Type | Notes |
 |---|---|---|
 | Retire legacy paths | decision | `WorkKind.Capture` (52 references, documented as legacy), rental terms v1 registered beside v2, and the undeployed `Scfd.RealEstate.Api`: retire or keep each |
-| Backend structure | engineering | split the files past 500 lines (`ScfdEngine`, `PipelinesVerb`, `ModuleRegistrationBroker`, `EntityResolver`); move the rule logic out of `packages/Abstractions` into a rules package |
-| Lease queues → SDK messaging | engineering | the engine's SKIP LOCKED claims, post work and the entity worker onto the be SDK's claim repository |
+| Backend structure | engineering | split the files past 500 lines (`ScfdEngine`, `PipelinesVerb`, `ModuleRegistrationBroker`, `SubjectResolver`); move the rule logic out of `packages/Abstractions` into a rules package |
+| Lease queues → SDK messaging | engineering | the engine's SKIP LOCKED claims, post work and the subject worker onto the be SDK's claim repository |
 | Pipeline tooling → SDK | engineering | the schedule calculator, queue claim, step trace and auto-off; its own Adoption version, validated on Haven first |
-| Backend test gaps | engineering | the entity worker, post search and selector store have no tests |
+| Backend test gaps | engineering | the subject worker, post search and selector store have no tests |
 | Flaky event paging conformance test | fix | `PullEvents_ShouldPageAndReplay_WithAnOpaqueCursor` (`packages/Testing/Subjects/SubjectsBrokerConformance.cs`). Failed on 2026-12-05 in `ClientSubjectsConformanceTests` (many full and Conformance-only runs) and `ModuleSubjectsConformanceTests` (two runs, one of them failing both); no `FakeSubjectsConformanceTests` failure was logged. Tail of one Client run: `Expected all.Data.Select(change => (change.Type, change.SubjectId)) to be equal to {…}, but {…} differs at index 0.` then `Failed: 1, Passed: 346, Skipped: 0, Total: 347 - Scfd.Tests.Conformance.dll (net11.0)`. In that run the page read opens with another subject's `subject.created` and `occurrence.added` |
 | Requeue an item whose step has no broker | engineering | 2026-11-21: an older release deployed after a newer one ran for about 3 minutes and failed 6 Telegram page items with "No broker is registered for the frozen step" (`ScfdEngine.cs`, the frozen-step broker lookup); requeue it for a minute instead, and fail it only past the run's time limit |
 | AI processing as an operator switch | engineering | remove selector demand (`IPostExtractionDemand`'s selector implementation `SelectorPostExtractionDemand`, `SubscriptionSelectorConfiguration`) and `Scfd:Processing:Extraction:Wanted`; operators alone turn sources, categories and AI passes on (decisions.md, 2026-11-28; decided, not built) |
-| Entity-type architecture | feature | a basic collector (sources, pipelines, posts) with entity-type modules on top, each with its own logic: events link recurring editions, marketplace dedups and researches prices, news gets its own components; other source wrappers may feed it too (developer, 2026-11-18: "we need entity type based architecture and we'll break it down as such later"). Deadline 2026-11-30, wow-two-ws `pln-tasks.md` `app-t-010`. Build plan in wow-two-ws `ideas/scfd-entity-model.md`: step A shipped in v0.2 iteration 10 — the Layer 1 `post-tags` pass, the IAB 3.1 taxonomy, tags written back as revisions, unsure flags and the `scfd:post:` eval subject (`development/post-tags.md`); step B shipped in iteration 11 — Layer 2 `extract-event` and `extract-listing`, gated by
-wanted (entity type, domain) pairs until the selector supplies demand, evidence-checked into `scfd.post_extractions`
-(`development/extraction.md`); step C shipped in iteration 12 — the entity layer: events with occurrences, cadence and a
+| Subject-type architecture | feature | a basic collector (sources, pipelines, posts) with subject-type modules on top, each with its own logic: events link recurring editions, marketplace dedups and researches prices, news gets its own components; other source wrappers may feed it too (developer, 2026-11-18: "we need entity type based architecture and we'll break it down as such later"). Deadline 2026-11-30, wow-two-ws `pln-tasks.md` `app-t-010`. Build plan in wow-two-ws `ideas/scfd-entity-model.md`: step A shipped in v0.2 iteration 10 — the Layer 1 `post-tags` pass, the IAB 3.1 taxonomy, tags written back as revisions, unsure flags and the `scfd:post:` eval subject (`development/post-tags.md`); step B shipped in iteration 11 — Layer 2 `extract-event` and `extract-listing`, gated by
+wanted (subject type, domain) pairs until the selector supplies demand, evidence-checked into `scfd.post_extractions`
+(`development/extraction.md`); step C shipped in iteration 12 — the subject layer: events with occurrences, cadence and a
 predicted next run, listings with offers across authors and sites, role-bound relations, unsure flags, merge and split
-(`development/entities.md`); step D shipped in iteration 13 — `IEntitiesBroker` (search with years, an entity's timeline,
-its posts per year from every source, the calendar) and the entity change feed `scfd.entity_events` under
-`api/entities`; step E (evals) remains |
-| Per-subscription routing of entity events (S09) | feature | a subscription chooses posts, entities or both; event records, editions, cadence, prediction, subscriber reads and the entity change feed shipped in v0.2 iterations 12 and 13 (`development/entities.md`) |
-| Entity change feed retention | engineering | `scfd.entity_events` keeps every row; decide a retention window with the subscription log's and prune old rows, keeping cursors within retention replayable |
-| Split AI processing per entity type | engineering | after the AI layer is reliable and refined to what Ocharo needs: close this lane, write a prompt for a separate chat, and that chat moves AI processing out as separate tasks, or into separate SCFD versions per entity type (events, listings, news) (developer, 2026-11-19: "once we are make ai integration reliable, refine as much as ocharo needs - we'll close it, prep a prompt for a separate chat, and it will work on extracting ai processing as separate tasks or just completely separate versions of scfd - one for events, one for listings, one for news etc"). Gate: Ocharo's shadow week read and its subscription selector serving; starts from `development/ai-operations.md` and the entity-type architecture row |
-| AI evals and stats console pages | feature | console pages for eval sets, runs and reports (`api/ai/evals/*`), and for AI stats: answers by status, entity type and domain, flags, cost and latency over time, per use case and model, from `post-tags report`, `extract report` and the inference log. Built by a separate SCFD orchestrator, not under the Ocharo one (developer, 2026-11-19: "we'll need evals and stats pages in scfd next - since we are working under ocharo orchestrator chat, that will be build with separate scfd orchestrator"). Starts from `development/ai-operations.md` and v0.2 iteration 20's console pages |
+(`development/subjects.md`); step D shipped in iteration 13 — `ISubjectsBroker` (search with years, a subject's timeline,
+its posts per year from every source, the calendar) and the subject change feed `scfd.subject_events` under
+`api/subjects`; step E (evals) remains |
+| Per-subscription routing of subject events (S09) | feature | a subscription chooses posts, subjects or both; event records, editions, cadence, prediction, subscriber reads and the subject change feed shipped in v0.2 iterations 12 and 13 (`development/subjects.md`) |
+| Subject change feed retention | engineering | `scfd.subject_events` keeps every row; decide a retention window with the subscription log's and prune old rows, keeping cursors within retention replayable |
+| Split AI processing per subject type | engineering | after the AI layer is reliable and refined to what Ocharo needs: close this lane, write a prompt for a separate chat, and that chat moves AI processing out as separate tasks, or into separate SCFD versions per subject type (events, listings, news) (developer, 2026-11-19: "once we are make ai integration reliable, refine as much as ocharo needs - we'll close it, prep a prompt for a separate chat, and it will work on extracting ai processing as separate tasks or just completely separate versions of scfd - one for events, one for listings, one for news etc"). Gate: Ocharo's shadow week read and its subscription selector serving; starts from `development/ai-operations.md` and the subject-type architecture row |
+| AI evals and stats console pages | feature | console pages for eval sets, runs and reports (`api/ai/evals/*`), and for AI stats: answers by status, subject type and domain, flags, cost and latency over time, per use case and model, from `post-tags report`, `extract report` and the inference log. Built by a separate SCFD orchestrator, not under the Ocharo one (developer, 2026-11-19: "we'll need evals and stats pages in scfd next - since we are working under ocharo orchestrator chat, that will be build with separate scfd orchestrator"). Starts from `development/ai-operations.md` and v0.2 iteration 20's console pages |
 | Native structured output for the extraction schemas | engineering | `extract-event` and `extract-listing` schemas exceed Anthropic's structured-output grammar ("compiled grammar is too large"), so AI `10.0.4-beta`+ sends them in the instructions and SCFD repairs out-of-list values (`AnswerNormalizer`, `CheckEnums` false). It works, at a few extra tokens per call and with no provider-enforced enums. Fix: fewer nullable union fields or a split schema, until the provider takes it natively; then measure answer validity against the fallback (developer, 2026-11-19: "add this to the backlog, we'll try to fix later"). Not blocking Ocharo · v0.2's task "Ability to run both extraction schemas as native structured output" waits in the [v0.4 group](#v04--carried-from-v02) |
 | Resumable historical backfill for feed sources | feature | deferred; shared policy for Instagram and later Telegram, persisted per feed in tables. The admin explicitly enables backfill and chooses the oldest post publication date; initialize it to three calendar months before activation and persist that fixed cutoff. No hardcoded two-year or other history-duration ceiling. Save captured posts and continuation checkpoints durably across runs/restarts; batch budgets preserve unfinished progress. A separate service prioritizes feeds and dispatches small background batches under shared quotas, backoff and pause controls, independently of recent collection. Report cutoff reached, provider history exhausted and interrupted/incomplete coverage distinctly. AI owns event-date extraction and recurrence. |
 | Adaptive scheduling and batch sizing | feature | tune each stage from content volume, queue age, yield and refusals. Respect operator bounds and shared host budgets. Store each decision in the run audit. Current adaptive schedules use their minimum interval. |

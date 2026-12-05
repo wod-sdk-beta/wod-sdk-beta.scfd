@@ -8,7 +8,7 @@ The code lives in `scfd.backend-services/` (.NET) and `scfd.frontend-services/` 
 - `packages/` holds the NuGet family `WoW2.Sdk.Beta.Be.Scfd.*`: `Domain` (shared business types),
   `Abstractions` (the contract, by concept:
   `Registration`, `Tenants`, `Containers`, `Sources`, `PostPublishers`, `Pipelines`, `Steps`, `Extraction`, `Posts`, `Runs`, `Delivery`,
-  `Entities`, `Reads`, `Search`; the fetching, challenge, rendering and reader seams live in `sources/Abstractions` as
+  `Subjects`, `Reads`, `Search`; the fetching, challenge, rendering and reader seams live in `sources/Abstractions` as
   `WoW.Two.Sdk.Beta.Be.Sources.{Fetching,Challenges,Rendering,Readers}`), `Module` (Form 1, with `Migrations/NNN-name/{Apply,Rollback}.sql`), `Client` (Forms
   2/3), `Hosting` (shared startup and controllers) and `Testing` (fake + conformance suite). `Directory.Build.props`
   makes them packable by path; the core pin in `Directory.Packages.props` is their floor.
@@ -16,14 +16,14 @@ The code lives in `scfd.backend-services/` (.NET) and `scfd.frontend-services/` 
   broker and its rules), `ApiKeys/` (the key store core's scheme reads), and the lane folders `Capabilities/`,
   `Engine/`, `Readers/`, `Extraction/`, `Posts/`, `Delivery/`, `Sources/` (the console's read side), `Tagging/` (the
   Layer 1 `post-tags` pass over the shared AI contract and the IAB 3.1 taxonomy), `PostExtraction/` (Layer 2
-  `extract-event` and `extract-listing`, the demand gate and the evidence check `rental-terms@2` shares), `Entities/`
-  (the entity layer: events with occurrences, cadence and prediction, listings with offers, relations, unsure flags,
-  merge and split; the reads `IEntitiesBroker` and the entity change feed), `Reprocessing/` (operator re-runs of the AI
+  `extract-event` and `extract-listing`, the demand gate and the evidence check `rental-terms@2` shares), `Subjects/`
+  (the subject layer: events with occurrences, cadence and prediction, listings with offers, relations, unsure flags,
+  merge and split; the reads `ISubjectsBroker` and the subject change feed), `Reprocessing/` (operator re-runs of the AI
   passes, their status and eval sets from stored posts), `Budget/` (the AI spend guard over the inference log),
   `Catalog/` (which registered sources the instance turns on), `Search/` (post search and the SCFD reads) and
   `ApiOperations/` (the mediator handlers behind the HTTP API), each with its lead doc (`Store/` and `ApiKeys/` are
-  named in `Persistence/persistence.md`). `Client/Entities/`,
-  `Hosting/Entities/` and `Testing/Entities/` hold the entity reads' HTTP form, routes, fake and conformance suite.
+  named in `Persistence/persistence.md`). `Client/Subjects/`,
+  `Hosting/Subjects/` and `Testing/Subjects/` hold the subject reads' HTTP form, routes, fake and conformance suite.
 - `sources/` holds the packable Sources family `Abstractions`, `Aggregates`, `Collection`, `Olx` and `Testing`
   (`WoW2.Sdk.Beta.Be.Sources.*`, `engineering/development/sources-family.md`), the 17 named source readers
   `sources/{Source}` (the list: `engineering/architecture/package-registry.md` § Source readers), the opt-in
@@ -32,7 +32,7 @@ The code lives in `scfd.backend-services/` (.NET) and `scfd.frontend-services/` 
   packable: `Directory.Build.props` gives them XML docs and warnings as errors, and they ship only inside the image.
   Each reader folder's lead doc holds the source's reading rules.
 - `service/Scfd.Api` is the deployed host: Hosting's startup and controllers, the sources, the Ocharo
-  controller and the host verbs (`ocharo`, `marketplace`, `rental-terms`, `post-tags`, `extract`, `entities`; their shared option
+  controller and the host verbs (`ocharo`, `marketplace`, `rental-terms`, `post-tags`, `extract`, `subjects`; their shared option
   reading in `Configurations/VerbArguments.cs`); it serves the console from `wwwroot` on the same origin as `/api`. It is
   the only deployed host, and the E2E and Conformance tiers boot it; Hosting owns the store boot, API controllers, scoped machine access and local development
   keys under `Registration/Access/`.
@@ -40,13 +40,13 @@ The code lives in `scfd.backend-services/` (.NET) and `scfd.frontend-services/` 
   it is in neither the Dockerfile nor `deploy.yml` (`packages/Module/Search/search.md`).
 - `service/Scfd.Domain` owns the host's source asset and media rule models.
 - Tests: `Scfd.Tests.Unit` (package logic, no I/O), `Integration` (the module over PostgreSQL: rows, self-test, key
-  store, partitions, the post-tags and extraction passes on the real AI runner with `ScriptedAiModelCaller`, entity
+  store, partitions, the post-tags and extraction passes on the real AI runner with `ScriptedAiModelCaller`, subject
   resolution, reads and the change feed over scripted extraction rows), `E2E` (the generic host in
-  process: boot and refusal, access, the wire, the entity routes, `/health`, the descriptor's dev check), `Conformance`
+  process: boot and refusal, access, the wire, the subject routes, `/health`, the descriptor's dev check), `Conformance`
   (one suite per broker against module, client and fake), `Migrations` (the module's SQL set and the be sdk migration lint from `011` on).
   `ScfdAdapters.Tests.Unit` (readers against source fixtures, fake providers, the registry),
   `ScfdAdapters.Tests.Integration` (Ocharo and OLX pipelines over PostgreSQL) and `ScfdSources.Tests.E2E` (the
-  source host: setup authority, capability metadata, the `ocharo`, `rental-terms`, `post-tags`, `extract` and `entities` verbs, the console on `/` beside `/api`). The database tiers run
+  source host: setup authority, capability metadata, the `ocharo`, `rental-terms`, `post-tags`, `extract` and `subjects` verbs, the console on `/` beside `/api`). The database tiers run
   `postgres:18-alpine` in Testcontainers through `tests/Shared/PostgresServer.cs` and `tests/Shared/PostSourcePostgres.cs`
   — one server per test assembly, a fresh database per fixture — so they need Docker. Run them with
   `dotnet test Scfd.BackendServices.slnx`; fixtures and fake providers make no live request.
