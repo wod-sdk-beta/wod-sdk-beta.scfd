@@ -61,7 +61,7 @@ public sealed class PipelineStages(
         await using var connection = await database.OpenConnectionAsync(ct);
         await using var command = EngineSql.Command(connection, null, """
             SELECT p.id FROM scfd.pipelines p JOIN scfd.post_sources s ON s.id=p.post_source_id
-            WHERE s.handle=@source AND (@family::text IS NULL OR s.family=@family)
+            WHERE s.handle=@source AND (@family::text IS NULL OR s.family::text=@family)
               AND (p.scope->>'url') IS NOT DISTINCT FROM @url::text
             LIMIT 2
             """, ("source", source), ("url", sectionUrl),

@@ -44,11 +44,11 @@ public static class AssetsVerb
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
 
     private const string PostSourcesSql = """
-        SELECT s.id,s.handle,s.family FROM scfd.post_sources s
+        SELECT s.id,s.handle,s.family::text FROM scfd.post_sources s
         WHERE s.state='active' AND (cardinality(@ids)=0 OR s.id=ANY(@ids))
             AND (EXISTS (SELECT 1 FROM scfd.source_assets a WHERE a.post_source_id=s.id)
                 OR EXISTS (SELECT 1 FROM scfd.post_links l WHERE l.post_source_id=s.id))
-        ORDER BY s.family,s.handle,s.id
+        ORDER BY s.family::text,s.handle,s.id
         """;
 
     // A post_source_id of NULL is the row over every listed source.

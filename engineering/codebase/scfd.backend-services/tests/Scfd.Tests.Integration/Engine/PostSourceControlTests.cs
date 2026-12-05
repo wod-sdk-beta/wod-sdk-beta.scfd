@@ -106,7 +106,7 @@ public sealed class PostSourceControlTests
         using var scope = host.Services.CreateScope();
         var registry = scope.ServiceProvider.GetRequiredService<IRegistrationBroker>();
         var source = EngineHost.Data(await registry.GetPipelineAsync(registration.PipelineId)).PostSourceId;
-        await host.ExecuteAsync("UPDATE scfd.post_sources SET state=@state WHERE id=@id", ("state", state), ("id", source));
+        await host.ExecuteAsync("UPDATE scfd.post_sources SET state=@state::scfd.post_source_state WHERE id=@id", ("state", state), ("id", source));
 
         var result = await registry.UpdatePostSourceAsync(source, new() { Paused = false });
 

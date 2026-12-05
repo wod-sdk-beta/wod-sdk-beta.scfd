@@ -96,7 +96,7 @@ public sealed class PostSourceAssetStore([FromKeyedServices(ScfdModuleConstants.
                 LIMIT 1 FOR UPDATE OF a SKIP LOCKED
             )
             UPDATE scfd.source_assets a SET retry_at=now()+interval '15 minutes'
-            FROM next WHERE a.id=next.id RETURNING a.id,a.post_source_id,a.kind,a.origin_url,next.handle,next.family
+            FROM next WHERE a.id=next.id RETURNING a.id,a.post_source_id,a.kind,a.origin_url,next.handle,next.family::text
             """, connection);
         command.Parameters.AddWithValue("images", PostSourceConstants.MaxPostImages);
         AddRules(command, rules);

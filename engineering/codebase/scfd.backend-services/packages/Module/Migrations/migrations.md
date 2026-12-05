@@ -93,6 +93,11 @@ pair; a change takes the next free number. Source readers add no schema.
   `display_name` and `catalog_key` `varchar(200)`; `scfd.post_publishers.name` `varchar(200)` and `description`
   `varchar(1000)`; `key` was `varchar(64)` already. Both tables are small, so the rewrite is lint-allowed. Its Rollback
   makes them `text` again.
+- The post source vocabularies are native enums (`054-source-native-enums`): `family`, `posture`, `permission`,
+  `robots_policy` and `state` take the types `scfd.post_source_{column}`, whose labels are the stored text; their CHECK
+  constraints went. `Persistence/ScfdEnumMappings` maps them on the module's data source and on EF, and
+  `MigrateScfdOnStartupAsync` reloads the data source's types. SQL casts `::text` to read one as a string, to order by
+  its label or to compare it with a text parameter. Its Rollback restores `text` and the checks and drops the types.
 - A new table is created as `scfd.<plain name>`. The unified listings table will be `scfd.residential`; it does not
   exist yet.
 - No plain name is a Postgres reserved word, so every object kept its old name minus `harvest_`.

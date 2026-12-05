@@ -110,7 +110,7 @@ internal sealed partial class ModulePostBroker(
             await PostSql.ExecuteAsync(connection, transaction, """
                 INSERT INTO scfd.captures(id,post_source_id,link_id,run_id,captured_at,request_url,final_url,http_status,route,posture,
                     raw_hash,content_hash,body_inline,body_bytes,content_type,retention_class,expires_at,warnings)
-                SELECT @id,@source,@link,@run,@at,@request,@final,@status,'static',s.posture,
+                SELECT @id,@source,@link,@run,@at,@request,@final,@status,'static',s.posture::text,
                     @raw,@hash,CASE WHEN r.raw_ttl=interval '0' THEN NULL ELSE @body END,@bytes,@type,s.retention_class,
                     CASE WHEN r.raw_ttl IS NULL THEN NULL ELSE @at+r.raw_ttl END,CAST(@warnings AS jsonb)
                 FROM scfd.post_sources s JOIN scfd.retention_policies r ON r.key=s.retention_class WHERE s.id=@source

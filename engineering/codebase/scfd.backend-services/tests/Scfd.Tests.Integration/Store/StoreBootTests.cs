@@ -1,6 +1,11 @@
 using AwesomeAssertions;
+using Microsoft.Extensions.DependencyInjection;
+using Npgsql;
 using Scfd.Tests.Shared;
+using WoW.Two.Sdk.Beta.Be.Foundation.Results;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module;
+using WoW.Two.Sdk.Beta.Be.Scfd.Registration;
+using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
 
 namespace Scfd.Tests.Integration.Store;
 
@@ -23,10 +28,35 @@ public sealed class StoreBootTests
             "026-search-snapshots", "027-search-event-dates", "028-group-short-name", "029-search-request-hashes",
             "030-run-history-keyset", "031-run-finished-index", "032-scfd-schema", "033-scfd-object-names",
             "034-scfd-ai-subjects", "035-stage-names", "036-scfd-data-keys", "037-drop-post-verdict",
-            "038-processing-results-link", "039-discovery-attempts", "040-wire-casing", "041-subjects", "042-drop-containers", "043-drop-source-scopes", "044-drop-source-external-ref", "045-drop-source-ai-allowed", "046-drop-group-short-name", "047-drop-source-coverage-completeness-consent", "048-drop-source-pool-shareable", "049-post-publishers", "050-post-publisher-key", "051-post-sources", "052-post-source-json", "053-source-string-bounds");
+            "038-processing-results-link", "039-discovery-attempts", "040-wire-casing", "041-subjects", "042-drop-containers", "043-drop-source-scopes", "044-drop-source-external-ref", "045-drop-source-ai-allowed", "046-drop-group-short-name", "047-drop-source-coverage-completeness-consent", "048-drop-source-pool-shareable", "049-post-publishers", "050-post-publisher-key", "051-post-sources", "052-post-source-json", "053-source-string-bounds", "054-source-native-enums");
         second.Should().BeEmpty();
         (await host.ScalarAsync<long>("SELECT count(*) FROM scfd_migration_history")).Should().Be(first.Count);
         (await host.ScalarAsync<bool>("SELECT EXISTS (SELECT 1 FROM pg_extension WHERE extname = 'pg_trgm')")).Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task MigrateScfdOnStartup_ShouldServeTheEnumColumns_InTheProcessThatMadeTheirTypes()
+    {
+        await using var host = await ModuleHost.CreateAsync();
+        await host.Services.MigrateScfdOnStartupAsync("test");
+
+        await using var scope = host.Services.CreateAsyncScope();
+        var broker = scope.ServiceProvider.GetRequiredService<IRegistrationBroker>();
+        var registered = (await broker.RegisterPostSourceAsync(new PostSourceRegistration
+        {
+            Family = PostSourceFamily.Site, Handle = "enums.example", Posture = PostSourcePosture.LicensedProvider,
+        })).ValueOrThrow();
+        var read = (await broker.GetPostSourceAsync(registered.Id)).ValueOrThrow();
+        (read.Family, read.Posture, read.State).Should().Be((PostSourceFamily.Site, PostSourcePosture.LicensedProvider, PostSourceState.Active));
+
+        var dataSource = host.Services.GetRequiredKeyedService<NpgsqlDataSource>(ScfdModuleConstants.ServiceKey);
+        await using var command = dataSource.CreateCommand("SELECT posture, state, family::text FROM scfd.post_sources WHERE family = $1");
+        command.Parameters.Add(new NpgsqlParameter<PostSourceFamily> { TypedValue = PostSourceFamily.Site });
+        await using var reader = await command.ExecuteReaderAsync();
+        (await reader.ReadAsync()).Should().BeTrue();
+        reader.GetFieldValue<PostSourcePosture>(0).Should().Be(PostSourcePosture.LicensedProvider);
+        reader.GetFieldValue<PostSourceState>(1).Should().Be(PostSourceState.Active);
+        reader.GetString(2).Should().Be("site");
     }
 
     [Fact]

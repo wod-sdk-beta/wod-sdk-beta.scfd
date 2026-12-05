@@ -51,12 +51,7 @@ internal sealed class ScfdDbContext(DbContextOptions<ScfdDbContext> options) : D
 
         var source = modelBuilder.Entity<PostSourceRow>().ToTable(PostSourceRow.TableName);
         source.HasKey(row => row.Id);
-        source.Property(row => row.Family).HasConversion(Text<PostSourceFamily>());
-        source.Property(row => row.Posture).HasConversion(Text<PostSourcePosture>());
-        source.Property(row => row.Permission).HasConversion(Text<PostSourcePermission>());
         source.Property(row => row.ModelProcessing).HasConversion(Text<ModelProcessingMode>());
-        source.Property(row => row.RobotsPolicy).HasConversion(Text<RobotsPolicy>());
-        source.Property(row => row.State).HasConversion(Text<PostSourceState>());
         Jsonb(source.Property(row => row.CapabilityPolicy));
 
         var publisher = modelBuilder.Entity<PostPublisherRow>().ToTable(PostPublisherRow.TableName);
@@ -83,7 +78,8 @@ internal sealed class ScfdDbContext(DbContextOptions<ScfdDbContext> options) : D
         schedule.Property(row => row.StageOptions).HasColumnType("jsonb");
     }
 
-    /// <summary>Converts an enum to the snake_case text the schema's CHECK constraints name.</summary>
+    /// <summary>Converts an enum to the snake_case text the schema's CHECK constraints name; a native enum column needs none
+    /// (<see cref="ScfdEnumMappings"/>).</summary>
     private static ValueConverter<TEnum, string> Text<TEnum>() where TEnum : struct, Enum =>
         new(value => SnakeCaseEnum<TEnum>.ToText(value), text => SnakeCaseEnum<TEnum>.Parse(text));
 

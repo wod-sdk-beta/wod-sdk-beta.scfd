@@ -12,6 +12,8 @@ consumers reach the store through the contract's brokers. Lanes that need other 
 
 - `StoreJson` writes and reads the jsonb columns in the SDK's wire shape; `SnakeCaseEnum` maps an enum to the
   snake_case text the schema's CHECK constraints name.
+- `ScfdEnumMappings` maps the native enum types (054) on the module's data source and on EF; those columns take no
+  converter.
 - Two small folders beside it:
   - `Store/`: the boot self-test (`StoreSelfTest`, `StoreProbe`), run by `ScfdStoreStartupExtensions`. Before
     migrating it reads the database encoding and whether `pg_trgm` is available; after, it checks that trigrams see

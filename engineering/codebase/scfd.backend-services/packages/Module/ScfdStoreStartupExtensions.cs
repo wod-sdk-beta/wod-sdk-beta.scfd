@@ -1,5 +1,6 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
+using Npgsql;
 using WoW.Two.Sdk.Beta.Be.Data.Abstractions;
 using WoW.Two.Sdk.Beta.Be.Data.Migrations.Bespoke;
 using WoW.Two.Sdk.Beta.Be.Foundation.Results;
@@ -36,6 +37,8 @@ public static class ScfdStoreStartupExtensions
 
         var runner = services.GetRequiredService<IMigrationSetRegistry>().GetRunner(ScfdModuleConstants.MigrationSetName);
         var applied = (await runner.ApplyPendingAsync(appliedBy, cancellationToken)).ValueOrThrow();
+        // The migrator shares the data source, which read the database's types before the set made its enums.
+        await services.GetRequiredKeyedService<NpgsqlDataSource>(ScfdModuleConstants.ServiceKey).ReloadTypesAsync(cancellationToken);
 
         await using (var connection = await connections.CreateOpenAsync(cancellationToken))
             probe = await StoreSelfTest.ProbeAfterMigrationAsync(connection, probe, cancellationToken);

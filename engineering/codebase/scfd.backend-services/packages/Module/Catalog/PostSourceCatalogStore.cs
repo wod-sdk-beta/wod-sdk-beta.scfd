@@ -45,7 +45,7 @@ public sealed class PostSourceCatalogStore([FromKeyedServices(ScfdModuleConstant
         await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
         await using var command = PostSql.Command(connection, null, """
             SELECT s.catalog_key,s.id,COALESCE(s.display_name,s.handle)
-            FROM scfd.post_sources s WHERE s.catalog_key IS NOT NULL ORDER BY s.catalog_key,s.family,s.handle,s.id
+            FROM scfd.post_sources s WHERE s.catalog_key IS NOT NULL ORDER BY s.catalog_key,s.family::text,s.handle,s.id
             """);
         await using var reader = await command.ExecuteReaderAsync(cancellationToken);
         while (await reader.ReadAsync(cancellationToken))

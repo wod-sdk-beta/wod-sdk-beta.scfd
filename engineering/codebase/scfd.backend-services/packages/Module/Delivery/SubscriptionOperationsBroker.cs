@@ -313,7 +313,7 @@ internal sealed class SubscriptionOperationsBroker(
         CancellationToken ct)
     {
         var names = new Dictionary<Guid, string>();
-        await using var command = PostSql.Command(connection, transaction, "SELECT id,family,handle FROM scfd.post_sources ");
+        await using var command = PostSql.Command(connection, transaction, "SELECT id,family::text,handle FROM scfd.post_sources ");
         await using var reader = await command.ExecuteReaderAsync(ct);
         while (await reader.ReadAsync(ct))
             names[reader.GetGuid(0)] = $"{reader.GetString(1)}/{reader.GetString(2)}";
