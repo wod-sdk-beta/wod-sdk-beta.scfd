@@ -62,7 +62,7 @@ const attempts: RunAttemptModel[] = [
     attempt: 1,
     startedAtUtc: '2026-11-10T08:12:00Z',
     finishedAtUtc: '2026-11-10T08:12:02Z',
-    outcome: 'rateLimited',
+    outcome: 'rate_limited',
     httpStatus: 429,
     message: 'Slow down',
     discovered: 0,

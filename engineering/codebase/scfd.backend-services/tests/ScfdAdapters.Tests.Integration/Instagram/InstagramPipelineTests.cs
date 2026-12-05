@@ -23,6 +23,7 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Pipelines;
 using WoW.Two.Sdk.Beta.Be.Scfd.Posts;
 using WoW.Two.Sdk.Beta.Be.Scfd.Registration;
 using WoW.Two.Sdk.Beta.Be.Scfd.Runs;
+using WoW.Two.Sdk.Beta.Be.Scfd.Runs.Enums;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
 using WoW.Two.Sdk.Beta.Be.Scfd.Steps;
 using WoW.Two.Sdk.Beta.Be.Scfd.Tenants;
@@ -161,7 +162,7 @@ public sealed class InstagramPipelineTests
 
         var audit = await fixture.Services.GetRequiredService<PipelineStages>()
             .AuditAsync(waiting.Id, 0, 20, CancellationToken.None);
-        var throttled = audit.Single(row => row.Outcome == "rate_limited");
+        var throttled = audit.Single(row => row.Outcome == RunAttemptOutcome.RateLimited);
         throttled.RetryAtUtc.Should().Be(throttled.FinishedAtUtc!.Value.AddMinutes(20));
         throttled.HttpStatus.Should().Be((short)400);
         throttled.Operations.Single(row => row.Key == "fetch").Result!.Message.Should().Contain("Meta error code 4");

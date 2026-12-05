@@ -3,10 +3,14 @@ using AwesomeAssertions;
 using WoW.Two.Sdk.Beta.Be.Ai.Runs;
 using WoW.Two.Sdk.Beta.Be.Foundation.Serialization;
 using System.Text.Json.Serialization;
+using WoW.Two.Sdk.Beta.Be.Scfd.Module.Persistence;
 using WoW.Two.Sdk.Beta.Be.Scfd.Posts;
 using WoW.Two.Sdk.Beta.Be.Scfd.Posts.Enums;
+using WoW.Two.Sdk.Beta.Be.Scfd.Runs;
+using WoW.Two.Sdk.Beta.Be.Scfd.Runs.Enums;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources.Enums;
 using WoW.Two.Sdk.Beta.Be.Scfd.Subjects.Enums;
+using WoW.Two.Sdk.Beta.Be.Sources.Fetching;
 
 namespace Scfd.Tests.Unit.Client;
 
@@ -66,6 +70,38 @@ public sealed class WireEnumTests
     public void Read_ShouldRejectAnUnknownPerFieldValue(string json)
     {
         var read = () => JsonSerializer.Deserialize<PostLinkModel>(Link(json), JsonOptionsConstants.Default);
+
+        read.Should().Throw<JsonException>();
+    }
+
+    [Fact]
+    public void RunAttemptOutcome_ShouldKeepTheStoredTextOnTheWire()
+    {
+        var names = Enum.GetNames<FetchOutcome>().Append("Interrupted").Append("Cancelled");
+
+        Enum.GetNames<RunAttemptOutcome>().Should().BeEquivalentTo(names);
+        foreach (var outcome in Enum.GetValues<RunAttemptOutcome>())
+        {
+            string stored = SnakeCaseEnum<RunAttemptOutcome>.ToText(outcome);
+            var attempt = new RunAttemptModel(Guid.Empty, "detail", "a", 1, DateTimeOffset.UnixEpoch, null, outcome, null, null, null, 0);
+
+            string json = JsonSerializer.Serialize(attempt, JsonOptionsConstants.Default);
+
+            json.Should().Contain($"\"outcome\":\"{stored}\"");
+            JsonSerializer.Deserialize<RunAttemptModel>(json, JsonOptionsConstants.Default)!.Outcome.Should().Be(outcome);
+        }
+    }
+
+    [Theory]
+    [InlineData("\"nope\"")]
+    [InlineData("0")]
+    public void Read_ShouldRejectAnUnknownAttemptOutcome(string outcome)
+    {
+        var attempt = new RunAttemptModel(Guid.Empty, "detail", "a", 1, DateTimeOffset.UnixEpoch, null, null, null, null, null, 0);
+        string json = JsonSerializer.Serialize(attempt with { Outcome = RunAttemptOutcome.Ok }, JsonOptionsConstants.Default)
+            .Replace("\"outcome\":\"ok\"", "\"outcome\":" + outcome);
+
+        var read = () => JsonSerializer.Deserialize<RunAttemptModel>(json, JsonOptionsConstants.Default);
 
         read.Should().Throw<JsonException>();
     }

@@ -1,5 +1,6 @@
 import type { RunModel } from './EngineModels';
 import type { ScheduleModel } from './PipelineModel';
+import type { RunAttemptOutcome } from './WireVocabularies';
 
 /** Defines the pipeline stage kind. */
 export const PipelineStageKind = {
@@ -96,7 +97,7 @@ export interface RunAttemptModel {
   readonly attempt: number;
   readonly startedAtUtc: string;
   readonly finishedAtUtc?: string;
-  readonly outcome?: string;
+  readonly outcome?: RunAttemptOutcome;
   readonly message?: string;
   readonly retryAtUtc?: string;
   readonly httpStatus?: number;

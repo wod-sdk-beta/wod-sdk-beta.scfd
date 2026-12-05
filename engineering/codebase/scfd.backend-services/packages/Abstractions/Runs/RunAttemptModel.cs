@@ -1,3 +1,7 @@
+using System.Text.Json.Serialization;
+using WoW.Two.Sdk.Beta.Be.Scfd.Runs.Enums;
+using WoW.Two.Sdk.Beta.Be.Scfd.Serialization;
+
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Runs;
 
 /// <summary>Records one claim of a run step.</summary>
@@ -13,7 +17,8 @@ namespace WoW.Two.Sdk.Beta.Be.Scfd.Runs;
 /// <param name="HttpStatus">The marketplace status, when one was received.</param>
 /// <param name="Discovered">How many listing targets the attempt found.</param>
 public sealed record RunAttemptModel(Guid WorkItemId, string Step, string Target, int Attempt, DateTimeOffset StartedAtUtc,
-    DateTimeOffset? FinishedAtUtc, string? Outcome, string? Message, DateTimeOffset? RetryAtUtc, short? HttpStatus, int Discovered)
+    DateTimeOffset? FinishedAtUtc,
+    [property: JsonConverter(typeof(SnakeCaseEnumConverter<RunAttemptOutcome>))] RunAttemptOutcome? Outcome, string? Message, DateTimeOffset? RetryAtUtc, short? HttpStatus, int Discovered)
 {
     /// <summary>Gets the operations recorded inside this attempt, in the order they started.</summary>
     public IReadOnlyList<RunOperationModel> Operations { get; init; } = [];
