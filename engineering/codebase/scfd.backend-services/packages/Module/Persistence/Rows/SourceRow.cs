@@ -20,10 +20,6 @@ internal sealed class SourceRow
     /// <summary>Gets or sets the group in the same container.</summary>
     public Guid? GroupId { get; set; }
 
-    public required SourceCoverage Coverage { get; set; }
-
-    public required SourceCompleteness Completeness { get; set; }
-
     public required SourcePosture Posture { get; set; }
 
     public required SourcePermission Permission { get; set; }
@@ -34,8 +30,6 @@ internal sealed class SourceRow
     public required bool PoolShareable { get; set; }
 
     public required RobotsPolicy RobotsPolicy { get; set; }
-
-    public required ConsentBasis ConsentBasis { get; set; }
 
     public required short Authority { get; set; }
 

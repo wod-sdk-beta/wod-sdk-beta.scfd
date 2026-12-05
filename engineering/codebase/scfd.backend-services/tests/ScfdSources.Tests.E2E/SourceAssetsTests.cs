@@ -274,7 +274,7 @@ public sealed partial class SourceAssetsTests
         await fixture.CaptureAsync(off, CdnImage);
         var other = await DataAsync(await fixture.Client.PostAsJsonAsync("/api/sources", new
         {
-            family = "instagram", handle = "onpublisher", posture = "official", coverage = "filtered", completeness = "window",
+            family = "instagram", handle = "onpublisher", posture = "official",
         }));
         await fixture.ExecuteAsync("""
             INSERT INTO scfd.post_links(id,source_id,post_id,external_key,url,url_key,origin_key,role,state_since,first_seen_at,last_changed_at,check_capability)
@@ -553,7 +553,7 @@ public sealed partial class SourceAssetsTests
         {
             var tenant = await DataAsync(await Client.PostAsJsonAsync("/api/tenants", new { slug = "assets-" + Guid.NewGuid().ToString("N"), name = "Assets" }));
             string tenantId = tenant.GetProperty("id").GetString()!;
-            var source = await DataAsync(await Client.PostAsJsonAsync("/api/sources", new { family, handle, posture, coverage = "filtered", completeness = "window" }));
+            var source = await DataAsync(await Client.PostAsJsonAsync("/api/sources", new { family, handle, posture }));
 
             return new Lane(tenantId, source.GetProperty("id").GetString()!);
         }

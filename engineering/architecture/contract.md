@@ -24,7 +24,7 @@
 | `UpdateSourceAsync(id, SourceUpdate)` | `SourceModel` with its display `name`, `groupId`, optional master `paused` state and `modelProcessing` mode (`off` · `manual` · `auto`; the older `aiAllowed` sets `auto` or `off`); an omitted value keeps what is stored, a blank name clears it, `clearGroup` ungroups | `NotFound` source, group · `Validation` name over 200, a group with `clearGroup`, `aiAllowed` disagreeing with `modelProcessing` · `Conflict` master-pause change on an unavailable or retired source |
 | `DeclareSourceGroupAsync(SourceGroupDeclaration)` | `SourceGroupModel`; a name the pool holds in any case returns that group unchanged | `Validation` blank or long name, description over 1000 |
 | `ListSourceGroupsAsync()` | the pool's groups, by name | |
-| `DeclarePipelineAsync(PipelineDeclaration)` | `PipelineModel` with its schedule rows; `active` over an open or granted source, else `pendingApproval` | `NotFound` source · `Validation` denied source, filtered source without scope, schedules, step overrides, limits · `Conflict` same `(source, scope key)` |
+| `DeclarePipelineAsync(PipelineDeclaration)` | `PipelineModel` with its schedule rows; `active` over an open or granted source, else `pendingApproval` | `NotFound` source · `Validation` denied source, schedules, step overrides, limits · `Conflict` same `(source, scope key)` |
 | `GetPipelineAsync(id)` · `ListPipelinesAsync()` | one · oldest first | `NotFound` |
 | `UpdatePipelineAsync(id, PipelineUpdate)` | replaces name, full scope and schedules; sets each limit `Limits` states and keeps the rest; retains IDs/history, lifecycle and queued plans; omitted kinds disabled | `NotFound` pipeline · `Validation` as declaration, `maxPages` outside 1–50 · `Conflict` duplicate scope |
 
@@ -669,7 +669,7 @@ operator setup (`Scfd:Sources:Audience` `internal` only):
   and pipelines. Teplo Fest and Teplo Store belong to the Teplo Store group; their event-family metadata remains distinct.
 - Setup creates missing identities and keeps existing rows, cadences and keys. New Ocharo website captures run on their profile's cron cadence (default 01:00, 07:00, 13:00 and 19:00
   Asia/Tashkent) when enabled; existing pipelines keep their rows, plus a daily link check for individual-link sources; Instagram schedules start disabled. Sources stay
-  private to the tenant, non-pool-shareable, AI-disabled, robots-obeying and window-complete; differing existing
+  private to the tenant, non-pool-shareable, AI-disabled and robots-obeying; differing existing
   AI/sharing/robots settings need operator review. The host verb `ocharo setup|status`:
   `engineering/deployment/deployment.md` § Provisioning Ocharo on a target.
 - Subscriptions request `wow2.event.v1` with filter `ocharo-fashion-v1` and context `catalog=ocharo-fashion`,

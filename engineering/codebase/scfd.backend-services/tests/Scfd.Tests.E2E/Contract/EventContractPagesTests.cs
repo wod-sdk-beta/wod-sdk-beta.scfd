@@ -74,7 +74,7 @@ public sealed class EventContractPagesTests
         string tenantId = await CreateAsync(client, "/api/tenants", new { slug = "events-contract", name = "Events contract" });
         string sourceId = await CreateAsync(client, "/api/sources", new
         {
-            family = "site", handle = SourceHost, coverage = "whole", completeness = "complete", posture = "ownFetch",
+            family = "site", handle = SourceHost, posture = "ownFetch",
         });
         string pipelineId = await CreateAsync(client, "/api/pipelines", new { sourceId });
         Tick();

@@ -96,8 +96,8 @@ internal sealed class TagsHost(ServiceProvider services, AsyncServiceScope scope
     internal async Task<Guid> SourceAsync(string handle) =>
         PostHost.Value(await Registry.RegisterSourceAsync(new SourceRegistration
         {
-            Family = SourceFamily.Site, Handle = handle, Coverage = SourceCoverage.Whole,
-            Completeness = SourceCompleteness.Complete, Posture = SourcePosture.OwnFetch, Authority = 50, CheckPolicy = "web-direct",
+            Family = SourceFamily.Site, Handle = handle,
+            Posture = SourcePosture.OwnFetch, Authority = 50, CheckPolicy = "web-direct",
         })).Id;
 
     internal async Task RegisterPromptAsync()

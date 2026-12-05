@@ -104,8 +104,8 @@ public sealed class TenantRouteGuardTests
 
     private static SourceRegistration Source(string handle) => new()
     {
-        Family = SourceFamily.Site, Handle = handle, Coverage = SourceCoverage.Whole,
-        Completeness = SourceCompleteness.Complete, Posture = SourcePosture.OwnFetch,
+        Family = SourceFamily.Site, Handle = handle,
+        Posture = SourcePosture.OwnFetch,
     };
 
     private static T Value<T>(Result<T> result) where T : notnull => Assert.IsType<Result<T>.Success>(result).Value;

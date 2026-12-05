@@ -51,8 +51,8 @@ public sealed class OlxPipelineTests
         Guid tenant = Value(await registry.RegisterTenantAsync(new TenantRegistration { Slug = "olx-test", Name = "OLX test" })).Id;
         Guid source = Value(await registry.RegisterSourceAsync(new SourceRegistration
         {
-            Family = SourceFamily.Site, Handle = "www.olx.uz", Coverage = SourceCoverage.Filtered,
-            Completeness = SourceCompleteness.Window, Posture = SourcePosture.OwnFetch, AiAllowed = false, PoolShareable = false,
+            Family = SourceFamily.Site, Handle = "www.olx.uz",
+            Posture = SourcePosture.OwnFetch, AiAllowed = false, PoolShareable = false,
             CheckPolicy = "web-direct",
         })).Id;
         Guid pipeline = Value(await registry.DeclarePipelineAsync(new PipelineDeclaration

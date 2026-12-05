@@ -19,12 +19,6 @@ public sealed record SourceModel
     /// <summary>Gets the source's group in its container; null when ungrouped.</summary>
     public Guid? GroupId { get; init; }
 
-    /// <summary>Gets how much of the source its pipelines see.</summary>
-    public required SourceCoverage Coverage { get; init; }
-
-    /// <summary>Gets whether the source's enumeration can prove absence.</summary>
-    public required SourceCompleteness Completeness { get; init; }
-
     /// <summary>Gets the route class the source is read through.</summary>
     public required SourcePosture Posture { get; init; }
 
@@ -53,9 +47,6 @@ public sealed record SourceModel
 
     /// <summary>Gets whether fetches obey the host's <c>robots.txt</c>.</summary>
     public required RobotsPolicy RobotsPolicy { get; init; }
-
-    /// <summary>Gets who consented to the source's content reaching SCFD.</summary>
-    public required ConsentBasis ConsentBasis { get; init; }
 
     /// <summary>Gets how close the source is to the thing it reports, 0–100.</summary>
     public required int Authority { get; init; }

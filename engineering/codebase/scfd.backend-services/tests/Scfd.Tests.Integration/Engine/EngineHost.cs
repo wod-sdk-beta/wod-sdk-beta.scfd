@@ -88,7 +88,7 @@ internal sealed class EngineHost : IAsyncDisposable
             ?? Data(await registry.RegisterSourceAsync(new()
             {
                 Family = family, Handle = host,
-                Coverage = SourceCoverage.Whole, Completeness = SourceCompleteness.Complete, Posture = SourcePosture.OwnFetch,
+                Posture = SourcePosture.OwnFetch,
             }));
         var pipeline = Data(await registry.DeclarePipelineAsync(new()
         {

@@ -166,7 +166,7 @@ public sealed class SourceAddressRoutingTests
             var source = Data(await Registry.RegisterSourceAsync(new()
             {
                 Family = SourceFamily.Instagram, Handle = handle,
-                Coverage = SourceCoverage.Filtered, Completeness = SourceCompleteness.Window, Posture = SourcePosture.Official,
+                Posture = SourcePosture.Official,
             }));
 
             if (Adapter.Passive)

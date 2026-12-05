@@ -498,8 +498,8 @@ public sealed class SubscriptionsVerbTests
 
             async Task<SourceModel> SourceAsync(string handle) => (await registry.RegisterSourceAsync(new SourceRegistration
             {
-                Family = SourceFamily.Site, Handle = handle, Coverage = SourceCoverage.Whole,
-                Completeness = SourceCompleteness.Complete, Posture = SourcePosture.OwnFetch,
+                Family = SourceFamily.Site, Handle = handle,
+                Posture = SourcePosture.OwnFetch,
             })).ValueOrThrow();
 
             var source = await SourceAsync("afisha.example");

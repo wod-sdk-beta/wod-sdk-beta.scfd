@@ -272,8 +272,8 @@ public abstract class SubjectsBrokerConformance
     private async Task<SourceModel> SourceAsync(string handle) =>
         Value(await Registry.RegisterSourceAsync(new SourceRegistration
         {
-            Family = SourceFamily.Site, Handle = handle, Coverage = SourceCoverage.Whole,
-            Completeness = SourceCompleteness.Complete, Posture = SourcePosture.OwnFetch,
+            Family = SourceFamily.Site, Handle = handle,
+            Posture = SourcePosture.OwnFetch,
         }));
 
     private async Task<Guid> PostAsync(SourceModel source, string key, string title, string? postedAt)

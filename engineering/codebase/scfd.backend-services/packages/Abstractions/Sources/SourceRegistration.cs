@@ -12,12 +12,6 @@ public sealed record SourceRegistration
     /// for Telegram, an account username for Instagram; normalized on save and unique per container and family.</summary>
     public required string Handle { get; init; }
 
-    /// <summary>Gets how much of the source its pipelines see.</summary>
-    public required SourceCoverage Coverage { get; init; }
-
-    /// <summary>Gets whether the source's enumeration can prove absence.</summary>
-    public required SourceCompleteness Completeness { get; init; }
-
     /// <summary>Gets the route class the source is read through; required.</summary>
     public required SourcePosture Posture { get; init; }
 
@@ -45,9 +39,6 @@ public sealed record SourceRegistration
 
     /// <summary>Gets whether fetches obey the host's <c>robots.txt</c>.</summary>
     public RobotsPolicy RobotsPolicy { get; init; } = RobotsPolicy.Obey;
-
-    /// <summary>Gets who consented to the source's content reaching SCFD.</summary>
-    public ConsentBasis ConsentBasis { get; init; } = ConsentBasis.None;
 
     /// <summary>Gets how close the source is to the thing it reports, 0–100 (organizer 80, aggregator 50, repost 20).</summary>
     public int Authority { get; init; } = SourceConstants.DefaultAuthority;

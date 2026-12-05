@@ -12,8 +12,8 @@ public sealed class SourceAddressTests
     private static readonly SourceModel Publisher = new()
     {
         Id = Guid.NewGuid(), Family = SourceFamily.Instagram, Handle = "teplofest",
-        Coverage = default, Completeness = default, Posture = default, Permission = default,
-        AiAllowed = false, PoolShareable = false, RobotsPolicy = RobotsPolicy.Obey, ConsentBasis = default,
+        Posture = default, Permission = default,
+        AiAllowed = false, PoolShareable = false, RobotsPolicy = RobotsPolicy.Obey,
         Authority = 50, RetentionClass = "default", CapabilityPolicy = new(), State = default,
         StateSinceUtc = DateTimeOffset.UnixEpoch, CreatedAtUtc = DateTimeOffset.UnixEpoch,
     };

@@ -262,8 +262,8 @@ public sealed class ReprocessingTests
         await using var host = await StartAsync(demand);
         var tenantSource = PostHost.Value(await host.Registry.RegisterSourceAsync(new SourceRegistration
         {
-            Family = SourceFamily.Site, Handle = "other.example", Coverage = SourceCoverage.Whole,
-            Completeness = SourceCompleteness.Complete, Posture = SourcePosture.OwnFetch, Authority = 50, CheckPolicy = "web-direct",
+            Family = SourceFamily.Site, Handle = "other.example",
+            Posture = SourcePosture.OwnFetch, Authority = 50, CheckPolicy = "web-direct",
         })).Id;
         var pooled = await host.SaveAsync("a", Title, Text);
         var capture = new Capture

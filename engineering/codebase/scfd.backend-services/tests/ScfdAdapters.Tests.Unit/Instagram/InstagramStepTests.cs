@@ -284,9 +284,9 @@ public sealed class InstagramStepTests
         public SourceModel Source => new()
         {
             Id = Guid.NewGuid(), Family = SourceFamily.Instagram, Handle = SourceHandle,
-            Coverage = SourceCoverage.Filtered, Completeness = SourceCompleteness.Window, Posture = SourcePosture.Official,
+            Posture = SourcePosture.Official,
             Permission = SourcePermission.Open, AiAllowed = false, PoolShareable = false, RobotsPolicy = RobotsPolicy.Obey,
-            ConsentBasis = ConsentBasis.None, Authority = 50, RetentionClass = "standard", CapabilityPolicy = new(),
+            Authority = 50, RetentionClass = "standard", CapabilityPolicy = new(),
             State = SourceState.Active, StateSinceUtc = DateTimeOffset.UnixEpoch, CreatedAtUtc = DateTimeOffset.UnixEpoch,
         };
         public HttpClient Http => throw new NotSupportedException();

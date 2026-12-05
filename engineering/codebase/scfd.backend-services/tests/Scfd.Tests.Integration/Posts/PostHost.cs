@@ -50,8 +50,8 @@ internal sealed class PostHost(ServiceProvider services, AsyncServiceScope scope
     internal async Task<Guid> SourceAsync(string handle, int authority = 50, string checkPolicy = "web-direct") =>
         Value(await Registry.RegisterSourceAsync(new SourceRegistration
         {
-            Family = SourceFamily.Site, Handle = handle, Coverage = SourceCoverage.Whole,
-            Completeness = SourceCompleteness.Complete, Posture = SourcePosture.OwnFetch, Authority = authority, CheckPolicy = checkPolicy,
+            Family = SourceFamily.Site, Handle = handle,
+            Posture = SourcePosture.OwnFetch, Authority = authority, CheckPolicy = checkPolicy,
         })).Id;
 
     internal async Task<T> ScalarAsync<T>(string sql, params (string Name, object Value)[] parameters)

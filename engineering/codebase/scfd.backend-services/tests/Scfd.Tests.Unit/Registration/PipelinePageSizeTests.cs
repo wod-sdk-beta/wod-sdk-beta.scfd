@@ -57,7 +57,7 @@ public sealed class PipelinePageSizeTests
         var source = Value(await registry.RegisterSourceAsync(new()
         {
             Family = SourceFamily.Site, Handle = "example.test",
-            Coverage = SourceCoverage.Filtered, Completeness = SourceCompleteness.Window, Posture = SourcePosture.OwnFetch,
+            Posture = SourcePosture.OwnFetch,
         }));
         var declaration = new PipelineDeclaration
         {

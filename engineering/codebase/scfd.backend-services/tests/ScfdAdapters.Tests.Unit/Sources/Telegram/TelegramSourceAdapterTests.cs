@@ -131,9 +131,9 @@ public sealed class TelegramSourceAdapterTests
     private static SourceModel Source(SourceFamily family, string handle) => new()
     {
         Id = Guid.NewGuid(), Family = family, Handle = handle,
-        Coverage = SourceCoverage.Filtered, Completeness = SourceCompleteness.Window, Posture = SourcePosture.OwnFetch,
+        Posture = SourcePosture.OwnFetch,
         Permission = SourcePermission.Open, PoolShareable = false, RobotsPolicy = RobotsPolicy.Obey,
-        ConsentBasis = ConsentBasis.None, Authority = 80, RetentionClass = "standard", CapabilityPolicy = new(),
+        Authority = 80, RetentionClass = "standard", CapabilityPolicy = new(),
         State = SourceState.Active, StateSinceUtc = DateTimeOffset.UnixEpoch, CreatedAtUtc = DateTimeOffset.UnixEpoch,
     };
 }

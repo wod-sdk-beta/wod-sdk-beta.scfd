@@ -66,6 +66,9 @@ pair; a change takes the next free number. Source readers add no schema.
   unread since `016`; `aiAllowed` on the wire is the mode not being `off`. Its Rollback refills the column, true for `auto`.
 - A source group is named by its `name` alone: `046-drop-group-short-name` drops `scfd.source_groups.short_name` and
   its check. Its Rollback adds both back with the column empty; the short names it held are gone.
+- A source states no coverage, completeness or consent: `047-drop-source-coverage-completeness-consent` drops
+  `scfd.sources.coverage`, `completeness` and `consent_basis`, so a filtered source's pipeline needs no scope. Its
+  Rollback adds them back as `whole`, `none` and `none`; what they held is gone.
 - A new table is created as `scfd.<plain name>`. The unified listings table will be `scfd.residential`; it does not
   exist yet.
 - No plain name is a Postgres reserved word, so every object kept its old name minus `harvest_`.

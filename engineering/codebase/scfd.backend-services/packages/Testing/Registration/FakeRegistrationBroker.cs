@@ -180,14 +180,11 @@ public sealed partial class FakeRegistrationBroker(TimeProvider? time = null) : 
                 
                 Family = registration.Family,
                 Handle = handle,
-                Coverage = registration.Coverage,
-                Completeness = registration.Completeness,
                 Posture = registration.Posture,
                 Permission = registration.Permission,
                 ModelProcessing = registration.ModelProcessing,
                 PoolShareable = registration.PoolShareable,
                 RobotsPolicy = registration.RobotsPolicy,
-                ConsentBasis = registration.ConsentBasis,
                 Authority = registration.Authority,
                 RetentionClass = registration.RetentionClass,
                 CheckPolicy = registration.CheckPolicy,
@@ -327,7 +324,6 @@ public sealed partial class FakeRegistrationBroker(TimeProvider? time = null) : 
         var scopeKey = ScopeKey(declaration.Scope);
 
         if (source.Permission == SourcePermission.Denied || scopeKey is null
-            || (source.Coverage == SourceCoverage.Filtered && scopeKey == PipelineConstants.WholeScopeKey)
             || (declaration.Name is { } name && Name(name, PipelineConstants.MaxNameLength) is null)
             || !IsValid(declaration.Schedules) || !IsValid(declaration.Steps) || !IsValid(declaration.Limits))
             return Fail<PipelineModel>(RegistrationErrors.Invalid("The pipeline is malformed."));
@@ -387,7 +383,6 @@ public sealed partial class FakeRegistrationBroker(TimeProvider? time = null) : 
 
             if (update.Scope is null || update.Schedules is null || scopeKey is null
                 || source.Permission == SourcePermission.Denied
-                || (source.Coverage == SourceCoverage.Filtered && scopeKey == PipelineConstants.WholeScopeKey)
                 || (update.Name is { } name && Name(name, PipelineConstants.MaxNameLength) is null)
                 || !IsValid(update.Schedules)
                 || update.Limits?.MaxPages is < 1 or > PipelineConstants.MaxPagesOnUpdate)

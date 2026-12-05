@@ -242,7 +242,6 @@ function fixtureFetch({ groups = 1, restrictIdle = false }: { groups?: 1 | 2; re
                 handle: 'www.afisha.uz',
                 family: 'site',
                 state: 'active',
-                coverage: 'filtered',
                 permission: 'open',
               },
               {

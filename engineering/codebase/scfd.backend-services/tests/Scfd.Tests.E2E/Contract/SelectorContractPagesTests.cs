@@ -61,7 +61,7 @@ public sealed class SelectorContractPagesTests
         string groupId = await PostAsync(client, "/api/sources/groups", new { name = "Example publisher" }, HttpStatusCode.OK);
         string sourceId = await CreateAsync(client, "/api/sources", new
         {
-            family = "site", handle = SourceHost, coverage = "whole", completeness = "complete", posture = "ownFetch",
+            family = "site", handle = SourceHost, posture = "ownFetch",
         });
         using (var response = await client.PutAsync($"/api/sources/{sourceId}", Json(new { groupId })))
             response.StatusCode.Should().Be(HttpStatusCode.OK, await response.Content.ReadAsStringAsync());

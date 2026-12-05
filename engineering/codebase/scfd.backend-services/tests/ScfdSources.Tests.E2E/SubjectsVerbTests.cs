@@ -279,8 +279,8 @@ public sealed class SubjectsVerbTests
         foreach (var handle in new[] { "fashion.example", "moda.example" })
             sources.Add((await registry.RegisterSourceAsync(new SourceRegistration
             {
-                Family = SourceFamily.Site, Handle = handle, Coverage = SourceCoverage.Whole,
-                Completeness = SourceCompleteness.Complete, Posture = SourcePosture.OwnFetch,
+                Family = SourceFamily.Site, Handle = handle,
+                Posture = SourcePosture.OwnFetch,
             })).ValueOrThrow().Id);
 
         return (sources[0], sources[1]);

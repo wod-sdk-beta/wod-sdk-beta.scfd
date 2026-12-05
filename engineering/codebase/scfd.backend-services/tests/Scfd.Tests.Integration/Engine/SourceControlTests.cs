@@ -59,7 +59,7 @@ public sealed class SourceControlTests
         var source = EngineHost.Data(await registry.RegisterSourceAsync(new()
         {
             Family = SourceFamily.Site, Handle = "stage.example.test",
-            Coverage = SourceCoverage.Whole, Completeness = SourceCompleteness.Complete, Posture = SourcePosture.OwnFetch,
+            Posture = SourcePosture.OwnFetch,
         })).Id;
         var pipeline = EngineHost.Data(await registry.DeclarePipelineAsync(new()
         {

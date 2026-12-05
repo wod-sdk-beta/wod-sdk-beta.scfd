@@ -146,8 +146,8 @@ public sealed class FakeDeliveryFilterTests
         var tenant = Value(await registry.RegisterTenantAsync(new TenantRegistration { Slug = "events", Name = "Events" }));
         var source = Value(await registry.RegisterSourceAsync(new SourceRegistration
         {
-            Family = SourceFamily.Site, Handle = "fixture.example", Coverage = SourceCoverage.Whole,
-            Completeness = SourceCompleteness.Complete, Posture = SourcePosture.OwnFetch,
+            Family = SourceFamily.Site, Handle = "fixture.example",
+            Posture = SourcePosture.OwnFetch,
         }));
         var pipeline = Value(await registry.DeclarePipelineAsync(new PipelineDeclaration
         {

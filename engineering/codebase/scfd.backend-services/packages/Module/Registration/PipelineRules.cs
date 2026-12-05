@@ -8,17 +8,11 @@ namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Registration;
 /// <summary>Holds the rules that tie a pipeline to its source.</summary>
 internal static class PipelineRules
 {
-    /// <summary>Validates that the source can carry the pipeline: not denied, and a scope for a filtered source.</summary>
-    public static AppError? ValidateSource(PipelineDeclaration declaration, SourcePermission permission, SourceCoverage coverage)
-    {
-        if (permission == SourcePermission.Denied)
-            return RegistrationErrors.Invalid("The source's permission is denied; nothing may be scheduled over it.");
-
-        return coverage == SourceCoverage.Filtered
-               && RegistrationRules.CanonicalScopeKey(declaration.Scope).ScopeKey == PipelineConstants.WholeScopeKey
-            ? RegistrationErrors.Invalid("A filtered source needs a scope: a listing URL or filter parameters.")
+    /// <summary>Validates that the source can carry a pipeline: its permission is not denied.</summary>
+    public static AppError? ValidateSource(SourcePermission permission) =>
+        permission == SourcePermission.Denied
+            ? RegistrationErrors.Invalid("The source's permission is denied; nothing may be scheduled over it.")
             : null;
-    }
 
     /// <summary>Returns a new pipeline's state: active over an open or granted source, else waiting for approval.</summary>
     public static PipelineState InitialState(SourcePermission permission) =>

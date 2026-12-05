@@ -282,7 +282,7 @@ public sealed class EngineAccessTests(ScfdApiFixture fixture)
         var host = "access-" + Unique() + ".example";
         var source = await DataAsync(await PostAsync(client, "/api/sources", new
         {
-            family = "site", handle = host, coverage = "whole", completeness = "complete", posture = "ownFetch",
+            family = "site", handle = host, posture = "ownFetch",
         }));
         var sourceId = source.GetProperty("id").GetString()!;
         var pipeline = await DataAsync(await PostAsync(client, "/api/pipelines", new { sourceId }));

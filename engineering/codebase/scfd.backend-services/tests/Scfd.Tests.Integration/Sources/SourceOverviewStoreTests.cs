@@ -409,8 +409,8 @@ public sealed class SourceOverviewStoreTests
     private static async Task<Guid> RegisterAsync(SourceHost host, string handle = Handle) =>
         SourceHost.Value(await host.Registry.RegisterSourceAsync(new SourceRegistration
         {
-            Family = SourceFamily.Site, Handle = handle, Coverage = SourceCoverage.Whole,
-            Completeness = SourceCompleteness.Complete, Posture = SourcePosture.OwnFetch,
+            Family = SourceFamily.Site, Handle = handle,
+            Posture = SourcePosture.OwnFetch,
         })).Id;
 
     private static async Task<PipelineModel> FashionAsync(SourceHost host, Guid source) =>

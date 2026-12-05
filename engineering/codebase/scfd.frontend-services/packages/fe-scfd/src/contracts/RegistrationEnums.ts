@@ -55,28 +55,6 @@ export const SourceFamily = {
 } as const;
 
 export type SourceFamily = (typeof SourceFamily)[keyof typeof SourceFamily];
-/** Defines the source coverage. */
-export const SourceCoverage = {
-  /** Refers to the whole coverage. */
-  Whole: 'whole',
-  /** Refers to the filtered coverage. */
-  Filtered: 'filtered',
-  /** Refers to the single coverage. */
-  Single: 'single',
-} as const;
-
-export type SourceCoverage = (typeof SourceCoverage)[keyof typeof SourceCoverage];
-/** Defines the source completeness. */
-export const SourceCompleteness = {
-  /** Refers to the complete completeness. */
-  Complete: 'complete',
-  /** Refers to the window completeness. */
-  Window: 'window',
-  /** Refers to the none completeness. */
-  None: 'none',
-} as const;
-
-export type SourceCompleteness = (typeof SourceCompleteness)[keyof typeof SourceCompleteness];
 /** Defines the source posture. */
 export const SourcePosture = {
   /** Refers to the official posture. */
@@ -123,17 +101,6 @@ export const RobotsPolicy = {
 } as const;
 
 export type RobotsPolicy = (typeof RobotsPolicy)[keyof typeof RobotsPolicy];
-/** Defines the consent basis. */
-export const ConsentBasis = {
-  /** Refers to the owner basis. */
-  Owner: 'owner',
-  /** Refers to the submitter basis. */
-  Submitter: 'submitter',
-  /** Refers to the none basis. */
-  None: 'none',
-} as const;
-
-export type ConsentBasis = (typeof ConsentBasis)[keyof typeof ConsentBasis];
 /** Defines the source state. */
 export const SourceState = {
   /** Refers to the active state. */

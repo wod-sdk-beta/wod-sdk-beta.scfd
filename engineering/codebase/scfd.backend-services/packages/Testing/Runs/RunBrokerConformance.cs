@@ -413,7 +413,7 @@ public abstract class RunBrokerConformance
         var source = Value(await Registry.RegisterSourceAsync(new SourceRegistration
         {
             Handle = host, Family = SourceFamily.Site,
-            Coverage = SourceCoverage.Whole, Completeness = SourceCompleteness.Complete, Posture = SourcePosture.OwnFetch,
+            Posture = SourcePosture.OwnFetch,
         }));
         var pipeline = Value(await Registry.DeclarePipelineAsync(new PipelineDeclaration { SourceId = source.Id }));
 

@@ -247,12 +247,12 @@ public sealed class IdentityConsoleTests : IAsyncLifetime
 
     private static string Source() => $$"""
         {"family":"page","handle":"source-{{Guid.NewGuid():N}}.example",
-         "coverage":"single","completeness":"none","posture":"ownFetch"}
+         "posture":"ownFetch"}
         """;
 
     private static string Source(string fields) => $$"""
         {"family":"page","handle":"source-{{Guid.NewGuid():N}}.example",
-         "coverage":"single","completeness":"none","posture":"ownFetch",{{fields}}}
+         "posture":"ownFetch",{{fields}}}
         """;
 
     private static Task<HttpResponseMessage> PostAsync(HttpClient client, string path, string body) =>

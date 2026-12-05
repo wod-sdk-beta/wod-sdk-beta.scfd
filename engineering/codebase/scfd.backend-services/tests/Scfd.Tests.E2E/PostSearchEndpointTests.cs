@@ -983,7 +983,7 @@ public sealed class PostSearchEndpointTests(ScfdApiFixture fixture)
         var source = (await registry.RegisterSourceAsync(new SourceRegistration
         {
             Family = SourceFamily.Site, Handle = host, PoolShareable = poolShareable, Authority = authority,
-            Coverage = SourceCoverage.Whole, Completeness = SourceCompleteness.Complete, Posture = SourcePosture.OwnFetch,
+            Posture = SourcePosture.OwnFetch,
         })).ValueOrThrow();
 
         return new(tenantId, source.Id, $"https://{host}/events/post");

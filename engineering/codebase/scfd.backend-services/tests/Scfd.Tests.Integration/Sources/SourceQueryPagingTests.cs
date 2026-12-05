@@ -167,8 +167,8 @@ public sealed class SourceQueryPagingTests
     private static async Task<Guid> RegisterAsync(SourceHost host, string handle) =>
         SourceHost.Value(await host.Registry.RegisterSourceAsync(new SourceRegistration
         {
-            Family = SourceFamily.Site, Handle = handle, Coverage = SourceCoverage.Whole,
-            Completeness = SourceCompleteness.Complete, Posture = SourcePosture.OwnFetch,
+            Family = SourceFamily.Site, Handle = handle,
+            Posture = SourcePosture.OwnFetch,
         })).Id;
 
     /// <summary>Saves a post a minute after the previous one, so each is first seen at its own time.</summary>

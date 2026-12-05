@@ -184,14 +184,12 @@ public abstract class RegistrationBrokerConformance
             
             Family = SourceFamily.Structured,
             Handle = " https://WWW.Mstar.UZ/events?page=2 ",
-            Coverage = SourceCoverage.Whole,
-            Completeness = SourceCompleteness.Complete,
             Posture = SourcePosture.OwnFetch,
         }));
 
         source.Should().Match<SourceModel>(model => model.Handle == "www.mstar.uz"
             && model.Permission == SourcePermission.Open && model.AiAllowed && model.PoolShareable
-            && model.RobotsPolicy == RobotsPolicy.Obey && model.ConsentBasis == ConsentBasis.None && model.Authority == SourceConstants.DefaultAuthority
+            && model.RobotsPolicy == RobotsPolicy.Obey && model.Authority == SourceConstants.DefaultAuthority
             && model.RetentionClass == SourceConstants.StandardRetentionClass && model.CheckPolicy == null && model.State == SourceState.Active);
         Value(await Broker.GetSourceAsync(source.Id)).Should().BeEquivalentTo(source);
         Value(await Broker.ListSourcesAsync()).Should().ContainSingle(item => item.Id == source.Id);
@@ -252,8 +250,6 @@ public abstract class RegistrationBrokerConformance
 
         var source = Value(await Broker.RegisterSourceAsync(Source(SourceFamily.Listing, "olx.uz") with
         {
-            Coverage = SourceCoverage.Filtered,
-            Completeness = SourceCompleteness.Window,
             Permission = SourcePermission.Restricted,
             AiAllowed = false,
             PoolShareable = false,
@@ -276,7 +272,7 @@ public abstract class RegistrationBrokerConformance
     [Fact]
     public async Task DeclarePipeline_ShouldStoreTheWholeSitePipelineWithItsSchedulesAndSteps_WhenTheSourceIsOpen()
     {
-        var source = await SourceAsync(SourceCoverage.Whole);
+        var source = await SourceAsync();
         var declaration = new PipelineDeclaration
         {
             
@@ -321,7 +317,7 @@ public abstract class RegistrationBrokerConformance
     [Fact]
     public async Task DeclarePipeline_ShouldConflict_WhenTheSameScopeIsDeclaredInAnotherOrder()
     {
-        var source = await SourceAsync(SourceCoverage.Filtered);
+        var source = await SourceAsync();
         var scope = new PipelineScope
         {
             Url = "https://OLX.uz/nedvizhimost/kvartiry/arenda?search[district]=1&currency=UZS#top",
@@ -351,27 +347,25 @@ public abstract class RegistrationBrokerConformance
     [Fact]
     public async Task DeclarePipeline_ShouldWaitForApproval_WhenTheSourceIsRestricted()
     {
-        var source = await SourceAsync(SourceCoverage.Whole, SourcePermission.Restricted);
+        var source = await SourceAsync(SourcePermission.Restricted);
 
         Value(await Broker.DeclarePipelineAsync(Pipeline(source))).State.Should().Be(PipelineState.PendingApproval);
     }
 
-    /// <summary>A denied source or a filtered source without a scope fails validation.</summary>
+    /// <summary>A denied source fails validation.</summary>
     [Fact]
     public async Task DeclarePipeline_ShouldFailValidation_WhenTheSourceCannotCarryThePipeline()
     {
-        var denied = await SourceAsync(SourceCoverage.Whole, SourcePermission.Denied);
-        var filtered = await SourceAsync(SourceCoverage.Filtered);
+        var denied = await SourceAsync(SourcePermission.Denied);
 
         Error(await Broker.DeclarePipelineAsync(Pipeline(denied))).Type.Should().Be(AppErrorType.Validation);
-        Error(await Broker.DeclarePipelineAsync(Pipeline(filtered))).Type.Should().Be(AppErrorType.Validation);
     }
 
     /// <summary>An unknown source or pipeline is not found.</summary>
     [Fact]
     public async Task DeclarePipeline_ShouldReturnNotFound_WhenTheSourceIsUnknown()
     {
-        var source = await SourceAsync(SourceCoverage.Whole);
+        var source = await SourceAsync();
 
         Error(await Broker.DeclarePipelineAsync(Pipeline(source) with { SourceId = Guid.NewGuid() })).Type.Should().Be(AppErrorType.NotFound);
         Error(await Broker.GetPipelineAsync(Guid.NewGuid())).Type.Should().Be(AppErrorType.NotFound);
@@ -381,7 +375,7 @@ public abstract class RegistrationBrokerConformance
     [Fact]
     public async Task DeclarePipeline_ShouldFailValidation_WhenSchedulesStepsOrLimitsAreMalformed()
     {
-        var source = await SourceAsync(SourceCoverage.Whole);
+        var source = await SourceAsync();
         var valid = Pipeline(source);
 
         ScheduleDeclaration Every(TimeSpan every) => new() { Kind = WorkKind.Capture, Mode = ScheduleMode.Interval, Every = every };
@@ -411,7 +405,7 @@ public abstract class RegistrationBrokerConformance
     [Fact]
     public async Task DeclarePipeline_ShouldSaveTunedStages_AndRefuseIntervalsUnderTheirKindsFloor()
     {
-        var source = await SourceAsync(SourceCoverage.Whole);
+        var source = await SourceAsync();
 
         ScheduleDeclaration PostFollowUpCapture(TimeSpan every) => new()
         {
@@ -462,7 +456,7 @@ public abstract class RegistrationBrokerConformance
     [Fact]
     public async Task UpdatePipeline_ShouldKeepIdentityAndDisableOmittedKinds()
     {
-        var source = await SourceAsync(SourceCoverage.Whole);
+        var source = await SourceAsync();
         var original = Value(await Broker.DeclarePipelineAsync(Pipeline(source) with
         {
             Pinned = true,
@@ -498,7 +492,7 @@ public abstract class RegistrationBrokerConformance
     [Fact]
     public async Task UpdatePipeline_ShouldRejectDuplicateScopesAndLeaveOriginalUnchanged()
     {
-        var source = await SourceAsync(SourceCoverage.Whole);
+        var source = await SourceAsync();
         var original = Value(await Broker.DeclarePipelineAsync(Pipeline(source)));
         Value(await Broker.DeclarePipelineAsync(Pipeline(source) with { Scope = new() { Url = $"https://{source.Handle}/search?a=1&b=2" } }));
 
@@ -513,7 +507,7 @@ public abstract class RegistrationBrokerConformance
     [Fact]
     public async Task UpdatePipeline_ShouldRejectInvalidCadenceAndUnknownIdentifiers()
     {
-        var source = await SourceAsync(SourceCoverage.Whole);
+        var source = await SourceAsync();
         var original = Value(await Broker.DeclarePipelineAsync(Pipeline(source)));
         var update = new PipelineUpdate
         {
@@ -529,7 +523,7 @@ public abstract class RegistrationBrokerConformance
     [Fact]
     public async Task UpdatePipeline_ShouldSetMaxPagesAndKeepOtherLimits_WhenLimitsAreStated()
     {
-        var source = await SourceAsync(SourceCoverage.Whole);
+        var source = await SourceAsync();
         var original = Value(await Broker.DeclarePipelineAsync(Pipeline(source) with
         {
             Limits = new PipelineLimits { MaxPages = 3, MaxItems = 100 },
@@ -585,7 +579,7 @@ public abstract class RegistrationBrokerConformance
     [Fact]
     public async Task UpdateSource_ShouldSetKeepAndClearTheNameAndGroup()
     {
-        var source = await SourceAsync(SourceCoverage.Whole);
+        var source = await SourceAsync();
         var group = Value(await Broker.DeclareSourceGroupAsync(new SourceGroupDeclaration { Name = "Publisher " + Unique() }));
 
         var named = Value(await Broker.UpdateSourceAsync(source.Id, new SourceUpdate { Name = " Afisha.uz ", GroupId = group.Id }));
@@ -608,7 +602,7 @@ public abstract class RegistrationBrokerConformance
     [Fact]
     public async Task UpdateSource_ShouldSwitchModelAccess_AndKeepItWhenOmitted()
     {
-        var source = await SourceAsync(SourceCoverage.Whole);
+        var source = await SourceAsync();
 
         var closed = Value(await Broker.UpdateSourceAsync(source.Id, new SourceUpdate { AiAllowed = false }));
 
@@ -627,7 +621,7 @@ public abstract class RegistrationBrokerConformance
     [Fact]
     public async Task UpdateSource_ShouldSetTheModelProcessingMode_AndMapTheOlderSwitch()
     {
-        var source = await SourceAsync(SourceCoverage.Whole);
+        var source = await SourceAsync();
 
         source.ModelProcessing.Should().Be(ModelProcessingMode.Auto, "a source registers with automatic processing by default");
 
@@ -646,15 +640,15 @@ public abstract class RegistrationBrokerConformance
 
         var registered = Value(await Broker.RegisterSourceAsync(new SourceRegistration
         {
-            Family = SourceFamily.Site, Handle = "manual.example", Coverage = SourceCoverage.Whole,
-            Completeness = SourceCompleteness.Complete, Posture = SourcePosture.OwnFetch, ModelProcessing = ModelProcessingMode.Manual,
+            Family = SourceFamily.Site, Handle = "manual.example",
+            Posture = SourcePosture.OwnFetch, ModelProcessing = ModelProcessingMode.Manual,
         }));
 
         registered.ModelProcessing.Should().Be(ModelProcessingMode.Manual);
         Value(await Broker.RegisterSourceAsync(new SourceRegistration
         {
-            Family = SourceFamily.Site, Handle = "closed.example", Coverage = SourceCoverage.Whole,
-            Completeness = SourceCompleteness.Complete, Posture = SourcePosture.OwnFetch, AiAllowed = false,
+            Family = SourceFamily.Site, Handle = "closed.example",
+            Posture = SourcePosture.OwnFetch, AiAllowed = false,
         })).ModelProcessing.Should().Be(ModelProcessingMode.Off);
     }
 
@@ -662,7 +656,7 @@ public abstract class RegistrationBrokerConformance
     [Fact]
     public async Task UpdateSource_ShouldFail_WhenTheGroupOrSourceCannotTakeIt()
     {
-        var source = await SourceAsync(SourceCoverage.Whole);
+        var source = await SourceAsync();
         var own = Value(await Broker.DeclareSourceGroupAsync(new SourceGroupDeclaration { Name = "Own" }));
 
         Error(await Broker.UpdateSourceAsync(source.Id, new SourceUpdate { GroupId = Guid.NewGuid() })).Type.Should().Be(AppErrorType.NotFound);
@@ -677,7 +671,7 @@ public abstract class RegistrationBrokerConformance
     [Fact]
     public async Task UpdateSource_ShouldPreservePipelineChoices_WhenPausingAndResuming()
     {
-        var source = await SourceAsync(SourceCoverage.Whole);
+        var source = await SourceAsync();
         var pipeline = Value(await Broker.DeclarePipelineAsync(new PipelineDeclaration
         {
             SourceId = source.Id,
@@ -717,18 +711,14 @@ public abstract class RegistrationBrokerConformance
         
         Family = family,
         Handle = handle,
-        Coverage = SourceCoverage.Whole,
-        Completeness = SourceCompleteness.Complete,
         Posture = SourcePosture.OwnFetch,
     };
 
     /// <summary>Registers a fresh web source.</summary>
-    /// <param name="coverage">The source's coverage.</param>
     /// <param name="permission">The source's permission.</param>
-    protected async Task<SourceModel> SourceAsync(SourceCoverage coverage, SourcePermission permission = SourcePermission.Open) =>
+    protected async Task<SourceModel> SourceAsync(SourcePermission permission = SourcePermission.Open) =>
         Value(await Broker.RegisterSourceAsync(Source(SourceFamily.Site, $"site-{Unique()}.example") with
         {
-            Coverage = coverage,
             Permission = permission,
         }));
 

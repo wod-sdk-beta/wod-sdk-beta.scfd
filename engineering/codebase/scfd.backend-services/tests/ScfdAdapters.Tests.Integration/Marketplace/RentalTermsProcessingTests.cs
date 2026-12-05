@@ -44,7 +44,6 @@ public sealed class RentalTermsProcessingTests
         var source = Value(await registry.RegisterSourceAsync(new SourceRegistration
         {
             Family = SourceFamily.Site, Handle = "rentals.example",
-            Coverage = SourceCoverage.Whole, Completeness = SourceCompleteness.Complete,
             Posture = SourcePosture.OwnFetch, AiAllowed = true,
         }));
         var pipeline = Value(await registry.DeclarePipelineAsync(ProcessPipeline(source.Id, null)));

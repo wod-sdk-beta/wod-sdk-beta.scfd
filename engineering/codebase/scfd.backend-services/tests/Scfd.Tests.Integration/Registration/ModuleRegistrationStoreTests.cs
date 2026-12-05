@@ -26,8 +26,6 @@ public sealed class ModuleRegistrationStoreTests
             
             Family = SourceFamily.Youtube,
             Handle = "@WoWTwo",
-            Coverage = SourceCoverage.Whole,
-            Completeness = SourceCompleteness.Complete,
             Posture = SourcePosture.LicensedProvider,
             CheckPolicy = "none",
             CapabilityPolicy = new CapabilityPolicy { MonthUsd = 30m },
@@ -51,8 +49,6 @@ public sealed class ModuleRegistrationStoreTests
             
             Family = SourceFamily.Site,
             Handle = "afisha.uz",
-            Coverage = SourceCoverage.Whole,
-            Completeness = SourceCompleteness.Complete,
             Posture = SourcePosture.OwnFetch,
             Permission = SourcePermission.Restricted,
         }));

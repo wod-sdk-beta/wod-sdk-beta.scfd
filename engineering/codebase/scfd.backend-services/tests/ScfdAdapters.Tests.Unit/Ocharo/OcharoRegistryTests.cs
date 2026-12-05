@@ -191,7 +191,7 @@ public sealed class OcharoRegistryTests
         var legacy = Value(await registry.RegisterSourceAsync(new()
         {
             Family = SourceFamily.Instagram, Handle = "www.instagram.com",
-            Coverage = SourceCoverage.Filtered, Completeness = SourceCompleteness.Window, Posture = SourcePosture.Official,
+            Posture = SourcePosture.Official,
         }));
         var legacyPipeline = Value(await registry.DeclarePipelineAsync(new()
         {
@@ -241,7 +241,6 @@ public sealed class OcharoRegistryTests
 
         var source = Value(await registry.ListSourcesAsync()).Single(item => item.Id == route.SourceId);
 
-        source.Completeness.Should().Be(SourceCompleteness.Window);
         source.CheckPolicy.Should().Be("none");
         source.RobotsPolicy.Should().Be(RobotsPolicy.Obey);
 
@@ -499,7 +498,6 @@ public sealed class OcharoRegistryTests
 
         sources.Select(source => source.Handle).Should().BeEquivalentTo(Wave2.Select(row => "tg:" + row.Username));
         sources.Should().OnlyContain(source => source.Posture == SourcePosture.OwnFetch
-            && source.Completeness == SourceCompleteness.Window && source.Coverage == SourceCoverage.Filtered
             && source.RobotsPolicy == RobotsPolicy.Obey && !source.PoolShareable && source.Authority == 80 && source.CheckPolicy == "none");
         sources.Select(source => source.Name).Should().BeEquivalentTo(Wave2.Select(row => "@" + row.Username));
         var adapter = new TelegramSourceAdapter();
@@ -661,9 +659,9 @@ public sealed class OcharoRegistryTests
     private static SourceModel Source(SourceFamily family, string handle) => new()
     {
         Id = Guid.NewGuid(), Family = family, Handle = handle,
-        Coverage = SourceCoverage.Filtered, Completeness = SourceCompleteness.Window, Posture = SourcePosture.OwnFetch,
+        Posture = SourcePosture.OwnFetch,
         Permission = SourcePermission.Open, PoolShareable = false, RobotsPolicy = RobotsPolicy.Obey,
-        ConsentBasis = ConsentBasis.None, Authority = 60, RetentionClass = "standard", CapabilityPolicy = new(),
+        Authority = 60, RetentionClass = "standard", CapabilityPolicy = new(),
         State = SourceState.Active, StateSinceUtc = DateTimeOffset.UnixEpoch, CreatedAtUtc = DateTimeOffset.UnixEpoch,
     };
 

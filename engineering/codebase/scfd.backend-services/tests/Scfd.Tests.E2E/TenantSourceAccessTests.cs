@@ -97,7 +97,7 @@ public sealed class TenantSourceAccessTests(ScfdApiFixture fixture)
         (await registry.RegisterSourceAsync(new SourceRegistration
         {
             Family = SourceFamily.Site, Handle = $"tenant-access-{Guid.NewGuid():N}.example",
-            Coverage = SourceCoverage.Whole, Completeness = SourceCompleteness.Complete, Posture = SourcePosture.OwnFetch,
+            Posture = SourcePosture.OwnFetch,
             PoolShareable = poolShareable,
         })).ValueOrThrow();
 

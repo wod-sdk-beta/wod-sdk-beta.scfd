@@ -92,7 +92,7 @@ public sealed class SourceSummaryEndpointTests(ScfdApiFixture fixture)
         var host = "www." + Unique() + ".example";
         var source = await DataAsync(await client.PostAsync("/api/sources", Json(new
         {
-            family = "site", handle = host, coverage = "whole", completeness = "complete", posture = "ownFetch",
+            family = "site", handle = host, posture = "ownFetch",
         })));
         var sourceId = source.GetProperty("id").GetString()!;
         var pipeline = await DataAsync(await client.PostAsync("/api/pipelines", Json(new

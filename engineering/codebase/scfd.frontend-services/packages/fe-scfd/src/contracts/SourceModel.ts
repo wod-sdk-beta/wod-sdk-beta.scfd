@@ -1,9 +1,6 @@
 import type {
-  ConsentBasis,
   ModelProcessingMode,
   RobotsPolicy,
-  SourceCompleteness,
-  SourceCoverage,
   SourceFamily,
   SourcePermission,
   SourcePosture,
@@ -23,8 +20,6 @@ export interface SourceModel {
   readonly catalogKey?: string | null;
   /** False while the source's catalog entry is off on this instance; such a source collects, processes and delivers nothing. */
   readonly turnedOn: boolean;
-  readonly coverage: SourceCoverage;
-  readonly completeness: SourceCompleteness;
   readonly posture: SourcePosture;
   readonly permission: SourcePermission;
   /** Whether a model may read the source's text at all: `modelProcessing` is not `off`. */
@@ -33,7 +28,6 @@ export interface SourceModel {
   readonly modelProcessing: ModelProcessingMode;
   readonly poolShareable: boolean;
   readonly robotsPolicy: RobotsPolicy;
-  readonly consentBasis: ConsentBasis;
   readonly authority: number;
   readonly retentionClass: string;
   readonly checkPolicy?: string;

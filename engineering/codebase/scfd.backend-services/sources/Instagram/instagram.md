@@ -17,7 +17,7 @@ Only connection details belong in host configuration:
 | `ApiVersion` | Explicit supported Graph version in `vN.0` form |
 | `BaseAddress` | Guarded HTTPS Graph origin; default `https://graph.facebook.com/` |
 
-Register one source per account: family `instagram`, handle `USERNAME`, posture `official`, filtered/window coverage
+Register one source per account: family `instagram`, handle `USERNAME`, posture `official`
 and check policy `none`. Registry declarations supply publisher names and groups. Teplo Fest and Teplo Store are
 separate sources under Teplo Store, backed by the same provider implementation. Each source has a persisted pipeline
 with `scope.url=https://www.instagram.com/USERNAME/`,

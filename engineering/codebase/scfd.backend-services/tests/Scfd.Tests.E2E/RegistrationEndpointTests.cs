@@ -60,8 +60,8 @@ public sealed class RegistrationEndpointTests(ScfdApiFixture fixture)
         var tenant = await TenantAsync(client);
 
         using var response = await PostAsync(client, "/api/sources", $$"""
-            {"family":"structured","handle":"https://Voyage.uz/events","coverage":"whole",
-             "completeness":"complete","posture":"ownFetch","robotsPolicy":"ignore",
+            {"family":"structured","handle":"https://Voyage.uz/events",
+             "posture":"ownFetch","robotsPolicy":"ignore",
              "capabilityPolicy": { "steps": { "detail": { "lane": "detail", "maxUsdPerMonth": 3 } } } }
             """);
 
@@ -186,8 +186,8 @@ public sealed class RegistrationEndpointTests(ScfdApiFixture fixture)
         // The host registers a reader for every source family it ships (Instagram included, disabled); no reader covers YouTube.
         using var admin = fixture.CreateClient(ScfdApiFixture.OperatorKey);
         using var registered = await PostAsync(admin, "/api/sources", $$"""
-            {"family":"youtube","handle":"youtube.com","coverage":"filtered",
-             "completeness":"window","posture":"official"}
+            {"family":"youtube","handle":"youtube.com",
+             "posture":"official"}
             """);
         var source = (await DataAsync(registered)).GetProperty("id").GetString();
         using var response = await admin.GetAsync($"/api/sources/{source}/capabilities");
@@ -223,8 +223,8 @@ public sealed class RegistrationEndpointTests(ScfdApiFixture fixture)
     private static async Task<string> SourceAsync(HttpClient client)
     {
         using var response = await PostAsync(client, "/api/sources", $$"""
-            {"family":"site","handle":"site-{{Unique()}}.example","coverage":"whole",
-             "completeness":"complete","posture":"ownFetch"}
+            {"family":"site","handle":"site-{{Unique()}}.example",
+             "posture":"ownFetch"}
             """);
 
         return (await DataAsync(response)).GetProperty("id").GetString()!;

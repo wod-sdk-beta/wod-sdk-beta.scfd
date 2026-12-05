@@ -121,7 +121,7 @@ public sealed class ServiceAccessTests
         string tenantId = await RegisterAsync("/api/tenants", new { slug, name = slug });
         string sourceId = await RegisterAsync("/api/sources", new
         {
-            family = "site", handle = slug + ".example.test", coverage = "whole", completeness = "complete", posture = "ownFetch",
+            family = "site", handle = slug + ".example.test", posture = "ownFetch",
         });
         string pipelineId = await RegisterAsync("/api/pipelines", new { sourceId });
 

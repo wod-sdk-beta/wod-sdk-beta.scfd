@@ -422,8 +422,8 @@ public sealed class SectionImpliedTagsTests
     {
         var source = PostHost.Value(await host.Registry.RegisterSourceAsync(new SourceRegistration
         {
-            Family = SourceFamily.Site, Handle = "olx.uz", Coverage = SourceCoverage.Filtered,
-            Completeness = SourceCompleteness.Window, Posture = SourcePosture.OwnFetch, Authority = 50, CheckPolicy = "web-direct",
+            Family = SourceFamily.Site, Handle = "olx.uz",
+            Posture = SourcePosture.OwnFetch, Authority = 50, CheckPolicy = "web-direct",
             ModelProcessing = mode,
         }));
 

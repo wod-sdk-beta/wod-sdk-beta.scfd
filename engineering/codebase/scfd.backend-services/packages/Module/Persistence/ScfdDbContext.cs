@@ -52,13 +52,10 @@ internal sealed class ScfdDbContext(DbContextOptions<ScfdDbContext> options) : D
         var source = modelBuilder.Entity<SourceRow>().ToTable(SourceRow.TableName);
         source.HasKey(row => row.Id);
         source.Property(row => row.Family).HasConversion(Text<SourceFamily>());
-        source.Property(row => row.Coverage).HasConversion(Text<SourceCoverage>());
-        source.Property(row => row.Completeness).HasConversion(Text<SourceCompleteness>());
         source.Property(row => row.Posture).HasConversion(Text<SourcePosture>());
         source.Property(row => row.Permission).HasConversion(Text<SourcePermission>());
         source.Property(row => row.ModelProcessing).HasConversion(Text<ModelProcessingMode>());
         source.Property(row => row.RobotsPolicy).HasConversion(Text<RobotsPolicy>());
-        source.Property(row => row.ConsentBasis).HasConversion(Text<ConsentBasis>());
         source.Property(row => row.State).HasConversion(Text<SourceState>());
         Jsonb(source.Property(row => row.CapabilityPolicy));
 

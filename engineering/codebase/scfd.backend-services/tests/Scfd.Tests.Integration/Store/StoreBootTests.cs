@@ -23,7 +23,7 @@ public sealed class StoreBootTests
             "026-search-snapshots", "027-search-event-dates", "028-group-short-name", "029-search-request-hashes",
             "030-run-history-keyset", "031-run-finished-index", "032-scfd-schema", "033-scfd-object-names",
             "034-scfd-ai-subjects", "035-stage-names", "036-scfd-data-keys", "037-drop-post-verdict",
-            "038-processing-results-link", "039-discovery-attempts", "040-wire-casing", "041-subjects", "042-drop-containers", "043-drop-source-scopes", "044-drop-source-external-ref", "045-drop-source-ai-allowed", "046-drop-group-short-name");
+            "038-processing-results-link", "039-discovery-attempts", "040-wire-casing", "041-subjects", "042-drop-containers", "043-drop-source-scopes", "044-drop-source-external-ref", "045-drop-source-ai-allowed", "046-drop-group-short-name", "047-drop-source-coverage-completeness-consent");
         second.Should().BeEmpty();
         (await host.ScalarAsync<long>("SELECT count(*) FROM scfd_migration_history")).Should().Be(first.Count);
         (await host.ScalarAsync<bool>("SELECT EXISTS (SELECT 1 FROM pg_extension WHERE extname = 'pg_trgm')")).Should().BeTrue();
@@ -75,8 +75,8 @@ public sealed class StoreBootTests
 
         var partition = await host.ScalarAsync<string>(
             """
-            WITH source AS (INSERT INTO scfd.sources (id, family, handle, coverage, completeness, posture, state_since, created_at)
-                            VALUES (gen_random_uuid(), 'site', 'mstar.uz', 'whole', 'complete', 'own_fetch', now(), now()) RETURNING id),
+            WITH source AS (INSERT INTO scfd.sources (id, family, handle, posture, state_since, created_at)
+                            VALUES (gen_random_uuid(), 'site', 'mstar.uz', 'own_fetch', now(), now()) RETURNING id),
                  capture AS (INSERT INTO scfd.captures (id, source_id, captured_at, request_url, final_url, posture, raw_hash, content_hash, retention_class)
                              SELECT gen_random_uuid(), id, now(), 'https://mstar.uz/e/1', 'https://mstar.uz/e/1', 'own_fetch',
                                     sha256('raw'), sha256('content'), 'standard' FROM source RETURNING tableoid)

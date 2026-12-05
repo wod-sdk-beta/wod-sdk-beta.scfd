@@ -164,7 +164,7 @@ public sealed class TelegramPipelineTests
             var source = Value(await registry.RegisterSourceAsync(new()
             {
                 Family = SourceFamily.Telegram, Handle = "demo_channel",
-                Coverage = SourceCoverage.Filtered, Completeness = SourceCompleteness.Window, Posture = SourcePosture.OwnFetch,
+                Posture = SourcePosture.OwnFetch,
                 ModelProcessing = ModelProcessingMode.Off, PoolShareable = false, RobotsPolicy = RobotsPolicy.Obey, Authority = 80,
                 CheckPolicy = "none",
             }));

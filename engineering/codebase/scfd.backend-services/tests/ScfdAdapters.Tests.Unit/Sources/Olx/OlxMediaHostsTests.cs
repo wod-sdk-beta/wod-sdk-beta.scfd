@@ -28,9 +28,9 @@ public sealed class OlxMediaHostsTests
     private static SourceModel Source(string handle) => new()
     {
         Id = Guid.NewGuid(), Family = SourceFamily.Site, Handle = handle,
-        Coverage = SourceCoverage.Filtered, Completeness = SourceCompleteness.Window, Posture = SourcePosture.OwnFetch,
+        Posture = SourcePosture.OwnFetch,
         Permission = SourcePermission.Open, PoolShareable = false, RobotsPolicy = RobotsPolicy.Obey,
-        ConsentBasis = default, Authority = 50, RetentionClass = "standard", CapabilityPolicy = new(),
+        Authority = 50, RetentionClass = "standard", CapabilityPolicy = new(),
         State = SourceState.Active, StateSinceUtc = DateTimeOffset.UnixEpoch, CreatedAtUtc = DateTimeOffset.UnixEpoch,
     };
 }

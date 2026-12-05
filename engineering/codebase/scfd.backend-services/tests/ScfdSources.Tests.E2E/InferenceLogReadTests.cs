@@ -225,8 +225,8 @@ public sealed class InferenceLogReadTests
         var registry = scope.ServiceProvider.GetRequiredService<IRegistrationBroker>();
         var source = (await registry.RegisterSourceAsync(new SourceRegistration
         {
-            Family = SourceFamily.Site, Handle = "fashion.example", Coverage = SourceCoverage.Whole,
-            Completeness = SourceCompleteness.Complete, Posture = SourcePosture.OwnFetch,
+            Family = SourceFamily.Site, Handle = "fashion.example",
+            Posture = SourcePosture.OwnFetch,
         })).ValueOrThrow();
         var capture = new Capture
         {

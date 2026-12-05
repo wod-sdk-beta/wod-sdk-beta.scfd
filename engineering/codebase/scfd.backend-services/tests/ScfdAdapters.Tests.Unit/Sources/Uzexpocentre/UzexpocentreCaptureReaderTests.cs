@@ -218,9 +218,9 @@ public sealed class UzexpocentreCaptureReaderTests
         AdapterDescriptor descriptor = new UzexpocentreSourceAdapter().Describe(new SourceModel
         {
             Id = Guid.NewGuid(), Family = SourceFamily.Site, Handle = "www.uzexpocentre.uz",
-            Coverage = SourceCoverage.Filtered, Completeness = SourceCompleteness.Window, Posture = SourcePosture.OwnFetch,
+            Posture = SourcePosture.OwnFetch,
             Permission = SourcePermission.Open, PoolShareable = false, RobotsPolicy = RobotsPolicy.Obey,
-            ConsentBasis = ConsentBasis.None, Authority = 80, RetentionClass = "standard", CapabilityPolicy = new(),
+            Authority = 80, RetentionClass = "standard", CapabilityPolicy = new(),
             State = SourceState.Active, StateSinceUtc = DateTimeOffset.UnixEpoch, CreatedAtUtc = DateTimeOffset.UnixEpoch,
         });
 

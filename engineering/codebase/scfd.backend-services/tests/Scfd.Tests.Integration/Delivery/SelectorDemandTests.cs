@@ -303,8 +303,8 @@ public sealed class SelectorDemandTests
         var tenant = PostHost.Value(await host.Registry.RegisterTenantAsync(new TenantRegistration { Slug = slug, Name = slug })).Id;
         var source = PostHost.Value(await host.Registry.RegisterSourceAsync(new SourceRegistration
         {
-            Family = SourceFamily.Site, Handle = $"{slug}.uz", Coverage = SourceCoverage.Whole,
-            Completeness = SourceCompleteness.Complete, Posture = SourcePosture.OwnFetch, Authority = 50, CheckPolicy = "web-direct",
+            Family = SourceFamily.Site, Handle = $"{slug}.uz",
+            Posture = SourcePosture.OwnFetch, Authority = 50, CheckPolicy = "web-direct",
         })).Id;
 
         return new TenantSpace(tenant, source, $"{slug}.uz");

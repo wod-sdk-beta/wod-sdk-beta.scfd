@@ -44,8 +44,8 @@ public sealed class SourceHostTests
 
         var registration = new
         {
-            family = "site", handle = "www.afisha.uz", coverage = "filtered",
-            completeness = "window", posture = "ownFetch", checkPolicy = "web-direct", robotsPolicy = "obey",
+            family = "site", handle = "www.afisha.uz",
+            posture = "ownFetch", checkPolicy = "web-direct", robotsPolicy = "obey",
         };
         string afisha = (await Data(await client.PostAsJsonAsync("/api/sources", registration))).GetProperty("id").GetString()!;
         JsonElement capabilities = await Data(await client.GetAsync($"/api/sources/{afisha}/capabilities"));

@@ -43,9 +43,9 @@ public sealed class ModelProcessingModeTests
 
     private static SourceModel Manual() => new()
     {
-        Id = Guid.Empty, Family = SourceFamily.Site, Handle = "a.example", Coverage = SourceCoverage.Whole,
-        Completeness = SourceCompleteness.Complete, Posture = SourcePosture.OwnFetch, Permission = SourcePermission.Open,
-        ModelProcessing = ModelProcessingMode.Manual, PoolShareable = false, RobotsPolicy = RobotsPolicy.Obey, ConsentBasis = ConsentBasis.None,
+        Id = Guid.Empty, Family = SourceFamily.Site, Handle = "a.example",
+        Posture = SourcePosture.OwnFetch, Permission = SourcePermission.Open,
+        ModelProcessing = ModelProcessingMode.Manual, PoolShareable = false, RobotsPolicy = RobotsPolicy.Obey,
         Authority = 50, RetentionClass = "standard", CapabilityPolicy = new CapabilityPolicy(), State = SourceState.Active,
         StateSinceUtc = DateTimeOffset.UnixEpoch, CreatedAtUtc = DateTimeOffset.UnixEpoch,
     };
@@ -53,10 +53,10 @@ public sealed class ModelProcessingModeTests
     [Fact]
     public void Registration_ShouldStartAutomatic_AndMapTheOlderSwitch()
     {
-        new SourceRegistration { Family = SourceFamily.Site, Handle = "a", Coverage = SourceCoverage.Whole,
-            Completeness = SourceCompleteness.Complete, Posture = SourcePosture.OwnFetch }.ModelProcessing.Should().Be(ModelProcessingMode.Auto);
-        new SourceRegistration { Family = SourceFamily.Site, Handle = "a", Coverage = SourceCoverage.Whole,
-            Completeness = SourceCompleteness.Complete, Posture = SourcePosture.OwnFetch, AiAllowed = false }.ModelProcessing.Should().Be(ModelProcessingMode.Off);
+        new SourceRegistration { Family = SourceFamily.Site, Handle = "a",
+            Posture = SourcePosture.OwnFetch }.ModelProcessing.Should().Be(ModelProcessingMode.Auto);
+        new SourceRegistration { Family = SourceFamily.Site, Handle = "a",
+            Posture = SourcePosture.OwnFetch, AiAllowed = false }.ModelProcessing.Should().Be(ModelProcessingMode.Off);
     }
 
     [Theory]

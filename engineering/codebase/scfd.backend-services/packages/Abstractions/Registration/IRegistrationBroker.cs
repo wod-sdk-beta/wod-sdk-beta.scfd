@@ -103,8 +103,7 @@ public interface IRegistrationBroker
     /// <param name="declaration">The pipeline to declare.</param>
     /// <param name="cancellationToken">The token that cancels the call.</param>
     /// <returns>The pipeline; <c>NotFound</c> for an unknown container or source, <c>Validation</c> for a source in
-    /// another container, a denied source, a filtered source without a scope, or malformed schedules, step overrides
-    /// or limits, <c>Conflict</c> when a pipeline with the same container, source and scope key exists.</returns>
+    /// another container, a denied source, or malformed schedules, step overrides or limits, <c>Conflict</c> when a pipeline with the same container, source and scope key exists.</returns>
     Task<Result<PipelineModel>> DeclarePipelineAsync(PipelineDeclaration declaration, CancellationToken cancellationToken = default);
 
     /// <summary>Replaces the saved scope and schedules without changing queued runs or the source, and sets the limits

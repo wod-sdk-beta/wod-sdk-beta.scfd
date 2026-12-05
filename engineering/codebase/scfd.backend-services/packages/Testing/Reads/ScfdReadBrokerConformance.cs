@@ -62,7 +62,7 @@ public abstract class ScfdReadBrokerConformance
         (await Registry.RegisterSourceAsync(new SourceRegistration
         {
             Family = SourceFamily.Site, Handle = $"{name}.example", Permission = permission,
-            Coverage = SourceCoverage.Whole, Completeness = SourceCompleteness.Complete, Posture = SourcePosture.OwnFetch,
+            Posture = SourcePosture.OwnFetch,
         })).ValueOrThrow();
 
     private async Task<Guid> SaveAsync(SourceModel source, string slug, string title, DateTimeOffset published)

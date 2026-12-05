@@ -73,7 +73,7 @@ public sealed partial class SourceAssetsTests
         var shop = await fixture.SourceAsync("site", "shop.example.test", "ownFetch");
         var other = await DataAsync(await fixture.Client.PostAsJsonAsync("/api/sources", new
         {
-            family = "site", handle = "other.example.test", posture = "ownFetch", coverage = "filtered", completeness = "window",
+            family = "site", handle = "other.example.test", posture = "ownFetch",
         }));
         var otherLane = shop with { Source = other.GetProperty("id").GetString()! };
         var quiet = await fixture.SourceAsync("site", "quiet.example.test", "ownFetch");

@@ -48,7 +48,7 @@ public sealed class SourceCatalogSectionsTests
         Value(await registry.RegisterSourceAsync(new SourceRegistration
         {
             Family = SourceFamily.Instagram, Handle = handle,
-            Coverage = SourceCoverage.Filtered, Completeness = SourceCompleteness.Window, Posture = SourcePosture.Official,
+            Posture = SourcePosture.Official,
         })).Id;
 
     private static async Task<Guid[]> PipelineSourcesAsync(IRegistrationBroker registry) =>

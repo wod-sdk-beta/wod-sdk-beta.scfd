@@ -14,8 +14,8 @@ public sealed class PostSectionsTests
     private static readonly SourceModel Source = new()
     {
         Id = Guid.NewGuid(), Family = SourceFamily.Site, Handle = "olx.uz",
-        Coverage = default, Completeness = default, Posture = default, Permission = default,
-        AiAllowed = true, PoolShareable = false, RobotsPolicy = RobotsPolicy.Obey, ConsentBasis = default,
+        Posture = default, Permission = default,
+        AiAllowed = true, PoolShareable = false, RobotsPolicy = RobotsPolicy.Obey,
         Authority = 50, RetentionClass = "default", CapabilityPolicy = new(), State = default,
         StateSinceUtc = DateTimeOffset.UnixEpoch, CreatedAtUtc = DateTimeOffset.UnixEpoch,
     };

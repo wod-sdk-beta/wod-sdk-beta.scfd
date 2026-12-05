@@ -34,7 +34,7 @@ public sealed class InstagramRegistrationTests
         var source = Value(await registry.RegisterSourceAsync(new SourceRegistration
         {
             Family = SourceFamily.Instagram, Handle = host,
-            Coverage = SourceCoverage.Filtered, Completeness = SourceCompleteness.Window, Posture = SourcePosture.Official,
+            Posture = SourcePosture.Official,
             AiAllowed = false, PoolShareable = false, CheckPolicy = "none",
         }));
 

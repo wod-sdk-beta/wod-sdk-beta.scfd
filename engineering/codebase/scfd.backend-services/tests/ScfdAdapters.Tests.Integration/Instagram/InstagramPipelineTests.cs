@@ -479,7 +479,7 @@ public sealed class InstagramPipelineTests
             var source = Value(await registry.RegisterSourceAsync(new SourceRegistration
             {
                 Family = SourceFamily.Instagram, Handle = "www.instagram.com",
-                Coverage = SourceCoverage.Filtered, Completeness = SourceCompleteness.Window, Posture = SourcePosture.Official,
+                Posture = SourcePosture.Official,
                 AiAllowed = false, PoolShareable = false, CheckPolicy = "none",
             }));
 
@@ -530,7 +530,7 @@ public sealed class InstagramPipelineTests
             var source = Value(await registry.RegisterSourceAsync(new()
             {
                 Family = SourceFamily.Instagram, Handle = username,
-                Coverage = SourceCoverage.Filtered, Completeness = SourceCompleteness.Window, Posture = SourcePosture.Official,
+                Posture = SourcePosture.Official,
                 AiAllowed = false, CheckPolicy = "none",
             }));
 

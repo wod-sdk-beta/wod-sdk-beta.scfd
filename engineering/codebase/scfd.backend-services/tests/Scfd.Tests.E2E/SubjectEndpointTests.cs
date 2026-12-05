@@ -154,7 +154,7 @@ public sealed class SubjectEndpointTests(ScfdApiFixture fixture)
         var host = "subjects-" + Unique() + ".example";
         var source = await DataAsync(PostAsync(client, "/api/sources", new
         {
-            family = "site", handle = host, coverage = "whole", completeness = "complete", posture = "ownFetch",
+            family = "site", handle = host, posture = "ownFetch",
         }));
 
         return new Lane(tenantId, source.GetProperty("id").GetString()!, host);

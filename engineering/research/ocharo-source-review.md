@@ -43,7 +43,7 @@ in the `ocharo-platform` checkout identified by the hub repository registry. Tha
 - the inspected homepage contained 45 distinct event-detail URLs, including out-of-scope entertainment; this is a
   window count, not a fashion-volume count or proof of complete historical discovery
 - lazy content exposes `.js-lazy-section[data-url]`; no numbered pagination was established
-- completeness: `window`; absence from the calendar must not mark an event gone
+- absence from the calendar must not mark an event gone
 - robots: [200 response](https://anons.uz/robots.txt), event routes not disallowed; search/profile/admin paths disallowed
 - observed list/detail transport: direct HTTPS 200, no sign-in or CAPTCHA encountered
 
@@ -59,7 +59,7 @@ free-entry wording describes visitors; seller fees and availability remain unver
 - detail: `h1.h1`, `article.event-detail-panel`, `.sidebar-meta-item .meta-label` plus `.meta-val`
 - admission state: `.status-badge` and the disabled application button, independently from an event's future dates
 - the sample states event dates 25–27 November 2026, application cutoff 26 October, and closed applications
-- no JSON-LD or numbered pagination was observed; keep completeness `window` until all catalogue routes are covered
+- no JSON-LD or numbered pagination was observed; treat the listing as partial until all catalogue routes are covered
 - multilingual text can remain Uzbek inside an English page; do not translate or infer missing eligibility
 - cross-year labels require explicit year evidence; conflicting labelled and narrative dates remain a review flag
 - observed list/detail transport: direct HTTPS 200, no sign-in or CAPTCHA encountered

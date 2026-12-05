@@ -457,8 +457,8 @@ public sealed class GenericStepBrokerTests
         public SourceModel Source { get; } = new()
         {
             Id = Guid.NewGuid(), Family = family, Handle = "example.com",
-            Coverage = default, Completeness = default, Posture = default, Permission = default,
-            AiAllowed = false, PoolShareable = false, RobotsPolicy = RobotsPolicy.Obey, ConsentBasis = default,
+            Posture = default, Permission = default,
+            AiAllowed = false, PoolShareable = false, RobotsPolicy = RobotsPolicy.Obey,
             Authority = 50, RetentionClass = "default", CapabilityPolicy = new(), State = default,
             StateSinceUtc = DateTimeOffset.UnixEpoch, CreatedAtUtc = DateTimeOffset.UnixEpoch,
         };

@@ -183,8 +183,8 @@ public sealed class ProcessingRoutesTests
         var registry = scope.ServiceProvider.GetRequiredService<IRegistrationBroker>();
         var source = (await registry.RegisterSourceAsync(new SourceRegistration
         {
-            Family = SourceFamily.Site, Handle = "fashion.example", Coverage = SourceCoverage.Whole,
-            Completeness = SourceCompleteness.Complete, Posture = SourcePosture.OwnFetch, ModelProcessing = ModelProcessingMode.Manual,
+            Family = SourceFamily.Site, Handle = "fashion.example",
+            Posture = SourcePosture.OwnFetch, ModelProcessing = ModelProcessingMode.Manual,
         })).ValueOrThrow();
         const string text = "Moda haftaligi dekabrda bo'ladi.";
         var capture = new Capture

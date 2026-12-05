@@ -442,9 +442,9 @@ public sealed class RentalTermsV2Tests
         var source = new SourceModel
         {
             Id = Guid.NewGuid(), Family = SourceFamily.Site, Handle = "www.olx.uz",
-            Coverage = SourceCoverage.Filtered, Completeness = SourceCompleteness.Window, Posture = SourcePosture.OwnFetch,
+            Posture = SourcePosture.OwnFetch,
             Permission = SourcePermission.Open, AiAllowed = true, PoolShareable = false, RobotsPolicy = RobotsPolicy.Obey,
-            ConsentBasis = default, Authority = 50, RetentionClass = "standard", CapabilityPolicy = new(),
+            Authority = 50, RetentionClass = "standard", CapabilityPolicy = new(),
             State = SourceState.Active, StateSinceUtc = DateTimeOffset.UnixEpoch, CreatedAtUtc = DateTimeOffset.UnixEpoch,
         };
         return new(source, Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), null, text, null,

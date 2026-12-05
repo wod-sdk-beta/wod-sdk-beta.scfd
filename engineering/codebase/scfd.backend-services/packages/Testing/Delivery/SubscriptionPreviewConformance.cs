@@ -128,8 +128,8 @@ public abstract class SubscriptionPreviewConformance
         var tenant = Value(await Registry.RegisterTenantAsync(new TenantRegistration { Slug = "preview-" + unique, Name = "Preview conformance" }));
         var source = Value(await Registry.RegisterSourceAsync(new SourceRegistration
         {
-            Family = SourceFamily.Site, Handle = unique + ".example", Coverage = SourceCoverage.Whole,
-            Completeness = SourceCompleteness.Complete, Posture = SourcePosture.OwnFetch,
+            Family = SourceFamily.Site, Handle = unique + ".example",
+            Posture = SourcePosture.OwnFetch,
         }));
 
         return new Context(unique, tenant.Id, source.Id);
@@ -138,8 +138,8 @@ public abstract class SubscriptionPreviewConformance
     private async Task<Guid> SourceAsync(Context context, string name) =>
         Value(await Registry.RegisterSourceAsync(new SourceRegistration
         {
-            Family = SourceFamily.Site, Handle = $"{name}.{context.Unique}.example", Coverage = SourceCoverage.Whole,
-            Completeness = SourceCompleteness.Complete, Posture = SourcePosture.OwnFetch,
+            Family = SourceFamily.Site, Handle = $"{name}.{context.Unique}.example",
+            Posture = SourcePosture.OwnFetch,
         })).Id;
 
     /// <summary>Saves one capture whose envelope carries the Layer 1 tags, as a resolved answer would, and returns its post.</summary>

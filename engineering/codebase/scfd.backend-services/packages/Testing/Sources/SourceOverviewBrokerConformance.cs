@@ -1013,8 +1013,8 @@ public abstract class SourceOverviewBrokerConformance
     {
         var source = Value(await Registry.RegisterSourceAsync(new SourceRegistration
         {
-            Family = SourceFamily.Site, Handle = handle, Coverage = SourceCoverage.Whole,
-            Completeness = SourceCompleteness.Complete, Posture = SourcePosture.OwnFetch,
+            Family = SourceFamily.Site, Handle = handle,
+            Posture = SourcePosture.OwnFetch,
         }));
         ownSources.Add(source.Id);
         return source;

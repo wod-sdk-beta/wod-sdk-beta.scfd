@@ -72,7 +72,7 @@ def main():
     if source is None:
         source = request("/api/sources", {
             "family": "site", "handle": source_url.hostname,
-            "coverage": "filtered", "completeness": "window", "posture": "ownFetch", "permission": "open",
+            "posture": "ownFetch", "permission": "open",
             "aiAllowed": False, "poolShareable": False, "robotsPolicy": "obey", "checkPolicy": "web-direct",
         })
     if source["aiAllowed"] or source["poolShareable"] or source["robotsPolicy"] != "obey":

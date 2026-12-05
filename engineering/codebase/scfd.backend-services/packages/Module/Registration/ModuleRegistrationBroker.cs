@@ -204,14 +204,11 @@ internal sealed class ModuleRegistrationBroker(ScfdDbContext db, TimeProvider ti
             
             Family = registration.Family,
             Handle = handle!,
-            Coverage = registration.Coverage,
-            Completeness = registration.Completeness,
             Posture = registration.Posture,
             Permission = registration.Permission,
             ModelProcessing = registration.ModelProcessing,
             PoolShareable = registration.PoolShareable,
             RobotsPolicy = registration.RobotsPolicy,
-            ConsentBasis = registration.ConsentBasis,
             Authority = (short)registration.Authority,
             RetentionClass = registration.RetentionClass,
             CheckPolicyId = checkPolicyId,
@@ -391,7 +388,7 @@ internal sealed class ModuleRegistrationBroker(ScfdDbContext db, TimeProvider ti
 
         if (source is null)
             return Result<PipelineModel>.Fail(RegistrationErrors.SourceNotFound(declaration.SourceId));
-        if (PipelineRules.ValidateSource(declaration, source.Permission, source.Coverage) is { } sourceError)
+        if (PipelineRules.ValidateSource(source.Permission) is { } sourceError)
             return Result<PipelineModel>.Fail(sourceError);
         if (RegistrationRules.ValidatePipeline(declaration, key => CaptureProcessors.IsRegistered(keyedServices, key)) is { } pipelineError)
             return Result<PipelineModel>.Fail(pipelineError);
@@ -479,7 +476,7 @@ internal sealed class ModuleRegistrationBroker(ScfdDbContext db, TimeProvider ti
             Name = update.Name, Scope = update.Scope, Schedules = update.Schedules,
         };
 
-        if ((PipelineRules.ValidateSource(declaration, source.Permission, source.Coverage)
+        if ((PipelineRules.ValidateSource(source.Permission)
             ?? RegistrationRules.ValidatePipeline(declaration, key => CaptureProcessors.IsRegistered(keyedServices, key),
                 disabledStages)) is { } error)
             return Result<PipelineModel>.Fail(error);

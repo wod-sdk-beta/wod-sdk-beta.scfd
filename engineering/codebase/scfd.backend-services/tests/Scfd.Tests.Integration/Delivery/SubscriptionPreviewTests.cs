@@ -315,8 +315,8 @@ public sealed class SubscriptionPreviewTests
         internal async Task<Guid> SourceAsync(string handle, bool poolShareable = true) =>
             PostHost.Value(await Registry.RegisterSourceAsync(new SourceRegistration
             {
-                Family = SourceFamily.Site, Handle = handle, Coverage = SourceCoverage.Whole,
-                Completeness = SourceCompleteness.Complete, Posture = SourcePosture.OwnFetch, PoolShareable = poolShareable,
+                Family = SourceFamily.Site, Handle = handle,
+                Posture = SourcePosture.OwnFetch, PoolShareable = poolShareable,
             })).Id;
 
         /// <summary>Saves one capture whose envelope carries the Layer 1 tags, as a resolved answer would; captures that name

@@ -99,7 +99,7 @@ public sealed class SourceRunPagesEndpointTests(ScfdApiFixture fixture)
         var tenantId = tenant.GetProperty("id").GetString()!;
         var source = await DataAsync(await PostAsync(client, "/api/sources", new
         {
-            family = "site", handle = "runs-" + Unique() + ".example", coverage = "whole", completeness = "complete",
+            family = "site", handle = "runs-" + Unique() + ".example",
             posture = "ownFetch",
         }));
         var sourceId = source.GetProperty("id").GetString()!;
