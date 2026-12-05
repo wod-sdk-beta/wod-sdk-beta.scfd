@@ -6,7 +6,6 @@ using WoW.Two.Sdk.Beta.Be.Foundation.Configuration;
 using WoW.Two.Sdk.Beta.Be.Foundation.Validation;
 using WoW.Two.Sdk.Beta.Be.Scfd.Hosting.Registration.Access;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module;
-using WoW.Two.Sdk.Beta.Be.Scfd.Module.ApiOperations.Search.Commands;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module.ApiOperations.Search.Handlers;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module.ApiOperations.Search.Queries;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module.Search;
@@ -38,8 +37,7 @@ public static partial class HostConfiguration
             .AddFluentValidatorsFromAssemblies(typeof(PostSearchStartQuery).Assembly)
             .AddMediatorValidatingInterceptor()
             .AddTransient<IRequestHandler<PostSearchStartQuery, AppResult<PostSearchResult>>, SearchRequestHandler>()
-            .AddTransient<IRequestHandler<PostSearchReadSavedPageQuery, AppResult<PostSearchResult>>, SearchRequestHandler>()
-            .AddTransient<IRequestHandler<IndexSearchPostsCommand, AppResult<PostSearchIndexed>>, SearchRequestHandler>();
+            .AddTransient<IRequestHandler<PostSearchReadSavedPageQuery, AppResult<PostSearchResult>>, SearchRequestHandler>();
 
         builder.Services.AddControllersWithSdkJson().ConfigureApplicationPartManager(manager =>
         {

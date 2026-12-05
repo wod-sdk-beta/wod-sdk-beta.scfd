@@ -22,7 +22,7 @@ internal static class HostConfiguration
     {
         builder.ConfigureRealEstateSearch(typeof(Program).Assembly);
         builder.Services.AddOptions<ProcessingBudgetOptions>().BindConfiguration(ProcessingBudgetConstants.SectionName);
-        builder.AddPostSearchModels();
+        builder.AddPostSearchOptions();
 
         if (PostSearchConfiguration.IsSearchAiEnabled(builder.Configuration))
         {

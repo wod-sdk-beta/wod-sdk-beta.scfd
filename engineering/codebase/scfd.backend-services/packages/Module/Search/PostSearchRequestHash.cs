@@ -9,7 +9,7 @@ internal static class PostSearchRequestHash
     // Change the version when ranking rules change so different deployments do not reuse each other's rankings.
     private const int RankingVersion = 1;
 
-    internal static byte[] Create(PostSearchCriteria criteria, Guid? tenantId, int pageSize, string? embeddings, AiRankingConfiguration? aiConfiguration)
+    internal static byte[] Create(PostSearchCriteria criteria, Guid? tenantId, int pageSize, AiRankingConfiguration? aiConfiguration)
     {
         var canonical = StoreJson.Write(new
         {
@@ -18,7 +18,6 @@ internal static class PostSearchRequestHash
             criteria.SearchText,
             TenantId = tenantId,
             PageSize = pageSize,
-            Embeddings = embeddings,
             AiConfiguration = aiConfiguration,
         });
 

@@ -6,9 +6,6 @@ public enum PostSearchMode
     /// <summary>Ranks indexed text matches.</summary>
     Text,
 
-    /// <summary>Ranks current embeddings by cosine similarity.</summary>
-    Vector,
-
     /// <summary>Reranks candidates by model-assessed relevance.</summary>
     Ai,
 }

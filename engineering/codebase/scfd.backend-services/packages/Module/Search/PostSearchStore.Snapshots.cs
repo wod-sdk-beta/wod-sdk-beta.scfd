@@ -148,10 +148,9 @@ internal sealed partial class PostSearchStore
             {(realEstate ? RealEstateJoin : "")}
             {DateJoin(sort)}
             WHERE {Eligible} {DateFilter(sort)} {(realEstate ? RealEstateMatch : "")}
-              {(query.Mode == PostSearchMode.Vector ? "AND @embeddings" : "")}
             ORDER BY saved.position
             LIMIT @limit
-            """, query, query.Mode is PostSearchMode.Vector or PostSearchMode.Ai, AllowsManual(query), limit);
+            """, query, query.Mode == PostSearchMode.Ai, AllowsManual(query), limit);
     }
 
     internal static bool AllowsManual(PostSearchCriteria query) => query.IncludePostSourceIds.Count > 0;

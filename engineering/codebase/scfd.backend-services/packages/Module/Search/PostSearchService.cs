@@ -1,20 +1,16 @@
-using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Logging;
-using Microsoft.Extensions.Options;
 using WoW.Two.Sdk.Beta.Be.Foundation.Errors;
 using WoW.Two.Sdk.Beta.Be.Foundation.Paging.Models;
 using WoW.Two.Sdk.Beta.Be.Foundation.Results;
 using WoW.Two.Sdk.Beta.Be.Scfd.Domain.Pagination.Constants;
 using WoW.Two.Sdk.Beta.Be.Scfd.Domain.Search.Enums;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module.ApiOperations.Search.Queries;
-using WoW.Two.Sdk.Beta.Be.Scfd.Module.Tagging;
 using WoW.Two.Sdk.Beta.Be.Scfd.Registration;
 using WoW.Two.Sdk.Beta.Be.Scfd.Search;
 
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Search;
 
-internal sealed partial class PostSearchService(PostSearchStore store, PostSearchAi ai, IServiceProvider services,
-    TimeProvider time, ILogger<PostSearchService> logger, IRegistrationBroker registry, IOptions<ScfdModuleOptions> options) : IPostSearchService
+internal sealed partial class PostSearchService(PostSearchStore store, PostSearchAi ai, TimeProvider time,
+    IRegistrationBroker registry) : IPostSearchService
 {
     private static readonly string InvalidPagination = FormattableString.Invariant(
         $"Search requires a nonnegative page token and a page size from {PaginationConstants.MinPageSize} to {PaginationConstants.MaxPageSize}.");
@@ -42,10 +38,6 @@ internal sealed partial class PostSearchService(PostSearchStore store, PostSearc
             RealEstate = query.RealEstate,
         };
 
-        var embeddings = query.Mode == PostSearchMode.Text ? null : services.GetService<IPostSearchEmbeddings>();
-        if (query.Mode == PostSearchMode.Vector && embeddings is null)
-            return Result<PostSearchResult>.Fail(AppErrorFactory.ExternalUnavailable("The embedding provider is not configured."));
-
         AiRankingConfiguration? aiConfiguration = null;
         if (query.Mode == PostSearchMode.Ai)
         {
@@ -58,9 +50,8 @@ internal sealed partial class PostSearchService(PostSearchStore store, PostSearc
         }
 
         int pageSize = query.Pagination.PageSize;
-        var embeddingIdentity = options.Value.EmbeddingsEnabled && embeddings is not null ? CacheModel(embeddings) : null;
         byte[]? requestHash = aiConfiguration is { Prompts.Count: 0 }
-            ? null : PostSearchRequestHash.Create(criteria, tenantId, pageSize, embeddingIdentity, aiConfiguration);
+            ? null : PostSearchRequestHash.Create(criteria, tenantId, pageSize, aiConfiguration);
         PostSearchResult? page = null;
 
         if (requestHash is not null && await store.FindReusableSnapshotAsync(
@@ -74,7 +65,7 @@ internal sealed partial class PostSearchService(PostSearchStore store, PostSearc
 
         if (page is null)
         {
-            var ranking = await RankAsync(criteria, query.Mode, pageSize, embeddings, cancellationToken);
+            var ranking = await RankAsync(criteria, query.Mode, pageSize, cancellationToken);
 
             if (ranking is Result<SearchRanking>.Failure { Error: var failure })
                 return Result<PostSearchResult>.Fail(failure);
@@ -125,34 +116,8 @@ internal sealed partial class PostSearchService(PostSearchStore store, PostSearc
         return Result<PostSearchResult>.Ok(page);
     }
 
-    /// <inheritdoc />
-    public async Task<Result<PostSearchIndexed>> IndexAsync(int limit, bool listingsOnly, CancellationToken cancellationToken)
-    {
-        if (limit is < 1 or > 64)
-            return Result<PostSearchIndexed>.Fail(AppErrorFactory.Validation("An index batch requires a limit from 1 to 64."));
-        if (services.GetService<IPostSearchEmbeddings>() is not { } provider)
-            return Result<PostSearchIndexed>.Fail(AppErrorFactory.ExternalUnavailable("The embedding provider is not configured."));
-
-        var model = CacheModel(provider);
-        var pending = await store.PendingEmbeddingsAsync(model, limit, listingsOnly, cancellationToken);
-
-        if (pending.Count == 0)
-            return Result<PostSearchIndexed>.Ok(new(0, 0));
-
-        var vectors = await GenerateAsync(provider, pending.Select(item => item.Text).ToArray(), cancellationToken);
-
-        if (vectors is null)
-            return Result<PostSearchIndexed>.Fail(AppErrorFactory.ExternalUnavailable("The embedding provider did not return a valid batch."));
-
-        int indexed = 0;
-        for (int i = 0; i < pending.Count; i++)
-            indexed += await store.SaveEmbeddingAsync(model, pending[i], vectors[i], listingsOnly, cancellationToken);
-
-        return Result<PostSearchIndexed>.Ok(new(pending.Count, indexed));
-    }
-
     private async Task<Result<SearchRanking>> RankAsync(PostSearchCriteria query, PostSearchMode mode, int pageSize,
-        IPostSearchEmbeddings? embeddings, CancellationToken ct)
+        CancellationToken ct)
     {
         bool allowManual = PostSearchStore.AllowsManual(query);
 
@@ -165,32 +130,11 @@ internal sealed partial class PostSearchService(PostSearchStore store, PostSearc
             return Result<SearchRanking>.Ok(new(matches, new(PostSearchMode.Text, algorithm, [PostSearchMode.Text], [])));
         }
 
-        if (mode == PostSearchMode.Vector)
-            return (await ReadVectorsAsync(query, allowManual, limit: null, embeddings, ct)).Match(
-                vector => Result<SearchRanking>.Ok(new(vector.Matches, new(PostSearchMode.Vector, "cosineSimilarity",
-                    [PostSearchMode.Vector], vector.Model is null ? [] : [vector.Model]))),
-                Result<SearchRanking>.Fail);
-
         int candidateLimit = Math.Max(64, 2 * pageSize);
-        var textTask = store.SearchKeywordsAsync(query, modelOnly: true, allowManual, candidateLimit + 1, ct);
-        var vectorTask = ReadVectorsAsync(query, allowManual, candidateLimit + 1, embeddings, ct);
-        await Task.WhenAll(textTask, vectorTask);
-        var text = await textTask;
-        var semantic = await vectorTask is Result<VectorRanking>.Success { Value: var vectors } ? vectors : new([], null);
-
-        // Reciprocal ranks select candidates across the two retrieval methods. The model supplies the final scores.
-        var fused = ReciprocalRank(text).Concat(ReciprocalRank(semantic.Matches))
-            .GroupBy(item => item.Match.PostId)
-            .OrderByDescending(group => group.Sum(item => item.Score))
-            .ThenBy(group => group.Key)
-            .Select(group => group.First().Match);
-        var sort = PostSearchDates.SortBy(query);
-        var candidates = PostSearchDates.Order(fused, sort)
-            .DistinctBy(match => match.DuplicateGroup)
-            .Take(candidateLimit + 1)
-            .ToArray();
-        bool limited = candidates.Length > candidateLimit || text.Count > candidateLimit || semantic.Matches.Count > candidateLimit;
-        var selected = candidates.Take(candidateLimit).ToArray();
+        // The keyword ranking selects the candidates. The model supplies the final scores.
+        var found = await store.SearchKeywordsAsync(query, modelOnly: true, allowManual, candidateLimit + 1, ct);
+        bool limited = found.Count > candidateLimit;
+        var selected = found.Take(candidateLimit).ToArray();
 
         var evidence = await store.ReadCandidatesAsync(query, selected, ct);
         var scored = await ai.RankAsync(query, selected, evidence, ct);
@@ -198,28 +142,10 @@ internal sealed partial class PostSearchService(PostSearchStore store, PostSearc
         if (scored is null)
             return Result<SearchRanking>.Fail(AppErrorFactory.ExternalUnavailable("The model did not return valid scores for every search batch."));
 
-        var models = new[] { semantic.Model, scored.Prompt?.Model }.OfType<PostSearchModel>().ToArray();
+        var sort = PostSearchDates.SortBy(query);
+        PostSearchModel[] models = scored.Prompt?.Model is { } model ? [model] : [];
         return Result<SearchRanking>.Ok(new(PostSearchDates.Order(scored.Matches, sort).ToArray(), new(PostSearchMode.Ai, "aiRelevance",
-            semantic.Model is null ? [PostSearchMode.Text] : [PostSearchMode.Text, PostSearchMode.Vector], models, scored.Batches),
-            limited, scored.Prompt));
-    }
-
-    private async Task<Result<VectorRanking>> ReadVectorsAsync(PostSearchCriteria query, bool allowManual, int? limit,
-        IPostSearchEmbeddings? provider, CancellationToken ct)
-    {
-        if (provider is null)
-            return Result<VectorRanking>.Fail(AppErrorFactory.ExternalUnavailable("The embedding provider is not configured."));
-
-        var model = CacheModel(provider);
-
-        if (!await store.HasEmbeddingsAsync(query, allowManual, model, ct))
-            return Result<VectorRanking>.Ok(new([], null));
-        if (await GenerateAsync(provider, [query.SearchText], ct) is not [var vector])
-            return Result<VectorRanking>.Fail(AppErrorFactory.ExternalUnavailable("The embedding provider could not encode the query."));
-
-        var matches = await store.SearchVectorsAsync(query, allowManual, limit, model, vector, ct);
-
-        return Result<VectorRanking>.Ok(new(matches, new("embedding", provider.Provider, provider.Model)));
+            [PostSearchMode.Text], models, scored.Batches), limited, scored.Prompt));
     }
 
     private async Task<PostSearchResult> PageAsync(SearchSnapshot snapshot, IndexedPaginationModel pagination,
@@ -238,50 +164,6 @@ internal sealed partial class PostSearchService(PostSearchStore store, PostSearc
         return new(hits, snapshot.Method, snapshot.Id, pagination.PageSize, pagination.PageIndex,
             more ? pagination.PageIndex + 1 : null, more, snapshot.ExpiresAt, snapshot.CandidateLimitReached);
     }
-
-    private async Task<float[][]?> GenerateAsync(IPostSearchEmbeddings provider, IReadOnlyList<string> inputs, CancellationToken ct)
-    {
-        try
-        {
-            var generated = await provider.GenerateAsync(inputs.Select(input => PhoneScrub.Apply(input) ?? "").ToArray(), ct);
-
-            if (generated.Count != inputs.Count)
-                return null;
-
-            var vectors = generated.Select(embedding => NormalizeVector(embedding.Span)).OfType<float[]>().ToArray();
-            return vectors.Length == inputs.Count && vectors.All(vector => vector.Length == vectors[0].Length) ? vectors : null;
-        }
-        catch (Exception exception) when (!ct.IsCancellationRequested)
-        {
-            logger.LogWarning("Post search embedding request failed with {ErrorType}.", exception.GetType().Name);
-            return null;
-        }
-    }
-
-    private static float[]? NormalizeVector(ReadOnlySpan<float> values)
-    {
-        if (values.Length is < 1 or > 4096)
-            return null;
-
-        double norm = 0;
-        foreach (float value in values)
-            norm += (double)value * value;
-
-        if (norm <= 0 || !double.IsFinite(norm))
-            return null;
-
-        double scale = 1 / Math.Sqrt(norm);
-        var vector = new float[values.Length];
-        for (int i = 0; i < values.Length; i++)
-            vector[i] = (float)(values[i] * scale);
-
-        return vector;
-    }
-
-    private static IEnumerable<(SearchMatch Match, double Score)> ReciprocalRank(IReadOnlyList<SearchMatch> candidates) =>
-        candidates.Select((match, index) => (match, 1d / (60 + index + 1)));
-
-    private static string CacheModel(IPostSearchEmbeddings provider) => $"post-search:v1:{provider.CacheIdentity}";
 
     private static bool IsValidPage(int? pageSize, int pageIndex) =>
         pageIndex >= PaginationConstants.FirstPageIndex
@@ -308,7 +190,7 @@ internal sealed partial class PostSearchService(PostSearchStore store, PostSearc
         bool requiresText = query.RealEstate is null || query.Mode != PostSearchMode.Text;
         if ((requiresText && string.IsNullOrWhiteSpace(query.SearchText)) || query.SearchText.Length > 400 || query.SearchText.Contains('\0')
             || !Enum.IsDefined(query.Mode) || query.IncludeAnswer && query.Mode != PostSearchMode.Ai)
-            return AppErrorFactory.Validation("Use a valid mode and searchText up to 400 characters. Text is required for vector and AI search. Answers require AI mode.");
+            return AppErrorFactory.Validation("Use a valid mode and searchText up to 400 characters. Text is required for AI search. Answers require AI mode.");
 
         if (query.RealEstate is { } listing && (!Enum.IsDefined(listing.Type)
             || listing.Transaction is { } transaction && !Enum.IsDefined(transaction)
@@ -330,5 +212,4 @@ internal sealed partial class PostSearchService(PostSearchStore store, PostSearc
     }
 
     private sealed record SearchRanking(IReadOnlyList<SearchMatch> Matches, PostSearchMethod Method, bool Limited = false, AiRankingPrompt? Prompt = null);
-    private sealed record VectorRanking(IReadOnlyList<SearchMatch> Matches, PostSearchModel? Model);
 }

@@ -123,6 +123,9 @@ pair; a change takes the next free number. Source readers add no schema.
 - Every publisher has an update time (`060-publisher-update-time-required`): `scfd.post_publishers.updated_at` is NOT
   NULL, since the save interceptor stamps it on an insert too, and a row without one takes its `created_at`.
   `scfd.post_sources.updated_at` stays nullable. Its Rollback drops NOT NULL and keeps the times.
+- No post embeddings until search and RAG are designed (`061-drop-post-embeddings`): drops `scfd.post_embeddings`;
+  `scfd.post_texts` and the function `scfd.search_text` stay. Its Rollback re-creates the table empty, with its keys and
+  checks; the vectors it held are gone.
 - A new table is created as `scfd.<plain name>`. The unified listings table will be `scfd.residential`; it does not
   exist yet.
 - No plain name is a Postgres reserved word, so every object kept its old name minus `harvest_`.

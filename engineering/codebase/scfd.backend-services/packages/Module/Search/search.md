@@ -9,16 +9,14 @@ source discovery and full post reads.
 
 - The weighted PostgreSQL full-text index uses titles, English titles when present, places, type, domain,
   topics and a bounded excerpt from the source caption or body. The `simple` dictionary keeps the source language.
-- The embedding also uses the existing tagging summary when present. Fields such as IDs, counters, media and
-  contact records stay outside the projection. The existing phone scrub applies before a provider call.
+- Fields such as IDs, counters, media and contact records stay outside the projection. The existing phone scrub
+  applies before a provider call.
 - `text` is the default. With no `searchText`, it browses matching listings by newest publication first unless a
   date filter sets the sort. Full-text search retrieves word matches. An exact title scores 1. Other results combine
   the share of query terms matched, a phrase boost and weighted proximity. Text search makes no provider calls.
-- `vector` sorts current embeddings by cosine similarity, with a 0.35 minimum. It requires a configured provider
-  and current vectors to produce hits. The query embedding comes from the same model as the stored vectors.
 - `ai` reranks a shortlist of up to twice the initial page size, with a minimum shortlist capacity of 64.
-  The shortlist combines keyword and available vector ranks by reciprocal rank. The response indicates when
-  ranking was limited to a shortlist. Haiku scores every candidate against a fixed relevance rubric in batches
+  The shortlist is the head of the keyword ranking. The response indicates when ranking was limited to a
+  shortlist. Haiku scores every candidate against a fixed relevance rubric in batches
   of 32. Batches share the first successful model and prompt version and run up to four at once after the first.
   Zero-score candidates are dropped, and ties preserve the retrieval order.
 - Each hit carries its rank and closeness on a 0–1 scale. Closeness is comparable within a mode and query.
@@ -33,7 +31,6 @@ source discovery and full post reads.
 | `GetAllPostSources` | `GET /api/post-sources/available?containerId=<id>` on SCFD | `posts:read`. Returns the filter IDs in `data.sources` and `data.groups`. |
 | `GetPostById` | `GET /api/posts/<postId>?containerId=<id>` | `posts:read`. Returns the canonical post and its links. |
 | Category search | `GET /api/apartments/search`, `GET /api/houses/search`, and the other routes below | `posts:read`. Starts a listing search or reads a numbered page. |
-| `IndexListings` | `POST /api/listings/index?containerId=<id>&limit=32` | Operator. Indexes one batch of 1–64 eligible new or changed listings. |
 
 Each category has its own route under `/api`: `apartments`, `houses`, `rooms`, `townhouses`, `cottages`, `villas`,
 `land`, `commercial`, `offices`, `retail`, `warehouses`, `industrial`, `food-service`, `parking`, `basements`, and `bed-spaces`.
@@ -61,7 +58,7 @@ The `commercial` route includes commercial and mixed-use listings. A commercial-
 - A date range orders all saved pages in each search mode. Relevance breaks ties within the same date and determines
   the order when the request omits a date range.
 - Start a search with `containerId` and optional `searchText` and filters. The request mapper supplies `text` when `mode`
-  is omitted. Select `mode=vector` or `mode=ai` explicitly and supply `searchText` for those modes. The response
+  is omitted. Select `mode=ai` explicitly and supply `searchText` for it. The response
   reports the effective mode and ranking in `data.method`, including the providers and models used for ranking.
 - `pageToken` is an integer page index. Omit it or pass `0` for the first page. Read a saved page on its original
   category route with `containerId`, the returned `searchId` and the desired `pageToken`. Send the saved-search
@@ -112,15 +109,8 @@ keeps usage and scope with output retention disabled. The existing processing bu
 one owner, `Scfd.Api`: this host applies and checks the `ai` set as that host's instance (`Migrations:OwnerInstance`,
 else `Scfd.Api@{DEPLOY_ENVIRONMENT}`, `@local` when not deployed), so either host may boot first on one database.
 
-Enable embeddings for the container and set `Scfd:Search:EmbeddingModel` to a configured
-`<provider>/<model>` under `Ai:Providers`. The source host uses OpenAI-compatible embedding providers.
-An in-process host may supply `IPostSearchEmbeddings` directly. Indexing is explicit and keeps only the latest
-vector per post in `scfd.post_embeddings`. Searches compare the model identity and the current projection
-hash before using a vector. AI search can retrieve its shortlist with keywords alone.
+Embeddings are off until search and RAG are designed: `061-drop-post-embeddings` dropped `scfd.post_embeddings`, and
+`ai` search takes its shortlist from keywords alone.
 
-The vector lookup uses exact cosine similarity over the scoped candidates on stock PostgreSQL. Query time
-grows with the eligible corpus. Measure it on the intended collection before introducing an approximate index.
-An embeddings batch is a separate provider request from the chat inference budget.
-
-Model calls honor the sources' processing modes. An operator can index a container by hand and include
-a manual source in a model search by naming it in `includePostSourceIds`.
+Model calls honor the sources' processing modes. A search includes a manual source in a model call by naming it in
+`includePostSourceIds`.

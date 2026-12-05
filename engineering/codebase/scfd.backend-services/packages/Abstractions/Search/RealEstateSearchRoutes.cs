@@ -53,9 +53,6 @@ public static class RealEstateSearchRoutes
     /// <summary>Searches bed spaces.</summary>
     public const string BedSpace = "api/bed-spaces/search";
 
-    /// <summary>Indexes one batch of eligible listing documents.</summary>
-    public const string Index = "api/listings/index";
-
     /// <summary>Gets the route for an evidenced listing type.</summary>
     public static string ForType(RealEstateListingType type) => type switch
     {

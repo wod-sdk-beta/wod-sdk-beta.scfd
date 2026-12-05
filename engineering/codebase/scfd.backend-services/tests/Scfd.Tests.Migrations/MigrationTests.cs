@@ -26,7 +26,7 @@ public sealed class MigrationTests : IAsyncLifetime
             "023-source-image-policy", "024-enable-image-presets", "025-post-search", "026-search-snapshots", "027-search-event-dates",
             "028-group-short-name", "029-search-request-hashes", "030-run-history-keyset", "031-run-finished-index", "032-scfd-schema",
             "033-scfd-object-names", "034-scfd-ai-subjects", "035-stage-names", "036-scfd-data-keys",
-            "037-drop-post-verdict", "038-processing-results-link", "039-discovery-attempts", "040-wire-casing", "041-subjects", "042-drop-containers", "043-drop-source-scopes", "044-drop-source-external-ref", "045-drop-source-ai-allowed", "046-drop-group-short-name", "047-drop-source-coverage-completeness-consent", "048-drop-source-pool-shareable", "049-post-publishers", "050-post-publisher-key", "051-post-sources", "052-post-source-json", "053-source-string-bounds", "054-source-native-enums", "055-post-source-publisher-required", "056-drop-post-source-defaults", "057-update-times", "058-declared-flag", "059-publisher-snake-keys", "060-publisher-update-time-required"];
+            "037-drop-post-verdict", "038-processing-results-link", "039-discovery-attempts", "040-wire-casing", "041-subjects", "042-drop-containers", "043-drop-source-scopes", "044-drop-source-external-ref", "045-drop-source-ai-allowed", "046-drop-group-short-name", "047-drop-source-coverage-completeness-consent", "048-drop-source-pool-shareable", "049-post-publishers", "050-post-publisher-key", "051-post-sources", "052-post-source-json", "053-source-string-bounds", "054-source-native-enums", "055-post-source-publisher-required", "056-drop-post-source-defaults", "057-update-times", "058-declared-flag", "059-publisher-snake-keys", "060-publisher-update-time-required", "061-drop-post-embeddings"];
 
     /// <summary>Holds the escalation columns 002 drops.</summary>
     private const string EscalationColumns =
@@ -38,7 +38,7 @@ public sealed class MigrationTests : IAsyncLifetime
         "scfd.api_keys", "scfd.captures", "scfd.check_policies", "scfd.enumerations",
         "scfd.fetch_validators", "scfd.host_lane", "scfd.host_policies", "scfd.host_state", "scfd.link_check_log", "scfd.link_events",
         "scfd.link_readings", "scfd.link_schedule", "scfd.pipelines", "scfd.post_links", "scfd.post_publishers", "scfd.post_texts",
-        "scfd.posts", "scfd.post_duplicates", "scfd.post_embeddings", "scfd.post_merges", "scfd.post_keep_apart",
+        "scfd.posts", "scfd.post_duplicates", "scfd.post_merges", "scfd.post_keep_apart",
         "scfd.search_snapshots", "scfd.search_matches",
         "scfd.post_revisions", "scfd.retention_policies", "scfd.runs",
         "scfd.schedules", "scfd.source_assets",
@@ -208,7 +208,7 @@ public sealed class MigrationTests : IAsyncLifetime
             VALUES(gen_random_uuid(),now(),'{"includeSourceGroupIds":["g1"],"excludeSourceGroupIds":[]}','{}',false,10);
             """);
 
-        Unwrap(await Runner.ApplyPendingAsync("test", CancellationToken.None)).Should().Equal("049-post-publishers", "050-post-publisher-key", "051-post-sources", "052-post-source-json", "053-source-string-bounds", "054-source-native-enums", "055-post-source-publisher-required", "056-drop-post-source-defaults", "057-update-times", "058-declared-flag", "059-publisher-snake-keys", "060-publisher-update-time-required");
+        Unwrap(await Runner.ApplyPendingAsync("test", CancellationToken.None)).Should().Equal("049-post-publishers", "050-post-publisher-key", "051-post-sources", "052-post-source-json", "053-source-string-bounds", "054-source-native-enums", "055-post-source-publisher-required", "056-drop-post-source-defaults", "057-update-times", "058-declared-flag", "059-publisher-snake-keys", "060-publisher-update-time-required", "061-drop-post-embeddings");
 
         (await ScalarAsync<Guid>($"SELECT post_publisher_id FROM scfd.post_sources WHERE id='{source}'")).Should().Be(publisher);
         (await ScalarAsync<long>("""
@@ -224,17 +224,17 @@ public sealed class MigrationTests : IAsyncLifetime
         (await ScalarAsync<string>("SELECT matched->'context'->>'postPublisher' FROM scfd.subscription_event")).Should().Be("afisha");
         (await ScalarAsync<bool>("SELECT criteria ?& array['includePostPublisherIds','excludePostPublisherIds'] FROM scfd.search_snapshots")).Should().BeTrue();
 
-        Unwrap(await Runner.RollbackAsync(targetOrdinal: 48, CancellationToken.None)).Should().Equal("060-publisher-update-time-required", "059-publisher-snake-keys", "058-declared-flag", "057-update-times", "056-drop-post-source-defaults", "055-post-source-publisher-required", "054-source-native-enums", "053-source-string-bounds", "052-post-source-json", "051-post-sources", "050-post-publisher-key", "049-post-publishers");
+        Unwrap(await Runner.RollbackAsync(targetOrdinal: 48, CancellationToken.None)).Should().Equal("061-drop-post-embeddings", "060-publisher-update-time-required", "059-publisher-snake-keys", "058-declared-flag", "057-update-times", "056-drop-post-source-defaults", "055-post-source-publisher-required", "054-source-native-enums", "053-source-string-bounds", "052-post-source-json", "051-post-sources", "050-post-publisher-key", "049-post-publishers");
         (await ScalarAsync<string>("SELECT context->>'sourceGroup' FROM scfd.subscriptions")).Should().Be("afisha");
         (await ScalarAsync<Guid>($"SELECT group_id FROM scfd.sources WHERE id='{source}'")).Should().Be(publisher);
-        Unwrap(await Runner.ApplyPendingAsync("test", CancellationToken.None)).Should().Equal("049-post-publishers", "050-post-publisher-key", "051-post-sources", "052-post-source-json", "053-source-string-bounds", "054-source-native-enums", "055-post-source-publisher-required", "056-drop-post-source-defaults", "057-update-times", "058-declared-flag", "059-publisher-snake-keys", "060-publisher-update-time-required");
+        Unwrap(await Runner.ApplyPendingAsync("test", CancellationToken.None)).Should().Equal("049-post-publishers", "050-post-publisher-key", "051-post-sources", "052-post-source-json", "053-source-string-bounds", "054-source-native-enums", "055-post-source-publisher-required", "056-drop-post-source-defaults", "057-update-times", "058-declared-flag", "059-publisher-snake-keys", "060-publisher-update-time-required", "061-drop-post-embeddings");
     }
 
     [Fact]
     public async Task ApplyPending_ShouldKeyEveryPublisher_FromItsCatalogSourcesElseItsName_NumberingTheTakenKeys()
     {
         Unwrap(await Runner.ApplyPendingAsync("test", CancellationToken.None));
-        Unwrap(await Runner.RollbackAsync(targetOrdinal: 49, CancellationToken.None)).Should().Equal("060-publisher-update-time-required", "059-publisher-snake-keys", "058-declared-flag", "057-update-times", "056-drop-post-source-defaults", "055-post-source-publisher-required", "054-source-native-enums", "053-source-string-bounds", "052-post-source-json", "051-post-sources", "050-post-publisher-key");
+        Unwrap(await Runner.RollbackAsync(targetOrdinal: 49, CancellationToken.None)).Should().Equal("061-drop-post-embeddings", "060-publisher-update-time-required", "059-publisher-snake-keys", "058-declared-flag", "057-update-times", "056-drop-post-source-defaults", "055-post-source-publisher-required", "054-source-native-enums", "053-source-string-bounds", "052-post-source-json", "051-post-sources", "050-post-publisher-key");
         var longName = new string('a', 70);
         // In creation order: the name, the catalog keys of its sources from the oldest, and the key it gets.
         (string Name, string[] CatalogKeys, string Key)[] publishers =
@@ -268,7 +268,7 @@ public sealed class MigrationTests : IAsyncLifetime
                     """);
         }
 
-        Unwrap(await Runner.ApplyPendingAsync("test", CancellationToken.None)).Should().Equal("050-post-publisher-key", "051-post-sources", "052-post-source-json", "053-source-string-bounds", "054-source-native-enums", "055-post-source-publisher-required", "056-drop-post-source-defaults", "057-update-times", "058-declared-flag", "059-publisher-snake-keys", "060-publisher-update-time-required");
+        Unwrap(await Runner.ApplyPendingAsync("test", CancellationToken.None)).Should().Equal("050-post-publisher-key", "051-post-sources", "052-post-source-json", "053-source-string-bounds", "054-source-native-enums", "055-post-source-publisher-required", "056-drop-post-source-defaults", "057-update-times", "058-declared-flag", "059-publisher-snake-keys", "060-publisher-update-time-required", "061-drop-post-embeddings");
 
         const string keys = "SELECT array_agg(key::text ORDER BY created_at) FROM scfd.post_publishers";
         var expected = publishers.Select(publisher => publisher.Key).ToArray();
@@ -281,14 +281,14 @@ public sealed class MigrationTests : IAsyncLifetime
             """)).Should().Be(64);
         (await ScalarAsync<long>("SELECT count(*) FROM scfd.post_sources WHERE catalog_key IS NOT NULL")).Should().Be(handle, "the catalog keys stay");
         // 050 reads the sources under the name they had before 051.
-        Unwrap(await Runner.RollbackAsync(targetOrdinal: 50, CancellationToken.None)).Should().Equal("060-publisher-update-time-required", "059-publisher-snake-keys", "058-declared-flag", "057-update-times", "056-drop-post-source-defaults", "055-post-source-publisher-required", "054-source-native-enums", "053-source-string-bounds", "052-post-source-json", "051-post-sources");
+        Unwrap(await Runner.RollbackAsync(targetOrdinal: 50, CancellationToken.None)).Should().Equal("061-drop-post-embeddings", "060-publisher-update-time-required", "059-publisher-snake-keys", "058-declared-flag", "057-update-times", "056-drop-post-source-defaults", "055-post-source-publisher-required", "054-source-native-enums", "053-source-string-bounds", "052-post-source-json", "051-post-sources");
         await ExecuteAsync(MigrationSql("050-post-publisher-key", "Apply"));
         (await ScalarAsync<string[]>(keys)).Should().Equal(expected, "a rerun changes no key");
 
         Unwrap(await Runner.RollbackAsync(targetOrdinal: 49, CancellationToken.None)).Should().Equal("050-post-publisher-key");
         await ExecuteAsync(MigrationSql("050-post-publisher-key", "Rollback"));
         (await ColumnCountAsync("table_name = 'scfd.post_publishers' AND column_name = 'key'")).Should().Be(0);
-        Unwrap(await Runner.ApplyPendingAsync("test", CancellationToken.None)).Should().Equal("050-post-publisher-key", "051-post-sources", "052-post-source-json", "053-source-string-bounds", "054-source-native-enums", "055-post-source-publisher-required", "056-drop-post-source-defaults", "057-update-times", "058-declared-flag", "059-publisher-snake-keys", "060-publisher-update-time-required");
+        Unwrap(await Runner.ApplyPendingAsync("test", CancellationToken.None)).Should().Equal("050-post-publisher-key", "051-post-sources", "052-post-source-json", "053-source-string-bounds", "054-source-native-enums", "055-post-source-publisher-required", "056-drop-post-source-defaults", "057-update-times", "058-declared-flag", "059-publisher-snake-keys", "060-publisher-update-time-required", "061-drop-post-embeddings");
         (await ScalarAsync<string[]>(keys)).Should().Equal(snake);
     }
 
@@ -296,7 +296,7 @@ public sealed class MigrationTests : IAsyncLifetime
     public async Task ApplyPending_ShouldSayPostSourceInTheStoredJson_AndRollbackShouldRestoreIt()
     {
         Unwrap(await Runner.ApplyPendingAsync("test", CancellationToken.None));
-        Unwrap(await Runner.RollbackAsync(targetOrdinal: 51, CancellationToken.None)).Should().Equal("060-publisher-update-time-required", "059-publisher-snake-keys", "058-declared-flag", "057-update-times", "056-drop-post-source-defaults", "055-post-source-publisher-required", "054-source-native-enums", "053-source-string-bounds", "052-post-source-json");
+        Unwrap(await Runner.RollbackAsync(targetOrdinal: 51, CancellationToken.None)).Should().Equal("061-drop-post-embeddings", "060-publisher-update-time-required", "059-publisher-snake-keys", "058-declared-flag", "057-update-times", "056-drop-post-source-defaults", "055-post-source-publisher-required", "054-source-native-enums", "053-source-string-bounds", "052-post-source-json");
         Guid tenant = Guid.NewGuid(), selector = Guid.NewGuid();
         (string Table, string Column, string Old, string New)[] documents =
         [
@@ -344,12 +344,12 @@ public sealed class MigrationTests : IAsyncLifetime
             }
         }
 
-        Unwrap(await Runner.ApplyPendingAsync("test", CancellationToken.None)).Should().Equal("052-post-source-json", "053-source-string-bounds", "054-source-native-enums", "055-post-source-publisher-required", "056-drop-post-source-defaults", "057-update-times", "058-declared-flag", "059-publisher-snake-keys", "060-publisher-update-time-required");
+        Unwrap(await Runner.ApplyPendingAsync("test", CancellationToken.None)).Should().Equal("052-post-source-json", "053-source-string-bounds", "054-source-native-enums", "055-post-source-publisher-required", "056-drop-post-source-defaults", "057-update-times", "058-declared-flag", "059-publisher-snake-keys", "060-publisher-update-time-required", "061-drop-post-embeddings");
         await ShouldHold(renamed: true);
         await ExecuteAsync(MigrationSql("052-post-source-json", "Apply"));
         await ShouldHold(renamed: true);
 
-        Unwrap(await Runner.RollbackAsync(targetOrdinal: 51, CancellationToken.None)).Should().Equal("060-publisher-update-time-required", "059-publisher-snake-keys", "058-declared-flag", "057-update-times", "056-drop-post-source-defaults", "055-post-source-publisher-required", "054-source-native-enums", "053-source-string-bounds", "052-post-source-json");
+        Unwrap(await Runner.RollbackAsync(targetOrdinal: 51, CancellationToken.None)).Should().Equal("061-drop-post-embeddings", "060-publisher-update-time-required", "059-publisher-snake-keys", "058-declared-flag", "057-update-times", "056-drop-post-source-defaults", "055-post-source-publisher-required", "054-source-native-enums", "053-source-string-bounds", "052-post-source-json");
         await ShouldHold(renamed: false);
     }
 
@@ -366,7 +366,7 @@ public sealed class MigrationTests : IAsyncLifetime
             """;
         Unwrap(await Runner.ApplyPendingAsync("test", CancellationToken.None));
         var renamed = await ScalarAsync<string[]>(names);
-        Unwrap(await Runner.RollbackAsync(targetOrdinal: 50, CancellationToken.None)).Should().Equal("060-publisher-update-time-required", "059-publisher-snake-keys", "058-declared-flag", "057-update-times", "056-drop-post-source-defaults", "055-post-source-publisher-required", "054-source-native-enums", "053-source-string-bounds", "052-post-source-json", "051-post-sources");
+        Unwrap(await Runner.RollbackAsync(targetOrdinal: 50, CancellationToken.None)).Should().Equal("061-drop-post-embeddings", "060-publisher-update-time-required", "059-publisher-snake-keys", "058-declared-flag", "057-update-times", "056-drop-post-source-defaults", "055-post-source-publisher-required", "054-source-native-enums", "053-source-string-bounds", "052-post-source-json", "051-post-sources");
         var former = await ScalarAsync<string[]>(names);
         Guid source = Guid.NewGuid(), pipeline = Guid.NewGuid();
         await ExecuteAsync($"""
@@ -376,7 +376,7 @@ public sealed class MigrationTests : IAsyncLifetime
             VALUES('{pipeline}','{source}','all','active',now(),now());
             """);
 
-        Unwrap(await Runner.ApplyPendingAsync("test", CancellationToken.None)).Should().Equal("051-post-sources", "052-post-source-json", "053-source-string-bounds", "054-source-native-enums", "055-post-source-publisher-required", "056-drop-post-source-defaults", "057-update-times", "058-declared-flag", "059-publisher-snake-keys", "060-publisher-update-time-required");
+        Unwrap(await Runner.ApplyPendingAsync("test", CancellationToken.None)).Should().Equal("051-post-sources", "052-post-source-json", "053-source-string-bounds", "054-source-native-enums", "055-post-source-publisher-required", "056-drop-post-source-defaults", "057-update-times", "058-declared-flag", "059-publisher-snake-keys", "060-publisher-update-time-required", "061-drop-post-embeddings");
 
         (await ScalarAsync<Guid>($"SELECT post_source_id FROM scfd.pipelines WHERE id='{pipeline}'")).Should().Be(source);
         (await ScalarAsync<long>("SELECT count(*) FROM scfd.post_sources")).Should().Be(1);
@@ -390,11 +390,11 @@ public sealed class MigrationTests : IAsyncLifetime
         await ExecuteAsync(MigrationSql("051-post-sources", "Apply"));
         (await ScalarAsync<string[]>(names)).Should().Equal(renamed, "a rerun renames nothing again");
 
-        Unwrap(await Runner.RollbackAsync(targetOrdinal: 50, CancellationToken.None)).Should().Equal("060-publisher-update-time-required", "059-publisher-snake-keys", "058-declared-flag", "057-update-times", "056-drop-post-source-defaults", "055-post-source-publisher-required", "054-source-native-enums", "053-source-string-bounds", "052-post-source-json", "051-post-sources");
+        Unwrap(await Runner.RollbackAsync(targetOrdinal: 50, CancellationToken.None)).Should().Equal("061-drop-post-embeddings", "060-publisher-update-time-required", "059-publisher-snake-keys", "058-declared-flag", "057-update-times", "056-drop-post-source-defaults", "055-post-source-publisher-required", "054-source-native-enums", "053-source-string-bounds", "052-post-source-json", "051-post-sources");
         await ExecuteAsync(MigrationSql("051-post-sources", "Rollback"));
         (await ScalarAsync<string[]>(names)).Should().Equal(former);
         (await ScalarAsync<Guid>($"SELECT source_id FROM scfd.pipelines WHERE id='{pipeline}'")).Should().Be(source);
-        Unwrap(await Runner.ApplyPendingAsync("test", CancellationToken.None)).Should().Equal("051-post-sources", "052-post-source-json", "053-source-string-bounds", "054-source-native-enums", "055-post-source-publisher-required", "056-drop-post-source-defaults", "057-update-times", "058-declared-flag", "059-publisher-snake-keys", "060-publisher-update-time-required");
+        Unwrap(await Runner.ApplyPendingAsync("test", CancellationToken.None)).Should().Equal("051-post-sources", "052-post-source-json", "053-source-string-bounds", "054-source-native-enums", "055-post-source-publisher-required", "056-drop-post-source-defaults", "057-update-times", "058-declared-flag", "059-publisher-snake-keys", "060-publisher-update-time-required", "061-drop-post-embeddings");
         (await ScalarAsync<string[]>(names)).Should().Equal(renamed);
     }
 
@@ -402,7 +402,7 @@ public sealed class MigrationTests : IAsyncLifetime
     public async Task ApplyPending_ShouldFileEverySourceUnderAPublisher_AndRequireOne()
     {
         Unwrap(await Runner.ApplyPendingAsync("test", CancellationToken.None));
-        Unwrap(await Runner.RollbackAsync(targetOrdinal: 54, CancellationToken.None)).Should().Equal("060-publisher-update-time-required", "059-publisher-snake-keys", "058-declared-flag", "057-update-times", "056-drop-post-source-defaults", "055-post-source-publisher-required");
+        Unwrap(await Runner.RollbackAsync(targetOrdinal: 54, CancellationToken.None)).Should().Equal("061-drop-post-embeddings", "060-publisher-update-time-required", "059-publisher-snake-keys", "058-declared-flag", "057-update-times", "056-drop-post-source-defaults", "055-post-source-publisher-required");
         await ExecuteAsync("""
             INSERT INTO scfd.post_publishers(id,key,name,created_at) VALUES
                 (gen_random_uuid(),'held-uz','Held',now()),
@@ -417,7 +417,7 @@ public sealed class MigrationTests : IAsyncLifetime
                          (7,'manual','ярмарка',NULL), (8,'site','filed.uz','kept')) AS v(n,family,handle,publisher);
             """);
 
-        Unwrap(await Runner.ApplyPendingAsync("test", CancellationToken.None)).Should().Equal("055-post-source-publisher-required", "056-drop-post-source-defaults", "057-update-times", "058-declared-flag", "059-publisher-snake-keys", "060-publisher-update-time-required");
+        Unwrap(await Runner.ApplyPendingAsync("test", CancellationToken.None)).Should().Equal("055-post-source-publisher-required", "056-drop-post-source-defaults", "057-update-times", "058-declared-flag", "059-publisher-snake-keys", "060-publisher-update-time-required", "061-drop-post-embeddings");
 
         const string filed = """
             SELECT string_agg(s.handle || '=' || p.name || '/' || p.key, ',' ORDER BY s.created_at)
@@ -433,9 +433,9 @@ public sealed class MigrationTests : IAsyncLifetime
         await ExecuteAsync(MigrationSql("055-post-source-publisher-required", "Apply"));
         (await ScalarAsync<string>(filed)).Should().Be(snake, "a rerun files nothing again");
 
-        Unwrap(await Runner.RollbackAsync(targetOrdinal: 54, CancellationToken.None)).Should().Equal("060-publisher-update-time-required", "059-publisher-snake-keys", "058-declared-flag", "057-update-times", "056-drop-post-source-defaults", "055-post-source-publisher-required");
+        Unwrap(await Runner.RollbackAsync(targetOrdinal: 54, CancellationToken.None)).Should().Equal("061-drop-post-embeddings", "060-publisher-update-time-required", "059-publisher-snake-keys", "058-declared-flag", "057-update-times", "056-drop-post-source-defaults", "055-post-source-publisher-required");
         (await ColumnCountAsync(required)).Should().Be(0);
-        Unwrap(await Runner.ApplyPendingAsync("test", CancellationToken.None)).Should().Equal("055-post-source-publisher-required", "056-drop-post-source-defaults", "057-update-times", "058-declared-flag", "059-publisher-snake-keys", "060-publisher-update-time-required");
+        Unwrap(await Runner.ApplyPendingAsync("test", CancellationToken.None)).Should().Equal("055-post-source-publisher-required", "056-drop-post-source-defaults", "057-update-times", "058-declared-flag", "059-publisher-snake-keys", "060-publisher-update-time-required", "061-drop-post-embeddings");
         (await ScalarAsync<string>(filed)).Should().Be(snake);
     }
 
@@ -443,14 +443,14 @@ public sealed class MigrationTests : IAsyncLifetime
     public async Task ApplyPending_ShouldMarkEveryStandingRowDeclared_AndRefuseBlankPublisherText()
     {
         Unwrap(await Runner.ApplyPendingAsync("test", CancellationToken.None));
-        Unwrap(await Runner.RollbackAsync(targetOrdinal: 57, CancellationToken.None)).Should().Equal("060-publisher-update-time-required", "059-publisher-snake-keys", "058-declared-flag");
+        Unwrap(await Runner.RollbackAsync(targetOrdinal: 57, CancellationToken.None)).Should().Equal("061-drop-post-embeddings", "060-publisher-update-time-required", "059-publisher-snake-keys", "058-declared-flag");
         await ExecuteAsync("""
             INSERT INTO scfd.post_publishers(id,key,name,description,created_at) VALUES('00000000-0000-7000-8000-000000000058','afisha','Afisha','  ',now());
             INSERT INTO scfd.post_sources(id,family,handle,posture,state_since,created_at,post_publisher_id,permission,robots_policy,authority,retention_class,capability_policy,state,model_processing)
             VALUES(gen_random_uuid(),'site','afisha.uz','own_fetch',now(),now(),'00000000-0000-7000-8000-000000000058','open','obey',50,'standard',jsonb_build_object(),'active','off');
             """);
 
-        Unwrap(await Runner.ApplyPendingAsync("test", CancellationToken.None)).Should().Equal("058-declared-flag", "059-publisher-snake-keys", "060-publisher-update-time-required");
+        Unwrap(await Runner.ApplyPendingAsync("test", CancellationToken.None)).Should().Equal("058-declared-flag", "059-publisher-snake-keys", "060-publisher-update-time-required", "061-drop-post-embeddings");
 
         (await ScalarAsync<bool>("SELECT bool_and(is_declared) FROM (SELECT is_declared FROM scfd.post_publishers UNION ALL SELECT is_declared FROM scfd.post_sources) AS standing"))
             .Should().BeTrue();
@@ -468,7 +468,7 @@ public sealed class MigrationTests : IAsyncLifetime
     public async Task ApplyPending_ShouldDropThePostSourceColumnDefaultsAndCreatedBy_AndRollbackShouldRestoreThem()
     {
         Unwrap(await Runner.ApplyPendingAsync("test", CancellationToken.None));
-        Unwrap(await Runner.RollbackAsync(targetOrdinal: 55, CancellationToken.None)).Should().Equal("060-publisher-update-time-required", "059-publisher-snake-keys", "058-declared-flag", "057-update-times", "056-drop-post-source-defaults");
+        Unwrap(await Runner.RollbackAsync(targetOrdinal: 55, CancellationToken.None)).Should().Equal("061-drop-post-embeddings", "060-publisher-update-time-required", "059-publisher-snake-keys", "058-declared-flag", "057-update-times", "056-drop-post-source-defaults");
         const string defaulted = """
             SELECT coalesce(string_agg(column_name::text, ',' ORDER BY column_name::text COLLATE "C"), '') FROM information_schema.columns
             WHERE table_schema = 'scfd' AND table_name = 'post_sources' AND column_default IS NOT NULL
@@ -489,7 +489,7 @@ public sealed class MigrationTests : IAsyncLifetime
         await ExecuteAsync("INSERT INTO scfd.post_publishers(id,key,name,created_at) VALUES('00000000-0000-7000-8000-000000000056','before','Before',now())");
         await ExecuteAsync(Unstated("before.uz"));
 
-        Unwrap(await Runner.ApplyPendingAsync("test", CancellationToken.None)).Should().Equal("056-drop-post-source-defaults", "057-update-times", "058-declared-flag", "059-publisher-snake-keys", "060-publisher-update-time-required");
+        Unwrap(await Runner.ApplyPendingAsync("test", CancellationToken.None)).Should().Equal("056-drop-post-source-defaults", "057-update-times", "058-declared-flag", "059-publisher-snake-keys", "060-publisher-update-time-required", "061-drop-post-embeddings");
 
         (await ScalarAsync<string>(defaulted)).Should().BeEmpty();
         (await ColumnCountAsync(createdBy)).Should().Be(0);
@@ -498,13 +498,13 @@ public sealed class MigrationTests : IAsyncLifetime
             .Which.SqlState.Should().Be(PostgresErrorCodes.NotNullViolation);
         await ExecuteAsync(MigrationSql("056-drop-post-source-defaults", "Apply"));
 
-        Unwrap(await Runner.RollbackAsync(targetOrdinal: 55, CancellationToken.None)).Should().Equal("060-publisher-update-time-required", "059-publisher-snake-keys", "058-declared-flag", "057-update-times", "056-drop-post-source-defaults");
+        Unwrap(await Runner.RollbackAsync(targetOrdinal: 55, CancellationToken.None)).Should().Equal("061-drop-post-embeddings", "060-publisher-update-time-required", "059-publisher-snake-keys", "058-declared-flag", "057-update-times", "056-drop-post-source-defaults");
         (await ScalarAsync<string>(defaulted)).Should().Be(all);
         (await ColumnCountAsync(createdBy + " AND data_type = 'text' AND is_nullable = 'YES'")).Should().Be(1);
         (await ScalarAsync<long>("SELECT count(*) FROM scfd.post_sources WHERE created_by IS NULL")).Should().Be(1, "it comes back empty");
         await ExecuteAsync(Unstated("after.uz"));
 
-        Unwrap(await Runner.ApplyPendingAsync("test", CancellationToken.None)).Should().Equal("056-drop-post-source-defaults", "057-update-times", "058-declared-flag", "059-publisher-snake-keys", "060-publisher-update-time-required");
+        Unwrap(await Runner.ApplyPendingAsync("test", CancellationToken.None)).Should().Equal("056-drop-post-source-defaults", "057-update-times", "058-declared-flag", "059-publisher-snake-keys", "060-publisher-update-time-required", "061-drop-post-embeddings");
         (await ScalarAsync<string>(defaulted)).Should().BeEmpty();
         (await ColumnCountAsync(createdBy)).Should().Be(0);
     }
@@ -513,7 +513,7 @@ public sealed class MigrationTests : IAsyncLifetime
     public async Task ApplyPending_ShouldRewritePublisherKeysToSnakeCase_KeepingATurnedOffEntryOff()
     {
         Unwrap(await Runner.ApplyPendingAsync("test", CancellationToken.None));
-        Unwrap(await Runner.RollbackAsync(targetOrdinal: 58, CancellationToken.None)).Should().Equal("060-publisher-update-time-required", "059-publisher-snake-keys");
+        Unwrap(await Runner.RollbackAsync(targetOrdinal: 58, CancellationToken.None)).Should().Equal("061-drop-post-embeddings", "060-publisher-update-time-required", "059-publisher-snake-keys");
         Guid tenant = Guid.NewGuid(), subscription = Guid.NewGuid();
         const string selectorBefore = """{"postSources":{"include":[{"postPublisherId":"p1","context":{"postPublisher":"uz-tourism","sourceName":"Uz-Tourism"}},{"postPublisherId":"p2"}],"exclude":[{"postPublisherId":"p3","context":{"postPublisher":"olx-uz","postSourceChannel":"committee-telegram"}}]},"domains":[{"key":"style-fashion"}]}""";
         const string selectorAfter = """{"postSources":{"include":[{"postPublisherId":"p1","context":{"postPublisher":"uz_tourism","sourceName":"Uz-Tourism"}},{"postPublisherId":"p2"}],"exclude":[{"postPublisherId":"p3","context":{"postPublisher":"olx_uz","postSourceChannel":"committee-telegram"}}]},"domains":[{"key":"style-fashion"}]}""";
@@ -569,7 +569,7 @@ public sealed class MigrationTests : IAsyncLifetime
                 .Should().BeTrue("the delivered history stays");
         }
 
-        Unwrap(await Runner.ApplyPendingAsync("test", CancellationToken.None)).Should().Equal("059-publisher-snake-keys", "060-publisher-update-time-required");
+        Unwrap(await Runner.ApplyPendingAsync("test", CancellationToken.None)).Should().Equal("059-publisher-snake-keys", "060-publisher-update-time-required", "061-drop-post-embeddings");
         await ShouldHold(snake: true);
         (await ScalarAsync<string>("SELECT string_agg(key, ',' ORDER BY created_at) FROM scfd.post_publishers WHERE updated_at = created_at"))
             .Should().Be("afisha", "only a rewritten publisher is updated");
@@ -578,9 +578,9 @@ public sealed class MigrationTests : IAsyncLifetime
         await ExecuteAsync(MigrationSql("059-publisher-snake-keys", "Apply"));
         await ShouldHold(snake: true);
 
-        Unwrap(await Runner.RollbackAsync(targetOrdinal: 58, CancellationToken.None)).Should().Equal("060-publisher-update-time-required", "059-publisher-snake-keys");
+        Unwrap(await Runner.RollbackAsync(targetOrdinal: 58, CancellationToken.None)).Should().Equal("061-drop-post-embeddings", "060-publisher-update-time-required", "059-publisher-snake-keys");
         await ShouldHold(snake: false);
-        Unwrap(await Runner.ApplyPendingAsync("test", CancellationToken.None)).Should().Equal("059-publisher-snake-keys", "060-publisher-update-time-required");
+        Unwrap(await Runner.ApplyPendingAsync("test", CancellationToken.None)).Should().Equal("059-publisher-snake-keys", "060-publisher-update-time-required", "061-drop-post-embeddings");
         await ShouldHold(snake: true);
     }
 
@@ -593,14 +593,14 @@ public sealed class MigrationTests : IAsyncLifetime
             FROM scfd.post_publishers
             """;
         Unwrap(await Runner.ApplyPendingAsync("test", CancellationToken.None));
-        Unwrap(await Runner.RollbackAsync(targetOrdinal: 59, CancellationToken.None)).Should().Equal("060-publisher-update-time-required");
+        Unwrap(await Runner.RollbackAsync(targetOrdinal: 59, CancellationToken.None)).Should().Equal("061-drop-post-embeddings", "060-publisher-update-time-required");
         await ExecuteAsync("""
             INSERT INTO scfd.post_publishers(id,key,name,created_at,updated_at,is_declared) VALUES
                 (gen_random_uuid(),'saved','Saved',timestamptz '2026-01-01Z',timestamptz '2026-02-01Z',true),
                 (gen_random_uuid(),'unsaved','Unsaved',timestamptz '2026-01-01Z',NULL,true);
             """);
 
-        Unwrap(await Runner.ApplyPendingAsync("test", CancellationToken.None)).Should().Equal("060-publisher-update-time-required");
+        Unwrap(await Runner.ApplyPendingAsync("test", CancellationToken.None)).Should().Equal("060-publisher-update-time-required", "061-drop-post-embeddings");
 
         (await ScalarAsync<string>(times)).Should().Be("saved=2026-02-01,unsaved=2026-01-01");
         (await ColumnCountAsync(updateTime + "'NO'")).Should().Be(1);
@@ -609,9 +609,56 @@ public sealed class MigrationTests : IAsyncLifetime
             .Which.SqlState.Should().Be(PostgresErrorCodes.NotNullViolation);
         await ExecuteAsync(MigrationSql("060-publisher-update-time-required", "Apply"));
 
-        Unwrap(await Runner.RollbackAsync(targetOrdinal: 59, CancellationToken.None)).Should().Equal("060-publisher-update-time-required");
+        Unwrap(await Runner.RollbackAsync(targetOrdinal: 59, CancellationToken.None)).Should().Equal("061-drop-post-embeddings", "060-publisher-update-time-required");
         (await ColumnCountAsync(updateTime + "'YES'")).Should().Be(1);
         (await ScalarAsync<string>(times)).Should().Be("saved=2026-02-01,unsaved=2026-01-01");
+    }
+
+    [Fact]
+    public async Task ApplyPending_ShouldDropThePostEmbeddingsAndKeepThePostTexts_AndRollbackShouldRestoreTheTableEmpty()
+    {
+        const string exists = "SELECT to_regclass('scfd.post_embeddings') IS NOT NULL";
+        const string rows = "SELECT count(*) FROM scfd.post_embeddings";
+        const string shape = """
+            SELECT concat_ws(' | ',
+                (SELECT string_agg(attname || ' ' || format_type(atttypid, atttypmod) || ' ' || attnotnull::text, ', ' ORDER BY attnum)
+                 FROM pg_attribute WHERE attrelid = 'scfd.post_embeddings'::regclass AND attnum > 0 AND NOT attisdropped),
+                (SELECT string_agg(conname || ' ' || pg_get_constraintdef(oid), ', ' ORDER BY conname)
+                 FROM pg_constraint WHERE conrelid = 'scfd.post_embeddings'::regclass),
+                (SELECT string_agg(indexdef, ', ' ORDER BY indexname)
+                 FROM pg_indexes WHERE schemaname = 'scfd' AND tablename = 'post_embeddings'))
+            """;
+        var before = new ServiceCollection().AddLogging();
+        before.AddKeyedSingleton<IDbConnectionFactory>(ScfdModuleConstants.MigrationSetName,
+            (_, _) => new DataSourceConnectionFactory(NpgsqlDataSource.Create(connectionString)));
+        before.AddDatabaseBespokeMigrationSet(ScfdModuleConstants.MigrationSetName,
+            _ => new ThroughBroker("060-publisher-update-time-required"));
+        await using (var formerHost = before.BuildServiceProvider())
+        {
+            Unwrap(await formerHost.GetRequiredService<IMigrationSetRegistry>().GetRunner(ScfdModuleConstants.MigrationSetName)
+                .ApplyPendingAsync("before", CancellationToken.None)).Should().Equal(Migrations.Take(60));
+        }
+
+        await ExecuteAsync("""
+            INSERT INTO scfd.posts (id, kind, state_since, first_seen_at, last_changed_at, base, field_prov)
+            VALUES ('00000000-0000-0000-0000-0000000000e1', 'event', now(), now(), now(), '{}', '{}');
+            INSERT INTO scfd.post_embeddings (post_id, model, content_hash, embedding)
+            VALUES ('00000000-0000-0000-0000-0000000000e1', 'fixture', decode(repeat('00', 32), 'hex'), ARRAY[1, 0]::real[]);
+            """);
+        var standing = await ScalarAsync<string>(shape);
+
+        Unwrap(await Runner.ApplyPendingAsync("test", CancellationToken.None)).Should().Equal("061-drop-post-embeddings");
+
+        (await ScalarAsync<bool>(exists)).Should().BeFalse();
+        (await ScalarAsync<bool>("SELECT to_regclass('scfd.post_texts') IS NOT NULL")).Should().BeTrue();
+        (await ScalarAsync<long>("SELECT count(*) FROM scfd.posts")).Should().Be(1);
+        await ExecuteAsync(MigrationSql("061-drop-post-embeddings", "Apply"));
+
+        Unwrap(await Runner.RollbackAsync(targetOrdinal: 60, CancellationToken.None)).Should().Equal("061-drop-post-embeddings");
+        (await ScalarAsync<string>(shape)).Should().Be(standing);
+        (await ScalarAsync<long>(rows)).Should().Be(0);
+        await ExecuteAsync(MigrationSql("061-drop-post-embeddings", "Rollback"));
+        (await ScalarAsync<string>(shape)).Should().Be(standing);
     }
 
     /// <summary>Inserts the publisher the fixture sources are filed under, once.</summary>
@@ -657,11 +704,11 @@ public sealed class MigrationTests : IAsyncLifetime
         (await ScalarAsync<bool>("SELECT to_regclass('scfd.containers') IS NULL")).Should().BeTrue();
         (await ColumnCountAsync("column_name = 'container_id'")).Should().Be(0);
 
-        Unwrap(await Runner.RollbackAsync(targetOrdinal: 41, CancellationToken.None)).Should().Equal("060-publisher-update-time-required", "059-publisher-snake-keys", "058-declared-flag", "057-update-times", "056-drop-post-source-defaults", "055-post-source-publisher-required", "054-source-native-enums", "053-source-string-bounds", "052-post-source-json", "051-post-sources", "050-post-publisher-key", "049-post-publishers", "048-drop-source-pool-shareable", "047-drop-source-coverage-completeness-consent", "046-drop-group-short-name", "045-drop-source-ai-allowed", "044-drop-source-external-ref", "043-drop-source-scopes", "042-drop-containers");
+        Unwrap(await Runner.RollbackAsync(targetOrdinal: 41, CancellationToken.None)).Should().Equal("061-drop-post-embeddings", "060-publisher-update-time-required", "059-publisher-snake-keys", "058-declared-flag", "057-update-times", "056-drop-post-source-defaults", "055-post-source-publisher-required", "054-source-native-enums", "053-source-string-bounds", "052-post-source-json", "051-post-sources", "050-post-publisher-key", "049-post-publishers", "048-drop-source-pool-shareable", "047-drop-source-coverage-completeness-consent", "046-drop-group-short-name", "045-drop-source-ai-allowed", "044-drop-source-external-ref", "043-drop-source-scopes", "042-drop-containers");
         (await ScalarAsync<bool>("SELECT to_regclass('scfd.containers') IS NOT NULL")).Should().BeTrue();
         (await ColumnCountAsync("column_name = 'container_id'")).Should().Be(35);
 
-        Unwrap(await Runner.ApplyPendingAsync("test", CancellationToken.None)).Should().Equal("042-drop-containers", "043-drop-source-scopes", "044-drop-source-external-ref", "045-drop-source-ai-allowed", "046-drop-group-short-name", "047-drop-source-coverage-completeness-consent", "048-drop-source-pool-shareable", "049-post-publishers", "050-post-publisher-key", "051-post-sources", "052-post-source-json", "053-source-string-bounds", "054-source-native-enums", "055-post-source-publisher-required", "056-drop-post-source-defaults", "057-update-times", "058-declared-flag", "059-publisher-snake-keys", "060-publisher-update-time-required");
+        Unwrap(await Runner.ApplyPendingAsync("test", CancellationToken.None)).Should().Equal("042-drop-containers", "043-drop-source-scopes", "044-drop-source-external-ref", "045-drop-source-ai-allowed", "046-drop-group-short-name", "047-drop-source-coverage-completeness-consent", "048-drop-source-pool-shareable", "049-post-publishers", "050-post-publisher-key", "051-post-sources", "052-post-source-json", "053-source-string-bounds", "054-source-native-enums", "055-post-source-publisher-required", "056-drop-post-source-defaults", "057-update-times", "058-declared-flag", "059-publisher-snake-keys", "060-publisher-update-time-required", "061-drop-post-embeddings");
         (await ColumnCountAsync("column_name = 'container_id'")).Should().Be(0);
     }
 
@@ -675,11 +722,11 @@ public sealed class MigrationTests : IAsyncLifetime
 
         (await ScalarAsync<bool>("SELECT to_regclass('scfd.source_scopes') IS NULL")).Should().BeTrue();
 
-        Unwrap(await Runner.RollbackAsync(targetOrdinal: 42, CancellationToken.None)).Should().Equal("060-publisher-update-time-required", "059-publisher-snake-keys", "058-declared-flag", "057-update-times", "056-drop-post-source-defaults", "055-post-source-publisher-required", "054-source-native-enums", "053-source-string-bounds", "052-post-source-json", "051-post-sources", "050-post-publisher-key", "049-post-publishers", "048-drop-source-pool-shareable", "047-drop-source-coverage-completeness-consent", "046-drop-group-short-name", "045-drop-source-ai-allowed", "044-drop-source-external-ref", "043-drop-source-scopes");
+        Unwrap(await Runner.RollbackAsync(targetOrdinal: 42, CancellationToken.None)).Should().Equal("061-drop-post-embeddings", "060-publisher-update-time-required", "059-publisher-snake-keys", "058-declared-flag", "057-update-times", "056-drop-post-source-defaults", "055-post-source-publisher-required", "054-source-native-enums", "053-source-string-bounds", "052-post-source-json", "051-post-sources", "050-post-publisher-key", "049-post-publishers", "048-drop-source-pool-shareable", "047-drop-source-coverage-completeness-consent", "046-drop-group-short-name", "045-drop-source-ai-allowed", "044-drop-source-external-ref", "043-drop-source-scopes");
         (await ScalarAsync<string>(shape)).Should().Be(
             "fk_source_scopes_source,pk_source_scopes,ux_source_scopes;ix_source_scopes_route,pk_source_scopes,ux_source_scopes");
 
-        Unwrap(await Runner.ApplyPendingAsync("test", CancellationToken.None)).Should().Equal("043-drop-source-scopes", "044-drop-source-external-ref", "045-drop-source-ai-allowed", "046-drop-group-short-name", "047-drop-source-coverage-completeness-consent", "048-drop-source-pool-shareable", "049-post-publishers", "050-post-publisher-key", "051-post-sources", "052-post-source-json", "053-source-string-bounds", "054-source-native-enums", "055-post-source-publisher-required", "056-drop-post-source-defaults", "057-update-times", "058-declared-flag", "059-publisher-snake-keys", "060-publisher-update-time-required");
+        Unwrap(await Runner.ApplyPendingAsync("test", CancellationToken.None)).Should().Equal("043-drop-source-scopes", "044-drop-source-external-ref", "045-drop-source-ai-allowed", "046-drop-group-short-name", "047-drop-source-coverage-completeness-consent", "048-drop-source-pool-shareable", "049-post-publishers", "050-post-publisher-key", "051-post-sources", "052-post-source-json", "053-source-string-bounds", "054-source-native-enums", "055-post-source-publisher-required", "056-drop-post-source-defaults", "057-update-times", "058-declared-flag", "059-publisher-snake-keys", "060-publisher-update-time-required", "061-drop-post-embeddings");
         (await ScalarAsync<bool>("SELECT to_regclass('scfd.source_scopes') IS NULL")).Should().BeTrue();
     }
 
@@ -691,10 +738,10 @@ public sealed class MigrationTests : IAsyncLifetime
 
         (await ColumnCountAsync(column)).Should().Be(0);
 
-        Unwrap(await Runner.RollbackAsync(targetOrdinal: 43, CancellationToken.None)).Should().Equal("060-publisher-update-time-required", "059-publisher-snake-keys", "058-declared-flag", "057-update-times", "056-drop-post-source-defaults", "055-post-source-publisher-required", "054-source-native-enums", "053-source-string-bounds", "052-post-source-json", "051-post-sources", "050-post-publisher-key", "049-post-publishers", "048-drop-source-pool-shareable", "047-drop-source-coverage-completeness-consent", "046-drop-group-short-name", "045-drop-source-ai-allowed", "044-drop-source-external-ref");
+        Unwrap(await Runner.RollbackAsync(targetOrdinal: 43, CancellationToken.None)).Should().Equal("061-drop-post-embeddings", "060-publisher-update-time-required", "059-publisher-snake-keys", "058-declared-flag", "057-update-times", "056-drop-post-source-defaults", "055-post-source-publisher-required", "054-source-native-enums", "053-source-string-bounds", "052-post-source-json", "051-post-sources", "050-post-publisher-key", "049-post-publishers", "048-drop-source-pool-shareable", "047-drop-source-coverage-completeness-consent", "046-drop-group-short-name", "045-drop-source-ai-allowed", "044-drop-source-external-ref");
         (await ColumnCountAsync(column + " AND data_type = 'text' AND is_nullable = 'YES'")).Should().Be(1);
 
-        Unwrap(await Runner.ApplyPendingAsync("test", CancellationToken.None)).Should().Equal("044-drop-source-external-ref", "045-drop-source-ai-allowed", "046-drop-group-short-name", "047-drop-source-coverage-completeness-consent", "048-drop-source-pool-shareable", "049-post-publishers", "050-post-publisher-key", "051-post-sources", "052-post-source-json", "053-source-string-bounds", "054-source-native-enums", "055-post-source-publisher-required", "056-drop-post-source-defaults", "057-update-times", "058-declared-flag", "059-publisher-snake-keys", "060-publisher-update-time-required");
+        Unwrap(await Runner.ApplyPendingAsync("test", CancellationToken.None)).Should().Equal("044-drop-source-external-ref", "045-drop-source-ai-allowed", "046-drop-group-short-name", "047-drop-source-coverage-completeness-consent", "048-drop-source-pool-shareable", "049-post-publishers", "050-post-publisher-key", "051-post-sources", "052-post-source-json", "053-source-string-bounds", "054-source-native-enums", "055-post-source-publisher-required", "056-drop-post-source-defaults", "057-update-times", "058-declared-flag", "059-publisher-snake-keys", "060-publisher-update-time-required", "061-drop-post-embeddings");
         (await ColumnCountAsync(column)).Should().Be(0);
     }
 
@@ -711,10 +758,10 @@ public sealed class MigrationTests : IAsyncLifetime
             FROM unnest(ARRAY['off','manual','auto']) AS mode
             """);
 
-        Unwrap(await Runner.RollbackAsync(targetOrdinal: 44, CancellationToken.None)).Should().Equal("060-publisher-update-time-required", "059-publisher-snake-keys", "058-declared-flag", "057-update-times", "056-drop-post-source-defaults", "055-post-source-publisher-required", "054-source-native-enums", "053-source-string-bounds", "052-post-source-json", "051-post-sources", "050-post-publisher-key", "049-post-publishers", "048-drop-source-pool-shareable", "047-drop-source-coverage-completeness-consent", "046-drop-group-short-name", "045-drop-source-ai-allowed");
+        Unwrap(await Runner.RollbackAsync(targetOrdinal: 44, CancellationToken.None)).Should().Equal("061-drop-post-embeddings", "060-publisher-update-time-required", "059-publisher-snake-keys", "058-declared-flag", "057-update-times", "056-drop-post-source-defaults", "055-post-source-publisher-required", "054-source-native-enums", "053-source-string-bounds", "052-post-source-json", "051-post-sources", "050-post-publisher-key", "049-post-publishers", "048-drop-source-pool-shareable", "047-drop-source-coverage-completeness-consent", "046-drop-group-short-name", "045-drop-source-ai-allowed");
         (await ScalarAsync<string>("SELECT string_agg(model_processing, ',') FROM scfd.sources WHERE ai_allowed")).Should().Be("auto");
 
-        Unwrap(await Runner.ApplyPendingAsync("test", CancellationToken.None)).Should().Equal("045-drop-source-ai-allowed", "046-drop-group-short-name", "047-drop-source-coverage-completeness-consent", "048-drop-source-pool-shareable", "049-post-publishers", "050-post-publisher-key", "051-post-sources", "052-post-source-json", "053-source-string-bounds", "054-source-native-enums", "055-post-source-publisher-required", "056-drop-post-source-defaults", "057-update-times", "058-declared-flag", "059-publisher-snake-keys", "060-publisher-update-time-required");
+        Unwrap(await Runner.ApplyPendingAsync("test", CancellationToken.None)).Should().Equal("045-drop-source-ai-allowed", "046-drop-group-short-name", "047-drop-source-coverage-completeness-consent", "048-drop-source-pool-shareable", "049-post-publishers", "050-post-publisher-key", "051-post-sources", "052-post-source-json", "053-source-string-bounds", "054-source-native-enums", "055-post-source-publisher-required", "056-drop-post-source-defaults", "057-update-times", "058-declared-flag", "059-publisher-snake-keys", "060-publisher-update-time-required", "061-drop-post-embeddings");
         (await ColumnCountAsync(column)).Should().Be(0);
     }
 
@@ -729,14 +776,14 @@ public sealed class MigrationTests : IAsyncLifetime
             SELECT gen_random_uuid(),lower(replace(name,' ','_')),name,now(),now(),true FROM unnest(ARRAY['Afisha Uzbekistan','Uzexpocentre']) AS name
             """);
 
-        Unwrap(await Runner.RollbackAsync(targetOrdinal: 45, CancellationToken.None)).Should().Equal("060-publisher-update-time-required", "059-publisher-snake-keys", "058-declared-flag", "057-update-times", "056-drop-post-source-defaults", "055-post-source-publisher-required", "054-source-native-enums", "053-source-string-bounds", "052-post-source-json", "051-post-sources", "050-post-publisher-key", "049-post-publishers", "048-drop-source-pool-shareable", "047-drop-source-coverage-completeness-consent", "046-drop-group-short-name");
+        Unwrap(await Runner.RollbackAsync(targetOrdinal: 45, CancellationToken.None)).Should().Equal("061-drop-post-embeddings", "060-publisher-update-time-required", "059-publisher-snake-keys", "058-declared-flag", "057-update-times", "056-drop-post-source-defaults", "055-post-source-publisher-required", "054-source-native-enums", "053-source-string-bounds", "052-post-source-json", "051-post-sources", "050-post-publisher-key", "049-post-publishers", "048-drop-source-pool-shareable", "047-drop-source-coverage-completeness-consent", "046-drop-group-short-name");
         (await ColumnCountAsync(column + " AND data_type = 'text' AND is_nullable = 'YES'")).Should().Be(1);
         (await ScalarAsync<long>("SELECT count(*) FROM scfd.source_groups WHERE short_name IS NULL")).Should().Be(2);
         await FailsAsync("UPDATE scfd.source_groups SET short_name=''", "ck_source_groups_short_name");
         await FailsAsync($"UPDATE scfd.source_groups SET short_name='{new string('s', 41)}'", "ck_source_groups_short_name");
         await ExecuteAsync($"UPDATE scfd.source_groups SET short_name='{new string('s', 40)}'");
 
-        Unwrap(await Runner.ApplyPendingAsync("test", CancellationToken.None)).Should().Equal("046-drop-group-short-name", "047-drop-source-coverage-completeness-consent", "048-drop-source-pool-shareable", "049-post-publishers", "050-post-publisher-key", "051-post-sources", "052-post-source-json", "053-source-string-bounds", "054-source-native-enums", "055-post-source-publisher-required", "056-drop-post-source-defaults", "057-update-times", "058-declared-flag", "059-publisher-snake-keys", "060-publisher-update-time-required");
+        Unwrap(await Runner.ApplyPendingAsync("test", CancellationToken.None)).Should().Equal("046-drop-group-short-name", "047-drop-source-coverage-completeness-consent", "048-drop-source-pool-shareable", "049-post-publishers", "050-post-publisher-key", "051-post-sources", "052-post-source-json", "053-source-string-bounds", "054-source-native-enums", "055-post-source-publisher-required", "056-drop-post-source-defaults", "057-update-times", "058-declared-flag", "059-publisher-snake-keys", "060-publisher-update-time-required", "061-drop-post-embeddings");
         (await ColumnCountAsync(column)).Should().Be(0);
         (await ScalarAsync<long>("SELECT count(*) FROM scfd.post_publishers")).Should().Be(2, "dropping the column keeps the groups");
     }
@@ -920,7 +967,7 @@ public sealed class MigrationTests : IAsyncLifetime
             VALUES(gen_random_uuid(),'site','kept.example','own_fetch',now(),now(),'00000000-0000-7000-8000-00000000beef','open','obey',50,'standard',jsonb_build_object(),'active','off',true)
             """);
 
-        Unwrap(await Runner.RollbackAsync(targetOrdinal: 46, CancellationToken.None)).Should().Equal("060-publisher-update-time-required", "059-publisher-snake-keys", "058-declared-flag", "057-update-times", "056-drop-post-source-defaults", "055-post-source-publisher-required", "054-source-native-enums", "053-source-string-bounds", "052-post-source-json", "051-post-sources", "050-post-publisher-key", "049-post-publishers", "048-drop-source-pool-shareable", "047-drop-source-coverage-completeness-consent");
+        Unwrap(await Runner.RollbackAsync(targetOrdinal: 46, CancellationToken.None)).Should().Equal("061-drop-post-embeddings", "060-publisher-update-time-required", "059-publisher-snake-keys", "058-declared-flag", "057-update-times", "056-drop-post-source-defaults", "055-post-source-publisher-required", "054-source-native-enums", "053-source-string-bounds", "052-post-source-json", "051-post-sources", "050-post-publisher-key", "049-post-publishers", "048-drop-source-pool-shareable", "047-drop-source-coverage-completeness-consent");
         (await ScalarAsync<string>("SELECT coverage || ',' || completeness || ',' || consent_basis FROM scfd.sources")).Should().Be("whole,none,none");
         (await ColumnCountAsync(columns + " AND is_nullable = 'NO'")).Should().Be(3);
         (await ScalarAsync<string>($"""
@@ -932,7 +979,7 @@ public sealed class MigrationTests : IAsyncLifetime
         await FailsAsync("UPDATE scfd.sources SET completeness='some'", "ck_sources_completeness");
         await FailsAsync("UPDATE scfd.sources SET consent_basis='some'", "ck_sources_consent");
 
-        Unwrap(await Runner.ApplyPendingAsync("test", CancellationToken.None)).Should().Equal("047-drop-source-coverage-completeness-consent", "048-drop-source-pool-shareable", "049-post-publishers", "050-post-publisher-key", "051-post-sources", "052-post-source-json", "053-source-string-bounds", "054-source-native-enums", "055-post-source-publisher-required", "056-drop-post-source-defaults", "057-update-times", "058-declared-flag", "059-publisher-snake-keys", "060-publisher-update-time-required");
+        Unwrap(await Runner.ApplyPendingAsync("test", CancellationToken.None)).Should().Equal("047-drop-source-coverage-completeness-consent", "048-drop-source-pool-shareable", "049-post-publishers", "050-post-publisher-key", "051-post-sources", "052-post-source-json", "053-source-string-bounds", "054-source-native-enums", "055-post-source-publisher-required", "056-drop-post-source-defaults", "057-update-times", "058-declared-flag", "059-publisher-snake-keys", "060-publisher-update-time-required", "061-drop-post-embeddings");
         (await ColumnCountAsync(columns)).Should().Be(0);
     }
 
@@ -948,7 +995,7 @@ public sealed class MigrationTests : IAsyncLifetime
             VALUES(gen_random_uuid(),'site','kept.example','own_fetch',now(),now(),'00000000-0000-7000-8000-00000000beef','open','obey',50,'standard',jsonb_build_object(),'active','off',true)
             """);
 
-        Unwrap(await Runner.RollbackAsync(targetOrdinal: 47, CancellationToken.None)).Should().Equal("060-publisher-update-time-required", "059-publisher-snake-keys", "058-declared-flag", "057-update-times", "056-drop-post-source-defaults", "055-post-source-publisher-required", "054-source-native-enums", "053-source-string-bounds", "052-post-source-json", "051-post-sources", "050-post-publisher-key", "049-post-publishers", "048-drop-source-pool-shareable");
+        Unwrap(await Runner.RollbackAsync(targetOrdinal: 47, CancellationToken.None)).Should().Equal("061-drop-post-embeddings", "060-publisher-update-time-required", "059-publisher-snake-keys", "058-declared-flag", "057-update-times", "056-drop-post-source-defaults", "055-post-source-publisher-required", "054-source-native-enums", "053-source-string-bounds", "052-post-source-json", "051-post-sources", "050-post-publisher-key", "049-post-publishers", "048-drop-source-pool-shareable");
         (await ColumnCountAsync(column + " AND data_type = 'boolean' AND is_nullable = 'NO'")).Should().Be(1);
         (await ScalarAsync<bool>("SELECT pool_shareable FROM scfd.sources WHERE handle = 'kept.example'")).Should().BeFalse();
         (await ScalarAsync<bool>("""
@@ -956,7 +1003,7 @@ public sealed class MigrationTests : IAsyncLifetime
             VALUES(gen_random_uuid(),'site','new.example','own_fetch',now(),now()) RETURNING pool_shareable
             """)).Should().BeTrue();
 
-        Unwrap(await Runner.ApplyPendingAsync("test", CancellationToken.None)).Should().Equal("048-drop-source-pool-shareable", "049-post-publishers", "050-post-publisher-key", "051-post-sources", "052-post-source-json", "053-source-string-bounds", "054-source-native-enums", "055-post-source-publisher-required", "056-drop-post-source-defaults", "057-update-times", "058-declared-flag", "059-publisher-snake-keys", "060-publisher-update-time-required");
+        Unwrap(await Runner.ApplyPendingAsync("test", CancellationToken.None)).Should().Equal("048-drop-source-pool-shareable", "049-post-publishers", "050-post-publisher-key", "051-post-sources", "052-post-source-json", "053-source-string-bounds", "054-source-native-enums", "055-post-source-publisher-required", "056-drop-post-source-defaults", "057-update-times", "058-declared-flag", "059-publisher-snake-keys", "060-publisher-update-time-required", "061-drop-post-embeddings");
         (await ColumnCountAsync(column)).Should().Be(0);
     }
 
@@ -1222,7 +1269,7 @@ public sealed class MigrationTests : IAsyncLifetime
     public async Task ApplyPending_ShouldReadTheOldStageKindsAsTheNewOnes_AndRollbackShouldRestoreThem()
     {
         Unwrap(await Runner.ApplyPendingAsync("test", CancellationToken.None));
-        Unwrap(await Runner.RollbackAsync(targetOrdinal: 34, CancellationToken.None)).Should().Equal("060-publisher-update-time-required", "059-publisher-snake-keys", "058-declared-flag", "057-update-times", "056-drop-post-source-defaults", "055-post-source-publisher-required", "054-source-native-enums", "053-source-string-bounds", "052-post-source-json", "051-post-sources", "050-post-publisher-key", "049-post-publishers", "048-drop-source-pool-shareable", "047-drop-source-coverage-completeness-consent", "046-drop-group-short-name", "045-drop-source-ai-allowed", "044-drop-source-external-ref", "043-drop-source-scopes", "042-drop-containers", "041-subjects", "040-wire-casing", "039-discovery-attempts", "038-processing-results-link", "037-drop-post-verdict", "036-scfd-data-keys", "035-stage-names");
+        Unwrap(await Runner.RollbackAsync(targetOrdinal: 34, CancellationToken.None)).Should().Equal("061-drop-post-embeddings", "060-publisher-update-time-required", "059-publisher-snake-keys", "058-declared-flag", "057-update-times", "056-drop-post-source-defaults", "055-post-source-publisher-required", "054-source-native-enums", "053-source-string-bounds", "052-post-source-json", "051-post-sources", "050-post-publisher-key", "049-post-publishers", "048-drop-source-pool-shareable", "047-drop-source-coverage-completeness-consent", "046-drop-group-short-name", "045-drop-source-ai-allowed", "044-drop-source-external-ref", "043-drop-source-scopes", "042-drop-containers", "041-subjects", "040-wire-casing", "039-discovery-attempts", "038-processing-results-link", "037-drop-post-verdict", "036-scfd-data-keys", "035-stage-names");
         const string OldFrozen = """{"kind":"harvest","pipeline":{"schedules":[{"kind":"discover"},{"kind":"harvest"},{"kind":"process"}]},"adapter":{"plans":{"discover":["list"],"harvest":["detail"],"process":["process"]}}}""";
         Guid pool = Guid.NewGuid(), source = Guid.NewGuid(), pipeline = Guid.NewGuid();
         await ExecuteAsync($$"""
@@ -1247,7 +1294,7 @@ public sealed class MigrationTests : IAsyncLifetime
         var before = await ScalarAsync<string>(Kinds);
         before.Should().Be("capture,capture,discover,harvest,harvest,process,process");
 
-        Unwrap(await Runner.ApplyPendingAsync("test", CancellationToken.None)).Should().Equal("035-stage-names", "036-scfd-data-keys", "037-drop-post-verdict", "038-processing-results-link", "039-discovery-attempts", "040-wire-casing", "041-subjects", "042-drop-containers", "043-drop-source-scopes", "044-drop-source-external-ref", "045-drop-source-ai-allowed", "046-drop-group-short-name", "047-drop-source-coverage-completeness-consent", "048-drop-source-pool-shareable", "049-post-publishers", "050-post-publisher-key", "051-post-sources", "052-post-source-json", "053-source-string-bounds", "054-source-native-enums", "055-post-source-publisher-required", "056-drop-post-source-defaults", "057-update-times", "058-declared-flag", "059-publisher-snake-keys", "060-publisher-update-time-required");
+        Unwrap(await Runner.ApplyPendingAsync("test", CancellationToken.None)).Should().Equal("035-stage-names", "036-scfd-data-keys", "037-drop-post-verdict", "038-processing-results-link", "039-discovery-attempts", "040-wire-casing", "041-subjects", "042-drop-containers", "043-drop-source-scopes", "044-drop-source-external-ref", "045-drop-source-ai-allowed", "046-drop-group-short-name", "047-drop-source-coverage-completeness-consent", "048-drop-source-pool-shareable", "049-post-publishers", "050-post-publisher-key", "051-post-sources", "052-post-source-json", "053-source-string-bounds", "054-source-native-enums", "055-post-source-publisher-required", "056-drop-post-source-defaults", "057-update-times", "058-declared-flag", "059-publisher-snake-keys", "060-publisher-update-time-required", "061-drop-post-embeddings");
 
         (await ScalarAsync<string>(Kinds)).Should().Be(
             "capture,capture,post_content_processing,post_content_processing,post_follow_up_capture,post_follow_up_capture,post_preview_capture");
@@ -1257,7 +1304,7 @@ public sealed class MigrationTests : IAsyncLifetime
         (await ScalarAsync<string>("SELECT frozen::text FROM scfd.runs WHERE kind = 'capture'")).Should().Contain("\"kind\": \"capture\"");
         (await ScalarAsync<bool>("SELECT count(*) = 1 FROM pg_constraint WHERE conname = 'ck_runs_kind' AND convalidated")).Should().BeTrue();
 
-        Unwrap(await Runner.RollbackAsync(targetOrdinal: 34, CancellationToken.None)).Should().Equal("060-publisher-update-time-required", "059-publisher-snake-keys", "058-declared-flag", "057-update-times", "056-drop-post-source-defaults", "055-post-source-publisher-required", "054-source-native-enums", "053-source-string-bounds", "052-post-source-json", "051-post-sources", "050-post-publisher-key", "049-post-publishers", "048-drop-source-pool-shareable", "047-drop-source-coverage-completeness-consent", "046-drop-group-short-name", "045-drop-source-ai-allowed", "044-drop-source-external-ref", "043-drop-source-scopes", "042-drop-containers", "041-subjects", "040-wire-casing", "039-discovery-attempts", "038-processing-results-link", "037-drop-post-verdict", "036-scfd-data-keys", "035-stage-names");
+        Unwrap(await Runner.RollbackAsync(targetOrdinal: 34, CancellationToken.None)).Should().Equal("061-drop-post-embeddings", "060-publisher-update-time-required", "059-publisher-snake-keys", "058-declared-flag", "057-update-times", "056-drop-post-source-defaults", "055-post-source-publisher-required", "054-source-native-enums", "053-source-string-bounds", "052-post-source-json", "051-post-sources", "050-post-publisher-key", "049-post-publishers", "048-drop-source-pool-shareable", "047-drop-source-coverage-completeness-consent", "046-drop-group-short-name", "045-drop-source-ai-allowed", "044-drop-source-external-ref", "043-drop-source-scopes", "042-drop-containers", "041-subjects", "040-wire-casing", "039-discovery-attempts", "038-processing-results-link", "037-drop-post-verdict", "036-scfd-data-keys", "035-stage-names");
 
         (await ScalarAsync<string>(Kinds)).Should().Be(before);
         var restored = await ScalarAsync<string>(Frozen);
@@ -1271,7 +1318,7 @@ public sealed class MigrationTests : IAsyncLifetime
     {
         Unwrap(await Runner.ApplyPendingAsync("test", CancellationToken.None));
         var plain = await ObjectNamesAsync();
-        Unwrap(await Runner.RollbackAsync(targetOrdinal: 41, CancellationToken.None)).Should().Equal("060-publisher-update-time-required", "059-publisher-snake-keys", "058-declared-flag", "057-update-times", "056-drop-post-source-defaults", "055-post-source-publisher-required", "054-source-native-enums", "053-source-string-bounds", "052-post-source-json", "051-post-sources", "050-post-publisher-key", "049-post-publishers", "048-drop-source-pool-shareable", "047-drop-source-coverage-completeness-consent", "046-drop-group-short-name", "045-drop-source-ai-allowed", "044-drop-source-external-ref", "043-drop-source-scopes", "042-drop-containers");
+        Unwrap(await Runner.RollbackAsync(targetOrdinal: 41, CancellationToken.None)).Should().Equal("061-drop-post-embeddings", "060-publisher-update-time-required", "059-publisher-snake-keys", "058-declared-flag", "057-update-times", "056-drop-post-source-defaults", "055-post-source-publisher-required", "054-source-native-enums", "053-source-string-bounds", "052-post-source-json", "051-post-sources", "050-post-publisher-key", "049-post-publishers", "048-drop-source-pool-shareable", "047-drop-source-coverage-completeness-consent", "046-drop-group-short-name", "045-drop-source-ai-allowed", "044-drop-source-external-ref", "043-drop-source-scopes", "042-drop-containers");
         var beforeContainersWentAway = await ObjectNamesAsync();
 
         Unwrap(await Runner.RollbackAsync(targetOrdinal: 32, CancellationToken.None)).Should().Equal("041-subjects", "040-wire-casing", "039-discovery-attempts", "038-processing-results-link", "037-drop-post-verdict", "036-scfd-data-keys", "035-stage-names", "034-scfd-ai-subjects", "033-scfd-object-names");
@@ -1284,7 +1331,7 @@ public sealed class MigrationTests : IAsyncLifetime
                 && name != "constraint discoveries.discoveries_detail_attempts_not_null"),
                 "038 adds an index and 039 a NOT NULL column that 032 never had, and 041 renames the entity names to subject");
 
-        Unwrap(await Runner.ApplyPendingAsync("test", CancellationToken.None)).Should().Equal("033-scfd-object-names", "034-scfd-ai-subjects", "035-stage-names", "036-scfd-data-keys", "037-drop-post-verdict", "038-processing-results-link", "039-discovery-attempts", "040-wire-casing", "041-subjects", "042-drop-containers", "043-drop-source-scopes", "044-drop-source-external-ref", "045-drop-source-ai-allowed", "046-drop-group-short-name", "047-drop-source-coverage-completeness-consent", "048-drop-source-pool-shareable", "049-post-publishers", "050-post-publisher-key", "051-post-sources", "052-post-source-json", "053-source-string-bounds", "054-source-native-enums", "055-post-source-publisher-required", "056-drop-post-source-defaults", "057-update-times", "058-declared-flag", "059-publisher-snake-keys", "060-publisher-update-time-required");
+        Unwrap(await Runner.ApplyPendingAsync("test", CancellationToken.None)).Should().Equal("033-scfd-object-names", "034-scfd-ai-subjects", "035-stage-names", "036-scfd-data-keys", "037-drop-post-verdict", "038-processing-results-link", "039-discovery-attempts", "040-wire-casing", "041-subjects", "042-drop-containers", "043-drop-source-scopes", "044-drop-source-external-ref", "045-drop-source-ai-allowed", "046-drop-group-short-name", "047-drop-source-coverage-completeness-consent", "048-drop-source-pool-shareable", "049-post-publishers", "050-post-publisher-key", "051-post-sources", "052-post-source-json", "053-source-string-bounds", "054-source-native-enums", "055-post-source-publisher-required", "056-drop-post-source-defaults", "057-update-times", "058-declared-flag", "059-publisher-snake-keys", "060-publisher-update-time-required", "061-drop-post-embeddings");
         (await ObjectNamesAsync()).Should().BeEquivalentTo(plain);
         (await HarvestNamesAsync()).Should().BeEmpty();
     }
@@ -1295,7 +1342,7 @@ public sealed class MigrationTests : IAsyncLifetime
         const string Subjects = "SELECT string_agg(coalesce(subject, '-'), ',' ORDER BY id) FROM ai.ai_inferences";
         const string Items = "SELECT string_agg(subject || '|' || labelled_by, ',' ORDER BY id) FROM ai.ai_eval_items";
         Unwrap(await Runner.ApplyPendingAsync("test", CancellationToken.None));
-        Unwrap(await Runner.RollbackAsync(targetOrdinal: 33, CancellationToken.None)).Should().Equal("060-publisher-update-time-required", "059-publisher-snake-keys", "058-declared-flag", "057-update-times", "056-drop-post-source-defaults", "055-post-source-publisher-required", "054-source-native-enums", "053-source-string-bounds", "052-post-source-json", "051-post-sources", "050-post-publisher-key", "049-post-publishers", "048-drop-source-pool-shareable", "047-drop-source-coverage-completeness-consent", "046-drop-group-short-name", "045-drop-source-ai-allowed", "044-drop-source-external-ref", "043-drop-source-scopes", "042-drop-containers", "041-subjects", "040-wire-casing", "039-discovery-attempts", "038-processing-results-link", "037-drop-post-verdict", "036-scfd-data-keys", "035-stage-names", "034-scfd-ai-subjects");
+        Unwrap(await Runner.RollbackAsync(targetOrdinal: 33, CancellationToken.None)).Should().Equal("061-drop-post-embeddings", "060-publisher-update-time-required", "059-publisher-snake-keys", "058-declared-flag", "057-update-times", "056-drop-post-source-defaults", "055-post-source-publisher-required", "054-source-native-enums", "053-source-string-bounds", "052-post-source-json", "051-post-sources", "050-post-publisher-key", "049-post-publishers", "048-drop-source-pool-shareable", "047-drop-source-coverage-completeness-consent", "046-drop-group-short-name", "045-drop-source-ai-allowed", "044-drop-source-external-ref", "043-drop-source-scopes", "042-drop-containers", "041-subjects", "040-wire-casing", "039-discovery-attempts", "038-processing-results-link", "037-drop-post-verdict", "036-scfd-data-keys", "035-stage-names", "034-scfd-ai-subjects");
         var post = Guid.NewGuid();
         await ExecuteAsync($"""
             CREATE SCHEMA ai;
@@ -1305,11 +1352,11 @@ public sealed class MigrationTests : IAsyncLifetime
             INSERT INTO ai.ai_eval_items (id, subject, labelled_by) VALUES (1, 'harvest:post:{post:D}', 'harvest:current-answer'), (2, 'other:1', 'operator');
             """);
 
-        Unwrap(await Runner.ApplyPendingAsync("test", CancellationToken.None)).Should().Equal("034-scfd-ai-subjects", "035-stage-names", "036-scfd-data-keys", "037-drop-post-verdict", "038-processing-results-link", "039-discovery-attempts", "040-wire-casing", "041-subjects", "042-drop-containers", "043-drop-source-scopes", "044-drop-source-external-ref", "045-drop-source-ai-allowed", "046-drop-group-short-name", "047-drop-source-coverage-completeness-consent", "048-drop-source-pool-shareable", "049-post-publishers", "050-post-publisher-key", "051-post-sources", "052-post-source-json", "053-source-string-bounds", "054-source-native-enums", "055-post-source-publisher-required", "056-drop-post-source-defaults", "057-update-times", "058-declared-flag", "059-publisher-snake-keys", "060-publisher-update-time-required");
+        Unwrap(await Runner.ApplyPendingAsync("test", CancellationToken.None)).Should().Equal("034-scfd-ai-subjects", "035-stage-names", "036-scfd-data-keys", "037-drop-post-verdict", "038-processing-results-link", "039-discovery-attempts", "040-wire-casing", "041-subjects", "042-drop-containers", "043-drop-source-scopes", "044-drop-source-external-ref", "045-drop-source-ai-allowed", "046-drop-group-short-name", "047-drop-source-coverage-completeness-consent", "048-drop-source-pool-shareable", "049-post-publishers", "050-post-publisher-key", "051-post-sources", "052-post-source-json", "053-source-string-bounds", "054-source-native-enums", "055-post-source-publisher-required", "056-drop-post-source-defaults", "057-update-times", "058-declared-flag", "059-publisher-snake-keys", "060-publisher-update-time-required", "061-drop-post-embeddings");
         (await ScalarAsync<string>(Subjects)).Should().Be($"scfd:post:{post:D}@3,scfd:capture:{post:D},-", "034 moves the post subjects and 036 the capture ones");
         (await ScalarAsync<string>(Items)).Should().Be($"scfd:post:{post:D}|scfd:current-answer,other:1|operator");
 
-        Unwrap(await Runner.RollbackAsync(targetOrdinal: 33, CancellationToken.None)).Should().Equal("060-publisher-update-time-required", "059-publisher-snake-keys", "058-declared-flag", "057-update-times", "056-drop-post-source-defaults", "055-post-source-publisher-required", "054-source-native-enums", "053-source-string-bounds", "052-post-source-json", "051-post-sources", "050-post-publisher-key", "049-post-publishers", "048-drop-source-pool-shareable", "047-drop-source-coverage-completeness-consent", "046-drop-group-short-name", "045-drop-source-ai-allowed", "044-drop-source-external-ref", "043-drop-source-scopes", "042-drop-containers", "041-subjects", "040-wire-casing", "039-discovery-attempts", "038-processing-results-link", "037-drop-post-verdict", "036-scfd-data-keys", "035-stage-names", "034-scfd-ai-subjects");
+        Unwrap(await Runner.RollbackAsync(targetOrdinal: 33, CancellationToken.None)).Should().Equal("061-drop-post-embeddings", "060-publisher-update-time-required", "059-publisher-snake-keys", "058-declared-flag", "057-update-times", "056-drop-post-source-defaults", "055-post-source-publisher-required", "054-source-native-enums", "053-source-string-bounds", "052-post-source-json", "051-post-sources", "050-post-publisher-key", "049-post-publishers", "048-drop-source-pool-shareable", "047-drop-source-coverage-completeness-consent", "046-drop-group-short-name", "045-drop-source-ai-allowed", "044-drop-source-external-ref", "043-drop-source-scopes", "042-drop-containers", "041-subjects", "040-wire-casing", "039-discovery-attempts", "038-processing-results-link", "037-drop-post-verdict", "036-scfd-data-keys", "035-stage-names", "034-scfd-ai-subjects");
         (await ScalarAsync<string>(Subjects)).Should().Be($"harvest:post:{post:D}@3,harvest:capture:{post:D},-");
         (await ScalarAsync<string>(Items)).Should().Be($"harvest:post:{post:D}|harvest:current-answer,other:1|operator");
     }
@@ -1327,7 +1374,7 @@ public sealed class MigrationTests : IAsyncLifetime
         const string OffersNow = "SELECT string_agg(coalesce(offer->>'externalKey', '-') || '|' || coalesce(offer->>'link', ''), ',' ORDER BY subject_id) FROM scfd.subject_relations";
         const string Payloads = "SELECT string_agg(coalesce(payload->>'externalKey', '-'), ',' ORDER BY target) FROM scfd.work_item";
         Unwrap(await Runner.ApplyPendingAsync("test", CancellationToken.None));
-        Unwrap(await Runner.RollbackAsync(targetOrdinal: 35, CancellationToken.None)).Should().Equal("060-publisher-update-time-required", "059-publisher-snake-keys", "058-declared-flag", "057-update-times", "056-drop-post-source-defaults", "055-post-source-publisher-required", "054-source-native-enums", "053-source-string-bounds", "052-post-source-json", "051-post-sources", "050-post-publisher-key", "049-post-publishers", "048-drop-source-pool-shareable", "047-drop-source-coverage-completeness-consent", "046-drop-group-short-name", "045-drop-source-ai-allowed", "044-drop-source-external-ref", "043-drop-source-scopes", "042-drop-containers", "041-subjects", "040-wire-casing", "039-discovery-attempts", "038-processing-results-link", "037-drop-post-verdict", "036-scfd-data-keys");
+        Unwrap(await Runner.RollbackAsync(targetOrdinal: 35, CancellationToken.None)).Should().Equal("061-drop-post-embeddings", "060-publisher-update-time-required", "059-publisher-snake-keys", "058-declared-flag", "057-update-times", "056-drop-post-source-defaults", "055-post-source-publisher-required", "054-source-native-enums", "053-source-string-bounds", "052-post-source-json", "051-post-sources", "050-post-publisher-key", "049-post-publishers", "048-drop-source-pool-shareable", "047-drop-source-coverage-completeness-consent", "046-drop-group-short-name", "045-drop-source-ai-allowed", "044-drop-source-external-ref", "043-drop-source-scopes", "042-drop-containers", "041-subjects", "040-wire-casing", "039-discovery-attempts", "038-processing-results-link", "037-drop-post-verdict", "036-scfd-data-keys");
         Guid pool = Guid.NewGuid(), source = Guid.NewGuid(), pipeline = Guid.NewGuid(), run = Guid.NewGuid(), post = Guid.NewGuid(), capture = Guid.NewGuid();
         string oldKey = $"{Calendar}#harvest-row-{Hash}", newKey = $"{Calendar}#row-{Hash}";
         const string Olx = "https://olx.uz/d/obyavlenie/flat-1.html";
@@ -1371,7 +1418,7 @@ public sealed class MigrationTests : IAsyncLifetime
         string oldLinks = $"{oldKey}|{oldKey},{oldKey}-2|{oldKey}-2,{Olx}|olx.uz:ad:1,{Calendar}#row-short|-";
         string newLinks = $"{newKey}|{newKey},{newKey}-2|{newKey}-2,{Olx}|olx.uz:ad:1,{Calendar}#row-short|-";
 
-        Unwrap(await Runner.ApplyPendingAsync("test", CancellationToken.None)).Should().Equal("036-scfd-data-keys", "037-drop-post-verdict", "038-processing-results-link", "039-discovery-attempts", "040-wire-casing", "041-subjects", "042-drop-containers", "043-drop-source-scopes", "044-drop-source-external-ref", "045-drop-source-ai-allowed", "046-drop-group-short-name", "047-drop-source-coverage-completeness-consent", "048-drop-source-pool-shareable", "049-post-publishers", "050-post-publisher-key", "051-post-sources", "052-post-source-json", "053-source-string-bounds", "054-source-native-enums", "055-post-source-publisher-required", "056-drop-post-source-defaults", "057-update-times", "058-declared-flag", "059-publisher-snake-keys", "060-publisher-update-time-required");
+        Unwrap(await Runner.ApplyPendingAsync("test", CancellationToken.None)).Should().Equal("036-scfd-data-keys", "037-drop-post-verdict", "038-processing-results-link", "039-discovery-attempts", "040-wire-casing", "041-subjects", "042-drop-containers", "043-drop-source-scopes", "044-drop-source-external-ref", "045-drop-source-ai-allowed", "046-drop-group-short-name", "047-drop-source-coverage-completeness-consent", "048-drop-source-pool-shareable", "049-post-publishers", "050-post-publisher-key", "051-post-sources", "052-post-source-json", "053-source-string-bounds", "054-source-native-enums", "055-post-source-publisher-required", "056-drop-post-source-defaults", "057-update-times", "058-declared-flag", "059-publisher-snake-keys", "060-publisher-update-time-required", "061-drop-post-embeddings");
 
         (await ScalarAsync<string>(Subjects)).Should().Be($"scfd:capture:{capture:D},scfd:post:{capture:D}@3,other:1,-");
         (await ScalarAsync<string>(Items)).Should().Be($"scfd:capture:{capture:D}|operator,other:1|operator");
@@ -1381,7 +1428,7 @@ public sealed class MigrationTests : IAsyncLifetime
         (await ScalarAsync<string>(Payloads)).Should().Be($"{newKey},{Olx},-");
         (await ScalarAsync<bool>("SELECT count(DISTINCT external_key) = count(*) FROM scfd.post_links")).Should().BeTrue("the replace is one to one");
 
-        Unwrap(await Runner.RollbackAsync(targetOrdinal: 35, CancellationToken.None)).Should().Equal("060-publisher-update-time-required", "059-publisher-snake-keys", "058-declared-flag", "057-update-times", "056-drop-post-source-defaults", "055-post-source-publisher-required", "054-source-native-enums", "053-source-string-bounds", "052-post-source-json", "051-post-sources", "050-post-publisher-key", "049-post-publishers", "048-drop-source-pool-shareable", "047-drop-source-coverage-completeness-consent", "046-drop-group-short-name", "045-drop-source-ai-allowed", "044-drop-source-external-ref", "043-drop-source-scopes", "042-drop-containers", "041-subjects", "040-wire-casing", "039-discovery-attempts", "038-processing-results-link", "037-drop-post-verdict", "036-scfd-data-keys");
+        Unwrap(await Runner.RollbackAsync(targetOrdinal: 35, CancellationToken.None)).Should().Equal("061-drop-post-embeddings", "060-publisher-update-time-required", "059-publisher-snake-keys", "058-declared-flag", "057-update-times", "056-drop-post-source-defaults", "055-post-source-publisher-required", "054-source-native-enums", "053-source-string-bounds", "052-post-source-json", "051-post-sources", "050-post-publisher-key", "049-post-publishers", "048-drop-source-pool-shareable", "047-drop-source-coverage-completeness-consent", "046-drop-group-short-name", "045-drop-source-ai-allowed", "044-drop-source-external-ref", "043-drop-source-scopes", "042-drop-containers", "041-subjects", "040-wire-casing", "039-discovery-attempts", "038-processing-results-link", "037-drop-post-verdict", "036-scfd-data-keys");
 
         (await ScalarAsync<string>(Subjects)).Should().Be($"harvest:capture:{capture:D},scfd:post:{capture:D}@3,other:1,-");
         (await ScalarAsync<string>(Items)).Should().Be($"harvest:capture:{capture:D}|operator,other:1|operator");
@@ -1402,7 +1449,7 @@ public sealed class MigrationTests : IAsyncLifetime
         const string Payloads = "SELECT string_agg(payload::text, '|' ORDER BY id) FROM scfd.subscription_event";
         const string Revisions = "SELECT string_agg(array_to_string(changed, ',') || ';', '' ORDER BY revision) FROM scfd.post_revisions";
         Unwrap(await Runner.ApplyPendingAsync("test", CancellationToken.None));
-        Unwrap(await Runner.RollbackAsync(targetOrdinal: 36, CancellationToken.None)).Should().Equal("060-publisher-update-time-required", "059-publisher-snake-keys", "058-declared-flag", "057-update-times", "056-drop-post-source-defaults", "055-post-source-publisher-required", "054-source-native-enums", "053-source-string-bounds", "052-post-source-json", "051-post-sources", "050-post-publisher-key", "049-post-publishers", "048-drop-source-pool-shareable", "047-drop-source-coverage-completeness-consent", "046-drop-group-short-name", "045-drop-source-ai-allowed", "044-drop-source-external-ref", "043-drop-source-scopes", "042-drop-containers", "041-subjects", "040-wire-casing", "039-discovery-attempts", "038-processing-results-link", "037-drop-post-verdict");
+        Unwrap(await Runner.RollbackAsync(targetOrdinal: 36, CancellationToken.None)).Should().Equal("061-drop-post-embeddings", "060-publisher-update-time-required", "059-publisher-snake-keys", "058-declared-flag", "057-update-times", "056-drop-post-source-defaults", "055-post-source-publisher-required", "054-source-native-enums", "053-source-string-bounds", "052-post-source-json", "051-post-sources", "050-post-publisher-key", "049-post-publishers", "048-drop-source-pool-shareable", "047-drop-source-coverage-completeness-consent", "046-drop-group-short-name", "045-drop-source-ai-allowed", "044-drop-source-external-ref", "043-drop-source-scopes", "042-drop-containers", "041-subjects", "040-wire-casing", "039-discovery-attempts", "038-processing-results-link", "037-drop-post-verdict");
         Guid tenant = Guid.NewGuid(), pool = Guid.NewGuid(), source = Guid.NewGuid(), subscription = Guid.NewGuid(), link = Guid.NewGuid();
         Guid formatted = Guid.NewGuid(), typed = Guid.NewGuid(), plain = Guid.NewGuid();
         await ExecuteAsync($$"""
@@ -1434,7 +1481,7 @@ public sealed class MigrationTests : IAsyncLifetime
                    ('{{pool}}','{{formatted}}',3,now(),'{classification}');
             """);
 
-        Unwrap(await Runner.ApplyPendingAsync("test", CancellationToken.None)).Should().Equal("037-drop-post-verdict", "038-processing-results-link", "039-discovery-attempts", "040-wire-casing", "041-subjects", "042-drop-containers", "043-drop-source-scopes", "044-drop-source-external-ref", "045-drop-source-ai-allowed", "046-drop-group-short-name", "047-drop-source-coverage-completeness-consent", "048-drop-source-pool-shareable", "049-post-publishers", "050-post-publisher-key", "051-post-sources", "052-post-source-json", "053-source-string-bounds", "054-source-native-enums", "055-post-source-publisher-required", "056-drop-post-source-defaults", "057-update-times", "058-declared-flag", "059-publisher-snake-keys", "060-publisher-update-time-required");
+        Unwrap(await Runner.ApplyPendingAsync("test", CancellationToken.None)).Should().Equal("037-drop-post-verdict", "038-processing-results-link", "039-discovery-attempts", "040-wire-casing", "041-subjects", "042-drop-containers", "043-drop-source-scopes", "044-drop-source-external-ref", "045-drop-source-ai-allowed", "046-drop-group-short-name", "047-drop-source-coverage-completeness-consent", "048-drop-source-pool-shareable", "049-post-publishers", "050-post-publisher-key", "051-post-sources", "052-post-source-json", "053-source-string-bounds", "054-source-native-enums", "055-post-source-publisher-required", "056-drop-post-source-defaults", "057-update-times", "058-declared-flag", "059-publisher-snake-keys", "060-publisher-update-time-required", "061-drop-post-embeddings");
 
         var bases = await ScalarAsync<string>(Bases);
         bases.Should().NotContain("classification").And.NotContain("verdict");
@@ -1450,9 +1497,9 @@ public sealed class MigrationTests : IAsyncLifetime
 
         var stripped = (bases, payloads);
         Unwrap(await Runner.ApplyPendingAsync("test", CancellationToken.None)).Should().BeEmpty();
-        Unwrap(await Runner.RollbackAsync(targetOrdinal: 36, CancellationToken.None)).Should().Equal("060-publisher-update-time-required", "059-publisher-snake-keys", "058-declared-flag", "057-update-times", "056-drop-post-source-defaults", "055-post-source-publisher-required", "054-source-native-enums", "053-source-string-bounds", "052-post-source-json", "051-post-sources", "050-post-publisher-key", "049-post-publishers", "048-drop-source-pool-shareable", "047-drop-source-coverage-completeness-consent", "046-drop-group-short-name", "045-drop-source-ai-allowed", "044-drop-source-external-ref", "043-drop-source-scopes", "042-drop-containers", "041-subjects", "040-wire-casing", "039-discovery-attempts", "038-processing-results-link", "037-drop-post-verdict");
+        Unwrap(await Runner.RollbackAsync(targetOrdinal: 36, CancellationToken.None)).Should().Equal("061-drop-post-embeddings", "060-publisher-update-time-required", "059-publisher-snake-keys", "058-declared-flag", "057-update-times", "056-drop-post-source-defaults", "055-post-source-publisher-required", "054-source-native-enums", "053-source-string-bounds", "052-post-source-json", "051-post-sources", "050-post-publisher-key", "049-post-publishers", "048-drop-source-pool-shareable", "047-drop-source-coverage-completeness-consent", "046-drop-group-short-name", "045-drop-source-ai-allowed", "044-drop-source-external-ref", "043-drop-source-scopes", "042-drop-containers", "041-subjects", "040-wire-casing", "039-discovery-attempts", "038-processing-results-link", "037-drop-post-verdict");
         (await ScalarAsync<string>(Bases), await ScalarAsync<string>(Payloads)).Should().Be(stripped, "the verdicts cannot come back");
-        Unwrap(await Runner.ApplyPendingAsync("test", CancellationToken.None)).Should().Equal("037-drop-post-verdict", "038-processing-results-link", "039-discovery-attempts", "040-wire-casing", "041-subjects", "042-drop-containers", "043-drop-source-scopes", "044-drop-source-external-ref", "045-drop-source-ai-allowed", "046-drop-group-short-name", "047-drop-source-coverage-completeness-consent", "048-drop-source-pool-shareable", "049-post-publishers", "050-post-publisher-key", "051-post-sources", "052-post-source-json", "053-source-string-bounds", "054-source-native-enums", "055-post-source-publisher-required", "056-drop-post-source-defaults", "057-update-times", "058-declared-flag", "059-publisher-snake-keys", "060-publisher-update-time-required");
+        Unwrap(await Runner.ApplyPendingAsync("test", CancellationToken.None)).Should().Equal("037-drop-post-verdict", "038-processing-results-link", "039-discovery-attempts", "040-wire-casing", "041-subjects", "042-drop-containers", "043-drop-source-scopes", "044-drop-source-external-ref", "045-drop-source-ai-allowed", "046-drop-group-short-name", "047-drop-source-coverage-completeness-consent", "048-drop-source-pool-shareable", "049-post-publishers", "050-post-publisher-key", "051-post-sources", "052-post-source-json", "053-source-string-bounds", "054-source-native-enums", "055-post-source-publisher-required", "056-drop-post-source-defaults", "057-update-times", "058-declared-flag", "059-publisher-snake-keys", "060-publisher-update-time-required", "061-drop-post-embeddings");
         (await ScalarAsync<string>(Bases), await ScalarAsync<string>(Payloads)).Should().Be(stripped, "a rerun finds nothing left to do");
     }
 
@@ -1483,11 +1530,11 @@ public sealed class MigrationTests : IAsyncLifetime
         (await ScalarAsync<string>(Definition)).Should().EndWith("ON scfd.processing_results USING btree (link_id)");
         (await ScalarAsync<bool>($"SELECT indisvalid FROM pg_index WHERE indexrelid = '{Index}'::regclass")).Should().BeTrue();
 
-        Unwrap(await Runner.RollbackAsync(targetOrdinal: 37, CancellationToken.None)).Should().Equal("060-publisher-update-time-required", "059-publisher-snake-keys", "058-declared-flag", "057-update-times", "056-drop-post-source-defaults", "055-post-source-publisher-required", "054-source-native-enums", "053-source-string-bounds", "052-post-source-json", "051-post-sources", "050-post-publisher-key", "049-post-publishers", "048-drop-source-pool-shareable", "047-drop-source-coverage-completeness-consent", "046-drop-group-short-name", "045-drop-source-ai-allowed", "044-drop-source-external-ref", "043-drop-source-scopes", "042-drop-containers", "041-subjects", "040-wire-casing", "039-discovery-attempts", "038-processing-results-link");
+        Unwrap(await Runner.RollbackAsync(targetOrdinal: 37, CancellationToken.None)).Should().Equal("061-drop-post-embeddings", "060-publisher-update-time-required", "059-publisher-snake-keys", "058-declared-flag", "057-update-times", "056-drop-post-source-defaults", "055-post-source-publisher-required", "054-source-native-enums", "053-source-string-bounds", "052-post-source-json", "051-post-sources", "050-post-publisher-key", "049-post-publishers", "048-drop-source-pool-shareable", "047-drop-source-coverage-completeness-consent", "046-drop-group-short-name", "045-drop-source-ai-allowed", "044-drop-source-external-ref", "043-drop-source-scopes", "042-drop-containers", "041-subjects", "040-wire-casing", "039-discovery-attempts", "038-processing-results-link");
         (await ScalarAsync<string>(Definition)).Should().BeEmpty();
         (await ScalarAsync<long>("SELECT count(*) FROM scfd.processing_results")).Should().Be(1, "the rollback drops the index, never the results");
 
-        Unwrap(await Runner.ApplyPendingAsync("test", CancellationToken.None)).Should().Equal("038-processing-results-link", "039-discovery-attempts", "040-wire-casing", "041-subjects", "042-drop-containers", "043-drop-source-scopes", "044-drop-source-external-ref", "045-drop-source-ai-allowed", "046-drop-group-short-name", "047-drop-source-coverage-completeness-consent", "048-drop-source-pool-shareable", "049-post-publishers", "050-post-publisher-key", "051-post-sources", "052-post-source-json", "053-source-string-bounds", "054-source-native-enums", "055-post-source-publisher-required", "056-drop-post-source-defaults", "057-update-times", "058-declared-flag", "059-publisher-snake-keys", "060-publisher-update-time-required");
+        Unwrap(await Runner.ApplyPendingAsync("test", CancellationToken.None)).Should().Equal("038-processing-results-link", "039-discovery-attempts", "040-wire-casing", "041-subjects", "042-drop-containers", "043-drop-source-scopes", "044-drop-source-external-ref", "045-drop-source-ai-allowed", "046-drop-group-short-name", "047-drop-source-coverage-completeness-consent", "048-drop-source-pool-shareable", "049-post-publishers", "050-post-publisher-key", "051-post-sources", "052-post-source-json", "053-source-string-bounds", "054-source-native-enums", "055-post-source-publisher-required", "056-drop-post-source-defaults", "057-update-times", "058-declared-flag", "059-publisher-snake-keys", "060-publisher-update-time-required", "061-drop-post-embeddings");
         (await ScalarAsync<string>(Definition)).Should().EndWith("ON scfd.processing_results USING btree (link_id)");
         Unwrap(await Runner.ApplyPendingAsync("test", CancellationToken.None)).Should().BeEmpty();
     }
@@ -1498,7 +1545,7 @@ public sealed class MigrationTests : IAsyncLifetime
         const string Attempts = "SELECT string_agg(external_key || ':' || detail_state || ':' || detail_attempts, ',' ORDER BY external_key) FROM scfd.discoveries";
         const string Column = "table_name = 'scfd.discoveries' AND column_name = 'detail_attempts'";
         Unwrap(await Runner.ApplyPendingAsync("test", CancellationToken.None));
-        Unwrap(await Runner.RollbackAsync(targetOrdinal: 38, CancellationToken.None)).Should().Equal("060-publisher-update-time-required", "059-publisher-snake-keys", "058-declared-flag", "057-update-times", "056-drop-post-source-defaults", "055-post-source-publisher-required", "054-source-native-enums", "053-source-string-bounds", "052-post-source-json", "051-post-sources", "050-post-publisher-key", "049-post-publishers", "048-drop-source-pool-shareable", "047-drop-source-coverage-completeness-consent", "046-drop-group-short-name", "045-drop-source-ai-allowed", "044-drop-source-external-ref", "043-drop-source-scopes", "042-drop-containers", "041-subjects", "040-wire-casing", "039-discovery-attempts");
+        Unwrap(await Runner.RollbackAsync(targetOrdinal: 38, CancellationToken.None)).Should().Equal("061-drop-post-embeddings", "060-publisher-update-time-required", "059-publisher-snake-keys", "058-declared-flag", "057-update-times", "056-drop-post-source-defaults", "055-post-source-publisher-required", "054-source-native-enums", "053-source-string-bounds", "052-post-source-json", "051-post-sources", "050-post-publisher-key", "049-post-publishers", "048-drop-source-pool-shareable", "047-drop-source-coverage-completeness-consent", "046-drop-group-short-name", "045-drop-source-ai-allowed", "044-drop-source-external-ref", "043-drop-source-scopes", "042-drop-containers", "041-subjects", "040-wire-casing", "039-discovery-attempts");
         Guid pool = Guid.NewGuid(), source = Guid.NewGuid();
         await ExecuteAsync($$"""
             INSERT INTO scfd.containers(id,kind,created_at) VALUES('{{pool}}','pool',now());
@@ -1510,7 +1557,7 @@ public sealed class MigrationTests : IAsyncLifetime
                    (gen_random_uuid(),'{{pool}}','{{source}}','c','https://olx.uz/c',now(),now(),now(),'captured');
             """);
 
-        Unwrap(await Runner.ApplyPendingAsync("test", CancellationToken.None)).Should().Equal("039-discovery-attempts", "040-wire-casing", "041-subjects", "042-drop-containers", "043-drop-source-scopes", "044-drop-source-external-ref", "045-drop-source-ai-allowed", "046-drop-group-short-name", "047-drop-source-coverage-completeness-consent", "048-drop-source-pool-shareable", "049-post-publishers", "050-post-publisher-key", "051-post-sources", "052-post-source-json", "053-source-string-bounds", "054-source-native-enums", "055-post-source-publisher-required", "056-drop-post-source-defaults", "057-update-times", "058-declared-flag", "059-publisher-snake-keys", "060-publisher-update-time-required");
+        Unwrap(await Runner.ApplyPendingAsync("test", CancellationToken.None)).Should().Equal("039-discovery-attempts", "040-wire-casing", "041-subjects", "042-drop-containers", "043-drop-source-scopes", "044-drop-source-external-ref", "045-drop-source-ai-allowed", "046-drop-group-short-name", "047-drop-source-coverage-completeness-consent", "048-drop-source-pool-shareable", "049-post-publishers", "050-post-publisher-key", "051-post-sources", "052-post-source-json", "053-source-string-bounds", "054-source-native-enums", "055-post-source-publisher-required", "056-drop-post-source-defaults", "057-update-times", "058-declared-flag", "059-publisher-snake-keys", "060-publisher-update-time-required", "061-drop-post-embeddings");
 
         (await ScalarAsync<string>(Attempts)).Should().Be("a:failed:0,b:pending:0,c:captured:0", "existing failed rows start at 0");
         (await ColumnCountAsync($"{Column} AND data_type = 'integer' AND is_nullable = 'NO'")).Should().Be(1);
@@ -1518,7 +1565,7 @@ public sealed class MigrationTests : IAsyncLifetime
             + "AND table_name = 'discoveries' AND column_name = 'detail_attempts'")).Should().Be("0");
 
         await ExecuteAsync("UPDATE scfd.discoveries SET detail_attempts = 8, next_detail_at = 'infinity' WHERE external_key = 'a'");
-        Unwrap(await Runner.RollbackAsync(targetOrdinal: 38, CancellationToken.None)).Should().Equal("060-publisher-update-time-required", "059-publisher-snake-keys", "058-declared-flag", "057-update-times", "056-drop-post-source-defaults", "055-post-source-publisher-required", "054-source-native-enums", "053-source-string-bounds", "052-post-source-json", "051-post-sources", "050-post-publisher-key", "049-post-publishers", "048-drop-source-pool-shareable", "047-drop-source-coverage-completeness-consent", "046-drop-group-short-name", "045-drop-source-ai-allowed", "044-drop-source-external-ref", "043-drop-source-scopes", "042-drop-containers", "041-subjects", "040-wire-casing", "039-discovery-attempts");
+        Unwrap(await Runner.RollbackAsync(targetOrdinal: 38, CancellationToken.None)).Should().Equal("061-drop-post-embeddings", "060-publisher-update-time-required", "059-publisher-snake-keys", "058-declared-flag", "057-update-times", "056-drop-post-source-defaults", "055-post-source-publisher-required", "054-source-native-enums", "053-source-string-bounds", "052-post-source-json", "051-post-sources", "050-post-publisher-key", "049-post-publishers", "048-drop-source-pool-shareable", "047-drop-source-coverage-completeness-consent", "046-drop-group-short-name", "045-drop-source-ai-allowed", "044-drop-source-external-ref", "043-drop-source-scopes", "042-drop-containers", "041-subjects", "040-wire-casing", "039-discovery-attempts");
 
         (await ColumnCountAsync(Column)).Should().Be(0);
         (await ScalarAsync<string>("SELECT string_agg(external_key || ':' || detail_state, ',' ORDER BY external_key) FROM scfd.discoveries"))
@@ -1526,7 +1573,7 @@ public sealed class MigrationTests : IAsyncLifetime
         (await ScalarAsync<bool>("SELECT next_detail_at > now() AND next_detail_at < 'infinity' FROM scfd.discoveries WHERE external_key = 'a'"))
             .Should().BeTrue("older code never parks, so a parked discovery comes due again");
 
-        Unwrap(await Runner.ApplyPendingAsync("test", CancellationToken.None)).Should().Equal("039-discovery-attempts", "040-wire-casing", "041-subjects", "042-drop-containers", "043-drop-source-scopes", "044-drop-source-external-ref", "045-drop-source-ai-allowed", "046-drop-group-short-name", "047-drop-source-coverage-completeness-consent", "048-drop-source-pool-shareable", "049-post-publishers", "050-post-publisher-key", "051-post-sources", "052-post-source-json", "053-source-string-bounds", "054-source-native-enums", "055-post-source-publisher-required", "056-drop-post-source-defaults", "057-update-times", "058-declared-flag", "059-publisher-snake-keys", "060-publisher-update-time-required");
+        Unwrap(await Runner.ApplyPendingAsync("test", CancellationToken.None)).Should().Equal("039-discovery-attempts", "040-wire-casing", "041-subjects", "042-drop-containers", "043-drop-source-scopes", "044-drop-source-external-ref", "045-drop-source-ai-allowed", "046-drop-group-short-name", "047-drop-source-coverage-completeness-consent", "048-drop-source-pool-shareable", "049-post-publishers", "050-post-publisher-key", "051-post-sources", "052-post-source-json", "053-source-string-bounds", "054-source-native-enums", "055-post-source-publisher-required", "056-drop-post-source-defaults", "057-update-times", "058-declared-flag", "059-publisher-snake-keys", "060-publisher-update-time-required", "061-drop-post-embeddings");
         (await ScalarAsync<string>(Attempts)).Should().Be("a:failed:0,b:pending:0,c:captured:0");
         Unwrap(await Runner.ApplyPendingAsync("test", CancellationToken.None)).Should().BeEmpty();
     }
@@ -1537,7 +1584,7 @@ public sealed class MigrationTests : IAsyncLifetime
         const string Hosts = "SELECT string_agg(host_key || ':' || coalesce(pause_reason, '-'), ',' ORDER BY host_key) FROM scfd.host_state";
         const string Errors = "SELECT string_agg(last_error, '|' ORDER BY length(last_error)) FROM scfd.post_work";
         Unwrap(await Runner.ApplyPendingAsync("test", CancellationToken.None));
-        Unwrap(await Runner.RollbackAsync(targetOrdinal: 39, CancellationToken.None)).Should().Equal("060-publisher-update-time-required", "059-publisher-snake-keys", "058-declared-flag", "057-update-times", "056-drop-post-source-defaults", "055-post-source-publisher-required", "054-source-native-enums", "053-source-string-bounds", "052-post-source-json", "051-post-sources", "050-post-publisher-key", "049-post-publishers", "048-drop-source-pool-shareable", "047-drop-source-coverage-completeness-consent", "046-drop-group-short-name", "045-drop-source-ai-allowed", "044-drop-source-external-ref", "043-drop-source-scopes", "042-drop-containers", "041-subjects", "040-wire-casing");
+        Unwrap(await Runner.RollbackAsync(targetOrdinal: 39, CancellationToken.None)).Should().Equal("061-drop-post-embeddings", "060-publisher-update-time-required", "059-publisher-snake-keys", "058-declared-flag", "057-update-times", "056-drop-post-source-defaults", "055-post-source-publisher-required", "054-source-native-enums", "053-source-string-bounds", "052-post-source-json", "051-post-sources", "050-post-publisher-key", "049-post-publishers", "048-drop-source-pool-shareable", "047-drop-source-coverage-completeness-consent", "046-drop-group-short-name", "045-drop-source-ai-allowed", "044-drop-source-external-ref", "043-drop-source-scopes", "042-drop-containers", "041-subjects", "040-wire-casing");
         await ExecuteAsync("""
             INSERT INTO scfd.host_state(host_key,pause_reason) VALUES ('a.example','RateLimited'),('b.example','ResponseTooLarge'),
                 ('c.example','blocked'),('d.example',NULL);
@@ -1552,18 +1599,18 @@ public sealed class MigrationTests : IAsyncLifetime
             SET session_replication_role = DEFAULT;
             """);
 
-        Unwrap(await Runner.ApplyPendingAsync("test", CancellationToken.None)).Should().Equal("040-wire-casing", "041-subjects", "042-drop-containers", "043-drop-source-scopes", "044-drop-source-external-ref", "045-drop-source-ai-allowed", "046-drop-group-short-name", "047-drop-source-coverage-completeness-consent", "048-drop-source-pool-shareable", "049-post-publishers", "050-post-publisher-key", "051-post-sources", "052-post-source-json", "053-source-string-bounds", "054-source-native-enums", "055-post-source-publisher-required", "056-drop-post-source-defaults", "057-update-times", "058-declared-flag", "059-publisher-snake-keys", "060-publisher-update-time-required");
+        Unwrap(await Runner.ApplyPendingAsync("test", CancellationToken.None)).Should().Equal("040-wire-casing", "041-subjects", "042-drop-containers", "043-drop-source-scopes", "044-drop-source-external-ref", "045-drop-source-ai-allowed", "046-drop-group-short-name", "047-drop-source-coverage-completeness-consent", "048-drop-source-pool-shareable", "049-post-publishers", "050-post-publisher-key", "051-post-sources", "052-post-source-json", "053-source-string-bounds", "054-source-native-enums", "055-post-source-publisher-required", "056-drop-post-source-defaults", "057-update-times", "058-declared-flag", "059-publisher-snake-keys", "060-publisher-update-time-required", "061-drop-post-embeddings");
 
         (await ScalarAsync<string>(Hosts)).Should().Be("a.example:rate_limited,b.example:response_too_large,c.example:blocked,d.example:-");
         (await ScalarAsync<string>(Errors)).Should().Be("rateLimited|useCaseIncompatible|Provider said: bad-request",
             "only an exact reason changes; a message that holds one stays");
 
-        Unwrap(await Runner.RollbackAsync(targetOrdinal: 39, CancellationToken.None)).Should().Equal("060-publisher-update-time-required", "059-publisher-snake-keys", "058-declared-flag", "057-update-times", "056-drop-post-source-defaults", "055-post-source-publisher-required", "054-source-native-enums", "053-source-string-bounds", "052-post-source-json", "051-post-sources", "050-post-publisher-key", "049-post-publishers", "048-drop-source-pool-shareable", "047-drop-source-coverage-completeness-consent", "046-drop-group-short-name", "045-drop-source-ai-allowed", "044-drop-source-external-ref", "043-drop-source-scopes", "042-drop-containers", "041-subjects", "040-wire-casing");
+        Unwrap(await Runner.RollbackAsync(targetOrdinal: 39, CancellationToken.None)).Should().Equal("061-drop-post-embeddings", "060-publisher-update-time-required", "059-publisher-snake-keys", "058-declared-flag", "057-update-times", "056-drop-post-source-defaults", "055-post-source-publisher-required", "054-source-native-enums", "053-source-string-bounds", "052-post-source-json", "051-post-sources", "050-post-publisher-key", "049-post-publishers", "048-drop-source-pool-shareable", "047-drop-source-coverage-completeness-consent", "046-drop-group-short-name", "045-drop-source-ai-allowed", "044-drop-source-external-ref", "043-drop-source-scopes", "042-drop-containers", "041-subjects", "040-wire-casing");
 
         (await ScalarAsync<string>(Hosts)).Should().Be("a.example:RateLimited,b.example:ResponseTooLarge,c.example:Blocked,d.example:-");
         (await ScalarAsync<string>(Errors)).Should().Be("rate-limited|use-case-incompatible|Provider said: bad-request");
 
-        Unwrap(await Runner.ApplyPendingAsync("test", CancellationToken.None)).Should().Equal("040-wire-casing", "041-subjects", "042-drop-containers", "043-drop-source-scopes", "044-drop-source-external-ref", "045-drop-source-ai-allowed", "046-drop-group-short-name", "047-drop-source-coverage-completeness-consent", "048-drop-source-pool-shareable", "049-post-publishers", "050-post-publisher-key", "051-post-sources", "052-post-source-json", "053-source-string-bounds", "054-source-native-enums", "055-post-source-publisher-required", "056-drop-post-source-defaults", "057-update-times", "058-declared-flag", "059-publisher-snake-keys", "060-publisher-update-time-required");
+        Unwrap(await Runner.ApplyPendingAsync("test", CancellationToken.None)).Should().Equal("040-wire-casing", "041-subjects", "042-drop-containers", "043-drop-source-scopes", "044-drop-source-external-ref", "045-drop-source-ai-allowed", "046-drop-group-short-name", "047-drop-source-coverage-completeness-consent", "048-drop-source-pool-shareable", "049-post-publishers", "050-post-publisher-key", "051-post-sources", "052-post-source-json", "053-source-string-bounds", "054-source-native-enums", "055-post-source-publisher-required", "056-drop-post-source-defaults", "057-update-times", "058-declared-flag", "059-publisher-snake-keys", "060-publisher-update-time-required", "061-drop-post-embeddings");
         Unwrap(await Runner.ApplyPendingAsync("test", CancellationToken.None)).Should().BeEmpty();
     }
 
@@ -1620,7 +1667,7 @@ public sealed class MigrationTests : IAsyncLifetime
 
         (await ScalarAsync<long>("SELECT count(*) FROM public.harvest_migration_history")).Should().Be(32);
 
-        Unwrap(await Runner.ApplyPendingAsync("startup", CancellationToken.None)).Should().Equal("033-scfd-object-names", "034-scfd-ai-subjects", "035-stage-names", "036-scfd-data-keys", "037-drop-post-verdict", "038-processing-results-link", "039-discovery-attempts", "040-wire-casing", "041-subjects", "042-drop-containers", "043-drop-source-scopes", "044-drop-source-external-ref", "045-drop-source-ai-allowed", "046-drop-group-short-name", "047-drop-source-coverage-completeness-consent", "048-drop-source-pool-shareable", "049-post-publishers", "050-post-publisher-key", "051-post-sources", "052-post-source-json", "053-source-string-bounds", "054-source-native-enums", "055-post-source-publisher-required", "056-drop-post-source-defaults", "057-update-times", "058-declared-flag", "059-publisher-snake-keys", "060-publisher-update-time-required");
+        Unwrap(await Runner.ApplyPendingAsync("startup", CancellationToken.None)).Should().Equal("033-scfd-object-names", "034-scfd-ai-subjects", "035-stage-names", "036-scfd-data-keys", "037-drop-post-verdict", "038-processing-results-link", "039-discovery-attempts", "040-wire-casing", "041-subjects", "042-drop-containers", "043-drop-source-scopes", "044-drop-source-external-ref", "045-drop-source-ai-allowed", "046-drop-group-short-name", "047-drop-source-coverage-completeness-consent", "048-drop-source-pool-shareable", "049-post-publishers", "050-post-publisher-key", "051-post-sources", "052-post-source-json", "053-source-string-bounds", "054-source-native-enums", "055-post-source-publisher-required", "056-drop-post-source-defaults", "057-update-times", "058-declared-flag", "059-publisher-snake-keys", "060-publisher-update-time-required", "061-drop-post-embeddings");
 
         (await ScalarAsync<bool>("SELECT to_regclass('public.harvest_migration_history') IS NULL AND to_regclass('public.harvest_migration_history_events') IS NULL"))
             .Should().BeTrue("the set's first run moves the former name's history");
@@ -1639,7 +1686,7 @@ public sealed class MigrationTests : IAsyncLifetime
     {
         const string Left = "SELECT count(*) FROM pg_class WHERE relnamespace = 'scfd'::regnamespace AND relname ~ '(^|[^d])entit(y|ies)'";
         Unwrap(await Runner.ApplyPendingAsync("test", CancellationToken.None));
-        Unwrap(await Runner.RollbackAsync(targetOrdinal: 40, CancellationToken.None)).Should().Equal("060-publisher-update-time-required", "059-publisher-snake-keys", "058-declared-flag", "057-update-times", "056-drop-post-source-defaults", "055-post-source-publisher-required", "054-source-native-enums", "053-source-string-bounds", "052-post-source-json", "051-post-sources", "050-post-publisher-key", "049-post-publishers", "048-drop-source-pool-shareable", "047-drop-source-coverage-completeness-consent", "046-drop-group-short-name", "045-drop-source-ai-allowed", "044-drop-source-external-ref", "043-drop-source-scopes", "042-drop-containers", "041-subjects");
+        Unwrap(await Runner.RollbackAsync(targetOrdinal: 40, CancellationToken.None)).Should().Equal("061-drop-post-embeddings", "060-publisher-update-time-required", "059-publisher-snake-keys", "058-declared-flag", "057-update-times", "056-drop-post-source-defaults", "055-post-source-publisher-required", "054-source-native-enums", "053-source-string-bounds", "052-post-source-json", "051-post-sources", "050-post-publisher-key", "049-post-publishers", "048-drop-source-pool-shareable", "047-drop-source-coverage-completeness-consent", "046-drop-group-short-name", "045-drop-source-ai-allowed", "044-drop-source-external-ref", "043-drop-source-scopes", "042-drop-containers", "041-subjects");
         await ExecuteAsync("""
             INSERT INTO scfd.containers(id,kind,created_at) VALUES('00000000-0000-0000-0000-0000000000b1','pool',now());
             INSERT INTO scfd.posts(id,container_id,kind,state_since,first_seen_at,last_changed_at)
@@ -1654,7 +1701,7 @@ public sealed class MigrationTests : IAsyncLifetime
             SET session_replication_role = DEFAULT;
             """);
 
-        Unwrap(await Runner.ApplyPendingAsync("test", CancellationToken.None)).Should().Equal("041-subjects", "042-drop-containers", "043-drop-source-scopes", "044-drop-source-external-ref", "045-drop-source-ai-allowed", "046-drop-group-short-name", "047-drop-source-coverage-completeness-consent", "048-drop-source-pool-shareable", "049-post-publishers", "050-post-publisher-key", "051-post-sources", "052-post-source-json", "053-source-string-bounds", "054-source-native-enums", "055-post-source-publisher-required", "056-drop-post-source-defaults", "057-update-times", "058-declared-flag", "059-publisher-snake-keys", "060-publisher-update-time-required");
+        Unwrap(await Runner.ApplyPendingAsync("test", CancellationToken.None)).Should().Equal("041-subjects", "042-drop-containers", "043-drop-source-scopes", "044-drop-source-external-ref", "045-drop-source-ai-allowed", "046-drop-group-short-name", "047-drop-source-coverage-completeness-consent", "048-drop-source-pool-shareable", "049-post-publishers", "050-post-publisher-key", "051-post-sources", "052-post-source-json", "053-source-string-bounds", "054-source-native-enums", "055-post-source-publisher-required", "056-drop-post-source-defaults", "057-update-times", "058-declared-flag", "059-publisher-snake-keys", "060-publisher-update-time-required", "061-drop-post-embeddings");
 
         (await ScalarAsync<long>(Left)).Should().Be(0, "no table, sequence, index or constraint keeps the word");
         (await ScalarAsync<string>("SELECT type || '|' || (payload ? 'relatedSubjectId') FROM scfd.subject_events")).Should().Be("subject.merged|true");
@@ -1662,7 +1709,7 @@ public sealed class MigrationTests : IAsyncLifetime
         (await ConstraintAsync("ck_subject_events_type")).Should().Contain("subject.split").And.NotContain("entity.");
         (await ScalarAsync<long>("SELECT count(*) FROM information_schema.columns WHERE table_schema = 'scfd' AND column_name ~ 'entity'")).Should().Be(0);
 
-        Unwrap(await Runner.RollbackAsync(targetOrdinal: 40, CancellationToken.None)).Should().Equal("060-publisher-update-time-required", "059-publisher-snake-keys", "058-declared-flag", "057-update-times", "056-drop-post-source-defaults", "055-post-source-publisher-required", "054-source-native-enums", "053-source-string-bounds", "052-post-source-json", "051-post-sources", "050-post-publisher-key", "049-post-publishers", "048-drop-source-pool-shareable", "047-drop-source-coverage-completeness-consent", "046-drop-group-short-name", "045-drop-source-ai-allowed", "044-drop-source-external-ref", "043-drop-source-scopes", "042-drop-containers", "041-subjects");
+        Unwrap(await Runner.RollbackAsync(targetOrdinal: 40, CancellationToken.None)).Should().Equal("061-drop-post-embeddings", "060-publisher-update-time-required", "059-publisher-snake-keys", "058-declared-flag", "057-update-times", "056-drop-post-source-defaults", "055-post-source-publisher-required", "054-source-native-enums", "053-source-string-bounds", "052-post-source-json", "051-post-sources", "050-post-publisher-key", "049-post-publishers", "048-drop-source-pool-shareable", "047-drop-source-coverage-completeness-consent", "046-drop-group-short-name", "045-drop-source-ai-allowed", "044-drop-source-external-ref", "043-drop-source-scopes", "042-drop-containers", "041-subjects");
 
         (await ScalarAsync<string>("SELECT type || '|' || (payload ? 'relatedEntityId') FROM scfd.entity_events")).Should().Be("entity.merged|true");
         (await ScalarAsync<string>("SELECT string_agg(kind, ',') FROM scfd.post_work")).Should().Be("entity-resolve");
@@ -1677,15 +1724,15 @@ public sealed class MigrationTests : IAsyncLifetime
     {
         var errors = $"SELECT string_agg(coalesce(error, '-'), '|' ORDER BY length(coalesce(error, '-')), error) FROM scfd.{table}";
         Unwrap(await Runner.ApplyPendingAsync("test", CancellationToken.None));
-        Unwrap(await Runner.RollbackAsync(targetOrdinal: 39, CancellationToken.None)).Should().Equal("060-publisher-update-time-required", "059-publisher-snake-keys", "058-declared-flag", "057-update-times", "056-drop-post-source-defaults", "055-post-source-publisher-required", "054-source-native-enums", "053-source-string-bounds", "052-post-source-json", "051-post-sources", "050-post-publisher-key", "049-post-publishers", "048-drop-source-pool-shareable", "047-drop-source-coverage-completeness-consent", "046-drop-group-short-name", "045-drop-source-ai-allowed", "044-drop-source-external-ref", "043-drop-source-scopes", "042-drop-containers", "041-subjects", "040-wire-casing");
+        Unwrap(await Runner.RollbackAsync(targetOrdinal: 39, CancellationToken.None)).Should().Equal("061-drop-post-embeddings", "060-publisher-update-time-required", "059-publisher-snake-keys", "058-declared-flag", "057-update-times", "056-drop-post-source-defaults", "055-post-source-publisher-required", "054-source-native-enums", "053-source-string-bounds", "052-post-source-json", "051-post-sources", "050-post-publisher-key", "049-post-publishers", "048-drop-source-pool-shareable", "047-drop-source-coverage-completeness-consent", "046-drop-group-short-name", "045-drop-source-ai-allowed", "044-drop-source-external-ref", "043-drop-source-scopes", "042-drop-containers", "041-subjects", "040-wire-casing");
         await ExecuteAsync(insert);
 
-        Unwrap(await Runner.ApplyPendingAsync("test", CancellationToken.None)).Should().Equal("040-wire-casing", "041-subjects", "042-drop-containers", "043-drop-source-scopes", "044-drop-source-external-ref", "045-drop-source-ai-allowed", "046-drop-group-short-name", "047-drop-source-coverage-completeness-consent", "048-drop-source-pool-shareable", "049-post-publishers", "050-post-publisher-key", "051-post-sources", "052-post-source-json", "053-source-string-bounds", "054-source-native-enums", "055-post-source-publisher-required", "056-drop-post-source-defaults", "057-update-times", "058-declared-flag", "059-publisher-snake-keys", "060-publisher-update-time-required");
+        Unwrap(await Runner.ApplyPendingAsync("test", CancellationToken.None)).Should().Equal("040-wire-casing", "041-subjects", "042-drop-containers", "043-drop-source-scopes", "044-drop-source-external-ref", "045-drop-source-ai-allowed", "046-drop-group-short-name", "047-drop-source-coverage-completeness-consent", "048-drop-source-pool-shareable", "049-post-publishers", "050-post-publisher-key", "051-post-sources", "052-post-source-json", "053-source-string-bounds", "054-source-native-enums", "055-post-source-publisher-required", "056-drop-post-source-defaults", "057-update-times", "058-declared-flag", "059-publisher-snake-keys", "060-publisher-update-time-required", "061-drop-post-embeddings");
 
         (await ScalarAsync<string>(errors)).Should().Be("-|schemaInvalid|budgetExhausted|Provider said: bad-request",
             "only an exact reason changes; a message that holds one stays");
 
-        Unwrap(await Runner.RollbackAsync(targetOrdinal: 39, CancellationToken.None)).Should().Equal("060-publisher-update-time-required", "059-publisher-snake-keys", "058-declared-flag", "057-update-times", "056-drop-post-source-defaults", "055-post-source-publisher-required", "054-source-native-enums", "053-source-string-bounds", "052-post-source-json", "051-post-sources", "050-post-publisher-key", "049-post-publishers", "048-drop-source-pool-shareable", "047-drop-source-coverage-completeness-consent", "046-drop-group-short-name", "045-drop-source-ai-allowed", "044-drop-source-external-ref", "043-drop-source-scopes", "042-drop-containers", "041-subjects", "040-wire-casing");
+        Unwrap(await Runner.RollbackAsync(targetOrdinal: 39, CancellationToken.None)).Should().Equal("061-drop-post-embeddings", "060-publisher-update-time-required", "059-publisher-snake-keys", "058-declared-flag", "057-update-times", "056-drop-post-source-defaults", "055-post-source-publisher-required", "054-source-native-enums", "053-source-string-bounds", "052-post-source-json", "051-post-sources", "050-post-publisher-key", "049-post-publishers", "048-drop-source-pool-shareable", "047-drop-source-coverage-completeness-consent", "046-drop-group-short-name", "045-drop-source-ai-allowed", "044-drop-source-external-ref", "043-drop-source-scopes", "042-drop-containers", "041-subjects", "040-wire-casing");
 
         (await ScalarAsync<string>(errors)).Should().Be("-|schema-invalid|budget-exhausted|Provider said: bad-request");
     }

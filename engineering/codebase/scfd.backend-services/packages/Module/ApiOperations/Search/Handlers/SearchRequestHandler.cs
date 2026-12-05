@@ -1,9 +1,7 @@
-using Microsoft.Extensions.Options;
 using WoW.Two.Sdk.Beta.Be.Scfd.Tenants;
 using WoW.Two.Sdk.Beta.Be.Foundation.Errors;
 using WoW.Two.Sdk.Beta.Be.Foundation.Results;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module.ApiOperations.Results;
-using WoW.Two.Sdk.Beta.Be.Scfd.Module.ApiOperations.Search.Commands;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module.ApiOperations.Search.Queries;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module.Search;
 using WoW.Two.Sdk.Beta.Be.Scfd.Search;
@@ -12,11 +10,10 @@ using WoW.Two.Sdk.Beta.Be.Mediator.Result;
 
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.ApiOperations.Search.Handlers;
 
-internal sealed class SearchRequestHandler(IPostSearchService search, IOptions<ScfdModuleOptions> options)
+internal sealed class SearchRequestHandler(IPostSearchService search)
     : IQueryHandler<PostSearchStartQuery, AppResult<PostSearchResult>>,
         IQueryHandler<PostSearchReadSavedPageQuery, AppResult<PostSearchResult>>,
-        IQueryHandler<GetAllSearchPostSourcesQuery, AppResult<PostSearchSources>>,
-        ICommandHandler<IndexSearchPostsCommand, AppResult<PostSearchIndexed>>
+        IQueryHandler<GetAllSearchPostSourcesQuery, AppResult<PostSearchSources>>
 {
     /// <inheritdoc />
     public async ValueTask<AppResult<PostSearchResult>> HandleAsync(PostSearchStartQuery query, CancellationToken ct)
@@ -45,18 +42,6 @@ internal sealed class SearchRequestHandler(IPostSearchService search, IOptions<S
             return AppResult<PostSearchSources>.Fail(AppErrorFactory.Unauthorized());
 
         return (await search.GetAllPostSources(ct)).ToAppResult();
-    }
-
-    /// <inheritdoc />
-    public async ValueTask<AppResult<PostSearchIndexed>> HandleAsync(IndexSearchPostsCommand command, CancellationToken ct)
-    {
-        if (!IsKnown(command.Caller))
-            return AppResult<PostSearchIndexed>.Fail(AppErrorFactory.Unauthorized());
-
-        if (!options.Value.EmbeddingsEnabled)
-            return AppResult<PostSearchIndexed>.Fail(AppErrorFactory.Forbidden("Embeddings are disabled for this instance."));
-
-        return (await search.IndexAsync(command.Limit, command.ListingsOnly, ct)).ToAppResult();
     }
 
     // Route scopes are the only limit: any caller that reached this handler reads the whole pool.

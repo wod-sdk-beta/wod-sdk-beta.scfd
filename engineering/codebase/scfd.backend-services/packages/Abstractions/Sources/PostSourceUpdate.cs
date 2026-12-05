@@ -13,7 +13,7 @@ public sealed record PostSourceUpdate
     /// Only active or operator-paused sources may change this switch.</summary>
     public bool? Paused { get; init; }
 
-    /// <summary>Gets whether model processors and embeddings may read the source's text: the older switch, <c>true</c>
+    /// <summary>Gets whether model processors may read the source's text: the older switch, <c>true</c>
     /// for <see cref="ModelProcessingMode.Auto"/> and <c>false</c> for <see cref="ModelProcessingMode.Off"/>. A Process
     /// stage still selects its processor and model route.</summary>
     public bool? AiAllowed { get; init; }

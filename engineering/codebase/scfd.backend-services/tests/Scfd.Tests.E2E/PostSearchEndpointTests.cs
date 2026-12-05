@@ -43,7 +43,7 @@ public sealed class PostSearchEndpointTests(ScfdApiFixture fixture)
         collectorClient.DefaultRequestHeaders.Add("X-Api-Key", ScfdApiFixture.OperatorKey);
         using var scope = collector.Services.CreateScope();
         var services = scope.ServiceProvider;
-        var work = await RegisterAsync(services, embeddings: true);
+        var work = await RegisterAsync(services);
 
         var apartment = await SaveAsync(services, work, "Central apartment balcony", "Apartment near the park.",
             listing: Listing(ListingPropertyKind.Apartment, ListingTransaction.Rent));
@@ -90,8 +90,6 @@ public sealed class PostSearchEndpointTests(ScfdApiFixture fixture)
                 })),
             ConfigureServicesHook = registrations =>
             {
-                registrations.AddSingleton<IPostSearchEmbeddings>(new SearchEmbeddings());
-                registrations.Configure<WoW.Two.Sdk.Beta.Be.Scfd.Module.ScfdModuleOptions>(options => options.EmbeddingsEnabled = true);
                 registrations.AddSingleton<IAiModelCaller>(ranker);
             },
         };
@@ -110,7 +108,7 @@ public sealed class PostSearchEndpointTests(ScfdApiFixture fixture)
             .StatusCode.Should().Be(HttpStatusCode.NotFound);
         Hits(await DataAsync(await reader.GetAsync(houses))).Should().Equal(house.Post.Id);
         Hits(await DataAsync(await reader.GetAsync(commercial))).Should().Equal(commercialApartment.Post.Id);
-        (await reader.GetAsync(apartments + "&mode=vector")).StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await reader.GetAsync(apartments + "&mode=vector&searchText=apartment")).StatusCode.Should().Be(HttpStatusCode.BadRequest);
 
         var filtered = await DataAsync(await reader.GetAsync(apartments + "&transaction=rent&propertyUse=residential"));
         Hits(filtered).Should().Equal(apartment.Post.Id);
@@ -129,14 +127,12 @@ public sealed class PostSearchEndpointTests(ScfdApiFixture fixture)
         var second = await DataAsync(await reader.GetAsync(apartments + next));
         Hits(first).Concat(Hits(second)).Should().BeEquivalentTo([apartment.Post.Id, commercialApartment.Post.Id]);
 
-        var index = $"/api/listings/index";
-        (await reader.PostAsync(index, null)).StatusCode.Should().Be(HttpStatusCode.Forbidden);
-        (await DataAsync(await operatorClient.PostAsync(index, null))).GetProperty("indexed").GetInt32().Should().Be(3);
+        (await operatorClient.PostAsync("/api/listings/index", null)).StatusCode.Should().Be(HttpStatusCode.NotFound);
 
-        var vector = await DataAsync(await reader.GetAsync(apartments + "&mode=vector&searchText=apartment"));
-        Hits(vector).Should().BeEquivalentTo([apartment.Post.Id, commercialApartment.Post.Id]);
         var ai = await DataAsync(await reader.GetAsync(apartments + "&mode=ai&searchText=apartment"));
         Hits(ai).Should().BeEquivalentTo([apartment.Post.Id, commercialApartment.Post.Id]);
+        ai.GetProperty("method").GetProperty("candidateModes").EnumerateArray().Select(mode => mode.GetString())
+            .Should().Equal("text");
         ranker.Requests.Should().ContainSingle();
 
         var clientServices = new ServiceCollection();
@@ -213,7 +209,7 @@ public sealed class PostSearchEndpointTests(ScfdApiFixture fixture)
         await using var collector = ScfdApiFixture.CreateHost(database);
         using var scope = collector.Services.CreateScope();
         var services = scope.ServiceProvider;
-        var work = await RegisterAsync(services, embeddings: false);
+        var work = await RegisterAsync(services);
         var start = new DateTimeOffset(2026, 10, 1, 9, 0, 0, TimeSpan.Zero);
         int hour = 0;
 
@@ -373,8 +369,8 @@ public sealed class PostSearchEndpointTests(ScfdApiFixture fixture)
     {
         using var scope = fixture.Host.Services.CreateScope();
         var services = scope.ServiceProvider;
-        var work = await RegisterAsync(services, embeddings: false);
-        var other = await RegisterAsync(services, embeddings: false);
+        var work = await RegisterAsync(services);
+        var other = await RegisterAsync(services);
         var saved = await SaveAsync(services, work, "Текстильная выставка", "Ремесленники представят ткани в Ташкенте.");
         var otherPost = await SaveAsync(services, other, "Выставка", "Другая выставка в Ташкенте.");
         var registry = services.GetRequiredService<IRegistrationBroker>();
@@ -451,7 +447,7 @@ public sealed class PostSearchEndpointTests(ScfdApiFixture fixture)
     {
         using var scope = fixture.Host.Services.CreateScope();
         var services = scope.ServiceProvider;
-        var first = await RegisterAsync(services, embeddings: false);
+        var first = await RegisterAsync(services);
         var registry = services.GetRequiredService<IRegistrationBroker>();
         var second = await RegisterPostSourceAsync(registry, first.TenantId, authority: 50);
         var third = await RegisterPostSourceAsync(registry, first.TenantId, authority: 50);
@@ -510,7 +506,7 @@ public sealed class PostSearchEndpointTests(ScfdApiFixture fixture)
         admin.DefaultRequestHeaders.Add("X-Api-Key", ScfdApiFixture.OperatorKey);
         using var scope = host.Services.CreateScope();
         var services = scope.ServiceProvider;
-        var source = await RegisterAsync(services, embeddings: false);
+        var source = await RegisterAsync(services);
         var start = new DateTimeOffset(2026, 10, 1, 0, 0, 0, TimeSpan.Zero);
         var saturday = new DateOnly(2026, 10, 17);
         var single = await SaveAsync(services, source, "Studio bazaar", "Silversmiths present new work in the gallery.",
@@ -610,77 +606,19 @@ public sealed class PostSearchEndpointTests(ScfdApiFixture fixture)
         data.GetProperty("hits").EnumerateArray().Select(hit => hit.GetProperty("postId").GetGuid());
 
     [Fact]
-    public async Task Index_ShouldReuseUnchangedVectorsAndExcludeOldContentAndIneligiblePostSources()
+    public async Task Search_ShouldKeepMatchingWords_WhenThePostSourceTurnsModelProcessingOff()
     {
-        var provider = new SearchEmbeddings();
-        await using var host = ScfdApiFixture.CreateHost((await PostgresServer.SharedAsync()).NewDatabase("search_vectors"),
-            services: rules => rules.AddSingleton<IPostSearchEmbeddings>(provider));
-        using var admin = host.CreateClient();
-        admin.DefaultRequestHeaders.Add("X-Api-Key", ScfdApiFixture.OperatorKey);
-        using var scope = host.Services.CreateScope();
+        using var scope = fixture.Host.Services.CreateScope();
         var services = scope.ServiceProvider;
-        var work = await RegisterAsync(services, embeddings: true);
-        await SaveAsync(services, work, "Ceramics workshop", "Learn to work with clay.");
-        var request = Request(work, "pottery") with { Mode = PostSearchMode.Vector };
-
-        (await DataAsync(await SearchAsync(admin, request))).GetProperty("hits").GetArrayLength().Should().Be(0);
-        provider.Calls.Should().Be(0);
-        var index = "/api/_test/post-search/index";
-        (await DataAsync(await admin.PostAsync(index, null))).GetProperty("indexed").GetInt32().Should().Be(1);
-        (await DataAsync(await admin.PostAsync(index, null))).GetProperty("considered").GetInt32().Should().Be(0);
-
-        int callsAfterIndex = provider.Calls;
-        (await DataAsync(await SearchAsync(admin, request with { Mode = null }))).GetProperty("hits").GetArrayLength().Should().Be(0);
-        provider.Calls.Should().Be(callsAfterIndex);
-
-        var afterIndex = await DataAsync(await SearchAsync(admin, request));
-        afterIndex.GetProperty("hits").GetArrayLength().Should().Be(1);
-
-        int callsAfterSearch = provider.Calls;
-        (await DataAsync(await SearchAsync(admin, request))).GetProperty("searchId").GetGuid()
-            .Should().Be(afterIndex.GetProperty("searchId").GetGuid());
-        provider.Calls.Should().Be(callsAfterSearch);
-
-        var result = await DataAsync(await SearchAsync(admin, request with
-            { DateFilter = new(PostSearchDateType.CollectedDate, End: DateOnly.FromDateTime(host.Clock.GetUtcNow().UtcDateTime)) }));
-        var method = result.GetProperty("method");
-        method.GetProperty("ranking").GetString().Should().Be("cosineSimilarity");
-        method.GetProperty("sortBy").GetString().Should().Be("collectedDate");
-        method.GetProperty("models")[0].GetProperty("provider").GetString().Should().Be("fixture");
-        method.GetProperty("models")[0].GetProperty("model").GetString().Should().Be("shape");
-        result.GetProperty("hits").GetArrayLength().Should().Be(1);
-        result.GetProperty("hits")[0].GetProperty("closeness").GetDouble().Should().Be(1);
-
+        var work = await RegisterAsync(services);
         await SaveAsync(services, work, "Watercolor workshop", "Learn to paint landscapes.");
-
-        (await DataAsync(await SearchAsync(admin, request))).GetProperty("hits").GetArrayLength().Should().Be(0);
-        (await DataAsync(await admin.PostAsync(index, null))).GetProperty("indexed").GetInt32().Should().Be(1);
-
         (await services.GetRequiredService<IRegistrationBroker>().UpdatePostSourceAsync(work.PostSourceId,
             new PostSourceUpdate { ModelProcessing = ModelProcessingMode.Off })).ValueOrThrow();
-        int callsBeforeOffSearch = provider.Calls;
-        var off = await DataAsync(await SearchAsync(admin, Request(work, "watercolor")));
+        using var admin = fixture.CreateClient(ScfdApiFixture.OperatorKey);
+        var request = Request(work, "watercolor") with { PostSourceFilter = new() { IncludePostSourceIds = [work.PostSourceId] } };
 
-        off.GetProperty("hits").GetArrayLength().Should().Be(1);
-        (await DataAsync(await SearchAsync(admin, request with { SearchText = "painting" }))).GetProperty("hits").GetArrayLength().Should().Be(0);
-        provider.Calls.Should().Be(callsBeforeOffSearch);
-    }
-
-    [Fact]
-    public async Task Index_ShouldBeForbidden_WhenTheInstanceTurnsEmbeddingsOff()
-    {
-        var provider = new SearchEmbeddings();
-        await using var host = ScfdApiFixture.CreateHost((await PostgresServer.SharedAsync()).NewDatabase("search_vectors_off"),
-            services: rules =>
-            {
-                rules.AddSingleton<IPostSearchEmbeddings>(provider);
-                rules.Configure<WoW.Two.Sdk.Beta.Be.Scfd.Module.ScfdModuleOptions>(options => options.EmbeddingsEnabled = false);
-            });
-        using var admin = host.CreateClient();
-        admin.DefaultRequestHeaders.Add("X-Api-Key", ScfdApiFixture.OperatorKey);
-
-        (await admin.PostAsync("/api/_test/post-search/index", null)).StatusCode.Should().Be(HttpStatusCode.Forbidden);
-        provider.Calls.Should().Be(0);
+        Hits(await DataAsync(await SearchAsync(admin, request))).Should().ContainSingle();
+        Hits(await DataAsync(await SearchAsync(admin, request with { SearchText = "pottery" }))).Should().BeEmpty();
     }
 
     [Fact]
@@ -697,7 +635,7 @@ public sealed class PostSearchEndpointTests(ScfdApiFixture fixture)
         admin.DefaultRequestHeaders.Add("X-Api-Key", ScfdApiFixture.OperatorKey);
         using var scope = host.Services.CreateScope();
         var services = scope.ServiceProvider;
-        var work = await RegisterAsync(services, embeddings: false);
+        var work = await RegisterAsync(services);
         await SaveAsync(services, work, "Ceramics workshop", "The ceramics workshop takes place on 14 December.");
         await PostSearchPrompt.EnsureAsync(services.GetRequiredService<IPromptsBroker>(), PostTagsConstants.DefaultModel, CancellationToken.None);
         var request = Request(work, "When is the ceramics workshop?") with { Mode = PostSearchMode.Ai, IncludeAnswer = true };
@@ -737,7 +675,7 @@ public sealed class PostSearchEndpointTests(ScfdApiFixture fixture)
         admin.DefaultRequestHeaders.Add("X-Api-Key", ScfdApiFixture.OperatorKey);
         using var scope = host.Services.CreateScope();
         var services = scope.ServiceProvider;
-        var source = await RegisterAsync(services, embeddings: false);
+        var source = await RegisterAsync(services);
         await SaveAsync(services, source, "Ceramics workshop", "Learn to work with clay.");
         await PostSearchPrompt.EnsureAsync(services.GetRequiredService<IPromptsBroker>(), PostTagsConstants.DefaultModel, CancellationToken.None);
         var request = Request(source, "ceramics workshop") with { Mode = PostSearchMode.Ai };
@@ -801,7 +739,7 @@ public sealed class PostSearchEndpointTests(ScfdApiFixture fixture)
             using var admin = host.CreateClient();
             admin.DefaultRequestHeaders.Add("X-Api-Key", ScfdApiFixture.OperatorKey);
             using var scope = host.Services.CreateScope();
-            var source = await RegisterAsync(scope.ServiceProvider, embeddings: false);
+            var source = await RegisterAsync(scope.ServiceProvider);
             await SeedSearchMatchesAsync(database, source, 517);
             await PostSearchPrompt.EnsureAsync(scope.ServiceProvider.GetRequiredService<IPromptsBroker>(),
                 PostTagsConstants.DefaultModel, CancellationToken.None);
@@ -969,7 +907,7 @@ public sealed class PostSearchEndpointTests(ScfdApiFixture fixture)
         }
     }
 
-    private static async Task<SearchPostSource> RegisterAsync(IServiceProvider services, bool embeddings)
+    private static async Task<SearchPostSource> RegisterAsync(IServiceProvider services)
     {
         var registry = services.GetRequiredService<IRegistrationBroker>();
         var slug = $"search-{Guid.NewGuid():N}";
@@ -1013,19 +951,4 @@ public sealed class PostSearchEndpointTests(ScfdApiFixture fixture)
     }
 
     private sealed record SearchPostSource(Guid TenantId, Guid PostSourceId, string Url);
-
-    private sealed class SearchEmbeddings : IPostSearchEmbeddings
-    {
-        public int Calls { get; private set; }
-        public string Provider => "fixture";
-        public string Model => "shape";
-
-        public Task<IReadOnlyList<ReadOnlyMemory<float>>> GenerateAsync(IReadOnlyList<string> inputs, CancellationToken cancellationToken)
-        {
-            Calls++;
-            return Task.FromResult<IReadOnlyList<ReadOnlyMemory<float>>>(inputs.Select(input =>
-                (ReadOnlyMemory<float>)(input.Contains("ceramics", StringComparison.OrdinalIgnoreCase)
-                    || input.Contains("pottery", StringComparison.OrdinalIgnoreCase) ? new float[] { 1, 0 } : new float[] { 0, 1 })).ToArray());
-        }
-    }
 }

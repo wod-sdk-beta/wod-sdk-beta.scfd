@@ -31,7 +31,7 @@ public sealed class StoreBootTests
             "038-processing-results-link", "039-discovery-attempts", "040-wire-casing", "041-subjects", "042-drop-containers", "043-drop-source-scopes", "044-drop-source-external-ref", "045-drop-source-ai-allowed", "046-drop-group-short-name", "047-drop-source-coverage-completeness-consent", "048-drop-source-pool-shareable", "049-post-publishers", "050-post-publisher-key", "051-post-sources", "052-post-source-json", "053-source-string-bounds", "054-source-native-enums",
             "055-post-source-publisher-required", "056-drop-post-source-defaults", "057-update-times", "058-declared-flag",
             "059-publisher-snake-keys",
-            "060-publisher-update-time-required");
+            "060-publisher-update-time-required", "061-drop-post-embeddings");
         second.Should().BeEmpty();
         (await host.ScalarAsync<long>("SELECT count(*) FROM scfd_migration_history")).Should().Be(first.Count);
         (await host.ScalarAsync<bool>("SELECT EXISTS (SELECT 1 FROM pg_extension WHERE extname = 'pg_trgm')")).Should().BeTrue();
@@ -72,7 +72,7 @@ public sealed class StoreBootTests
         (await host.ScalarAsync<long>("SELECT count(*) FROM pg_tables WHERE schemaname = 'public' AND tablename NOT LIKE 'scfd\\_migration\\_history%'"))
             .Should().Be(0, "public keeps only the migrator's history");
         (await host.ScalarAsync<long>("SELECT count(*) FROM pg_tables WHERE schemaname = 'scfd' AND tablename NOT LIKE 'captures\\_%'"))
-            .Should().Be(53, "every SCFD table sits in the scfd schema beside a consumer's own");
+            .Should().Be(52, "every SCFD table sits in the scfd schema beside a consumer's own");
     }
 
     [Fact]

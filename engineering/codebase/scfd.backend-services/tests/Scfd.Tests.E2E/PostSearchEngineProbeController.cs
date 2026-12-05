@@ -3,9 +3,7 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using WoW.Two.Sdk.Beta.Be.Scfd.Domain.Search.Enums;
 using WoW.Two.Sdk.Beta.Be.Scfd.Hosting.Registration.Access;
-using WoW.Two.Sdk.Beta.Be.Scfd.Module.ApiOperations.Search.Commands;
 using WoW.Two.Sdk.Beta.Be.Scfd.Hosting.Search.Models;
-using WoW.Two.Sdk.Beta.Be.Scfd.Module.Search;
 using WoW.Two.Sdk.Beta.Be.Scfd.Search;
 using WoW.Two.Sdk.Beta.Be.Scfd.Tenants;
 using WoW.Two.Sdk.Beta.Be.Mediator;
@@ -38,21 +36,6 @@ public sealed class PostSearchEngineProbeController(ISender sender, CallerResolv
 
         return result.Match<IActionResult>(
             success => Ok(ApiResponse<PostSearchResult>.Ok(success.Data)),
-            failure => this.ToProblem(failure.Error));
-    }
-
-    /// <summary>Embeds one batch of new or changed posts for an opted-in container.</summary>
-    [HttpPost("index")]
-    [Authorize(Policy = AccessPolicies.ManageStorage)]
-    [ProducesResponseType<ApiResponse<PostSearchIndexed>>(StatusCodes.Status200OK)]
-    public async Task<IActionResult> Index([FromQuery] int limit = 32, CancellationToken ct = default)
-    {
-        var caller = await callers.ResolveAsync(User, ct);
-
-        var result = await sender.SendAsync(new IndexSearchPostsCommand(limit, caller), ct);
-
-        return result.Match<IActionResult>(
-            success => Ok(ApiResponse<PostSearchIndexed>.Ok(success.Data)),
             failure => this.ToProblem(failure.Error));
     }
 

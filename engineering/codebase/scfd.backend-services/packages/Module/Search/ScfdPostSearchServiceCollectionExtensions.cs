@@ -6,10 +6,10 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Reads;
 
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Search;
 
-/// <summary>Composes post retrieval on the SCFD store with optional embeddings and answer generation.</summary>
+/// <summary>Composes post retrieval on the SCFD store with optional answer generation.</summary>
 public static class ScfdPostSearchServiceCollectionExtensions
 {
-    /// <summary>Registers search without starting any indexing or making provider requests.</summary>
+    /// <summary>Registers search without making provider requests.</summary>
     public static OptionsBuilder<PostSearchOptions> AddScfdPostSearch(this IServiceCollection services)
     {
         services.TryAddScoped<PostSearchStore>();

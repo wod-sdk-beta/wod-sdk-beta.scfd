@@ -16,10 +16,4 @@ internal interface IPostSearchService
 
     /// <summary>Lists every source of the pool that is on, not retired and not denied.</summary>
     Task<Result<PostSearchSources>> GetAllPostSources(CancellationToken cancellationToken);
-
-    /// <summary>Indexes one operator-requested batch when <see cref="ScfdModuleOptions.EmbeddingsEnabled"/> is on.</summary>
-    Task<Result<PostSearchIndexed>> IndexAsync(int limit, bool listingsOnly, CancellationToken cancellationToken);
 }
-
-/// <summary>Reports how many pending documents this batch considered and how many still matched when written.</summary>
-public sealed record PostSearchIndexed(int Considered, int Indexed);

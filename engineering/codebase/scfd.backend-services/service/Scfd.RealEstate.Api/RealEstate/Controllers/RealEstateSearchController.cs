@@ -4,8 +4,6 @@ using Scfd.RealEstate.Api.RealEstate.Models;
 using WoW.Two.Sdk.Beta.Be.Scfd.Domain.Search.Enums;
 using WoW.Two.Sdk.Beta.Be.Scfd.Hosting.Registration.Access;
 using WoW.Two.Sdk.Beta.Be.Scfd.Hosting.Search.Models;
-using WoW.Two.Sdk.Beta.Be.Scfd.Module.ApiOperations.Search.Commands;
-using WoW.Two.Sdk.Beta.Be.Scfd.Module.Search;
 using WoW.Two.Sdk.Beta.Be.Scfd.Search;
 using WoW.Two.Sdk.Beta.Be.Scfd.Tenants;
 using WoW.Two.Sdk.Beta.Be.Mediator;
@@ -100,21 +98,6 @@ public sealed class RealEstateSearchController(ISender sender, CallerResolver ca
     [HttpGet(RealEstateSearchRoutes.BedSpace)]
     public Task<IActionResult> SearchBedSpaces([FromQuery] RealEstateSearchParameters parameters, CancellationToken ct) =>
         SearchAsync(RealEstateListingType.BedSpace, parameters, ct);
-
-    /// <summary>Embeds a batch of updated listing posts in the selected container.</summary>
-    [HttpPost(RealEstateSearchRoutes.Index)]
-    [Authorize(Policy = AccessPolicies.ManageStorage)]
-    [ProducesResponseType<ApiResponse<PostSearchIndexed>>(StatusCodes.Status200OK)]
-    public async Task<IActionResult> IndexListings([FromQuery] int limit = 32,
-        CancellationToken ct = default)
-    {
-        var caller = await callers.ResolveAsync(User, ct);
-        var result = await sender.SendAsync(new IndexSearchPostsCommand(limit, caller, ListingsOnly: true), ct);
-
-        return result.Match<IActionResult>(
-            success => Ok(ApiResponse<PostSearchIndexed>.Ok(success.Data)),
-            failure => this.ToProblem(failure.Error));
-    }
 
     private async Task<IActionResult> SearchAsync(RealEstateListingType type, RealEstateSearchParameters parameters,
         CancellationToken ct)
