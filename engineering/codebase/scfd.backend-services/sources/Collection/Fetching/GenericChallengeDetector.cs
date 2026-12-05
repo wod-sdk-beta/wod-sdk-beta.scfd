@@ -51,10 +51,17 @@ public sealed class GenericChallengeDetector(TimeProvider clock) : IChallengeDet
                 return Verdict(FetchOutcome.LoginRequired, "login_wall", ChallengeKind.LoginWall, retryAfter);
         }
 
+        if (HasCloudflareChallenge(probe.Headers))
+            return Verdict(FetchOutcome.Challenge, "cloudflare_challenge", retryAfter: retryAfter);
+
         return probe.StatusCode is 401 or 403
             ? Verdict(FetchOutcome.Blocked, "http_refusal", retryAfter: retryAfter)
             : null;
     }
+
+    internal static bool HasCloudflareChallenge(IEnumerable<KeyValuePair<string, string>> headers) =>
+        headers.Any(header => header.Key.Equals("cf-mitigated", StringComparison.OrdinalIgnoreCase)
+            && header.Value.Trim().Equals("challenge", StringComparison.OrdinalIgnoreCase));
 
     internal static TimeSpan? ParseRetryAfter(IEnumerable<KeyValuePair<string, string>> headers, DateTimeOffset now)
     {

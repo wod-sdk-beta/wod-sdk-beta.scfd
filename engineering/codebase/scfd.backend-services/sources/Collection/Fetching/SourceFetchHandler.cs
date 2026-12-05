@@ -101,7 +101,7 @@ internal sealed class SourceFetchHandler(
                 HttpResponseMessage response = await ReadNetworkAsync(uri, route, request.Method, request, validators, lease, gap, usage, cancellationToken);
                 int status = (int)response.StatusCode;
 
-                if (IsRedirect(status))
+                if (ShouldFollowRedirect(response))
                 {
                     Uri? location = response.Headers.Location;
                     Uri? next = location is null ? null : location.IsAbsoluteUri ? location : new Uri(uri, location);
@@ -231,7 +231,7 @@ internal sealed class SourceFetchHandler(
                 HttpResponseMessage response = await ReadUnlockedAsync(uri, route, request.Method, request, reserved.Validators, usage, cancellationToken);
                 int status = (int)response.StatusCode;
 
-                if (IsRedirect(status))
+                if (ShouldFollowRedirect(response))
                 {
                     Uri? location = response.Headers.Location;
                     Uri? next = location is null ? null : location.IsAbsoluteUri ? location : new Uri(uri, location);
@@ -527,7 +527,7 @@ internal sealed class SourceFetchHandler(
                 using var response = await ReadNetworkAsync(target, route, HttpMethod.Get, null, null, lease, gap, usage, cancellationToken);
                 int status = (int)response.StatusCode;
 
-                if (IsRedirect(status))
+                if (ShouldFollowRedirect(response))
                 {
                     Uri? location = response.Headers.Location;
                     Uri? next = location is null ? null : location.IsAbsoluteUri ? location : new Uri(target, location);
@@ -770,7 +770,9 @@ internal sealed class SourceFetchHandler(
         && string.Equals(from.IdnHost.TrimEnd('.'), to!.IdnHost.TrimEnd('.'), StringComparison.OrdinalIgnoreCase)
         && (from.Scheme != Uri.UriSchemeHttps || to.Scheme == Uri.UriSchemeHttps);
 
-    private static bool IsRedirect(int status) => status is 301 or 302 or 303 or 307 or 308;
+    private static bool ShouldFollowRedirect(HttpResponseMessage response) =>
+        (int)response.StatusCode is 301 or 302 or 303 or 307 or 308
+        && !GenericChallengeDetector.HasCloudflareChallenge(Headers(response));
 
     private static bool BlockedDestination(Exception error)
     {

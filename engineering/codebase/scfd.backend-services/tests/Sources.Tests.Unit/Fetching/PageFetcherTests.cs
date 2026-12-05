@@ -207,6 +207,38 @@ public sealed class PageFetcherTests
         host.Transport.Requests.Should().ContainSingle();
     }
 
+    [Theory]
+    [InlineData(HttpStatusCode.OK, false)]
+    [InlineData(HttpStatusCode.Forbidden, true)]
+    [InlineData(HttpStatusCode.Found, false)]
+    [InlineData(HttpStatusCode.Found, true)]
+    public async Task FetchAsync_ShouldPauseOnCloudflareChallengeHeader(HttpStatusCode status, bool paced)
+    {
+        var host = new FetchTestHost();
+        var response = FetchTestHost.Response(status, "<html>Temporarily unavailable</html>");
+        response.Headers.Add("Cf-Mitigated", "challenge");
+        response.Headers.RetryAfter = new RetryConditionHeaderValue(TimeSpan.FromMinutes(12));
+        if (status == HttpStatusCode.Found)
+            response.Headers.Location = new Uri("/alternate", UriKind.Relative);
+        host.Transport.Responses.Enqueue(response);
+        var request = new FetchRequest
+        {
+            Uri = new Uri("https://example.com/feed.json"),
+            RobotsPolicy = RobotsPolicy.Ignore,
+            Pace = paced ? new RequestPace() : null,
+        };
+
+        var first = await host.Fetcher.FetchAsync(request);
+        var second = await host.Fetcher.FetchAsync(request);
+
+        first.Outcome.Should().Be(FetchOutcome.Challenge);
+        first.Message.Should().Be("cloudflare_challenge");
+        second.Outcome.Should().Be(FetchOutcome.Challenge);
+        second.RetryAfter.Should().Be(TimeSpan.FromMinutes(12));
+        second.Usage.Requests.Should().Be(0);
+        host.Transport.Requests.Should().ContainSingle();
+    }
+
     [Fact]
     public async Task FetchAsync_ShouldWaitAtLeastRetryAfter_WhenThrottled()
     {

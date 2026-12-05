@@ -21,6 +21,7 @@ unpaced `HttpClient`.
 - site capture starts at `scope.url`, or `https://{handle}/sitemap.xml`; other capture starts at `scope.url`, or the host root
 - child sitemap entries remain enumeration work; URL-set entries become same-host detail work
 - every fetch outcome reaches the engine; only direct 404/410 responses emit strong negative evidence
+- `cf-mitigated: challenge` reports a challenge to the engine and triggers the existing host pause
 - cached 304 bodies are reparsed, so a crash after the HTTP validator was saved cannot lose a capture
 - an empty JavaScript shell returns `renderRequired`; rendering remains an optional, unbound capability
 - a named reader composes through the same web broker alone, never ahead of these generic ones: a page it cannot read is
