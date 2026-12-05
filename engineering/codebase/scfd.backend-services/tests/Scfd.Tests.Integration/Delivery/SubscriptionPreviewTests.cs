@@ -142,7 +142,7 @@ public sealed class SubscriptionPreviewTests
     public async Task Preview_ShouldBreakCountsDownByPostSource()
     {
         await using var host = await PreviewHost.StartAsync();
-        var publisher = PostHost.Value(await host.Registry.DeclarePostPublisherAsync(new PostPublisherSpec { Key = "publisher_a", Name = "Publisher A" }));
+        var publisher = PostHost.Value(await host.Registry.DeclarePostPublisherAsync(new PostPublisherSpec { Key = "publisher_a", Name = "Publisher A", Description = null }));
         var postSourceA = await host.PostSourceAsync("a.example");
         PostHost.Value(await host.Registry.UpdatePostSourceAsync(postSourceA, new PostSourceUpdate { Name = "Source A", PostPublisherId = publisher.Id }));
         var postSourceB = await host.PostSourceAsync("b.example");

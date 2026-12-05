@@ -708,7 +708,7 @@ export function createScfdClient(options: RegistryClientOptions = {}): ScfdClien
       }),
     createPostPublisher: (body, signal) =>
       api.post(RegistrationRouteConstants.postPublishers, {
-        body,
+        body: { ...body, description: body.description ?? null },
         ...signalOf(signal),
         decode: object<PostPublisherModel>,
       }),

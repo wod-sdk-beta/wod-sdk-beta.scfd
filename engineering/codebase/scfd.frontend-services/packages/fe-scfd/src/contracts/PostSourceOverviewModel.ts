@@ -164,7 +164,8 @@ export interface PostPublisherModel {
   /** Lowercase snake_case, unique among publishers; selectors match a publisher by it. */
   readonly key: string;
   readonly name: string;
-  readonly description?: string;
+  /** What the publisher is; the service always sends it, `null` when nothing is said. */
+  readonly description: string | null;
   /** Whether the publisher was declared. */
   readonly isDeclared: boolean;
   /** When the publisher was declared. */

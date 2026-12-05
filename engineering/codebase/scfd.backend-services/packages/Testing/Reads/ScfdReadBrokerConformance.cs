@@ -35,9 +35,9 @@ public abstract class ScfdReadBrokerConformance
     {
         string slug = $"post-search-{Guid.NewGuid():N}";
         var tenant = (await Registry.RegisterTenantAsync(new TenantRegistration { Slug = slug, Name = slug })).ValueOrThrow();
-        var publisher = (await Registry.DeclarePostPublisherAsync(new PostPublisherSpec { Key = "arts_publisher", Name = "Arts publisher" }))
+        var publisher = (await Registry.DeclarePostPublisherAsync(new PostPublisherSpec { Key = "arts_publisher", Name = "Arts publisher", Description = null }))
             .ValueOrThrow();
-        var hiddenPublisher = (await Registry.DeclarePostPublisherAsync(new PostPublisherSpec { Key = "hidden_publisher", Name = "Hidden publisher" }))
+        var hiddenPublisher = (await Registry.DeclarePostPublisherAsync(new PostPublisherSpec { Key = "hidden_publisher", Name = "Hidden publisher", Description = null }))
             .ValueOrThrow();
         var source = await RegisterPostSourceAsync("public", PostSourcePermission.Open);
         var hiddenPostSource = await RegisterPostSourceAsync("denied", PostSourcePermission.Denied);

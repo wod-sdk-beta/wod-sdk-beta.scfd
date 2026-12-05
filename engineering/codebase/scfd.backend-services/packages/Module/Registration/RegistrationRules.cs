@@ -287,6 +287,7 @@ internal static partial class RegistrationRules
         {
             Key = key,
             Name = handle.Length <= PostPublisherConstants.MaxNameLength ? handle : handle[..PostPublisherConstants.MaxNameLength],
+            Description = null,
         }, null);
     }
 

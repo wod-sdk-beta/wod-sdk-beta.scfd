@@ -15,7 +15,7 @@ public sealed record PostPublisher : IKeyedEntity<Guid>, ICreationAuditable, IMo
     public required string Name { get; set; }
 
     /// <summary>Gets or sets what the publisher is.</summary>
-    public string? Description { get; set; }
+    public required string? Description { get; set; }
 
     /// <summary>Gets or sets whether the publisher was declared.</summary>
     public required bool IsDeclared { get; set; }

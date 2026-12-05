@@ -50,7 +50,11 @@ describe('SCFD console client', () => {
       'PUT /api/post-sources/s',
       'PUT /api/post-sources/s/reading',
     ]);
-    expect(JSON.parse(String(fetch.mock.calls[5]?.[1]?.body))).toEqual({ key: 'afisha', name: 'Afisha' });
+    expect(JSON.parse(String(fetch.mock.calls[5]?.[1]?.body))).toEqual({
+      key: 'afisha',
+      name: 'Afisha',
+      description: null,
+    });
     expect(JSON.parse(String(fetch.mock.calls[6]?.[1]?.body))).toEqual({ postPublisherId: 'g' });
   });
 

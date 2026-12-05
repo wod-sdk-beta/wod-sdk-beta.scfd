@@ -515,6 +515,7 @@ public sealed partial class FakeRegistrationBroker(TimeProvider? time = null) : 
         {
             Key = key,
             Name = handle.Length <= PostPublisherConstants.MaxNameLength ? handle : handle[..PostPublisherConstants.MaxNameLength],
+            Description = null,
         }).GetAwaiter().GetResult();
 
         return ((Result<PostPublisherModel>.Success)declared).Value.Id;

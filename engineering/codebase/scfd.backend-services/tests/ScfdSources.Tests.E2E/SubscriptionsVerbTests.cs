@@ -495,7 +495,7 @@ public sealed class SubscriptionsVerbTests
             await using var scope = host.Services.CreateAsyncScope();
             var registry = scope.ServiceProvider.GetRequiredService<IRegistrationBroker>();
             var tenant = (await registry.RegisterTenantAsync(new TenantRegistration { Slug = "ocharo", Name = "Ocharo" })).ValueOrThrow();
-            var publisher = (await registry.DeclarePostPublisherAsync(new PostPublisherSpec { Key = "afisha", Name = "Afisha" })).ValueOrThrow();
+            var publisher = (await registry.DeclarePostPublisherAsync(new PostPublisherSpec { Key = "afisha", Name = "Afisha", Description = null })).ValueOrThrow();
 
             async Task<PostSourceModel> PostSourceAsync(string handle) => (await registry.RegisterPostSourceAsync(new PostSourceRegistration
             {

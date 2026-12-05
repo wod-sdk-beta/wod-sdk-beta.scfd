@@ -76,7 +76,7 @@ public sealed class OcharoPostPublisherRuleTests
         var setup = Value(await provisioner.EnsureAsync(postPublisherIds: ["afisha"]));
         Guid postSourceId = setup.PostSources[0].PostSourceId;
 
-        var operatorPublisher = Value(await registry.DeclarePostPublisherAsync(new() { Key = "operators_own_publisher", Name = "Operator's own publisher" }));
+        var operatorPublisher = Value(await registry.DeclarePostPublisherAsync(new() { Key = "operators_own_publisher", Name = "Operator's own publisher", Description = null }));
         Value(await registry.UpdatePostSourceAsync(postSourceId, new() { PostPublisherId = operatorPublisher.Id }));
         Value(await provisioner.EnsureAsync(postPublisherIds: ["afisha"]));
 
@@ -127,7 +127,7 @@ public sealed class OcharoPostPublisherRuleTests
     public async Task Setup_keys_a_publisher_by_its_registry_id_and_reuses_the_key_under_any_name()
     {
         var registry = new FakeRegistrationBroker();
-        var kept = Value(await registry.DeclarePostPublisherAsync(new() { Key = "afisha", Name = "Our Afisha" }));
+        var kept = Value(await registry.DeclarePostPublisherAsync(new() { Key = "afisha", Name = "Our Afisha", Description = null }));
 
         Value(await Provisioner(registry).EnsureAsync(postPublisherIds: ["afisha", "caex"]));
 

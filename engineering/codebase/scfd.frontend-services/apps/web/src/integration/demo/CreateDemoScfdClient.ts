@@ -334,6 +334,7 @@ export function createDemoScfdClient(): ScfdClient {
         publishers.map((publisher) => publisher.key),
       ),
       name,
+      description: null,
       ...declaredAt(now()),
     };
     publishers.push(row);
@@ -1666,7 +1667,7 @@ export function createDemoScfdClient(): ScfdClient {
         id: id(),
         key,
         name,
-        ...(body.description ? { description: String(body.description) } : {}),
+        description: body.description ? String(body.description) : null,
         ...declaredAt(now()),
       };
       publishers.push(row);

@@ -173,7 +173,7 @@ public abstract class SelectorDeliveryConformance
         var context = await ContextAsync();
         var second = await PostSourceAsync(context, "second");
         var third = await PostSourceAsync(context, "third");
-        var publisher = Value(await Registry.DeclarePostPublisherAsync(new PostPublisherSpec { Key = "publishers", Name = "Publishers" }));
+        var publisher = Value(await Registry.DeclarePostPublisherAsync(new PostPublisherSpec { Key = "publishers", Name = "Publishers", Description = null }));
         foreach (var source in new[] { context.PostSource, second })
             Value(await Registry.UpdatePostSourceAsync(source, new PostSourceUpdate { PostPublisherId = publisher.Id }));
         var selector = Fashion with

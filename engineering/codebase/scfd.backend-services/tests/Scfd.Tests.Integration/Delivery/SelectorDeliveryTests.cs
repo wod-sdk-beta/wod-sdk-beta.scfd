@@ -188,7 +188,7 @@ public sealed class SelectorDeliveryTests
         await using var host = await PostHost.StartAsync();
         var second = await host.PostSourceAsync("second.uz");
         var third = await host.PostSourceAsync("third.uz");
-        var publisher = PostHost.Value(await host.Registry.DeclarePostPublisherAsync(new PostPublisherSpec { Key = "publishers", Name = "Publishers" }));
+        var publisher = PostHost.Value(await host.Registry.DeclarePostPublisherAsync(new PostPublisherSpec { Key = "publishers", Name = "Publishers", Description = null }));
         foreach (var source in new[] { host.PostSourceId, second })
             PostHost.Value(await host.Registry.UpdatePostSourceAsync(source, new PostSourceUpdate { PostPublisherId = publisher.Id }));
         var selector = Fashion with
@@ -402,7 +402,7 @@ public sealed class SelectorDeliveryTests
     public async Task Pull_ShouldRenderMatchAndPayloadContext_ForSelectorEvents()
     {
         await using var host = await PostHost.StartAsync();
-        var publisher = PostHost.Value(await host.Registry.DeclarePostPublisherAsync(new PostPublisherSpec { Key = "afisha", Name = "Afisha" }));
+        var publisher = PostHost.Value(await host.Registry.DeclarePostPublisherAsync(new PostPublisherSpec { Key = "afisha", Name = "Afisha", Description = null }));
         PostHost.Value(await host.Registry.UpdatePostSourceAsync(host.PostSourceId, new PostSourceUpdate { PostPublisherId = publisher.Id }));
         var selector = Fashion with
         {

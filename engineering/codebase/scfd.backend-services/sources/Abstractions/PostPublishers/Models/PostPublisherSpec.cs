@@ -1,3 +1,5 @@
+using System.Text.Json.Serialization;
+
 namespace WoW.Two.Sdk.Beta.Be.Sources.PostPublishers.Models;
 
 /// <summary>Represents the publisher a caller wants declared; declaring a taken key or name returns that publisher
@@ -13,6 +15,8 @@ public sealed record PostPublisherSpec
     /// trimming.</summary>
     public required string Name { get; init; }
 
-    /// <summary>Gets what the publisher is, at most <see cref="PostPublisherConstants.MaxDescriptionLength"/> characters.</summary>
-    public string? Description { get; init; }
+    /// <summary>Gets what the publisher is, at most <see cref="PostPublisherConstants.MaxDescriptionLength"/> characters,
+    /// or null when nothing is said.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.Never)]
+    public required string? Description { get; init; }
 }

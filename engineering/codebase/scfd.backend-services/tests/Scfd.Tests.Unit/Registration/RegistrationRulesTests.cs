@@ -453,7 +453,7 @@ public sealed class RegistrationRulesTests
         var (declaration, error) = RegistrationRules.SitePublisher(handle);
 
         error.Should().BeNull();
-        declaration.Should().Be(new PostPublisherSpec { Key = key, Name = handle });
+        declaration.Should().Be(new PostPublisherSpec { Key = key, Name = handle, Description = null });
         RegistrationRules.NormalizePostPublisherKey(key).Should().Be((key, null));
     }
 
@@ -465,7 +465,7 @@ public sealed class RegistrationRulesTests
 
         var (declaration, _) = RegistrationRules.SitePublisher(handle);
 
-        declaration.Should().Be(new PostPublisherSpec { Key = head, Name = handle[..PostPublisherConstants.MaxNameLength] });
+        declaration.Should().Be(new PostPublisherSpec { Key = head, Name = handle[..PostPublisherConstants.MaxNameLength], Description = null });
     }
 
     [Theory]

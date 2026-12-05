@@ -201,7 +201,7 @@ public sealed class MarketplaceProvisioner(IRegistrationBroker registry, IDelive
         {
             var publishers = Value(await registry.ListPostPublishersAsync(cancellationToken));
             var publisher = publishers.FirstOrDefault(item => item.Key == site.Key)
-                ?? Value(await registry.DeclarePostPublisherAsync(new() { Key = site.Key, Name = site.PostPublisher }, cancellationToken));
+                ?? Value(await registry.DeclarePostPublisherAsync(new() { Key = site.Key, Name = site.PostPublisher, Description = null }, cancellationToken));
             source = Value(await registry.RegisterPostSourceAsync(new()
             {
                 Family = family, Handle = site.Handle, PostPublisherId = publisher.Id,

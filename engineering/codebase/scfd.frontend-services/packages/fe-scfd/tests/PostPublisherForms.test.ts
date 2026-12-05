@@ -8,7 +8,12 @@ import type { ScfdConsole } from '../src/admin/scfdConsole/ScfdConsole';
 import type { PostPublisherDraft, PostPublisherModel, PostSourceOverviewModel } from '../src/contracts';
 import { createScfdClient } from '../src/kit';
 
-const declared = { isDeclared: true, createdAt: '2026-11-10T08:00:00Z', updatedAt: '2026-11-10T08:00:00Z' };
+const declared = {
+  description: null,
+  isDeclared: true,
+  createdAt: '2026-11-10T08:00:00Z',
+  updatedAt: '2026-11-10T08:00:00Z',
+};
 const teplo: PostPublisherModel = { id: 'publisher-teplo', key: 'teplo', name: 'Teplo', ...declared };
 const source: PostSourceOverviewModel = {
   postSourceId: 'source-1',
@@ -163,14 +168,14 @@ describe('New publisher forms', () => {
     const [dialog, settings] = forms;
 
     await submit(dialog, ' Afisha Media ', 'afisha_media');
-    expect(declarations).toEqual([{ key: 'afisha_media', name: 'Afisha Media' }]);
+    expect(declarations).toEqual([{ key: 'afisha_media', name: 'Afisha Media', description: null }]);
     expect(session().notice.value).toBe('Publisher Afisha Media created.');
     expect(dialog.form.find('[role="status"]').exists()).toBe(false);
     expect(valueOf(dialog.name)).toBe('');
     expect(valueOf(dialog.key)).toBe('');
 
     await submit(settings, 'Anons', 'a'.repeat(64));
-    expect(declarations[1]).toEqual({ key: 'a'.repeat(64), name: 'Anons' });
+    expect(declarations[1]).toEqual({ key: 'a'.repeat(64), name: 'Anons', description: null });
     expect(filed).toEqual([{ postPublisherId: `publisher-${'a'.repeat(64)}` }]);
     expect(settings.form.find('[role="status"]').exists()).toBe(false);
     expect(valueOf(settings.key)).toBe('');
