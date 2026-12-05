@@ -110,6 +110,11 @@ pair; a change takes the next free number. Source readers add no schema.
   `scfd.post_sources.updated_at`, nullable, with no trigger and no actor column. The be sdk's `AuditInterceptor` on
   `ScfdDbContext` stamps it on every save, an insert included, and every SQL UPDATE of the two tables sets it. Its
   Rollback drops both columns.
+- A publisher and a post source say whether they were declared (`058-declared-flag`): `is_declared` is NOT NULL with
+  no default on `scfd.post_publishers` and `scfd.post_sources`, true for every row that stood; every writer states true,
+  and nothing reads or changes it yet. A publisher's `name` and `description` hold more than spaces
+  (`ck_post_publishers_name`, `ck_post_publishers_description`), their only length rules are the `varchar` bounds, and a
+  blank description became NULL. Its Rollback drops the columns and restores the length checks.
 - A new table is created as `scfd.<plain name>`. The unified listings table will be `scfd.residential`; it does not
   exist yet.
 - No plain name is a Postgres reserved word, so every object kept its old name minus `harvest_`.

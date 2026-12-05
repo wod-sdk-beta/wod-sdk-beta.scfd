@@ -235,6 +235,7 @@ internal sealed class ModuleRegistrationBroker(ScfdDbContext db, TimeProvider ti
             CapabilityPolicy = StoreJson.Write(registration.CapabilityPolicy ?? new CapabilityPolicy()),
             State = PostSourceState.Active,
             StateSince = now,
+            IsDeclared = true,
             CreatedAt = now,
         };
         db.PostSources.Add(row);
@@ -371,6 +372,7 @@ internal sealed class ModuleRegistrationBroker(ScfdDbContext db, TimeProvider ti
                 Key = key ?? await FreePublisherKeyAsync(name!, cancellationToken),
                 Name = name!,
                 Description = description,
+                IsDeclared = true,
                 CreatedAt = now,
             };
             db.PostPublishers.Add(publisher);

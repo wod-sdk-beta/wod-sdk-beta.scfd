@@ -15,6 +15,9 @@ internal sealed class PostPublisherRow : IModificationAuditable
 
     public string? Description { get; set; }
 
+    /// <summary>Gets or sets whether the row was declared (058); every writer states true, and nothing reads it yet.</summary>
+    public required bool IsDeclared { get; set; }
+
     public required DateTimeOffset CreatedAt { get; set; }
 
     /// <summary>Gets or sets when the row was last saved; null for a row nothing saved since it got the column (057).</summary>
