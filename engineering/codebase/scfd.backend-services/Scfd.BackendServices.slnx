@@ -11,27 +11,29 @@
     <Project Path="sources/Abstractions/WoW.Two.Sdk.Beta.Be.Sources.Abstractions.csproj" />
     <Project Path="sources/Collection/WoW.Two.Sdk.Beta.Be.Sources.Collection.csproj" />
     <Project Path="sources/Domain/WoW.Two.Sdk.Beta.Be.Sources.Domain.csproj" />
-    <Project Path="sources/Olx/WoW.Two.Sdk.Beta.Be.Sources.Olx.csproj" />
     <Project Path="sources/Testing/WoW.Two.Sdk.Beta.Be.Sources.Testing.csproj" />
+  </Folder>
+  <Folder Name="/Registries/">
     <Project Path="sources/Afisha/WoW.Two.Sdk.Beta.Be.ScfdAdapters.Afisha.csproj" />
     <Project Path="sources/Anons/WoW.Two.Sdk.Beta.Be.ScfdAdapters.Anons.csproj" />
     <Project Path="sources/BirBir/WoW.Two.Sdk.Beta.Be.ScfdAdapters.BirBir.csproj" />
     <Project Path="sources/Caex/WoW.Two.Sdk.Beta.Be.ScfdAdapters.Caex.csproj" />
     <Project Path="sources/Craftfair/WoW.Two.Sdk.Beta.Be.ScfdAdapters.Craftfair.csproj" />
     <Project Path="sources/Domtut/WoW.Two.Sdk.Beta.Be.ScfdAdapters.Domtut.csproj" />
-    <Project Path="sources/Hata/WoW.Two.Sdk.Beta.Be.ScfdAdapters.Hata.csproj" />
-    <Project Path="sources/Realting/WoW.Two.Sdk.Beta.Be.ScfdAdapters.Realting.csproj" />
-    <Project Path="sources/Realt24/WoW.Two.Sdk.Beta.Be.ScfdAdapters.Realt24.csproj" />
-    <Project Path="sources/SalomUy/WoW.Two.Sdk.Beta.Be.ScfdAdapters.SalomUy.csproj" />
-    <Project Path="sources/Immo/WoW.Two.Sdk.Beta.Be.ScfdAdapters.Immo.csproj" />
     <Project Path="sources/Etagi/WoW.Two.Sdk.Beta.Be.ScfdAdapters.Etagi.csproj" />
-    <Project Path="sources/Uybor/WoW.Two.Sdk.Beta.Be.ScfdAdapters.Uybor.csproj" />
-    <Project Path="sources/Joymee/WoW.Two.Sdk.Beta.Be.ScfdAdapters.Joymee.csproj" />
+    <Project Path="sources/Hata/WoW.Two.Sdk.Beta.Be.ScfdAdapters.Hata.csproj" />
+    <Project Path="sources/Immo/WoW.Two.Sdk.Beta.Be.ScfdAdapters.Immo.csproj" />
     <Project Path="sources/Instagram/WoW.Two.Sdk.Beta.Be.ScfdAdapters.Instagram.csproj" />
     <Project Path="sources/Integrations/WoW.Two.Sdk.Beta.Be.ScfdAdapters.Integrations.csproj" />
+    <Project Path="sources/Joymee/WoW.Two.Sdk.Beta.Be.ScfdAdapters.Joymee.csproj" />
     <Project Path="sources/Module/WoW.Two.Sdk.Beta.Be.ScfdAdapters.Module.csproj" />
+    <Project Path="sources/Olx/WoW.Two.Sdk.Beta.Be.Sources.Olx.csproj" />
     <Project Path="sources/OlxAdapter/WoW.Two.Sdk.Beta.Be.ScfdAdapters.Olx.csproj" />
+    <Project Path="sources/Realt24/WoW.Two.Sdk.Beta.Be.ScfdAdapters.Realt24.csproj" />
+    <Project Path="sources/Realting/WoW.Two.Sdk.Beta.Be.ScfdAdapters.Realting.csproj" />
+    <Project Path="sources/SalomUy/WoW.Two.Sdk.Beta.Be.ScfdAdapters.SalomUy.csproj" />
     <Project Path="sources/Telegram/WoW.Two.Sdk.Beta.Be.ScfdAdapters.Telegram.csproj" />
+    <Project Path="sources/Uybor/WoW.Two.Sdk.Beta.Be.ScfdAdapters.Uybor.csproj" />
     <Project Path="sources/Uzexpocentre/WoW.Two.Sdk.Beta.Be.ScfdAdapters.Uzexpocentre.csproj" />
   </Folder>
   <Folder Name="/Services/">
