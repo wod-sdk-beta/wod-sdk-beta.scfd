@@ -224,7 +224,7 @@ public sealed record SubjectRelationModel
     public Guid? OccurrenceId { get; init; }
 
     /// <summary>Gets the source that published the post, by handle.</summary>
-    public string? Source { get; init; }
+    public string? PostSource { get; init; }
 
     /// <summary>Gets the match confidence, 0 to 1.</summary>
     public decimal Confidence { get; init; }

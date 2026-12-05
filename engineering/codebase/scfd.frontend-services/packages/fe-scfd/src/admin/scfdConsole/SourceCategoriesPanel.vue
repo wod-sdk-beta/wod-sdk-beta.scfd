@@ -2,12 +2,12 @@
 import { computed, ref, useId } from 'vue';
 import { Button, ButtonVariant } from '@wow-two-beta/fe/presentation/actions';
 import { Card } from '@wow-two-beta/fe/presentation/display';
-import type { SourceOverviewModel } from '../../contracts';
+import type { PostSourceOverviewModel } from '../../contracts';
 import ToggleTileGrid from './ToggleTileGrid.vue';
 import { useScfdConsole } from './ScfdConsole';
-import { sourcePauseReason } from './SourcePresentation';
-import { CategoryWords } from './SourceWords';
-import { isSectionOn, useSourceSectionRows } from './UseSourceSectionRows';
+import { postSourcePauseReason } from './PostSourcePresentation';
+import { CategoryWords } from './PostSourceWords';
+import { isSectionOn, usePostSourceSectionRows } from './UsePostSourceSectionRows';
 import { Padding, Size } from '@wow-two-beta/fe/foundation/styles';
 
 /**
@@ -21,18 +21,18 @@ import { Padding, Size } from '@wow-two-beta/fe/foundation/styles';
  * or resumes that pipeline, its stages kept.
  */
 defineOptions({ name: 'SourceCategoriesPanel' });
-const props = defineProps<{ source: SourceOverviewModel }>();
+const props = defineProps<{ source: PostSourceOverviewModel }>();
 const session = useScfdConsole();
 const headingId = useId();
-const { rows, toggle } = useSourceSectionRows(() => props.source.sourceId);
+const { rows, toggle } = usePostSourceSectionRows(() => props.source.postSourceId);
 
 const canManage = computed(() => session.canOperate.value && session.can('pipelines:manage'));
-const canCapture = computed(() => session.canCapture(props.source.sourceId));
+const canCapture = computed(() => session.canCapture(props.source.postSourceId));
 const pauseReason = computed(() =>
-  sourcePauseReason(props.source.sourceState ?? session.sourceOf(props.source.sourceId)?.state),
+  postSourcePauseReason(props.source.postSourceState ?? session.postSourceOf(props.source.postSourceId)?.state),
 );
-const metadata = computed(() => session.capabilities.value[props.source.sourceId]);
-const capabilityError = computed(() => session.capabilityErrors.value[props.source.sourceId]);
+const metadata = computed(() => session.capabilities.value[props.source.postSourceId]);
+const capabilityError = computed(() => session.capabilityErrors.value[props.source.postSourceId]);
 const isDisabled = computed(() => !canManage.value || session.pending.value || !!pauseReason.value);
 
 /** The state each tile asked for, kept only while its call is on its way. */
@@ -85,7 +85,7 @@ async function change(value: string, on: boolean) {
           <Button
             :variant="ButtonVariant.Outline"
             :size="Size.Sm"
-            @click="session.retryCapabilities(props.source.sourceId)"
+            @click="session.retryCapabilities(props.source.postSourceId)"
           >
             {{ CategoryWords.Retry }}
           </Button>

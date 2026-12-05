@@ -32,7 +32,7 @@ const subjectOf = (id: string, year: number): SubjectSummaryModel => ({
   years: [{ year, occurrences: 1, posts: 1 }],
   occurrences: 1,
   posts: 1,
-  sources: 1,
+  postSources: 1,
   lastSeenAtUtc: '2026-11-19T09:00:00Z',
 });
 const entry: SubjectCalendarEntryModel = {

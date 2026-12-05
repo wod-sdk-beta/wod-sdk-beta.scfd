@@ -49,10 +49,10 @@ internal static class PipelineStageConfiguration
         var stages = scope.ServiceProvider.GetRequiredService<PipelineStages>();
         foreach (var entry in entries)
         {
-            Guid? id = entry.PipelineId ?? await stages.FindSectionAsync(entry.Source, entry.Family, entry.SectionUrl, ct);
+            Guid? id = entry.PipelineId ?? await stages.FindSectionAsync(entry.PostSource, entry.Family, entry.SectionUrl, ct);
 
             if (id is null || await registry.GetPipelineAsync(id.Value, ct) is not Result<PipelineModel>.Success { Value: var pipeline }
-                || await registry.GetSourceAsync(pipeline.SourceId, ct) is not Result<SourceModel>.Success { Value: var source })
+                || await registry.GetPostSourceAsync(pipeline.PostSourceId, ct) is not Result<PostSourceModel>.Success { Value: var source })
             {
                 app.Logger.LogWarning("No unique registered source section matches a Scfd:PipelineStages entry.");
                 continue;
@@ -66,11 +66,12 @@ internal static class PipelineStageConfiguration
         }
     }
 
-    private sealed record StageSeed
+    internal sealed record StageSeed
     {
         public Guid? PipelineId { get; init; }
-        public string? Source { get; init; }
-        public SourceFamily? Family { get; init; }
+        [ConfigurationKeyName("Source")]
+        public string? PostSource { get; init; }
+        public PostSourceFamily? Family { get; init; }
         public string? SectionUrl { get; init; }
         public ScheduleDeclaration[] Schedules { get; init; } = [];
     }

@@ -8,7 +8,7 @@ namespace ScfdSources.Tests.E2E;
 public sealed class DeploymentVerbsTests
 {
     [Fact]
-    public async Task Source_image_describes_its_migrations_without_target_secrets_or_startup()
+    public async Task PostSource_image_describes_its_migrations_without_target_secrets_or_startup()
     {
         var run = await Run(["migrate", "sets", "--json"], new Dictionary<string, string?>());
 
@@ -17,7 +17,7 @@ public sealed class DeploymentVerbsTests
     }
 
     [Fact]
-    public async Task Source_configuration_check_rejects_unknown_provider_settings_without_echoing_credentials()
+    public async Task PostSource_configuration_check_rejects_unknown_provider_settings_without_echoing_credentials()
     {
         const string credential = "synthetic-private-credential-must-not-appear";
         var run = await Run(["config", "check"], new Dictionary<string, string?>
@@ -35,7 +35,7 @@ public sealed class DeploymentVerbsTests
     [InlineData("geonode-uz", 0)]
     [InlineData("lease-uz", 0)]
     [InlineData("missing", 1)]
-    public async Task Source_configuration_check_resolves_named_proxy_profiles(string profile, int expected)
+    public async Task PostSource_configuration_check_resolves_named_proxy_profiles(string profile, int expected)
     {
         const string credential = "synthetic-profile-secret-must-not-appear";
         var run = await Run(["config", "check"], new Dictionary<string, string?>

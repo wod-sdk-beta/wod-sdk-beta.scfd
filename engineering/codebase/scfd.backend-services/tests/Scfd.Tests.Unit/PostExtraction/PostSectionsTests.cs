@@ -11,9 +11,9 @@ public sealed class PostSectionsTests
     private const string Houses = "https://www.olx.uz/nedvizhimost/doma/arenda-dolgosrochnaya/tashkent/?search%5Border%5D=created_at%3Adesc";
     private const string Daily = "https://www.olx.uz/nedvizhimost/posutochno_pochasovo/tashkent/?search%5Border%5D=created_at%3Adesc";
 
-    private static readonly SourceModel Source = new()
+    private static readonly PostSourceModel PostSource = new()
     {
-        Id = Guid.NewGuid(), Family = SourceFamily.Site, Handle = "olx.uz",
+        Id = Guid.NewGuid(), Family = PostSourceFamily.Site, Handle = "olx.uz",
         Posture = default, Permission = default,
         AiAllowed = true, RobotsPolicy = RobotsPolicy.Obey,
         Authority = 50, RetentionClass = "default", CapabilityPolicy = new(), State = default,
@@ -31,13 +31,13 @@ public sealed class PostSectionsTests
     [InlineData("not an address", null)]
     public void Key_ShouldNameTheCatalogSectionWhoseAddressThePipelineHas(string address, string? expected)
     {
-        PostSections.Key(new Catalog(), Source, address).Should().Be(expected);
+        PostSections.Key(new Catalog(), PostSource, address).Should().Be(expected);
     }
 
     [Fact]
     public void Key_ShouldBeNone_WithoutACatalog()
     {
-        PostSections.Key(null, Source, Apartments).Should().BeNull();
+        PostSections.Key(null, PostSource, Apartments).Should().BeNull();
     }
 
     [Theory]
@@ -49,9 +49,9 @@ public sealed class PostSectionsTests
         PostSections.SameSection(expected, actual).Should().Be(same);
     }
 
-    private sealed class Catalog : ISourceSectionCatalog
+    private sealed class Catalog : IPostSourceSectionCatalog
     {
-        public IReadOnlyList<SourceSectionDefinition> Sections(SourceModel source) =>
+        public IReadOnlyList<PostSourceSectionDefinition> Sections(PostSourceModel source) =>
         [
             new("Tashkent long-term apartments", Apartments, "und") { Key = "apartments-rent", RestrictToPath = false, RegisterPassivePipeline = false },
             new("Tashkent long-term houses", Houses, "und") { Key = "houses-rent", RestrictToPath = false, RegisterPassivePipeline = false },

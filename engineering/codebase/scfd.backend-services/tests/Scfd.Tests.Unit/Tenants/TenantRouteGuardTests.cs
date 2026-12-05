@@ -18,25 +18,25 @@ namespace Scfd.Tests.Unit.Tenants;
 public sealed class TenantRouteGuardTests
 {
     [Fact]
-    public async Task RegisterSource_ShouldRefuseATenantRobotsIgnoreOrACapabilityPolicy_AndLeaveTheOperatorFree()
+    public async Task RegisterPostSource_ShouldRefuseATenantRobotsIgnoreOrACapabilityPolicy_AndLeaveTheOperatorFree()
     {
         var world = await WorldAsync();
-        var handler = Sources(world);
+        var handler = PostSources(world);
 
-        Error(await handler.HandleAsync(new RegisterSourceCommand(
-            Source("robots.example") with { RobotsPolicy = RobotsPolicy.Ignore }, world.Tenant), CancellationToken.None))
+        Error(await handler.HandleAsync(new RegisterPostSourceCommand(
+            PostSource("robots.example") with { RobotsPolicy = RobotsPolicy.Ignore }, world.Tenant), CancellationToken.None))
             .Should().Be(AppErrorType.Forbidden);
-        Error(await handler.HandleAsync(new RegisterSourceCommand(
-            Source("policy.example") with { CapabilityPolicy = new() { MonthUsd = 5m } }, world.Tenant), CancellationToken.None))
+        Error(await handler.HandleAsync(new RegisterPostSourceCommand(
+            PostSource("policy.example") with { CapabilityPolicy = new() { MonthUsd = 5m } }, world.Tenant), CancellationToken.None))
             .Should().Be(AppErrorType.Forbidden);
-        Data(await handler.HandleAsync(new RegisterSourceCommand(Source("plain.example"), world.Tenant), CancellationToken.None))
+        Data(await handler.HandleAsync(new RegisterPostSourceCommand(PostSource("plain.example"), world.Tenant), CancellationToken.None))
             .RobotsPolicy.Should().Be(RobotsPolicy.Obey);
-        Data(await handler.HandleAsync(new RegisterSourceCommand(
-            Source("operator.example") with { RobotsPolicy = RobotsPolicy.Ignore }, world.Operator), CancellationToken.None))
+        Data(await handler.HandleAsync(new RegisterPostSourceCommand(
+            PostSource("operator.example") with { RobotsPolicy = RobotsPolicy.Ignore }, world.Operator), CancellationToken.None))
             .RobotsPolicy.Should().Be(RobotsPolicy.Ignore);
 
         // A refused registration writes nothing.
-        Value(await world.Registry.ListSourcesAsync(CancellationToken.None)).Should().HaveCount(2);
+        Value(await world.Registry.ListPostSourcesAsync(CancellationToken.None)).Should().HaveCount(2);
     }
 
     [Fact]
@@ -44,9 +44,9 @@ public sealed class TenantRouteGuardTests
     {
         var world = await WorldAsync();
         var handler = Pipelines(world);
-        var source = Value(await world.Registry.RegisterSourceAsync(Source("ports.example"), CancellationToken.None));
+        var source = Value(await world.Registry.RegisterPostSourceAsync(PostSource("ports.example"), CancellationToken.None));
 
-        PipelineDeclaration At(string url) => new() { SourceId = source.Id, Scope = new() { Url = url } };
+        PipelineDeclaration At(string url) => new() { PostSourceId = source.Id, Scope = new() { Url = url } };
 
         Error(await handler.HandleAsync(new DeclarePipelineCommand(At("https://ports.example:8443/events"), world.Tenant), CancellationToken.None))
             .Should().Be(AppErrorType.Forbidden);
@@ -65,9 +65,9 @@ public sealed class TenantRouteGuardTests
     {
         var world = await WorldAsync();
         var handler = Pipelines(world);
-        var source = Value(await world.Registry.RegisterSourceAsync(Source("kept.example"), CancellationToken.None));
+        var source = Value(await world.Registry.RegisterPostSourceAsync(PostSource("kept.example"), CancellationToken.None));
         var operators = Data(await handler.HandleAsync(new DeclarePipelineCommand(
-            new() { SourceId = source.Id, Scope = new() { Url = "https://kept.example:8443/archive" } },
+            new() { PostSourceId = source.Id, Scope = new() { Url = "https://kept.example:8443/archive" } },
             world.Operator), CancellationToken.None));
 
         PipelineUpdate To(string url) => new() { Scope = new() { Url = url }, Schedules = [] };
@@ -78,7 +78,7 @@ public sealed class TenantRouteGuardTests
             CancellationToken.None)).Should().Be(AppErrorType.Forbidden);
 
         var tenants = Data(await handler.HandleAsync(new DeclarePipelineCommand(
-            new() { SourceId = source.Id, Scope = new() { Url = "https://kept.example/events" } },
+            new() { PostSourceId = source.Id, Scope = new() { Url = "https://kept.example/events" } },
             world.Tenant), CancellationToken.None));
 
         Error(await handler.HandleAsync(new UpdatePipelineCommand(tenants.Id, To("https://kept.example:8443/events"), world.Tenant),
@@ -87,7 +87,7 @@ public sealed class TenantRouteGuardTests
             CancellationToken.None)).Scope.Url.Should().Be("https://kept.example:8443/events");
     }
 
-    private static SourcesRequestHandler Sources(World world) => new(world.Registry, new SourceCapabilitiesResolver([]));
+    private static PostSourcesRequestHandler PostSources(World world) => new(world.Registry, new PostSourceCapabilitiesResolver([]));
 
     // The routes under test never reach the stage store.
     private static PipelinesRequestHandler Pipelines(World world) => new(world.Registry, null!);
@@ -102,10 +102,10 @@ public sealed class TenantRouteGuardTests
         return new(registry, new Caller(IsOperator: false, tenant.Id), new Caller(IsOperator: true, TenantId: null));
     }
 
-    private static SourceRegistration Source(string handle) => new()
+    private static PostSourceRegistration PostSource(string handle) => new()
     {
-        Family = SourceFamily.Site, Handle = handle,
-        Posture = SourcePosture.OwnFetch,
+        Family = PostSourceFamily.Site, Handle = handle,
+        Posture = PostSourcePosture.OwnFetch,
     };
 
     private static T Value<T>(Result<T> result) where T : notnull => Assert.IsType<Result<T>.Success>(result).Value;

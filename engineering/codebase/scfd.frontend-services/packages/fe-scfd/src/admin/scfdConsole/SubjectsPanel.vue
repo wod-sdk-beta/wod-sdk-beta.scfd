@@ -23,7 +23,7 @@ import {
   yearsOf,
 } from './SubjectWords';
 
-import { dateOf } from './SourceWords';
+import { dateOf } from './PostSourceWords';
 import { useScfdConsole } from './ScfdConsole';
 
 import { ReadState } from './ReadState';

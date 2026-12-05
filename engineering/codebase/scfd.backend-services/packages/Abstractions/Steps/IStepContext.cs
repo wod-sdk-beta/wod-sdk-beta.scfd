@@ -15,7 +15,7 @@ public interface IStepContext
     ResolvedPlan Plan { get; }
 
     /// <summary>Gets the source the step reads.</summary>
-    SourceModel Source { get; }
+    PostSourceModel PostSource { get; }
 
     /// <summary>Gets the pipeline's saved publisher or filter scope, frozen when the run was queued.</summary>
     PipelineScope Scope => new();
@@ -43,11 +43,11 @@ public interface IStepContext
     /// SDK/provider calls that do not pass through SCFD's already-paced HTTP client.</summary>
     /// <param name="cancellationToken">The token that cancels waiting for the shared host.</param>
     /// <returns>A lease held through the provider response; send only when its outcome is <see cref="FetchOutcome.Ok"/>.</returns>
-    Task<ISourceRequestLease> AcquireRequestAsync(CancellationToken cancellationToken = default)
+    Task<IPostSourceRequestLease> AcquireRequestAsync(CancellationToken cancellationToken = default)
         => throw new NotSupportedException("This step context does not provide durable request pacing.");
 
     /// <summary>Reserves a provider request with a current minimum gap. Returns a retry delay if the gate is waiting.</summary>
-    Task<ISourceRequestLease> AcquireRequestAsync(TimeSpan minimumDelay, CancellationToken cancellationToken)
+    Task<IPostSourceRequestLease> AcquireRequestAsync(TimeSpan minimumDelay, CancellationToken cancellationToken)
         => AcquireRequestAsync(cancellationToken);
 
     /// <summary>Runs a named operation and lets the host record its timing and result.</summary>

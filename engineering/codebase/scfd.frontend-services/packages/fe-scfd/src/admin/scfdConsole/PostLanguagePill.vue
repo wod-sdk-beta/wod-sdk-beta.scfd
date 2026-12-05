@@ -4,7 +4,7 @@ import { CoarseHitArea, Size, FocusRing } from '@wow-two-beta/fe/foundation/styl
 import { InertPill, type InertPillVariant } from '@wow-two-beta/fe/presentation/display';
 import { Tooltip } from '@wow-two-beta/fe/presentation/overlays';
 import PillIcon from './PillIcon.vue';
-import { languageName } from './SourceSections';
+import { languageName } from './PostSourceSections';
 import { Glyph } from './PostGlyphs';
 
 /** A post's language as the SDK pill at `md`, its full name in the tooltip; the caller picks the variant. */

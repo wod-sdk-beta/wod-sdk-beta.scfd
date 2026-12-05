@@ -3,11 +3,11 @@ using WoW.Two.Sdk.Beta.Be.Sources.Olx;
 
 namespace WoW.Two.Sdk.Beta.Be.ScfdAdapters.Olx;
 
-public sealed partial class OlxSourceAdapter : ISourceCategoryCatalog
+public sealed partial class OlxSourceAdapter : IPostSourceCategoryCatalog
 {
     /// <inheritdoc />
     /// <remarks>Every OLX Uzbekistan source shares the one tree, <see cref="OlxCategoryTrees.External"/>.</remarks>
-    public SourceCategoryTree Categories(SourceModel source)
+    public SourceCategoryTree Categories(PostSourceModel source)
     {
         return OlxCategoryTrees.External;
     }

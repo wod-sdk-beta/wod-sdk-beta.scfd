@@ -63,7 +63,7 @@ public sealed class MarketplaceProfilesTests
     }
 
     [Fact]
-    public void Sites_ShouldNameTheirSources_SoOlxShowsAsOlxAndTheOtherMarketplacesKeepTheirNames()
+    public void Sites_ShouldNameTheirPostSources_SoOlxShowsAsOlxAndTheOtherMarketplacesKeepTheirNames()
     {
         MarketplaceSite.Olx.Name.Should().Be("OLX");
         MarketplaceSite.Olx.PostPublisher.Should().Be("OLX");

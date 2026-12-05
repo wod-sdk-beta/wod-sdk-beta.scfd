@@ -79,7 +79,7 @@ Client ──HTTP + token or X-Api-Key──► service/Scfd.Api
   own HttpClient. No reader executes page scripts.
 - `Scfd:Sources:Audience` picks the composition: `internal` (default) adds the sources, provider settings and the
   Ocharo routes; `public` hosts the generic engine and API only.
-- `OcharoSourceProvisioner` is an explicit scoped operation: it creates or reuses a tenant,
+- `OcharoPostSourceProvisioner` is an explicit scoped operation: it creates or reuses a tenant,
   pipelines and filtered subscriptions. Setup calls serialize within one process, so multiple replicas need one
   setup-owning host. Store conflicts stay visible and a partial setup can be retried.
 - `IDeliveryPostFilter` is a host seam. `OcharoFashionFilter` requires an event plus multilingual subject or
@@ -91,6 +91,6 @@ Client ──HTTP + token or X-Api-Key──► service/Scfd.Api
   endpoints and opens guarded sockets.
 - The 2Captcha client is injectable and bounded; it never resubmits or applies a solved token to an arbitrary page.
   No named source's challenge protocol is implemented.
-- Named adapters implement `ISourceConfigurationProvider`: labels, scope schemas and local readiness travel through
+- Named adapters implement `IPostSourceConfigurationProvider`: labels, scope schemas and local readiness travel through
   the authorized source-capabilities API; parser and provider implementations and credential values do not.
   Instagram reports configuration-required while its connection is disabled or incomplete.

@@ -16,13 +16,13 @@ import PipelineFlow from './PipelineFlow.vue';
 import { durationWords } from './PipelineSchedule';
 
 import RunFacts from './RunFacts.vue';
-import { agoOf, dateTimeOf, statusWords, webUrlOf } from './SourceWords';
+import { agoOf, dateTimeOf, statusWords, webUrlOf } from './PostSourceWords';
 import { PipelinePollMs } from './UsePipelineStages';
 
 import { Size, Padding, FocusRing } from '@wow-two-beta/fe/foundation/styles';
 import { PlaceKind } from './PlaceKind';
 
-import { SourceTab } from './SourceTab';
+import { PostSourceTab } from './PostSourceTab';
 
 /** The query key of a fetched page's URL that carries its page number. @internal */
 const PageQueryKey = 'page';
@@ -46,7 +46,7 @@ const WholeNumber = /^\d+$/;
 const CanvasPollMs = 1000;
 
 const props = defineProps<{
-  sourceId: string;
+  postSourceId: string;
   pipelineId?: string;
   runId?: string;
   stage?: PipelineStageKind;
@@ -79,7 +79,7 @@ function matches(candidate: RunModel) {
     (!props.stage || candidate.kind === props.stage) &&
     (props.pipelineId
       ? candidate.pipelineId === props.pipelineId
-      : session.pipelineOf(candidate.pipelineId)?.sourceId === props.sourceId)
+      : session.pipelineOf(candidate.pipelineId)?.postSourceId === props.postSourceId)
   );
 }
 
@@ -118,7 +118,7 @@ const groups = computed<AttemptGroup[]>(() => {
 });
 
 watch(
-  [() => props.runId, () => props.sourceId, () => props.pipelineId, () => session.client.value],
+  [() => props.runId, () => props.postSourceId, () => props.pipelineId, () => session.client.value],
   () => {
     offset.value = 0;
     selected.value = '';
@@ -129,7 +129,15 @@ watch(
 );
 
 watch(
-  [client, () => props.runId, () => props.sourceId, () => props.pipelineId, session.loaded, offset, () => props.canvas],
+  [
+    client,
+    () => props.runId,
+    () => props.postSourceId,
+    () => props.pipelineId,
+    session.loaded,
+    offset,
+    () => props.canvas,
+  ],
   ([api, id, , pipelineId, loaded, page, canvas], _, cancel) => {
     if (!api || !id || (!pipelineId && !loaded)) return;
     const runId = id;
@@ -231,8 +239,8 @@ function movePage(delta: number) {
   <div class="grid min-w-0 gap-5">
     <BackLink
       v-if="!embedded"
-      :to="{ kind: PlaceKind.Source, id: sourceId, tab: SourceTab.Runs }"
-      :label="`Runs of ${session.sourceName(sourceId)}`"
+      :to="{ kind: PlaceKind.Source, id: postSourceId, tab: PostSourceTab.Runs }"
+      :label="`Runs of ${session.sourceName(postSourceId)}`"
     />
     <p v-if="error || !client" class="text-sm text-muted-foreground" role="alert">
       {{ run ? 'Some run details could not be loaded.' : 'The run audit could not be loaded.' }}

@@ -5,7 +5,7 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Steps;
 namespace WoW.Two.Sdk.Beta.Be.ScfdAdapters.Realting;
 
 /// <summary>Declares Realting's public Tashkent sale and long-term rental catalogs.</summary>
-public sealed class RealtingSourceAdapter : ISourceAdapter, ISourceConfigurationProvider, ISourceSectionCatalog
+public sealed class RealtingSourceAdapter : ISourceAdapter, IPostSourceConfigurationProvider, IPostSourceSectionCatalog
 {
     /// <summary>The public Realting Uzbekistan host.</summary>
     public const string Host = "realting.uz";
@@ -23,31 +23,31 @@ public sealed class RealtingSourceAdapter : ISourceAdapter, ISourceConfiguration
     public string Key => "realting-uz";
 
     /// <inheritdoc />
-    public SourceFamily Family => SourceFamily.Site;
+    public PostSourceFamily Family => PostSourceFamily.Site;
 
     /// <inheritdoc />
-    public bool Serves(SourceModel source) => source.Family == Family && source.Handle == Host;
+    public bool Serves(PostSourceModel source) => source.Family == Family && source.Handle == Host;
 
     /// <inheritdoc />
-    public SourceConfigurationModel DescribeConfiguration(SourceModel source) => new()
+    public PostSourceConfigurationModel DescribeConfiguration(PostSourceModel source) => new()
     {
         DisplayName = "Realting",
         Message = "Reads the public Tashkent sale and long-term rental catalogs and their property pages.",
-        ScopeSchema = SourceScopeSchemas.Catalog(Sections(source)),
+        ScopeSchema = PostSourceScopeSchemas.Catalog(Sections(source)),
         SourceFieldsSchema = RealtingSourceFields.JsonSchema,
     };
 
     /// <inheritdoc />
     /// <remarks>Both catalogs mix property kinds, so each implies only the buying-and-selling or renting-and-leasing node; the
     /// kind is read from the ad.</remarks>
-    public IReadOnlyList<SourceSectionDefinition> Sections(SourceModel source) =>
+    public IReadOnlyList<PostSourceSectionDefinition> Sections(PostSourceModel source) =>
     [
         Section("property-sale", "Tashkent property for sale", SaleCatalog, "real-estate/real-estate-buying-and-selling"),
         Section("property-rent", "Tashkent long-term rentals", RentCatalog, "real-estate/real-estate-renting-and-leasing"),
     ];
 
     /// <inheritdoc />
-    public AdapterDescriptor Describe(SourceModel source)
+    public AdapterDescriptor Describe(PostSourceModel source)
     {
         var requirements = new StepRequirements { MinDelay = TimeSpan.FromSeconds(5) };
         return new()
@@ -66,7 +66,7 @@ public sealed class RealtingSourceAdapter : ISourceAdapter, ISourceConfiguration
         };
     }
 
-    private static SourceSectionDefinition Section(string key, string name, string url, string domain) =>
+    private static PostSourceSectionDefinition Section(string key, string name, string url, string domain) =>
         new(name, url, "ru")
         {
             Key = key, RestrictToPath = false, RegisterPassivePipeline = false, ImpliedTags = new SectionImpliedTags("listing", domain),

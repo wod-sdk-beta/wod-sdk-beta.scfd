@@ -5,7 +5,7 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Steps;
 namespace WoW.Two.Sdk.Beta.Be.ScfdAdapters.BirBir;
 
 /// <summary>Declares BirBir rental collection and the listing schema shared with the existing import source.</summary>
-public sealed partial class BirBirSourceAdapter : ISourceAdapter, ISourceConfigurationProvider, ISourceSectionCatalog
+public sealed partial class BirBirSourceAdapter : ISourceAdapter, IPostSourceConfigurationProvider, IPostSourceSectionCatalog
 {
     /// <summary>The marketplace host.</summary>
     public const string Host = "birbir.uz";
@@ -17,27 +17,27 @@ public sealed partial class BirBirSourceAdapter : ISourceAdapter, ISourceConfigu
     public string Key => "birbir-uz";
 
     /// <inheritdoc />
-    public SourceFamily Family => SourceFamily.Site;
+    public PostSourceFamily Family => PostSourceFamily.Site;
 
     /// <inheritdoc />
-    public bool Serves(SourceModel source) =>
-        source.Handle == Host && source.Family is SourceFamily.Site or SourceFamily.Manual;
+    public bool Serves(PostSourceModel source) =>
+        source.Handle == Host && source.Family is PostSourceFamily.Site or PostSourceFamily.Manual;
 
     /// <inheritdoc />
-    public SourceConfigurationModel DescribeConfiguration(SourceModel source) => new()
+    public PostSourceConfigurationModel DescribeConfiguration(PostSourceModel source) => new()
     {
         DisplayName = "BirBir",
-        Readiness = CanCollect(source) ? SourceReadiness.Ready : SourceReadiness.ConfigurationRequired,
+        Readiness = CanCollect(source) ? PostSourceReadiness.Ready : PostSourceReadiness.ConfigurationRequired,
         Message = CanCollect(source) ? "Collection starts from the published rental category."
             : "Register BirBir as a readable site source with robots enabled.",
-        ScopeSchema = SourceScopeSchemas.Catalog(Sections(source)),
+        ScopeSchema = PostSourceScopeSchemas.Catalog(Sections(source)),
         SourceFieldsSchema = BirBirSourceFields.JsonSchema,
     };
 
     /// <inheritdoc />
     /// <remarks>The rental category implies <c>listing</c> and <c>real-estate/apartments</c>, as OLX's apartments section does, so a
     /// post it supplies is tagged in code, not by a model.</remarks>
-    public IReadOnlyList<SourceSectionDefinition> Sections(SourceModel source) => source.Family == Family
+    public IReadOnlyList<PostSourceSectionDefinition> Sections(PostSourceModel source) => source.Family == Family
         ? [new("Tashkent apartment rentals", RentalCatalog, "ru")
             {
                 Key = "apartments-rent", RestrictToPath = false, RegisterPassivePipeline = false,
@@ -46,7 +46,7 @@ public sealed partial class BirBirSourceAdapter : ISourceAdapter, ISourceConfigu
         : [];
 
     /// <inheritdoc />
-    public AdapterDescriptor Describe(SourceModel source)
+    public AdapterDescriptor Describe(PostSourceModel source)
     {
         if (!CanCollect(source))
             return new() { Steps = [], Plans = new Dictionary<WorkKind, IReadOnlyList<string>>() };
@@ -68,6 +68,6 @@ public sealed partial class BirBirSourceAdapter : ISourceAdapter, ISourceConfigu
         };
     }
 
-    private static bool CanCollect(SourceModel source) => source.Family == SourceFamily.Site
-        && source.Permission is SourcePermission.Open or SourcePermission.Granted && source.RobotsPolicy == RobotsPolicy.Obey;
+    private static bool CanCollect(PostSourceModel source) => source.Family == PostSourceFamily.Site
+        && source.Permission is PostSourcePermission.Open or PostSourcePermission.Granted && source.RobotsPolicy == RobotsPolicy.Obey;
 }

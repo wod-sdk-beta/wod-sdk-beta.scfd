@@ -17,11 +17,11 @@ public sealed class PostStoreTests
         await using var host = await PostHost.StartAsync();
         var capture = Capture(host, "reextract", "An unchanged source snapshot.");
         host.Clock.Advance(TimeSpan.FromHours(1));
-        var saved = PostHost.Value(await host.Posts.SaveCaptureAsync(host.SourceId, null, capture,
+        var saved = PostHost.Value(await host.Posts.SaveCaptureAsync(host.PostSourceId, null, capture,
             Envelope("Original extraction", capture.ContentProjection)));
         host.Clock.Advance(TimeSpan.FromHours(12));
 
-        var replay = PostHost.Value(await host.Posts.SaveCaptureAsync(host.SourceId, null,
+        var replay = PostHost.Value(await host.Posts.SaveCaptureAsync(host.PostSourceId, null,
             capture with { ContentProjection = "New parser projection of the same saved source bytes." },
             Envelope("Corrected extraction", "Complete source text")));
 
@@ -39,12 +39,12 @@ public sealed class PostStoreTests
     {
         await using var host = await PostHost.StartAsync();
         var capture = Capture(host, "checks", "A source post with immutable content.");
-        var saved = PostHost.Value(await host.Posts.SaveCaptureAsync(host.SourceId, null, capture,
+        var saved = PostHost.Value(await host.Posts.SaveCaptureAsync(host.PostSourceId, null, capture,
             Envelope("Checks", capture.ContentProjection) with
             {
                 Extras = new Dictionary<string, System.Text.Json.JsonElement>
                 {
-                    ["source"] = System.Text.Json.JsonSerializer.SerializeToElement(new { schema = "fixture.v1", fields = new { sourceOnly = true } }),
+                    ["source"] = System.Text.Json.JsonSerializer.SerializeToElement(new { schema = "fixture.v1", fields = new { postSourceOnly = true } }),
                 },
             }));
 
@@ -55,7 +55,7 @@ public sealed class PostStoreTests
             ExternalKey = capture.ExternalKey, Signal = LinkSignal.Present, Reason = "seen_again", HttpStatus = 304,
         };
 
-        PostHost.Value(await host.Posts.ObserveLinkAsync(host.SourceId, observation));
+        PostHost.Value(await host.Posts.ObserveLinkAsync(host.PostSourceId, observation));
         var post = PostHost.Value(await host.Posts.GetPostAsync(saved.Post.Id));
         var link = post.Links.Single();
 
@@ -66,7 +66,7 @@ public sealed class PostStoreTests
         link.LastCheckOutcome.Should().Be("Present");
         link.LastCheckHttpStatus.Should().Be(304);
         link.CheckCount.Should().Be(1);
-        link.SourceFields!.Value.GetProperty("fields").GetProperty("sourceOnly").GetBoolean().Should().BeTrue();
+        link.SourceFields!.Value.GetProperty("fields").GetProperty("postSourceOnly").GetBoolean().Should().BeTrue();
         link.LastCheckRunId.Should().BeNull();
         post.Revision.Should().Be(1);
     }
@@ -82,9 +82,9 @@ public sealed class PostStoreTests
         var capture = Capture(host, "concert", "A live concert with enough descriptive text to distinguish this event from other events.");
         var envelope = Envelope("A concert", capture.ContentProjection);
 
-        var first = PostHost.Value(await host.Posts.SaveCaptureAsync(host.SourceId, null, capture, envelope));
+        var first = PostHost.Value(await host.Posts.SaveCaptureAsync(host.PostSourceId, null, capture, envelope));
         host.Clock.Advance(TimeSpan.FromHours(1));
-        var replay = PostHost.Value(await host.Posts.SaveCaptureAsync(host.SourceId, null, capture with { CapturedAtUtc = host.Clock.GetUtcNow() }, envelope));
+        var replay = PostHost.Value(await host.Posts.SaveCaptureAsync(host.PostSourceId, null, capture with { CapturedAtUtc = host.Clock.GetUtcNow() }, envelope));
 
         first.Changed.Should().BeTrue(); replay.Changed.Should().BeFalse(); replay.CaptureId.Should().BeNull();
         replay.Post.Id.Should().Be(first.Post.Id); replay.Post.Revision.Should().Be(1);
@@ -107,18 +107,18 @@ public sealed class PostStoreTests
         var firstCopy = Capture(host, "class-copy-1", text) with { OriginKey = "https://example.com/copy1" };
         var secondCopy = Capture(host, "class-copy-2", text) with { OriginKey = "https://example.com/copy2" };
 
-        var original = PostHost.Value(await host.Posts.SaveCaptureAsync(host.SourceId, null,
+        var original = PostHost.Value(await host.Posts.SaveCaptureAsync(host.PostSourceId, null,
             primary, Envelope("Masterclass", text)));
-        var duplicate = PostHost.Value(await host.Posts.SaveCaptureAsync(host.SourceId, null,
+        var duplicate = PostHost.Value(await host.Posts.SaveCaptureAsync(host.PostSourceId, null,
             firstCopy, Envelope("Masterclass", text)));
-        var another = PostHost.Value(await host.Posts.SaveCaptureAsync(host.SourceId, null,
+        var another = PostHost.Value(await host.Posts.SaveCaptureAsync(host.PostSourceId, null,
             secondCopy, Envelope("Masterclass", text)));
 
         duplicate.Post.Links.Single().Duplicate.Should().Be(new PostDuplicateModel(original.LinkId,
-            original.Post.Id, primary.Url, "exact", 1f) { ReferenceSourceId = host.SourceId });
+            original.Post.Id, primary.Url, "exact", 1f) { ReferencePostSourceId = host.PostSourceId });
         another.Post.Links.Single().Duplicate.Should().Be(duplicate.Post.Links.Single().Duplicate);
 
-        var edit = PostHost.Value(await host.Posts.SaveCaptureAsync(host.SourceId, null,
+        var edit = PostHost.Value(await host.Posts.SaveCaptureAsync(host.PostSourceId, null,
             primary with { CapturedAtUtc = primary.CapturedAtUtc.AddMinutes(1), ContentProjection = newText },
             Envelope("Poetry evening", newText)));
 
@@ -140,15 +140,15 @@ public sealed class PostStoreTests
         {
             Media = [new() { Kind = MediaKind.Image, Url = "https://example.com/media/one.jpg" }],
         };
-        var original = PostHost.Value(await host.Posts.SaveCaptureAsync(host.SourceId, null, post, reading));
-        var alias = PostHost.Value(await host.Posts.SaveCaptureAsync(host.SourceId, null,
+        var original = PostHost.Value(await host.Posts.SaveCaptureAsync(host.PostSourceId, null, post, reading));
+        var alias = PostHost.Value(await host.Posts.SaveCaptureAsync(host.PostSourceId, null,
             post with { ExternalKey = "same-external-url" }, reading));
 
         alias.Post.Id.Should().Be(original.Post.Id);
         alias.Post.Links.Should().OnlyContain(link => link.Duplicate == null);
 
         var other = Capture(host, "second-media", text) with { OriginKey = "https://example.com/post/two" };
-        var differentMedia = PostHost.Value(await host.Posts.SaveCaptureAsync(host.SourceId, null, other,
+        var differentMedia = PostHost.Value(await host.Posts.SaveCaptureAsync(host.PostSourceId, null, other,
             reading with { Media = [new() { Kind = MediaKind.Image, Url = "https://example.com/media/two.jpg" }] }));
 
         differentMedia.Post.Id.Should().NotBe(original.Post.Id);
@@ -159,8 +159,8 @@ public sealed class PostStoreTests
     public async Task SaveCapture_ShouldResolveFieldsByAuthority_WhenOriginsIdentifyTheSamePost()
     {
         await using var host = await PostHost.StartAsync();
-        var secondSource = await host.SourceAsync("voyage.uz", authority: 90);
-        var first = PostHost.Value(await host.Posts.SaveCaptureAsync(host.SourceId, null,
+        var secondPostSource = await host.PostSourceAsync("voyage.uz", authority: 90);
+        var first = PostHost.Value(await host.Posts.SaveCaptureAsync(host.PostSourceId, null,
             Capture(host, "event", "Original organizer event text") with { OriginKey = "https://organizer.example/event/42" }, Envelope("Original title", "Original body") with
             {
                 FieldSources = new Dictionary<string, FieldSource>
@@ -169,7 +169,7 @@ public sealed class PostStoreTests
                     ["text"] = new() { Tier = ExtractionTier.Rules, Rule = "lower-text" },
                 },
             }));
-        var second = PostHost.Value(await host.Posts.SaveCaptureAsync(secondSource, null,
+        var second = PostHost.Value(await host.Posts.SaveCaptureAsync(secondPostSource, null,
             Capture(host, "listing", "Corrected organizer event text", "voyage.uz") with { OriginKey = "https://organizer.example/event/42" }, Envelope("Corrected title", "Corrected body") with
             {
                 Text = null,
@@ -192,9 +192,9 @@ public sealed class PostStoreTests
     {
         await using var host = await PostHost.StartAsync();
         var capture = Capture(host, "shared", "An event published on a shared calendar page with the same repeated template body.");
-        var first = PostHost.Value(await host.Posts.SaveCaptureAsync(host.SourceId, null,
+        var first = PostHost.Value(await host.Posts.SaveCaptureAsync(host.PostSourceId, null,
             capture with { ExternalKey = "event-one", OriginKey = "urn:event:one" }, Envelope("Same title", capture.ContentProjection)));
-        var second = PostHost.Value(await host.Posts.SaveCaptureAsync(host.SourceId, null,
+        var second = PostHost.Value(await host.Posts.SaveCaptureAsync(host.PostSourceId, null,
             capture with { ExternalKey = "event-two", OriginKey = "urn:event:two" }, Envelope("Same title", capture.ContentProjection)));
 
         second.Post.Id.Should().NotBe(first.Post.Id);
@@ -206,28 +206,28 @@ public sealed class PostStoreTests
     {
         await using var host = await PostHost.StartAsync();
         var capture = Capture(host, "deleted", "The event that disappears.");
-        var original = PostHost.Value(await host.Posts.SaveCaptureAsync(host.SourceId, null, capture, Envelope("Delete me", capture.ContentProjection)));
+        var original = PostHost.Value(await host.Posts.SaveCaptureAsync(host.PostSourceId, null, capture, Envelope("Delete me", capture.ContentProjection)));
         var missing = new LinkObservation { ExternalKey = capture.ExternalKey, Signal = LinkSignal.StrongNegative, Reason = "direct_404", HttpStatus = 404 };
 
-        var suspect = PostHost.Value(await host.Posts.ObserveLinkAsync(host.SourceId, missing));
+        var suspect = PostHost.Value(await host.Posts.ObserveLinkAsync(host.PostSourceId, missing));
 
         suspect.State.Should().Be(PostState.Suspect);
         host.Clock.Advance(TimeSpan.FromHours(6));
-        var gone = PostHost.Value(await host.Posts.ObserveLinkAsync(host.SourceId, missing));
+        var gone = PostHost.Value(await host.Posts.ObserveLinkAsync(host.PostSourceId, missing));
 
         gone.State.Should().Be(PostState.Gone);
         host.Clock.Advance(TimeSpan.FromHours(6));
-        var restored = PostHost.Value(await host.Posts.SaveCaptureAsync(host.SourceId, null, capture with { CapturedAtUtc = host.Clock.GetUtcNow() }, Envelope("Delete me", capture.ContentProjection)));
+        var restored = PostHost.Value(await host.Posts.SaveCaptureAsync(host.PostSourceId, null, capture with { CapturedAtUtc = host.Clock.GetUtcNow() }, Envelope("Delete me", capture.ContentProjection)));
 
         restored.Changed.Should().BeFalse(); restored.Post.Id.Should().Be(original.Post.Id);
         restored.Post.State.Should().Be(PostState.Live); restored.Post.Links[0].State.Should().Be(LinkState.Relisted);
     }
 
     [Fact]
-    public async Task Observe_ShouldAbstainFromRollup_WhenSourceHasNoExistenceChecks()
+    public async Task Observe_ShouldAbstainFromRollup_WhenPostSourceHasNoExistenceChecks()
     {
         await using var host = await PostHost.StartAsync();
-        var source = await host.SourceAsync("feed.example", checkPolicy: "none");
+        var source = await host.PostSourceAsync("feed.example", checkPolicy: "none");
         var capture = Capture(host, "item", "A feed entry", "feed.example");
         PostHost.Value(await host.Posts.SaveCaptureAsync(source, null, capture, Envelope("Feed", capture.ContentProjection)));
         var post = PostHost.Value(await host.Posts.ObserveLinkAsync(source,
@@ -240,9 +240,9 @@ public sealed class PostStoreTests
     public async Task Unmerge_ShouldRestoreOriginalLinksAndPreventAutomaticMerge_WhenTheMergeWasWrong()
     {
         await using var host = await PostHost.StartAsync();
-        var first = PostHost.Value(await host.Posts.SaveCaptureAsync(host.SourceId, null,
+        var first = PostHost.Value(await host.Posts.SaveCaptureAsync(host.PostSourceId, null,
             Capture(host, "one", "First event"), Envelope("First", "First event")));
-        var second = PostHost.Value(await host.Posts.SaveCaptureAsync(host.SourceId, null,
+        var second = PostHost.Value(await host.Posts.SaveCaptureAsync(host.PostSourceId, null,
             Capture(host, "two", "Second event"), Envelope("Second", "Second event")));
         var merge = PostHost.Value(await host.Posts.MergeAsync(first.Post.Id, second.Post.Id));
 
@@ -252,7 +252,7 @@ public sealed class PostStoreTests
         PostHost.Value(await host.Posts.GetPostAsync(first.Post.Id)).Links.Should().ContainSingle();
         PostHost.Value(await host.Posts.GetPostAsync(second.Post.Id)).Links.Should().ContainSingle();
 
-        var changed = PostHost.Value(await host.Posts.SaveCaptureAsync(host.SourceId, null,
+        var changed = PostHost.Value(await host.Posts.SaveCaptureAsync(host.PostSourceId, null,
             Capture(host, "two", "First event"), Envelope("First", "First event")));
 
         changed.Post.Id.Should().Be(second.Post.Id);
@@ -263,14 +263,14 @@ public sealed class PostStoreTests
     public async Task ListPosts_ShouldReturnEachPostAsItsSingleReadDoes_NewestChangedFirst_WhenPostsHaveSeveralLinks()
     {
         await using var host = await PostHost.StartAsync();
-        var voyage = await host.SourceAsync("voyage.uz", authority: 90);
-        var afisha = await host.SourceAsync("afisha.uz", authority: 70);
+        var voyage = await host.PostSourceAsync("voyage.uz", authority: 90);
+        var afisha = await host.PostSourceAsync("afisha.uz", authority: 70);
         var ids = new List<Guid>();
         foreach (var name in new[] { "alpha", "beta", "gamma" })
         {
             var text = $"The {name} evening has its own programme, its own hosts and a hall booked for it alone.";
             var post = Guid.Empty;
-            foreach (var (source, domain) in new[] { (host.SourceId, "mstar.uz"), (voyage, "voyage.uz"), (afisha, "afisha.uz") })
+            foreach (var (source, domain) in new[] { (host.PostSourceId, "mstar.uz"), (voyage, "voyage.uz"), (afisha, "afisha.uz") })
             {
                 host.Clock.Advance(TimeSpan.FromMinutes(1));
                 var envelope = source == voyage
@@ -286,7 +286,7 @@ public sealed class PostStoreTests
                     Capture(host, name, text, domain) with { OriginKey = $"https://organizer.example/{name}" }, envelope)).Post.Id;
             }
             if (name == "alpha")
-                PostHost.Value(await host.Posts.ObserveLinkAsync(host.SourceId,
+                PostHost.Value(await host.Posts.ObserveLinkAsync(host.PostSourceId,
                     new LinkObservation { ExternalKey = name, Signal = LinkSignal.Present, Reason = "seen_again", HttpStatus = 304 }));
             ids.Add(post);
         }
@@ -298,7 +298,7 @@ public sealed class PostStoreTests
 
         listed.Select(post => post.Id).Should().Equal(ids[2], ids[1], ids[0]);
         listed.Should().OnlyContain(post => post.Links.Count == 3);
-        listed[2].Links.Single(link => link.SourceId == host.SourceId).CheckCount.Should().Be(1);
+        listed[2].Links.Single(link => link.PostSourceId == host.PostSourceId).CheckCount.Should().Be(1);
         System.Text.Json.JsonSerializer.Serialize(listed, WoW.Two.Sdk.Beta.Be.Foundation.Serialization.JsonOptionsConstants.Default)
             .Should().Be(System.Text.Json.JsonSerializer.Serialize(single, WoW.Two.Sdk.Beta.Be.Foundation.Serialization.JsonOptionsConstants.Default),
                 "the list reads each post, its links and their order as the single read does");

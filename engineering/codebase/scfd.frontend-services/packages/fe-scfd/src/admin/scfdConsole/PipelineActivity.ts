@@ -1,7 +1,7 @@
 import { InertPillVariant } from '@wow-two-beta/fe/presentation/display';
 import { type RunModel, PipelineStageKind, RunStatus, WorkKind } from '../../contracts';
 
-import { distinctReasonWords, plural } from './SourceWords';
+import { distinctReasonWords, plural } from './PostSourceWords';
 
 export const WorkLabels: Record<WorkKind, string> = {
   postPreviewCapture: 'Post Preview Capture',

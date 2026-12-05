@@ -2,8 +2,8 @@ namespace WoW.Two.Sdk.Beta.Be.ScfdAdapters.Ocharo;
 
 /// <summary>One explicitly provisioned private Ocharo workspace, with no secrets in the result.</summary>
 /// <param name="TenantId">The Ocharo tenant.</param>
-/// <param name="Sources">The pipelines and filtered pull routes.</param>
-public sealed record OcharoSetup(Guid TenantId, IReadOnlyList<OcharoSourceRegistration> Sources)
+/// <param name="PostSources">The pipelines and filtered pull routes.</param>
+public sealed record OcharoSetup(Guid TenantId, IReadOnlyList<OcharoPostSourceRegistration> PostSources)
 {
     /// <summary>Gets the tenant's <c>ocharo-events</c> selector subscription when setup was asked for it, else null.</summary>
     public Guid? SelectorSubscriptionId { get; init; }

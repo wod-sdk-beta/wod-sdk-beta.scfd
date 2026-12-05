@@ -33,14 +33,14 @@ public sealed class SubscriptionPreviewTests
     public async Task Preview_ShouldCountMatchedNoMatchAndPending_InTheWindow()
     {
         await using var host = await PreviewHost.StartAsync();
-        await host.SeedAsync(host.SourceId, "last-season", "Last season's fair", PostKind.Event, TagsFor("event", "style-fashion/high-fashion"));
+        await host.SeedAsync(host.PostSourceId, "last-season", "Last season's fair", PostKind.Event, TagsFor("event", "style-fashion/high-fashion"));
         host.Clock.Advance(TimeSpan.FromDays(40));
-        var fashion = await host.SeedAsync(host.SourceId, "fashion-week", "Fashion week", PostKind.Event,
+        var fashion = await host.SeedAsync(host.PostSourceId, "fashion-week", "Fashion week", PostKind.Event,
             TagsFor("event", "style-fashion/high-fashion"), titleEn: "Tashkent Fashion Week");
         host.Clock.Advance(TimeSpan.FromMinutes(1));
-        await host.SeedAsync(host.SourceId, "beauty-expo", "Beauty expo", PostKind.Event, TagsFor("event", $"{Beauty}/skin-care", "cosmetics"));
+        await host.SeedAsync(host.PostSourceId, "beauty-expo", "Beauty expo", PostKind.Event, TagsFor("event", $"{Beauty}/skin-care", "cosmetics"));
         host.Clock.Advance(TimeSpan.FromMinutes(1));
-        await host.SeedAsync(host.SourceId, "untagged", "A fresh post with no answer yet", PostKind.Event);
+        await host.SeedAsync(host.PostSourceId, "untagged", "A fresh post with no answer yet", PostKind.Event);
 
         var preview = PostHost.Value(await host.Preview.PreviewAsync(host.Request(Fashion())));
 
@@ -95,7 +95,7 @@ public sealed class SubscriptionPreviewTests
         await using var host = await PreviewHost.StartAsync();
         await SeedClauseCasesAsync(host);
         host.Clock.Advance(TimeSpan.FromMinutes(1));
-        var unsure = await host.SeedAsync(host.SourceId, "unsure", "An unsure post", PostKind.Event, TagsFor(null, "style-fashion/high-fashion"));
+        var unsure = await host.SeedAsync(host.PostSourceId, "unsure", "An unsure post", PostKind.Event, TagsFor(null, "style-fashion/high-fashion"));
 
         var preview = PostHost.Value(await host.Preview.PreviewAsync(host.Request(Fashion())));
 
@@ -111,13 +111,13 @@ public sealed class SubscriptionPreviewTests
     public async Task Preview_ShouldCountWhatEachVetoRemoves_ForDomainTopicAndTimeframe()
     {
         await using var host = await PreviewHost.StartAsync();
-        await host.SeedAsync(host.SourceId, "past-show", "A past show", PostKind.Event, [.. TagsFor("event", "style-fashion/high-fashion"), "timeframe:past"]);
+        await host.SeedAsync(host.PostSourceId, "past-show", "A past show", PostKind.Event, [.. TagsFor("event", "style-fashion/high-fashion"), "timeframe:past"]);
         host.Clock.Advance(TimeSpan.FromMinutes(1));
-        await host.SeedAsync(host.SourceId, "beauty-expo", "Beauty expo", PostKind.Event, TagsFor("event", $"{Beauty}/skin-care"));
+        await host.SeedAsync(host.PostSourceId, "beauty-expo", "Beauty expo", PostKind.Event, TagsFor("event", $"{Beauty}/skin-care"));
         host.Clock.Advance(TimeSpan.FromMinutes(1));
-        await host.SeedAsync(host.SourceId, "marathon-show", "A fashion marathon", PostKind.Event, TagsFor("event", "style-fashion/high-fashion", "marathon"));
+        await host.SeedAsync(host.PostSourceId, "marathon-show", "A fashion marathon", PostKind.Event, TagsFor("event", "style-fashion/high-fashion", "marathon"));
         host.Clock.Advance(TimeSpan.FromMinutes(1));
-        await host.SeedAsync(host.SourceId, "upcoming-show", "An upcoming show", PostKind.Event, [.. TagsFor("event", "style-fashion/high-fashion"), "timeframe:upcoming"]);
+        await host.SeedAsync(host.PostSourceId, "upcoming-show", "An upcoming show", PostKind.Event, [.. TagsFor("event", "style-fashion/high-fashion"), "timeframe:upcoming"]);
         var selector = new SubscriptionSelector
         {
             SubjectTypes = ["event"], Domains = [new SelectorDomain { Key = "style-fashion" }],
@@ -138,41 +138,41 @@ public sealed class SubscriptionPreviewTests
     }
 
     [Fact]
-    public async Task Preview_ShouldBreakCountsDownBySource()
+    public async Task Preview_ShouldBreakCountsDownByPostSource()
     {
         await using var host = await PreviewHost.StartAsync();
         var publisher = PostHost.Value(await host.Registry.DeclarePostPublisherAsync(new PostPublisherDeclaration { Name = "Publisher A" }));
-        var sourceA = await host.SourceAsync("a.example");
-        PostHost.Value(await host.Registry.UpdateSourceAsync(sourceA, new SourceUpdate { Name = "Source A", PostPublisherId = publisher.Id }));
-        var sourceB = await host.SourceAsync("b.example");
-        await host.SeedAsync(sourceA, "a-fashion", "A fashion fair", PostKind.Event, TagsFor("event", "style-fashion/high-fashion"));
+        var postSourceA = await host.PostSourceAsync("a.example");
+        PostHost.Value(await host.Registry.UpdatePostSourceAsync(postSourceA, new PostSourceUpdate { Name = "Source A", PostPublisherId = publisher.Id }));
+        var postSourceB = await host.PostSourceAsync("b.example");
+        await host.SeedAsync(postSourceA, "a-fashion", "A fashion fair", PostKind.Event, TagsFor("event", "style-fashion/high-fashion"));
         host.Clock.Advance(TimeSpan.FromMinutes(1));
-        await host.SeedAsync(sourceA, "a-untagged", "An untagged fair", PostKind.Event);
+        await host.SeedAsync(postSourceA, "a-untagged", "An untagged fair", PostKind.Event);
         host.Clock.Advance(TimeSpan.FromMinutes(1));
-        await host.SeedAsync(sourceB, "b-fashion", "Another fashion fair", PostKind.Event, TagsFor("event", "style-fashion/womens-fashion"));
+        await host.SeedAsync(postSourceB, "b-fashion", "Another fashion fair", PostKind.Event, TagsFor("event", "style-fashion/womens-fashion"));
 
         var all = PostHost.Value(await host.Preview.PreviewAsync(host.Request(Fashion())));
 
-        all.Sources.Should().Equal(
-            new PreviewSourceCount { SourceId = sourceA, Name = "Source A", PostPublisherId = publisher.Id, Considered = 2, Matched = 1, Pending = 1 },
-            new PreviewSourceCount { SourceId = sourceB, Considered = 1, Matched = 1 });
+        all.PostSources.Should().Equal(
+            new PreviewPostSourceCount { PostSourceId = postSourceA, Name = "Source A", PostPublisherId = publisher.Id, Considered = 2, Matched = 1, Pending = 1 },
+            new PreviewPostSourceCount { PostSourceId = postSourceB, Considered = 1, Matched = 1 });
 
         var publisherOnly = PostHost.Value(await host.Preview.PreviewAsync(host.Request(Fashion() with
         {
-            Sources = new SelectorSources { Include = [new SelectorSourceRef { PostPublisherId = publisher.Id }] },
+            PostSources = new SelectorPostSources { Include = [new SelectorPostSourceRef { PostPublisherId = publisher.Id }] },
         })));
 
         publisherOnly.Considered.Should().Be(3);
         publisherOnly.NoMatch.Should().Be(1);
-        publisherOnly.Sources.Select(row => row.SourceId).Should().Equal(sourceA);
+        publisherOnly.PostSources.Select(row => row.PostSourceId).Should().Equal(postSourceA);
 
         var withoutA = PostHost.Value(await host.Preview.PreviewAsync(host.Request(Fashion() with
         {
-            Sources = new SelectorSources { Exclude = [new SelectorSourceRef { SourceId = sourceA }] },
+            PostSources = new SelectorPostSources { Exclude = [new SelectorPostSourceRef { PostSourceId = postSourceA }] },
         })));
 
         withoutA.Matched.Should().Be(1);
-        withoutA.Sources.Should().ContainSingle().Which.SourceId.Should().Be(sourceB);
+        withoutA.PostSources.Should().ContainSingle().Which.PostSourceId.Should().Be(postSourceB);
     }
 
     [Fact]
@@ -208,16 +208,16 @@ public sealed class SubscriptionPreviewTests
         Refused(await host.Preview.PreviewAsync(host.Request(new SubscriptionSelector { ExcludeDomains = ["no-such-domain"] })), AppErrorType.Validation);
         Refused(await host.Preview.PreviewAsync(host.Request(Fashion() with
         {
-            Sources = new SelectorSources { Exclude = [new SelectorSourceRef { PostPublisherId = Guid.NewGuid() }] },
+            PostSources = new SelectorPostSources { Exclude = [new SelectorPostSourceRef { PostPublisherId = Guid.NewGuid() }] },
         })), AppErrorType.Validation);
         Refused(await host.Preview.PreviewAsync(host.Request(Fashion() with
         {
-            Sources = new SelectorSources { Include = [new SelectorSourceRef { PipelineId = Guid.NewGuid() }] },
+            PostSources = new SelectorPostSources { Include = [new SelectorPostSourceRef { PipelineId = Guid.NewGuid() }] },
         })), AppErrorType.Validation);
 
         PostHost.Value(await host.Preview.PreviewAsync(host.Request(Fashion() with
         {
-            Sources = new SelectorSources { Include = [new SelectorSourceRef { PipelineId = host.PipelineId }, new SelectorSourceRef { SourceId = host.SourceId }] },
+            PostSources = new SelectorPostSources { Include = [new SelectorPostSourceRef { PipelineId = host.PipelineId }, new SelectorPostSourceRef { PostSourceId = host.PostSourceId }] },
         }))).Considered.Should().Be(0);
     }
 
@@ -247,15 +247,15 @@ public sealed class SubscriptionPreviewTests
     /// and a listing, all tagged as Layer 1 would.</summary>
     private static async Task SeedClauseCasesAsync(PreviewHost host)
     {
-        await host.SeedAsync(host.SourceId, "marathon", "A marathon", PostKind.Event, TagsFor("event", "sports/running", "marathon"));
+        await host.SeedAsync(host.PostSourceId, "marathon", "A marathon", PostKind.Event, TagsFor("event", "sports/running", "marathon"));
         host.Clock.Advance(TimeSpan.FromMinutes(1));
-        await host.SeedAsync(host.SourceId, "beauty-expo", "Beauty expo", PostKind.Event, TagsFor("event", $"{Beauty}/skin-care", "cosmetics", "skin-care"));
+        await host.SeedAsync(host.PostSourceId, "beauty-expo", "Beauty expo", PostKind.Event, TagsFor("event", $"{Beauty}/skin-care", "cosmetics", "skin-care"));
         host.Clock.Advance(TimeSpan.FromMinutes(1));
-        await host.SeedAsync(host.SourceId, "high-fashion", "High fashion event", PostKind.Event, TagsFor("event", "style-fashion/high-fashion"));
+        await host.SeedAsync(host.PostSourceId, "high-fashion", "High fashion event", PostKind.Event, TagsFor("event", "style-fashion/high-fashion"));
         host.Clock.Advance(TimeSpan.FromMinutes(1));
-        await host.SeedAsync(host.SourceId, "beauty-show", "Beauty show", PostKind.Event, TagsFor("event", $"{Beauty}/makeup-and-accessories", "cosmetics", "fashion-show"));
+        await host.SeedAsync(host.PostSourceId, "beauty-show", "Beauty show", PostKind.Event, TagsFor("event", $"{Beauty}/makeup-and-accessories", "cosmetics", "fashion-show"));
         host.Clock.Advance(TimeSpan.FromMinutes(1));
-        await host.SeedAsync(host.SourceId, "listing", "A listing", PostKind.Event, TagsFor("listing", "style-fashion/high-fashion"));
+        await host.SeedAsync(host.PostSourceId, "listing", "A listing", PostKind.Event, TagsFor("listing", "style-fashion/high-fashion"));
     }
 
     private static SubscriptionSelector Fashion() => new()
@@ -285,7 +285,7 @@ public sealed class SubscriptionPreviewTests
         internal IRegistrationBroker Registry => scope.ServiceProvider.GetRequiredService<IRegistrationBroker>();
         internal ISubscriptionPreviewBroker Preview => scope.ServiceProvider.GetRequiredService<ISubscriptionPreviewBroker>();
         internal Guid TenantId { get; private set; }
-        internal Guid SourceId { get; private set; }
+        internal Guid PostSourceId { get; private set; }
         internal Guid PipelineId { get; private set; }
 
         internal static async Task<PreviewHost> StartAsync()
@@ -299,10 +299,10 @@ public sealed class SubscriptionPreviewTests
             await provider.MigrateScfdOnStartupAsync("test");
             var host = new PreviewHost(provider, provider.CreateAsyncScope(), connectionString, clock);
             host.TenantId = PostHost.Value(await host.Registry.RegisterTenantAsync(new TenantRegistration { Slug = "events", Name = "Events" })).Id;
-            host.SourceId = await host.SourceAsync("mstar.uz");
+            host.PostSourceId = await host.PostSourceAsync("mstar.uz");
             host.PipelineId = PostHost.Value(await host.Registry.DeclarePipelineAsync(new PipelineDeclaration
             {
-                SourceId = host.SourceId,
+                PostSourceId = host.PostSourceId,
                 Schedules = [new ScheduleDeclaration { Kind = WorkKind.Capture, Mode = ScheduleMode.Interval, Every = TimeSpan.FromHours(1) }],
             })).Id;
 
@@ -312,16 +312,16 @@ public sealed class SubscriptionPreviewTests
         internal SubscriptionPreviewRequest Request(SubscriptionSelector selector) =>
             new() { TenantId = TenantId, Selector = selector };
 
-        internal async Task<Guid> SourceAsync(string handle) =>
-            PostHost.Value(await Registry.RegisterSourceAsync(new SourceRegistration
+        internal async Task<Guid> PostSourceAsync(string handle) =>
+            PostHost.Value(await Registry.RegisterPostSourceAsync(new PostSourceRegistration
             {
-                Family = SourceFamily.Site, Handle = handle,
-                Posture = SourcePosture.OwnFetch,
+                Family = PostSourceFamily.Site, Handle = handle,
+                Posture = PostSourcePosture.OwnFetch,
             })).Id;
 
         /// <summary>Saves one capture whose envelope carries the Layer 1 tags, as a resolved answer would; captures that name
         /// the same <paramref name="origin"/> resolve to one post.</summary>
-        internal async Task<Guid> SeedAsync(Guid sourceId, string key, string title, PostKind kind, IReadOnlyList<string>? tags = null, string? titleEn = null,
+        internal async Task<Guid> SeedAsync(Guid postSourceId, string key, string title, PostKind kind, IReadOnlyList<string>? tags = null, string? titleEn = null,
             string? origin = null)
         {
             var capture = new Capture
@@ -330,7 +330,7 @@ public sealed class SubscriptionPreviewTests
                 CapturedAtUtc = Clock.GetUtcNow(), Body = Encoding.UTF8.GetBytes($"{title} {key}"), ContentProjection = $"{title} {key}",
                 HttpStatus = 200, ContentType = "text/html", OriginKey = origin,
             };
-            var saved = PostHost.Value(await Posts.SaveCaptureAsync(sourceId, null, capture,
+            var saved = PostHost.Value(await Posts.SaveCaptureAsync(postSourceId, null, capture,
                 Envelope(title, capture.ContentProjection, kind, tags ?? [], titleEn)));
 
             return saved.Post.Id;

@@ -33,7 +33,7 @@ public sealed class SubscriptionOperationsTests
 
     /// <summary>Ocharo's selector in miniature: events under style-fashion except beauty, or under the apparel industry, or on a
     /// clothing topic.</summary>
-    private static SubscriptionSelector OcharoLike(Guid sourceId) => new()
+    private static SubscriptionSelector OcharoLike(Guid postSourceId) => new()
     {
         SubjectTypes = ["event"],
         Domains =
@@ -42,7 +42,7 @@ public sealed class SubscriptionOperationsTests
             new SelectorDomain { Key = "business-and-finance/industries/apparel-industry" },
         ],
         Topics = ["fashion-show", "textile"],
-        Sources = new SelectorSources { Include = [new SelectorSourceRef { SourceId = sourceId }] },
+        PostSources = new SelectorPostSources { Include = [new SelectorPostSourceRef { PostSourceId = postSourceId }] },
     };
 
     [Fact]
@@ -50,8 +50,8 @@ public sealed class SubscriptionOperationsTests
     {
         await using var host = await PostHost.StartAsync();
         await using var scope = Open(host);
-        var second = await host.SourceAsync("second.uz");
-        var subscription = PostHost.Value(await scope.Delivery.SubscribeAsync(Declaration(host, OcharoLike(host.SourceId))));
+        var second = await host.PostSourceAsync("second.uz");
+        var subscription = PostHost.Value(await scope.Delivery.SubscribeAsync(Declaration(host, OcharoLike(host.PostSourceId))));
 
         var week = await SaveAsync(host, scope, "week", "Tashkent Fashion Week", "A fashion week.", FashionTags);
         var build = await SaveAsync(host, scope, "build", "Build & Co", "Стройматериалы, аксессуары для дома: аксессуар к каждому заказу.",
@@ -83,7 +83,7 @@ public sealed class SubscriptionOperationsTests
         caex.Selector.Should().Be(SelectorVerdict.NoMatch);
         caex.Clauses.Should().Equal("no-subject");
         caex.Title.Should().Be("Build & Co");
-        caex.Source.Should().Be("site/mstar.uz");
+        caex.PostSource.Should().Be("site/mstar.uz");
         caex.SubjectType.Should().Be("event");
         caex.Domains.Should().Equal("business-and-finance");
         caex.Topics.Should().Equal("building-materials");
@@ -189,12 +189,12 @@ public sealed class SubscriptionOperationsTests
         await using var host = await PostHost.StartAsync();
         await using var scope = Open(host);
         var publisher = PostHost.Value(await host.Registry.DeclarePostPublisherAsync(new PostPublisherDeclaration { Name = "Afisha" }));
-        PostHost.Value(await host.Registry.UpdateSourceAsync(host.SourceId, new SourceUpdate { PostPublisherId = publisher.Id }));
+        PostHost.Value(await host.Registry.UpdatePostSourceAsync(host.PostSourceId, new PostSourceUpdate { PostPublisherId = publisher.Id }));
         var selector = Fashion with
         {
-            Sources = new SelectorSources
+            PostSources = new SelectorPostSources
             {
-                Include = [new SelectorSourceRef { PostPublisherId = publisher.Id, Context = new Dictionary<string, string> { ["defaultKind"] = "exhibition" } }],
+                Include = [new SelectorPostSourceRef { PostPublisherId = publisher.Id, Context = new Dictionary<string, string> { ["defaultKind"] = "exhibition" } }],
             },
         };
         var subscription = PostHost.Value(await scope.Delivery.SubscribeAsync(Declaration(host, selector)));
@@ -317,7 +317,7 @@ public sealed class SubscriptionOperationsTests
         await using var host = await PostHost.StartAsync();
         await using var scope = Open(host);
         var seed = await SeedAdoptionAsync(host, scope);
-        PostHost.Value(await scope.Posts.ObserveLinkAsync(host.SourceId,
+        PostHost.Value(await scope.Posts.ObserveLinkAsync(host.PostSourceId,
             new LinkObservation { ExternalKey = "b", Signal = LinkSignal.StrongNegative, Reason = "direct_410", HttpStatus = 410 }));
 
         (await host.ScalarAsync<string>("SELECT state FROM scfd.posts WHERE id=@id", ("id", seed.B))).Should().Be("gone", "the old subscription's post was deleted");
@@ -411,8 +411,8 @@ public sealed class SubscriptionOperationsTests
 
     /// <summary>Saves a capture whose envelope carries <paramref name="tags"/> as the Layer 1 answer; none leaves it untagged.</summary>
     private static async Task<CaptureSaveResult> SaveAsync(PostHost host, OperationsScope scope, string key, string title, string text, string[]? tags = null,
-        Guid? sourceId = null, string domain = "mstar.uz") =>
-        PostHost.Value(await scope.Posts.SaveCaptureAsync(sourceId ?? host.SourceId, null, PostStoreTests.Capture(host, key, text, domain),
+        Guid? postSourceId = null, string domain = "mstar.uz") =>
+        PostHost.Value(await scope.Posts.SaveCaptureAsync(postSourceId ?? host.PostSourceId, null, PostStoreTests.Capture(host, key, text, domain),
             Tagged(title, text, tags ?? [])));
 
     private static async Task<CaptureSaveResult> ReviseAsync(PostHost host, OperationsScope scope, string key, string title, string text, string[] tags)

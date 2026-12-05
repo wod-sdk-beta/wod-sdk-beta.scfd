@@ -32,7 +32,7 @@ public sealed class OcharoRegistryHostTests
         });
         builder.Configuration.AddInMemoryCollection(new Dictionary<string, string?>
         {
-            ["DatabaseSettings:ConnectionString"] = await SourcePostgres.NewDatabaseAsync(),
+            ["DatabaseSettings:ConnectionString"] = await PostSourcePostgres.NewDatabaseAsync(),
             ["Scfd:Operator:ApiKey"] = operatorKey,
             ["Scfd:Worker:Enabled"] = "false",
             ["AllowedHosts"] = "localhost",
@@ -48,23 +48,23 @@ public sealed class OcharoRegistryHostTests
         await host.StartAsync();
 
         using HttpClient client = host.GetTestClient();
-        (await client.GetAsync("/api/ocharo/sources/registry")).StatusCode.Should().Be(HttpStatusCode.Unauthorized);
+        (await client.GetAsync("/api/ocharo/post-sources/registry")).StatusCode.Should().Be(HttpStatusCode.Unauthorized);
         client.DefaultRequestHeaders.Add("X-Api-Key", operatorKey);
-        var registry = await Data(await client.GetAsync("/api/ocharo/sources/registry"));
+        var registry = await Data(await client.GetAsync("/api/ocharo/post-sources/registry"));
 
         registry.GetProperty("format").GetString().Should().Be("ocharo.event-sources.v1");
         registry.GetProperty("postPublishers").GetArrayLength().Should().Be(125);
         (await Data(await client.GetAsync("/api/tenants"))).GetArrayLength().Should().Be(0);
 
         var selection = new { postPublisherIds = new[] { "caex" } };
-        var route = (await Data(await client.PostAsJsonAsync("/api/ocharo/sources/setup", selection)))
-            .GetProperty("sources").EnumerateArray().Single(item => item.GetProperty("channelId").GetString() == "calendar");
+        var route = (await Data(await client.PostAsJsonAsync("/api/ocharo/post-sources/setup", selection)))
+            .GetProperty("postSources").EnumerateArray().Single(item => item.GetProperty("channelId").GetString() == "calendar");
 
         route.GetProperty("postPublisherId").GetString().Should().Be("caex");
         string pipelineId = route.GetProperty("pipelineId").GetString()!;
         string subscriptionId = route.GetProperty("subscriptionId").GetString()!;
-        var repeated = (await Data(await client.PostAsJsonAsync("/api/ocharo/sources/setup", selection)))
-            .GetProperty("sources").EnumerateArray().Single(item => item.GetProperty("channelId").GetString() == "calendar");
+        var repeated = (await Data(await client.PostAsJsonAsync("/api/ocharo/post-sources/setup", selection)))
+            .GetProperty("postSources").EnumerateArray().Single(item => item.GetProperty("channelId").GetString() == "calendar");
 
         repeated.GetProperty("subscriptionId").GetString().Should().Be(subscriptionId);
         fetcher.Calls.Should().Be(0);
@@ -75,7 +75,7 @@ public sealed class OcharoRegistryHostTests
         var delivery = first.GetProperty("data").EnumerateArray().Should().ContainSingle().Subject;
         var payload = delivery.GetProperty("data");
         delivery.GetProperty("context").GetProperty("postPublisher").GetString().Should().Be("caex");
-        delivery.GetProperty("context").GetProperty("sourceChannel").GetString().Should().Be("calendar");
+        delivery.GetProperty("context").GetProperty("postSourceChannel").GetString().Should().Be("calendar");
         delivery.GetProperty("context").TryGetProperty("review", out _).Should().BeFalse();
         payload.GetProperty("schema").GetString().Should().Be("wow2.event.v1");
         payload.GetProperty("title").GetString().Should().Be("TITF 2026");

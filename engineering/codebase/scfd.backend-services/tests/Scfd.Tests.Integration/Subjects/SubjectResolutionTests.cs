@@ -21,10 +21,10 @@ public sealed class SubjectResolutionTests
     private const string Tfw = "Tashkent Fashion Week";
 
     [Fact]
-    public async Task TwoYearsFromTwoSources_ShouldMakeOneEvent_WithAnAnnualCadenceAndAPredictedThird()
+    public async Task TwoYearsFromTwoPostSources_ShouldMakeOneEvent_WithAnAnnualCadenceAndAPredictedThird()
     {
         await using var host = await StartAsync();
-        var other = await host.SourceAsync("moda.uz");
+        var other = await host.PostSourceAsync("moda.uz");
 
         var (first, created) = await host.EventAsync("tfw-2025", Event(Tfw, "Toshkent moda haftaligi", [Run("2025-10-20", "2025-10-25")]));
         var (second, bound) = await host.EventAsync("nedelya", Event(Tfw, "Неделя моды в Ташкенте", [Run("2026-10-19", "2026-10-24")], city: "Ташкент"),
@@ -53,7 +53,7 @@ public sealed class SubjectResolutionTests
         detail.Subject.PrimaryDomain.Should().Be("style-fashion/womens-fashion");
         detail.Subject.Facts.GetRawText().Should().NotContain("evidence").And.NotContain("Kirish");
         detail.Years.Select(year => year.Year).Should().Equal(2025, 2026, 2027);
-        detail.Relations.Select(relation => (relation.PostId, relation.Role, relation.Source)).Should().Equal(
+        detail.Relations.Select(relation => (relation.PostId, relation.Role, relation.PostSource)).Should().Equal(
             (first, "announcement", "mstar.uz"), (second, "announcement", "moda.uz"), (third, "announcement", "mstar.uz"));
 
         var hits = (await host.Subjects().SearchAsync(new SubjectSearchRequest { Query = "Неделя моды Ташкент", Domain = "style-fashion" }))
@@ -204,7 +204,7 @@ public sealed class SubjectResolutionTests
     public async Task Listings_ShouldTakeTheSameAuthorsRepostAsAnUpdate_AndAnotherAuthorsAdAsASecondOffer()
     {
         await using var host = await StartAsync();
-        var olx = await host.SourceAsync("www.olx.uz");
+        var olx = await host.PostSourceAsync("www.olx.uz");
         const string ownerOne = "https://www.olx.uz/list/user/one/", ownerTwo = "https://www.olx.uz/list/user/two/";
 
         var first = await host.PostAsync("a1", "Ijaraga 2 xonali kvartira 500", olx, "www.olx.uz", ownerOne);
@@ -254,7 +254,7 @@ public sealed class SubjectResolutionTests
     public async Task Merge_ShouldKeepEachAuthorsLatestOffer_ByItsLastUpdate()
     {
         await using var host = await StartAsync();
-        var olx = await host.SourceAsync("www.olx.uz");
+        var olx = await host.PostSourceAsync("www.olx.uz");
         const string ownerOne = "https://www.olx.uz/list/user/one/", ownerThree = "https://www.olx.uz/list/user/three/";
 
         var first = await host.PostAsync("c1", "Ijaraga 2 xonali kvartira 500", olx, "www.olx.uz", ownerOne);

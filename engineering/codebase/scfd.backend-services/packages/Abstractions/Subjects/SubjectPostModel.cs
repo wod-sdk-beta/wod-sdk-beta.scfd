@@ -27,10 +27,10 @@ public sealed record SubjectPostModel
     public string? Link { get; init; }
 
     /// <summary>Gets the source that published that link.</summary>
-    public Guid? SourceId { get; init; }
+    public Guid? PostSourceId { get; init; }
 
     /// <summary>Gets that source's display name, else its handle.</summary>
-    public string? Source { get; init; }
+    public string? PostSource { get; init; }
 
     /// <summary>Gets when the post was published, as a partial ISO 8601 string as precise as the source said.</summary>
     public string? PostedAt { get; init; }

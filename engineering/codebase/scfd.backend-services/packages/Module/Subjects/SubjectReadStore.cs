@@ -11,7 +11,7 @@ internal sealed record SubjectHit(Guid Id, string SubjectType, string Name, stri
     DateTimeOffset LastSeenAt, decimal? Score);
 
 /// <summary>Represents a subject's counts across its occurrences and surviving posts.</summary>
-internal sealed record SubjectCounts(long Occurrences, DateOnly? Predicted, long Posts, long Sources);
+internal sealed record SubjectCounts(long Occurrences, DateOnly? Predicted, long Posts, long PostSources);
 
 /// <summary>Holds the read SQL of <see cref="ISubjectsBroker"/> over the subject layer's tables and the change feed
 /// (<c>scfd.subject_events</c>). A bound post counts while it survives: neither merged into another post nor purged.</summary>
@@ -157,7 +157,7 @@ internal static class SubjectReadStore
             {
                 PostId = reader.GetGuid(0), Role = reader.GetString(1), Changes = reader.GetFieldValue<string[]>(2),
                 OccurrenceId = reader.IsDBNull(3) ? null : reader.GetGuid(3), Year = reader.GetInt32(4), Title = Text(reader, 5),
-                Link = Text(reader, 6), SourceId = reader.IsDBNull(7) ? null : reader.GetGuid(7), Source = Text(reader, 8),
+                Link = Text(reader, 6), PostSourceId = reader.IsDBNull(7) ? null : reader.GetGuid(7), PostSource = Text(reader, 8),
                 PostedAt = Text(reader, 9), FirstSeenAtUtc = reader.GetFieldValue<DateTimeOffset>(10), BoundAtUtc = reader.GetFieldValue<DateTimeOffset>(11),
             }, reader.GetString(12)));
 

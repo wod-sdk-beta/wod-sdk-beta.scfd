@@ -409,8 +409,8 @@ public static partial class SubscriptionsVerb
                 + $"{model.Matched} matched, {model.NoMatch} no match, {model.Pending} pending" + (model.Truncated ? " (truncated)" : ""));
             foreach (var clause in model.Clauses)
                 await error.WriteLineAsync($"  {clause.Clause} adds {clause.Adds} removes {clause.Removes}");
-            foreach (var source in model.Sources)
-                await error.WriteLineAsync($"  source {source.Name ?? source.SourceId.ToString("D")}: {source.Considered} considered, {source.Matched} matched, {source.Pending} pending");
+            foreach (var source in model.PostSources)
+                await error.WriteLineAsync($"  source {source.Name ?? source.PostSourceId.ToString("D")}: {source.Considered} considered, {source.Matched} matched, {source.Pending} pending");
             await WriteResultAsync(new
             {
                 subscription = label,
@@ -422,7 +422,7 @@ public static partial class SubscriptionsVerb
                 noMatch = model.NoMatch,
                 pending = model.Pending,
                 truncated = model.Truncated,
-                sources = model.Sources,
+                postSources = model.PostSources,
                 clauses = model.Clauses,
                 samples = model.Samples.Select(Cleaned).ToArray(),
                 nearMisses = model.NearMisses.Select(Cleaned).ToArray(),
@@ -448,7 +448,7 @@ public static partial class SubscriptionsVerb
                 + $"{diff.OutOfScope} out of scope, {diff.Both} both, {diff.FilterOnly} filter only, {diff.SelectorOnly} selector only, {diff.Neither} neither, "
                 + $"{diff.Pending} pending, {diff.FilterUndecided} filter undecided");
             foreach (var item in diff.Items)
-                await error.WriteLineAsync($"  {item.PostId:D} filter {item.Filter} selector {Label(item.Selector)} [{string.Join(", ", item.Clauses)}] {item.Source ?? "-"}");
+                await error.WriteLineAsync($"  {item.PostId:D} filter {item.Filter} selector {Label(item.Selector)} [{string.Join(", ", item.Clauses)}] {item.PostSource ?? "-"}");
             await WriteResultAsync(diff);
 
             return 0;

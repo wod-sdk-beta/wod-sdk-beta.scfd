@@ -23,7 +23,7 @@ import { modelLabel } from './ProcessedWords';
 
 import ProviderMark from './ProviderMark.vue';
 import RunFacts from './RunFacts.vue';
-import { clockOf, statusWords } from './SourceWords';
+import { clockOf, statusWords } from './PostSourceWords';
 import { CoarseHitArea, Padding, Size } from '@wow-two-beta/fe/foundation/styles';
 import { Glyph } from './PostGlyphs';
 

@@ -5,7 +5,7 @@ import { Icon } from '@wow-two-beta/fe/foundation/icons';
 import { CoarseHitArea, Size, FocusRing } from '@wow-two-beta/fe/foundation/styles';
 import { InertPill, type InertPillVariant } from '@wow-two-beta/fe/presentation/display';
 import { Tooltip } from '@wow-two-beta/fe/presentation/overlays';
-import { ageOf, agoOf, eventDatesOf } from './SourceWords';
+import { ageOf, agoOf, eventDatesOf } from './PostSourceWords';
 import { PostDateKind } from './PostDateKind';
 
 const PostDates: Record<PostDateKind, { label: string; icon: Component }> = {

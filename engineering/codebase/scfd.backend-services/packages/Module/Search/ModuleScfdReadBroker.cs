@@ -9,8 +9,8 @@ namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Search;
 internal sealed class ModuleScfdReadBroker(IPostSearchService search, IPostBroker posts) : IScfdReadBroker
 {
     /// <inheritdoc />
-    public Task<Result<PostSearchSources>> GetAllSources(CancellationToken cancellationToken = default) =>
-        search.GetAllSources(cancellationToken);
+    public Task<Result<PostSearchSources>> GetAllPostSources(CancellationToken cancellationToken = default) =>
+        search.GetAllPostSources(cancellationToken);
 
     /// <inheritdoc />
     public Task<Result<PostModel>> GetPostById(Guid postId, CancellationToken cancellationToken = default) =>

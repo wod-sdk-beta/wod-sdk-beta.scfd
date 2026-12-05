@@ -10,7 +10,7 @@ namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Engine;
 /// <summary>Collects observations from one claimed step without making network calls inside a transaction.</summary>
 internal sealed class EngineStepContext(
     ResolvedPlan plan,
-    SourceModel source,
+    PostSourceModel source,
     HttpClient http,
     IChallengeDetector challenges,
     TimeProvider clock,
@@ -19,7 +19,7 @@ internal sealed class EngineStepContext(
     StepTrace trace) : IStepContext
 {
     public ResolvedPlan Plan { get; } = plan;
-    public SourceModel Source { get; } = source;
+    public PostSourceModel PostSource { get; } = source;
     public PipelineScope Scope { get; } = scope;
     public PipelineLimits Limits { get; init; } = new();
     internal AdapterDescriptor? Adapter { get; init; }
@@ -31,14 +31,14 @@ internal sealed class EngineStepContext(
     internal List<StepSignal> Signals { get; } = [];
 
     public bool AllowsDestination(Uri destination) =>
-        !Scope.RestrictToPath || RunPlanner.InScope(destination.AbsoluteUri, Source, Scope, Adapter);
+        !Scope.RestrictToPath || RunPlanner.InScope(destination.AbsoluteUri, PostSource, Scope, Adapter);
 
-    public Task<ISourceRequestLease> AcquireRequestAsync(CancellationToken cancellationToken = default) =>
-        SourceRequestGate.AcquireAsync(HostRequests ?? throw new InvalidOperationException("Durable request pacing is not registered."),
+    public Task<IPostSourceRequestLease> AcquireRequestAsync(CancellationToken cancellationToken = default) =>
+        PostSourceRequestGate.AcquireAsync(HostRequests ?? throw new InvalidOperationException("Durable request pacing is not registered."),
             Plan.HostKey, Clock, cancellationToken, Plan.Requirements.MinDelay, Plan.Requirements.QueueAtHostPace);
 
-    public Task<ISourceRequestLease> AcquireRequestAsync(TimeSpan minimumDelay, CancellationToken cancellationToken) =>
-        SourceRequestGate.AcquireAsync(HostRequests ?? throw new InvalidOperationException("Durable request pacing is not registered."),
+    public Task<IPostSourceRequestLease> AcquireRequestAsync(TimeSpan minimumDelay, CancellationToken cancellationToken) =>
+        PostSourceRequestGate.AcquireAsync(HostRequests ?? throw new InvalidOperationException("Durable request pacing is not registered."),
             Plan.HostKey, Clock, cancellationToken, Plan.Requirements.MinDelay > minimumDelay ? Plan.Requirements.MinDelay : minimumDelay,
             queueAtHostPace: true);
 

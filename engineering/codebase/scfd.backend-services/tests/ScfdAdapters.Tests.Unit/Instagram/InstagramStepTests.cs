@@ -202,7 +202,7 @@ public sealed class InstagramStepTests
         var client = new FixtureClient();
 
         var result = await new InstagramStepBroker(client).ExecuteAsync(Item("https://www.instagram.com/teplofest/"),
-            new Context { SourceHandle = "teplostore_2022" });
+            new Context { PostSourceHandle = "teplostore_2022" });
 
         result.Outcome.Should().Be(FetchOutcome.NotApproved);
         client.Calls.Should().BeEmpty();
@@ -247,7 +247,7 @@ public sealed class InstagramStepTests
     private static StepItem Item(string target) => new()
     {
         WorkItemId = Guid.NewGuid(), RunId = Guid.NewGuid(), PipelineId = Guid.NewGuid(), 
-        SourceId = Guid.NewGuid(), StepKey = "enumerate", HostKey = "www.instagram.com", Lane = "direct", Target = target,
+        PostSourceId = Guid.NewGuid(), StepKey = "enumerate", HostKey = "www.instagram.com", Lane = "direct", Target = target,
     };
     private sealed class FixtureClient : IInstagramMediaBroker
     {
@@ -280,29 +280,29 @@ public sealed class InstagramStepTests
         public PipelineScope Scope { get; init; } = new() { Url = "https://www.instagram.com/teplofest/" };
         public PipelineLimits Limits { get; init; } = new() { MaxItems = 2 };
         public ResolvedPlan Plan => throw new NotSupportedException();
-        public string SourceHandle { get; init; } = "teplofest";
-        public SourceModel Source => new()
+        public string PostSourceHandle { get; init; } = "teplofest";
+        public PostSourceModel PostSource => new()
         {
-            Id = Guid.NewGuid(), Family = SourceFamily.Instagram, Handle = SourceHandle,
-            Posture = SourcePosture.Official,
-            Permission = SourcePermission.Open, AiAllowed = false, RobotsPolicy = RobotsPolicy.Obey,
+            Id = Guid.NewGuid(), Family = PostSourceFamily.Instagram, Handle = PostSourceHandle,
+            Posture = PostSourcePosture.Official,
+            Permission = PostSourcePermission.Open, AiAllowed = false, RobotsPolicy = RobotsPolicy.Obey,
             Authority = 50, RetentionClass = "standard", CapabilityPolicy = new(),
-            State = SourceState.Active, StateSinceUtc = DateTimeOffset.UnixEpoch, CreatedAtUtc = DateTimeOffset.UnixEpoch,
+            State = PostSourceState.Active, StateSinceUtc = DateTimeOffset.UnixEpoch, CreatedAtUtc = DateTimeOffset.UnixEpoch,
         };
         public HttpClient Http => throw new NotSupportedException();
         public IBrowserRenderer? Browser => null;
         public IChallengeDetector Challenges => throw new NotSupportedException();
         public TimeProvider Clock => TimeProvider.System;
-        public Task<ISourceRequestLease> AcquireRequestAsync(CancellationToken cancellationToken = default)
+        public Task<IPostSourceRequestLease> AcquireRequestAsync(CancellationToken cancellationToken = default)
         {
             var lease = new RequestLease { Outcome = RequestOutcome, RetryAfter = RequestRetryAfter };
             RequestLeases.Add(lease);
-            return Task.FromResult<ISourceRequestLease>(lease);
+            return Task.FromResult<IPostSourceRequestLease>(lease);
         }
         public void Observe(StepSignal signal) => Signals.Add(signal);
     }
 
-    private sealed class RequestLease : ISourceRequestLease
+    private sealed class RequestLease : IPostSourceRequestLease
     {
         public FetchOutcome Outcome { get; init; }
         public TimeSpan? RetryAfter { get; init; }

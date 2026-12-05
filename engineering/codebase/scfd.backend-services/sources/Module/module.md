@@ -11,13 +11,13 @@ selector, `ocharo-selector.json` (`OcharoSelector`: the clauses it follows and t
 or `followRegistry` for every provisioned publisher, resolved to a container's post publishers at setup) and explicit
 repeatable source setup (`Ocharo/`); every marketplace site's listings (the readers: `engineering/architecture/package-registry.md`
 § Source readers), the `marketplace-listing-v1` filter and repeatable marketplace profiles such as Haven's (`Marketplace/`,
-`AddScfdListingSources`, `MarketplaceProvisioner`).
+`AddScfdListingPostSources`, `MarketplaceProvisioner`).
 
 Not packable: `Scfd.Api` references this project and the image ships it.
 
 ```csharp
 // After the SCFD engine, readers, posts and delivery registrations:
-services.AddOcharoEventSources();
+services.AddOcharoEventPostSources();
 // Explicit operator operation, through a scope:
 await provisioner.EnsureAsync(enableSchedules: false);
 // The same, plus the tenant's `ocharo-events` selector subscription (it follows every publisher the container provisions):

@@ -18,20 +18,20 @@ public sealed class RunTriggerTests
     [Fact]
     public async Task Runs_ShouldRecordManual_ForCollectNow_AndSchedule_ForTheScheduler()
     {
-        await using var host = await EngineHost.StartAsync(services => services.AddScfdSources());
+        await using var host = await EngineHost.StartAsync(services => services.AddScfdPostSources());
         var registration = await host.RegisterAsync(schedules:
             [new() { Kind = WorkKind.Capture, Mode = ScheduleMode.Interval, Every = TimeSpan.FromHours(1) }]);
         using var scope = host.Services.CreateScope();
         var runs = scope.ServiceProvider.GetRequiredService<IRunBroker>();
         var engine = scope.ServiceProvider.GetRequiredService<ScfdEngine>();
-        var overview = scope.ServiceProvider.GetRequiredService<ISourceOverviewBroker>();
+        var overview = scope.ServiceProvider.GetRequiredService<IPostSourceOverviewBroker>();
 
         (await engine.QueueDueAsync()).Should().Be(1);
         var scheduled = EngineHost.Data(await runs.ListAsync(registration.PipelineId)).Should().ContainSingle().Subject;
         var first = EngineHost.Data(await overview.ListOverviewAsync()).Single();
 
         scheduled.Trigger.Should().Be(RunTrigger.Schedule);
-        first.LastPostFollowUpCapture.Should().Match<SourcePostFollowUpCaptureModel>(last => last.RunId == scheduled.Id && last.Trigger == RunTrigger.Schedule);
+        first.LastPostFollowUpCapture.Should().Match<PostSourcePostFollowUpCaptureModel>(last => last.RunId == scheduled.Id && last.Trigger == RunTrigger.Schedule);
         first.Sections.Single().LastRun!.Trigger.Should().Be(RunTrigger.Schedule);
 
         // The scheduler's slot holds the current second; a Post FollowUp Capture now a second later takes a slot of its own.
@@ -44,7 +44,7 @@ public sealed class RunTriggerTests
         manual.Trigger.Should().Be(RunTrigger.Manual);
         EngineHost.Data(await runs.GetAsync(manual.Id)).Trigger.Should().Be(RunTrigger.Manual);
         EngineHost.Data(await runs.GetAsync(scheduled.Id)).Trigger.Should().Be(RunTrigger.Schedule);
-        second.LastPostFollowUpCapture.Should().Match<SourcePostFollowUpCaptureModel>(last => last.RunId == manual.Id && last.Trigger == RunTrigger.Manual);
+        second.LastPostFollowUpCapture.Should().Match<PostSourcePostFollowUpCaptureModel>(last => last.RunId == manual.Id && last.Trigger == RunTrigger.Manual);
         second.Sections.Single().LastRun!.Trigger.Should().Be(RunTrigger.Manual);
     }
 
@@ -62,14 +62,14 @@ public sealed class RunTriggerTests
         var pipeline = EngineHost.Data(await registry.GetPipelineAsync(registration.PipelineId));
         var other = EngineHost.Data(await registry.DeclarePipelineAsync(new()
         {
-            SourceId = pipeline.SourceId, Scope = new() { Url = "https://mstar.uz/other" },
+            PostSourceId = pipeline.PostSourceId, Scope = new() { Url = "https://mstar.uz/other" },
         }));
         (await engine.QueueDueAsync()).Should().Be(1);
         var scheduled = EngineHost.Data(await runs.ListAsync(pipeline.Id)).Single();
         (await host.ProcessAsync()).Should().BeTrue(); // The sitemap starts the run and queues its two details.
         var waiting = EngineHost.Data(await runs.StartAsync(other.Id));
 
-        EngineHost.Data(await registry.UpdateSourceAsync(pipeline.SourceId, new() { Paused = true })).State.Should().Be(SourceState.Paused);
+        EngineHost.Data(await registry.UpdatePostSourceAsync(pipeline.PostSourceId, new() { Paused = true })).State.Should().Be(PostSourceState.Paused);
 
         (await host.DrainAsync()).Should().Be(2, "the started run finishes the details it queued");
         var finished = EngineHost.Data(await runs.GetAsync(scheduled.Id));
@@ -107,11 +107,11 @@ public sealed class RunTriggerTests
         var registry = scope.ServiceProvider.GetRequiredService<IRegistrationBroker>();
         var runs = scope.ServiceProvider.GetRequiredService<IRunBroker>();
         var engine = scope.ServiceProvider.GetRequiredService<ScfdEngine>();
-        var source = EngineHost.Data(await registry.GetPipelineAsync(registration.PipelineId)).SourceId;
+        var source = EngineHost.Data(await registry.GetPipelineAsync(registration.PipelineId)).PostSourceId;
         (await engine.QueueDueAsync()).Should().Be(1);
         var scheduled = EngineHost.Data(await runs.ListAsync(registration.PipelineId)).Single();
         (await host.ProcessAsync()).Should().BeTrue();
-        EngineHost.Data(await registry.UpdateSourceAsync(source, new() { Paused = true }));
+        EngineHost.Data(await registry.UpdatePostSourceAsync(source, new() { Paused = true }));
         // A challenge, block or rate limit pauses the host or its lane, never the source's state.
         await host.ExecuteAsync($"UPDATE {table} SET paused_until=@until WHERE host_key='mstar.uz'",
             ("until", host.Clock.GetUtcNow().AddMinutes(20)));
@@ -136,7 +136,7 @@ public sealed class RunTriggerTests
         var registry = scope.ServiceProvider.GetRequiredService<IRegistrationBroker>();
         var runs = scope.ServiceProvider.GetRequiredService<IRunBroker>();
         var engine = scope.ServiceProvider.GetRequiredService<ScfdEngine>();
-        var source = EngineHost.Data(await registry.GetPipelineAsync(registration.PipelineId)).SourceId;
+        var source = EngineHost.Data(await registry.GetPipelineAsync(registration.PipelineId)).PostSourceId;
         (await engine.QueueDueAsync()).Should().Be(1);
         var scheduled = EngineHost.Data(await runs.ListAsync(registration.PipelineId)).Single();
         (await host.ProcessAsync()).Should().BeTrue();
@@ -146,7 +146,7 @@ public sealed class RunTriggerTests
             UPDATE scfd.work_item SET outcome='rate_limited',not_before=@until
               WHERE id=(SELECT id FROM scfd.work_item WHERE run_id=@run AND state='queued' ORDER BY id LIMIT 1)
             """, ("run", scheduled.Id), ("until", host.Clock.GetUtcNow().AddMinutes(5)));
-        EngineHost.Data(await registry.UpdateSourceAsync(source, new() { Paused = true }));
+        EngineHost.Data(await registry.UpdatePostSourceAsync(source, new() { Paused = true }));
 
         (await host.ProcessAsync()).Should().BeFalse("the cooldown still holds the run");
 
@@ -167,7 +167,7 @@ public sealed class RunTriggerTests
         var registry = scope.ServiceProvider.GetRequiredService<IRegistrationBroker>();
         var runs = scope.ServiceProvider.GetRequiredService<IRunBroker>();
         var engine = scope.ServiceProvider.GetRequiredService<ScfdEngine>();
-        var source = EngineHost.Data(await registry.GetPipelineAsync(registration.PipelineId)).SourceId;
+        var source = EngineHost.Data(await registry.GetPipelineAsync(registration.PipelineId)).PostSourceId;
         (await engine.QueueDueAsync()).Should().Be(1);
         var scheduled = EngineHost.Data(await runs.ListAsync(registration.PipelineId)).Single();
         (await host.ProcessAsync()).Should().BeTrue();
@@ -182,7 +182,7 @@ public sealed class RunTriggerTests
             ("run", scheduled.Id), ("now", host.Clock.GetUtcNow()))).Should().Be(0, "only the host's retry-after holds the run");
         (await host.ScalarAsync<long>("SELECT count(*) FROM scfd.host_state WHERE host_key='mstar.uz' AND retry_after_until>@now",
             ("now", host.Clock.GetUtcNow()))).Should().Be(1);
-        EngineHost.Data(await registry.UpdateSourceAsync(source, new() { Paused = true }));
+        EngineHost.Data(await registry.UpdatePostSourceAsync(source, new() { Paused = true }));
 
         (await host.ProcessAsync()).Should().BeFalse("the host's retry-after still holds the run");
         host.Fetcher.Calls.Should().HaveCount(1, "only the sitemap was fetched before the hold");

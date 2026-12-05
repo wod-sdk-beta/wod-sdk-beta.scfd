@@ -33,7 +33,7 @@ internal sealed partial class ModulePostBroker(
     private readonly DeliveryPostFilters postFilters = new(filters, logger, time);
 
     /// <inheritdoc />
-    public async Task<Result<CaptureSaveResult>> SaveCaptureAsync(Guid sourceId, Guid? runId, Capture capture, PostEnvelope envelope, CancellationToken cancellationToken = default)
+    public async Task<Result<CaptureSaveResult>> SaveCaptureAsync(Guid postSourceId, Guid? runId, Capture capture, PostEnvelope envelope, CancellationToken cancellationToken = default)
     {
         if (capture is null || envelope?.Extraction is null || capture.ContentProjection is null)
             return Invalid<CaptureSaveResult>("A capture and an envelope with its extraction stamp are required.");
@@ -46,21 +46,21 @@ internal sealed partial class ModulePostBroker(
         await using var transaction = await connection.BeginTransactionAsync(cancellationToken);
         await PostSql.LockAsync(connection, transaction, cancellationToken);
         var available = await PostSql.ScalarAsync(connection, transaction,
-            $"SELECT NOT {CatalogGate.SourceOff} FROM scfd.post_sources s WHERE s.id=@source", cancellationToken,
-            ("source", sourceId));
+            $"SELECT NOT {CatalogGate.PostSourceOff} FROM scfd.post_sources s WHERE s.id=@source", cancellationToken,
+            ("source", postSourceId));
 
         if (available is null)
             return Missing<CaptureSaveResult>("Source not found in the container.");
         if (available is false)
-            return Result<CaptureSaveResult>.Fail(SourceCatalogConstants.TurnedOff());
+            return Result<CaptureSaveResult>.Fail(PostSourceCatalogConstants.TurnedOff());
         if (runId is not null && await PostSql.ScalarAsync(connection, transaction,
                 "SELECT 1 FROM scfd.runs r JOIN scfd.pipelines p ON p.id=r.pipeline_id WHERE r.id=@run AND p.post_source_id=@source", cancellationToken,
-                ("run", runId), ("source", sourceId)) is null)
+                ("run", runId), ("source", postSourceId)) is null)
             return Invalid<CaptureSaveResult>("The capture's run must belong to its source and container.");
 
         var now = Now();
         var contentHash = SHA256.HashData(Encoding.UTF8.GetBytes(capture.ContentProjection));
-        var link = await FindLinkAsync(connection, transaction, sourceId, capture.ExternalKey, cancellationToken);
+        var link = await FindLinkAsync(connection, transaction, postSourceId, capture.ExternalKey, cancellationToken);
         var isNewPost = false;
         var newLink = link is null;
         if (link is null)
@@ -82,7 +82,7 @@ internal sealed partial class ModulePostBroker(
                 SELECT @id,@source,@post,@external,@url,@key,@origin,@role,@locale,@now,@now,@now,
                     CASE WHEN cp.key='none' THEN 'none' ELSE 'full' END
                 FROM scfd.post_sources s LEFT JOIN scfd.check_policies cp ON cp.id=s.check_policy_id WHERE s.id=@source
-                """, cancellationToken, ("id", linkId), ("source", sourceId),
+                """, cancellationToken, ("id", linkId), ("source", postSourceId),
                 ("post", postId.Value), ("external", capture.ExternalKey), ("url", capture.Url),
                 ("key", MD5.HashData(Encoding.UTF8.GetBytes(NormalizeUrl(capture.Url)))),
                 ("origin", capture.OriginKey), ("role", capture.Role.ToString().ToLowerInvariant()), ("locale", capture.Locale), ("now", now));
@@ -114,7 +114,7 @@ internal sealed partial class ModulePostBroker(
                     @raw,@hash,CASE WHEN r.raw_ttl=interval '0' THEN NULL ELSE @body END,@bytes,@type,s.retention_class,
                     CASE WHEN r.raw_ttl IS NULL THEN NULL ELSE @at+r.raw_ttl END,CAST(@warnings AS jsonb)
                 FROM scfd.post_sources s JOIN scfd.retention_policies r ON r.key=s.retention_class WHERE s.id=@source
-                """, cancellationToken, ("id", captureId), ("source", sourceId), ("link", link.Id),
+                """, cancellationToken, ("id", captureId), ("source", postSourceId), ("link", link.Id),
                 ("run", runId), ("at", capture.CapturedAtUtc), ("request", capture.RequestUrl), ("final", capture.FinalUrl),
                 ("status", capture.HttpStatus is { } status ? (short)status : null), ("raw", SHA256.HashData(capture.Body.Span)),
                 ("hash", contentHash), ("body", capture.Body.ToArray()), ("bytes", capture.Body.Length), ("type", capture.ContentType),
@@ -179,11 +179,11 @@ internal sealed partial class ModulePostBroker(
     private static Result<T> Missing<T>(string message) where T : notnull => Result<T>.Fail(AppErrorFactory.NotFound(message));
     private static Result<T> Conflict<T>(string message) where T : notnull => Result<T>.Fail(AppErrorFactory.Conflict(message));
 
-    private static async Task<LinkRow?> FindLinkAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid sourceId, string externalKey, CancellationToken ct)
+    private static async Task<LinkRow?> FindLinkAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid postSourceId, string externalKey, CancellationToken ct)
     {
         await using var command = PostSql.Command(connection, transaction,
             "SELECT id,post_id,latest_content_hash,state,latest_captured_at,state_since FROM scfd.post_links WHERE post_source_id=@source AND external_key=@key",
-            ("source", sourceId), ("key", externalKey));
+            ("source", postSourceId), ("key", externalKey));
         await using var reader = await command.ExecuteReaderAsync(ct);
 
         return await reader.ReadAsync(ct)

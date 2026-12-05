@@ -1,6 +1,6 @@
 import type { RouteLocationNormalizedLoaded } from 'vue-router';
 import { createAppRouter, lazyPage, lazyRoute, RouterHistoryMode, type RouteConfig } from '@wow-two-beta/fe/router';
-import { PipelineTab, SourceTab } from '@wow-two-beta/fe-scfd/admin';
+import { PipelineTab, PostSourceTab } from '@wow-two-beta/fe-scfd/admin';
 import { PipelineStageKind } from '@wow-two-beta/fe-scfd/contracts';
 import { RouteName } from '../../application/navigation/RouteName';
 import ConsoleSession from '../ConsoleSession.vue';
@@ -18,17 +18,17 @@ function publisherOfHash(route: RouteLocationNormalizedLoaded) {
 }
 
 /** One source's page on a tab: its own path, its props from the route; Runs takes its `?day=` too. @internal */
-function sourceTab(path: string, id: RouteName, title: string, tab: SourceTab) {
+function postSourceTab(path: string, id: RouteName, title: string, tab: PostSourceTab) {
   return {
     path,
     id,
     handle: { title },
     lazy: lazyPage(
-      () => import('../../presentation/console/pages/SourcePage.vue'),
+      () => import('../../presentation/console/pages/PostSourcePage.vue'),
       (route) => ({
-        sourceId: String(route.params['id'] ?? ''),
+        postSourceId: String(route.params['id'] ?? ''),
         tab,
-        ...(tab === SourceTab.Runs && typeof route.query['day'] === 'string' ? { day: route.query['day'] } : {}),
+        ...(tab === PostSourceTab.Runs && typeof route.query['day'] === 'string' ? { day: route.query['day'] } : {}),
       }),
     ),
   };
@@ -78,7 +78,7 @@ export const routes: RouteConfig = [
           description: 'The sources we can read, by publisher. Open one for its sections and posts.',
         },
         lazy: lazyPage(
-          () => import('../../presentation/console/pages/SourcesPage.vue'),
+          () => import('../../presentation/console/pages/PostSourcesPage.vue'),
           (route) => ({ focusPublisher: publisherOfHash(route) }),
         ),
       },
@@ -91,40 +91,40 @@ export const routes: RouteConfig = [
         },
         lazy: lazyRoute(() => import('../../presentation/console/pages/AvailablePage.vue')),
       },
-      sourceTab('sources/:id', RouteName.Source, 'Source', SourceTab.Overview),
-      sourceTab('sources/:id/posts', RouteName.SourcePosts, 'Posts', SourceTab.Posts),
-      sourceTab('sources/:id/processed', RouteName.SourceProcessed, 'Processed', SourceTab.Processed),
+      postSourceTab('sources/:id', RouteName.Source, 'Source', PostSourceTab.Overview),
+      postSourceTab('sources/:id/posts', RouteName.PostSourcePosts, 'Posts', PostSourceTab.Posts),
+      postSourceTab('sources/:id/processed', RouteName.PostSourceProcessed, 'Processed', PostSourceTab.Processed),
       {
         path: 'sources/:id/processed/:postId',
-        id: RouteName.SourceProcessedPost,
+        id: RouteName.PostSourceProcessedPost,
         handle: { title: 'Processed post' },
         lazy: lazyPage(
           () => import('../../presentation/console/pages/ProcessedPostPage.vue'),
-          (route) => ({ sourceId: String(route.params['id'] ?? ''), postId: String(route.params['postId'] ?? '') }),
+          (route) => ({ postSourceId: String(route.params['id'] ?? ''), postId: String(route.params['postId'] ?? '') }),
         ),
       },
       {
         path: 'sources/:id/posts/:postId',
-        id: RouteName.SourcePost,
+        id: RouteName.PostSourcePost,
         handle: { title: 'Post' },
         lazy: lazyPage(
           () => import('../../presentation/console/pages/PostPage.vue'),
-          (route) => ({ sourceId: String(route.params['id'] ?? ''), postId: String(route.params['postId'] ?? '') }),
+          (route) => ({ postSourceId: String(route.params['id'] ?? ''), postId: String(route.params['postId'] ?? '') }),
         ),
       },
-      sourceTab('sources/:id/runs', RouteName.SourceRuns, 'Runs', SourceTab.Runs),
-      { path: 'sources/:id/activity', redirect: { name: RouteName.SourceRuns } },
-      sourceTab('sources/:id/pipelines', RouteName.SourcePipelines, 'Pipelines', SourceTab.Pipelines),
+      postSourceTab('sources/:id/runs', RouteName.PostSourceRuns, 'Runs', PostSourceTab.Runs),
+      { path: 'sources/:id/activity', redirect: { name: RouteName.PostSourceRuns } },
+      postSourceTab('sources/:id/pipelines', RouteName.PostSourcePipelines, 'Pipelines', PostSourceTab.Pipelines),
       {
         path: 'sources/:id/pipelines/:runId',
-        id: RouteName.SourceRun,
+        id: RouteName.PostSourceRun,
         handle: { title: 'Run audit' },
         lazy: lazyPage(
           () => import('../../presentation/console/pages/RunPage.vue'),
-          (route) => ({ sourceId: String(route.params['id'] ?? ''), runId: String(route.params['runId'] ?? '') }),
+          (route) => ({ postSourceId: String(route.params['id'] ?? ''), runId: String(route.params['runId'] ?? '') }),
         ),
       },
-      sourceTab('sources/:id/settings', RouteName.SourceSettings, 'Settings', SourceTab.Settings),
+      postSourceTab('sources/:id/settings', RouteName.PostSourceSettings, 'Settings', PostSourceTab.Settings),
       {
         path: PipelinesPath,
         id: RouteName.Pipelines,

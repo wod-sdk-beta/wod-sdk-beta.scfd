@@ -34,7 +34,7 @@ public sealed class ConsoleHostingTests : IAsyncLifetime
         });
         builder.Configuration.AddInMemoryCollection(new Dictionary<string, string?>
         {
-            ["DatabaseSettings:ConnectionString"] = await SourcePostgres.NewDatabaseAsync(),
+            ["DatabaseSettings:ConnectionString"] = await PostSourcePostgres.NewDatabaseAsync(),
             ["Scfd:Operator:ApiKey"] = OperatorKey,
             ["Scfd:Worker:Enabled"] = "false",
             ["AllowedHosts"] = "localhost",
@@ -86,7 +86,7 @@ public sealed class ConsoleHostingTests : IAsyncLifetime
     [InlineData("/api/system/status", null, HttpStatusCode.OK)]
     [InlineData("/api/does-not-exist", null, HttpStatusCode.Unauthorized)]
     [InlineData("/api/does-not-exist", OperatorKey, HttpStatusCode.NotFound)]
-    [InlineData("/api/sources/0190a2b3-c4d5-4e6f-8a9b-0c1d2e3f4a5c/no-such-tab", OperatorKey, HttpStatusCode.NotFound)]
+    [InlineData("/api/post-sources/0190a2b3-c4d5-4e6f-8a9b-0c1d2e3f4a5c/no-such-tab", OperatorKey, HttpStatusCode.NotFound)]
     [InlineData("/api", OperatorKey, HttpStatusCode.NotFound)]
     [InlineData("/.well-known/openid-configuration", null, HttpStatusCode.NotFound)]
     [InlineData("/assets/index-missing.js", null, HttpStatusCode.NotFound)]

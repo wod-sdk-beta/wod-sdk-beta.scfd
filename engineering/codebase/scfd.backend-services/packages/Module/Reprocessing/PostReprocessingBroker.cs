@@ -45,7 +45,7 @@ internal sealed partial class PostReprocessingBroker(
                 $"Tagging is off in this host: set {PostTagsConstants.SectionName}:Enabled before re-running post-tags."));
 
         var scope = new RerunScope(request.PostIds.Count > 0 ? [.. request.PostIds.Distinct()] : null,
-            request.SourceIds.Count > 0 ? [.. request.SourceIds.Distinct()] : null, request.SinceUtc?.ToUniversalTime(), request.PromptBefore);
+            request.PostSourceIds.Count > 0 ? [.. request.PostSourceIds.Distinct()] : null, request.SinceUtc?.ToUniversalTime(), request.PromptBefore);
         var wanted = await extraction.WantedAsync(cancellationToken);
         var now = time.GetUtcNow();
         var runId = Guid.CreateVersion7(now);
@@ -109,8 +109,8 @@ internal sealed partial class PostReprocessingBroker(
             return Invalid<PostEvalSetModel>($"The use case is one of {string.Join(", ", PostReprocessingConstants.UseCases)}.");
         if (request.Sample is < 1 or > PostReprocessingConstants.MaxSample)
             return Invalid<PostEvalSetModel>($"Sample 1 to {PostReprocessingConstants.MaxSample} posts.");
-        if (request.SourceIds.Count > PostReprocessingConstants.MaxSources)
-            return Invalid<PostEvalSetModel>($"List at most {PostReprocessingConstants.MaxSources} sources.");
+        if (request.PostSourceIds.Count > PostReprocessingConstants.MaxPostSources)
+            return Invalid<PostEvalSetModel>($"List at most {PostReprocessingConstants.MaxPostSources} sources.");
         if (request.Expected is not (PostReprocessingConstants.ExpectedEmpty or PostReprocessingConstants.ExpectedCurrent))
             return Invalid<PostEvalSetModel>("Expected answers start empty or current.");
 
@@ -136,7 +136,7 @@ internal sealed partial class PostReprocessingBroker(
         }
 
         bool current = request.Expected == PostReprocessingConstants.ExpectedCurrent;
-        var sampled = await ReprocessingStore.SampleAsync(dataSource, request.UseCase, [.. request.SourceIds.Distinct()],
+        var sampled = await ReprocessingStore.SampleAsync(dataSource, request.UseCase, [.. request.PostSourceIds.Distinct()],
             request.SinceUtc?.ToUniversalTime(), request.Sample, request.Seed, current, cancellationToken);
         var present = created ? new HashSet<string>(StringComparer.Ordinal)
             : (await evals.ListItemsAsync(request.Set, cancellationToken)).Match(
@@ -169,14 +169,14 @@ internal sealed partial class PostReprocessingBroker(
 
     private static AppError? Validate(PostRerunRequest request)
     {
-        int scopes = (request.PostIds.Count > 0 ? 1 : 0) + (request.SourceIds.Count > 0 ? 1 : 0) + (request.AllSources ? 1 : 0);
+        int scopes = (request.PostIds.Count > 0 ? 1 : 0) + (request.PostSourceIds.Count > 0 ? 1 : 0) + (request.AllPostSources ? 1 : 0);
 
         if (scopes != 1)
             return AppErrorFactory.Validation("Name posts, list sources or pick all sources: exactly one scope.");
         if (request.PostIds.Count > PostReprocessingConstants.MaxPosts)
             return AppErrorFactory.Validation($"Name at most {PostReprocessingConstants.MaxPosts} posts.");
-        if (request.SourceIds.Count > PostReprocessingConstants.MaxSources)
-            return AppErrorFactory.Validation($"List at most {PostReprocessingConstants.MaxSources} sources.");
+        if (request.PostSourceIds.Count > PostReprocessingConstants.MaxPostSources)
+            return AppErrorFactory.Validation($"List at most {PostReprocessingConstants.MaxPostSources} sources.");
         if (request.UseCases.Any(useCase => !PostReprocessingConstants.UseCases.Contains(useCase)))
             return AppErrorFactory.Validation($"The use cases are {string.Join(", ", PostReprocessingConstants.UseCases)}.");
 

@@ -39,7 +39,7 @@ function service(rows: readonly PipelineStageModel[] = stages) {
       }
       return reply(rows);
     }
-    if (url.pathname === '/api/sources')
+    if (url.pathname === '/api/post-sources')
       return reply([
         { id: 'source-1', handle: 'rentals.example', family: 'site', state: 'active', permission: 'open' },
       ]);
@@ -49,7 +49,7 @@ function service(rows: readonly PipelineStageModel[] = stages) {
           id: 'pipeline-1',
           name: 'Rentals',
           state: 'active',
-          sourceId: 'source-1',
+          postSourceId: 'source-1',
           scope: { url: 'https://rentals.example/flats', parameters: {} },
           schedules: [],
         },

@@ -61,11 +61,11 @@ public sealed class FakeDeliveryBroker : IDeliveryBroker
                 Mode = DeliveryMode.Pull, Context = CopyContext(declaration.Context),
                 Schema = declaration.Schema, FilterKey = declaration.FilterKey, Backfill = declaration.Backfill, State = SubscriptionState.Active, CreatedAtUtc = now,
             };
-            var entry = new Entry(subscription, pipeline.SourceId);
+            var entry = new Entry(subscription, pipeline.PostSourceId);
             subscriptions.Add(subscription.Id, entry);
             if (declaration.Backfill != BackfillMode.None)
                 foreach (var post in posts.Snapshot().Where(post => post.State == PostState.Live && post.MergedInto is null
-                             && post.Links.Any(link => link.SourceId == pipeline.SourceId && pipeline.Scope.IncludesUrl(link.Url))
+                             && post.Links.Any(link => link.PostSourceId == pipeline.PostSourceId && pipeline.Scope.IncludesUrl(link.Url))
                              && (declaration.BackfillSinceUtc is null || post.FirstSeenAtUtc >= declaration.BackfillSinceUtc)))
                     AppendChannel(entry, post, "post.new", null, null, "backfill");
 
@@ -265,7 +265,7 @@ public sealed class FakeDeliveryBroker : IDeliveryBroker
         lock (posts.Gate)
         {
             foreach (var entry in subscriptions.Values.Where(entry => entry.Subscription.Kind == SubscriptionKind.Channel && entry.Subscription.State == SubscriptionState.Active
-                         && (post.Links.Any(link => link.SourceId == entry.SourceId) || entry.Events.Any(item => item.PostId == post.Id))
+                         && (post.Links.Any(link => link.PostSourceId == entry.PostSourceId) || entry.Events.Any(item => item.PostId == post.Id))
                          && (runId is null || posts.PipelineFor(runId) == entry.Subscription.PipelineId || entry.Events.Any(item => item.PostId == post.Id))))
                 AppendChannel(entry, post, type, runId, linkId, "ingest");
 
@@ -414,7 +414,7 @@ public sealed class FakeDeliveryBroker : IDeliveryBroker
     internal static SelectorPostFacts Facts(PostModel post, IReadOnlyDictionary<Guid, Guid?> publishers) => new()
     {
         Envelope = post.Base,
-        Links = [.. post.Links.Select(link => new SelectorLink(link.Id, link.SourceId, publishers.GetValueOrDefault(link.SourceId), link.Url))],
+        Links = [.. post.Links.Select(link => new SelectorLink(link.Id, link.PostSourceId, publishers.GetValueOrDefault(link.PostSourceId), link.Url))],
         PrimaryLinkId = post.FieldSources.TryGetValue("title", out var titleLink) ? titleLink : null,
     };
 
@@ -424,12 +424,12 @@ public sealed class FakeDeliveryBroker : IDeliveryBroker
     internal static (IReadOnlyDictionary<Guid, Guid?> PostPublishers, IReadOnlyDictionary<Guid, SelectorSection> Sections) ReadScope(
         IRegistrationBroker registry, IEnumerable<SubscriptionSelector> selectors)
     {
-        var publishers = registry.ListSourcesAsync().GetAwaiter().GetResult() is Result<IReadOnlyList<SourceModel>>.Success { Value: var sources }
+        var publishers = registry.ListPostSourcesAsync().GetAwaiter().GetResult() is Result<IReadOnlyList<PostSourceModel>>.Success { Value: var sources }
             ? sources.ToDictionary(source => source.Id, source => source.PostPublisherId) : [];
         var sections = new Dictionary<Guid, SelectorSection>();
         foreach (var id in selectors.SelectMany(Refs).Where(reference => reference.PipelineId.HasValue).Select(reference => reference.PipelineId!.Value).Distinct())
             if (registry.GetPipelineAsync(id).GetAwaiter().GetResult() is Result<PipelineModel>.Success { Value: var pipeline })
-                sections[id] = new SelectorSection(pipeline.Id, pipeline.SourceId, pipeline.Scope);
+                sections[id] = new SelectorSection(pipeline.Id, pipeline.PostSourceId, pipeline.Scope);
 
         return (publishers, sections);
     }
@@ -446,8 +446,8 @@ public sealed class FakeDeliveryBroker : IDeliveryBroker
             ? listed.Select(publisher => publisher.Id).ToHashSet() : [];
         foreach (var id in refs.Where(reference => reference.PostPublisherId.HasValue).Select(reference => reference.PostPublisherId!.Value).Distinct())
             if (!publishers.Contains(id)) return $"Post publisher {id} does not exist.";
-        foreach (var id in refs.Where(reference => reference.SourceId.HasValue).Select(reference => reference.SourceId!.Value).Distinct())
-            if (await registry.GetSourceAsync(id, ct) is not Result<SourceModel>.Success)
+        foreach (var id in refs.Where(reference => reference.PostSourceId.HasValue).Select(reference => reference.PostSourceId!.Value).Distinct())
+            if (await registry.GetPostSourceAsync(id, ct) is not Result<PostSourceModel>.Success)
                 return $"Source {id} does not exist.";
         foreach (var id in refs.Where(reference => reference.PipelineId.HasValue).Select(reference => reference.PipelineId!.Value).Distinct())
             if (await registry.GetPipelineAsync(id, ct) is not Result<PipelineModel>.Success)
@@ -456,8 +456,8 @@ public sealed class FakeDeliveryBroker : IDeliveryBroker
         return null;
     }
 
-    private static IEnumerable<SelectorSourceRef> Refs(SubscriptionSelector selector) =>
-        (selector.Sources?.Include ?? []).Concat(selector.Sources?.Exclude ?? []);
+    private static IEnumerable<SelectorPostSourceRef> Refs(SubscriptionSelector selector) =>
+        (selector.PostSources?.Include ?? []).Concat(selector.PostSources?.Exclude ?? []);
 
     private static string Encode(Guid subscriptionId, int offset) => Convert.ToBase64String(Encoding.UTF8.GetBytes($"{subscriptionId:N}:{offset}"));
     private static bool TryCursor(Guid subscriptionId, string? cursor, out int offset)
@@ -478,10 +478,10 @@ public sealed class FakeDeliveryBroker : IDeliveryBroker
     private static Result<T> Invalid<T>(string message) where T : notnull => Result<T>.Fail(AppErrorFactory.Validation(message));
     private static Result<T> Missing<T>(string message) where T : notnull => Result<T>.Fail(AppErrorFactory.NotFound(message));
     private static Result<T> Conflict<T>(string message) where T : notnull => Result<T>.Fail(AppErrorFactory.Conflict(message));
-    private sealed class Entry(SubscriptionModel subscription, Guid? sourceId)
+    private sealed class Entry(SubscriptionModel subscription, Guid? postSourceId)
     {
         internal SubscriptionModel Subscription { get; set; } = subscription;
-        internal Guid? SourceId { get; } = sourceId;
+        internal Guid? PostSourceId { get; } = postSourceId;
         internal List<DeliveryEvent> Events { get; } = [];
         internal Dictionary<Guid, IReadOnlyDictionary<string, string>> MatchContexts { get; } = [];
     }

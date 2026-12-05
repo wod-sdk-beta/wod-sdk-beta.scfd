@@ -1,0 +1,184 @@
+using System.Text.RegularExpressions;
+using AwesomeAssertions;
+using ScfdAdapters.Tests.Shared;
+using Scfd.Api.Configurations;
+using Scfd.Api.Ocharo;
+using Scfd.Api.Sources;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.TestHost;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+using WoW.Two.Sdk.Beta.Be.Foundation.Results;
+using WoW.Two.Sdk.Beta.Be.Scfd.Registration;
+using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
+using WoW.Two.Sdk.Beta.Be.Scfd.Tenants;
+using WoW.Two.Sdk.Beta.Be.Meta;
+
+namespace ScfdSources.Tests.E2E;
+
+public sealed partial class PostSourcesVerbTests
+{
+    private const string AfishaPublisher = "Afisha Uzbekistan";
+
+    [Fact]
+    public async Task List_prints_each_sources_id_family_handle_and_mode_and_writes_nothing()
+    {
+        await using var host = await StartAsync();
+        await Ocharo(host.Services, "setup");
+        var sources = await OcharoPostSources(host.Services);
+
+        var list = await Run(host.Services, "processing", "--list");
+        var again = await Run(host.Services, "processing", "--list");
+
+        list.Exit.Should().Be(0, list.Error);
+        var lines = Lines(list.Output);
+        lines.Should().HaveCount(sources.Count).And.OnlyContain(line => ListLine().IsMatch(line));
+        lines.Should().OnlyContain(line => line.EndsWith(" off"), "Ocharo setup registers sources closed to models");
+        lines.Should().Contain(line => line.Contains(" site/www.afisha.uz "));
+        lines.Select(line => Guid.Parse(line.Split(' ')[0])).Should().BeEquivalentTo(sources.Select(source => source.Id));
+        again.Output.Should().Be(list.Output, "listing reads and never writes");
+    }
+
+    [Fact]
+    public async Task Setting_a_publisher_by_name_prints_old_to_new_per_source_and_leaves_the_others()
+    {
+        await using var host = await StartAsync();
+        await Ocharo(host.Services, "setup");
+        var afisha = (await OcharoPostSources(host.Services)).Single(source => source.Handle == "www.afisha.uz");
+
+        var first = await Run(host.Services, "processing", "--publisher", AfishaPublisher.ToUpperInvariant(), "--mode", "auto");
+        var again = await Run(host.Services, "processing", "--publisher", AfishaPublisher, "--mode", "auto");
+
+        first.Exit.Should().Be(0, first.Error);
+        Lines(first.Output).Should().Equal($"{afisha.Id:D} site/www.afisha.uz off -> auto");
+        again.Exit.Should().Be(0, again.Error);
+        Lines(again.Output).Should().Equal($"{afisha.Id:D} site/www.afisha.uz auto -> auto");
+        again.Error.Should().Contain("0 of 1 source(s) changed");
+
+        var modes = (await OcharoPostSources(host.Services)).ToDictionary(source => $"{source.Family}/{source.Handle}", source => source.ModelProcessing);
+
+        modes["Site/www.afisha.uz"].Should().Be(ModelProcessingMode.Auto);
+        modes.Where(item => item.Key != "Site/www.afisha.uz").Should().OnlyContain(item => item.Value == ModelProcessingMode.Off);
+        (await Run(host.Services, "processing", "--list")).Output.Should().Contain($"{afisha.Id:D} site/www.afisha.uz auto");
+    }
+
+    [Fact]
+    public async Task Setting_by_id_and_by_family_handle_sets_each_source_once()
+    {
+        await using var host = await StartAsync();
+        await Ocharo(host.Services, "setup");
+        var sources = await OcharoPostSources(host.Services);
+        var afisha = sources.Single(source => source.Handle == "www.afisha.uz");
+        var other = sources.First(source => source.Id != afisha.Id);
+
+        var run = await Run(host.Services, "processing", "--source", "Site/WWW.Afisha.uz", "--source", other.Id.ToString("D"),
+            "--publisher", AfishaPublisher, "--mode", "manual");
+
+        run.Exit.Should().Be(0, run.Error);
+        Lines(run.Output).Should().HaveCount(2).And.OnlyContain(line => line.EndsWith(" off -> manual"));
+
+        var modes = (await OcharoPostSources(host.Services)).ToDictionary(source => source.Id, source => source.ModelProcessing);
+
+        modes[afisha.Id].Should().Be(ModelProcessingMode.Manual);
+        modes[other.Id].Should().Be(ModelProcessingMode.Manual);
+        modes.Where(item => item.Key != afisha.Id && item.Key != other.Id).Should().OnlyContain(item => item.Value == ModelProcessingMode.Off);
+    }
+
+    [Theory]
+    [InlineData("--source", "nothing/here")]
+    [InlineData("--publisher", "No such publisher")]
+    public async Task A_selector_that_matches_nothing_refuses_the_whole_call_and_changes_nothing(string option, string value)
+    {
+        await using var host = await StartAsync();
+        await Ocharo(host.Services, "setup");
+
+        var run = await Run(host.Services, "processing", "--source", "site/www.afisha.uz", option, value, "--mode", "auto");
+
+        run.Exit.Should().Be(1);
+        run.Error.Should().Contain("sources processing:");
+        run.Output.Should().BeEmpty();
+        (await OcharoPostSources(host.Services)).Should().OnlyContain(source => source.ModelProcessing == ModelProcessingMode.Off);
+    }
+
+    [Fact]
+    public async Task The_verb_answers_its_usage_through_the_service_host_without_serving()
+    {
+        using var output = new StringWriter();
+        using var error = new StringWriter();
+        int exit = await ServiceHost.RunAsync(["sources", "processing"],
+            builder =>
+            {
+                builder.Configuration.AddInMemoryCollection(new Dictionary<string, string?>
+                {
+                    ["DB_CONNECTION"] = "Host=127.0.0.1;Port=1;Database=unreachable;Username=synthetic;Timeout=1",
+                });
+                builder.Configure();
+            },
+            _ => throw new InvalidOperationException("A verb must not start the source host."),
+            verbs => verbs.AddHostVerb(PostSourcesVerb.Name, (services, verb, ct) =>
+                PostSourcesVerb.RunAsync(services, verb.Arguments, verb.Output, verb.Error, ct)),
+            output, error, CancellationToken.None);
+
+        exit.Should().Be(2, error.ToString());
+        error.ToString().Should().Contain("Usage: sources processing");
+        output.ToString().Should().BeEmpty();
+    }
+
+    private static string[] Lines(string text) => text.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+
+    private static async Task<List<PostSourceModel>> OcharoPostSources(IServiceProvider services)
+    {
+        using var scope = services.CreateScope();
+        var registry = scope.ServiceProvider.GetRequiredService<IRegistrationBroker>();
+        var tenant = Assert.IsType<Result<IReadOnlyList<TenantModel>>.Success>(
+            await registry.ListTenantsAsync()).Value.Single(item => item.Slug == "ocharo");
+        var sources = new List<PostSourceModel>();
+                    sources.AddRange(Assert.IsType<Result<IReadOnlyList<PostSourceModel>>.Success>(await registry.ListPostSourcesAsync()).Value);
+
+        return sources;
+    }
+
+    private static async Task Ocharo(IServiceProvider services, params string[] arguments)
+    {
+        using var output = new StringWriter();
+        using var error = new StringWriter();
+        int exit = await OcharoSetupVerb.RunAsync(services, arguments, output, error, CancellationToken.None);
+
+        exit.Should().Be(0, error.ToString());
+    }
+
+    private static async Task<WebApplication> StartAsync()
+    {
+        var builder = WebApplication.CreateBuilder(new WebApplicationOptions
+        {
+            ApplicationName = typeof(Program).Assembly.GetName().Name,
+            EnvironmentName = "Development",
+        });
+        builder.Configuration.AddInMemoryCollection(new Dictionary<string, string?>
+        {
+            ["DatabaseSettings:ConnectionString"] = await PostSourcePostgres.NewDatabaseAsync(),
+            ["Scfd:Operator:ApiKey"] = "hv_SourcesVerbTestOperator000000000",
+            ["Scfd:Worker:Enabled"] = "false",
+            ["AllowedHosts"] = "localhost",
+            ["Logging:LogLevel:Default"] = "Warning",
+        });
+        builder.WebHost.UseTestServer();
+        builder.Configure();
+        var host = builder.Build();
+        await host.ConfigureAsync();
+
+        return host;
+    }
+
+    private static async Task<(int Exit, string Output, string Error)> Run(IServiceProvider services, params string[] arguments)
+    {
+        using var output = new StringWriter();
+        using var error = new StringWriter();
+        int exit = await PostSourcesVerb.RunAsync(services, arguments, output, error, CancellationToken.None);
+
+        return (exit, output.ToString(), error.ToString());
+    }
+
+    [GeneratedRegex(@"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12} [a-z_]+/\S+ (off|manual|auto)$")]
+    private static partial Regex ListLine();
+}

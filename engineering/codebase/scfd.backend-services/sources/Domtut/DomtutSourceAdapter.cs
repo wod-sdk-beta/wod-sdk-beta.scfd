@@ -5,33 +5,33 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Steps;
 namespace WoW.Two.Sdk.Beta.Be.ScfdAdapters.Domtut;
 
 /// <summary>Declares Domtut's public catalog, detail, refresh and availability operations.</summary>
-public sealed class DomtutSourceAdapter : ISourceAdapter, ISourceConfigurationProvider, ISourceSectionCatalog
+public sealed class DomtutSourceAdapter : ISourceAdapter, IPostSourceConfigurationProvider, IPostSourceSectionCatalog
 {
     /// <inheritdoc />
-    public SourceConfigurationModel DescribeConfiguration(SourceModel source) => new()
+    public PostSourceConfigurationModel DescribeConfiguration(PostSourceModel source) => new()
     {
         DisplayName = "Domtut",
         Message = "The source adapter is installed. Remote access is evaluated during each run.",
-        ScopeSchema = SourceScopeSchemas.Catalog(Sections(source)),
+        ScopeSchema = PostSourceScopeSchemas.Catalog(Sections(source)),
     };
 
     /// <inheritdoc />
-    public IReadOnlyList<SourceSectionDefinition> Sections(SourceModel source) =>
+    public IReadOnlyList<PostSourceSectionDefinition> Sections(PostSourceModel source) =>
         [new("New developments", $"https://{source.Handle}/catalog-nedvijimosty", "ru")
             { Key = "new-developments", RestrictToPath = false, RegisterPassivePipeline = false }];
 
     /// <inheritdoc />
     public string Key => "domtut-uz";
     /// <inheritdoc />
-    public SourceFamily Family => SourceFamily.Site;
+    public PostSourceFamily Family => PostSourceFamily.Site;
     /// <inheritdoc />
-    public bool Serves(SourceModel source)
+    public bool Serves(PostSourceModel source)
     {
         return source.Family == Family && DomtutUrls.IsHost(source.Handle);
     }
 
     /// <inheritdoc />
-    public AdapterDescriptor Describe(SourceModel source)
+    public AdapterDescriptor Describe(PostSourceModel source)
     {
         ArgumentNullException.ThrowIfNull(source);
 

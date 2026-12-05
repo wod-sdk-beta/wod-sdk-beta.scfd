@@ -8,7 +8,7 @@ public sealed record PipelineModel
 
 
     /// <summary>Gets the source the pipeline collects.</summary>
-    public required Guid SourceId { get; init; }
+    public required Guid PostSourceId { get; init; }
 
     /// <summary>Gets the canonical scope: <c>*</c> for the whole source, else the normalized URL and sorted parameters.</summary>
     public required string ScopeKey { get; init; }

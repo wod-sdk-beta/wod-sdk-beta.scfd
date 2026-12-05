@@ -71,10 +71,10 @@ internal sealed class SubscriptionOperationsBroker(
             return Invalid<SelectorDiffModel>($"The window holds more than {SelectorRules.MaxWindowPosts} posts; narrow it.");
 
         var scope = await SelectorStore.ReadScopeAsync(connection, transaction, [selector], cancellationToken);
-        var sources = await ReadSourceNamesAsync(connection, transaction, cancellationToken);
+        var sources = await ReadPostSourceNamesAsync(connection, transaction, cancellationToken);
         var links = await ReadWindowLinksAsync(connection, transaction, since, scope.PostPublishers, cancellationToken);
-        var sourceOnly = new SubscriptionSelector { Sources = selector.Sources };
-        bool anySourceClause = selector.Sources.Include.Count > 0 || selector.Sources.Exclude.Count > 0;
+        var postSourceOnly = new SubscriptionSelector { PostSources = selector.PostSources };
+        bool anyPostSourceClause = selector.PostSources.Include.Count > 0 || selector.PostSources.Exclude.Count > 0;
 
         int posts = 0, outOfScope = 0, both = 0, filterOnly = 0, selectorOnly = 0, neither = 0, pending = 0, undecided = 0;
         var filterOnlyItems = new List<SelectorDiffItem>();
@@ -90,7 +90,7 @@ internal sealed class SubscriptionOperationsBroker(
                 posts++;
                 var postId = reader.GetGuid(0);
                 var postLinks = links.TryGetValue(postId, out var found) ? found : [];
-                var admitted = anySourceClause ? Admitted(postLinks, sourceOnly, scope.Sections) : postLinks;
+                var admitted = anyPostSourceClause ? Admitted(postLinks, postSourceOnly, scope.Sections) : postLinks;
 
                 if (admitted.Count == 0)
                 {
@@ -256,9 +256,9 @@ internal sealed class SubscriptionOperationsBroker(
 
     /// <summary>Lists the links a selector's sources admit, one link at a time, over the sources alone: a post none of whose
     /// links is admitted is out of scope however its tags read.</summary>
-    private static IReadOnlyList<SelectorLink> Admitted(IReadOnlyList<SelectorLink> links, SubscriptionSelector sourceOnly,
+    private static IReadOnlyList<SelectorLink> Admitted(IReadOnlyList<SelectorLink> links, SubscriptionSelector postSourceOnly,
         IReadOnlyDictionary<Guid, SelectorSection> sections) =>
-        [.. links.Where(link => SubscriptionSelectorMatcher.Evaluate(sourceOnly, new SelectorPostFacts { Envelope = AdmissionEnvelope, Links = [link] },
+        [.. links.Where(link => SubscriptionSelectorMatcher.Evaluate(postSourceOnly, new SelectorPostFacts { Envelope = AdmissionEnvelope, Links = [link] },
             sections, null, NoContext).Verdict == SelectorVerdict.Match)];
 
     private static SelectorDiffItem Item(Guid postId, PostEnvelope envelope, IReadOnlyList<SelectorLink> admitted, Guid? primary,
@@ -268,7 +268,7 @@ internal sealed class SubscriptionOperationsBroker(
         var tags = Describe(envelope);
         return new SelectorDiffItem
         {
-            PostId = postId, Source = sources.GetValueOrDefault(contextLink.SourceId), Title = Clean(envelope.Title), TitleEn = Clean(TitleEn(envelope)),
+            PostId = postId, PostSource = sources.GetValueOrDefault(contextLink.PostSourceId), Title = Clean(envelope.Title), TitleEn = Clean(TitleEn(envelope)),
             Filter = filter is null ? "undecided" : filter == true ? "yes" : "no", Selector = evaluation.Verdict, Clauses = evaluation.Clauses,
             SubjectType = tags.SubjectType, Domains = tags.Domains, Topics = tags.Topics, Timeframe = tags.Timeframe,
         };
@@ -309,7 +309,7 @@ internal sealed class SubscriptionOperationsBroker(
     }
 
     /// <summary>Reads each source of the container as <c>{family}/{handle}</c>.</summary>
-    private static async Task<IReadOnlyDictionary<Guid, string>> ReadSourceNamesAsync(NpgsqlConnection connection, NpgsqlTransaction transaction,
+    private static async Task<IReadOnlyDictionary<Guid, string>> ReadPostSourceNamesAsync(NpgsqlConnection connection, NpgsqlTransaction transaction,
         CancellationToken ct)
     {
         var names = new Dictionary<Guid, string>();
@@ -336,9 +336,9 @@ internal sealed class SubscriptionOperationsBroker(
         while (await reader.ReadAsync(ct))
         {
             var postId = reader.GetGuid(0);
-            var sourceId = reader.GetGuid(2);
+            var postSourceId = reader.GetGuid(2);
             if (!links.TryGetValue(postId, out var list)) links[postId] = list = [];
-            list.Add(new SelectorLink(reader.GetGuid(1), sourceId, publishers.GetValueOrDefault(sourceId), reader.GetString(3)));
+            list.Add(new SelectorLink(reader.GetGuid(1), postSourceId, publishers.GetValueOrDefault(postSourceId), reader.GetString(3)));
         }
 
         return links;

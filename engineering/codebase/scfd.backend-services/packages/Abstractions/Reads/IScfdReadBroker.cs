@@ -8,7 +8,7 @@ namespace WoW.Two.Sdk.Beta.Be.Scfd.Reads;
 public interface IScfdReadBroker
 {
     /// <summary>Lists the sources and publishers available as search filters in the container.</summary>
-    Task<Result<PostSearchSources>> GetAllSources(CancellationToken cancellationToken = default);
+    Task<Result<PostSearchSources>> GetAllPostSources(CancellationToken cancellationToken = default);
 
     /// <summary>Reads one canonical post by its ID in the container.</summary>
     Task<Result<PostModel>> GetPostById(Guid postId, CancellationToken cancellationToken = default);

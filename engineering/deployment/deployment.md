@@ -174,7 +174,7 @@ runs on the target's own settings through Wheelhouse Run, with no listener and n
   `catalog=ocharo-fashion`, live from now on), from the file the image ships, `ocharo-selector.json`: the type, domain,
   topic and timeframe clauses and `followRegistry: true`: the selector follows every registry publisher the instance
   provisions, in registry rank order, so a publisher joins by being provisioned and needs no file edit. The file's four
-  `sources` entries (Afisha, ANONS, CAEx, Uzexpocentre) only give per-publisher context, such as the `defaultKind` of
+  `postSources` entries (Afisha, ANONS, CAEx, Uzexpocentre) only give per-publisher context, such as the `defaultKind` of
   CAEx and Uzexpocentre; a listed publisher that is not provisioned is skipped. Setup binds each provisioned publisher
   to the post publisher whose `key` is its registry id and adds `postPublisher` and `sourceName` to that ref's context, where
   the payload `context` carries them. Name the publishers Ocharo should see
@@ -204,7 +204,7 @@ and, per channel, each schedule's cadence, next due time and latest run of its k
 `afisha/fashion capture cron due 11-11T02:00Z last partial/page_limit 11-10T20:03Z; check 1d due …`; it exits `1`
 when setup has not run for the tenant.
 
-The HTTP form, `POST /api/ocharo/sources/setup`, takes `{ enableSchedules, includeInstagram, postPublisherIds?, selector,
+The HTTP form, `POST /api/ocharo/post-sources/setup`, takes `{ enableSchedules, includeInstagram, postPublisherIds?, selector,
 selectorReset }` with the operator key or token: `engineering/architecture/contract.md` § Source host.
 
 ## Private source media
@@ -241,15 +241,15 @@ database access, listener or operator token. It writes nothing, prints one JSON 
 read, `2` usage). It prints counts only, never an origin URL, file id, contact value or post text; an error names the failing
 argument. The line holds:
 
-- `generatedAt`, `sources` and `totals`; `--sources` limits the output to the named sources. A source is listed when it is
+- `generatedAt`, `postSources` and `totals`; `--sources` limits the output to the named sources. A source is listed when it is
   active and has any asset job or any linked post.
-- per source `sourceId`, `handle` and `family`, then `images`: `jobs`, `copied`, `due` (not copied, retry time reached),
+- per source `postSourceId`, `handle` and `family`, then `images`: `jobs`, `copied`, `due` (not copied, retry time reached),
   `deferred` (not copied, retry later) and `byOutcome` (a count per outcome, `unrecorded` for a job with none);
   `bytes` over the copied images: `sized`, `unsized` and, over the sized ones, `total`, `min`, `median` (the lower middle
   value of an even count) and `max`, all `null` when none is sized; `favicon.copied` (`true`, `false`, or `null` with no
   job); and `posts` over linked posts that are live (not merged, not `gone`, link not retired): `total`, `withContact`,
   `withPhone` and `withEmail`, read from the `kind` of each item of the post's `contacts`.
-- `totals`: `sources`, `images`, `bytes` and `posts` over the listed sources, a post linked to several of them counted once.
+- `totals`: `postSources`, `images`, `bytes` and `posts` over the listed sources, a post linked to several of them counted once.
 
 A result line over 16 KiB is cut by Wheelhouse; the verb says so on stderr, and `--sources` names fewer sources.
 
@@ -300,7 +300,7 @@ A profile is data (`sources/Module/Marketplace/MarketplaceProfiles.cs`); another
   one. The secret appears once, in the last stdout line, never on stderr; move it into Haven's target setting without
   printing it. Picked over an OAuth client: an OAuth client needs a release of the issuer's Identity (Ocharo's on dev)
   and a `ClientGrantsJson` redeploy here, and production has no SCFD issuer yet.
-- The last stdout line is one JSON object: `profile`, `tenantId`, `searches` (`key`, `url`, `sourceId`,
+- The last stdout line is one JSON object: `profile`, `tenantId`, `searches` (`key`, `url`, `postSourceId`,
   `pipelineId`, `subscriptionId`, `importOnly`, `canCapture`), `consumerKey` (`id`, `prefix`, `secret` only when issued), `runs`
   and `workerEnabled`, with the same stderr line as `ocharo setup` when the worker is off and a run was queued.
 - Haven Supply reads one subscription per search, each with its own cursor; a pull page is

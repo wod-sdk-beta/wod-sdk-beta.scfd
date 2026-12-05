@@ -37,30 +37,30 @@ public sealed class RegistrationRulesTests
     }
 
     [Theory]
-    [InlineData(SourceFamily.Site, "https://Afisha.UZ/ru/events?x=1", "afisha.uz")]
-    [InlineData(SourceFamily.Feed, "mstar.uz/feed.xml", "mstar.uz")]
-    [InlineData(SourceFamily.Listing, "olx.uz:443", "olx.uz")]
-    [InlineData(SourceFamily.Page, "пример.рф", "xn--e1afmkfd.xn--p1ai")]
-    [InlineData(SourceFamily.Telegram, "https://t.me/s/Uybor/120", "tg:uybor")]
-    [InlineData(SourceFamily.Telegram, "tg:afishauz", "tg:afishauz")]
-    [InlineData(SourceFamily.Instagram, "@Ocharo.Brand", "ocharo.brand")]
-    public void NormalizeHandle_ShouldKeepTheFamilysIdentity_WhenTheHandleIsWellFormed(SourceFamily family, string handle, string expected)
+    [InlineData(PostSourceFamily.Site, "https://Afisha.UZ/ru/events?x=1", "afisha.uz")]
+    [InlineData(PostSourceFamily.Feed, "mstar.uz/feed.xml", "mstar.uz")]
+    [InlineData(PostSourceFamily.Listing, "olx.uz:443", "olx.uz")]
+    [InlineData(PostSourceFamily.Page, "пример.рф", "xn--e1afmkfd.xn--p1ai")]
+    [InlineData(PostSourceFamily.Telegram, "https://t.me/s/Uybor/120", "tg:uybor")]
+    [InlineData(PostSourceFamily.Telegram, "tg:afishauz", "tg:afishauz")]
+    [InlineData(PostSourceFamily.Instagram, "@Ocharo.Brand", "ocharo.brand")]
+    public void NormalizeHandle_ShouldKeepTheFamilysIdentity_WhenTheHandleIsWellFormed(PostSourceFamily family, string handle, string expected)
     {
         RegistrationRules.NormalizeHandle(family, handle).Handle.Should().Be(expected);
     }
 
     [Theory]
-    [InlineData(SourceFamily.Site, "not a host")]
-    [InlineData(SourceFamily.Telegram, "@abc")]
-    [InlineData(SourceFamily.X, "two words")]
-    [InlineData(SourceFamily.Page, "   ")]
-    public void NormalizeHandle_ShouldFail_WhenTheHandleIsMalformed(SourceFamily family, string handle)
+    [InlineData(PostSourceFamily.Site, "not a host")]
+    [InlineData(PostSourceFamily.Telegram, "@abc")]
+    [InlineData(PostSourceFamily.X, "two words")]
+    [InlineData(PostSourceFamily.Page, "   ")]
+    public void NormalizeHandle_ShouldFail_WhenTheHandleIsMalformed(PostSourceFamily family, string handle)
     {
         RegistrationRules.NormalizeHandle(family, handle).Error.Should().NotBeNull();
     }
 
     [Fact]
-    public void CanonicalScopeKey_ShouldBeTheWholeSourceKey_WhenTheScopeIsEmpty()
+    public void CanonicalScopeKey_ShouldBeTheWholePostSourceKey_WhenTheScopeIsEmpty()
     {
         RegistrationRules.CanonicalScopeKey(null).ScopeKey.Should().Be(PipelineConstants.WholeScopeKey);
         RegistrationRules.CanonicalScopeKey(new PipelineScope()).ScopeKey.Should().Be(PipelineConstants.WholeScopeKey);
@@ -175,7 +175,7 @@ public sealed class RegistrationRulesTests
     {
         var declaration = new PipelineDeclaration
         {
-            SourceId = Guid.NewGuid(),
+            PostSourceId = Guid.NewGuid(),
             Schedules = [new ScheduleDeclaration { Kind = WorkKind.Check, Mode = ScheduleMode.Cron, Cron = "0 0 31 4 *", TimeZone = "UTC" }],
         };
 
@@ -454,7 +454,7 @@ public sealed class RegistrationRulesTests
     [Fact]
     public void NumberPostPublisherKey_ShouldStayWithinTheLongestKey_WithoutADoubledHyphen()
     {
-        var key = new string('a', SourceConstants.MaxPostPublisherKeyLength - 3) + "-bb";
+        var key = new string('a', PostSourceConstants.MaxPostPublisherKeyLength - 3) + "-bb";
 
         RegistrationRules.NumberPostPublisherKey("afisha", 1).Should().Be("afisha");
         RegistrationRules.NumberPostPublisherKey("afisha", 2).Should().Be("afisha-2");
@@ -462,10 +462,10 @@ public sealed class RegistrationRulesTests
     }
 
     [Theory]
-    [InlineData(SourcePermission.Open, PipelineState.Active)]
-    [InlineData(SourcePermission.Granted, PipelineState.Active)]
-    [InlineData(SourcePermission.Restricted, PipelineState.PendingApproval)]
-    public void InitialState_ShouldFollowThePermission_WhenAPipelineIsDeclared(SourcePermission permission, PipelineState expected)
+    [InlineData(PostSourcePermission.Open, PipelineState.Active)]
+    [InlineData(PostSourcePermission.Granted, PipelineState.Active)]
+    [InlineData(PostSourcePermission.Restricted, PipelineState.PendingApproval)]
+    public void InitialState_ShouldFollowThePermission_WhenAPipelineIsDeclared(PostSourcePermission permission, PipelineState expected)
     {
         PipelineRules.InitialState(permission).Should().Be(expected);
     }

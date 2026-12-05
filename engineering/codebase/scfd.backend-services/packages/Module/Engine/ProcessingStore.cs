@@ -42,7 +42,7 @@ internal static class ProcessingStore
     /// <summary>Reads whether <see cref="SeedAsync"/> would find at least one reading to process now: its predicate with
     /// <c>LIMIT 1</c>.</summary>
     internal static async Task<bool> AnyDueAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, PipelineModel pipeline,
-        SourceModel source, PipelineStageOptions stage, DateTimeOffset now, CancellationToken ct)
+        PostSourceModel source, PipelineStageOptions stage, DateTimeOffset now, CancellationToken ct)
     {
         await using var command = EngineSql.Command(connection, transaction, $"SELECT 1 {DueReadings} LIMIT 1",
             DueParameters(pipeline, source, stage, now));
@@ -50,7 +50,7 @@ internal static class ProcessingStore
         return await command.ExecuteScalarAsync(ct) is not null;
     }
 
-    private static (string Name, object? Value)[] DueParameters(PipelineModel pipeline, SourceModel source, PipelineStageOptions stage,
+    private static (string Name, object? Value)[] DueParameters(PipelineModel pipeline, PostSourceModel source, PipelineStageOptions stage,
         DateTimeOffset now) =>
     [
         ("processor", CaptureProcessors.ResultKey(stage)), ("source", source.Id),
@@ -67,7 +67,7 @@ internal static class ProcessingStore
         string processor = CaptureProcessors.ResultKey(frozen.Stage);
         await using (var command = EngineSql.Command(connection, transaction,
             $"SELECT reading.capture_id,link.id,link.url {DueReadings} ORDER BY reading.captured_at,reading.capture_id LIMIT @batch",
-            [.. DueParameters(frozen.Pipeline, frozen.Source, stage, now), ("batch", stage.BatchSize)]))
+            [.. DueParameters(frozen.Pipeline, frozen.PostSource, stage, now), ("batch", stage.BatchSize)]))
         await using (var reader = await command.ExecuteReaderAsync(ct))
         {
             while (await reader.ReadAsync(ct))
@@ -104,7 +104,7 @@ internal static class ProcessingStore
         // Source opt-out applies to already queued work too; the frozen run is provenance, not current permission.
         var registry = services.GetRequiredService<IRegistrationBroker>();
 
-        if (await registry.GetSourceAsync(frozen.Source.Id, ct) is not Result<SourceModel>.Success { Value: var source })
+        if (await registry.GetPostSourceAsync(frozen.PostSource.Id, ct) is not Result<PostSourceModel>.Success { Value: var source })
             return new(new StepResult { Outcome = FetchOutcome.CapabilityUnavailable, Message = "The source is unavailable." });
 
         // A manual source keeps a run started by hand, but no longer a scheduled one queued before the switch.

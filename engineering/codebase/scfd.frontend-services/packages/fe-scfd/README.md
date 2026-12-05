@@ -11,8 +11,8 @@ screens a console composes.
   product's admin page imports the same export.
 - **Console** — `ScfdConsoleProvider` opens one console session (the connection, the open workspace and its data)
   and shares it with page panels in the operator's words — source, publisher, section, collection, subscriber: `HomePanel`;
-  `SourcesGallery` (publishers as tiles, then each publisher's sources as cards or rows, with search and state filters,
-  `PostPublishersDialog` behind its Publishers button); `SourcePanel` (a source's header card over its Overview, Posts,
+  `PostSourcesGallery` (publishers as tiles, then each publisher's sources as cards or rows, with search and state filters,
+  `PostPublishersDialog` behind its Publishers button); `PostSourcePanel` (a source's header card over its Overview, Posts,
   Processed, Runs and, for operators, Settings tabs; Posts shows what the source gave, Processed what the AI made of
   it; a post opens on its own page, `PostPanel`, with its images, facts and revisions); `SubjectsPanel` and
   `SubjectPanel` (the subjects posts are about, each with its years, runs and posts); `SubscribersPanel`; `AccessPanel`. A section is turned on from the adapter's own section list, never a typed URL.
@@ -32,8 +32,8 @@ pnpm add @wow-two-beta/fe-scfd @wow-two-beta/fe vue
 
 ```ts
 import { createRegistryClient, createScfdClient } from '@wow-two-beta/fe-scfd/kit';
-import { RegistrationRouteConstants, type SourceOverviewModel } from '@wow-two-beta/fe-scfd/contracts';
-import { ScfdConsoleProvider, SourcePanel, SourcesGallery } from '@wow-two-beta/fe-scfd/admin';
+import { RegistrationRouteConstants, type PostSourceOverviewModel } from '@wow-two-beta/fe-scfd/contracts';
+import { ScfdConsoleProvider, PostSourcePanel, PostSourcesGallery } from '@wow-two-beta/fe-scfd/admin';
 ```
 
 The panels are styled with Tailwind utilities on the fe sdk theme; add the package to the consumer's Tailwind sources:
@@ -44,7 +44,7 @@ The panels are styled with Tailwind utilities on the fe sdk theme; add the packa
 
 | Export        | Holds                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
 | ------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `./contracts` | `TenantModel`, `ApiKeyModel`, `SourceModel`, `PipelineModel`, `ScheduleModel`, the Sources area's `SourceOverviewModel`, `PostPublisherModel`, `SourcePostModel`, `SourceProcessedPostModel`, `SourceProcessedPostDetailsModel` and `PostRevisionModel`, the subject reads' `SubjectSummaryModel`, `SubjectTimelineModel`, `SubjectPostModel`, `SubjectCalendarEntryModel` and `SubjectEventModel`, the enum labels, `RegistrationRouteConstants`, `ScfdScopeConstants`, `ApiKeyConstants` |
+| `./contracts` | `TenantModel`, `ApiKeyModel`, `PostSourceModel`, `PipelineModel`, `ScheduleModel`, the Sources area's `PostSourceOverviewModel`, `PostPublisherModel`, `PostSourcePostModel`, `PostSourceProcessedPostModel`, `PostSourceProcessedPostDetailsModel` and `PostRevisionModel`, the subject reads' `SubjectSummaryModel`, `SubjectTimelineModel`, `SubjectPostModel`, `SubjectCalendarEntryModel` and `SubjectEventModel`, the enum labels, `RegistrationRouteConstants`, `ScfdScopeConstants`, `ApiKeyConstants` |
 | `./kit`       | `createRegistryClient`, `createScfdClient`, `createSubjectsClient`                                                                                                                                                                                                                                                                                                                                                                                                                                         |
 | `./admin`     | `ScfdConsoleProvider`, `useScfdConsole` and the page panels it serves                                                                                                                                                                                                                                                                                                                                                                                                                                      |
 

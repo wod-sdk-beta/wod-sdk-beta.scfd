@@ -1,8 +1,8 @@
 import { ApiFailureFactory, createApiClient, type ApiFailure } from '@wow-two-beta/fe/foundation/http';
 import { ResultExtensions, type Result } from '@wow-two-beta/fe/foundation/results';
 import {
-  type CatalogSourceModel,
-  type SourceModel,
+  type CatalogPostSourceModel,
+  type PostSourceModel,
   type PipelineModel,
   type PipelineUpdate,
   type TenantModel,
@@ -12,33 +12,33 @@ import {
   type SubscriptionModel,
   type CursorPage,
   type DeliveryEvent,
-  type SourceCapabilitiesModel,
-  type SourceOverviewModel,
+  type PostSourceCapabilitiesModel,
+  type PostSourceOverviewModel,
   type PostPublisherModel,
   type PostPublisherDraft,
-  type SourceUpdate,
-  type SourceReadingUpdate,
-  type SourceHealthModel,
-  type SourcePostModel,
-  type SourcePostPage,
-  type SourcePostQuery,
+  type PostSourceUpdate,
+  type PostSourceReadingUpdate,
+  type PostSourceHealthModel,
+  type PostSourcePostModel,
+  type PostSourcePostPage,
+  type PostSourcePostQuery,
   type PostRevisionModel,
   type PostProcessingModel,
-  type SourceFilteredPage,
-  type SourceProcessedPage,
-  type SourceProcessedPostModel,
-  type SourceProcessedPostDetailsModel,
-  type SourceProcessedQuery,
-  type SourceRunPage,
-  type SourceRunQuery,
-  type SourceSummaryModel,
+  type PostSourceFilteredPage,
+  type PostSourceProcessedPage,
+  type PostSourceProcessedPostModel,
+  type PostSourceProcessedPostDetailsModel,
+  type PostSourceProcessedQuery,
+  type PostSourceRunPage,
+  type PostSourceRunQuery,
+  type PostSourceSummaryModel,
   RegistrationRouteConstants,
-  CatalogSourceState,
-  CatalogSourceKind,
+  CatalogPostSourceState,
+  CatalogPostSourceKind,
   WorkKind,
   StageMode,
   AttentionSeverity,
-  SourceReadiness,
+  PostSourceReadiness,
 } from '../contracts';
 import { createSubjectsClient, type SubjectsClient } from './CreateSubjectsClient';
 import {
@@ -48,7 +48,7 @@ import {
   type RegistryClientOptions,
 } from './CreateRegistryClient';
 import type { ScheduleModel } from '../contracts/PipelineModel';
-import type { SourceImagePolicy, SourceImagePreset } from '../contracts/SourceImagePolicy';
+import type { PostSourceImagePolicy, PostSourceImagePreset } from '../contracts/PostSourceImagePolicy';
 import {
   type DiscoveryState,
   type PipelineDiscoveryModel,
@@ -69,21 +69,28 @@ const ScfdRoute = {
   runsAudit: (id: string) => `${RegistrationRouteConstants.runs}/${encodeURIComponent(id)}/audit`,
   runsCancel: (id: string) => `${RegistrationRouteConstants.runs}/${encodeURIComponent(id)}/cancel`,
   runsItem: (id: string) => `${RegistrationRouteConstants.runs}/${encodeURIComponent(id)}`,
-  sourcesAssetsItem: (sourceId: string, assetId: string) =>
-    `${RegistrationRouteConstants.sources}/${encodeURIComponent(sourceId)}/assets/${encodeURIComponent(assetId)}`,
-  sourcesCapabilities: (id: string) => `${RegistrationRouteConstants.sources}/${encodeURIComponent(id)}/capabilities`,
-  sourcesCatalogItem: (key: string) => `${RegistrationRouteConstants.sources}/catalog/${encodeURIComponent(key)}`,
-  sourcesItem: (sourceId: string) => `${RegistrationRouteConstants.sources}/${encodeURIComponent(sourceId)}`,
-  sourcesPosts: (sourceId: string) => `${RegistrationRouteConstants.sources}/${encodeURIComponent(sourceId)}/posts`,
-  sourcesPostsQuery: (sourceId: string) =>
-    `${RegistrationRouteConstants.sources}/${encodeURIComponent(sourceId)}/posts/query`,
-  sourcesProcessedItem: (sourceId: string, postId: string) =>
-    `${RegistrationRouteConstants.sources}/${encodeURIComponent(sourceId)}/processed/${encodeURIComponent(postId)}`,
-  sourcesProcessedQuery: (sourceId: string) =>
-    `${RegistrationRouteConstants.sources}/${encodeURIComponent(sourceId)}/processed/query`,
-  sourcesReading: (sourceId: string) => `${RegistrationRouteConstants.sources}/${encodeURIComponent(sourceId)}/reading`,
-  sourcesRuns: (sourceId: string) => `${RegistrationRouteConstants.sources}/${encodeURIComponent(sourceId)}/runs`,
-  sourcesSummary: (sourceId: string) => `${RegistrationRouteConstants.sources}/${encodeURIComponent(sourceId)}/summary`,
+  postSourcesAssetsItem: (postSourceId: string, assetId: string) =>
+    `${RegistrationRouteConstants.postSources}/${encodeURIComponent(postSourceId)}/assets/${encodeURIComponent(assetId)}`,
+  postSourcesCapabilities: (id: string) =>
+    `${RegistrationRouteConstants.postSources}/${encodeURIComponent(id)}/capabilities`,
+  postSourcesCatalogItem: (key: string) =>
+    `${RegistrationRouteConstants.postSources}/catalog/${encodeURIComponent(key)}`,
+  postSourcesItem: (postSourceId: string) =>
+    `${RegistrationRouteConstants.postSources}/${encodeURIComponent(postSourceId)}`,
+  postSourcesPosts: (postSourceId: string) =>
+    `${RegistrationRouteConstants.postSources}/${encodeURIComponent(postSourceId)}/posts`,
+  postSourcesPostsQuery: (postSourceId: string) =>
+    `${RegistrationRouteConstants.postSources}/${encodeURIComponent(postSourceId)}/posts/query`,
+  postSourcesProcessedItem: (postSourceId: string, postId: string) =>
+    `${RegistrationRouteConstants.postSources}/${encodeURIComponent(postSourceId)}/processed/${encodeURIComponent(postId)}`,
+  postSourcesProcessedQuery: (postSourceId: string) =>
+    `${RegistrationRouteConstants.postSources}/${encodeURIComponent(postSourceId)}/processed/query`,
+  postSourcesReading: (postSourceId: string) =>
+    `${RegistrationRouteConstants.postSources}/${encodeURIComponent(postSourceId)}/reading`,
+  postSourcesRuns: (postSourceId: string) =>
+    `${RegistrationRouteConstants.postSources}/${encodeURIComponent(postSourceId)}/runs`,
+  postSourcesSummary: (postSourceId: string) =>
+    `${RegistrationRouteConstants.postSources}/${encodeURIComponent(postSourceId)}/summary`,
   subscriptionsEvents: (id: string) => `${RegistrationRouteConstants.subscriptions}/${encodeURIComponent(id)}/events`,
 } as const;
 
@@ -91,7 +98,7 @@ const ScfdRoute = {
 const TrailingSlashes = /\/+$/;
 
 /** The most posts a source read asks for when the caller names no limit (posts). @internal */
-const DefaultSourcePostsLimit = 200;
+const DefaultPostSourcePostsLimit = 200;
 
 /** Reads and configures the standalone Post Preview Capture, Post FollowUp Capture and Post Content Processing stages. */
 export interface PipelineStagesClient {
@@ -124,24 +131,24 @@ export interface ScfdClient extends RegistryClient {
   /** Reads the subjects posts are about; absent on a client that predates the subject reads. */
   readonly subjects?: SubjectsClient;
   /** Reads private source bytes with the same credentials and session lifetime as other API calls. */
-  getSourceAsset?(
-    sourceId: string,
+  getPostSourceAsset?(
+    postSourceId: string,
     assetId: string,
     signal?: AbortSignal,
-    preset?: SourceImagePreset,
+    preset?: PostSourceImagePreset,
   ): Promise<Result<Blob, ApiFailure>>;
-  getSourceImagePolicy?(signal?: AbortSignal): Promise<Result<SourceImagePolicy, ApiFailure>>;
-  saveSourceImagePolicy?(
-    postPresets: readonly SourceImagePreset[],
+  getPostSourceImagePolicy?(signal?: AbortSignal): Promise<Result<PostSourceImagePolicy, ApiFailure>>;
+  savePostSourceImagePolicy?(
+    postPresets: readonly PostSourceImagePreset[],
     signal?: AbortSignal,
-  ): Promise<Result<SourceImagePolicy, ApiFailure>>;
-  getSourceCapabilities(id: string, signal?: AbortSignal): Promise<Result<SourceCapabilitiesModel, ApiFailure>>;
+  ): Promise<Result<PostSourceImagePolicy, ApiFailure>>;
+  getPostSourceCapabilities(id: string, signal?: AbortSignal): Promise<Result<PostSourceCapabilitiesModel, ApiFailure>>;
   listTenants(signal?: AbortSignal): Promise<Result<readonly TenantModel[], ApiFailure>>;
   registerTenant(body: { slug: string; name: string }, signal?: AbortSignal): Promise<Result<TenantModel, ApiFailure>>;
-  registerSource(
+  registerPostSource(
     body: Readonly<Record<string, unknown>>,
     signal?: AbortSignal,
-  ): Promise<Result<SourceModel, ApiFailure>>;
+  ): Promise<Result<PostSourceModel, ApiFailure>>;
   declarePipeline(
     body: Readonly<Record<string, unknown>>,
     signal?: AbortSignal,
@@ -155,16 +162,19 @@ export interface ScfdClient extends RegistryClient {
    * Reads one keyset page of a source's runs across its pipelines, newest queued first, filtered on the server, with
    * the source's whole-history counts per pipeline. Absent on a client that predates the read.
    */
-  listSourceRuns?(
-    sourceId: string,
-    query: SourceRunQuery,
+  listPostSourceRuns?(
+    postSourceId: string,
+    query: PostSourceRunQuery,
     signal?: AbortSignal,
-  ): Promise<Result<SourceRunPage, ApiFailure>>;
+  ): Promise<Result<PostSourceRunPage, ApiFailure>>;
   /**
    * Reads what a source's Overview shows: each section's stages now and next, what needs the operator, and its days of
    * activity. Absent on a client that predates the read.
    */
-  getSourceSummary?(sourceId: string, signal?: AbortSignal): Promise<Result<SourceSummaryModel, ApiFailure>>;
+  getPostSourceSummary?(
+    postSourceId: string,
+    signal?: AbortSignal,
+  ): Promise<Result<PostSourceSummaryModel, ApiFailure>>;
   listHosts(signal?: AbortSignal): Promise<Result<readonly HostHealthModel[], ApiFailure>>;
   listPosts(signal?: AbortSignal): Promise<Result<readonly PostModel[], ApiFailure>>;
   listSubscriptions(signal?: AbortSignal): Promise<Result<readonly SubscriptionModel[], ApiFailure>>;
@@ -180,61 +190,65 @@ export interface ScfdClient extends RegistryClient {
   ): Promise<Result<SubscriptionModel, ApiFailure>>;
   pull(id: string, cursor?: string, signal?: AbortSignal): Promise<Result<CursorPage<DeliveryEvent>, ApiFailure>>;
   /** Reads every source of the pool with its sections, last collection, 14-day trend and health. */
-  listSourceOverview(signal?: AbortSignal): Promise<Result<readonly SourceOverviewModel[], ApiFailure>>;
+  listPostSourceOverview(signal?: AbortSignal): Promise<Result<readonly PostSourceOverviewModel[], ApiFailure>>;
   /** Reads the publishers the pool's sources are filed under. */
   listPostPublishers(signal?: AbortSignal): Promise<Result<readonly PostPublisherModel[], ApiFailure>>;
   /** Declares a publisher, idempotent by name. */
   createPostPublisher(body: PostPublisherDraft, signal?: AbortSignal): Promise<Result<PostPublisherModel, ApiFailure>>;
   /** Reads every source the image registers with whether this instance turned it on; operators only. */
-  listSourceCatalog(signal?: AbortSignal): Promise<Result<readonly CatalogSourceModel[], ApiFailure>>;
+  listPostSourceCatalog(signal?: AbortSignal): Promise<Result<readonly CatalogPostSourceModel[], ApiFailure>>;
   /** Turns one catalog entry on or off; a `new` entry is set up first. Answers with the updated entry. */
-  setCatalogSourceTurnedOn(
+  setCatalogPostSourceTurnedOn(
     key: string,
     turnedOn: boolean,
     signal?: AbortSignal,
-  ): Promise<Result<CatalogSourceModel, ApiFailure>>;
+  ): Promise<Result<CatalogPostSourceModel, ApiFailure>>;
   /** Sets a source's display name and publisher. */
-  updateSource(sourceId: string, body: SourceUpdate, signal?: AbortSignal): Promise<Result<SourceModel, ApiFailure>>;
-  /** Sets the gap between two page reads of a source's host; answers with the source's health. */
-  setSourceReading(
-    sourceId: string,
-    body: SourceReadingUpdate,
+  updatePostSource(
+    postSourceId: string,
+    body: PostSourceUpdate,
     signal?: AbortSignal,
-  ): Promise<Result<SourceHealthModel, ApiFailure>>;
+  ): Promise<Result<PostSourceModel, ApiFailure>>;
+  /** Sets the gap between two page reads of a source's host; answers with the source's health. */
+  setPostSourceReading(
+    postSourceId: string,
+    body: PostSourceReadingUpdate,
+    signal?: AbortSignal,
+  ): Promise<Result<PostSourceHealthModel, ApiFailure>>;
   /** Reads a source's posts, newest first. */
-  listSourcePosts(
-    sourceId: string,
+  listPostSourcePosts(
+    postSourceId: string,
     limit?: number,
     signal?: AbortSignal,
-  ): Promise<Result<readonly SourcePostModel[], ApiFailure>>;
+  ): Promise<Result<readonly PostSourcePostModel[], ApiFailure>>;
   /** Searches, filters and sorts saved posts before paging, with facets and counts over the whole source. */
-  querySourcePosts(
-    sourceId: string,
-    query: SourcePostQuery,
+  queryPostSourcePosts(
+    postSourceId: string,
+    query: PostSourcePostQuery,
     signal?: AbortSignal,
-  ): Promise<Result<SourcePostPage, ApiFailure>>;
+  ): Promise<Result<PostSourcePostPage, ApiFailure>>;
   /** Reads one post with its links. */
   getPost(postId: string, signal?: AbortSignal): Promise<Result<PostModel, ApiFailure>>;
   /**
    * Reads a post's revisions, newest first; empty for a post older than revision tracking. */
   listPostRevisions(postId: string, signal?: AbortSignal): Promise<Result<readonly PostRevisionModel[], ApiFailure>>;
   /** Reads one page of a source's processed posts under the general query: search, filters, sort and facets. */
-  querySourceProcessed?(
-    sourceId: string,
-    query: SourceProcessedQuery,
+  queryPostSourceProcessed?(
+    postSourceId: string,
+    query: PostSourceProcessedQuery,
     signal?: AbortSignal,
-  ): Promise<Result<SourceProcessedPage, ApiFailure>>;
+  ): Promise<Result<PostSourceProcessedPage, ApiFailure>>;
   /** Reads one processed post in full: its tags and extraction, the quotes behind the extracted fields and each AI pass. */
-  getSourceProcessedPost?(
-    sourceId: string,
+  getPostSourceProcessedPost?(
+    postSourceId: string,
     postId: string,
     signal?: AbortSignal,
-  ): Promise<Result<SourceProcessedPostDetailsModel, ApiFailure>>;
+  ): Promise<Result<PostSourceProcessedPostDetailsModel, ApiFailure>>;
   /** Reads saved processing results of a post, optionally for one source. */
   listPostProcessing?(
     postId: string,
     signal?: AbortSignal,
-    sourceId?: string,
+    postSourceId?: string,
   ): Promise<Result<readonly PostProcessingModel[], ApiFailure>>;
 }
 
@@ -295,15 +309,15 @@ function keyed<T>(key: string) {
 }
 
 /** Validates the overview's fields the Sources area reads before it draws a card. */
-function sourceOverviews(value: unknown): Result<readonly SourceOverviewModel[], ApiFailure> {
+function postSourceOverviews(value: unknown): Result<readonly PostSourceOverviewModel[], ApiFailure> {
   const ok =
     Array.isArray(value) &&
     value.every((item) => {
-      const row = item as Partial<SourceOverviewModel> | null;
+      const row = item as Partial<PostSourceOverviewModel> | null;
       return (
         row !== null &&
         typeof row === 'object' &&
-        typeof row.sourceId === 'string' &&
+        typeof row.postSourceId === 'string' &&
         typeof row.name === 'string' &&
         typeof row.state === 'string' &&
         Array.isArray(row.newPostsDaily) &&
@@ -313,64 +327,64 @@ function sourceOverviews(value: unknown): Result<readonly SourceOverviewModel[],
       );
     });
   return ok
-    ? ResultExtensions.ok(value as readonly SourceOverviewModel[])
+    ? ResultExtensions.ok(value as readonly PostSourceOverviewModel[])
     : ResultExtensions.fail(ApiFailureFactory.create('protocol'));
 }
 
 /** Whether a value is a catalog entry with the fields the Available page and the Settings confirm read. */
-function isCatalogEntry(value: unknown): value is CatalogSourceModel {
-  const row = value as Partial<CatalogSourceModel> | null;
+function isCatalogEntry(value: unknown): value is CatalogPostSourceModel {
+  const row = value as Partial<CatalogPostSourceModel> | null;
   return (
     row !== null &&
     typeof row === 'object' &&
     typeof row.key === 'string' &&
     typeof row.name === 'string' &&
-    (Object.values(CatalogSourceState) as readonly unknown[]).includes(row.state) &&
-    (Object.values(CatalogSourceKind) as readonly unknown[]).includes(row.kind) &&
+    (Object.values(CatalogPostSourceState) as readonly unknown[]).includes(row.state) &&
+    (Object.values(CatalogPostSourceKind) as readonly unknown[]).includes(row.kind) &&
     typeof row.channels === 'number' &&
     Array.isArray(row.hosts) &&
-    Array.isArray(row.sources)
+    Array.isArray(row.postSources)
   );
 }
 
 /** Validates the catalog list before the Available page draws an entry. */
-function catalogEntries(value: unknown): Result<readonly CatalogSourceModel[], ApiFailure> {
+function catalogEntries(value: unknown): Result<readonly CatalogPostSourceModel[], ApiFailure> {
   return Array.isArray(value) && value.every(isCatalogEntry)
-    ? ResultExtensions.ok(value as readonly CatalogSourceModel[])
+    ? ResultExtensions.ok(value as readonly CatalogPostSourceModel[])
     : ResultExtensions.fail(ApiFailureFactory.create('protocol'));
 }
 
 /** Validates the entry a switch answers with. */
-function catalogEntry(value: unknown): Result<CatalogSourceModel, ApiFailure> {
+function catalogEntry(value: unknown): Result<CatalogPostSourceModel, ApiFailure> {
   return isCatalogEntry(value)
     ? ResultExtensions.ok(value)
     : ResultExtensions.fail(ApiFailureFactory.create('protocol'));
 }
 
 /** Validates discovery before presentation uses the runtime's configuration fields. */
-function sourceCapabilities(value: unknown): Result<SourceCapabilitiesModel, ApiFailure> {
+function postSourceCapabilities(value: unknown): Result<PostSourceCapabilitiesModel, ApiFailure> {
   if (!value || typeof value !== 'object' || Array.isArray(value))
     return ResultExtensions.fail(ApiFailureFactory.create('protocol'));
-  const row = value as Partial<SourceCapabilitiesModel>;
+  const row = value as Partial<PostSourceCapabilitiesModel>;
   const configuration = row.configuration;
   const kinds: readonly unknown[] = Object.values(WorkKind);
-  return typeof row.sourceId === 'string' &&
+  return typeof row.postSourceId === 'string' &&
     Array.isArray(row.workKinds) &&
     row.workKinds.every((kind) => kinds.includes(kind)) &&
     configuration &&
     typeof configuration.displayName === 'string' &&
-    (Object.values(SourceReadiness) as unknown[]).includes(configuration.readiness) &&
+    (Object.values(PostSourceReadiness) as unknown[]).includes(configuration.readiness) &&
     configuration.scopeSchema &&
     typeof configuration.scopeSchema === 'object' &&
     !Array.isArray(configuration.scopeSchema)
-    ? ResultExtensions.ok(row as SourceCapabilitiesModel)
+    ? ResultExtensions.ok(row as PostSourceCapabilitiesModel)
     : ResultExtensions.fail(ApiFailureFactory.create('protocol'));
 }
 
 /** Validates a general query's page: its items, counts and facets, before the filter bar reads them. */
 function filteredPage<Item>(isItem: (item: unknown) => boolean) {
-  return (value: unknown): Result<SourceFilteredPage<Item>, ApiFailure> => {
-    const page = value as Partial<SourceFilteredPage<Item>> | null;
+  return (value: unknown): Result<PostSourceFilteredPage<Item>, ApiFailure> => {
+    const page = value as Partial<PostSourceFilteredPage<Item>> | null;
     const countOf = (value: unknown): value is number =>
       typeof value === 'number' && Number.isSafeInteger(value) && value >= 0;
     const valid =
@@ -397,19 +411,19 @@ function filteredPage<Item>(isItem: (item: unknown) => boolean) {
           ),
       );
     return valid
-      ? ResultExtensions.ok({ ...page, ignored: page.ignored ?? [] } as SourceFilteredPage<Item>)
+      ? ResultExtensions.ok({ ...page, ignored: page.ignored ?? [] } as PostSourceFilteredPage<Item>)
       : ResultExtensions.fail(ApiFailureFactory.create('protocol'));
   };
 }
 
 /** Validates a posts query's page: each post keyed by `postId`. */
-const postPage = filteredPage<SourcePostModel>(
-  (item) => item !== null && typeof item === 'object' && typeof (item as SourcePostModel).postId === 'string',
+const postPage = filteredPage<PostSourcePostModel>(
+  (item) => item !== null && typeof item === 'object' && typeof (item as PostSourcePostModel).postId === 'string',
 );
 
 /** Validates a processed page: each item with its title and tags, before a card reads them. */
-const processedPage = filteredPage<SourceProcessedPostModel>((value) => {
-  const item = value as SourceProcessedPostModel | null;
+const processedPage = filteredPage<PostSourceProcessedPostModel>((value) => {
+  const item = value as PostSourceProcessedPostModel | null;
   return (
     item !== null &&
     typeof item === 'object' &&
@@ -423,8 +437,8 @@ const processedPage = filteredPage<SourceProcessedPostModel>((value) => {
 });
 
 /** Validates a processed post's details before the page reads them. */
-function processedDetails(value: unknown): Result<SourceProcessedPostDetailsModel, ApiFailure> {
-  const details = value as Partial<SourceProcessedPostDetailsModel> | null;
+function processedDetails(value: unknown): Result<PostSourceProcessedPostDetailsModel, ApiFailure> {
+  const details = value as Partial<PostSourceProcessedPostDetailsModel> | null;
   const valid =
     details &&
     details.post !== null &&
@@ -437,12 +451,12 @@ function processedDetails(value: unknown): Result<SourceProcessedPostDetailsMode
     Array.isArray(details.evidence) &&
     Array.isArray(details.passes);
   return valid
-    ? ResultExtensions.ok(details as SourceProcessedPostDetailsModel)
+    ? ResultExtensions.ok(details as PostSourceProcessedPostDetailsModel)
     : ResultExtensions.fail(ApiFailureFactory.create('protocol'));
 }
 
 /** Writes a source runs query as the route's query string, leaving out what the caller did not set. */
-function sourceRunQuery(query: SourceRunQuery): Record<string, string> {
+function postSourceRunQuery(query: PostSourceRunQuery): Record<string, string> {
   return Object.fromEntries(
     Object.entries({
       pipelineId: query.pipelineId,
@@ -456,8 +470,8 @@ function sourceRunQuery(query: SourceRunQuery): Record<string, string> {
 }
 
 /** Validates a source runs page's rows, token, total and counts before Runs reads them. */
-function sourceRunPage(value: unknown): Result<SourceRunPage, ApiFailure> {
-  const page = value as Partial<SourceRunPage> | null;
+function postSourceRunPage(value: unknown): Result<PostSourceRunPage, ApiFailure> {
+  const page = value as Partial<PostSourceRunPage> | null;
   const countOf = (count: unknown): count is number =>
     typeof count === 'number' && Number.isSafeInteger(count) && count >= 0;
   const counts = page?.counts;
@@ -477,19 +491,19 @@ function sourceRunPage(value: unknown): Result<SourceRunPage, ApiFailure> {
       (row) => row && typeof row.pipelineId === 'string' && countOf(row.all) && countOf(row.needsAttention),
     );
   return valid
-    ? ResultExtensions.ok(page as SourceRunPage)
+    ? ResultExtensions.ok(page as PostSourceRunPage)
     : ResultExtensions.fail(ApiFailureFactory.create('protocol'));
 }
 
 /** Validates a source summary's sections, stages, attention rows and days before the Overview reads them. */
-function sourceSummary(value: unknown): Result<SourceSummaryModel, ApiFailure> {
-  const summary = value as Partial<SourceSummaryModel> | null;
+function postSourceSummary(value: unknown): Result<PostSourceSummaryModel, ApiFailure> {
+  const summary = value as Partial<PostSourceSummaryModel> | null;
   const isObject = (item: unknown): item is Record<string, unknown> =>
     item !== null && typeof item === 'object' && !Array.isArray(item);
   const stageKinds: readonly unknown[] = Object.values(PipelineStageKind);
   const valid =
     isObject(summary) &&
-    typeof summary.sourceId === 'string' &&
+    typeof summary.postSourceId === 'string' &&
     Array.isArray(summary.sections) &&
     summary.sections.every(
       (section) =>
@@ -518,7 +532,7 @@ function sourceSummary(value: unknown): Result<SourceSummaryModel, ApiFailure> {
     Array.isArray(summary.days) &&
     summary.days.every((day) => isObject(day) && typeof day.day === 'string');
   return valid
-    ? ResultExtensions.ok(summary as SourceSummaryModel)
+    ? ResultExtensions.ok(summary as PostSourceSummaryModel)
     : ResultExtensions.fail(ApiFailureFactory.create('protocol'));
 }
 
@@ -538,22 +552,22 @@ export function createScfdClient(options: RegistryClientOptions = {}): ScfdClien
   return {
     ...createRegistryClient(options),
     subjects: createSubjectsClient(options),
-    getSourceAsset: (sourceId, assetId, signal, preset) =>
-      api.get(ScfdRoute.sourcesAssetsItem(sourceId, assetId), {
+    getPostSourceAsset: (postSourceId, assetId, signal, preset) =>
+      api.get(ScfdRoute.postSourcesAssetsItem(postSourceId, assetId), {
         ...signalOf(signal),
         ...(preset ? { query: { preset } } : {}),
         response: 'blob',
       }),
-    getSourceImagePolicy: (signal) =>
-      api.get(RegistrationRouteConstants.sourceImageSettings, {
+    getPostSourceImagePolicy: (signal) =>
+      api.get(RegistrationRouteConstants.postSourceImageSettings, {
         ...signalOf(signal),
-        decode: object<SourceImagePolicy>,
+        decode: object<PostSourceImagePolicy>,
       }),
-    saveSourceImagePolicy: (postPresets, signal) =>
-      api.put(RegistrationRouteConstants.sourceImageSettings, {
+    savePostSourceImagePolicy: (postPresets, signal) =>
+      api.put(RegistrationRouteConstants.postSourceImageSettings, {
         body: { postPresets },
         ...signalOf(signal),
-        decode: object<SourceImagePolicy>,
+        decode: object<PostSourceImagePolicy>,
       }),
     pipelineStages: {
       list: (id, signal) =>
@@ -588,17 +602,17 @@ export function createScfdClient(options: RegistryClientOptions = {}): ScfdClien
           decode: list<RunAttemptModel>,
         }),
     },
-    getSourceCapabilities: (id, signal) =>
-      api.get(ScfdRoute.sourcesCapabilities(id), {
+    getPostSourceCapabilities: (id, signal) =>
+      api.get(ScfdRoute.postSourcesCapabilities(id), {
         ...signalOf(signal),
-        decode: sourceCapabilities,
+        decode: postSourceCapabilities,
       }),
     listTenants: (signal) =>
       api.get(RegistrationRouteConstants.tenants, { ...signalOf(signal), decode: list<TenantModel> }),
     registerTenant: (body, signal) =>
       api.post(RegistrationRouteConstants.tenants, { body, ...signalOf(signal), decode: object<TenantModel> }),
-    registerSource: (body, signal) =>
-      api.post(RegistrationRouteConstants.sources, { body, ...signalOf(signal), decode: object<SourceModel> }),
+    registerPostSource: (body, signal) =>
+      api.post(RegistrationRouteConstants.postSources, { body, ...signalOf(signal), decode: object<PostSourceModel> }),
     declarePipeline: (body, signal) =>
       api.post(RegistrationRouteConstants.pipelines, {
         body,
@@ -634,16 +648,16 @@ export function createScfdClient(options: RegistryClientOptions = {}): ScfdClien
         ...signalOf(signal),
         decode: listWhere<RunModel>(hasRunShape),
       }),
-    listSourceRuns: (sourceId, query, signal) =>
-      api.get(ScfdRoute.sourcesRuns(sourceId), {
-        query: sourceRunQuery(query),
+    listPostSourceRuns: (postSourceId, query, signal) =>
+      api.get(ScfdRoute.postSourcesRuns(postSourceId), {
+        query: postSourceRunQuery(query),
         ...signalOf(signal),
-        decode: sourceRunPage,
+        decode: postSourceRunPage,
       }),
-    getSourceSummary: (sourceId, signal) =>
-      api.get(ScfdRoute.sourcesSummary(sourceId), {
+    getPostSourceSummary: (postSourceId, signal) =>
+      api.get(ScfdRoute.postSourcesSummary(postSourceId), {
         ...signalOf(signal),
-        decode: sourceSummary,
+        decode: postSourceSummary,
       }),
     listHosts: (signal) =>
       api.get(RegistrationRouteConstants.hosts, {
@@ -682,10 +696,10 @@ export function createScfdClient(options: RegistryClientOptions = {}): ScfdClien
           return ResultExtensions.ok(value as unknown as CursorPage<DeliveryEvent>);
         },
       }),
-    listSourceOverview: (signal) =>
-      api.get(RegistrationRouteConstants.sourceOverview, {
+    listPostSourceOverview: (signal) =>
+      api.get(RegistrationRouteConstants.postSourceOverview, {
         ...signalOf(signal),
-        decode: sourceOverviews,
+        decode: postSourceOverviews,
       }),
     listPostPublishers: (signal) =>
       api.get(RegistrationRouteConstants.postPublishers, {
@@ -698,34 +712,34 @@ export function createScfdClient(options: RegistryClientOptions = {}): ScfdClien
         ...signalOf(signal),
         decode: object<PostPublisherModel>,
       }),
-    listSourceCatalog: (signal) =>
-      api.get(RegistrationRouteConstants.sourceCatalog, { ...signalOf(signal), decode: catalogEntries }),
-    setCatalogSourceTurnedOn: (key, turnedOn, signal) =>
-      api.put(ScfdRoute.sourcesCatalogItem(key), {
+    listPostSourceCatalog: (signal) =>
+      api.get(RegistrationRouteConstants.postSourceCatalog, { ...signalOf(signal), decode: catalogEntries }),
+    setCatalogPostSourceTurnedOn: (key, turnedOn, signal) =>
+      api.put(ScfdRoute.postSourcesCatalogItem(key), {
         body: { turnedOn },
         ...signalOf(signal),
         decode: catalogEntry,
       }),
-    updateSource: (sourceId, body, signal) =>
-      api.put(ScfdRoute.sourcesItem(sourceId), {
+    updatePostSource: (postSourceId, body, signal) =>
+      api.put(ScfdRoute.postSourcesItem(postSourceId), {
         body,
         ...signalOf(signal),
-        decode: object<SourceModel>,
+        decode: object<PostSourceModel>,
       }),
-    setSourceReading: (sourceId, body, signal) =>
-      api.put(ScfdRoute.sourcesReading(sourceId), {
+    setPostSourceReading: (postSourceId, body, signal) =>
+      api.put(ScfdRoute.postSourcesReading(postSourceId), {
         body,
         ...signalOf(signal),
-        decode: object<SourceHealthModel>,
+        decode: object<PostSourceHealthModel>,
       }),
-    listSourcePosts: (sourceId, limit = DefaultSourcePostsLimit, signal) =>
-      api.get(ScfdRoute.sourcesPosts(sourceId), {
+    listPostSourcePosts: (postSourceId, limit = DefaultPostSourcePostsLimit, signal) =>
+      api.get(ScfdRoute.postSourcesPosts(postSourceId), {
         query: { limit: String(limit) },
         ...signalOf(signal),
-        decode: keyed<SourcePostModel>('postId'),
+        decode: keyed<PostSourcePostModel>('postId'),
       }),
-    querySourcePosts: (sourceId, body, signal) =>
-      api.post(ScfdRoute.sourcesPostsQuery(sourceId), {
+    queryPostSourcePosts: (postSourceId, body, signal) =>
+      api.post(ScfdRoute.postSourcesPostsQuery(postSourceId), {
         body,
         ...signalOf(signal),
         decode: postPage,
@@ -740,20 +754,20 @@ export function createScfdClient(options: RegistryClientOptions = {}): ScfdClien
         ...signalOf(signal),
         decode: list<PostRevisionModel>,
       }),
-    querySourceProcessed: (sourceId, body, signal) =>
-      api.post(ScfdRoute.sourcesProcessedQuery(sourceId), {
+    queryPostSourceProcessed: (postSourceId, body, signal) =>
+      api.post(ScfdRoute.postSourcesProcessedQuery(postSourceId), {
         body,
         ...signalOf(signal),
         decode: processedPage,
       }),
-    getSourceProcessedPost: (sourceId, postId, signal) =>
-      api.get(ScfdRoute.sourcesProcessedItem(sourceId, postId), {
+    getPostSourceProcessedPost: (postSourceId, postId, signal) =>
+      api.get(ScfdRoute.postSourcesProcessedItem(postSourceId, postId), {
         ...signalOf(signal),
         decode: processedDetails,
       }),
-    listPostProcessing: (postId, signal, sourceId) =>
+    listPostProcessing: (postId, signal, postSourceId) =>
       api.get(ScfdRoute.postsProcessing(postId), {
-        query: { ...(sourceId ? { sourceId } : {}), limit: '50' },
+        query: { ...(postSourceId ? { postSourceId } : {}), limit: '50' },
         ...signalOf(signal),
         decode: list<PostProcessingModel>,
       }),

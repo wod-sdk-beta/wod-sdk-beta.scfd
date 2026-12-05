@@ -9,9 +9,9 @@ namespace WoW.Two.Sdk.Beta.Be.Scfd.Posts;
 public interface IPostBroker
 {
     /// <summary>Stores changed content and its extraction atomically with subscription events.</summary>
-    Task<Result<CaptureSaveResult>> SaveCaptureAsync(Guid sourceId, Guid? runId, Capture capture, PostEnvelope envelope, CancellationToken cancellationToken = default);
+    Task<Result<CaptureSaveResult>> SaveCaptureAsync(Guid postSourceId, Guid? runId, Capture capture, PostEnvelope envelope, CancellationToken cancellationToken = default);
     /// <summary>Applies existence evidence to a source-local link and rolls up the post state.</summary>
-    Task<Result<PostModel>> ObserveLinkAsync(Guid sourceId, LinkObservation observation, Guid? runId = null, CancellationToken cancellationToken = default);
+    Task<Result<PostModel>> ObserveLinkAsync(Guid postSourceId, LinkObservation observation, Guid? runId = null, CancellationToken cancellationToken = default);
     /// <summary>Reads a post, restricted to its owning container.</summary>
     Task<Result<PostModel>> GetPostAsync(Guid postId, CancellationToken cancellationToken = default);
     /// <summary>Lists the container's surviving posts, most recently changed first.</summary>

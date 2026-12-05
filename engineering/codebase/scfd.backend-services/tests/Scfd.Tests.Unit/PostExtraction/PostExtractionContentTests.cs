@@ -142,7 +142,7 @@ public sealed class PostExtractionContentTests
     }
 
     [Fact]
-    public void Corpus_ShouldHoldTheAttributesRender_AsASourceOfItsOwn()
+    public void Corpus_ShouldHoldTheAttributesRender_AsAPostSourceOfItsOwn()
     {
         var corpus = PostExtractionContent.Corpus(Olx(new Dictionary<string, string> { ["Комиссионные"] = "Нет" }), SiteListingMaps.All, 6000);
 

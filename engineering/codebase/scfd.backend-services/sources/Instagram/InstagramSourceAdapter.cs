@@ -9,24 +9,24 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Steps;
 namespace WoW.Two.Sdk.Beta.Be.ScfdAdapters.Instagram;
 
 /// <summary>Declares bounded recent-media collection for saved professional publisher profile URLs.</summary>
-public sealed class InstagramSourceAdapter(IOptions<InstagramOptions>? options = null) : ISourceAdapter, ISourceConfigurationProvider, ISourcePipelineValidator, ISourceRunLimitsResolver
+public sealed class InstagramSourceAdapter(IOptions<InstagramOptions>? options = null) : ISourceAdapter, IPostSourceConfigurationProvider, IPostSourcePipelineValidator, IPostSourceRunLimitsResolver
 {
     /// <inheritdoc />
-    public SourceConfigurationModel DescribeConfiguration(SourceModel source)
+    public PostSourceConfigurationModel DescribeConfiguration(PostSourceModel source)
     {
         InstagramOptions settings = options?.Value ?? new();
         bool configured = Serves(source) && InstagramConfiguration.IsValid(settings);
-        string? sourceProfile = InstagramPublishers.TryReadSourceProfile(source.Handle, out _, out string profile) ? profile : null;
+        string? postSourceProfile = InstagramPublishers.TryReadPostSourceProfile(source.Handle, out _, out string profile) ? profile : null;
         return new()
         {
             DisplayName = "Instagram professional publishers",
-            Readiness = configured ? SourceReadiness.Ready : SourceReadiness.ConfigurationRequired,
+            Readiness = configured ? PostSourceReadiness.Ready : PostSourceReadiness.ConfigurationRequired,
             Message = configured ? "Local API configuration is present; publisher access is checked during execution."
                 : "Configure the Meta token, professional account ID, API version and a request budget from 1 to 720 per hour.",
             ScopeSchema = JsonSerializer.SerializeToElement(new
             {
-                schema = SourceScopeSchemas.SchemaId, type = "object",
-                properties = new { url = new { type = "string", format = "uri", title = "Publisher profile URL", @const = sourceProfile,
+                schema = PostSourceScopeSchemas.SchemaId, type = "object",
+                properties = new { url = new { type = "string", format = "uri", title = "Publisher profile URL", @const = postSourceProfile,
                     description = "Save the public Instagram profile URL of an approved professional publisher." } },
                 required = new[] { "url" }, additionalProperties = false,
                 limits = new
@@ -43,10 +43,10 @@ public sealed class InstagramSourceAdapter(IOptions<InstagramOptions>? options =
     }
 
     /// <inheritdoc />
-    public Result ValidatePipeline(SourceModel source, PipelineScope scope, PipelineLimits limits)
+    public Result ValidatePipeline(PostSourceModel source, PipelineScope scope, PipelineLimits limits)
     {
         if (!Serves(source) || !InstagramPublishers.TryReadProfile(scope.Url, out _, out var profile)
-            || !InstagramPublishers.MatchesSource(source.Handle, profile) || scope.RestrictToPath || scope.Parameters.Count > 0)
+            || !InstagramPublishers.MatchesPostSource(source.Handle, profile) || scope.RestrictToPath || scope.Parameters.Count > 0)
             return Result.Fail(RegistrationErrors.Invalid("Instagram pipelines require the source's public publisher profile URL, without query overrides or path restriction."));
         if (limits.PageSize is < 1 or > 50 || limits.MaxPages is < 1 or > PipelineConstants.MaxPagesCap)
             return Result.Fail(RegistrationErrors.Invalid("Instagram page size must be 1–50 and the run page limit 1–100."));
@@ -57,7 +57,7 @@ public sealed class InstagramSourceAdapter(IOptions<InstagramOptions>? options =
     }
 
     /// <inheritdoc />
-    public PipelineLimits ResolveRunLimits(SourceModel source, PipelineLimits limits, WorkKind kind) =>
+    public PipelineLimits ResolveRunLimits(PostSourceModel source, PipelineLimits limits, WorkKind kind) =>
         kind is WorkKind.Capture or WorkKind.Sweep ? limits with
         {
             MaxItems = InstagramCollectionLimits.PostsPerRun(limits),
@@ -69,14 +69,14 @@ public sealed class InstagramSourceAdapter(IOptions<InstagramOptions>? options =
     /// <inheritdoc />
     public string Key => AdapterKey;
     /// <inheritdoc />
-    public SourceFamily Family => SourceFamily.Instagram;
+    public PostSourceFamily Family => PostSourceFamily.Instagram;
     /// <inheritdoc />
-    public bool Serves(SourceModel source) => source.Family == Family
-        && (InstagramPublishers.IsLegacyDomain(source.Handle) || InstagramPublishers.TryReadSourceProfile(source.Handle, out _, out _));
+    public bool Serves(PostSourceModel source) => source.Family == Family
+        && (InstagramPublishers.IsLegacyDomain(source.Handle) || InstagramPublishers.TryReadPostSourceProfile(source.Handle, out _, out _));
     /// <inheritdoc />
-    public AdapterDescriptor Describe(SourceModel source) => new()
+    public AdapterDescriptor Describe(PostSourceModel source) => new()
     {
-        SourceUrl = InstagramPublishers.TryReadSourceProfile(source.Handle, out _, out string profile) ? profile : null,
+        SourceUrl = InstagramPublishers.TryReadPostSourceProfile(source.Handle, out _, out string profile) ? profile : null,
         HostKey = InstagramPublishers.IsLegacyDomain(source.Handle) ? null : "www.instagram.com",
         Steps = [new()
         {

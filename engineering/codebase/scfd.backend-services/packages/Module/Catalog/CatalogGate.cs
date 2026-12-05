@@ -6,7 +6,7 @@ namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Catalog;
 internal static class CatalogGate
 {
     /// <summary>The condition, over source alias <c>s</c>, that the instance turned the source's catalog entry off.</summary>
-    internal const string SourceOff =
+    internal const string PostSourceOff =
         "EXISTS(SELECT 1 FROM scfd.catalog_sources cg WHERE cg.key=s.catalog_key AND NOT cg.turned_on)";
 
     /// <summary>Returns the same condition over another source alias.</summary>

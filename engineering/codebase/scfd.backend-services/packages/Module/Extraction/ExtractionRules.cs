@@ -100,7 +100,7 @@ internal static partial class ExtractionRules
         return decimal.TryParse(value, NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out amount) && amount >= 0;
     }
 
-    internal static IReadOnlyList<PostContact> Contacts(string text, bool uzbekSource)
+    internal static IReadOnlyList<PostContact> Contacts(string text, bool uzbekPostSource)
     {
         var contacts = new List<PostContact>();
         foreach (Match match in Phone().Matches(text))
@@ -109,7 +109,7 @@ internal static partial class ExtractionRules
             string international = match.Groups["international"].Value;
             var digits = new string(raw.Where(char.IsAsciiDigit).ToArray());
             if (international == "00") digits = digits[2..];
-            else if (international.Length == 0 && digits.Length == 9 && uzbekSource && UzbekLocal().IsMatch(digits)) digits = "998" + digits;
+            else if (international.Length == 0 && digits.Length == 9 && uzbekPostSource && UzbekLocal().IsMatch(digits)) digits = "998" + digits;
             else if (international.Length == 0 && !(digits.Length == 12 && digits.StartsWith("998", StringComparison.Ordinal))) continue;
             if (digits.Length is >= 8 and <= 15 && digits[0] != '0')
                 contacts.Add(new PostContact { Kind = ContactKind.Phone, Value = "+" + digits, Raw = raw });

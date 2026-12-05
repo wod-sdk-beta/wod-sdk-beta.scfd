@@ -2,7 +2,7 @@
 
 Public event-list discovery and individual event/call reading, including application status and deadlines. The preset requests English labels; original body text is preserved. Unknown event dates, fees and eligibility stay unknown. A registration countdown is never used as the event date.
 
-Use with the SCFD engine through `AddOcharoEventSources`. No HTTP, registration submission or model call occurs inside the reader. Only observed public listing links are followed; directory coverage is a window.
+Use with the SCFD engine through `AddOcharoEventPostSources`. No HTTP, registration submission or model call occurs inside the reader. Only observed public listing links are followed; directory coverage is a window.
 
 Event dates read as `d Month, yyyy`, `d - d Month, yyyy` and ranges that cross a month or year end (`28 February - 2 March, 2026`, `30 December, 2026 - 2 January, 2027`); with one printed year, a December–January range starts in the year before.
 

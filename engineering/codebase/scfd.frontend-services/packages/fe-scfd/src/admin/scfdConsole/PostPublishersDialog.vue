@@ -13,7 +13,7 @@ import {
   ModalSize,
 } from '@wow-two-beta/fe/presentation/overlays';
 import { useScfdConsole } from './ScfdConsole';
-import { plural } from './SourceWords';
+import { plural } from './PostSourceWords';
 import { ButtonType } from '@wow-two-beta/fe/foundation/dom';
 
 /**

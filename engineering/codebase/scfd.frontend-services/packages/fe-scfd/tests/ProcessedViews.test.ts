@@ -6,13 +6,13 @@ import { useLoadMore } from '@wow-two-beta/fe/foundation/virtualization';
 import { InertPillVariant } from '@wow-two-beta/fe/presentation/display';
 import type { ScfdConsole } from '../src/admin/scfdConsole/ScfdConsole';
 import type {
-  SourceOverviewModel,
-  SourceProcessedPage,
-  SourceProcessedPostModel,
-  SourceProcessedQuery,
+  PostSourceOverviewModel,
+  PostSourceProcessedPage,
+  PostSourceProcessedPostModel,
+  PostSourceProcessedQuery,
 } from '../src/contracts';
 import { createScfdClient } from '../src/kit';
-import SourceProcessedTab from '../src/admin/scfdConsole/SourceProcessedTab.vue';
+import PostSourceProcessedTab from '../src/admin/scfdConsole/PostSourceProcessedTab.vue';
 import ProcessedPostCard from '../src/admin/scfdConsole/ProcessedPostCard.vue';
 import ProcessedPostPanel from '../src/admin/scfdConsole/ProcessedPostPanel.vue';
 import ProviderMark from '../src/admin/scfdConsole/ProviderMark.vue';
@@ -46,7 +46,7 @@ vi.mock('@wow-two-beta/fe/foundation/virtualization', async (importOriginal) => 
 const loadMoreOptions = () => vi.mocked(useLoadMore).mock.calls.at(-1)![0];
 /** A console session that answers processed reads with `query` and records each read failure it is told of. */
 function sessionOf(query: ReturnType<typeof vi.fn>) {
-  return { querySourceProcessed: query, reportReadFailure: vi.fn() } as unknown as ScfdConsole;
+  return { queryPostSourceProcessed: query, reportReadFailure: vi.fn() } as unknown as ScfdConsole;
 }
 const wrappers: ReturnType<typeof mount>[] = [];
 afterEach(() => {
@@ -62,14 +62,14 @@ const LinkStub = defineComponent({
 });
 
 const source = {
-  sourceId: 'afisha',
+  postSourceId: 'afisha',
   name: 'Afisha.uz',
   family: 'site',
   processedCount: 8,
   sections: [{ pipelineId: 'fashion' }],
-} as unknown as SourceOverviewModel;
+} as unknown as PostSourceOverviewModel;
 
-const runway: SourceProcessedPostModel = {
+const runway: PostSourceProcessedPostModel = {
   postId: 'runway',
   title: 'Показ мод The Fashion Show Line 2026',
   url: 'https://www.afisha.uz/ru/fashion/1',
@@ -131,7 +131,7 @@ const runway: SourceProcessedPostModel = {
     },
   },
 };
-const essay: SourceProcessedPostModel = {
+const essay: PostSourceProcessedPostModel = {
   postId: 'essay',
   title: 'A guide to the season’s fabrics',
   revision: 1,
@@ -148,7 +148,7 @@ const essay: SourceProcessedPostModel = {
   },
 };
 
-const showroom: SourceProcessedPostModel = {
+const showroom: PostSourceProcessedPostModel = {
   postId: 'showroom',
   title: 'Autumn collections at a showroom',
   revision: 1,
@@ -184,7 +184,7 @@ const showroom: SourceProcessedPostModel = {
     answer: { provider: 'openai', model: 'gpt-5-mini', promptVersion: 3, answeredAt: '2026-11-19T10:00:00Z' },
   },
 };
-const mystery: SourceProcessedPostModel = {
+const mystery: PostSourceProcessedPostModel = {
   postId: 'mystery',
   title: 'A note',
   revision: 1,
@@ -201,7 +201,7 @@ const mystery: SourceProcessedPostModel = {
   },
 };
 
-const flat: SourceProcessedPostModel = {
+const flat: PostSourceProcessedPostModel = {
   postId: 'flat',
   title: '2 xonali kvartira ijaraga',
   url: 'https://olx.example/flat',
@@ -239,7 +239,7 @@ const flat: SourceProcessedPostModel = {
 };
 
 /** The facets each processed page in these tests returns: the shared type pills. */
-const facets: SourceProcessedPage['facets'] = [
+const facets: PostSourceProcessedPage['facets'] = [
   {
     key: 'type',
     options: [
@@ -253,13 +253,13 @@ const facets: SourceProcessedPage['facets'] = [
 const firstRead = { filters: {}, sort: 'posted', limit: 30 };
 /** Chooses filters as the shared bar does when a pill or a dropdown changes. */
 function choose(wrapper: ReturnType<typeof mount>, filters: Record<string, readonly string[]>) {
-  wrapper.getComponent({ name: 'SourceFilterBar' }).vm.$emit('update:filters', filters);
+  wrapper.getComponent({ name: 'PostSourceFilterBar' }).vm.$emit('update:filters', filters);
 }
 
-function show(pages: SourceProcessedPage[]) {
+function show(pages: PostSourceProcessedPage[]) {
   const query = vi.fn(async () => ResultExtensions.ok(pages.shift() ?? { items: [], matched: 0, total: 0, facets }));
   session = sessionOf(query);
-  const wrapper = mount(SourceProcessedTab, {
+  const wrapper = mount(PostSourceProcessedTab, {
     props: { source },
     global: { stubs: { ConsoleLink: LinkStub } },
   });
@@ -452,14 +452,14 @@ describe('processed tab', () => {
   });
 
   it('counts the match against the query’s total, holds a placeholder while it reloads, and clears the filters', async () => {
-    let finish!: (page: SourceProcessedPage) => void;
+    let finish!: (page: PostSourceProcessedPage) => void;
     const query = vi
       .fn()
       .mockResolvedValueOnce(ResultExtensions.ok({ items: [runway, essay], matched: 8, total: 8, facets }))
       .mockImplementationOnce(() => new Promise((resolve) => (finish = (page) => resolve(ResultExtensions.ok(page)))))
       .mockResolvedValueOnce(ResultExtensions.ok({ items: [runway, essay], matched: 8, total: 8, facets }));
     session = sessionOf(query);
-    const wrapper = mount(SourceProcessedTab, { props: { source }, global: { stubs: { ConsoleLink: LinkStub } } });
+    const wrapper = mount(PostSourceProcessedTab, { props: { source }, global: { stubs: { ConsoleLink: LinkStub } } });
     wrappers.push(wrapper);
     await flushPromises();
     expect(countOf(wrapper)).toBe('8 of 8');
@@ -479,13 +479,13 @@ describe('processed tab', () => {
   });
 
   it('counts against the overview’s processed count until the first page lands, then the query’s total', async () => {
-    let finish!: (page: SourceProcessedPage) => void;
+    let finish!: (page: PostSourceProcessedPage) => void;
     const query = vi
       .fn()
       .mockImplementationOnce(() => new Promise((resolve) => (finish = (page) => resolve(ResultExtensions.ok(page)))))
       .mockResolvedValue(ResultExtensions.ok({ items: [runway], matched: 1, total: 5, facets }));
     session = sessionOf(query);
-    const wrapper = mount(SourceProcessedTab, { props: { source }, global: { stubs: { ConsoleLink: LinkStub } } });
+    const wrapper = mount(PostSourceProcessedTab, { props: { source }, global: { stubs: { ConsoleLink: LinkStub } } });
     wrappers.push(wrapper);
     await flushPromises();
     expect(wrapper.getComponent({ name: 'FilterSummary' }).props('total')).toBe(8);
@@ -501,9 +501,11 @@ describe('processed tab', () => {
   function paged(
     pages: Record<string, () => ReturnType<typeof ResultExtensions.ok> | ReturnType<typeof ResultExtensions.fail>>,
   ) {
-    const query = vi.fn(async (_sourceId: string, request: SourceProcessedQuery) => pages[request.cursor ?? '']!());
+    const query = vi.fn(async (_postSourceId: string, request: PostSourceProcessedQuery) =>
+      pages[request.cursor ?? '']!(),
+    );
     session = sessionOf(query);
-    const wrapper = mount(SourceProcessedTab, { props: { source }, global: { stubs: { ConsoleLink: LinkStub } } });
+    const wrapper = mount(PostSourceProcessedTab, { props: { source }, global: { stubs: { ConsoleLink: LinkStub } } });
     wrappers.push(wrapper);
     return { wrapper, query };
   }
@@ -527,13 +529,13 @@ describe('processed tab', () => {
   });
 
   it('holds card stand-ins while the first page loads, then the empty copy, and its filtered form', async () => {
-    let finish!: (page: SourceProcessedPage) => void;
+    let finish!: (page: PostSourceProcessedPage) => void;
     const query = vi
       .fn()
       .mockImplementationOnce(() => new Promise((resolve) => (finish = (page) => resolve(ResultExtensions.ok(page)))))
       .mockResolvedValue(ResultExtensions.ok({ items: [], matched: 0, total: 0, facets }));
     session = sessionOf(query);
-    const wrapper = mount(SourceProcessedTab, { props: { source }, global: { stubs: { ConsoleLink: LinkStub } } });
+    const wrapper = mount(PostSourceProcessedTab, { props: { source }, global: { stubs: { ConsoleLink: LinkStub } } });
     wrappers.push(wrapper);
     await flushPromises();
     const standIns = wrapper.findAll('[data-load-more-index]');
@@ -626,7 +628,7 @@ describe('processed tab', () => {
       .mockResolvedValueOnce(ResultExtensions.fail({ kind: 'offline' }))
       .mockResolvedValueOnce(ResultExtensions.ok({ items: [], matched: 0, total: 0, facets }));
     session = sessionOf(query);
-    const wrapper = mount(SourceProcessedTab, { props: { source }, global: { stubs: { ConsoleLink: LinkStub } } });
+    const wrapper = mount(PostSourceProcessedTab, { props: { source }, global: { stubs: { ConsoleLink: LinkStub } } });
     wrappers.push(wrapper);
     await flushPromises();
     expect(wrapper.text()).toContain('Could not load processed posts');
@@ -666,7 +668,7 @@ describe('processed tab', () => {
 });
 
 describe('processed card', () => {
-  const card = (post: SourceProcessedPostModel, extra: Record<string, unknown> = {}) => {
+  const card = (post: PostSourceProcessedPostModel, extra: Record<string, unknown> = {}) => {
     session = {} as unknown as ScfdConsole;
     const wrapper = mount(ProcessedPostCard, {
       props: { source, post, ...extra },
@@ -711,7 +713,7 @@ describe('processed card', () => {
   });
 
   it('shows the section rule on a rule-only listing and the model once extraction answers', () => {
-    const listing: SourceProcessedPostModel = {
+    const listing: PostSourceProcessedPostModel = {
       ...runway,
       title: 'Two-room Tashkent apartment',
       tags: {
@@ -1102,7 +1104,7 @@ describe('processed card', () => {
           occurrences: [{ starts: '2026-03-05', ends: '2027-06-10', precision: 'day', certainty: 'stated' }],
         },
       },
-    } satisfies SourceProcessedPostModel;
+    } satisfies PostSourceProcessedPostModel;
     const dates = card(post).get('[data-line="dates"]');
     expect(dates.text()).toContain('5 Mar 2026 – 10 Jun 2027');
     expect(dates.find('.truncate').exists()).toBe(false);
@@ -1122,15 +1124,15 @@ describe('processed card', () => {
 });
 
 describe('processed post kind icons', () => {
-  async function panel(post: SourceProcessedPostModel) {
+  async function panel(post: PostSourceProcessedPostModel) {
     session = {
       overviewOf: () => source,
       pageTitle: ref<string>(),
-      readSourceProcessedPost: async () => ResultExtensions.ok({ post, evidence: [], passes: [] }),
-      querySourcePosts: async () => ResultExtensions.ok({ items: [], matched: 0, total: 0, facets }),
+      readPostSourceProcessedPost: async () => ResultExtensions.ok({ post, evidence: [], passes: [] }),
+      queryPostSourcePosts: async () => ResultExtensions.ok({ items: [], matched: 0, total: 0, facets }),
     } as unknown as ScfdConsole;
     const wrapper = mount(ProcessedPostPanel, {
-      props: { sourceId: source.sourceId, postId: post.postId },
+      props: { postSourceId: source.postSourceId, postId: post.postId },
       global: { stubs: { ConsoleLink: LinkStub } },
     });
     wrappers.push(wrapper);
@@ -1175,7 +1177,7 @@ describe('processed and subject routes', () => {
     });
     const api = createScfdClient({ fetch });
     const query = { filters: { type: ['event'] }, sort: 'collected', limit: 30, cursor: 'c1' } as const;
-    const page = await api.querySourceProcessed!('s', query);
+    const page = await api.queryPostSourceProcessed!('s', query);
     expect(page.ok && page.value.items[0]?.postId).toBe('runway');
     expect(page.ok && [page.value.matched, page.value.total, page.value.facets]).toEqual([1, 4, []]);
     const subjects = api.subjects!;
@@ -1189,7 +1191,7 @@ describe('processed and subject routes', () => {
       return `${address.pathname}${address.search}`;
     });
     expect(calls).toEqual([
-      '/api/sources/s/processed/query',
+      '/api/post-sources/s/processed/query',
       '/api/subjects?q=visa&type=event&limit=100',
       '/api/subjects/e',
       '/api/subjects/e/posts?year=2025&limit=200&cursor=x',
@@ -1210,7 +1212,7 @@ describe('processed and subject routes', () => {
             : { data: [{ postId: 'p' }], hasMore: false },
         }),
     });
-    const page = await api.querySourceProcessed!('s', {});
+    const page = await api.queryPostSourceProcessed!('s', {});
     expect(!page.ok && page.failure.code).toBe('protocol');
     const posts = await api.subjects!.posts('e');
     expect(!posts.ok && posts.failure.code).toBe('protocol');

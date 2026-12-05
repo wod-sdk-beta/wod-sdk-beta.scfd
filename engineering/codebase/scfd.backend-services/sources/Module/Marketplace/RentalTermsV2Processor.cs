@@ -30,8 +30,8 @@ internal sealed class RentalTermsV2Processor(IServiceProvider services, IOptions
 
     public bool RequiresAi => true;
 
-    public bool Serves(SourceModel source) =>
-        source.Family == SourceFamily.Site && source.Handle is "www.olx.uz" or "olx.uz";
+    public bool Serves(PostSourceModel source) =>
+        source.Family == PostSourceFamily.Site && source.Handle is "www.olx.uz" or "olx.uz";
 
     public IReadOnlyList<string> OperationKeys => ["resolve-model", "resolve-prompt", "call-model", "validate-result"];
 
@@ -121,9 +121,9 @@ internal sealed class RentalTermsV2Processor(IServiceProvider services, IOptions
 
     private AppError? ValidateInput(CaptureProcessInput input)
     {
-        if (!input.Source.AiAllowed)
+        if (!input.PostSource.AiAllowed)
             return AppErrorFactory.Forbidden("Model processing is disabled for this source.");
-        if (!Serves(input.Source) || ExplicitNonRental(input))
+        if (!Serves(input.PostSource) || ExplicitNonRental(input))
             return AppErrorFactory.Validation("The rental-terms processor requires an OLX rental reading.");
 
         return ConfigurationError(input.Model, input.PromptVersion);

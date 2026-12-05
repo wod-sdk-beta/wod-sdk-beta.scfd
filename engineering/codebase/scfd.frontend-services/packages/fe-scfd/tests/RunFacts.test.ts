@@ -5,7 +5,7 @@ import { FocusRing } from '@wow-two-beta/fe/foundation/styles';
 import type { RunModel } from '../src/contracts';
 import type { ScfdConsole } from '../src/admin/scfdConsole/ScfdConsole';
 import RunFacts from '../src/admin/scfdConsole/RunFacts.vue';
-import { dateTimeOf } from '../src/admin/scfdConsole/SourceWords';
+import { dateTimeOf } from '../src/admin/scfdConsole/PostSourceWords';
 
 let session: ScfdConsole;
 vi.mock('../src/admin/scfdConsole/ScfdConsole', () => ({ useScfdConsole: () => session }));

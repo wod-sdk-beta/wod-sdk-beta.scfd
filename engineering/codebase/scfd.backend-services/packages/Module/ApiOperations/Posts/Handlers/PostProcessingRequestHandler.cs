@@ -12,11 +12,11 @@ internal sealed class PostProcessingRequestHandler(IPostProcessingBroker results
 {
     public async ValueTask<AppResult<IReadOnlyList<PostProcessingModel>>> HandleAsync(ListPostProcessingQuery message, CancellationToken ct)
     {
-        var (postId, limit, sourceId, resolvedCaller) = message;
+        var (postId, limit, postSourceId, resolvedCaller) = message;
 
         if (resolvedCaller is null)
             return AppResult<IReadOnlyList<PostProcessingModel>>.Fail(AppErrorFactory.NotFound("The post was not found."));
 
-        return (await results.ListAsync(postId, limit, sourceId, ct)).ToAppResult();
+        return (await results.ListAsync(postId, limit, postSourceId, ct)).ToAppResult();
     }
 }

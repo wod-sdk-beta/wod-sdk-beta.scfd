@@ -17,7 +17,7 @@ namespace Scfd.Api.Media;
 /// <remarks>
 ///   - <c>assets report [--sources &lt;id,id&gt;]</c> writes nothing (one read-only, repeatable-read transaction), prints one JSON line and
 ///     exits <c>0</c>: <c>generatedAt</c>, <c>sources</c> and <c>totals</c>; <c>--sources</c> limits it to the named sources
-///   - a source is listed when it is active and has any asset job or any linked post: <c>sourceId</c>, <c>handle</c>, <c>family</c>,
+///   - a source is listed when it is active and has any asset job or any linked post: <c>postSourceId</c>, <c>handle</c>, <c>family</c>,
 ///     <c>images</c> (<c>jobs</c>, <c>copied</c>, <c>due</c> not copied and due to retry, <c>deferred</c> not copied and waiting,
 ///     <c>byOutcome</c> per recorded outcome, <c>unrecorded</c> for an attempt older than <c>020-asset-outcomes</c> or not yet made),
 ///     <c>bytes</c> of the copied images (<c>sized</c>, <c>unsized</c>, and <c>total</c>, <c>min</c>, <c>median</c>, <c>max</c> over the
@@ -43,7 +43,7 @@ public static class AssetsVerb
 
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
 
-    private const string SourcesSql = """
+    private const string PostSourcesSql = """
         SELECT s.id,s.handle,s.family FROM scfd.post_sources s
         WHERE s.state='active' AND (cardinality(@ids)=0 OR s.id=ANY(@ids))
             AND (EXISTS (SELECT 1 FROM scfd.source_assets a WHERE a.post_source_id=s.id)
@@ -143,13 +143,13 @@ public static class AssetsVerb
         await using (var clock = new NpgsqlCommand("SELECT now()", connection, transaction))
             now = (DateTime)(await clock.ExecuteScalarAsync(ct))!;
 
-        var listed = new List<Source>();
-        await using (var command = new NpgsqlCommand(SourcesSql, connection, transaction))
+        var listed = new List<PostSource>();
+        await using (var command = new NpgsqlCommand(PostSourcesSql, connection, transaction))
         {
             command.Parameters.AddWithValue("ids", NpgsqlDbType.Array | NpgsqlDbType.Uuid, only.ToArray());
             await using var reader = await command.ExecuteReaderAsync(ct);
             while (await reader.ReadAsync(ct))
-                listed.Add(new Source(reader.GetGuid(0), reader.GetString(1), reader.GetString(2)));
+                listed.Add(new PostSource(reader.GetGuid(0), reader.GetString(1), reader.GetString(2)));
         }
 
         var ids = listed.Select(source => source.Id).ToArray();
@@ -161,8 +161,8 @@ public static class AssetsVerb
             OptionalLong(reader, 7), OptionalLong(reader, 8), OptionalLong(reader, 9), OptionalLong(reader, 10),
             reader.IsDBNull(11) ? null : reader.GetBoolean(11)), ct))
         {
-            if (id is { } sourceId)
-                images[sourceId] = row;
+            if (id is { } postSourceId)
+                images[postSourceId] = row;
             else
                 allImages = row;
         }
@@ -171,10 +171,10 @@ public static class AssetsVerb
         var allOutcomes = new SortedDictionary<string, long>(StringComparer.Ordinal);
         await foreach (var (id, row) in RowsAsync(connection, transaction, OutcomesSql, ids, reader => (Outcome: reader.GetString(1), Count: reader.GetInt64(2)), ct))
         {
-            if (id is { } sourceId)
+            if (id is { } postSourceId)
             {
-                if (!outcomes.TryGetValue(sourceId, out var byOutcome))
-                    outcomes[sourceId] = byOutcome = new SortedDictionary<string, long>(StringComparer.Ordinal);
+                if (!outcomes.TryGetValue(postSourceId, out var byOutcome))
+                    outcomes[postSourceId] = byOutcome = new SortedDictionary<string, long>(StringComparer.Ordinal);
                 byOutcome[row.Outcome] = row.Count;
             }
             else
@@ -186,8 +186,8 @@ public static class AssetsVerb
         await foreach (var (id, row) in RowsAsync(connection, transaction, PostsSql, ids,
             reader => new PostRow(reader.GetInt64(1), reader.GetInt64(2), reader.GetInt64(3), reader.GetInt64(4)), ct))
         {
-            if (id is { } sourceId)
-                posts[sourceId] = row;
+            if (id is { } postSourceId)
+                posts[postSourceId] = row;
             else
                 allPosts = row;
         }
@@ -195,7 +195,7 @@ public static class AssetsVerb
         var sources = listed.Select(source =>
         {
             var image = images.GetValueOrDefault(source.Id, ImageRow.None);
-            return new SourceReport(source.Id, source.Handle, source.Family,
+            return new PostSourceReport(source.Id, source.Handle, source.Family,
                 new Images(image.Jobs, image.Copied, image.Due, image.Deferred, outcomes.GetValueOrDefault(source.Id) ?? new(StringComparer.Ordinal)),
                 image.Sizes(), new Favicon(image.Favicon), posts.GetValueOrDefault(source.Id, PostRow.None).Counts());
         }).ToArray();
@@ -204,7 +204,7 @@ public static class AssetsVerb
     }
 
     /// <summary>Reads a grouped statement over the listed sources: the source id (<c>null</c> for the row over all of them) and its row.</summary>
-    private static async IAsyncEnumerable<(Guid? SourceId, T Row)> RowsAsync<T>(NpgsqlConnection connection, NpgsqlTransaction transaction, string sql,
+    private static async IAsyncEnumerable<(Guid? PostSourceId, T Row)> RowsAsync<T>(NpgsqlConnection connection, NpgsqlTransaction transaction, string sql,
         Guid[] sources, Func<NpgsqlDataReader, T> read, [System.Runtime.CompilerServices.EnumeratorCancellation] CancellationToken ct)
     {
         await using var command = new NpgsqlCommand(sql, connection, transaction);
@@ -230,7 +230,7 @@ public static class AssetsVerb
         return 2;
     }
 
-    private sealed record Source(Guid Id, string Handle, string Family);
+    private sealed record PostSource(Guid Id, string Handle, string Family);
 
     private sealed record ImageRow(long Jobs, long Copied, long Due, long Deferred, long Sized, long Unsized, long? Total, long? Min, long? Median,
         long? Max, bool? Favicon)
@@ -247,11 +247,11 @@ public static class AssetsVerb
         public Posts Counts() => new(Total, WithContact, WithPhone, WithEmail);
     }
 
-    private sealed record Report(string GeneratedAt, IReadOnlyList<SourceReport> Sources, Totals Totals);
+    private sealed record Report(string GeneratedAt, IReadOnlyList<PostSourceReport> PostSources, Totals Totals);
 
-    private sealed record SourceReport(Guid SourceId, string Handle, string Family, Images Images, Bytes Bytes, Favicon Favicon, Posts Posts);
+    private sealed record PostSourceReport(Guid PostSourceId, string Handle, string Family, Images Images, Bytes Bytes, Favicon Favicon, Posts Posts);
 
-    private sealed record Totals(int Sources, Images Images, Bytes Bytes, Posts Posts);
+    private sealed record Totals(int PostSources, Images Images, Bytes Bytes, Posts Posts);
 
     private sealed record Images(long Jobs, long Copied, long Due, long Deferred, SortedDictionary<string, long> ByOutcome);
 

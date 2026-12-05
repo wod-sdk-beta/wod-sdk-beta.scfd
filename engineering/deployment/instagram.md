@@ -38,7 +38,7 @@ row uses `POST /api/pipelines`, for example (replace the identifiers):
 
 ```json
 {
-  "sourceId": "<instagram-source-id>",
+  "postSourceId": "<instagram-source-id>",
   "name": "Instagram test publisher",
   "scope": { "url": "https://www.instagram.com/teplofest/", "restrictToPath": false },
   "limits": { "maxItems": 1 },
@@ -57,7 +57,7 @@ counts recent provider records examined, including unchanged or malformed record
 new posts. API pagination is internal: requests shrink to the remaining budget and stop without an extra request.
 Existing page-based settings retain their effective post budget until explicitly saved as `maxItems`.
 
-An operator first provisions each source through `POST /api/sources`; its registry assigns the source name and
+An operator first provisions each source through `POST /api/post-sources`; its registry assigns the source name and
 publisher through the standard source update API. The console then manages that account's pipeline. The source-level
 grant lets authorized tenant managers save the matching publisher pipeline and run it with the configured
 Meta connection. The stored tenant field `PlatformCredentialsAllowed` is not currently enforced by the provider
@@ -68,7 +68,7 @@ using that field as a tenant access boundary.
 
 1. Verify the connection is ready and the test source/pipeline is unpaused. Leave schedules empty/disabled.
 2. Set Posts per run to one, then use Capture now, or `POST /api/runs` with the saved `pipelineId`.
-3. Inspect the run and `GET /api/sources/{sourceId}/posts?limit=1`. Confirm a stored post has its publisher,
+3. Inspect the run and `GET /api/post-sources/{postSourceId}/posts?limit=1`. Confirm a stored post has its publisher,
    permalink, caption, media and original publication time. A successful fixture or health check is not this test.
 4. Rerun only when testing deduplication; unchanged posts should keep their existing identity/revision.
 5. Pause the test pipeline when finished, or keep it available for explicit manual captures without enabling a schedule.

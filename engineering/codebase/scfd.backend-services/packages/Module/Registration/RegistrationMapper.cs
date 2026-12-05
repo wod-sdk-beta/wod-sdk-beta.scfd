@@ -37,7 +37,7 @@ internal static class RegistrationMapper
 
 
     /// <summary>Maps a source row; <paramref name="turnedOn"/> is false when the instance turned the row's catalog entry off.</summary>
-    public static SourceModel ToModel(this SourceRow row, string? checkPolicy, bool turnedOn = true) => new()
+    public static PostSourceModel ToModel(this PostSourceRow row, string? checkPolicy, bool turnedOn = true) => new()
     {
         Id = row.Id,
         
@@ -72,7 +72,7 @@ internal static class RegistrationMapper
     {
         Id = row.Id,
         
-        SourceId = row.SourceId,
+        PostSourceId = row.PostSourceId,
         ScopeKey = row.ScopeKey,
         Scope = StoreJson.Read(row.Scope, new PipelineScope()),
         Name = row.Name,

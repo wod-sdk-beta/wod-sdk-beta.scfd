@@ -15,7 +15,7 @@ public sealed class OlxSectionImpliedTagsTests
     [Fact]
     public void Sections_ShouldImplyAListingAndTheMostSpecificRealEstateNodeThatExists()
     {
-        var sections = new OlxSourceAdapter().Sections(Source("www.olx.uz")).ToDictionary(section => section.Key!);
+        var sections = new OlxSourceAdapter().Sections(PostSource("www.olx.uz")).ToDictionary(section => section.Key!);
 
         sections.Keys.Should().Equal("apartments-rent", "houses-rent", "daily-rent",
             "apartments-sale", "houses-sale", "commercial-rent", "commercial-sale");
@@ -34,8 +34,8 @@ public sealed class OlxSectionImpliedTagsTests
     [Fact]
     public void Sections_OfJoymeeAndBirBir_ShouldImplyTheSameListingAndApartmentsNodeAsOlxApartments()
     {
-        var joymee = new JoymeeSourceAdapter().Sections(Source("api.joymee.uz")).Should().ContainSingle().Subject;
-        var birbir = new BirBirSourceAdapter().Sections(Source("birbir.uz")).Should().ContainSingle().Subject;
+        var joymee = new JoymeeSourceAdapter().Sections(PostSource("api.joymee.uz")).Should().ContainSingle().Subject;
+        var birbir = new BirBirSourceAdapter().Sections(PostSource("birbir.uz")).Should().ContainSingle().Subject;
 
         joymee.Key.Should().Be("apartments-rent");
         joymee.ImpliedTags.Should().Be(new SectionImpliedTags("listing", "real-estate/apartments"));
@@ -46,15 +46,15 @@ public sealed class OlxSectionImpliedTagsTests
     [Fact]
     public void Sections_OfOtherReaders_ShouldImplyNothing_SoTheirPostsKeepTheModelPath()
     {
-        new AfishaSourceAdapter().Sections(Source("afisha.uz")).Should().OnlyContain(section => section.ImpliedTags == null);
+        new AfishaSourceAdapter().Sections(PostSource("afisha.uz")).Should().OnlyContain(section => section.ImpliedTags == null);
     }
 
-    private static SourceModel Source(string handle) => new()
+    private static PostSourceModel PostSource(string handle) => new()
     {
-        Id = Guid.NewGuid(), Family = SourceFamily.Site, Handle = handle,
-        Posture = SourcePosture.OwnFetch,
-        Permission = SourcePermission.Open, RobotsPolicy = RobotsPolicy.Obey,
+        Id = Guid.NewGuid(), Family = PostSourceFamily.Site, Handle = handle,
+        Posture = PostSourcePosture.OwnFetch,
+        Permission = PostSourcePermission.Open, RobotsPolicy = RobotsPolicy.Obey,
         Authority = 50, RetentionClass = "standard", CapabilityPolicy = new(),
-        State = SourceState.Active, StateSinceUtc = DateTimeOffset.UnixEpoch, CreatedAtUtc = DateTimeOffset.UnixEpoch,
+        State = PostSourceState.Active, StateSinceUtc = DateTimeOffset.UnixEpoch, CreatedAtUtc = DateTimeOffset.UnixEpoch,
     };
 }

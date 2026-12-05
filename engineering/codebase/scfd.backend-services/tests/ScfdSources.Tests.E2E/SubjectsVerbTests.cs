@@ -60,7 +60,7 @@ public sealed class SubjectsVerbTests
     [Fact]
     public async Task Verbs_resolve_read_correct_and_report_subjects_without_post_text()
     {
-        string database = await SourcePostgres.NewDatabaseAsync();
+        string database = await PostSourcePostgres.NewDatabaseAsync();
         await using var host = Build(new Dictionary<string, string?>
         {
             ["DB_CONNECTION"] = database,
@@ -68,7 +68,7 @@ public sealed class SubjectsVerbTests
             [$"{SubjectConstants.SectionName}:CandidateFloor"] = "0.6",
         });
         await host.ConfigureAsync();
-        var (first, second) = await SourcesAsync(host.Services);
+        var (first, second) = await PostSourcesAsync(host.Services);
         var p1 = await PostAsync(host.Services, first, "fashion.example", "tfw-2025", PrivateText);
         var p2 = await PostAsync(host.Services, second, "moda.example", "nedelya", "Неделя моды в Ташкенте пройдёт с 19 по 24 октября");
         var p3 = await PostAsync(host.Services, first, "fashion.example", "ufw", "O'zbekiston moda haftaligi 2024");
@@ -104,7 +104,7 @@ public sealed class SubjectsVerbTests
             detail.RootElement.GetProperty("subject").GetProperty("cadence").GetString().Should().Be("annual");
             detail.RootElement.GetProperty("years").EnumerateArray().Select(year => year.GetProperty("year").GetInt32()).Should().Equal(2025, 2026, 2027);
             detail.RootElement.GetProperty("relations").EnumerateArray()
-                .Select(relation => (relation.GetProperty("postId").GetGuid(), relation.GetProperty("role").GetString(), relation.GetProperty("source").GetString()))
+                .Select(relation => (relation.GetProperty("postId").GetGuid(), relation.GetProperty("role").GetString(), relation.GetProperty("postSource").GetString()))
                 .Should().Equal((p1, "announcement", "fashion.example"), (p2, "announcement", "moda.example"));
         }
 
@@ -165,14 +165,14 @@ public sealed class SubjectsVerbTests
     [Fact]
     public async Task Verbs_list_an_subjects_posts_and_the_calendar_without_post_text()
     {
-        string database = await SourcePostgres.NewDatabaseAsync();
+        string database = await PostSourcePostgres.NewDatabaseAsync();
         await using var host = Build(new Dictionary<string, string?>
         {
             ["DB_CONNECTION"] = database,
             [$"{SubjectConstants.SectionName}:Enabled"] = "true",
         });
         await host.ConfigureAsync();
-        var (first, second) = await SourcesAsync(host.Services);
+        var (first, second) = await PostSourcesAsync(host.Services);
         var p1 = await PostAsync(host.Services, first, "fashion.example", "tfw-2025", PrivateText);
         var p2 = await PostAsync(host.Services, second, "moda.example", "nedelya", "Неделя моды в Ташкенте пройдёт с 19 по 24 октября");
         await ExtractAsync(database, p1, Event("Tashkent Fashion Week", "Toshkent moda haftaligi", "2025-10-20", "Tashkent"));
@@ -188,7 +188,7 @@ public sealed class SubjectsVerbTests
         {
             page.RootElement.GetProperty("hasMore").GetBoolean().Should().BeFalse();
             page.RootElement.GetProperty("data").EnumerateArray()
-                .Select(post => (post.GetProperty("postId").GetGuid(), post.GetProperty("source").GetString(), post.GetProperty("year").GetInt32()))
+                .Select(post => (post.GetProperty("postId").GetGuid(), post.GetProperty("postSource").GetString(), post.GetProperty("year").GetInt32()))
                 .Should().BeEquivalentTo([(p1, "fashion.example", 2025), (p2, "moda.example", 2026)]);
         }
 
@@ -229,7 +229,7 @@ public sealed class SubjectsVerbTests
     [Fact]
     public async Task Backfill_refuses_while_the_layer_is_off()
     {
-        await using var host = Build(new Dictionary<string, string?> { ["DB_CONNECTION"] = await SourcePostgres.NewDatabaseAsync() });
+        await using var host = Build(new Dictionary<string, string?> { ["DB_CONNECTION"] = await PostSourcePostgres.NewDatabaseAsync() });
         await host.ConfigureAsync();
 
         var run = await RunAsync(host.Services, ["backfill"]);
@@ -271,16 +271,16 @@ public sealed class SubjectsVerbTests
         flags = Array.Empty<object>(),
     });
 
-    private static async Task<(Guid First, Guid Second)> SourcesAsync(IServiceProvider services)
+    private static async Task<(Guid First, Guid Second)> PostSourcesAsync(IServiceProvider services)
     {
         await using var scope = services.CreateAsyncScope();
         var registry = scope.ServiceProvider.GetRequiredService<IRegistrationBroker>();
         var sources = new List<Guid>();
         foreach (var handle in new[] { "fashion.example", "moda.example" })
-            sources.Add((await registry.RegisterSourceAsync(new SourceRegistration
+            sources.Add((await registry.RegisterPostSourceAsync(new PostSourceRegistration
             {
-                Family = SourceFamily.Site, Handle = handle,
-                Posture = SourcePosture.OwnFetch,
+                Family = PostSourceFamily.Site, Handle = handle,
+                Posture = PostSourcePosture.OwnFetch,
             })).ValueOrThrow().Id);
 
         return (sources[0], sources[1]);

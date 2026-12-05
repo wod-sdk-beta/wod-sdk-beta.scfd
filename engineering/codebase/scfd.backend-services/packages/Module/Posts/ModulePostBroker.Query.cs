@@ -125,7 +125,7 @@ internal sealed partial class ModulePostBroker
 
     private static PostLinkModel ReadLinkRow(NpgsqlDataReader reader) => new()
     {
-        Id = reader.GetGuid(0), SourceId = reader.GetGuid(1), ExternalKey = reader.GetString(2), Url = reader.GetString(3),
+        Id = reader.GetGuid(0), PostSourceId = reader.GetGuid(1), ExternalKey = reader.GetString(2), Url = reader.GetString(3),
         State = Enum.Parse<LinkState>(reader.GetString(4), true), Role = Enum.Parse<LinkRole>(reader.GetString(5), true),
         CaptureId = reader.IsDBNull(6) ? null : reader.GetGuid(6), CapturedAtUtc = reader.IsDBNull(7) ? null : reader.GetFieldValue<DateTimeOffset>(7),
         LastCheckedAtUtc = reader.IsDBNull(8) ? null : reader.GetFieldValue<DateTimeOffset>(8),
@@ -137,7 +137,7 @@ internal sealed partial class ModulePostBroker
         LastCheckRunKind = reader.IsDBNull(14) ? null : reader.GetString(14),
         CheckCount = reader.GetInt32(15),
         SourceFields = reader.IsDBNull(16) ? null : JsonSerializer.Deserialize<JsonElement>(reader.GetString(16)),
-        Duplicate = ReadDuplicate(reader, 17) is { } duplicate ? duplicate with { ReferenceSourceId = reader.GetGuid(23) } : null,
+        Duplicate = ReadDuplicate(reader, 17) is { } duplicate ? duplicate with { ReferencePostSourceId = reader.GetGuid(23) } : null,
     };
 
     /// <summary>Attaches a post's links and projects its base from the link its extras came from, else its first link.</summary>
@@ -273,8 +273,8 @@ internal sealed partial class ModulePostBroker
                 if (field.Name is not "schema" and not "extraction" and not "fieldSources") provenance.Add(field.Name, linkId);
                 if (envelope.FieldSources.TryGetValue(field.Name, out var extractionSource)) extractionSources[field.Name] = extractionSource;
                 foreach (var (qualifier, qualified) in QualifiedFields)
-                    if (field.Name == qualified && envelope.FieldSources.TryGetValue(qualifier, out var qualifierSource))
-                        extractionSources[qualifier] = qualifierSource;
+                    if (field.Name == qualified && envelope.FieldSources.TryGetValue(qualifier, out var qualifierPostSource))
+                        extractionSources[qualifier] = qualifierPostSource;
             }
         }
         values["fieldSources"] = JsonSerializer.SerializeToElement(extractionSources, WoW.Two.Sdk.Beta.Be.Foundation.Serialization.JsonOptionsConstants.Default);

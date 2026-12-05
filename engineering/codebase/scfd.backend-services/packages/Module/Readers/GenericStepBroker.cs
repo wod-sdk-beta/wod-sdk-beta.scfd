@@ -56,7 +56,7 @@ public sealed class GenericStepBroker : IStepBroker
 
         var response = await context.RunOperationAsync("fetch", () => fetcher.FetchAsync(new FetchRequest
         {
-            Uri = uri, RobotsPolicy = context.Source.RobotsPolicy, MinDelay = context.Plan.Requirements.MinDelay, DestinationPolicy = destinations,
+            Uri = uri, RobotsPolicy = context.PostSource.RobotsPolicy, MinDelay = context.Plan.Requirements.MinDelay, DestinationPolicy = destinations,
             Pace = context.Plan.Requirements.Pace,
             HtmlPrefixPolicy = StepKey == "enumerate" ? readers.OfType<IFetchHtmlPrefixPolicy>().FirstOrDefault() : null,
         }, cancellationToken), answer => new(

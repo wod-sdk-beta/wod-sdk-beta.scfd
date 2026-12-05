@@ -56,7 +56,7 @@ public sealed class SubjectEndpointTests(ScfdApiFixture fixture)
 
         posts.GetProperty("hasMore").GetBoolean().Should().BeFalse();
         var post = posts.GetProperty("data").EnumerateArray().Should().ContainSingle().Which;
-        (post.GetProperty("postId").GetGuid(), post.GetProperty("title").GetString(), post.GetProperty("source").GetString())
+        (post.GetProperty("postId").GetGuid(), post.GetProperty("title").GetString(), post.GetProperty("postSource").GetString())
             .Should().Be((ownSubject.PostId, "Visa Fashion Week opens", own.Host));
         post.TryGetProperty("text", out _).Should().BeFalse("a subject's posts carry titles, never text");
 
@@ -141,18 +141,18 @@ public sealed class SubjectEndpointTests(ScfdApiFixture fixture)
     private static async Task<Lane> LaneAsync(HttpClient client, string tenantId)
     {
 
-        return await SourceAsync(client, tenantId);
+        return await PostSourceAsync(client, tenantId);
     }
 
     private static async Task<Lane> PoolLaneAsync(HttpClient client)
     {
-        return await SourceAsync(client, string.Empty);
+        return await PostSourceAsync(client, string.Empty);
     }
 
-    private static async Task<Lane> SourceAsync(HttpClient client, string tenantId)
+    private static async Task<Lane> PostSourceAsync(HttpClient client, string tenantId)
     {
         var host = "subjects-" + Unique() + ".example";
-        var source = await DataAsync(PostAsync(client, "/api/sources", new
+        var source = await DataAsync(PostAsync(client, "/api/post-sources", new
         {
             family = "site", handle = host, posture = "ownFetch",
         }));
@@ -169,7 +169,7 @@ public sealed class SubjectEndpointTests(ScfdApiFixture fixture)
         var url = "https://" + lane.Host + "/" + Unique();
         var result = await DataAsync(PostAsync(client, "/api/posts/captures", new
         {
-            sourceId = lane.SourceId,
+            postSourceId = lane.PostSourceId,
             capture = new
             {
                 externalKey = url, url, requestUrl = url, finalUrl = url, httpStatus = 200, capturedAtUtc = DateTimeOffset.UtcNow,
@@ -238,5 +238,5 @@ public sealed class SubjectEndpointTests(ScfdApiFixture fixture)
 
     private static string Unique() => Guid.NewGuid().ToString("N")[..12];
 
-    private sealed record Lane(string TenantId, string SourceId, string Host);
+    private sealed record Lane(string TenantId, string PostSourceId, string Host);
 }

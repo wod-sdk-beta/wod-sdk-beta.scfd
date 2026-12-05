@@ -1,7 +1,7 @@
 import type { SubjectRole } from './SubjectModels';
 import type { PostState } from './EngineModels';
 import type { ListingSpaceSummary } from './ListingModels';
-import type { SourceFilteredPage, SourcePostQuery } from './SourcePostQuery';
+import type { PostSourceFilteredPage, PostSourcePostQuery } from './PostSourcePostQuery';
 import type { PostKind } from './WireVocabularies';
 import { type CallOutcome, DateCertainty, DatePrecision, ExtractionUseCase } from './WireVocabularies';
 
@@ -142,8 +142,8 @@ export interface ProcessedExtractionModel {
   readonly answer: ProcessedAnswerModel;
 }
 
-/** Mirrors `SourceProcessedPostModel`: one post with what the AI passes made of it. */
-export interface SourceProcessedPostModel {
+/** Mirrors `PostSourceProcessedPostModel`: one post with what the AI passes made of it. */
+export interface PostSourceProcessedPostModel {
   readonly postId: string;
   readonly title: string;
   readonly url?: string;
@@ -222,10 +222,10 @@ export interface ProcessedAttemptModel {
   readonly outputTokens: number;
 }
 
-/** Mirrors `SourceProcessedPostDetailsModel`: one processed post opened in full, from `GET api/sources/{id}/processed/{postId}`. */
-export interface SourceProcessedPostDetailsModel {
+/** Mirrors `PostSourceProcessedPostDetailsModel`: one processed post opened in full, from `GET api/post-sources/{id}/processed/{postId}`. */
+export interface PostSourceProcessedPostDetailsModel {
   /** The post exactly as the processed list reads it: every tag, the unsure flags. */
-  readonly post: SourceProcessedPostModel;
+  readonly post: PostSourceProcessedPostModel;
   /** The quotes behind the extraction's fields; empty without an extraction. */
   readonly evidence: readonly ProcessedEvidenceModel[];
   /** Each AI pass the post carries, the tags pass first. */
@@ -233,13 +233,13 @@ export interface SourceProcessedPostDetailsModel {
 }
 
 /**
- * Mirrors `SourceProcessedQuery`: the general query of `POST api/sources/{id}/processed/query`, the posts query's
+ * Mirrors `PostSourceProcessedQuery`: the general query of `POST api/post-sources/{id}/processed/query`, the posts query's
  * shape without its one-post narrowing. `limit` is 1 to 90; the server's default is 30.
  */
-export type SourceProcessedQuery = Omit<SourcePostQuery, 'postId'>;
+export type PostSourceProcessedQuery = Omit<PostSourcePostQuery, 'postId'>;
 
-/** Mirrors `SourceProcessedPage`: `matched` counts the search and filters, `total` every processed post. */
-export type SourceProcessedPage = SourceFilteredPage<SourceProcessedPostModel>;
+/** Mirrors `PostSourceProcessedPage`: `matched` counts the search and filters, `total` every processed post. */
+export type PostSourceProcessedPage = PostSourceFilteredPage<PostSourceProcessedPostModel>;
 
 /** Mirrors the processed route's page sizes. */
-export const SourceProcessedLimits = { default: 30, max: 90 } as const;
+export const PostSourceProcessedLimits = { default: 30, max: 90 } as const;

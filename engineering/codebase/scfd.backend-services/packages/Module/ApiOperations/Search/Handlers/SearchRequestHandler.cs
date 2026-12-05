@@ -15,7 +15,7 @@ namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.ApiOperations.Search.Handlers;
 internal sealed class SearchRequestHandler(IPostSearchService search, IOptions<ScfdModuleOptions> options)
     : IQueryHandler<PostSearchStartQuery, AppResult<PostSearchResult>>,
         IQueryHandler<PostSearchReadSavedPageQuery, AppResult<PostSearchResult>>,
-        IQueryHandler<GetAllSearchSourcesQuery, AppResult<PostSearchSources>>,
+        IQueryHandler<GetAllSearchPostSourcesQuery, AppResult<PostSearchSources>>,
         ICommandHandler<IndexSearchPostsCommand, AppResult<PostSearchIndexed>>
 {
     /// <inheritdoc />
@@ -39,12 +39,12 @@ internal sealed class SearchRequestHandler(IPostSearchService search, IOptions<S
     }
 
     /// <inheritdoc />
-    public async ValueTask<AppResult<PostSearchSources>> HandleAsync(GetAllSearchSourcesQuery query, CancellationToken ct)
+    public async ValueTask<AppResult<PostSearchSources>> HandleAsync(GetAllSearchPostSourcesQuery query, CancellationToken ct)
     {
         if (!IsKnown(query.Caller))
             return AppResult<PostSearchSources>.Fail(AppErrorFactory.Unauthorized());
 
-        return (await search.GetAllSources(ct)).ToAppResult();
+        return (await search.GetAllPostSources(ct)).ToAppResult();
     }
 
     /// <inheritdoc />

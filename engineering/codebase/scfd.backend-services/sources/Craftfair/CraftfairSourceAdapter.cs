@@ -5,29 +5,29 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Steps;
 namespace WoW.Two.Sdk.Beta.Be.ScfdAdapters.Craftfair;
 
 /// <summary>Declares the public Hunarmand event directory and its individual calls.</summary>
-public sealed class CraftfairSourceAdapter : ISourceAdapter, ISourceConfigurationProvider, ISourceSectionCatalog
+public sealed class CraftfairSourceAdapter : ISourceAdapter, IPostSourceConfigurationProvider, IPostSourceSectionCatalog
 {
     /// <inheritdoc />
-    public SourceConfigurationModel DescribeConfiguration(SourceModel source) => new()
+    public PostSourceConfigurationModel DescribeConfiguration(PostSourceModel source) => new()
     {
         DisplayName = "Hunarmand event directory",
         Message = "The source adapter is installed. Remote access is evaluated during each run.",
-        ScopeSchema = SourceScopeSchemas.Catalog(Sections(source)),
+        ScopeSchema = PostSourceScopeSchemas.Catalog(Sections(source)),
     };
 
     /// <inheritdoc />
-    public IReadOnlyList<SourceSectionDefinition> Sections(SourceModel source) =>
+    public IReadOnlyList<PostSourceSectionDefinition> Sections(PostSourceModel source) =>
         [new("Events", $"https://{source.Handle}/events?lang=en", "en")
             { Key = "events", RestrictToPath = false, RegisterPassivePipeline = false }];
 
     /// <inheritdoc />
     public string Key => "craftfair-uz";
     /// <inheritdoc />
-    public SourceFamily Family => SourceFamily.Site;
+    public PostSourceFamily Family => PostSourceFamily.Site;
     /// <inheritdoc />
-    public bool Serves(SourceModel source) => source.Family == Family && source.Handle is "craftfair.uz" or "www.craftfair.uz";
+    public bool Serves(PostSourceModel source) => source.Family == Family && source.Handle is "craftfair.uz" or "www.craftfair.uz";
     /// <inheritdoc />
-    public AdapterDescriptor Describe(SourceModel source) => new()
+    public AdapterDescriptor Describe(PostSourceModel source) => new()
     {
         Steps =
         [

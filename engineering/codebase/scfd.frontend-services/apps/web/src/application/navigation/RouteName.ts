@@ -11,21 +11,21 @@ export const RouteName = {
   /** Refers to the source route. */
   Source: 'source',
   /** Refers to the source posts route. */
-  SourcePosts: 'source-posts',
+  PostSourcePosts: 'source-posts',
   /** Refers to the source processed route. */
-  SourceProcessed: 'source-processed',
+  PostSourceProcessed: 'source-processed',
   /** Refers to the source processed post route. */
-  SourceProcessedPost: 'source-processed-post',
+  PostSourceProcessedPost: 'source-processed-post',
   /** Refers to the source post route. */
-  SourcePost: 'source-post',
+  PostSourcePost: 'source-post',
   /** Refers to the source runs route. */
-  SourceRuns: 'source-runs',
+  PostSourceRuns: 'source-runs',
   /** Refers to the source pipelines route. */
-  SourcePipelines: 'source-pipelines',
+  PostSourcePipelines: 'source-pipelines',
   /** Refers to the source run route. */
-  SourceRun: 'source-run',
+  PostSourceRun: 'source-run',
   /** Refers to the source settings route. */
-  SourceSettings: 'source-settings',
+  PostSourceSettings: 'source-settings',
   /** Refers to the pipelines route. */
   Pipelines: 'pipelines',
   /** Refers to the pipeline route. */

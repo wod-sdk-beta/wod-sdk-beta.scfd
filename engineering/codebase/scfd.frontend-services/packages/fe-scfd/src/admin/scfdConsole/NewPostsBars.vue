@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { FocusRing } from '@wow-two-beta/fe/foundation/styles';
 import { computed, ref } from 'vue';
-import { trendDayOf } from './SourceWords';
+import { trendDayOf } from './PostSourceWords';
 
 /** The `direction` the browser reports for a right-to-left strip. @internal */
 const RightToLeft = 'rtl';

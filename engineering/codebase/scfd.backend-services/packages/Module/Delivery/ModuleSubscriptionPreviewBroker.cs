@@ -68,7 +68,7 @@ internal sealed class ModuleSubscriptionPreviewBroker(
             return Invalid(refusal);
 
         var sections = await ReadSectionsAsync(connection, transaction, selector, cancellationToken);
-        var sources = await ReadSourcesAsync(connection, transaction, cancellationToken);
+        var sources = await ReadPostSourcesAsync(connection, transaction, cancellationToken);
         var (read, truncated) = await ReadPostsAsync(connection, transaction, since, cancellationToken);
         var links = await ReadLinksAsync(connection, transaction, read, sources, cancellationToken);
         await transaction.CommitAsync(cancellationToken);
@@ -78,14 +78,14 @@ internal sealed class ModuleSubscriptionPreviewBroker(
 
     private static SubscriptionPreviewModel Judge(SubscriptionSelector selector, SubscriptionPreviewRequest request, DateTimeOffset since,
         IReadOnlyList<PostRow> posts, bool truncated, IReadOnlyDictionary<Guid, List<SelectorLink>> links,
-        IReadOnlyDictionary<Guid, SelectorSection> sections, IReadOnlyDictionary<Guid, SourceRow> sources)
+        IReadOnlyDictionary<Guid, SelectorSection> sections, IReadOnlyDictionary<Guid, PostSourceRow> sources)
     {
         var relaxations = Relaxations(selector);
-        bool anySourceClause = selector.Sources.Include.Count > 0 || selector.Sources.Exclude.Count > 0;
-        var sourceOnly = new SubscriptionSelector { Sources = selector.Sources };
+        bool anyPostSourceClause = selector.PostSources.Include.Count > 0 || selector.PostSources.Exclude.Count > 0;
+        var postSourceOnly = new SubscriptionSelector { PostSources = selector.PostSources };
         var adds = new Dictionary<string, int>(StringComparer.Ordinal);
         var removes = new Dictionary<string, int>(StringComparer.Ordinal);
-        var perSource = new Dictionary<Guid, int[]>();
+        var perPostSource = new Dictionary<Guid, int[]>();
         var samples = new List<PreviewPost>();
         var nearMisses = new List<PreviewPost>();
         int tagged = 0, matched = 0, noMatch = 0, pending = 0;
@@ -103,9 +103,9 @@ internal sealed class ModuleSubscriptionPreviewBroker(
                 default: pending++; break;
             }
 
-            if (ContextSource(postLinks, post.PrimaryLinkId, anySourceClause, sourceOnly, sections) is { } sourceId)
+            if (ContextPostSource(postLinks, post.PrimaryLinkId, anyPostSourceClause, postSourceOnly, sections) is { } postSourceId)
             {
-                if (!perSource.TryGetValue(sourceId, out var counts)) perSource[sourceId] = counts = new int[3];
+                if (!perPostSource.TryGetValue(postSourceId, out var counts)) perPostSource[postSourceId] = counts = new int[3];
                 counts[0]++;
                 if (evaluation.Verdict == SelectorVerdict.Match) counts[1]++;
                 if (evaluation.Verdict == SelectorVerdict.Pending) counts[2]++;
@@ -138,10 +138,10 @@ internal sealed class ModuleSubscriptionPreviewBroker(
         {
             SinceUtc = since, Considered = posts.Count, Tagged = tagged, Matched = matched, NoMatch = noMatch, Pending = pending,
             Truncated = truncated,
-            Sources = [.. perSource.OrderByDescending(pair => pair.Value[0]).ThenBy(pair => pair.Key)
-                .Select(pair => new PreviewSourceCount
+            PostSources = [.. perPostSource.OrderByDescending(pair => pair.Value[0]).ThenBy(pair => pair.Key)
+                .Select(pair => new PreviewPostSourceCount
                 {
-                    SourceId = pair.Key, Name = sources.GetValueOrDefault(pair.Key)?.Name, PostPublisherId = sources.GetValueOrDefault(pair.Key)?.PostPublisherId,
+                    PostSourceId = pair.Key, Name = sources.GetValueOrDefault(pair.Key)?.Name, PostPublisherId = sources.GetValueOrDefault(pair.Key)?.PostPublisherId,
                     Considered = pair.Value[0], Matched = pair.Value[1], Pending = pair.Value[2],
                 })],
             Clauses = [.. ClauseNames(selector).Select(clause => new PreviewClauseCount
@@ -155,16 +155,16 @@ internal sealed class ModuleSubscriptionPreviewBroker(
     /// <summary>Names the source of the post's context link: the title's link when the selector's sources admit it, else
     /// the first admitted link; null when none is admitted, so a post outside the selector's sources joins no row.</summary>
     /// <remarks>Admission is asked of the matcher itself, one link at a time, over the selector's sources alone.</remarks>
-    private static Guid? ContextSource(IReadOnlyList<SelectorLink> links, Guid? primaryLinkId, bool anySourceClause,
-        SubscriptionSelector sourceOnly, IReadOnlyDictionary<Guid, SelectorSection> sections)
+    private static Guid? ContextPostSource(IReadOnlyList<SelectorLink> links, Guid? primaryLinkId, bool anyPostSourceClause,
+        SubscriptionSelector postSourceOnly, IReadOnlyDictionary<Guid, SelectorSection> sections)
     {
         if (links.Count == 0) return null;
 
-        var admitted = anySourceClause
-            ? links.Where(link => SubscriptionSelectorMatcher.Evaluate(sourceOnly,
+        var admitted = anyPostSourceClause
+            ? links.Where(link => SubscriptionSelectorMatcher.Evaluate(postSourceOnly,
                 new SelectorPostFacts { Envelope = AdmissionEnvelope, Links = [link] }, sections, null, NoContext).Verdict == SelectorVerdict.Match).ToList()
             : [.. links];
-        return (admitted.FirstOrDefault(link => link.LinkId == primaryLinkId) ?? admitted.FirstOrDefault())?.SourceId;
+        return (admitted.FirstOrDefault(link => link.LinkId == primaryLinkId) ?? admitted.FirstOrDefault())?.PostSourceId;
     }
 
     private static readonly PostEnvelope AdmissionEnvelope = new() { Extraction = new ExtractionStamp { NormVersion = "preview", RulesVersion = "preview" } };
@@ -235,11 +235,11 @@ internal sealed class ModuleSubscriptionPreviewBroker(
                 return $"Taxonomy key '{unknown}' is not an active node.";
         }
 
-        var refs = selector.Sources.Include.Concat(selector.Sources.Exclude).ToList();
+        var refs = selector.PostSources.Include.Concat(selector.PostSources.Exclude).ToList();
         foreach (var (label, ids, table) in new[]
                  {
                      ("publisher", Ids(refs, reference => reference.PostPublisherId), "scfd.post_publishers"),
-                     ("source", Ids(refs, reference => reference.SourceId), "scfd.post_sources"),
+                     ("source", Ids(refs, reference => reference.PostSourceId), "scfd.post_sources"),
                      ("pipeline", Ids(refs, reference => reference.PipelineId), "scfd.pipelines"),
                  })
         {
@@ -258,13 +258,13 @@ internal sealed class ModuleSubscriptionPreviewBroker(
         return null;
     }
 
-    private static Guid[] Ids(IEnumerable<SelectorSourceRef> refs, Func<SelectorSourceRef, Guid?> pick) =>
+    private static Guid[] Ids(IEnumerable<SelectorPostSourceRef> refs, Func<SelectorPostSourceRef, Guid?> pick) =>
         [.. refs.Select(pick).Where(id => id.HasValue).Select(id => id!.Value).Distinct()];
 
     private static async Task<IReadOnlyDictionary<Guid, SelectorSection>> ReadSectionsAsync(NpgsqlConnection connection,
         NpgsqlTransaction transaction, SubscriptionSelector selector, CancellationToken ct)
     {
-        var ids = Ids(selector.Sources.Include.Concat(selector.Sources.Exclude), reference => reference.PipelineId);
+        var ids = Ids(selector.PostSources.Include.Concat(selector.PostSources.Exclude), reference => reference.PipelineId);
         var sections = new Dictionary<Guid, SelectorSection>();
 
         if (ids.Length == 0) return sections;
@@ -281,16 +281,16 @@ internal sealed class ModuleSubscriptionPreviewBroker(
     }
 
     /// <summary>Reads each source's publisher and display name.</summary>
-    private static async Task<IReadOnlyDictionary<Guid, SourceRow>> ReadSourcesAsync(NpgsqlConnection connection, NpgsqlTransaction transaction,
+    private static async Task<IReadOnlyDictionary<Guid, PostSourceRow>> ReadPostSourcesAsync(NpgsqlConnection connection, NpgsqlTransaction transaction,
         CancellationToken ct)
     {
-        var sources = new Dictionary<Guid, SourceRow>();
+        var sources = new Dictionary<Guid, PostSourceRow>();
         await using var command = PostSql.Command(connection, transaction, """
             SELECT id,post_publisher_id,display_name FROM scfd.post_sources
             """);
         await using var reader = await command.ExecuteReaderAsync(ct);
         while (await reader.ReadAsync(ct))
-            sources[reader.GetGuid(0)] = new SourceRow(reader.IsDBNull(1) ? null : reader.GetGuid(1), reader.IsDBNull(2) ? null : reader.GetString(2));
+            sources[reader.GetGuid(0)] = new PostSourceRow(reader.IsDBNull(1) ? null : reader.GetGuid(1), reader.IsDBNull(2) ? null : reader.GetString(2));
 
         return sources;
     }
@@ -329,7 +329,7 @@ internal sealed class ModuleSubscriptionPreviewBroker(
 
     /// <summary>Reads the live links of the window's posts, by post.</summary>
     private static async Task<IReadOnlyDictionary<Guid, List<SelectorLink>>> ReadLinksAsync(
-        NpgsqlConnection connection, NpgsqlTransaction transaction, IReadOnlyList<PostRow> posts, IReadOnlyDictionary<Guid, SourceRow> sources,
+        NpgsqlConnection connection, NpgsqlTransaction transaction, IReadOnlyList<PostRow> posts, IReadOnlyDictionary<Guid, PostSourceRow> sources,
         CancellationToken ct)
     {
         var links = new Dictionary<Guid, List<SelectorLink>>();
@@ -345,9 +345,9 @@ internal sealed class ModuleSubscriptionPreviewBroker(
         while (await reader.ReadAsync(ct))
         {
             var postId = reader.GetGuid(0);
-            var sourceId = reader.GetGuid(2);
+            var postSourceId = reader.GetGuid(2);
             if (!links.TryGetValue(postId, out var list)) links[postId] = list = [];
-            list.Add(new SelectorLink(reader.GetGuid(1), sourceId, sources.GetValueOrDefault(sourceId)?.PostPublisherId, reader.GetString(3)));
+            list.Add(new SelectorLink(reader.GetGuid(1), postSourceId, sources.GetValueOrDefault(postSourceId)?.PostPublisherId, reader.GetString(3)));
         }
 
         return links;
@@ -356,7 +356,7 @@ internal sealed class ModuleSubscriptionPreviewBroker(
     private static Result<SubscriptionPreviewModel> Invalid(string message) => Result<SubscriptionPreviewModel>.Fail(AppErrorFactory.Validation(message));
     private static Result<SubscriptionPreviewModel> Missing(string message) => Result<SubscriptionPreviewModel>.Fail(AppErrorFactory.NotFound(message));
 
-    private sealed record SourceRow(Guid? PostPublisherId, string? Name);
+    private sealed record PostSourceRow(Guid? PostPublisherId, string? Name);
 
     private sealed record PostRow(Guid Id, int Revision, string? Title, string? TitleEn, DateTimeOffset LastChangedAtUtc, Guid? PrimaryLinkId, PostEnvelope Envelope);
 }

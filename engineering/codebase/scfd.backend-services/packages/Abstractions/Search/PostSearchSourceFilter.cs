@@ -4,10 +4,10 @@ namespace WoW.Two.Sdk.Beta.Be.Scfd.Search;
 public sealed record PostSearchSourceFilter
 {
     /// <summary>Gets the allowed sources. Both include dimensions must match when present.</summary>
-    public IReadOnlyList<Guid> IncludeSourceIds { get; init; } = [];
+    public IReadOnlyList<Guid> IncludePostSourceIds { get; init; } = [];
 
     /// <summary>Gets the excluded sources.</summary>
-    public IReadOnlyList<Guid> ExcludeSourceIds { get; init; } = [];
+    public IReadOnlyList<Guid> ExcludePostSourceIds { get; init; } = [];
 
     /// <summary>Gets the allowed post publishers.</summary>
     public IReadOnlyList<Guid> IncludePostPublisherIds { get; init; } = [];

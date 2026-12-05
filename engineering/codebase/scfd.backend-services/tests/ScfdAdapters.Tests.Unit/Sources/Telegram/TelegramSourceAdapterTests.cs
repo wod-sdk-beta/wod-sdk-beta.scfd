@@ -15,21 +15,21 @@ public sealed class TelegramSourceAdapterTests
     private static readonly TelegramSourceAdapter Adapter = new();
 
     [Theory]
-    [InlineData(SourceFamily.Telegram, "tg:demo_channel", true)]
-    [InlineData(SourceFamily.Telegram, "tg:abc", false)]
-    [InlineData(SourceFamily.Telegram, "demo_channel", false)]
-    [InlineData(SourceFamily.Telegram, "tg:Demo_Channel", false)]
-    [InlineData(SourceFamily.Telegram, "t.me", false)]
-    [InlineData(SourceFamily.Site, "tg:demo_channel", false)]
-    [InlineData(SourceFamily.Instagram, "demo_channel", false)]
-    public void Serves_only_a_telegram_source_with_the_registry_handle_of_a_channel(SourceFamily family, string handle, bool serves) =>
-        Adapter.Serves(Source(family, handle)).Should().Be(serves);
+    [InlineData(PostSourceFamily.Telegram, "tg:demo_channel", true)]
+    [InlineData(PostSourceFamily.Telegram, "tg:abc", false)]
+    [InlineData(PostSourceFamily.Telegram, "demo_channel", false)]
+    [InlineData(PostSourceFamily.Telegram, "tg:Demo_Channel", false)]
+    [InlineData(PostSourceFamily.Telegram, "t.me", false)]
+    [InlineData(PostSourceFamily.Site, "tg:demo_channel", false)]
+    [InlineData(PostSourceFamily.Instagram, "demo_channel", false)]
+    public void Serves_only_a_telegram_source_with_the_registry_handle_of_a_channel(PostSourceFamily family, string handle, bool serves) =>
+        Adapter.Serves(PostSource(family, handle)).Should().Be(serves);
 
     [Fact]
     public void Every_channel_shares_the_t_me_lane_and_waits_ten_seconds_between_requests()
     {
-        var first = Adapter.Describe(Source(SourceFamily.Telegram, "tg:demo_channel"));
-        var second = Adapter.Describe(Source(SourceFamily.Telegram, "tg:other_channel"));
+        var first = Adapter.Describe(PostSource(PostSourceFamily.Telegram, "tg:demo_channel"));
+        var second = Adapter.Describe(PostSource(PostSourceFamily.Telegram, "tg:other_channel"));
 
         first.SourceUrl.Should().Be("https://t.me/s/demo_channel");
         second.SourceUrl.Should().Be("https://t.me/s/other_channel");
@@ -40,7 +40,7 @@ public sealed class TelegramSourceAdapterTests
         first.Plans[WorkKind.Sweep].Should().Equal("enumerate");
         first.Plans.Should().NotContainKey(WorkKind.Check, "a preview offers no deletion check");
         Adapter.Key.Should().Be("telegram-preview");
-        Adapter.Family.Should().Be(SourceFamily.Telegram);
+        Adapter.Family.Should().Be(PostSourceFamily.Telegram);
     }
 
     [Theory]
@@ -50,7 +50,7 @@ public sealed class TelegramSourceAdapterTests
     [InlineData(25, 3)]
     public void A_capture_run_never_reads_more_than_three_pages(int? saved, int resolved)
     {
-        var source = Source(SourceFamily.Telegram, "tg:demo_channel");
+        var source = PostSource(PostSourceFamily.Telegram, "tg:demo_channel");
         var limits = new PipelineLimits { MaxPages = saved, MaxItems = 150 };
 
         Adapter.ResolveRunLimits(source, limits, WorkKind.Capture).Should().Be(limits with { MaxPages = resolved });
@@ -78,7 +78,7 @@ public sealed class TelegramSourceAdapterTests
             Parameters = parameter is null ? new Dictionary<string, string>() : new Dictionary<string, string> { [parameter] = "1" },
         };
 
-        var result = Adapter.ValidatePipeline(Source(SourceFamily.Telegram, "tg:demo_channel"), scope, new() { MaxPages = maxPages, MaxItems = 150 });
+        var result = Adapter.ValidatePipeline(PostSource(PostSourceFamily.Telegram, "tg:demo_channel"), scope, new() { MaxPages = maxPages, MaxItems = 150 });
 
         result.IsSuccess.Should().Be(valid);
     }
@@ -86,9 +86,9 @@ public sealed class TelegramSourceAdapterTests
     [Fact]
     public void The_console_reads_the_channels_own_preview_as_the_saved_scope()
     {
-        var model = Adapter.DescribeConfiguration(Source(SourceFamily.Telegram, "tg:demo_channel"));
+        var model = Adapter.DescribeConfiguration(PostSource(PostSourceFamily.Telegram, "tg:demo_channel"));
 
-        model.Readiness.Should().Be(SourceReadiness.Ready);
+        model.Readiness.Should().Be(PostSourceReadiness.Ready);
         model.ScopeSchema.GetProperty("properties").GetProperty("url").GetProperty("const").GetString().Should().Be("https://t.me/s/demo_channel");
         model.ScopeSchema.GetProperty("limits").GetProperty("maxPages").GetProperty("maximum").GetInt32().Should().Be(3);
         model.PostView.ShowSourceText.Should().BeTrue();
@@ -97,12 +97,12 @@ public sealed class TelegramSourceAdapterTests
     [Fact]
     public void The_reader_takes_precedence_for_a_telegram_source_and_serves_no_other_family()
     {
-        using var provider = new ServiceCollection().AddScfdReaders().AddOcharoEventSources().BuildServiceProvider();
+        using var provider = new ServiceCollection().AddScfdReaders().AddOcharoEventPostSources().BuildServiceProvider();
         var adapters = provider.GetServices<ISourceAdapter>().ToList();
 
-        adapters.Last(adapter => adapter.Serves(Source(SourceFamily.Telegram, "tg:demo_channel"))).Key.Should().Be("telegram-preview");
-        adapters.Where(adapter => adapter.Serves(Source(SourceFamily.Telegram, "tg:demo_channel"))).Should().ContainSingle();
-        adapters.Where(adapter => adapter.Key == "telegram-preview" && adapter.Serves(Source(SourceFamily.Site, "t.me"))).Should().BeEmpty();
+        adapters.Last(adapter => adapter.Serves(PostSource(PostSourceFamily.Telegram, "tg:demo_channel"))).Key.Should().Be("telegram-preview");
+        adapters.Where(adapter => adapter.Serves(PostSource(PostSourceFamily.Telegram, "tg:demo_channel"))).Should().ContainSingle();
+        adapters.Where(adapter => adapter.Key == "telegram-preview" && adapter.Serves(PostSource(PostSourceFamily.Site, "t.me"))).Should().BeEmpty();
     }
 
     [Theory]
@@ -112,7 +112,7 @@ public sealed class TelegramSourceAdapterTests
     {
         TelegramChannels.TryReadSeed(seed, out string read).Should().BeTrue();
         read.Should().Be(username);
-        OcharoSourceRegistry.TryReadHandle(SourceFamily.Telegram, seed, out string handle).Should().BeTrue();
+        OcharoPostSourceRegistry.TryReadHandle(PostSourceFamily.Telegram, seed, out string handle).Should().BeTrue();
         handle.Should().Be("tg:" + username);
         TelegramChannels.TryReadHandle(handle, out _).Should().BeTrue();
     }
@@ -125,15 +125,15 @@ public sealed class TelegramSourceAdapterTests
     public void A_seed_that_is_not_a_channels_newest_preview_names_nothing(string seed)
     {
         TelegramChannels.TryReadSeed(seed, out _).Should().BeFalse();
-        OcharoSourceRegistry.TryReadHandle(SourceFamily.Telegram, seed, out _).Should().BeFalse();
+        OcharoPostSourceRegistry.TryReadHandle(PostSourceFamily.Telegram, seed, out _).Should().BeFalse();
     }
 
-    private static SourceModel Source(SourceFamily family, string handle) => new()
+    private static PostSourceModel PostSource(PostSourceFamily family, string handle) => new()
     {
         Id = Guid.NewGuid(), Family = family, Handle = handle,
-        Posture = SourcePosture.OwnFetch,
-        Permission = SourcePermission.Open, RobotsPolicy = RobotsPolicy.Obey,
+        Posture = PostSourcePosture.OwnFetch,
+        Permission = PostSourcePermission.Open, RobotsPolicy = RobotsPolicy.Obey,
         Authority = 80, RetentionClass = "standard", CapabilityPolicy = new(),
-        State = SourceState.Active, StateSinceUtc = DateTimeOffset.UnixEpoch, CreatedAtUtc = DateTimeOffset.UnixEpoch,
+        State = PostSourceState.Active, StateSinceUtc = DateTimeOffset.UnixEpoch, CreatedAtUtc = DateTimeOffset.UnixEpoch,
     };
 }

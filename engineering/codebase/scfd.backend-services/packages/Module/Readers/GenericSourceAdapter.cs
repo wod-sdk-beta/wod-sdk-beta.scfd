@@ -5,13 +5,13 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Steps;
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Readers;
 
 /// <summary>Declares the public direct-fetch plans for one cooperating web source family.</summary>
-public sealed class GenericSourceAdapter : ISourceAdapter, ISourceSectionCatalog
+public sealed class GenericSourceAdapter : ISourceAdapter, IPostSourceSectionCatalog
 {
     /// <summary>Creates an adapter for a generic page, structured page, whole site, feed or submitted link.</summary>
     /// <param name="family">The source family this adapter serves.</param>
-    public GenericSourceAdapter(SourceFamily family)
+    public GenericSourceAdapter(PostSourceFamily family)
     {
-        if (family is not (SourceFamily.Page or SourceFamily.Structured or SourceFamily.Site or SourceFamily.Feed or SourceFamily.Link))
+        if (family is not (PostSourceFamily.Page or PostSourceFamily.Structured or PostSourceFamily.Site or PostSourceFamily.Feed or PostSourceFamily.Link))
             throw new ArgumentOutOfRangeException(nameof(family));
 
         Family = family;
@@ -21,19 +21,19 @@ public sealed class GenericSourceAdapter : ISourceAdapter, ISourceSectionCatalog
     public string Key => $"generic-{Family.ToString().ToLowerInvariant()}";
 
     /// <inheritdoc />
-    public SourceFamily Family { get; }
+    public PostSourceFamily Family { get; }
 
     /// <inheritdoc />
-    public bool Serves(SourceModel source) => source.Family == Family;
+    public bool Serves(PostSourceModel source) => source.Family == Family;
 
     /// <inheritdoc />
-    public IReadOnlyList<SourceSectionDefinition> Sections(SourceModel source) => Family == SourceFamily.Site
+    public IReadOnlyList<PostSourceSectionDefinition> Sections(PostSourceModel source) => Family == PostSourceFamily.Site
         ? [new("Sitemap", $"https://{source.Handle}/sitemap.xml", "und")
             { Key = "sitemap", RestrictToPath = false, RegisterPassivePipeline = false }]
         : [];
 
     /// <inheritdoc />
-    public AdapterDescriptor Describe(SourceModel source) => new()
+    public AdapterDescriptor Describe(PostSourceModel source) => new()
     {
         Steps =
         [
@@ -43,7 +43,7 @@ public sealed class GenericSourceAdapter : ISourceAdapter, ISourceSectionCatalog
         ],
         Plans = new Dictionary<WorkKind, IReadOnlyList<string>>
         {
-            [WorkKind.Capture] = Family == SourceFamily.Site ? ["enumerate", "detail"] : ["detail"],
+            [WorkKind.Capture] = Family == PostSourceFamily.Site ? ["enumerate", "detail"] : ["detail"],
             [WorkKind.PostPreviewCapture] = ["enumerate"],
             [WorkKind.Refresh] = ["detail"],
             [WorkKind.Sweep] = ["enumerate", "detail", "check"],

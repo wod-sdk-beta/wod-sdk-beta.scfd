@@ -1,28 +1,28 @@
 # Sources/
 
-The read side of the console's Sources area. `ISourceOverviewBroker` answers one overview per registered source of a
-container, the posts one source shows, the posts the AI passes processed and a post's revisions; `AddScfdSources()` registers the PostgreSQL
+The read side of the console's Sources area. `IPostSourceOverviewBroker` answers one overview per registered source of a
+container, the posts one source shows, the posts the AI passes processed and a post's revisions; `AddScfdPostSources()` registers the PostgreSQL
 implementation. Post publishers and display names are the registry's (`Registration/`), the reading pace the engine's
 (`IRunBroker.SetReadingPaceAsync`).
 
 | Implements (Abstractions) | Over |
 |---|---|
-| `Sources.ISourceOverviewBroker` → `SourceOverviewModel` (sections, last Post FollowUp Capture, 14-day series, health), `SourcePostModel`, `SourceProcessedPostModel`, `Posts.PostRevisionModel` | sources and pipelines through `IRegistrationBroker`; reads `scfd.runs`, `scfd.post_links`, `scfd.captures`, `scfd.posts`, `scfd.post_revisions`, `scfd.subscriptions`, `scfd.host_state`, `scfd.host_lane`, `scfd.post_tags`, `scfd.post_extractions`, `scfd.taxonomy_nodes`; the AI module's `IInferencesBroker` when the host composes it |
+| `Sources.IPostSourceOverviewBroker` → `PostSourceOverviewModel` (sections, last Post FollowUp Capture, 14-day series, health), `PostSourcePostModel`, `PostSourceProcessedPostModel`, `Posts.PostRevisionModel` | sources and pipelines through `IRegistrationBroker`; reads `scfd.runs`, `scfd.post_links`, `scfd.captures`, `scfd.posts`, `scfd.post_revisions`, `scfd.subscriptions`, `scfd.host_state`, `scfd.host_lane`, `scfd.post_tags`, `scfd.post_extractions`, `scfd.taxonomy_nodes`; the AI module's `IInferencesBroker` when the host composes it |
 
 - Owns: no table; it reads the lanes' tables, one query per table for the whole container.
 - `state`: `needsAttention` while the host is paused, even with a run queued behind the pause; else `collecting` while a
   run of the source is queued or running; else `needsAttention` when the host has failed 3 or more times in a row (host
   or lane), the last collection or processing run failed, or a section stage needs attention
-  (`SourceSummaryRules.NeedsAttention`: its newest finished run failed — the summary's `stageFailed` item; a late
+  (`PostSourceSummaryRules.NeedsAttention`: its newest finished run failed — the summary's `stageFailed` item; a late
   schedule does not count); else `healthy` when a section collects; else `idle`
-  (`SourceOverviewRules`). The stages come from the summary's own builder (`SectionStages`) over one `StageRunsAsync`
+  (`PostSourceOverviewRules`). The stages come from the summary's own builder (`SectionStages`) over one `StageRunsAsync`
   read of every listed readable source's pipelines, so the overview stays a fixed number of queries.
 - A section collects when its pipeline is `active` and has an enabled capture schedule; `captureEvery` and `checkEvery`
   are the enabled rows' intervals, and `nextDueAt` the capture row's due time while the section collects.
 - `lastPostFollowUpCapture` is the newest capture run across the source's pipelines; a section's `lastRun` is its newest run of any
   kind; `at` is `finished_at`, else `queued_at`; `reason` is the stored snake_case `completion_reason`.
 - `newPostsDaily` counts the source's links by `first_seen_at` over 14 UTC days, oldest first, today last.
-- Summary (`ModuleSourceOverviewBroker.Summary.cs`): one source's Overview tab, built by `SourceSummaryRules`
+- Summary (`ModulePostSourceOverviewBroker.Summary.cs`): one source's Overview tab, built by `PostSourceSummaryRules`
   (Abstractions) over the stage availability and Post FollowUp Capture pending count `Engine/PipelineStages` shares. It reads in
   four queries whatever the section count: each stage's last finished and active run, each section's pending and
   subscribers, the 7-day runs needing attention (`EngineSql.RunNeedsAttention`) with the last successful details run,
@@ -38,14 +38,14 @@ implementation. Post publishers and display names are the registry's (`Registrat
   (2000 ms with no row); a pause shows only while it lasts, the later of the host's and its lanes'; `lastRefusal` is the
   newest run whose fetch outcome is a refusal or a challenge.
 - The pace is per host, so setting it for one source paces every source and container on that host.
-- Processed (`ModuleSourceOverviewBroker.Processed.cs`): one query over the source's surviving posts that have a
+- Processed (`ModulePostSourceOverviewBroker.Processed.cs`): one query over the source's surviving posts that have a
   `scfd.post_tags` row — the done row about the current title-and-text hash (`PostTagsContent.SqlHash`), else the
   newest done, else the newest — with its domains labelled from `scfd.taxonomy_nodes` and the `extract-event` or
   `extract-listing` row of the tagged type about the same hash; no relevance verdict is read or shown. Filters and the
-  `(first_seen_at, id)` cursor follow `SourceProcessedQueryRules`. The route `{provider}/{model}` splits into provider
+  `(first_seen_at, id)` cursor follow `PostSourceProcessedQueryRules`. The route `{provider}/{model}` splits into provider
   and model; cost and latency come from one `IInferencesBroker.ListAsync` per post revision the page's answers name
   (subject `scfd:post:{id}@{revision}`), matched by `inference_id`; without the AI module both stay empty.
-- Processed post (`ModuleSourceOverviewBroker.Processed.cs`, `.ProcessedEvidence.cs`): the same query narrowed to one post id
+- Processed post (`ModulePostSourceOverviewBroker.Processed.cs`, `.ProcessedEvidence.cs`): the same query narrowed to one post id
   (`@only`), so a post another source holds or one with no tags row is not found. `EvidenceOf` reads the quotes from the
   stored extraction answer: `occurrences[i]`, `prices[i]`, `registration.opens`/`.deadline` (event), `price` and
   `rentalTerms.{deposit,minimumStay,advanceRent,utilities}` (listing); a quote that is empty is left out. Each pass's

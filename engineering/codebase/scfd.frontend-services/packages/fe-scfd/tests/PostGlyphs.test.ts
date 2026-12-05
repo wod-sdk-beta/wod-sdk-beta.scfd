@@ -1,8 +1,8 @@
 import { ArrowUpRight, FilePlus, FileX, FolderDown, Network } from 'lucide-vue-next';
 import { describe, expect, it } from 'vitest';
 import { Glyphs, kindGlyphOf, sectionGlyphOf } from '../src/admin/scfdConsole/PostGlyphs';
-import { sourceSections } from '../src/admin/scfdConsole/SourceSections';
-import type { SourceCapabilitiesModel } from '../src/contracts';
+import { postSourceSections } from '../src/admin/scfdConsole/PostSourceSections';
+import type { PostSourceCapabilitiesModel } from '../src/contracts';
 
 describe('post pill glyphs', () => {
   it('draws a post kind with its own glyph, the catch-all for any other', () => {
@@ -37,10 +37,10 @@ describe('section names and languages', () => {
     ({
       supportsPathScope: true,
       configuration: { scopeSchema: { sections } },
-    }) as unknown as SourceCapabilitiesModel;
+    }) as unknown as PostSourceCapabilitiesModel;
 
   it('keeps the name apart from the language when a page is listed in two', () => {
-    const [russian, uzbek, theatre] = sourceSections(
+    const [russian, uzbek, theatre] = postSourceSections(
       capabilities([
         { label: 'Fashion', url: 'https://example.test/ru/fashion', locale: 'ru' },
         { label: 'Fashion', url: 'https://example.test/uz/fashion', locale: 'uz' },

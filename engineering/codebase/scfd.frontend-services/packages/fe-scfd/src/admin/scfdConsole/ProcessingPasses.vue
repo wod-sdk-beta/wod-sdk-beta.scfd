@@ -11,7 +11,7 @@ import { useScfdConsole } from './ScfdConsole';
  * serves them), each with its output.
  */
 defineOptions({ name: 'ProcessingPasses' });
-const props = defineProps<{ sourceId: string; postId: string; passes: readonly ProcessedPassModel[] }>();
+const props = defineProps<{ postSourceId: string; postId: string; passes: readonly ProcessedPassModel[] }>();
 const session = useScfdConsole();
 const processors = shallowRef<readonly PostProcessingModel[]>([]);
 let read: AbortController | undefined;
@@ -22,11 +22,11 @@ async function load() {
   if (!session.canReadPostProcessing?.value) return;
   const controller = new AbortController();
   read = controller;
-  const result = await session.readPostProcessing(props.sourceId, props.postId, controller.signal);
+  const result = await session.readPostProcessing(props.postSourceId, props.postId, controller.signal);
   if (controller.signal.aborted || !result.ok) return;
-  processors.value = result.value.filter((item) => item.sourceId === props.sourceId);
+  processors.value = result.value.filter((item) => item.postSourceId === props.postSourceId);
 }
-watch(() => [props.sourceId, props.postId], load, { immediate: true });
+watch(() => [props.postSourceId, props.postId], load, { immediate: true });
 onScopeDispose(() => read?.abort());
 </script>
 
@@ -42,7 +42,7 @@ onScopeDispose(() => read?.abort());
       <CaptureProcessingRow
         v-for="result in processors"
         :key="result.captureId + ':' + result.processor"
-        :source-id="props.sourceId"
+        :post-source-id="props.postSourceId"
         :result="result"
       />
     </ul>

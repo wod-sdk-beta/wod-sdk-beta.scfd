@@ -77,7 +77,7 @@ export interface SubjectSummaryModel {
   readonly predicted?: string;
   readonly occurrences: number;
   readonly posts: number;
-  readonly sources: number;
+  readonly postSources: number;
   readonly lastSeenAtUtc: string;
 }
 
@@ -103,7 +103,7 @@ export interface SubjectTimelineModel {
   readonly firstSeenAtUtc: string;
   readonly lastSeenAtUtc: string;
   readonly posts: number;
-  readonly sources: number;
+  readonly postSources: number;
   readonly years: readonly SubjectTimelineYearModel[];
 }
 
@@ -116,8 +116,8 @@ export interface SubjectPostModel {
   readonly year: number;
   readonly title?: string;
   readonly link?: string;
-  readonly sourceId?: string;
-  readonly source?: string;
+  readonly postSourceId?: string;
+  readonly postSource?: string;
   readonly postedAt?: string;
   readonly firstSeenAtUtc: string;
   readonly boundAtUtc: string;

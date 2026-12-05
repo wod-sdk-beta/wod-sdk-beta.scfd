@@ -10,5 +10,5 @@ public sealed record PostDuplicateModel(Guid GroupId, Guid ReferencePostId, stri
 {
     /// <summary>Gets the source of the reference link, when the read knows it; a tenant's copy of a pool post drops a
     /// reference whose source the tenant may not see, or whose source is unknown.</summary>
-    public Guid? ReferenceSourceId { get; init; }
+    public Guid? ReferencePostSourceId { get; init; }
 }

@@ -5,7 +5,7 @@ import { Card, Table } from '@wow-two-beta/fe/presentation/display';
 import type { ScfdConsole } from '../src/admin/scfdConsole/ScfdConsole';
 import type { PipelineDiscoveryModel } from '../src/contracts/PipelineStagesModel';
 import PipelineDiscoveries from '../src/admin/scfdConsole/PipelineDiscoveries.vue';
-import { agoOf, clockOf, dateTimeOf } from '../src/admin/scfdConsole/SourceWords';
+import { agoOf, clockOf, dateTimeOf } from '../src/admin/scfdConsole/PostSourceWords';
 
 let session: ScfdConsole;
 vi.mock('../src/admin/scfdConsole/ScfdConsole', () => ({ useScfdConsole: () => session }));
@@ -37,7 +37,7 @@ async function show(rows: readonly PipelineDiscoveryModel[]) {
   const discoveries = vi.fn(() => Promise.resolve({ ok: true, value: rows }));
   session = { client: shallowRef({ pipelineStages: { discoveries } }) } as unknown as ScfdConsole;
   const wrapper = mount(PipelineDiscoveries, {
-    props: { sourceId: 'olx', pipelineId: 'p1' },
+    props: { postSourceId: 'olx', pipelineId: 'p1' },
     global: { stubs: { ConsoleLink: LinkStub } },
   });
   wrappers.push(wrapper);

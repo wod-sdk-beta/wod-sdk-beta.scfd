@@ -54,6 +54,6 @@ caller's key and this grid read the same table.
 
 - [CalendarHeatmap.test.ts](../../../tests/CalendarHeatmap.test.ts): the card's slot props, the label fallback, a click
   against a tap, the held card's buttons, hiding.
-- [SourceActivityDay.test.ts](../../../tests/SourceActivityDay.test.ts): the Overview's card, one line per figure, and
+- [PostSourceActivityDay.test.ts](../../../tests/PostSourceActivityDay.test.ts): the Overview's card, one line per figure, and
   Open on touch.
 - Not yet browser-verified: the card's look in both themes, its placement at the viewport edge, and a real finger.

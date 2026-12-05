@@ -17,6 +17,7 @@
     <ProjectReference Include="..\..\packages\Module\WoW.Two.Sdk.Beta.Be.Scfd.Module.csproj" />
     <ProjectReference Include="..\..\packages\Client\WoW.Two.Sdk.Beta.Be.Scfd.Client.csproj" />
     <ProjectReference Include="..\..\packages\Testing\WoW.Two.Sdk.Beta.Be.Scfd.Testing.csproj" />
+    <ProjectReference Include="..\..\service\Scfd.Api\Scfd.Api.csproj" />
     <ProjectReference Include="..\..\sources\BirBir\WoW.Two.Sdk.Beta.Be.ScfdAdapters.BirBir.csproj" />
     <ProjectReference Include="..\..\sources\Hata\WoW.Two.Sdk.Beta.Be.ScfdAdapters.Hata.csproj" />
     <ProjectReference Include="..\..\sources\Joymee\WoW.Two.Sdk.Beta.Be.ScfdAdapters.Joymee.csproj" />

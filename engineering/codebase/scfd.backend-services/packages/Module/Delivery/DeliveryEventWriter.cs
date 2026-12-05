@@ -19,7 +19,7 @@ internal static class DeliveryEventWriter
     /// filter alone decides its feed. An event names the triggering link and run as the write gave them.</remarks>
     internal static async Task AppendAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, PostModel post, string type, Guid? runId, Guid? linkId, DateTimeOffset at, DeliveryPostFilters filters, CancellationToken ct)
     {
-        var subscriptions = new List<(Guid Id, string? FilterKey, bool Seen, string? State, bool Unmatched, Guid SourceId, PipelineScope Scope, string? Received)>();
+        var subscriptions = new List<(Guid Id, string? FilterKey, bool Seen, string? State, bool Unmatched, Guid PostSourceId, PipelineScope Scope, string? Received)>();
         await using (var command = PostSql.Command(connection, transaction, """
                          SELECT s.id,s.filter_key,previous.id IS NOT NULL,previous.payload->>'state',COALESCE(revision.type='post.unmatched',false),
                              p.post_source_id,p.scope::text,CASE WHEN CAST(@changed AS boolean) THEN previous.payload->>'base' END
@@ -45,7 +45,7 @@ internal static class DeliveryEventWriter
             foreach (var subscription in subscriptions)
             {
                 bool withinSection = !subscription.Scope.RestrictToPath
-                    || tenant.Links.Any(link => link.SourceId == subscription.SourceId && subscription.Scope.IncludesUrl(link.Url));
+                    || tenant.Links.Any(link => link.PostSourceId == subscription.PostSourceId && subscription.Scope.IncludesUrl(link.Url));
                 var verdict = withinSection ? filters.Evaluate(subscription.FilterKey, tenant.Base) : false;
                 bool stateChanged = subscription.State != post.State.ToString().ToLowerInvariant();
 
@@ -81,7 +81,7 @@ internal static class DeliveryEventWriter
                 Extras = new Dictionary<string, JsonElement>(post.Base.Extras) { [extrasKey] = extras },
             },
         };
-        var holders = new List<(Guid Id, string? FilterKey, Guid SourceId, PipelineScope Scope)>();
+        var holders = new List<(Guid Id, string? FilterKey, Guid PostSourceId, PipelineScope Scope)>();
         await using (var command = PostSql.Command(connection, transaction, """
                          SELECT s.id,s.filter_key,p.post_source_id,p.scope::text
                          FROM scfd.subscriptions s JOIN scfd.pipelines p ON p.id=s.pipeline_id
@@ -98,7 +98,7 @@ internal static class DeliveryEventWriter
             foreach (var holder in holders)
             {
                 bool withinSection = !holder.Scope.RestrictToPath
-                    || tenant.Links.Any(link => link.SourceId == holder.SourceId && holder.Scope.IncludesUrl(link.Url));
+                    || tenant.Links.Any(link => link.PostSourceId == holder.PostSourceId && holder.Scope.IncludesUrl(link.Url));
                 if (withinSection && filters.Evaluate(holder.FilterKey, tenant.Base) == true)
                     await AppendOneAsync(connection, transaction, holder.Id, tenant, DeliveryEventTypes.PostExtracted, null, null, "ingest", at, ct,
                         itemSuffix: itemSuffix);

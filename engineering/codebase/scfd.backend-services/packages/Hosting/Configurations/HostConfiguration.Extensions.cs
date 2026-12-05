@@ -45,7 +45,7 @@ public static partial class HostConfiguration
         builder.Services.AddScfdSubscriptionPreview();
         builder.Services.AddScfdSubjectReads();
         builder.Services.AddScfdReads();
-        builder.Services.AddScfdSources();
+        builder.Services.AddScfdPostSources();
         builder.Services.AddScfdEngine();
         builder.Services.AddValidatedSettings<ScfdEngineOptions>(builder.Configuration, "Scfd:Worker", options => options
             .Validate(value => value.LeaseDuration > TimeSpan.Zero && value.PollInterval > TimeSpan.Zero
@@ -133,9 +133,9 @@ public static partial class HostConfiguration
                     ScfdScopeConstants.TenantsManage, AllowIdentitySession: true)));
             options.AddPolicy(AccessPolicies.ManageStorage, policy => policy.AddAuthenticationSchemes(ApiAuthenticationScheme)
                 .RequireAuthenticatedUser().AddRequirements(new ScfdAccessRequirement(RequireOperator: true)));
-            options.AddPolicy(AccessPolicies.ManageSources, policy => policy.AddAuthenticationSchemes(ApiAuthenticationScheme)
+            options.AddPolicy(AccessPolicies.ManagePostSources, policy => policy.AddAuthenticationSchemes(ApiAuthenticationScheme)
                 .RequireAuthenticatedUser().AddRequirements(new ScfdAccessRequirement(
-                    ScfdScopeConstants.SourcesManage, RequireOperator: true)));
+                    ScfdScopeConstants.PostSourcesManage, RequireOperator: true)));
             foreach (var scope in ScfdScopeConstants.All)
                 options.AddPolicy(scope, policy => policy.AddAuthenticationSchemes(ApiAuthenticationScheme)
                     .RequireAuthenticatedUser().AddRequirements(new ScfdAccessRequirement(scope)));
@@ -143,7 +143,7 @@ public static partial class HostConfiguration
         builder.Services.AddHttpContextAccessor();
         builder.Services.AddScoped<IAuthorizationHandler, ScfdAccessAuthorizationHandler>();
         builder.Services.AddScoped<CallerResolver>();
-        builder.Services.AddScoped<WoW.Two.Sdk.Beta.Be.Scfd.Module.ApiOperations.Registration.SourceCapabilitiesResolver>();
+        builder.Services.AddScoped<WoW.Two.Sdk.Beta.Be.Scfd.Module.ApiOperations.Registration.PostSourceCapabilitiesResolver>();
         return builder;
     }
 

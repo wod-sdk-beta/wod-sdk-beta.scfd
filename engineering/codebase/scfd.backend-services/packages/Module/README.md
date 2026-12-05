@@ -16,7 +16,7 @@ services.AddScfdReaders();
 services.AddScfdExtraction();
 services.AddScfdPosts();
 services.AddScfdDelivery();
-services.AddScfdSources();
+services.AddScfdPostSources();
 services.AddScfdEngine();
 services.AddScfdWorker(); // omit this line when another host processes the queue
 
@@ -29,7 +29,7 @@ await app.Services.MigrateScfdOnStartupAsync(); // create, check, migrate, check
   for hosts.
 - `IPostBroker` — immutable captures, deduplication, field provenance, deletion checks and reviewed merges.
 - `IDeliveryBroker` — pipeline subscriptions and resumable pull events with immutable revision payloads.
-- `ISourceOverviewBroker` — the console's per-source overview, a source's posts and a post's revisions.
+- `IPostSourceOverviewBroker` — the console's per-source overview, a source's posts and a post's revisions.
 - `IPostTagsBroker` — the Layer 1 `post-tags` pass over the shared AI contract: `AddScfdPostTags()` and
   `AddScfdPostTagsWorker()`; post writes queue it only when `PostTagsOptions.Enabled` is set and the host composes
   the AI module. Its taxonomy is IAB Tech Lab Content Taxonomy 3.1 (CC BY 3.0).

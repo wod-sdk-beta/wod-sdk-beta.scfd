@@ -49,7 +49,7 @@ export interface PipelineAutoOffModel {
 /** Mirrors `PipelineModel`: a standing collection of a source, identified by source and scope key. */
 export interface PipelineModel {
   readonly id: string;
-  readonly sourceId: string;
+  readonly postSourceId: string;
   /** `*` for the whole source. */
   readonly scopeKey: string;
   readonly scope: {

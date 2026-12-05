@@ -23,8 +23,8 @@ namespace WoW.Two.Sdk.Beta.Be.ScfdAdapters.Marketplace;
 public static class MarketplaceServiceCollectionExtensions
 {
     /// <summary>Registers marketplace readers, the listing delivery filter, the profile provisioner and the site catalog
-    /// (<see cref="MarketplaceSourceCatalog"/>).</summary>
-    public static IServiceCollection AddScfdListingSources(this IServiceCollection services)
+    /// (<see cref="MarketplacePostSourceCatalog"/>).</summary>
+    public static IServiceCollection AddScfdListingPostSources(this IServiceCollection services)
     {
         services.AddScfdWebBroker<OlxSourceAdapter, OlxCaptureReader>();
         services.AddScfdWebBroker<BirBirSourceAdapter, BirBirCaptureReader>();
@@ -42,7 +42,7 @@ public static class MarketplaceServiceCollectionExtensions
         services.AddOptions<RentalTermsOptions>();
         services.TryAddKeyedScoped<ICaptureProcessor, RentalTermsV2Processor>(RentalTermsDefinition.ProcessorKey);
         services.TryAddScoped<MarketplaceProvisioner>();
-        services.TryAddEnumerable(ServiceDescriptor.Scoped<ISourceCatalog, MarketplaceSourceCatalog>());
+        services.TryAddEnumerable(ServiceDescriptor.Scoped<IPostSourceCatalog, MarketplacePostSourceCatalog>());
         services.TryAddScoped<MarketplaceListingImporter>();
         return services;
     }

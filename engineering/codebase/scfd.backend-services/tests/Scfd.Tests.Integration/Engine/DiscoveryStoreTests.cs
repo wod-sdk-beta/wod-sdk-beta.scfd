@@ -162,18 +162,18 @@ public sealed class DiscoveryStoreTests
         var registration = await host.RegisterAsync(Host);
         using var scope = host.Services.CreateScope();
         var registry = scope.ServiceProvider.GetRequiredService<IRegistrationBroker>();
-        var wholeSource = EngineHost.Data(await registry.GetPipelineAsync(registration.PipelineId));
+        var wholePostSource = EngineHost.Data(await registry.GetPipelineAsync(registration.PipelineId));
         var section = EngineHost.Data(await registry.DeclarePipelineAsync(new()
         {
             
-            SourceId = wholeSource.SourceId,
+            PostSourceId = wholePostSource.PostSourceId,
             Scope = new() { Url = Catalog },
         }));
 
-        section.Id.Should().NotBe(wholeSource.Id);
+        section.Id.Should().NotBe(wholePostSource.Id);
         PublishCatalog(host, "2026-10-25T09:00:00Z");
 
-        await RunAsync(host, wholeSource.Id, WorkKind.PostPreviewCapture);
+        await RunAsync(host, wholePostSource.Id, WorkKind.PostPreviewCapture);
         await RunAsync(host, section.Id, WorkKind.PostPreviewCapture);
 
         (await host.ScalarAsync<long>("SELECT count(*) FROM scfd.discoveries")).Should().Be(1);
@@ -185,7 +185,7 @@ public sealed class DiscoveryStoreTests
             WHERE discovery.url=@detail AND scope.catalog_url=@catalog
             """, ("detail", Detail), ("catalog", Catalog));
 
-        memberships.Should().BeEquivalentTo(new[] { wholeSource.Id, section.Id });
+        memberships.Should().BeEquivalentTo(new[] { wholePostSource.Id, section.Id });
     }
 
     private static void PublishCatalog(EngineHost host, string lastModified) => host.Fetcher.Set(Catalog,

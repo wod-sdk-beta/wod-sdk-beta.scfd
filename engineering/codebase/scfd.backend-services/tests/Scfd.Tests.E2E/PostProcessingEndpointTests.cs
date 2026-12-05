@@ -46,18 +46,18 @@ public sealed class PostProcessingEndpointTests(ScfdApiFixture fixture)
 
         var result = (await ResultsAsync(reader, ownPath)).Single();
 
-        result.GetProperty("sourceId").GetGuid().Should().Be(own.SourceId);
+        result.GetProperty("postSourceId").GetGuid().Should().Be(own.PostSourceId);
         result.GetProperty("output").GetProperty("evidence").GetString().Should().Be("own evidence");
-        (await ResultsAsync(admin, foreignPath)).Single().GetProperty("sourceId").GetGuid().Should().Be(other.SourceId);
+        (await ResultsAsync(admin, foreignPath)).Single().GetProperty("postSourceId").GetGuid().Should().Be(other.PostSourceId);
     }
 
     [Fact]
-    public async Task Processing_ShouldFilterTheSourceBeforeLimitingMergedPostResults()
+    public async Task Processing_ShouldFilterThePostSourceBeforeLimitingMergedPostResults()
     {
         await using var scope = fixture.Host.Services.CreateAsyncScope();
         var registry = scope.ServiceProvider.GetRequiredService<IRegistrationBroker>();
         var first = await LaneAsync(scope.ServiceProvider);
-        var second = await SourceLaneAsync(registry, first.TenantId);
+        var second = await PostSourceLaneAsync(registry, first.TenantId);
         var origin = $"urn:listing:{Guid.NewGuid():N}";
         var at = DateTimeOffset.UtcNow;
         var firstCapture = await CaptureAsync(scope.ServiceProvider, first, at, "First source", origin);
@@ -71,9 +71,9 @@ public sealed class PostProcessingEndpointTests(ScfdApiFixture fixture)
         var path = Path(firstCapture.Post.Id) + "&limit=1";
 
         (await ResultsAsync(admin, path)).Single().GetProperty("runId").GetGuid().Should().Be(secondRun);
-        (await ResultsAsync(admin, path + $"&sourceId={first.SourceId}")).Single()
+        (await ResultsAsync(admin, path + $"&postSourceId={first.PostSourceId}")).Single()
             .GetProperty("runId").GetGuid().Should().Be(firstRun);
-        (await ResultsAsync(admin, path + $"&sourceId={Guid.NewGuid()}")).Should().BeEmpty();
+        (await ResultsAsync(admin, path + $"&postSourceId={Guid.NewGuid()}")).Should().BeEmpty();
     }
 
     [Fact]
@@ -137,18 +137,18 @@ public sealed class PostProcessingEndpointTests(ScfdApiFixture fixture)
         var registry = services.GetRequiredService<IRegistrationBroker>();
         var slug = "processing-" + Guid.NewGuid().ToString("N")[..12];
         var tenant = (await registry.RegisterTenantAsync(new TenantRegistration { Slug = slug, Name = "Processing fixture" })).ValueOrThrow();
-        return await SourceLaneAsync(registry, tenant.Id);
+        return await PostSourceLaneAsync(registry, tenant.Id);
     }
 
-    private static async Task<Lane> SourceLaneAsync(IRegistrationBroker registry, Guid tenantId)
+    private static async Task<Lane> PostSourceLaneAsync(IRegistrationBroker registry, Guid tenantId)
     {
         var host = $"processing-{Guid.NewGuid():N}.example";
-        var source = (await registry.RegisterSourceAsync(new SourceRegistration
+        var source = (await registry.RegisterPostSourceAsync(new PostSourceRegistration
         {
-            Family = SourceFamily.Site, Handle = host,
-            Posture = SourcePosture.OwnFetch,
+            Family = PostSourceFamily.Site, Handle = host,
+            Posture = PostSourcePosture.OwnFetch,
         })).ValueOrThrow();
-        var pipeline = (await registry.DeclarePipelineAsync(new PipelineDeclaration { SourceId = source.Id })).ValueOrThrow();
+        var pipeline = (await registry.DeclarePipelineAsync(new PipelineDeclaration { PostSourceId = source.Id })).ValueOrThrow();
 
         return new(tenantId, source.Id, pipeline.Id, host);
     }
@@ -168,7 +168,7 @@ public sealed class PostProcessingEndpointTests(ScfdApiFixture fixture)
         };
         var posts = services.GetRequiredService<IPostBroker>();
 
-        return (await posts.SaveCaptureAsync(lane.SourceId, null, capture, envelope)).ValueOrThrow();
+        return (await posts.SaveCaptureAsync(lane.PostSourceId, null, capture, envelope)).ValueOrThrow();
     }
 
     private async Task<Guid> SeedResultAsync(Lane lane, CaptureSaveResult capture, DateTimeOffset queuedAt,
@@ -242,5 +242,5 @@ public sealed class PostProcessingEndpointTests(ScfdApiFixture fixture)
         response.StatusCode.Should().Be(status, await response.Content.ReadAsStringAsync());
     }
 
-    private sealed record Lane(Guid TenantId, Guid SourceId, Guid PipelineId, string Host);
+    private sealed record Lane(Guid TenantId, Guid PostSourceId, Guid PipelineId, string Host);
 }

@@ -5,7 +5,7 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Steps;
 namespace WoW.Two.Sdk.Beta.Be.ScfdAdapters.Realt24;
 
 /// <summary>Declares Realt24's public Tashkent apartment rent and sale catalogs.</summary>
-public sealed class Realt24SourceAdapter : ISourceAdapter, ISourceConfigurationProvider, ISourceSectionCatalog
+public sealed class Realt24SourceAdapter : ISourceAdapter, IPostSourceConfigurationProvider, IPostSourceSectionCatalog
 {
     /// <summary>The public Realt24 host.</summary>
     public const string Host = "realt24.uz";
@@ -23,28 +23,28 @@ public sealed class Realt24SourceAdapter : ISourceAdapter, ISourceConfigurationP
     public string Key => "realt24-uz";
 
     /// <inheritdoc />
-    public SourceFamily Family => SourceFamily.Site;
+    public PostSourceFamily Family => PostSourceFamily.Site;
 
     /// <inheritdoc />
-    public bool Serves(SourceModel source)
+    public bool Serves(PostSourceModel source)
     {
         return source.Family == Family && source.Handle == Host;
     }
 
     /// <inheritdoc />
-    public SourceConfigurationModel DescribeConfiguration(SourceModel source)
+    public PostSourceConfigurationModel DescribeConfiguration(PostSourceModel source)
     {
         return new()
         {
             DisplayName = "Realt24",
             Message = "Reads the public Tashkent apartment rent and sale catalogs and their ad details.",
-            ScopeSchema = SourceScopeSchemas.Catalog(Sections(source)),
+            ScopeSchema = PostSourceScopeSchemas.Catalog(Sections(source)),
             SourceFieldsSchema = Realt24SourceFields.JsonSchema,
         };
     }
 
     /// <inheritdoc />
-    public IReadOnlyList<SourceSectionDefinition> Sections(SourceModel source)
+    public IReadOnlyList<PostSourceSectionDefinition> Sections(PostSourceModel source)
     {
         return
         [
@@ -66,7 +66,7 @@ public sealed class Realt24SourceAdapter : ISourceAdapter, ISourceConfigurationP
     }
 
     /// <inheritdoc />
-    public AdapterDescriptor Describe(SourceModel source)
+    public AdapterDescriptor Describe(PostSourceModel source)
     {
         var requirements = new StepRequirements { MinDelay = TimeSpan.FromSeconds(5) };
         return new()

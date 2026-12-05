@@ -12,15 +12,15 @@ public interface ISourceAdapter
     string Key { get; }
 
     /// <summary>Gets the family the adapter reads.</summary>
-    SourceFamily Family { get; }
+    PostSourceFamily Family { get; }
 
     /// <summary>Tells whether the adapter serves a source; the most specific serving adapter wins.</summary>
     /// <param name="source">The registered source.</param>
     /// <returns><c>true</c> when the adapter can read the source.</returns>
-    bool Serves(SourceModel source);
+    bool Serves(PostSourceModel source);
 
     /// <summary>Declares the adapter's steps and plans for a source.</summary>
     /// <param name="source">The registered source, with its capability policy.</param>
     /// <returns>The steps and plans, before the source's and the pipeline's layers.</returns>
-    AdapterDescriptor Describe(SourceModel source);
+    AdapterDescriptor Describe(PostSourceModel source);
 }

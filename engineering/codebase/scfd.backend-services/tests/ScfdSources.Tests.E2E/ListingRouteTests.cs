@@ -186,7 +186,7 @@ public sealed class ListingRouteTests
         await using var scope = stack.Host.Services.CreateAsyncScope();
         var pipeline = (await scope.ServiceProvider.GetRequiredService<IRegistrationBroker>().GetPipelineAsync(pipelineId)).ValueOrThrow();
 
-        var saved = await SaveAsync(scope.ServiceProvider, pipeline.SourceId, runId, "https://www.afisha.uz/ru/2026/12/01/synthetic-show",
+        var saved = await SaveAsync(scope.ServiceProvider, pipeline.PostSourceId, runId, "https://www.afisha.uz/ru/2026/12/01/synthetic-show",
             "synthetic-show", "Moda haftaligi", "Moda haftaligi 12-14 dekabr kunlari bo'ladi.", PostKind.Event);
 
         saved.Post.Base.Tags.Should().BeEmpty("the model has not tagged it yet");
@@ -202,7 +202,7 @@ public sealed class ListingRouteTests
             ApplicationName = typeof(Program).Assembly.GetName().Name,
             EnvironmentName = "Development",
         });
-        string database = await SourcePostgres.NewDatabaseAsync();
+        string database = await PostSourcePostgres.NewDatabaseAsync();
         builder.Configuration.AddInMemoryCollection(new Dictionary<string, string?>
         {
             ["DB_CONNECTION"] = database,
@@ -265,12 +265,12 @@ public sealed class ListingRouteTests
         var row = haven.Searches[search];
         await using var scope = stack.Host.Services.CreateAsyncScope();
 
-        return await SaveAsync(scope.ServiceProvider, row.GetProperty("sourceId").GetGuid(),
+        return await SaveAsync(scope.ServiceProvider, row.GetProperty("postSourceId").GetGuid(),
             haven.Runs[row.GetProperty("pipelineId").GetGuid()], $"https://www.olx.uz/d/obyavlenie/synthetic-{key}.html", key, $"{Title} {key}", Text,
             PostKind.Listing);
     }
 
-    private static async Task<CaptureSaveResult> SaveAsync(IServiceProvider services, Guid sourceId, Guid runId, string url, string key,
+    private static async Task<CaptureSaveResult> SaveAsync(IServiceProvider services, Guid postSourceId, Guid runId, string url, string key,
         string title, string text, PostKind kind)
     {
         var capture = new Capture
@@ -284,7 +284,7 @@ public sealed class ListingRouteTests
             Extraction = new ExtractionStamp { NormVersion = "test@1", RulesVersion = "test@1" },
         };
 
-        return (await services.GetRequiredService<IPostBroker>().SaveCaptureAsync(sourceId, runId, capture, envelope)).ValueOrThrow();
+        return (await services.GetRequiredService<IPostBroker>().SaveCaptureAsync(postSourceId, runId, capture, envelope)).ValueOrThrow();
     }
 
     /// <summary>Pulls a subscription's page, waiting up to five seconds for <paramref name="expected"/> events: a pull reads below the

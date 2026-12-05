@@ -35,7 +35,7 @@ public abstract class SelectorDeliveryConformance
     private static readonly SubscriptionSelector EveryFashion = new() { SubjectTypes = ["event"], Domains = [new SelectorDomain { Key = "style-fashion" }] };
     private static readonly SubscriptionSelector EverySports = new() { SubjectTypes = ["event"], Domains = [new SelectorDomain { Key = "sports" }] };
 
-    private readonly List<Guid> ownSources = [];
+    private readonly List<Guid> ownPostSources = [];
 
     /// <summary>The fashion selector over this case's own sources: the shared pool holds the other cases' posts too.</summary>
     private SubscriptionSelector Fashion => Own(EveryFashion);
@@ -47,8 +47,8 @@ public abstract class SelectorDeliveryConformance
 
     private SubscriptionSelector Own(SubscriptionSelector selector)
     {
-        if (!scoped.TryGetValue((selector, ownSources.Count), out var own))
-            scoped[(selector, ownSources.Count)] = own = selector with { Sources = new SelectorSources { Include = [.. ownSources.Select(id => new SelectorSourceRef { SourceId = id })] } };
+        if (!scoped.TryGetValue((selector, ownPostSources.Count), out var own))
+            scoped[(selector, ownPostSources.Count)] = own = selector with { PostSources = new SelectorPostSources { Include = [.. ownPostSources.Select(id => new SelectorPostSourceRef { PostSourceId = id })] } };
 
         return own;
     }
@@ -167,25 +167,25 @@ public abstract class SelectorDeliveryConformance
     /// link, and the contexts of the include refs that matched the post's link render as the payload's top-level
     /// <c>context</c>, later levels winning on a shared key.</summary>
     [Fact]
-    public async Task Selector_ShouldLetSourceExcludeWin_AndRenderRefContext()
+    public async Task Selector_ShouldLetPostSourceExcludeWin_AndRenderRefContext()
     {
         var context = await ContextAsync();
-        var second = await SourceAsync(context, "second");
-        var third = await SourceAsync(context, "third");
+        var second = await PostSourceAsync(context, "second");
+        var third = await PostSourceAsync(context, "third");
         var publisher = Value(await Registry.DeclarePostPublisherAsync(new PostPublisherDeclaration { Name = "Publishers" }));
-        foreach (var source in new[] { context.Source, second })
-            Value(await Registry.UpdateSourceAsync(source, new SourceUpdate { PostPublisherId = publisher.Id }));
+        foreach (var source in new[] { context.PostSource, second })
+            Value(await Registry.UpdatePostSourceAsync(source, new PostSourceUpdate { PostPublisherId = publisher.Id }));
         var selector = Fashion with
         {
-            Sources = new SelectorSources
+            PostSources = new SelectorPostSources
             {
                 Include =
                 [
-                    new SelectorSourceRef { PostPublisherId = publisher.Id, Context = new Dictionary<string, string> { ["defaultKind"] = "exhibition", ["region"] = "tashkent" } },
-                    new SelectorSourceRef { SourceId = context.Source, Context = new Dictionary<string, string> { ["defaultKind"] = "trade-fair" } },
-                    new SelectorSourceRef { PipelineId = context.Pipeline, Context = new Dictionary<string, string> { ["section"] = "main" } },
+                    new SelectorPostSourceRef { PostPublisherId = publisher.Id, Context = new Dictionary<string, string> { ["defaultKind"] = "exhibition", ["region"] = "tashkent" } },
+                    new SelectorPostSourceRef { PostSourceId = context.PostSource, Context = new Dictionary<string, string> { ["defaultKind"] = "trade-fair" } },
+                    new SelectorPostSourceRef { PipelineId = context.Pipeline, Context = new Dictionary<string, string> { ["section"] = "main" } },
                 ],
-                Exclude = [new SelectorSourceRef { SourceId = second }],
+                Exclude = [new SelectorPostSourceRef { PostSourceId = second }],
             },
         };
         var subscription = Value(await Delivery.SubscribeAsync(Declaration(context, selector)));
@@ -290,7 +290,7 @@ public abstract class SelectorDeliveryConformance
 
         var same = Value(await Delivery.SetSelectorAsync(subscription.Id, new SelectorChange
         {
-            Selector = new SubscriptionSelector { SubjectTypes = [" Event "], Domains = [new SelectorDomain { Key = "STYLE-FASHION" }], Sources = Fashion.Sources },
+            Selector = new SubscriptionSelector { SubjectTypes = [" Event "], Domains = [new SelectorDomain { Key = "STYLE-FASHION" }], PostSources = Fashion.PostSources },
         }));
 
         same.Changed.Should().BeFalse();
@@ -322,15 +322,15 @@ public abstract class SelectorDeliveryConformance
         await RefusedAsync(Declaration(context, Fashion with { Topics = ["Not A Topic"] }, name: "bad-topic"), AppErrorType.Validation);
         await RefusedAsync(Declaration(context, Fashion with
         {
-            Sources = new SelectorSources { Include = [new SelectorSourceRef { SourceId = context.Source, PostPublisherId = Guid.NewGuid() }] },
+            PostSources = new SelectorPostSources { Include = [new SelectorPostSourceRef { PostSourceId = context.PostSource, PostPublisherId = Guid.NewGuid() }] },
         }, name: "two-ids"), AppErrorType.Validation);
         await RefusedAsync(Declaration(context, Fashion with
         {
-            Sources = new SelectorSources { Exclude = [new SelectorSourceRef { SourceId = context.Source, Context = new Dictionary<string, string> { ["a"] = "b" } }] },
+            PostSources = new SelectorPostSources { Exclude = [new SelectorPostSourceRef { PostSourceId = context.PostSource, Context = new Dictionary<string, string> { ["a"] = "b" } }] },
         }, name: "exclude-context"), AppErrorType.Validation);
         await RefusedAsync(Declaration(context, Fashion with
         {
-            Sources = new SelectorSources { Include = [new SelectorSourceRef { SourceId = Guid.NewGuid() }] },
+            PostSources = new SelectorPostSources { Include = [new SelectorPostSourceRef { PostSourceId = Guid.NewGuid() }] },
         }, name: "foreign-source"), AppErrorType.Validation);
         await RefusedAsync(Declaration(context, Fashion, name: "foreign-tenant") with { TenantId = Guid.NewGuid() }, AppErrorType.NotFound);
         await RefusedAsync(new SubscriptionDeclaration { TenantId = context.Tenant, PipelineId = context.Pipeline, Name = "channel-with-a-name" },
@@ -431,30 +431,30 @@ public abstract class SelectorDeliveryConformance
     {
         var unique = Guid.NewGuid().ToString("N");
         var tenant = Value(await Registry.RegisterTenantAsync(new TenantRegistration { Slug = "selector-" + unique, Name = "Selector conformance" }));
-        var source = Value(await Registry.RegisterSourceAsync(new SourceRegistration
+        var source = Value(await Registry.RegisterPostSourceAsync(new PostSourceRegistration
         {
-            Family = SourceFamily.Site, Handle = unique + ".example",
-            Posture = SourcePosture.OwnFetch,
+            Family = PostSourceFamily.Site, Handle = unique + ".example",
+            Posture = PostSourcePosture.OwnFetch,
         }));
         var pipeline = Value(await Registry.DeclarePipelineAsync(new PipelineDeclaration
         {
-            SourceId = source.Id,
+            PostSourceId = source.Id,
             Schedules = [new ScheduleDeclaration { Kind = WorkKind.Capture, Mode = ScheduleMode.Interval, Every = TimeSpan.FromHours(1) }],
         }));
 
-        ownSources.Add(source.Id);
+        ownPostSources.Add(source.Id);
 
         return new Context(unique, tenant.Id, source.Id, pipeline.Id);
     }
 
-    private async Task<Guid> SourceAsync(Context context, string name)
+    private async Task<Guid> PostSourceAsync(Context context, string name)
     {
-        var id = Value(await Registry.RegisterSourceAsync(new SourceRegistration
+        var id = Value(await Registry.RegisterPostSourceAsync(new PostSourceRegistration
         {
-            Family = SourceFamily.Site, Handle = $"{name}.{context.Unique}.example",
-            Posture = SourcePosture.OwnFetch,
+            Family = PostSourceFamily.Site, Handle = $"{name}.{context.Unique}.example",
+            Posture = PostSourcePosture.OwnFetch,
         })).Id;
-        ownSources.Add(id);
+        ownPostSources.Add(id);
 
         return id;
     }
@@ -471,7 +471,7 @@ public abstract class SelectorDeliveryConformance
             ContentType = "text/html", HttpStatus = 200, OriginKey = origin,
         };
 
-        return Value(await Posts.SaveCaptureAsync(source ?? context.Source, null, capture, new PostEnvelope
+        return Value(await Posts.SaveCaptureAsync(source ?? context.PostSource, null, capture, new PostEnvelope
         {
             Kind = PostKind.Event, Title = $"Title of {key} {context.Unique}", Text = projection,
             Tags = [.. (tags ?? []).Select(tag => new PostTag { Tag = tag, Tier = ExtractionTier.SmallModel })],
@@ -509,5 +509,5 @@ public abstract class SelectorDeliveryConformance
 
     private static T Value<T>(Result<T> result) where T : notnull => result is Result<T>.Success success ? success.Value : throw new Xunit.Sdk.XunitException(((Result<T>.Failure)result).Error.Message);
     private static AppError Error<T>(Result<T> result) where T : notnull => result is Result<T>.Failure failure ? failure.Error : throw new Xunit.Sdk.XunitException("Expected failure.");
-    private sealed record Context(string Unique, Guid Tenant, Guid Source, Guid Pipeline);
+    private sealed record Context(string Unique, Guid Tenant, Guid PostSource, Guid Pipeline);
 }

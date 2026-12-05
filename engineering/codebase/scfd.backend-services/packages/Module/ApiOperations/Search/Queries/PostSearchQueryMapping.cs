@@ -7,12 +7,12 @@ namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.ApiOperations.Search.Queries;
 internal static class PostSearchQueryMapping
 {
     internal static bool HasInitialSearchInputs(string? searchText, PostSearchMode? mode, PostSearchKind? kind,
-        string? tag, PostSearchDateFilter? dateFilter, bool includeAnswer, PostSearchSourceFilter sourceFilter) =>
+        string? tag, PostSearchDateFilter? dateFilter, bool includeAnswer, PostSearchSourceFilter postSourceFilter) =>
         searchText is not null || mode.HasValue || kind.HasValue || tag is not null || dateFilter is not null || includeAnswer
-        || sourceFilter is not
+        || postSourceFilter is not
         {
-            IncludeSourceIds.Count: 0,
-            ExcludeSourceIds.Count: 0,
+            IncludePostSourceIds.Count: 0,
+            ExcludePostSourceIds.Count: 0,
             IncludePostPublisherIds.Count: 0,
             ExcludePostPublisherIds.Count: 0,
         };

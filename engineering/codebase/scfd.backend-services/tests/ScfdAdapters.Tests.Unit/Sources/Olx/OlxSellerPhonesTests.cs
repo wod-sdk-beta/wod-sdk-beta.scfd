@@ -22,7 +22,7 @@ public sealed class OlxSellerPhonesTests
         string html = Page("+998 90 123 45 67", "<p>Этаж: 3</p><p>Общая площадь: 65</p><p>Контакт: 93 765 43 21</p><p>Цена: 450 000 000</p>",
             "<p>Full description. <a href='tel:+998901234567'>Call</a></p>");
         Capture capture = Value(await new OlxCaptureReader().ReadAsync(Document(html))).Captures.Single();
-        PostEnvelope post = Value(await new RulesPostExtractor().ExtractAsync(capture, new() { Family = SourceFamily.Site }));
+        PostEnvelope post = Value(await new RulesPostExtractor().ExtractAsync(capture, new() { Family = PostSourceFamily.Site }));
 
         post.Contacts.Select(contact => contact.Value).Should().BeEquivalentTo(["+998901234567", "+998937654321"],
             "the tel: link and the seller name give one number, and the attribute gives the other");
@@ -38,7 +38,7 @@ public sealed class OlxSellerPhonesTests
     {
         string html = Page("Rustam", "<p>Этаж: 3</p><p>Общая площадь: 65</p><p>Цена: 450 000 000</p>", "<p>Full description.</p>");
         Capture capture = Value(await new OlxCaptureReader().ReadAsync(Document(html))).Captures.Single();
-        PostEnvelope post = Value(await new RulesPostExtractor().ExtractAsync(capture, new() { Family = SourceFamily.Site }));
+        PostEnvelope post = Value(await new RulesPostExtractor().ExtractAsync(capture, new() { Family = PostSourceFamily.Site }));
 
         post.Contacts.Should().BeEmpty();
         post.FieldSources.Should().NotContainKey("contacts");
@@ -53,7 +53,7 @@ public sealed class OlxSellerPhonesTests
             """;
         Capture capture = Value(await new OlxCaptureReader().ReadAsync(
             Document(Page("Rustam", "", "A listing with a gated phone.", sellerPanel)))).Captures.Single();
-        PostEnvelope post = Value(await new RulesPostExtractor().ExtractAsync(capture, new() { Family = SourceFamily.Site }));
+        PostEnvelope post = Value(await new RulesPostExtractor().ExtractAsync(capture, new() { Family = PostSourceFamily.Site }));
 
         post.Title.Should().Be("Oak desk");
         post.Contacts.Should().BeEmpty();
@@ -69,7 +69,7 @@ public sealed class OlxSellerPhonesTests
             """;
         Capture capture = Value(await new OlxCaptureReader().ReadAsync(
             Document(Page("Rustam", "", "A listing with a public phone.", sellerPanel)))).Captures.Single();
-        PostEnvelope post = Value(await new RulesPostExtractor().ExtractAsync(capture, new() { Family = SourceFamily.Site }));
+        PostEnvelope post = Value(await new RulesPostExtractor().ExtractAsync(capture, new() { Family = PostSourceFamily.Site }));
 
         post.Contacts.Should().ContainSingle().Which.Value.Should().Be("+998901234567");
         capture.Warnings.Should().NotContain("phone_reveal_required");

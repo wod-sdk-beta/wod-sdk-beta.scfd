@@ -63,7 +63,7 @@ public sealed class FakeSubscriptionPreviewBroker : ISubscriptionPreviewBroker
             return Missing("Active tenant not found.");
         if (await FakeDeliveryBroker.RefsProblemAsync(registry, selector, cancellationToken) is { } refusal) return Invalid(refusal);
 
-        var sources = await registry.ListSourcesAsync(cancellationToken) is Result<IReadOnlyList<SourceModel>>.Success { Value: var listed }
+        var sources = await registry.ListPostSourcesAsync(cancellationToken) is Result<IReadOnlyList<PostSourceModel>>.Success { Value: var listed }
             ? listed.ToDictionary(source => source.Id) : [];
         var scope = FakeDeliveryBroker.ReadScope(registry, [selector]);
         List<PostModel> window;
@@ -80,14 +80,14 @@ public sealed class FakeSubscriptionPreviewBroker : ISubscriptionPreviewBroker
 
     private static SubscriptionPreviewModel Judge(SubscriptionSelector selector, SubscriptionPreviewRequest request, DateTimeOffset since,
         IReadOnlyList<PostModel> window, bool truncated, IReadOnlyDictionary<Guid, Guid?> publishers,
-        IReadOnlyDictionary<Guid, SelectorSection> sections, IReadOnlyDictionary<Guid, SourceModel> sources)
+        IReadOnlyDictionary<Guid, SelectorSection> sections, IReadOnlyDictionary<Guid, PostSourceModel> sources)
     {
         var relaxations = Relaxations(selector);
-        bool anySourceClause = selector.Sources.Include.Count > 0 || selector.Sources.Exclude.Count > 0;
-        var sourceOnly = new SubscriptionSelector { Sources = selector.Sources };
+        bool anyPostSourceClause = selector.PostSources.Include.Count > 0 || selector.PostSources.Exclude.Count > 0;
+        var postSourceOnly = new SubscriptionSelector { PostSources = selector.PostSources };
         var adds = new Dictionary<string, int>(StringComparer.Ordinal);
         var removes = new Dictionary<string, int>(StringComparer.Ordinal);
-        var perSource = new Dictionary<Guid, int[]>();
+        var perPostSource = new Dictionary<Guid, int[]>();
         var samples = new List<PreviewPost>();
         var nearMisses = new List<PreviewPost>();
         int tagged = 0, matched = 0, noMatch = 0, pending = 0;
@@ -104,9 +104,9 @@ public sealed class FakeSubscriptionPreviewBroker : ISubscriptionPreviewBroker
                 default: pending++; break;
             }
 
-            if (ContextSource(facts, anySourceClause, sourceOnly, sections) is { } sourceId)
+            if (ContextPostSource(facts, anyPostSourceClause, postSourceOnly, sections) is { } postSourceId)
             {
-                if (!perSource.TryGetValue(sourceId, out var counts)) perSource[sourceId] = counts = new int[3];
+                if (!perPostSource.TryGetValue(postSourceId, out var counts)) perPostSource[postSourceId] = counts = new int[3];
                 counts[0]++;
                 if (evaluation.Verdict == SelectorVerdict.Match) counts[1]++;
                 if (evaluation.Verdict == SelectorVerdict.Pending) counts[2]++;
@@ -139,10 +139,10 @@ public sealed class FakeSubscriptionPreviewBroker : ISubscriptionPreviewBroker
         {
             SinceUtc = since, Considered = window.Count, Tagged = tagged, Matched = matched, NoMatch = noMatch, Pending = pending,
             Truncated = truncated,
-            Sources = [.. perSource.OrderByDescending(pair => pair.Value[0]).ThenBy(pair => pair.Key)
-                .Select(pair => new PreviewSourceCount
+            PostSources = [.. perPostSource.OrderByDescending(pair => pair.Value[0]).ThenBy(pair => pair.Key)
+                .Select(pair => new PreviewPostSourceCount
                 {
-                    SourceId = pair.Key, Name = sources.GetValueOrDefault(pair.Key)?.Name, PostPublisherId = sources.GetValueOrDefault(pair.Key)?.PostPublisherId,
+                    PostSourceId = pair.Key, Name = sources.GetValueOrDefault(pair.Key)?.Name, PostPublisherId = sources.GetValueOrDefault(pair.Key)?.PostPublisherId,
                     Considered = pair.Value[0], Matched = pair.Value[1], Pending = pair.Value[2],
                 })],
             Clauses = [.. ClauseNames(selector).Select(clause => new PreviewClauseCount
@@ -155,16 +155,16 @@ public sealed class FakeSubscriptionPreviewBroker : ISubscriptionPreviewBroker
 
     /// <summary>Names the source of the post's context link: the title's link when the selector's sources admit it, else the
     /// first admitted link; null when none is admitted, so a post outside the selector's sources joins no row.</summary>
-    private static Guid? ContextSource(SelectorPostFacts facts, bool anySourceClause, SubscriptionSelector sourceOnly,
+    private static Guid? ContextPostSource(SelectorPostFacts facts, bool anyPostSourceClause, SubscriptionSelector postSourceOnly,
         IReadOnlyDictionary<Guid, SelectorSection> sections)
     {
         if (facts.Links.Count == 0) return null;
 
-        var admitted = anySourceClause
-            ? facts.Links.Where(link => SubscriptionSelectorMatcher.Evaluate(sourceOnly,
+        var admitted = anyPostSourceClause
+            ? facts.Links.Where(link => SubscriptionSelectorMatcher.Evaluate(postSourceOnly,
                 new SelectorPostFacts { Envelope = AdmissionEnvelope, Links = [link] }, sections, null, NoContext).Verdict == SelectorVerdict.Match).ToList()
             : [.. facts.Links];
-        return (admitted.FirstOrDefault(link => link.LinkId == facts.PrimaryLinkId) ?? admitted.FirstOrDefault())?.SourceId;
+        return (admitted.FirstOrDefault(link => link.LinkId == facts.PrimaryLinkId) ?? admitted.FirstOrDefault())?.PostSourceId;
     }
 
     private static readonly PostEnvelope AdmissionEnvelope = new() { Extraction = new ExtractionStamp { NormVersion = "preview", RulesVersion = "preview" } };

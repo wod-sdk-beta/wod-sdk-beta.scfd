@@ -39,7 +39,7 @@ public sealed class ProcessingRoutesTests
         var postId = await SeedAsync(host.Services);
         using var reader = Client(host, await TenantKeyAsync(client));
 
-        (await reader.PostAsJsonAsync("/api/processing/reruns", new { allSources = true, dryRun = true })).StatusCode
+        (await reader.PostAsJsonAsync("/api/processing/reruns", new { allPostSources = true, dryRun = true })).StatusCode
             .Should().Be(HttpStatusCode.Forbidden);
         (await reader.GetAsync($"/api/processing/reruns/{Guid.NewGuid()}")).StatusCode.Should().Be(HttpStatusCode.Forbidden);
         (await reader.PostAsJsonAsync("/api/processing/eval-sets", new { set = "x", useCase = "post-tags" })).StatusCode
@@ -48,7 +48,7 @@ public sealed class ProcessingRoutesTests
         using (var anonymous = host.GetTestClient())
             (await anonymous.GetAsync("/api/ai/usecases")).StatusCode.Should().Be(HttpStatusCode.Unauthorized);
 
-        var dry = await client.PostAsJsonAsync("/api/processing/reruns", new { allSources = true, useCases = new[] { "post-tags" }, dryRun = true });
+        var dry = await client.PostAsJsonAsync("/api/processing/reruns", new { allPostSources = true, useCases = new[] { "post-tags" }, dryRun = true });
 
         dry.StatusCode.Should().Be(HttpStatusCode.OK);
 
@@ -70,7 +70,7 @@ public sealed class ProcessingRoutesTests
         status.GetProperty("remaining").GetProperty("post-tags").GetProperty("waiting").GetInt64().Should().Be(1);
         status.GetProperty("done").GetBoolean().Should().BeFalse();
         (await client.GetAsync($"/api/processing/reruns/{Guid.NewGuid()}")).StatusCode.Should().Be(HttpStatusCode.NotFound);
-        (await client.PostAsJsonAsync("/api/processing/reruns", new { allSources = true, postIds = new[] { postId } })).StatusCode
+        (await client.PostAsJsonAsync("/api/processing/reruns", new { allPostSources = true, postIds = new[] { postId } })).StatusCode
             .Should().Be(HttpStatusCode.BadRequest);
 
         var verbStatus = await VerbAsync(host.Services, "status", "--run", runId);
@@ -113,7 +113,7 @@ public sealed class ProcessingRoutesTests
         using var client = Client(host, OperatorKey);
 
         (await client.GetAsync("/api/ai/usecases")).StatusCode.Should().Be(HttpStatusCode.NotFound);
-        (await client.PostAsJsonAsync("/api/processing/reruns", new { allSources = true, dryRun = true })).StatusCode
+        (await client.PostAsJsonAsync("/api/processing/reruns", new { allPostSources = true, dryRun = true })).StatusCode
             .Should().Be(HttpStatusCode.Conflict);
         (await client.PostAsJsonAsync("/api/processing/eval-sets", new { set = "x", useCase = "post-tags" })).StatusCode
             .Should().Be(HttpStatusCode.Conflict);
@@ -128,7 +128,7 @@ public sealed class ProcessingRoutesTests
         });
         builder.Configuration.AddInMemoryCollection(new Dictionary<string, string?>
         {
-            ["DB_CONNECTION"] = await SourcePostgres.NewDatabaseAsync(),
+            ["DB_CONNECTION"] = await PostSourcePostgres.NewDatabaseAsync(),
             ["Scfd:Operator:ApiKey"] = OperatorKey,
             ["Scfd:Worker:Enabled"] = "false",
             ["AllowedHosts"] = "localhost",
@@ -181,10 +181,10 @@ public sealed class ProcessingRoutesTests
     {
         await using var scope = services.CreateAsyncScope();
         var registry = scope.ServiceProvider.GetRequiredService<IRegistrationBroker>();
-        var source = (await registry.RegisterSourceAsync(new SourceRegistration
+        var source = (await registry.RegisterPostSourceAsync(new PostSourceRegistration
         {
-            Family = SourceFamily.Site, Handle = "fashion.example",
-            Posture = SourcePosture.OwnFetch, ModelProcessing = ModelProcessingMode.Manual,
+            Family = PostSourceFamily.Site, Handle = "fashion.example",
+            Posture = PostSourcePosture.OwnFetch, ModelProcessing = ModelProcessingMode.Manual,
         })).ValueOrThrow();
         const string text = "Moda haftaligi dekabrda bo'ladi.";
         var capture = new Capture
@@ -200,7 +200,7 @@ public sealed class ProcessingRoutesTests
         };
         var saved = (await scope.ServiceProvider.GetRequiredService<IPostBroker>()
             .SaveCaptureAsync(source.Id, null, capture, envelope)).ValueOrThrow();
-        (await registry.UpdateSourceAsync(source.Id, new SourceUpdate { ModelProcessing = ModelProcessingMode.Auto })).ValueOrThrow();
+        (await registry.UpdatePostSourceAsync(source.Id, new PostSourceUpdate { ModelProcessing = ModelProcessingMode.Auto })).ValueOrThrow();
 
         return saved.Post.Id;
     }

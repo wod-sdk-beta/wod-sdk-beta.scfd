@@ -44,7 +44,7 @@ internal sealed class TagsHost(ServiceProvider services, AsyncServiceScope scope
     internal IPostTagsBroker Tags => scope.ServiceProvider.GetRequiredService<IPostTagsBroker>();
     internal IServiceProvider Scoped => scope.ServiceProvider;
     internal Guid TenantId { get; private set; }
-    internal Guid SourceId { get; private set; }
+    internal Guid PostSourceId { get; private set; }
     internal Guid PipelineId { get; private set; }
 
     /// <summary>Starts a host over a fresh database.</summary>
@@ -81,10 +81,10 @@ internal sealed class TagsHost(ServiceProvider services, AsyncServiceScope scope
 
         var host = new TagsHost(provider, provider.CreateAsyncScope(), connectionString, clock, caller);
         host.TenantId = PostHost.Value(await host.Registry.RegisterTenantAsync(new TenantRegistration { Slug = "events", Name = "Events" })).Id;
-        host.SourceId = await host.SourceAsync("mstar.uz");
+        host.PostSourceId = await host.PostSourceAsync("mstar.uz");
         host.PipelineId = PostHost.Value(await host.Registry.DeclarePipelineAsync(new PipelineDeclaration
         {
-            SourceId = host.SourceId,
+            PostSourceId = host.PostSourceId,
             Schedules = [new ScheduleDeclaration { Kind = WorkKind.Capture, Mode = ScheduleMode.Interval, Every = TimeSpan.FromHours(1) }],
         })).Id;
         if (ai && register)
@@ -93,11 +93,11 @@ internal sealed class TagsHost(ServiceProvider services, AsyncServiceScope scope
         return host;
     }
 
-    internal async Task<Guid> SourceAsync(string handle) =>
-        PostHost.Value(await Registry.RegisterSourceAsync(new SourceRegistration
+    internal async Task<Guid> PostSourceAsync(string handle) =>
+        PostHost.Value(await Registry.RegisterPostSourceAsync(new PostSourceRegistration
         {
-            Family = SourceFamily.Site, Handle = handle,
-            Posture = SourcePosture.OwnFetch, Authority = 50, CheckPolicy = "web-direct",
+            Family = PostSourceFamily.Site, Handle = handle,
+            Posture = PostSourcePosture.OwnFetch, Authority = 50, CheckPolicy = "web-direct",
         })).Id;
 
     internal async Task RegisterPromptAsync()
@@ -115,7 +115,7 @@ internal sealed class TagsHost(ServiceProvider services, AsyncServiceScope scope
     }
 
     /// <summary>Saves a capture of <paramref name="key"/> with the given title and text, now.</summary>
-    internal async Task<CaptureSaveResult> SaveAsync(string key, string title, string text, Guid? sourceId = null, string domain = "mstar.uz",
+    internal async Task<CaptureSaveResult> SaveAsync(string key, string title, string text, Guid? postSourceId = null, string domain = "mstar.uz",
         PostEnvelope? envelope = null)
     {
         var capture = new Capture
@@ -125,7 +125,7 @@ internal sealed class TagsHost(ServiceProvider services, AsyncServiceScope scope
             HttpStatus = 200, ContentType = "text/html",
         };
 
-        return PostHost.Value(await Posts.SaveCaptureAsync(sourceId ?? SourceId, null, capture,
+        return PostHost.Value(await Posts.SaveCaptureAsync(postSourceId ?? PostSourceId, null, capture,
             envelope ?? PostStoreTests.Envelope(title, text)));
     }
 

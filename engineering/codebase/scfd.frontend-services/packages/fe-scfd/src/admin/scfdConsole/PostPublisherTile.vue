@@ -3,16 +3,16 @@ import { InertPill } from '@wow-two-beta/fe/presentation/display';
 import { computed } from 'vue';
 import { Tooltip } from '@wow-two-beta/fe/presentation/overlays';
 import NewPostsBars from './NewPostsBars.vue';
-import SourceIcon from './SourceIcon.vue';
+import PostSourceIcon from './PostSourceIcon.vue';
 import PillIcon from './PillIcon.vue';
-import { sourceTypeLabel } from './SourcePresentation';
+import { postSourceTypeLabel } from './PostSourcePresentation';
 import {
   publisherFamiliesOf,
   publisherCollectionState,
   publisherTrendOf,
   type GalleryPublisher,
 } from './PostPublishers';
-import { plural } from './SourceWords';
+import { plural } from './PostSourceWords';
 import { Glyph } from './PostGlyphs';
 import { Size } from '@wow-two-beta/fe/foundation/styles';
 
@@ -64,8 +64,8 @@ const trend = computed(() => publisherTrendOf(props.publisher.sources));
         :key="family"
         class="inline-flex items-center gap-1 text-xs text-muted-foreground"
       >
-        <SourceIcon :family="family" :size="Size.Sm" decorative />
-        {{ sourceTypeLabel(family) }}
+        <PostSourceIcon :family="family" :size="Size.Sm" decorative />
+        {{ postSourceTypeLabel(family) }}
       </li>
     </ul>
     <div class="mt-auto flex min-w-0 flex-wrap items-end justify-between gap-x-3 gap-y-2 pt-1">

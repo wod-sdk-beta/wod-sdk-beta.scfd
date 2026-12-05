@@ -8,22 +8,22 @@ using WoW.Two.Sdk.Beta.Be.Mediator.Result;
 
 namespace WoW.Two.Sdk.Beta.Be.ScfdAdapters.Module.ApiOperations.Ocharo.Handlers;
 
-internal sealed class OcharoRequestHandler(OcharoSourceProvisioner provisioner)
-    : IQueryHandler<ListOcharoSourcePresetsQuery, AppResult<IReadOnlyList<OcharoSourcePreset>>>,
-        IQueryHandler<ReadOcharoSourceRegistryQuery, AppResult<OcharoSourceRegistry>>,
-        ICommandHandler<SetUpOcharoSourcesCommand, AppResult<OcharoSetup>>
+internal sealed class OcharoRequestHandler(OcharoPostSourceProvisioner provisioner)
+    : IQueryHandler<ListOcharoPostSourcePresetsQuery, AppResult<IReadOnlyList<OcharoPostSourcePreset>>>,
+        IQueryHandler<ReadOcharoPostSourceRegistryQuery, AppResult<OcharoPostSourceRegistry>>,
+        ICommandHandler<SetUpOcharoPostSourcesCommand, AppResult<OcharoSetup>>
 {
-    public ValueTask<AppResult<IReadOnlyList<OcharoSourcePreset>>> HandleAsync(ListOcharoSourcePresetsQuery message, CancellationToken ct)
+    public ValueTask<AppResult<IReadOnlyList<OcharoPostSourcePreset>>> HandleAsync(ListOcharoPostSourcePresetsQuery message, CancellationToken ct)
     {
-        return ValueTask.FromResult(AppResult<IReadOnlyList<OcharoSourcePreset>>.Ok([.. OcharoSourcePreset.All, OcharoSourcePreset.Instagram]));
+        return ValueTask.FromResult(AppResult<IReadOnlyList<OcharoPostSourcePreset>>.Ok([.. OcharoPostSourcePreset.All, OcharoPostSourcePreset.Instagram]));
     }
 
-    public ValueTask<AppResult<OcharoSourceRegistry>> HandleAsync(ReadOcharoSourceRegistryQuery message, CancellationToken ct)
+    public ValueTask<AppResult<OcharoPostSourceRegistry>> HandleAsync(ReadOcharoPostSourceRegistryQuery message, CancellationToken ct)
     {
-        return ValueTask.FromResult(AppResult<OcharoSourceRegistry>.Ok(OcharoSourceRegistry.Current));
+        return ValueTask.FromResult(AppResult<OcharoPostSourceRegistry>.Ok(OcharoPostSourceRegistry.Current));
     }
 
-    public async ValueTask<AppResult<OcharoSetup>> HandleAsync(SetUpOcharoSourcesCommand message, CancellationToken cancellationToken)
+    public async ValueTask<AppResult<OcharoSetup>> HandleAsync(SetUpOcharoPostSourcesCommand message, CancellationToken cancellationToken)
     {
         var request = message.Request;
 

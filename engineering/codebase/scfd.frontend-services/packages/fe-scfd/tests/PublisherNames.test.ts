@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import PostPublisherSection from '../src/admin/scfdConsole/PostPublisherSection.vue';
 import PostPublisherTile from '../src/admin/scfdConsole/PostPublisherTile.vue';
 import { galleryPublishersOf } from '../src/admin/scfdConsole/PostPublishers';
-import { PillIcon, readMethodOf, sourceTypeLabel } from '../src/admin';
+import { PillIcon, readMethodOf, postSourceTypeLabel } from '../src/admin';
 import type { PostPublisherModel } from '../src/contracts';
 
 describe('admin export', () => {
@@ -11,8 +11,8 @@ describe('admin export', () => {
     expect(PillIcon).toBeDefined();
     expect(readMethodOf('feed')).toBe(readMethodOf('site'));
     expect(readMethodOf('instagram')).toBe('instagram');
-    expect(sourceTypeLabel('feed')).toBe('Website');
-    expect(sourceTypeLabel('instagram')).toBe('Instagram');
+    expect(postSourceTypeLabel('feed')).toBe('Website');
+    expect(postSourceTypeLabel('instagram')).toBe('Instagram');
   });
 });
 

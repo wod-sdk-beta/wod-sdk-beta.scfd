@@ -129,7 +129,7 @@ public sealed class ScfdEngine(
         DateTimeOffset? storedDue, DateTimeOffset now, HashSet<Guid> turnedOff, CancellationToken cancellationToken)
     {
         if (await registry.GetPipelineAsync(pipelineId, cancellationToken) is not Result<PipelineModel>.Success { Value: var pipeline }
-            || await registry.GetSourceAsync(pipeline.SourceId, cancellationToken) is not Result<SourceModel>.Success { Value: var source })
+            || await registry.GetPostSourceAsync(pipeline.PostSourceId, cancellationToken) is not Result<PostSourceModel>.Success { Value: var source })
             return false;
 
         ScheduleModel schedule = pipeline.Schedules.Single(row => row.Id == id);
@@ -210,7 +210,7 @@ public sealed class ScfdEngine(
         }
 
         using HttpClient http = clients.CreateClient();
-        var context = new EngineStepContext(claim.Plan, claim.Frozen.Source, http, challenges, clock,
+        var context = new EngineStepContext(claim.Plan, claim.Frozen.PostSource, http, challenges, clock,
             renderers.FirstOrDefault(), claim.Frozen.Pipeline.Scope, trace)
         {
             Limits = claim.Frozen.Pipeline.Limits, Adapter = claim.Frozen.Adapter,
@@ -252,7 +252,7 @@ public sealed class ScfdEngine(
                     {
                         Result<PostEnvelope> extraction = await extractor.ExtractAsync(capture, new ExtractionRequest
                         {
-                            Family = claim.Frozen.Source.Family,
+                            Family = claim.Frozen.PostSource.Family,
                             Ai = AiMode.Off,
                             AiAllowed = false,
                             BudgetAllowsAi = false,
@@ -423,7 +423,7 @@ public sealed class ScfdEngine(
                 AND r.fetch_outcome='rate_limited' AND w.state='queued' AND w.outcome='rate_limited'))
               AND NOT r.cancellation_requested AND p.state='active' AND s.permission IN ('open','granted')
               AND (s.state='active' OR (s.state='paused' AND r.status IN ('running','paused')))
-              AND NOT {CatalogGate.SourceOff}
+              AND NOT {CatalogGate.PostSourceOff}
               AND (h.paused_until IS NULL OR h.paused_until<=@now)
               AND (r.kind='post_content_processing' OR COALESCE(GREATEST(hs.paused_until,hs.retry_after_until),@now)<=@now)
               AND (w.plan_ref->'requirements'->>'queueAtHostPace' IS DISTINCT FROM 'true' OR hs.next_allowed_at<=@now)
@@ -451,7 +451,7 @@ public sealed class ScfdEngine(
             if (counted >= MaxAttemptsPerItem)
                 unrunnable = $"The item was claimed {counted} times without finishing; it is not claimed again.";
             else if ((failure = Read(reader.GetString(10), out FrozenRun? frozen)) is not null
-                     || frozen is not { Pipeline: not null, Source: not null })
+                     || frozen is not { Pipeline: not null, PostSource: not null })
                 unrunnable = Unreadable("The run's frozen settings", failure);
             else if ((failure = Read(reader.GetString(9), out ResolvedPlan? plan)) is not null || plan is null)
                 unrunnable = Unreadable("The item's step plan", failure);
@@ -460,7 +460,7 @@ public sealed class ScfdEngine(
                 var item = new StepItem
                 {
                     WorkItemId = itemId, RunId = runId, PipelineId = pipelineId, 
-                    SourceId = frozen.Source.Id, StepKey = reader.GetString(3), Lane = reader.GetString(4), HostKey = reader.GetString(5),
+                    PostSourceId = frozen.PostSource.Id, StepKey = reader.GetString(3), Lane = reader.GetString(4), HostKey = reader.GetString(5),
                     Target = reader.GetString(6), Payload = reader.IsDBNull(7) ? null : JsonSerializer.Deserialize<JsonElement>(reader.GetString(7)),
                     Attempt = attempts,
                 };
@@ -598,7 +598,7 @@ public sealed class ScfdEngine(
                 : Math.Max(0, (claim.Frozen.Pipeline.Limits.MaxItems ?? options.Value.MaxItems) - used);
             foreach ((Capture capture, PostEnvelope envelope) in readings.Take(remaining))
             {
-                Result<CaptureSaveResult> saved = await posts.SaveCaptureAsync(claim.Item.SourceId,
+                Result<CaptureSaveResult> saved = await posts.SaveCaptureAsync(claim.Item.PostSourceId,
                     claim.Item.RunId, capture, envelope, ct);
 
                 if (saved is Result<CaptureSaveResult>.Failure failure)
@@ -628,7 +628,7 @@ public sealed class ScfdEngine(
                 if (result.Outcome == FetchOutcome.Gone && (claim.Item.Payload is null || claim.Frozen.Kind == WorkKind.PostFollowUpCapture))
                     continue;
 
-                Result<PostModel> observed = await posts.ObserveLinkAsync(claim.Item.SourceId,
+                Result<PostModel> observed = await posts.ObserveLinkAsync(claim.Item.PostSourceId,
                     observation, claim.Item.RunId, ct);
 
                 if (observed is Result<PostModel>.Failure failure)

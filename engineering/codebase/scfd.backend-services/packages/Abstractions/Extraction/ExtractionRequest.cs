@@ -9,7 +9,7 @@ namespace WoW.Two.Sdk.Beta.Be.Scfd.Extraction;
 public sealed record ExtractionRequest
 {
     /// <summary>Gets the family the capture came from.</summary>
-    public required SourceFamily Family { get; init; }
+    public required PostSourceFamily Family { get; init; }
 
     /// <summary>Gets the pipeline's AI switch.</summary>
     public AiMode Ai { get; init; } = AiMode.Off;

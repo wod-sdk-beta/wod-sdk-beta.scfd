@@ -71,7 +71,7 @@ public sealed class FakeSubjectsBroker(IRegistrationBroker registry, IPostBroker
                 PrimaryDomain = subject.PrimaryDomain, Status = subject.Status, Cadence = subject.Cadence, Score = score, Years = Years(subject, bound),
                 Predicted = subject.Occurrences.Where(occurrence => occurrence.Predicted).Select(occurrence => (DateOnly?)occurrence.Starts).Min(),
                 Occurrences = subject.Occurrences.Count(occurrence => !occurrence.Predicted), Posts = bound.Count,
-                Sources = bound.SelectMany(post => post.Sources).Distinct().Count(), LastSeenAtUtc = subject.SeenAtUtc,
+                PostSources = bound.SelectMany(post => post.PostSources).Distinct().Count(), LastSeenAtUtc = subject.SeenAtUtc,
             });
         }
 
@@ -92,7 +92,7 @@ public sealed class FakeSubjectsBroker(IRegistrationBroker registry, IPostBroker
         {
             Id = subject.Id, SubjectType = subject.SubjectType, Name = subject.Name, Aliases = subject.Aliases,
             PrimaryDomain = subject.PrimaryDomain, Status = subject.Status, Cadence = subject.Cadence, FirstSeenAtUtc = subject.SeenAtUtc,
-            LastSeenAtUtc = subject.SeenAtUtc, Posts = bound.Count, Sources = bound.SelectMany(post => post.Sources).Distinct().Count(),
+            LastSeenAtUtc = subject.SeenAtUtc, Posts = bound.Count, PostSources = bound.SelectMany(post => post.PostSources).Distinct().Count(),
             Years = [.. Years(subject, bound).Select(year => new SubjectTimelineYearModel
             {
                 Year = year.Year, Posts = year.Posts,
@@ -202,7 +202,7 @@ public sealed class FakeSubjectsBroker(IRegistrationBroker registry, IPostBroker
 
             var link = post.FieldSources.TryGetValue("title", out var titleLink) ? post.Links.FirstOrDefault(candidate => candidate.Id == titleLink) : null;
             link ??= post.Links.FirstOrDefault();
-            string? source = link is not null && await registry.GetSourceAsync(link.SourceId, ct) is Result<SourceModel>.Success { Value: var found }
+            string? source = link is not null && await registry.GetPostSourceAsync(link.PostSourceId, ct) is Result<PostSourceModel>.Success { Value: var found }
                 ? found.Name ?? found.Handle : null;
             string? posted = post.Base.PostedAt?.Value is { Length: > 0 } stated ? stated : null;
             var occurrence = subject.Occurrences.FirstOrDefault(candidate => candidate.Id == relation.OccurrenceId);
@@ -212,10 +212,10 @@ public sealed class FakeSubjectsBroker(IRegistrationBroker registry, IPostBroker
             bound.Add(new BoundPost(new SubjectPostModel
             {
                 PostId = post.Id, Role = relation.Role, Changes = relation.Changes, OccurrenceId = relation.OccurrenceId, Year = year, Title = post.Base.Title,
-                Link = link?.Url, SourceId = link?.SourceId, Source = source, PostedAt = posted, FirstSeenAtUtc = post.FirstSeenAtUtc,
+                Link = link?.Url, PostSourceId = link?.PostSourceId, PostSource = source, PostedAt = posted, FirstSeenAtUtc = post.FirstSeenAtUtc,
                 BoundAtUtc = relation.BoundAtUtc,
             }, posted ?? post.FirstSeenAtUtc.UtcDateTime.ToString("yyyy-MM-dd'T'HH:mm:ss", CultureInfo.InvariantCulture),
-                [.. post.Links.Select(candidate => candidate.SourceId).Distinct()]));
+                [.. post.Links.Select(candidate => candidate.PostSourceId).Distinct()]));
         }
 
         return bound;
@@ -342,5 +342,5 @@ public sealed class FakeSubjectsBroker(IRegistrationBroker registry, IPostBroker
         }
     }
 
-    private sealed record BoundPost(SubjectPostModel Model, string SortKey, IReadOnlyList<Guid> Sources);
+    private sealed record BoundPost(SubjectPostModel Model, string SortKey, IReadOnlyList<Guid> PostSources);
 }

@@ -29,10 +29,10 @@ public static partial class HostConfiguration
     }
 
     /// <summary>Registers the private event and listing sources over public SCFD.</summary>
-    private static WebApplicationBuilder AddSources(this WebApplicationBuilder builder)
+    private static WebApplicationBuilder AddPostSources(this WebApplicationBuilder builder)
     {
-        builder.Services.AddOcharoEventSources();
-        builder.Services.AddScfdListingSources();
+        builder.Services.AddOcharoEventPostSources();
+        builder.Services.AddScfdListingPostSources();
         return builder;
     }
 
@@ -47,10 +47,10 @@ public static partial class HostConfiguration
     }
 
     /// <summary>Registers the source-management endpoints in the shared HTTP host.</summary>
-    private static WebApplicationBuilder AddSourceControllers(this WebApplicationBuilder builder)
+    private static WebApplicationBuilder AddPostSourceControllers(this WebApplicationBuilder builder)
     {
-        var infrastructure = typeof(SourceAssetWorker).Assembly;
-        var sources = typeof(OcharoSourceRegistry).Assembly;
+        var infrastructure = typeof(PostSourceAssetWorker).Assembly;
+        var sources = typeof(OcharoPostSourceRegistry).Assembly;
 
         builder.Services
             .AddMediator(options => options.ExceptionToResult = false, infrastructure, sources)
@@ -61,9 +61,9 @@ public static partial class HostConfiguration
     }
 
     /// <summary>Enables the private source asset worker when a Files service is configured.</summary>
-    private static WebApplicationBuilder AddSourceAssets(this WebApplicationBuilder builder)
+    private static WebApplicationBuilder AddPostSourceAssets(this WebApplicationBuilder builder)
     {
-        builder.Services.AddSingleton<ISourceImagePolicyRepository, SourceImagePolicyStore>();
+        builder.Services.AddSingleton<IPostSourceImagePolicyRepository, PostSourceImagePolicyStore>();
         var configuration = builder.Configuration.GetSection("Scfd:Assets:Files");
 
         if (string.IsNullOrWhiteSpace(configuration["BaseAddress"]))
@@ -71,9 +71,9 @@ public static partial class HostConfiguration
 
         builder.Services.AddFilesClient(options => configuration.Bind(options))
             .ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler { AllowAutoRedirect = false });
-        builder.Services.AddSingleton<SourceMediaRules>();
-        builder.Services.AddSingleton<ISourceAssetRepository, SourceAssetStore>();
-        builder.Services.AddHostedService<SourceAssetWorker>();
+        builder.Services.AddSingleton<PostSourceMediaRules>();
+        builder.Services.AddSingleton<IPostSourceAssetRepository, PostSourceAssetStore>();
+        builder.Services.AddHostedService<PostSourceAssetWorker>();
         return builder;
     }
 }

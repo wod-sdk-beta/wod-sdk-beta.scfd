@@ -50,7 +50,7 @@ public static class ScfdModuleServiceCollectionExtensions
             migrations.RenamedFrom(ScfdModuleConstants.FormerMigrationSetName);
         });
         services.AddScoped<IRegistrationBroker, ModuleRegistrationBroker>();
-        services.AddScoped<SourceSectionRegistration>();
+        services.AddScoped<PostSourceSectionRegistration>();
         services.TryAddKeyedSingleton<ICaptureProcessor, SavedReadingProcessor>(ICaptureProcessor.DefaultKey);
         ListingFieldMaps.TryAddTo(services);
         services.AddHealthChecks().AddDatabaseReadinessCheck<ScfdDbContext>();

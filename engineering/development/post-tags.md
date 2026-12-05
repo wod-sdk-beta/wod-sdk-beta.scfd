@@ -28,7 +28,7 @@ Tagging needs the shared AI module (`Scfd:Processing:Ai:Enabled`, internal audie
 
 ## Which posts skip it
 
-A source section may declare the tags every ad in it already carries (`SourceSectionDefinition.ImpliedTags`: a subject
+A source section may declare the tags every ad in it already carries (`PostSourceSectionDefinition.ImpliedTags`: a subject
 type and one taxonomy node). OLX apartments, houses and daily rent declare `listing` with `real-estate/apartments`,
 `real-estate/houses` and `real-estate/real-estate-renting-and-leasing`; the Joymee and BirBir apartment rentals declare
 `listing` with `real-estate/apartments`; no other reader declares any.

@@ -7,7 +7,7 @@ public static class InstagramPublishers
     public static bool IsLegacyDomain(string handle) => handle is "www.instagram.com" or "instagram.com";
 
     /// <summary>Resolves a publisher source's username and public entry URL independently of the provider transport.</summary>
-    public static bool TryReadSourceProfile(string handle, out string username, out string profile)
+    public static bool TryReadPostSourceProfile(string handle, out string username, out string profile)
     {
         username = profile = string.Empty;
 
@@ -19,9 +19,9 @@ public static class InstagramPublishers
     }
 
     /// <summary>Checks a canonical profile against its publisher identity, retaining legacy domain-source compatibility.</summary>
-    public static bool MatchesSource(string handle, string profile) => IsLegacyDomain(handle)
+    public static bool MatchesPostSource(string handle, string profile) => IsLegacyDomain(handle)
         ? new Uri(profile).IdnHost == handle
-        : TryReadSourceProfile(handle, out _, out string sourceProfile) && profile == sourceProfile;
+        : TryReadPostSourceProfile(handle, out _, out string postSourceProfile) && profile == postSourceProfile;
 
     /// <summary>Returns trimmed, lowercase, unique usernames in stable order; any invalid or reserved name rejects the set.</summary>
     public static IReadOnlyList<string> Normalize(IEnumerable<string>? usernames)

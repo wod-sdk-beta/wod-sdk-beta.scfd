@@ -59,7 +59,7 @@ public sealed class RegistrationEndpointTests(ScfdApiFixture fixture)
         using var client = fixture.CreateClient(ScfdApiFixture.OperatorKey);
         var tenant = await TenantAsync(client);
 
-        using var response = await PostAsync(client, "/api/sources", $$"""
+        using var response = await PostAsync(client, "/api/post-sources", $$"""
             {"family":"structured","handle":"https://Voyage.uz/events",
              "posture":"ownFetch","robotsPolicy":"ignore",
              "capabilityPolicy": { "steps": { "detail": { "lane": "detail", "maxUsdPerMonth": 3 } } } }
@@ -84,7 +84,7 @@ public sealed class RegistrationEndpointTests(ScfdApiFixture fixture)
         using var tenantClient = fixture.CreateClient(await KeyAsync(operatorClient, tenant, "pipelines:manage", "pipelines:read"));
 
         using var tenants = await tenantClient.GetAsync("/api/tenants");
-        using var sources = await PostAsync(tenantClient, "/api/sources", "{}");
+        using var sources = await PostAsync(tenantClient, "/api/post-sources", "{}");
 
         tenants.StatusCode.Should().Be(HttpStatusCode.Forbidden);
         sources.StatusCode.Should().Be(HttpStatusCode.Forbidden);
@@ -95,7 +95,7 @@ public sealed class RegistrationEndpointTests(ScfdApiFixture fixture)
     {
         using var operatorClient = fixture.CreateClient(ScfdApiFixture.OperatorKey);
         var own = await TenantAsync(operatorClient);
-        var source = await SourceAsync(operatorClient);
+        var source = await PostSourceAsync(operatorClient);
         using var manager = fixture.CreateClient(await KeyAsync(operatorClient, own, "pipelines:manage", "pipelines:read"));
         using var readOnly = fixture.CreateClient(await KeyAsync(operatorClient, own, "pipelines:read"));
 
@@ -125,7 +125,7 @@ public sealed class RegistrationEndpointTests(ScfdApiFixture fixture)
     {
         using var operatorClient = fixture.CreateClient(ScfdApiFixture.OperatorKey);
         var tenant = await TenantAsync(operatorClient);
-        var source = await SourceAsync(operatorClient);
+        var source = await PostSourceAsync(operatorClient);
         using var everything = fixture.CreateClient(await KeyAsync(operatorClient, tenant, "pipelines:manage", "pipelines:read",
             "pipelines:run", "posts:read", "subscriptions:manage"));
 
@@ -163,16 +163,16 @@ public sealed class RegistrationEndpointTests(ScfdApiFixture fixture)
         using var admin = fixture.CreateClient(ScfdApiFixture.OperatorKey);
         var own = await TenantAsync(admin);
         var other = await TenantAsync(admin);
-        var source = await SourceAsync(admin);
+        var source = await PostSourceAsync(admin);
                 using var reader = fixture.CreateClient(await KeyAsync(admin, own, "pipelines:read"));
         using var anonymous = fixture.CreateClient();
 
-        (await anonymous.GetAsync($"/api/sources/{source}/capabilities")).StatusCode.Should().Be(HttpStatusCode.Unauthorized);
+        (await anonymous.GetAsync($"/api/post-sources/{source}/capabilities")).StatusCode.Should().Be(HttpStatusCode.Unauthorized);
 
-        using var response = await reader.GetAsync($"/api/sources/{source}/capabilities");
+        using var response = await reader.GetAsync($"/api/post-sources/{source}/capabilities");
         JsonElement metadata = await DataAsync(response);
 
-        metadata.GetProperty("sourceId").GetString().Should().Be(source);
+        metadata.GetProperty("postSourceId").GetString().Should().Be(source);
         metadata.GetProperty("adapterKey").GetString().Should().NotBeNullOrWhiteSpace();
         metadata.GetProperty("workKinds").EnumerateArray().Select(kind => kind.GetString()).Should().Contain("capture");
         metadata.GetProperty("configuration").GetProperty("readiness").GetString().Should().Be("ready");
@@ -185,12 +185,12 @@ public sealed class RegistrationEndpointTests(ScfdApiFixture fixture)
     {
         // The host registers a reader for every source family it ships (Instagram included, disabled); no reader covers YouTube.
         using var admin = fixture.CreateClient(ScfdApiFixture.OperatorKey);
-        using var registered = await PostAsync(admin, "/api/sources", $$"""
+        using var registered = await PostAsync(admin, "/api/post-sources", $$"""
             {"family":"youtube","handle":"youtube.com",
              "posture":"official"}
             """);
         var source = (await DataAsync(registered)).GetProperty("id").GetString();
-        using var response = await admin.GetAsync($"/api/sources/{source}/capabilities");
+        using var response = await admin.GetAsync($"/api/post-sources/{source}/capabilities");
         JsonElement metadata = await DataAsync(response);
 
         metadata.GetProperty("workKinds").GetArrayLength().Should().Be(0);
@@ -198,7 +198,7 @@ public sealed class RegistrationEndpointTests(ScfdApiFixture fixture)
     }
 
     private static string Pipeline(string source) => $$"""
-        {"sourceId":"{{source}}",
+        {"postSourceId":"{{source}}",
          "schedules":[{"kind":"postPreviewCapture","mode":"interval","every":"PT1H"}]}
         """;
 
@@ -220,9 +220,9 @@ public sealed class RegistrationEndpointTests(ScfdApiFixture fixture)
         return (await DataAsync(response)).GetProperty("id").GetString()!;
     }
 
-    private static async Task<string> SourceAsync(HttpClient client)
+    private static async Task<string> PostSourceAsync(HttpClient client)
     {
-        using var response = await PostAsync(client, "/api/sources", $$"""
+        using var response = await PostAsync(client, "/api/post-sources", $$"""
             {"family":"site","handle":"site-{{Unique()}}.example",
              "posture":"ownFetch"}
             """);

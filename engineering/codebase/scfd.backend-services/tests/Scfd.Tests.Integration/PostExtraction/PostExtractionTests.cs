@@ -63,7 +63,7 @@ public sealed class PostExtractionTests
     [Fact]
     public async Task Tagging_ShouldQueueExtractionForAWantedPair_AndStoreTheCheckedAnswerWithoutTouchingThePost()
     {
-        await using var host = await StartAsync(true, services => services.AddScfdSources(), Want("event", "style-fashion"));
+        await using var host = await StartAsync(true, services => services.AddScfdPostSources(), Want("event", "style-fashion"));
         const string languageQuote = "The runway presentations will be given in Uzbek and Russian.";
         string text = $"{Text} {languageQuote}";
         var saved = await host.SaveAsync("fw", Title, text);
@@ -100,8 +100,8 @@ public sealed class PostExtractionTests
                 .Should().Equal("uz", "ru");
         }
 
-        var overview = host.Scoped.GetRequiredService<ISourceOverviewBroker>();
-        var details = PostHost.Value(await overview.GetSourceProcessedPostAsync(host.SourceId, saved.Post.Id));
+        var overview = host.Scoped.GetRequiredService<IPostSourceOverviewBroker>();
+        var details = PostHost.Value(await overview.GetPostSourceProcessedPostAsync(host.PostSourceId, saved.Post.Id));
 
         details.Post.Language.Should().Be("en");
         details.Post.Extraction!.Event!.Languages.Should().Equal("uz", "ru");

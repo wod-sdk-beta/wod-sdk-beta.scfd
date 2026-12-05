@@ -7,8 +7,8 @@ import { FocusRing } from '@wow-two-beta/fe/foundation/styles';
 import { Button, ButtonVariant } from '@wow-two-beta/fe/presentation/actions';
 import { EmptyState, InertPillVariant, InertPill } from '@wow-two-beta/fe/presentation/display';
 import {
-  type SourcePostModel,
-  type SourceProcessedPostDetailsModel,
+  type PostSourcePostModel,
+  type PostSourceProcessedPostDetailsModel,
   PostState,
   ExtractionStatus,
   ExtractionUseCase,
@@ -26,16 +26,16 @@ import { useScfdConsole } from './ScfdConsole';
 
 import { certaintyTone, subjectTypeWords, extractionRows, tagFlagLabel } from './ProcessedWords';
 
-import { languageName, UndeterminedLanguage } from './SourceSections';
+import { languageName, UndeterminedLanguage } from './PostSourceSections';
 
-import { webUrlOf } from './SourceWords';
+import { webUrlOf } from './PostSourceWords';
 import { ReadState } from './ReadState';
 
 import { Glyph } from './PostGlyphs';
 
 import { PlaceKind } from './PlaceKind';
 
-import { SourceTab } from './SourceTab';
+import { PostSourceTab } from './PostSourceTab';
 
 import { ExtractionFieldKey } from './ExtractionFieldKey';
 
@@ -47,12 +47,12 @@ import { ExtractionFieldKey } from './ExtractionFieldKey';
  * section the post has no data for does not show. The card in the Processed tab opens this page.
  */
 defineOptions({ name: 'ProcessedPostPanel' });
-const props = defineProps<{ sourceId: string; postId: string }>();
+const props = defineProps<{ postSourceId: string; postId: string }>();
 const session = useScfdConsole();
-const source = computed(() => session.overviewOf(props.sourceId));
-const headerSource = computed(() => source.value ?? { sourceId: props.sourceId, family: 'site' as const });
-const details = shallowRef<SourceProcessedPostDetailsModel>();
-const captured = shallowRef<SourcePostModel>();
+const source = computed(() => session.overviewOf(props.postSourceId));
+const headerPostSource = computed(() => source.value ?? { postSourceId: props.postSourceId, family: 'site' as const });
+const details = shallowRef<PostSourceProcessedPostDetailsModel>();
+const captured = shallowRef<PostSourcePostModel>();
 const state = shallowRef<ReadState>(ReadState.Loading);
 let read: AbortController | null = null;
 
@@ -64,10 +64,10 @@ async function load() {
   details.value = undefined;
   captured.value = undefined;
   session.pageTitle.value = undefined;
-  const { sourceId, postId } = props;
+  const { postSourceId, postId } = props;
   const [result, posts] = await Promise.all([
-    session.readSourceProcessedPost(sourceId, postId, controller.signal),
-    session.querySourcePosts(sourceId, { postId, limit: 1 }, controller.signal),
+    session.readPostSourceProcessedPost(postSourceId, postId, controller.signal),
+    session.queryPostSourcePosts(postSourceId, { postId, limit: 1 }, controller.signal),
   ]);
   if (controller.signal.aborted) return;
   state.value = result.ok ? ReadState.Ready : ReadState.Unavailable;
@@ -77,7 +77,7 @@ async function load() {
     session.pageTitle.value = result.value.post.title;
   }
 }
-watch(() => [props.sourceId, props.postId], load, { immediate: true });
+watch(() => [props.postSourceId, props.postId], load, { immediate: true });
 onScopeDispose(() => {
   read?.abort();
   session.pageTitle.value = undefined;
@@ -120,7 +120,7 @@ const LinkClass = `inline-flex h-9 items-center gap-1.5 rounded-lg border border
 <template>
   <div class="@container flex min-w-0 flex-col gap-5" role="region" aria-label="Processed post">
     <BackLink
-      :to="{ kind: PlaceKind.Source, id: props.sourceId, tab: SourceTab.Processed }"
+      :to="{ kind: PlaceKind.Source, id: props.postSourceId, tab: PostSourceTab.Processed }"
       :label="`Processed posts of ${source?.name ?? 'the source'}`"
     />
 
@@ -166,7 +166,7 @@ const LinkClass = `inline-flex h-9 items-center gap-1.5 rounded-lg border border
         <template #actions>
           <Button :variant="ButtonVariant.Outline" @click="load">Retry</Button>
           <ConsoleLink
-            :to="{ kind: PlaceKind.Source, id: props.sourceId, tab: SourceTab.Posts, post: props.postId }"
+            :to="{ kind: PlaceKind.Source, id: props.postSourceId, tab: PostSourceTab.Posts, post: props.postId }"
             class="text-sm text-primary hover:underline"
           >
             Open the post
@@ -183,7 +183,7 @@ const LinkClass = `inline-flex h-9 items-center gap-1.5 rounded-lg border border
         aria-label="Post header"
         role="group"
       >
-        <ProcessedPostHeader :source="headerSource" :post="post" :image-urls="imageUrls" />
+        <ProcessedPostHeader :source="headerPostSource" :post="post" :image-urls="imageUrls" />
       </div>
 
       <div
@@ -267,7 +267,7 @@ const LinkClass = `inline-flex h-9 items-center gap-1.5 rounded-lg border border
           <h2 class="text-lg font-semibold">Links</h2>
           <div class="mt-3 flex flex-wrap items-center gap-3">
             <ConsoleLink
-              :to="{ kind: PlaceKind.Source, id: props.sourceId, tab: SourceTab.Posts, post: props.postId }"
+              :to="{ kind: PlaceKind.Source, id: props.postSourceId, tab: PostSourceTab.Posts, post: props.postId }"
               :class="LinkClass"
             >
               Open post
@@ -367,7 +367,11 @@ const LinkClass = `inline-flex h-9 items-center gap-1.5 rounded-lg border border
           </div>
         </section>
 
-        <ProcessingPasses :source-id="props.sourceId" :post-id="props.postId" :passes="details?.passes ?? []" />
+        <ProcessingPasses
+          :post-source-id="props.postSourceId"
+          :post-id="props.postId"
+          :passes="details?.passes ?? []"
+        />
       </div>
     </div>
   </div>

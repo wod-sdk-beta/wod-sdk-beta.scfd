@@ -31,5 +31,5 @@ public sealed record OcharoPostPublisher
     public required IReadOnlyList<string> Aggregates { get; init; }
 
     /// <summary>The publisher's owned, related, cross-check and reference channels.</summary>
-    public required IReadOnlyList<OcharoSourceChannel> Channels { get; init; }
+    public required IReadOnlyList<OcharoPostSourceChannel> Channels { get; init; }
 }

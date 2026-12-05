@@ -11,7 +11,7 @@ namespace WoW.Two.Sdk.Beta.Be.ScfdAdapters.Telegram;
 /// <remarks>Every channel source shares the host key <see cref="TelegramChannels.Host"/>, so the engine paces all of them
 /// through one lane, <see cref="RequestGap"/> apart. A run reads the newest page and at most
 /// <see cref="MaxPagesPerRun"/> pages in all.</remarks>
-public sealed class TelegramSourceAdapter : ISourceAdapter, ISourceConfigurationProvider, ISourcePipelineValidator, ISourceRunLimitsResolver
+public sealed class TelegramSourceAdapter : ISourceAdapter, IPostSourceConfigurationProvider, IPostSourcePipelineValidator, IPostSourceRunLimitsResolver
 {
     /// <summary>The stable private reader key.</summary>
     public const string AdapterKey = "telegram-preview";
@@ -26,13 +26,13 @@ public sealed class TelegramSourceAdapter : ISourceAdapter, ISourceConfiguration
     public string Key => AdapterKey;
 
     /// <inheritdoc />
-    public SourceFamily Family => SourceFamily.Telegram;
+    public PostSourceFamily Family => PostSourceFamily.Telegram;
 
     /// <inheritdoc />
-    public bool Serves(SourceModel source) => source.Family == Family && TelegramChannels.TryReadHandle(source.Handle, out _);
+    public bool Serves(PostSourceModel source) => source.Family == Family && TelegramChannels.TryReadHandle(source.Handle, out _);
 
     /// <inheritdoc />
-    public AdapterDescriptor Describe(SourceModel source) => new()
+    public AdapterDescriptor Describe(PostSourceModel source) => new()
     {
         SourceUrl = TelegramChannels.TryReadHandle(source.Handle, out string username) ? TelegramChannels.PreviewUrl(username) : null,
         HostKey = TelegramChannels.Host,
@@ -45,13 +45,13 @@ public sealed class TelegramSourceAdapter : ISourceAdapter, ISourceConfiguration
     };
 
     /// <inheritdoc />
-    public SourceConfigurationModel DescribeConfiguration(SourceModel source) => new()
+    public PostSourceConfigurationModel DescribeConfiguration(PostSourceModel source) => new()
     {
         DisplayName = "Telegram channel preview",
         Message = "Reads the channel's public web preview with no account, bot or proxy. Each post links to its t.me permalink; access is checked on each run.",
         ScopeSchema = JsonSerializer.SerializeToElement(new
         {
-            schema = SourceScopeSchemas.SchemaId, type = "object",
+            schema = PostSourceScopeSchemas.SchemaId, type = "object",
             properties = new
             {
                 url = new
@@ -75,7 +75,7 @@ public sealed class TelegramSourceAdapter : ISourceAdapter, ISourceConfiguration
     };
 
     /// <inheritdoc />
-    public Result ValidatePipeline(SourceModel source, PipelineScope scope, PipelineLimits limits)
+    public Result ValidatePipeline(PostSourceModel source, PipelineScope scope, PipelineLimits limits)
     {
         if (!TelegramChannels.TryReadHandle(source.Handle, out string username)
             || scope.Parameters.Count > 0 || scope.RestrictToPath
@@ -91,7 +91,7 @@ public sealed class TelegramSourceAdapter : ISourceAdapter, ISourceConfiguration
     }
 
     /// <inheritdoc />
-    public PipelineLimits ResolveRunLimits(SourceModel source, PipelineLimits limits, WorkKind kind) =>
+    public PipelineLimits ResolveRunLimits(PostSourceModel source, PipelineLimits limits, WorkKind kind) =>
         kind is WorkKind.Capture or WorkKind.Sweep
             ? limits with { MaxPages = Math.Min(limits.MaxPages ?? MaxPagesPerRun, MaxPagesPerRun) }
             : limits;

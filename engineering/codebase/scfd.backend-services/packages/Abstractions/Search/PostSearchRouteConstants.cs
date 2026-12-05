@@ -4,5 +4,5 @@ namespace WoW.Two.Sdk.Beta.Be.Scfd.Search;
 public static class PostSearchRouteConstants
 {
     /// <summary>Holds the route for the available source directory.</summary>
-    public const string Sources = "api/sources/available";
+    public const string PostSources = "api/post-sources/available";
 }

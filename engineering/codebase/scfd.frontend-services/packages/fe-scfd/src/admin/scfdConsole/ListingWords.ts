@@ -1,7 +1,7 @@
 import {
   type ListingMoney,
   type ListingProjection,
-  type SourceListingSummary,
+  type PostSourceListingSummary,
   PriceBasis,
   SpaceUse,
   OfferType,
@@ -136,7 +136,7 @@ export function areaOf(value?: number) {
   return isNumber(value) ? `${NumberOf.format(value)} m²` : undefined;
 }
 
-export function factsOf(listing: SourceListingSummary) {
+export function factsOf(listing: PostSourceListingSummary) {
   const { floor, buildingFloors, space } = listing;
   const floorConflict = isNumber(floor) && isNumber(buildingFloors) && floor > buildingFloors;
   const subtype = commercialKindOf(space?.commercialKind);
@@ -172,7 +172,7 @@ export function listingOfferOf(transaction?: string) {
   }
 }
 
-export function placeOfListing(listing: Pick<SourceListingSummary, 'city' | 'district'>) {
+export function placeOfListing(listing: Pick<PostSourceListingSummary, 'city' | 'district'>) {
   return [...new Set([listing.district, listing.city].filter(Boolean))].join(' · ');
 }
 
@@ -182,7 +182,7 @@ export function districtNameOf(district?: string) {
 }
 
 /** The district and the city as two pills, each only when stated, and the city once when both name the same place. */
-export function placePillsOf(listing: Pick<SourceListingSummary, 'city' | 'district'>): PlacePill[] {
+export function placePillsOf(listing: Pick<PostSourceListingSummary, 'city' | 'district'>): PlacePill[] {
   const district = districtNameOf(listing.district);
   const city = listing.city?.trim() || undefined;
   return [

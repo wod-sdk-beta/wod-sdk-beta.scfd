@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { AvailableSources } from '@wow-two-beta/fe-scfd/admin';
+import { AvailablePostSources } from '@wow-two-beta/fe-scfd/admin';
 import { useGalleryView } from '../../../application/preferences/UseGalleryView';
 
 /** Composes the shared Available panel in the remembered Cards | Rows view; the frame's bar carries the switch. */
@@ -8,5 +8,5 @@ const view = useGalleryView();
 </script>
 
 <template>
-  <AvailableSources :view="view" />
+  <AvailablePostSources :view="view" />
 </template>

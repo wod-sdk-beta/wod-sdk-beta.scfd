@@ -59,7 +59,7 @@ public sealed class ScheduleProvisioningTests
 
     private static PipelineModel Pipeline(params ScheduleModel[] schedules) => new()
     {
-        Id = Guid.NewGuid(), SourceId = Guid.NewGuid(), ScopeKey = "*", Scope = new(),
+        Id = Guid.NewGuid(), PostSourceId = Guid.NewGuid(), ScopeKey = "*", Scope = new(),
         State = PipelineState.Active, Pinned = false, Ai = AiMode.Off, Limits = new(),
         Steps = new Dictionary<string, StepOverride>(), Schedules = schedules, CreatedAtUtc = DateTimeOffset.UtcNow,
     };

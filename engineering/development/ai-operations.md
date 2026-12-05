@@ -10,7 +10,7 @@ Code: `packages/Module/Reprocessing/` (lead doc `reprocessing.md`) and the spend
 ## Model processing per source
 
 A source's **Model processing** is a mode (`ModelProcessingMode`, migration `016`), set in the console's source settings
-or with `PUT api/sources/{id}` `{ "modelProcessing": "manual" }`:
+or with `PUT api/post-sources/{id}` `{ "modelProcessing": "manual" }`:
 
 | Mode | Queues on its own | Re-runs naming posts or listing sources · eval items | Scheduled Post Content Processing stage · Post Content Processing stage started by hand |
 |---|---|---|---|
@@ -75,7 +75,7 @@ dotnet Scfd.Api.dll processing status --run <run-id>
 
 Both are operator only (`harvest:manage-storage`: operator only, no scope); a tenant key gets `403`.
 
-- **Scope**, exactly one: `postIds` (`--posts`, at most 1,000), `sourceIds` (`--sources`, at most 100) or `allSources`
+- **Scope**, exactly one: `postIds` (`--posts`, at most 1,000), `postSourceIds` (`--sources`, at most 100) or `allPostSources`
   (`--all-sources`).
 - **Filters**: `sinceUtc` (`--since`) keeps posts whose last change is that late; `promptBefore` (`--prompt-before`)
   keeps posts whose done answer for the current title and text came from an older prompt version; `useCases`

@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { computed, ref, shallowRef } from 'vue';
 import type { ConsolePlace, ScfdConsole } from '../src/admin/scfdConsole/ScfdConsole';
 import HomePanel from '../src/admin/scfdConsole/HomePanel.vue';
-import type { PipelineModel, RunModel, SourceOverviewModel, SubscriptionModel } from '../src/contracts';
+import type { PipelineModel, RunModel, PostSourceOverviewModel, SubscriptionModel } from '../src/contracts';
 import { FetchOutcome } from '../src/contracts';
 
 let session: ScfdConsole;
@@ -16,7 +16,7 @@ afterEach(() => {
 
 type ReadState = 'loading' | 'ready' | 'unavailable' | 'stale';
 
-const pipeline = { id: 'fashion', sourceId: 'afisha' } as PipelineModel;
+const pipeline = { id: 'fashion', postSourceId: 'afisha' } as PipelineModel;
 
 function runOf(id: string, status: RunModel['status'], extra: Partial<RunModel> = {}): RunModel {
   return {
@@ -37,13 +37,13 @@ function runOf(id: string, status: RunModel['status'], extra: Partial<RunModel> 
   };
 }
 
-const troubled: SourceOverviewModel = {
-  sourceId: 'afisha',
+const troubled: PostSourceOverviewModel = {
+  postSourceId: 'afisha',
   name: 'Afisha.uz',
   handle: 'afisha.uz',
   family: 'site',
   state: 'needsAttention',
-  sourceState: 'active',
+  postSourceState: 'active',
   newPostsDaily: [],
   sections: [],
   lastPostFollowUpCapture: {
@@ -67,7 +67,7 @@ interface Setup {
   overviewState?: ReadState;
   runState?: ReadState;
   subscriptionState?: ReadState;
-  overviews?: SourceOverviewModel[];
+  overviews?: PostSourceOverviewModel[];
   runs?: RunModel[];
   subscriptions?: SubscriptionModel[];
 }
@@ -204,7 +204,7 @@ describe('Home rows', () => {
   it('names a source that cannot be read', async () => {
     const { wrapper } = await mountHome({
       overviews: [
-        { ...troubled, sourceState: 'retired', health: { hostKey: 'a', minDelayMs: 1, consecutiveFailures: 0 } },
+        { ...troubled, postSourceState: 'retired', health: { hostKey: 'a', minDelayMs: 1, consecutiveFailures: 0 } },
       ],
     });
     const row = wrapper.get('[data-attention-source="afisha"]');

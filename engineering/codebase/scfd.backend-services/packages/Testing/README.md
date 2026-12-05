@@ -10,7 +10,7 @@ The SCFD test kit:
 - `PostDeliveryBrokerConformance` — runs the shared post/delivery contract against the module, HTTP clients and fakes.
 - `FakeRunBroker` and `RunBrokerConformance` — queue controls and reading paces without source network calls, and the
   shared run contract.
-- `FakeSourceOverviewBroker` and `SourceOverviewBrokerConformance` — the console's Sources reads over the other fakes,
+- `FakePostSourceOverviewBroker` and `PostSourceOverviewBrokerConformance` — the console's Sources reads over the other fakes,
   by the module's rules; `FakeRegistrationBroker.SetNextDue` stands in for the scheduler's due times.
 - `FakeSubjectsBroker` and `SubjectsBrokerConformance` — the subject reads and change feed over the registry and post
   fakes; `Seed(SubjectSeed)` stands in for resolution and `Append` adds a change event of the test's own.

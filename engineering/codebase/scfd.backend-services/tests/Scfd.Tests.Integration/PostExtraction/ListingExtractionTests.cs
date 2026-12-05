@@ -65,7 +65,7 @@ public sealed class ListingExtractionTests
     }
 
     [Fact]
-    public async Task SubjectSource_ShouldResolveTheListingInputsExactlyAsThePassBuildsThem_AndNothingMoreForAnEvent()
+    public async Task SubjectPostSource_ShouldResolveTheListingInputsExactlyAsThePassBuildsThem_AndNothingMoreForAnEvent()
     {
         await using var host = await StartAsync();
         var saved = await SaveAdAsync(host);
@@ -132,10 +132,10 @@ public sealed class ListingExtractionTests
     /// <summary>Saves the OLX ad through a pipeline run on an OLX source, so the post has its section.</summary>
     private static async Task<CaptureSaveResult> SaveAdAsync(TagsHost host)
     {
-        var olx = await host.SourceAsync("olx.uz");
+        var olx = await host.PostSourceAsync("olx.uz");
         var pipeline = (await host.Registry.DeclarePipelineAsync(new PipelineDeclaration
         {
-            SourceId = olx, Scope = new PipelineScope { Url = SearchUrl }, Name = PipelineName,
+            PostSourceId = olx, Scope = new PipelineScope { Url = SearchUrl }, Name = PipelineName,
         })).ValueOrThrow();
         var run = Guid.CreateVersion7(host.Clock.GetUtcNow());
         await host.ScalarAsync<long>("""
@@ -214,20 +214,20 @@ public sealed class ListingExtractionTests
         Regex.Replace(template, @"\{\{\s*(?<name>[A-Za-z0-9_.\-]+)\s*\}\}", match => variables[match.Groups["name"].Value] ?? "");
 
     /// <summary>Stands in for the OLX adapter: it serves <c>olx.uz</c> and declares its three catalog sections.</summary>
-    private sealed class OlxCatalog : ISourceAdapter, ISourceSectionCatalog
+    private sealed class OlxCatalog : ISourceAdapter, IPostSourceSectionCatalog
     {
         public string Key => "olx-uz";
 
-        public SourceFamily Family => SourceFamily.Site;
+        public PostSourceFamily Family => PostSourceFamily.Site;
 
-        public bool Serves(SourceModel source) => source.Family == Family && source.Handle == "olx.uz";
+        public bool Serves(PostSourceModel source) => source.Family == Family && source.Handle == "olx.uz";
 
-        public AdapterDescriptor Describe(SourceModel source) => new()
+        public AdapterDescriptor Describe(PostSourceModel source) => new()
         {
             SourceUrl = "https://www.olx.uz/", HostKey = "www.olx.uz", Steps = [], Plans = new Dictionary<WorkKind, IReadOnlyList<string>>(),
         };
 
-        public IReadOnlyList<SourceSectionDefinition> Sections(SourceModel source) =>
+        public IReadOnlyList<PostSourceSectionDefinition> Sections(PostSourceModel source) =>
         [
             new("Tashkent long-term apartments", SearchUrl, "und") { Key = "apartments-rent", RestrictToPath = false, RegisterPassivePipeline = false },
             new("Tashkent long-term houses", "https://www.olx.uz/nedvizhimost/doma/arenda-dolgosrochnaya/tashkent/?search%5Border%5D=created_at%3Adesc", "und")

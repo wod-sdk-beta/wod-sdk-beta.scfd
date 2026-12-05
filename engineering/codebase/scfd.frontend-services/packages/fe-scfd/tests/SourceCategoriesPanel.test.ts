@@ -3,8 +3,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ref, shallowRef } from 'vue';
 import type { ScfdConsole } from '../src/admin/scfdConsole/ScfdConsole';
 import SourceCategoriesPanel from '../src/admin/scfdConsole/SourceCategoriesPanel.vue';
-import type { SourceSection } from '../src/admin/scfdConsole/SourceSections';
-import type { PipelineModel, SourceOverviewModel, SourceState } from '../src/contracts';
+import type { PostSourceSection } from '../src/admin/scfdConsole/PostSourceSections';
+import type { PipelineModel, PostSourceOverviewModel, PostSourceState } from '../src/contracts';
 
 let session: ScfdConsole;
 vi.mock('../src/admin/scfdConsole/ScfdConsole', () => ({ useScfdConsole: () => session }));
@@ -14,9 +14,9 @@ afterEach(() => {
   for (const wrapper of wrappers.splice(0)) wrapper.unmount();
 });
 
-const concerts: SourceSection = { url: 'https://anons.uz/concerts', label: 'Concerts' };
-const theatre: SourceSection = { url: 'https://anons.uz/theatre', label: 'Theatre' };
-const expo: SourceSection = { url: 'https://anons.uz/expo', label: 'Expo' };
+const concerts: PostSourceSection = { url: 'https://anons.uz/concerts', label: 'Concerts' };
+const theatre: PostSourceSection = { url: 'https://anons.uz/theatre', label: 'Theatre' };
+const expo: PostSourceSection = { url: 'https://anons.uz/expo', label: 'Expo' };
 
 /**
  * A pipeline over `url`, its capture on or off; `stages` turns its Post FollowUp Capture stage on in place of the capture, and
@@ -25,7 +25,7 @@ const expo: SourceSection = { url: 'https://anons.uz/expo', label: 'Expo' };
 function pipelineOf(id: string, url: string, on: boolean, stages = false, paused = false): PipelineModel {
   return {
     id,
-    sourceId: 'anons',
+    postSourceId: 'anons',
     state: paused ? 'paused' : 'active',
     scope: { url },
     limits: {},
@@ -37,16 +37,16 @@ function pipelineOf(id: string, url: string, on: boolean, stages = false, paused
 }
 
 const source = {
-  sourceId: 'anons',
+  postSourceId: 'anons',
   name: 'Anons.uz',
-  sourceState: 'active',
+  postSourceState: 'active',
   sections: [],
-} as unknown as SourceOverviewModel;
+} as unknown as PostSourceOverviewModel;
 
 interface Setup {
   readonly pipelines?: PipelineModel[];
   readonly can?: boolean;
-  readonly sourceState?: SourceState;
+  readonly postSourceState?: PostSourceState;
   readonly result?: Promise<boolean>;
   readonly loaded?: boolean;
 }
@@ -76,14 +76,14 @@ async function mountPanel(setup: Setup = {}) {
     sectionsOf: () => (setup.loaded === false ? [] : [concerts, theatre, expo]),
     sectionLabel: (id: string) => (id === 'p-extra' ? 'Other' : id),
     canCapture: () => true,
-    sourceOf: () => undefined,
+    postSourceOf: () => undefined,
     retryCapabilities: vi.fn(),
     setSectionCollecting: vi.fn(answer),
     setPipelineCollecting: vi.fn(answer),
     setPipelinePaused: vi.fn(answer),
   } as unknown as ScfdConsole;
   const wrapper = mount(SourceCategoriesPanel, {
-    props: { source: { ...source, ...(setup.sourceState ? { sourceState: setup.sourceState } : {}) } },
+    props: { source: { ...source, ...(setup.postSourceState ? { postSourceState: setup.postSourceState } : {}) } },
     attachTo: document.body,
   });
   wrappers.push(wrapper);
@@ -142,7 +142,7 @@ describe('the Overview’s Categories panel', () => {
     await viewer.wrapper.get('[data-tile]').trigger('click');
     expect(session.setSectionCollecting).not.toHaveBeenCalled();
 
-    const retired = await mountPanel({ sourceState: 'retired' });
+    const retired = await mountPanel({ postSourceState: 'retired' });
     expect(retired.wrapper.findAll('[data-tile]').every((button) => button.attributes('disabled') !== undefined)).toBe(
       true,
     );

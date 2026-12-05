@@ -31,13 +31,13 @@ public sealed class KestrelApiFixture : IAsyncLifetime
 [Collection(ScfdApiCollection.Name)]
 public sealed class RequestSizeLimitTests(KestrelApiFixture fixture) : IClassFixture<KestrelApiFixture>
 {
-    private const string Source = "00000000-0000-0000-0000-000000000001";
+    private const string PostSource = "00000000-0000-0000-0000-000000000001";
     private const int QueryLimit = 16_384;
     private const int ListingLimit = 131_072;
 
     [Theory]
-    [InlineData("/api/sources/" + Source + "/posts/query", QueryLimit)]
-    [InlineData("/api/sources/" + Source + "/processed/query", QueryLimit)]
+    [InlineData("/api/post-sources/" + PostSource + "/posts/query", QueryLimit)]
+    [InlineData("/api/post-sources/" + PostSource + "/processed/query", QueryLimit)]
     [InlineData("/api/marketplace/olx/searches/rentals/listings", ListingLimit)]
     public async Task Post_ShouldRefuseTheBody_WhenItIsOneByteOverTheLimit(string path, int limit)
     {
@@ -52,8 +52,8 @@ public sealed class RequestSizeLimitTests(KestrelApiFixture fixture) : IClassFix
     }
 
     [Theory]
-    [InlineData("/api/sources/" + Source + "/posts/query", QueryLimit, HttpStatusCode.NotFound)]
-    [InlineData("/api/sources/" + Source + "/processed/query", QueryLimit, HttpStatusCode.NotFound)]
+    [InlineData("/api/post-sources/" + PostSource + "/posts/query", QueryLimit, HttpStatusCode.NotFound)]
+    [InlineData("/api/post-sources/" + PostSource + "/processed/query", QueryLimit, HttpStatusCode.NotFound)]
     [InlineData("/api/marketplace/olx/searches/rentals/listings", ListingLimit, HttpStatusCode.BadRequest)]
     public async Task Post_ShouldReachTheAction_WhenTheBodyIsExactlyAtTheLimit(string path, int limit, HttpStatusCode usual)
     {
@@ -62,9 +62,9 @@ public sealed class RequestSizeLimitTests(KestrelApiFixture fixture) : IClassFix
         using var response = await client.PostAsync(path, Body(limit));
 
         // The usual answer to this body, read from the code, neither 413 nor 500:
-        // - both source queries: the padding binds to a query of defaults (SourcePostQuery and SourceProcessedQuery have no
+        // - both source queries: the padding binds to a query of defaults (PostSourcePostQuery and PostSourceProcessedQuery have no
         //   required member, and the SDK's wire options ignore an unknown property), and the unknown source is
-        //   RegistrationErrors.SourceNotFound, a 404 (packages/Module/ApiOperations/Sources/Handlers/SourceOverviewRequestHandler.cs:124-127);
+        //   RegistrationErrors.PostSourceNotFound, a 404 (packages/Module/ApiOperations/Sources/Handlers/PostSourceOverviewRequestHandler.cs:124-127);
         // - the listing import: [ApiController] (service/Scfd.Api/Marketplace/MarketplaceController.cs:18) refuses the body
         //   with 400 before the action, as the import's non-nullable ExternalId, Url and Title are absent
         //   (sources/Module/Marketplace/MarketplaceListingImport.cs:15-16).

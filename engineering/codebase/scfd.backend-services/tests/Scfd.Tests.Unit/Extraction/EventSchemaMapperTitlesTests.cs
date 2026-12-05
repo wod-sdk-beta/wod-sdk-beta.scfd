@@ -13,7 +13,7 @@ public sealed class EventSchemaMapperTitlesTests
     private static readonly ExtractionStamp Stamp = new() { NormVersion = "test@1", RulesVersion = "test@1" };
 
     [Fact]
-    public void Map_ShouldCarryTheEnglishTitleAsAMachineTitle_BesideTheSourceTitle()
+    public void Map_ShouldCarryTheEnglishTitleAsAMachineTitle_BesideThePostSourceTitle()
     {
         var post = PostTagsOverlay.Apply(Envelope(), Stored("CAEx Build & Co 2026 Exhibition"));
 

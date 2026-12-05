@@ -11,13 +11,13 @@ namespace WoW.Two.Sdk.Beta.Be.Scfd.Client.Posts;
 internal sealed class ApiPostBroker(HttpClient http) : IPostBroker
 {
     /// <inheritdoc />
-    public Task<Result<CaptureSaveResult>> SaveCaptureAsync(Guid sourceId, Guid? runId, Capture capture, PostEnvelope envelope, CancellationToken cancellationToken = default) =>
+    public Task<Result<CaptureSaveResult>> SaveCaptureAsync(Guid postSourceId, Guid? runId, Capture capture, PostEnvelope envelope, CancellationToken cancellationToken = default) =>
         ScfdDataHttp.SendAsync<CaptureSaveResult>(http, HttpMethod.Post, PostRouteConstants.Posts + "/captures",
-            new SaveCaptureRequest { SourceId = sourceId, RunId = runId, Capture = capture, Envelope = envelope }, cancellationToken);
+            new SaveCaptureRequest { PostSourceId = postSourceId, RunId = runId, Capture = capture, Envelope = envelope }, cancellationToken);
     /// <inheritdoc />
-    public Task<Result<PostModel>> ObserveLinkAsync(Guid sourceId, LinkObservation observation, Guid? runId = null, CancellationToken cancellationToken = default) =>
+    public Task<Result<PostModel>> ObserveLinkAsync(Guid postSourceId, LinkObservation observation, Guid? runId = null, CancellationToken cancellationToken = default) =>
         ScfdDataHttp.SendAsync<PostModel>(http, HttpMethod.Post, PostRouteConstants.Posts + "/observations",
-            new LinkObservationRequest { SourceId = sourceId, RunId = runId, Observation = observation }, cancellationToken);
+            new LinkObservationRequest { PostSourceId = postSourceId, RunId = runId, Observation = observation }, cancellationToken);
     /// <inheritdoc />
     public Task<Result<PostModel>> GetPostAsync(Guid postId, CancellationToken cancellationToken = default) =>
         ScfdDataHttp.SendAsync<PostModel>(http, HttpMethod.Get, PostRouteConstants.ById(postId), null, cancellationToken);

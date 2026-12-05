@@ -17,9 +17,9 @@ public static class OcharoServiceCollectionExtensions
 {
     /// <summary>Registers source brokers and the Ocharo delivery filters, <c>ocharo-fashion-v1</c> (rules) and
     /// <c>ocharo-relevance-v1</c> (rules plus the model's <c>type:event</c> and <c>domain:style-fashion</c> tags),
-    /// the provisioner and the publisher catalog (<see cref="OcharoSourceCatalog"/>); registration performs no
+    /// the provisioner and the publisher catalog (<see cref="OcharoPostSourceCatalog"/>); registration performs no
     /// I/O.</summary>
-    public static IServiceCollection AddOcharoEventSources(this IServiceCollection services)
+    public static IServiceCollection AddOcharoEventPostSources(this IServiceCollection services)
     {
         services.AddScfdWebBroker<AfishaSourceAdapter, AfishaCaptureReader>();
         services.AddScfdWebBroker<AnonsSourceAdapter, AnonsCaptureReader>();
@@ -29,8 +29,8 @@ public static class OcharoServiceCollectionExtensions
         services.AddScfdWebBroker<TelegramSourceAdapter, TelegramPreviewCaptureReader>();
         services.TryAddEnumerable(ServiceDescriptor.Singleton<IDeliveryPostFilter, OcharoFashionFilter>());
         services.TryAddEnumerable(ServiceDescriptor.Singleton<IDeliveryPostFilter, OcharoRelevanceFilter>());
-        services.TryAddScoped<OcharoSourceProvisioner>();
-        services.TryAddEnumerable(ServiceDescriptor.Scoped<ISourceCatalog, OcharoSourceCatalog>());
+        services.TryAddScoped<OcharoPostSourceProvisioner>();
+        services.TryAddEnumerable(ServiceDescriptor.Scoped<IPostSourceCatalog, OcharoPostSourceCatalog>());
         return services;
     }
 }

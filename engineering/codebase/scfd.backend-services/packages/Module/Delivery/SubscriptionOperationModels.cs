@@ -81,7 +81,7 @@ public sealed record SelectorDiffItem
     public required Guid PostId { get; init; }
 
     /// <summary>Gets the source of the post's context link as <c>{family}/{handle}</c>, or null when unknown.</summary>
-    public string? Source { get; init; }
+    public string? PostSource { get; init; }
 
     /// <summary>Gets the post's title with contacts replaced, cut to 140 characters.</summary>
     public string? Title { get; init; }

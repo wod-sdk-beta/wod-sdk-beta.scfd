@@ -10,7 +10,7 @@ public static class PostReprocessingConstants
     public const string PostsScope = "posts";
 
     /// <summary>The scope of a run over listed sources.</summary>
-    public const string SourcesScope = "sources";
+    public const string PostSourcesScope = "sources";
 
     /// <summary>The scope of a run over every source.</summary>
     public const string AllScope = "all";
@@ -19,7 +19,7 @@ public static class PostReprocessingConstants
     public const int MaxPosts = 1000;
 
     /// <summary>The most sources one run or eval set lists.</summary>
-    public const int MaxSources = 100;
+    public const int MaxPostSources = 100;
 
     /// <summary>The most posts one eval set call samples.</summary>
     public const int MaxSample = 500;

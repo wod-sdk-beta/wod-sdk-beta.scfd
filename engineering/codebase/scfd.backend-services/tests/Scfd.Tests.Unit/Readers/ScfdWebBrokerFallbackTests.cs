@@ -92,16 +92,16 @@ public sealed class ScfdWebBrokerFallbackTests
     private static StepItem Item() => new()
     {
         WorkItemId = Guid.NewGuid(), RunId = Guid.NewGuid(), PipelineId = Guid.NewGuid(), 
-        SourceId = Guid.NewGuid(), StepKey = "detail", Lane = "default", HostKey = "named.example", Target = Event,
+        PostSourceId = Guid.NewGuid(), StepKey = "detail", Lane = "default", HostKey = "named.example", Target = Event,
         Payload = JsonSerializer.SerializeToElement(new { externalKey = "named-1" }),
     };
 
     private sealed class NamedAdapter : ISourceAdapter
     {
         public string Key => "named";
-        public SourceFamily Family => SourceFamily.Page;
-        public bool Serves(SourceModel source) => false;
-        public AdapterDescriptor Describe(SourceModel source) => throw new NotSupportedException("The test never describes the adapter.");
+        public PostSourceFamily Family => PostSourceFamily.Page;
+        public bool Serves(PostSourceModel source) => false;
+        public AdapterDescriptor Describe(PostSourceModel source) => throw new NotSupportedException("The test never describes the adapter.");
     }
 
     private class NamedReader : ICaptureReader
@@ -142,9 +142,9 @@ public sealed class ScfdWebBrokerFallbackTests
     private sealed class Context : IStepContext
     {
         public ResolvedPlan Plan { get; } = new() { StepKey = "detail", Lane = "default", HostKey = "named.example", Requirements = new() };
-        public SourceModel Source { get; } = new()
+        public PostSourceModel PostSource { get; } = new()
         {
-            Id = Guid.NewGuid(), Family = SourceFamily.Page, Handle = "named.example",
+            Id = Guid.NewGuid(), Family = PostSourceFamily.Page, Handle = "named.example",
             Posture = default, Permission = default,
             AiAllowed = false, RobotsPolicy = RobotsPolicy.Obey,
             Authority = 50, RetentionClass = "default", CapabilityPolicy = new(), State = default,

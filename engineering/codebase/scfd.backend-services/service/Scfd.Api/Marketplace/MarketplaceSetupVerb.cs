@@ -121,7 +121,7 @@ public static class MarketplaceSetupVerb
             {
                 key = search.Key,
                 url = search.Url,
-                sourceId = search.SourceId,
+                postSourceId = search.PostSourceId,
                 pipelineId = search.PipelineId,
                 subscriptionId = search.SubscriptionId,
                 importOnly = search.ImportOnly,
@@ -244,7 +244,7 @@ public static class MarketplaceSetupVerb
                     allowAi = true;
                     break;
                 case "--model-processing" when setup && modelProcessing is null && !allowAi && index + 1 < arguments.Count
-                    && SourcesVerb.TryParseMode(arguments[index + 1], out var mode):
+                    && PostSourcesVerb.TryParseMode(arguments[index + 1], out var mode):
                     modelProcessing = mode;
                     index++;
                     break;

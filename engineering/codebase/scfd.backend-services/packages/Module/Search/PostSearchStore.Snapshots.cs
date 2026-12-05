@@ -154,7 +154,7 @@ internal sealed partial class PostSearchStore
             """, query, query.Mode is PostSearchMode.Vector or PostSearchMode.Ai, AllowsManual(query), limit);
     }
 
-    internal static bool AllowsManual(PostSearchCriteria query) => query.IncludeSourceIds.Count > 0;
+    internal static bool AllowsManual(PostSearchCriteria query) => query.IncludePostSourceIds.Count > 0;
 
     private static void AddScope(NpgsqlCommand command, Guid? tenant)
     {

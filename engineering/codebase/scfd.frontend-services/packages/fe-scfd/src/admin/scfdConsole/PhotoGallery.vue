@@ -2,7 +2,7 @@
 import { computed, ref } from 'vue';
 import { PhotoPreviewGrid, PhotoPreviewLimit } from '@wow-two-beta/fe/presentation/display';
 import { LightboxModal } from '@wow-two-beta/fe/presentation/overlays';
-import { useSourceImages } from './UseSourceImages';
+import { usePostSourceImages } from './UsePostSourceImages';
 
 // A transparent pixel keeps the viewer from requesting a private path while its image resolves.
 const PendingImage = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
@@ -19,22 +19,22 @@ const props = withDefaults(
 
 const isOpen = ref(false);
 const selectedIndex = ref(0);
-const selectedSource = computed(() =>
+const selectedPostSource = computed(() =>
   isOpen.value ? props.images[Math.min(selectedIndex.value, props.images.length - 1)] : undefined,
 );
-const lead = useSourceImages(
+const lead = usePostSourceImages(
   () => props.images.slice(0, 1),
   () => 's3',
 );
-const supporting = useSourceImages(
+const supporting = usePostSourceImages(
   () => props.images.slice(1, PhotoPreviewLimit),
   () => 's2',
 );
-const thumbnails = useSourceImages(
+const thumbnails = usePostSourceImages(
   () => (isOpen.value && props.images.length > 1 ? props.images : []),
   () => 's1',
 );
-const original = useSourceImages(() => (selectedSource.value ? [selectedSource.value] : []));
+const original = usePostSourceImages(() => (selectedPostSource.value ? [selectedPostSource.value] : []));
 
 const previews = computed(() =>
   props.images.slice(0, PhotoPreviewLimit).map((source, index) => {

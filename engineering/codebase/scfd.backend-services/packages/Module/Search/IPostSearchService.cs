@@ -15,7 +15,7 @@ internal interface IPostSearchService
     Task<Result<PostSearchResult>> ReadSavedPageAsync(PostSearchReadSavedPageQuery query, Guid? tenantId, CancellationToken cancellationToken);
 
     /// <summary>Lists every source of the pool that is on, not retired and not denied.</summary>
-    Task<Result<PostSearchSources>> GetAllSources(CancellationToken cancellationToken);
+    Task<Result<PostSearchSources>> GetAllPostSources(CancellationToken cancellationToken);
 
     /// <summary>Indexes one operator-requested batch when <see cref="ScfdModuleOptions.EmbeddingsEnabled"/> is on.</summary>
     Task<Result<PostSearchIndexed>> IndexAsync(int limit, bool listingsOnly, CancellationToken cancellationToken);

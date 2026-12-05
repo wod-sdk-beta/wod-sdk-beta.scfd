@@ -64,26 +64,26 @@ public interface IRegistrationBroker
     /// <returns>The source; <c>NotFound</c> for an unknown container, <c>Validation</c> for a malformed handle, an
     /// authority outside 0–100, an unknown retention class or check policy, or a malformed capability policy,
     /// <c>Conflict</c> for a taken handle.</returns>
-    Task<Result<SourceModel>> RegisterSourceAsync(SourceRegistration registration, CancellationToken cancellationToken = default);
+    Task<Result<PostSourceModel>> RegisterPostSourceAsync(PostSourceRegistration registration, CancellationToken cancellationToken = default);
 
     /// <summary>Reads a source.</summary>
-    /// <param name="sourceId">The source's identifier.</param>
+    /// <param name="postSourceId">The source's identifier.</param>
     /// <param name="cancellationToken">The token that cancels the call.</param>
     /// <returns>The source; <c>NotFound</c> when no source has the identifier.</returns>
-    Task<Result<SourceModel>> GetSourceAsync(Guid sourceId, CancellationToken cancellationToken = default);
+    Task<Result<PostSourceModel>> GetPostSourceAsync(Guid postSourceId, CancellationToken cancellationToken = default);
 
     /// <summary>Lists a container's sources, by family and handle.</summary>
     /// <param name="cancellationToken">The token that cancels the call.</param>
     /// <returns>The sources; <c>NotFound</c> for an unknown container.</returns>
-    Task<Result<IReadOnlyList<SourceModel>>> ListSourcesAsync(CancellationToken cancellationToken = default);
+    Task<Result<IReadOnlyList<PostSourceModel>>> ListPostSourcesAsync(CancellationToken cancellationToken = default);
 
     /// <summary>Sets a source's display name, publisher, master pause and model access.</summary>
-    /// <param name="sourceId">The source to change.</param>
+    /// <param name="postSourceId">The source to change.</param>
     /// <param name="update">The values to set; an omitted value keeps what is stored.</param>
     /// <param name="cancellationToken">The token that cancels the call.</param>
     /// <returns>The source; <c>NotFound</c> for an unknown source or publisher, <c>Validation</c> for a name over 200
-    /// characters, a publisher of another container, or a publisher with <see cref="SourceUpdate.ClearPostPublisher"/>.</returns>
-    Task<Result<SourceModel>> UpdateSourceAsync(Guid sourceId, SourceUpdate update, CancellationToken cancellationToken = default);
+    /// characters, a publisher of another container, or a publisher with <see cref="PostSourceUpdate.ClearPostPublisher"/>.</returns>
+    Task<Result<PostSourceModel>> UpdatePostSourceAsync(Guid postSourceId, PostSourceUpdate update, CancellationToken cancellationToken = default);
 
     /// <summary>Declares a publisher of sources in a container; a key or a name the container already holds, the name in
     /// any case, returns that publisher unchanged, the key's holder first. A request without a key derives it from the

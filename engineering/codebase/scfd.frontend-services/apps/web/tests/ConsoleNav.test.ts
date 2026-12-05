@@ -1,11 +1,11 @@
 import { flushPromises, mount } from '@vue/test-utils';
-import type { PostPublisherModel, SourceOverviewModel } from '@wow-two-beta/fe-scfd/contracts';
+import type { PostPublisherModel, PostSourceOverviewModel } from '@wow-two-beta/fe-scfd/contracts';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ref } from 'vue';
 import { createMemoryHistory, createRouter } from 'vue-router';
 import ConsoleNav from '../src/presentation/shell/ConsoleNav.vue';
 
-type Overview = Pick<SourceOverviewModel, 'sourceId' | 'name' | 'family' | 'postPublisherId' | 'sections'>;
+type Overview = Pick<PostSourceOverviewModel, 'postSourceId' | 'name' | 'family' | 'postPublisherId' | 'sections'>;
 type Publisher = Pick<PostPublisherModel, 'id' | 'name'>;
 
 /** The console's sources and publishers the mocked session serves. */
@@ -17,7 +17,7 @@ vi.mock('@wow-two-beta/fe-scfd/admin', async (importOriginal) => ({
     client: ref(null),
     focusedPipelineId: ref(''),
     overviews: ref(world.overviews),
-    overviewOf: (id: string) => world.overviews.find((item) => item.sourceId === id),
+    overviewOf: (id: string) => world.overviews.find((item) => item.postSourceId === id),
     publisherOf: (id?: string) => world.publishers.find((item) => item.id === id),
     pipelineOf: () => undefined,
     sectionLabel: () => 'Section',
@@ -59,7 +59,7 @@ async function sidebarAt(id: string) {
 }
 
 const overview = (postPublisherId: string): Overview => ({
-  sourceId: 'afisha-site',
+  postSourceId: 'afisha-site',
   name: 'Afisha.uz',
   family: 'site',
   postPublisherId,

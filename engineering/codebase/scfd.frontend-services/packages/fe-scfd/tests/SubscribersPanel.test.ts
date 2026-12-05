@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { ScfdConsole } from '../src/admin/scfdConsole/ScfdConsole';
 import type { PipelineModel, SubscriptionModel, TenantModel } from '../src/contracts';
 import SubscribersPanel from '../src/admin/scfdConsole/SubscribersPanel.vue';
-import { dateOf } from '../src/admin/scfdConsole/SourceWords';
+import { dateOf } from '../src/admin/scfdConsole/PostSourceWords';
 
 let session: ScfdConsole;
 vi.mock('../src/admin/scfdConsole/ScfdConsole', () => ({ useScfdConsole: () => session }));
@@ -30,7 +30,7 @@ const tenant: TenantModel = {
   platformCredentialsAllowed: false,
   createdAtUtc: Since,
 } as TenantModel;
-const pipeline = { id: 'p1', sourceId: 'afisha' } as PipelineModel;
+const pipeline = { id: 'p1', postSourceId: 'afisha' } as PipelineModel;
 const subscriptionOf = (id: string, fields: Partial<SubscriptionModel>): SubscriptionModel => ({
   id,
   tenantId: 't1',

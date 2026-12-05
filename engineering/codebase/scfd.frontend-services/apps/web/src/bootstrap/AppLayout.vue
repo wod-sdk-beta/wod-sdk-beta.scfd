@@ -11,13 +11,13 @@ export interface ConsoleAccount {
 }
 
 /** The tabs of a source's page, as the trail names them. @internal */
-const SourceTabLabels: Readonly<Record<string, string>> = {
-  [RouteName.SourcePosts]: 'Posts',
-  [RouteName.SourceProcessed]: 'Processed',
-  [RouteName.SourcePipelines]: 'Pipelines',
-  [RouteName.SourceRun]: 'Run audit',
-  [RouteName.SourceRuns]: 'Runs',
-  [RouteName.SourceSettings]: 'Settings',
+const PostSourceTabLabels: Readonly<Record<string, string>> = {
+  [RouteName.PostSourcePosts]: 'Posts',
+  [RouteName.PostSourceProcessed]: 'Processed',
+  [RouteName.PostSourcePipelines]: 'Pipelines',
+  [RouteName.PostSourceRun]: 'Run audit',
+  [RouteName.PostSourceRuns]: 'Runs',
+  [RouteName.PostSourceSettings]: 'Settings',
 };
 
 /** What a pipeline's detail route adds to its crumb. @internal */
@@ -31,7 +31,7 @@ const PipelineDetailLabels: Readonly<Record<string, string>> = {
 };
 
 /** The routes that carry the Cards | Rows switch: Sources, Available and a source's Posts. @internal */
-const ViewSwitchRoutes: readonly string[] = [RouteName.Sources, RouteName.Available, RouteName.SourcePosts];
+const ViewSwitchRoutes: readonly string[] = [RouteName.Sources, RouteName.Available, RouteName.PostSourcePosts];
 </script>
 
 <script setup lang="ts">
@@ -46,11 +46,11 @@ import { RouteName } from '../application/navigation/RouteName';
 import ConsoleNav from '../presentation/shell/ConsoleNav.vue';
 import PhoneNav from '../presentation/shell/PhoneNav.vue';
 import ConsoleTrail from '../presentation/shell/ConsoleTrail.vue';
-import { publisherCrumbOf, sourceCrumbOf, type TrailItem } from '../presentation/shell/ConsoleCrumbs';
+import { publisherCrumbOf, postSourceCrumbOf, type TrailItem } from '../presentation/shell/ConsoleCrumbs';
 import { phoneTrailOf } from '../presentation/shell/PhoneTitle';
 import GalleryViewSwitch from '../presentation/shell/GalleryViewSwitch.vue';
 import ScfdLogo from '../presentation/shell/ScfdLogo.vue';
-import { destinationOf, isPipelineRoute, isSourceRoute } from '../presentation/shell/ConsoleDestinations';
+import { destinationOf, isPipelineRoute, isPostSourceRoute } from '../presentation/shell/ConsoleDestinations';
 
 /**
  * The console frame on the fe sdk `AppFrame`: the logo and version above the sidebar, the sidebar toggle, the trail to
@@ -74,7 +74,7 @@ const session = useScfdConsole();
 const frame = useTemplateRef<{ scrollToTop(): void }>('frame');
 
 const routeName = computed(() => String(route.name ?? ''));
-const isSource = computed(() => isSourceRoute(routeName.value));
+const isPostSource = computed(() => isPostSourceRoute(routeName.value));
 const isPipeline = computed(() => isPipelineRoute(routeName.value));
 /** The galleries carry the Cards | Rows switch: Sources, Available and a source's Posts. */
 const hasViewSwitch = computed(() => ViewSwitchRoutes.includes(routeName.value));
@@ -82,7 +82,7 @@ const hasViewSwitch = computed(() => ViewSwitchRoutes.includes(routeName.value))
 /**
  * Page › publisher › source › tab › post, the last one the current page. The page is the first crumb on every page, never
  * its sidebar section. The publisher leads with its glyph and is left out for a source with no publisher or an unknown
- * one; the source leads with its type glyph and carries the type's label, or its name where `sourceCrumbOf` says so
+ * one; the source leads with its type glyph and carries the type's label, or its name where `postSourceCrumbOf` says so
  * (the phone's short trail reuses these crumbs).
  */
 const crumbs = computed<TrailItem[]>(() => {
@@ -119,14 +119,14 @@ const crumbs = computed<TrailItem[]>(() => {
       { label: page.label, href: router.resolve({ name: page.route }).href },
       { label: session.pageTitle.value ?? 'Subject' },
     ];
-  if (!isSource.value) return [{ label: page.label }];
+  if (!isPostSource.value) return [{ label: page.label }];
   const source = session.overviewOf(id);
   const publisher = source ? session.publisherOf(source.postPublisherId) : undefined;
-  const isPost = routeName.value === RouteName.SourcePost;
-  const isProcessedPost = routeName.value === RouteName.SourceProcessedPost;
-  const tab = isPost ? 'Posts' : isProcessedPost ? 'Processed' : SourceTabLabels[routeName.value];
-  const sourceHref = router.resolve({ name: RouteName.Source, params: { id } }).href;
-  const tabRoute = isProcessedPost ? RouteName.SourceProcessed : RouteName.SourcePosts;
+  const isPost = routeName.value === RouteName.PostSourcePost;
+  const isProcessedPost = routeName.value === RouteName.PostSourceProcessedPost;
+  const tab = isPost ? 'Posts' : isProcessedPost ? 'Processed' : PostSourceTabLabels[routeName.value];
+  const postSourceHref = router.resolve({ name: RouteName.Source, params: { id } }).href;
+  const tabRoute = isProcessedPost ? RouteName.PostSourceProcessed : RouteName.PostSourcePosts;
   const tabHref = router.resolve({ name: tabRoute, params: { id } }).href;
   const publisherCrumbs = publisher
     ? [
@@ -140,9 +140,9 @@ const crumbs = computed<TrailItem[]>(() => {
     { label: page.label, href: router.resolve({ name: page.route }).href },
     ...publisherCrumbs,
     source
-      ? sourceCrumbOf(source, publisher, session.overviews.value, tab ? sourceHref : undefined)
+      ? postSourceCrumbOf(source, publisher, session.overviews.value, tab ? postSourceHref : undefined)
       : tab
-        ? { label: 'Source', href: sourceHref }
+        ? { label: 'Source', href: postSourceHref }
         : { label: 'Source' },
     ...(tab ? [isPost || isProcessedPost ? { label: tab, href: tabHref } : { label: tab }] : []),
     ...(isPost ? [{ label: 'Post' }] : []),
@@ -226,7 +226,7 @@ watch(
         <GalleryViewSwitch v-if="hasViewSwitch" />
       </div>
       <RoutePageHeader
-        v-if="!isSource && !isPipeline && routeName !== RouteName.Subject"
+        v-if="!isPostSource && !isPipeline && routeName !== RouteName.Subject"
         :size="SectionHeadingSize.Xl"
       />
       <slot></slot>

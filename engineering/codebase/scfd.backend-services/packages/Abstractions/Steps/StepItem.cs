@@ -16,7 +16,7 @@ public sealed record StepItem
 
 
     /// <summary>Gets the source the run reads.</summary>
-    public required Guid SourceId { get; init; }
+    public required Guid PostSourceId { get; init; }
 
     /// <summary>Gets the step to execute.</summary>
     public required string StepKey { get; init; }

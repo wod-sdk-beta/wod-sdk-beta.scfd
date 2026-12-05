@@ -2,11 +2,11 @@
 import { ChevronDown } from 'lucide-vue-next';
 import { Icon } from '@wow-two-beta/fe/foundation/icons';
 import { CoarseHitArea, FocusRing } from '@wow-two-beta/fe/foundation/styles';
-import type { SourceOverviewModel } from '../../contracts';
-import SourceCard from './SourceCard.vue';
-import SourceRow from './SourceRow.vue';
+import type { PostSourceOverviewModel } from '../../contracts';
+import PostSourceCard from './PostSourceCard.vue';
+import PostSourceRow from './PostSourceRow.vue';
 import type { GalleryPublisher } from './PostPublishers';
-import { plural, GalleryView } from './SourceWords';
+import { plural, GalleryView } from './PostSourceWords';
 
 /**
  * A publisher's sources under a minimal separator — its name, how many it shows and a fold control, then a rule — as a
@@ -17,7 +17,7 @@ defineOptions({ name: 'PostPublisherSection' });
 const props = defineProps<{
   publisher: GalleryPublisher;
   /** The sources the search and filter keep, in the publisher's order. */
-  sources: readonly SourceOverviewModel[];
+  sources: readonly PostSourceOverviewModel[];
   view: GalleryView;
   isExpanded: boolean;
   /** Draws the sources with no separator and no fold, for a lone `Other` section. */
@@ -72,16 +72,16 @@ const emit = defineEmits<{ toggle: [] }>();
         class="overflow-hidden rounded-2xl border border-border bg-card"
         :aria-label="props.publisher.name"
       >
-        <SourceRow
+        <PostSourceRow
           v-for="source in props.sources"
-          :key="source.sourceId"
+          :key="source.postSourceId"
           :source="source"
           :trend-max="props.trendMax"
         />
       </ul>
       <ul v-else class="grid gap-3 md:grid-cols-2 xl:grid-cols-3" :aria-label="props.publisher.name">
-        <li v-for="source in props.sources" :key="source.sourceId" class="flex min-w-0">
-          <SourceCard class="flex-1" :source="source" :trend-max="props.trendMax" />
+        <li v-for="source in props.sources" :key="source.postSourceId" class="flex min-w-0">
+          <PostSourceCard class="flex-1" :source="source" :trend-max="props.trendMax" />
         </li>
       </ul>
     </div>

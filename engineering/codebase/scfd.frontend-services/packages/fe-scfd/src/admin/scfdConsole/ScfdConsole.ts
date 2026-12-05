@@ -15,7 +15,7 @@ import { NoticeTone, type FeedbackBus } from '@wow-two-beta/fe/feedback';
 import { ApiFailureFactory, type ApiFailure } from '@wow-two-beta/fe/foundation/http';
 import { ResultExtensions, type Result } from '@wow-two-beta/fe/foundation/results';
 import {
-  type CatalogSourceModel,
+  type CatalogPostSourceModel,
   type CursorPage,
   type DeliveryEvent,
   type SubjectCalendarQuery,
@@ -28,32 +28,32 @@ import {
   type PostProcessingModel,
   type RunModel,
   type ScheduleModel,
-  type SourceCapabilitiesModel,
+  type PostSourceCapabilitiesModel,
   type PostPublisherModel,
-  type SourceModel,
-  type SourceOverviewModel,
-  type SourcePostModel,
-  type SourcePostQuery,
-  type SourceProcessedPostDetailsModel,
-  type SourceProcessedQuery,
-  type SourceUpdate,
+  type PostSourceModel,
+  type PostSourceOverviewModel,
+  type PostSourcePostModel,
+  type PostSourcePostQuery,
+  type PostSourceProcessedPostDetailsModel,
+  type PostSourceProcessedQuery,
+  type PostSourceUpdate,
   type SubscriptionModel,
   type TenantModel,
   RunStatus,
   ScheduleMode,
-  CatalogSourceState,
+  CatalogPostSourceState,
   PipelineState,
-  SourceState,
+  PostSourceState,
   WorkKind,
-  SourceReadiness,
+  PostSourceReadiness,
 } from '../../contracts';
 import type { PipelineStageKind } from '../../contracts/PipelineStagesModel';
 import { createScfdClient, type ScfdClient } from '../../kit';
 import { failureText } from './FailureText';
-import { sameSection, sourceSections, type SourceSection } from './SourceSections';
-import { sourcePauseReason } from './SourcePresentation';
-import { runProblem } from './SourceWords';
-import { SourceTab } from './SourceTab';
+import { sameSection, postSourceSections, type PostSourceSection } from './PostSourceSections';
+import { postSourcePauseReason } from './PostSourcePresentation';
+import { runProblem } from './PostSourceWords';
+import { PostSourceTab } from './PostSourceTab';
 import { PipelineTab } from './PipelineTab';
 import { ReadState } from './ReadState';
 import { CheckChoice } from './CheckChoice';
@@ -67,12 +67,12 @@ const CancelledCode = 'cancelled';
 const HiddenVisibility = 'hidden';
 
 /** The most posts a source panel reads at once (posts). @internal */
-const SourcePostsLimit = 200;
+const PostSourcePostsLimit = 200;
 
 /** The slashes at either end of a path. @internal */
 const EdgeSlashes = /^\/+|\/+$/g;
 
-export type { PipelineTab, SourceTab };
+export type { PipelineTab, PostSourceTab };
 
 /** How an action reports its outcome. */
 export interface ActionOptions {
@@ -89,7 +89,7 @@ export type ConsolePlace =
   | {
       readonly kind: typeof PlaceKind.Source;
       readonly id: string;
-      readonly tab?: SourceTab;
+      readonly tab?: PostSourceTab;
       readonly post?: string;
       /** A processed post's page: what the AI passes made of the post; `post` opens the captured post itself. */
       readonly processed?: string;
@@ -160,7 +160,7 @@ export interface ScfdConsoleOptions {
 
 /** The new pipeline a source and one of its sections describe. */
 export interface PipelineDraft {
-  readonly sourceId: string;
+  readonly postSourceId: string;
   readonly name?: string;
   /** The chosen section's URL; omitted, the pipeline follows the whole source. */
   readonly sectionUrl?: string;
@@ -223,7 +223,7 @@ export function createScfdConsole(options: ScfdConsoleOptions) {
   const client = shallowRef<ScfdClient | null>(options.client ?? null);
   const canReadPostProcessing = computed(() => typeof client.value?.listPostProcessing === 'function');
   /** Whether the client reads a source's processed posts; an older client hides the Processed tab. */
-  const canReadProcessed = computed(() => typeof client.value?.querySourceProcessed === 'function');
+  const canReadProcessed = computed(() => typeof client.value?.queryPostSourceProcessed === 'function');
   /** What the open page names its last crumb, such as a processed post's title; the host's trail reads it. */
   const pageTitle = shallowRef<string>();
   /** Whether the client reads subjects; an older client hides the Subjects page. */
@@ -241,21 +241,21 @@ export function createScfdConsole(options: ScfdConsoleOptions) {
   const focusedPipelineId = ref('');
   /** True once the pool's first refresh finished. */
   const loaded = ref(false);
-  const sources = shallowRef<readonly SourceModel[]>([]);
-  const sourceListState = ref<ReadState>(ReadState.Loading);
+  const sources = shallowRef<readonly PostSourceModel[]>([]);
+  const postSourceListState = ref<ReadState>(ReadState.Loading);
   const pipelines = shallowRef<readonly PipelineModel[]>([]);
   const runsByPipeline = shallowRef<Readonly<Record<string, readonly RunModel[]>>>({});
   const runStates = shallowRef<Readonly<Record<string, ReadState>>>({});
-  const overviews = shallowRef<readonly SourceOverviewModel[]>([]);
+  const overviews = shallowRef<readonly PostSourceOverviewModel[]>([]);
   const overviewState = ref<ReadState>(ReadState.Loading);
   const publishers = shallowRef<readonly PostPublisherModel[]>([]);
   /** The instance's source catalog: every registered source and whether this instance turned it on. */
-  const catalog = shallowRef<readonly CatalogSourceModel[]>([]);
+  const catalog = shallowRef<readonly CatalogPostSourceModel[]>([]);
   const catalogState = ref<ReadState>(ReadState.Loading);
   const subscriptions = shallowRef<readonly SubscriptionModel[]>([]);
   /** The subscriptions read: `unavailable` or `stale` after a failed read, which `retrySubscriptions` answers. */
   const subscriptionState = ref<ReadState>(ReadState.Loading);
-  const capabilities = shallowRef<Readonly<Record<string, SourceCapabilitiesModel>>>({});
+  const capabilities = shallowRef<Readonly<Record<string, PostSourceCapabilitiesModel>>>({});
   const capabilityErrors = shallowRef<Readonly<Record<string, string>>>({});
 
   let connectedApiKey = '';
@@ -273,7 +273,7 @@ export function createScfdConsole(options: ScfdConsoleOptions) {
   let disposed = false;
   let timer: ReturnType<typeof setInterval> | null = null;
   /** The runs `collectNow` started, by id, watched until they end: their source, and since when they are not loaded. */
-  const watchedRuns = new Map<string, { sourceId: string; missingSince?: number }>();
+  const watchedRuns = new Map<string, { postSourceId: string; missingSince?: number }>();
 
   /** Every loaded run of the pool, newest first. */
   const runs = computed(() =>
@@ -291,14 +291,16 @@ export function createScfdConsole(options: ScfdConsoleOptions) {
   /** Whether the session operates SCFD; without the account's role the server decides. */
   const canOperate = computed(() => options.isOperator !== false);
   /** The registered sources this instance has not turned on: never turned on, or turned off. */
-  const availableCount = computed(() => catalog.value.filter((entry) => entry.state !== CatalogSourceState.On).length);
+  const availableCount = computed(
+    () => catalog.value.filter((entry) => entry.state !== CatalogPostSourceState.On).length,
+  );
 
   /** Whether the session holds a scope; without a permission list the server decides. */
   function can(scope: string) {
     return options.permissions === undefined || options.permissions.includes(scope);
   }
 
-  function sourceOf(id: string) {
+  function postSourceOf(id: string) {
     return sources.value.find((item) => item.id === id);
   }
 
@@ -315,19 +317,21 @@ export function createScfdConsole(options: ScfdConsoleOptions) {
   }
 
   /** The sections a source's adapter lists, on a runtime that enforces them. */
-  function sectionsOf(sourceId: string) {
-    return sourceSections(capabilities.value[sourceId]);
+  function sectionsOf(postSourceId: string) {
+    return postSourceSections(capabilities.value[postSourceId]);
   }
 
   /** Whether a source's adapter is configured here and can capture. */
-  function canCapture(sourceId: string) {
-    const metadata = capabilities.value[sourceId];
-    return metadata?.configuration.readiness === SourceReadiness.Ready && metadata.workKinds.includes(WorkKind.Capture);
+  function canCapture(postSourceId: string) {
+    const metadata = capabilities.value[postSourceId];
+    return (
+      metadata?.configuration.readiness === PostSourceReadiness.Ready && metadata.workKinds.includes(WorkKind.Capture)
+    );
   }
 
   /** The source as the Sources area shows it: sections, last collection and health. */
-  function overviewOf(sourceId: string) {
-    return overviews.value.find((item) => item.sourceId === sourceId);
+  function overviewOf(postSourceId: string) {
+    return overviews.value.find((item) => item.postSourceId === postSourceId);
   }
 
   function publisherOf(postPublisherId?: string) {
@@ -335,14 +339,14 @@ export function createScfdConsole(options: ScfdConsoleOptions) {
   }
 
   /** A source's display name: the overview's, else the registry's name or handle. */
-  function sourceName(sourceId: string) {
-    const source = sourceOf(sourceId);
-    return overviewOf(sourceId)?.name ?? source?.name ?? source?.handle ?? 'Source';
+  function sourceName(postSourceId: string) {
+    const source = postSourceOf(postSourceId);
+    return overviewOf(postSourceId)?.name ?? source?.name ?? source?.handle ?? 'Source';
   }
 
   /** The adapter section a URL belongs to, if any. */
-  function adapterSectionOf(sourceId: string, url?: string): SourceSection | undefined {
-    return url ? sectionsOf(sourceId).find((section) => sameSection(url, section.url)) : undefined;
+  function adapterSectionOf(postSourceId: string, url?: string): PostSourceSection | undefined {
+    return url ? sectionsOf(postSourceId).find((section) => sameSection(url, section.url)) : undefined;
   }
 
   /** The adapter section a pipeline follows, if its address matches one. */
@@ -350,9 +354,9 @@ export function createScfdConsole(options: ScfdConsoleOptions) {
     const pipeline = pipelineOf(pipelineId);
     const owner = overviews.value.find((item) => item.sections.some((row) => row.pipelineId === pipelineId));
     const section = owner?.sections.find((item) => item.pipelineId === pipelineId);
-    const sourceId = pipeline?.sourceId ?? owner?.sourceId;
+    const postSourceId = pipeline?.postSourceId ?? owner?.postSourceId;
     const url = pipeline?.scope.url ?? section?.url;
-    return { pipeline, section, url, adapter: sourceId ? adapterSectionOf(sourceId, url) : undefined };
+    return { pipeline, section, url, adapter: postSourceId ? adapterSectionOf(postSourceId, url) : undefined };
   }
 
   /** Names a section as the adapter does (`Fashion`), else by the name its collection was given. */
@@ -436,7 +440,7 @@ export function createScfdConsole(options: ScfdConsoleOptions) {
       }
       if (run.status !== RunStatus.Failed && run.status !== RunStatus.Interrupted) continue;
       watchedRuns.delete(id);
-      const title = `${sourceName(watched.sourceId)} collection failed`;
+      const title = `${sourceName(watched.postSourceId)} collection failed`;
       const problem = runProblem(run);
       const description = problem ? problem.sentence || problem.label : undefined;
       if (options.feedback)
@@ -446,18 +450,18 @@ export function createScfdConsole(options: ScfdConsoleOptions) {
   }
 
   /** Reads each source's adapter metadata once per connection; a failed read is asked again on the next refresh. */
-  async function loadCapabilities(onlySourceId?: string) {
+  async function loadCapabilities(onlyPostSourceId?: string) {
     const api = client.value;
     if (!api || !ready.value) return;
     const ids = [
-      ...new Set([...sources.value.map((item) => item.id), ...pipelines.value.map((item) => item.sourceId)]),
-    ].filter((id) => (!onlySourceId || id === onlySourceId) && !capabilityRequested.has(id));
+      ...new Set([...sources.value.map((item) => item.id), ...pipelines.value.map((item) => item.postSourceId)]),
+    ].filter((id) => (!onlyPostSourceId || id === onlyPostSourceId) && !capabilityRequested.has(id));
     if (!ids.length) return;
     for (const id of ids) capabilityRequested.add(id);
     const signal = capabilityRead.signal;
     await Promise.all(
       ids.map(async (id) => {
-        const result = await api.getSourceCapabilities(id, signal);
+        const result = await api.getPostSourceCapabilities(id, signal);
         if (disposed || signal.aborted || client.value !== api) return;
         if (result.ok) {
           capabilities.value = { ...capabilities.value, [id]: result.value };
@@ -474,9 +478,9 @@ export function createScfdConsole(options: ScfdConsoleOptions) {
   }
 
   /** Explicitly retries missing metadata without discarding the previous successful description. */
-  function retryCapabilities(sourceId: string) {
-    capabilityRequested.delete(sourceId);
-    return loadCapabilities(sourceId);
+  function retryCapabilities(postSourceId: string) {
+    capabilityRequested.delete(postSourceId);
+    return loadCapabilities(postSourceId);
   }
 
   /** Loads every pipeline's runs; the API lists runs per pipeline only. A read that hangs fails as timed out. */
@@ -527,7 +531,7 @@ export function createScfdConsole(options: ScfdConsoleOptions) {
     const superseded = () => controller.signal.aborted || disposed || client.value !== api;
     const reading = timed(controller.signal);
     try {
-      const overviewRead = api.listSourceOverview(reading).then((result) => {
+      const overviewRead = api.listPostSourceOverview(reading).then((result) => {
         // The source pages wait on the overview alone, so it lands without waiting for the other lists.
         if (result.ok && !superseded()) {
           overviews.value = result.value;
@@ -535,28 +539,30 @@ export function createScfdConsole(options: ScfdConsoleOptions) {
         }
         return result;
       });
-      const [sourceResult, pipelineResult, overviewResult, publisherResult, subscriptionResult] = await Promise.all([
-        api.listSources(reading),
-        api.listPipelines(reading),
-        overviewRead,
-        api.listPostPublishers(reading),
-        api.listSubscriptions(reading),
-      ]);
+      const [postSourceResult, pipelineResult, overviewResult, publisherResult, subscriptionResult] = await Promise.all(
+        [
+          api.listPostSources(reading),
+          api.listPipelines(reading),
+          overviewRead,
+          api.listPostPublishers(reading),
+          api.listSubscriptions(reading),
+        ],
+      );
       if (superseded()) return;
-      sourceListState.value = sourceResult.ok ? ReadState.Ready : failedState(sourceListState.value);
-      if (sourceResult.ok) sources.value = sourceResult.value;
+      postSourceListState.value = postSourceResult.ok ? ReadState.Ready : failedState(postSourceListState.value);
+      if (postSourceResult.ok) sources.value = postSourceResult.value;
       if (pipelineResult.ok) pipelines.value = pipelineResult.value;
       // Capabilities need only the sources and pipelines, so they start before the runs.
       void loadCapabilities();
-      if (!overviewResult.ok && sourceResult.ok) {
+      if (!overviewResult.ok && postSourceResult.ok) {
         // A failed summary refresh must not undo a successfully refreshed source gate.
-        const registry = new Map(sourceResult.value.map((source) => [source.id, source]));
+        const registry = new Map(postSourceResult.value.map((source) => [source.id, source]));
         overviews.value = overviews.value.map((overview) => {
-          const source = registry.get(overview.sourceId);
+          const source = registry.get(overview.postSourceId);
           return source
             ? {
                 ...overview,
-                ...(overview.sourceState !== undefined ? { sourceState: source.state } : {}),
+                ...(overview.postSourceState !== undefined ? { postSourceState: source.state } : {}),
                 permission: source.permission,
               }
             : overview;
@@ -568,7 +574,7 @@ export function createScfdConsole(options: ScfdConsoleOptions) {
       subscriptionState.value = subscriptionResult.ok ? 'ready' : failedState(subscriptionState.value);
       await loadRuns(api, controller.signal);
       if (superseded()) return;
-      const failedRead = [sourceResult, pipelineResult].find((result) => !result.ok);
+      const failedRead = [postSourceResult, pipelineResult].find((result) => !result.ok);
       const overviewFailure = options.feedback && !overviewResult.ok ? overviewResult.failure : undefined;
       reportRefreshFailure(failedRead?.failure ?? overviewFailure);
       reportWatchedRuns();
@@ -577,7 +583,7 @@ export function createScfdConsole(options: ScfdConsoleOptions) {
       if (!catalogRequested) void loadCatalog();
     } catch {
       if (!controller.signal.aborted) {
-        sourceListState.value = failedState(sourceListState.value);
+        postSourceListState.value = failedState(postSourceListState.value);
         overviewState.value = failedState(overviewState.value);
         subscriptionState.value = failedState(subscriptionState.value);
         if (options.feedback) reportRefreshFailure(ApiFailureFactory.create('protocol'));
@@ -601,7 +607,7 @@ export function createScfdConsole(options: ScfdConsoleOptions) {
     catalogRead = controller;
     const reading = (async () => {
       try {
-        const result = await api.listSourceCatalog(controller.signal);
+        const result = await api.listPostSourceCatalog(controller.signal);
         if (controller.signal.aborted || disposed || client.value !== api) return;
         if (result.ok) catalog.value = result.value;
         catalogState.value = result.ok ? 'ready' : failedState(catalogState.value);
@@ -648,7 +654,7 @@ export function createScfdConsole(options: ScfdConsoleOptions) {
     try {
       ready.value = false;
       const [result, tenantResult] = await Promise.all([
-        api.listSources(controller.signal),
+        api.listPostSources(controller.signal),
         api.listTenants(controller.signal),
       ]);
       if (disposed || controller.signal.aborted || client.value !== api) return;
@@ -688,7 +694,7 @@ export function createScfdConsole(options: ScfdConsoleOptions) {
     focusedPipelineId.value = '';
     loaded.value = false;
     sources.value = [];
-    sourceListState.value = ReadState.Loading;
+    postSourceListState.value = ReadState.Loading;
     pipelines.value = [];
     runsByPipeline.value = {};
     runStates.value = {};
@@ -841,12 +847,12 @@ export function createScfdConsole(options: ScfdConsoleOptions) {
 
   /** Declares a pipeline from a source and one of its sections; resolves the new pipeline, or nothing on failure. */
   async function declarePipeline(draft: PipelineDraft): Promise<PipelineModel | undefined> {
-    if (!canCapture(draft.sourceId)) return undefined;
+    if (!canCapture(draft.postSourceId)) return undefined;
     let created: PipelineModel | undefined;
     await mutate(async (api, signal) => {
       const result = await api.declarePipeline(
         {
-          sourceId: draft.sourceId,
+          postSourceId: draft.postSourceId,
           name: draft.name?.trim() || undefined,
           scope: draft.sectionUrl ? { url: draft.sectionUrl, restrictToPath: draft.restrictToPath ?? true } : {},
           pinned: true,
@@ -874,7 +880,7 @@ export function createScfdConsole(options: ScfdConsoleOptions) {
   }
 
   /** Saves a custom URL as a pinned pipeline without starting or scheduling a collection. */
-  async function declareCustomPipeline(sourceId: string, url: string, limits: PipelineUpdate['limits']) {
+  async function declareCustomPipeline(postSourceId: string, url: string, limits: PipelineUpdate['limits']) {
     if (!canOperate.value || !can('pipelines:manage') || !ready.value) return undefined;
     const profileUrl = url.trim();
     let name = profileUrl;
@@ -888,7 +894,7 @@ export function createScfdConsole(options: ScfdConsoleOptions) {
     await mutate(async (api, signal) => {
       const result = await api.declarePipeline(
         {
-          sourceId,
+          postSourceId,
           name: name.slice(0, 200),
           scope: { url: profileUrl, restrictToPath: false, parameters: {} },
           limits,
@@ -972,16 +978,16 @@ export function createScfdConsole(options: ScfdConsoleOptions) {
    * Turns a section's collecting on or off. On, a section nobody collects yet gets its own pipeline from the section's
    * URL, never a typed one; an existing one enables its capture and resumes. Off disables its capture schedule.
    */
-  async function setSectionCollecting(sourceId: string, section: SourceSection, on: boolean): Promise<boolean> {
+  async function setSectionCollecting(postSourceId: string, section: PostSourceSection, on: boolean): Promise<boolean> {
     const existing = pipelines.value.find(
       (pipeline) =>
-        pipeline.sourceId === sourceId && !!pipeline.scope.url && sameSection(pipeline.scope.url, section.url),
+        pipeline.postSourceId === postSourceId && !!pipeline.scope.url && sameSection(pipeline.scope.url, section.url),
     );
     if (!existing) {
       if (!on) return true;
       const created = await declarePipeline({
-        sourceId,
-        name: `${sourceName(sourceId)} · ${section.label}`,
+        postSourceId,
+        name: `${sourceName(postSourceId)} · ${section.label}`,
         sectionUrl: section.url,
         restrictToPath: section.restrictToPath ?? true,
         everyMinutes: 360,
@@ -1038,10 +1044,10 @@ export function createScfdConsole(options: ScfdConsoleOptions) {
    * Queues the configured entry stage for each enabled section, including legacy capture. The session watches each
    * run it starts and reports one that later ends failed.
    */
-  function collectNow(sourceId: string, options?: ActionOptions) {
-    const source = sourceOf(sourceId);
-    if (source && source.state !== SourceState.Active) return Promise.resolve(false);
-    const sections = overviewOf(sourceId)
+  function collectNow(postSourceId: string, options?: ActionOptions) {
+    const source = postSourceOf(postSourceId);
+    if (source && source.state !== PostSourceState.Active) return Promise.resolve(false);
+    const sections = overviewOf(postSourceId)
       ?.sections.filter((section) => !section.paused && (section.postFollowUpCaptureKind || section.collecting))
       .map((item) => ({ id: item.pipelineId, kind: item.postFollowUpCaptureKind ?? WorkKind.Capture }));
     if (!sections?.length) return Promise.resolve(false);
@@ -1051,7 +1057,7 @@ export function createScfdConsole(options: ScfdConsoleOptions) {
         for (const section of sections) {
           last = await api.startRun(section.id, section.kind, signal);
           if (!last.ok) return last;
-          watchedRuns.set(last.value.id, { sourceId });
+          watchedRuns.set(last.value.id, { postSourceId });
         }
         return last!;
       },
@@ -1064,14 +1070,14 @@ export function createScfdConsole(options: ScfdConsoleOptions) {
    * Cancels each queued or running run of a source's sections, one after another, as one action: the loaded runs of
    * its pipelines, and its last collection while that is active and not among them. Resolves `true` once all stopped.
    */
-  function stopSourceRuns(sourceId: string, options?: ActionOptions) {
+  function stopPostSourceRuns(postSourceId: string, options?: ActionOptions) {
     const active = (status: RunStatus) => status === RunStatus.Queued || status === RunStatus.Running;
     const ids = pipelines.value
-      .filter((pipeline) => pipeline.sourceId === sourceId)
+      .filter((pipeline) => pipeline.postSourceId === postSourceId)
       .flatMap((pipeline) => runsOf(pipeline.id))
       .filter((run) => active(run.status))
       .map((run) => run.id);
-    const last = overviewOf(sourceId)?.lastPostFollowUpCapture;
+    const last = overviewOf(postSourceId)?.lastPostFollowUpCapture;
     if (last && active(last.status) && !runs.value.some((run) => run.id === last.runId)) ids.push(last.runId);
     if (!ids.length) return Promise.resolve(false);
     return mutate(
@@ -1089,16 +1095,16 @@ export function createScfdConsole(options: ScfdConsoleOptions) {
   }
 
   /** Changes the source's master gate while preserving every section's individual settings. */
-  function setSourcePaused(sourceId: string, paused: boolean, options?: ActionOptions) {
-    const overview = overviewOf(sourceId);
-    const reason = sourcePauseReason(overview?.sourceState, overview?.sourceState !== undefined);
+  function setPostSourcePaused(postSourceId: string, paused: boolean, options?: ActionOptions) {
+    const overview = overviewOf(postSourceId);
+    const reason = postSourcePauseReason(overview?.postSourceState, overview?.postSourceState !== undefined);
     if (reason) {
       if (!options?.quiet) failure.value = reason;
       return Promise.resolve(false);
     }
     return mutate(
-      (api, signal) => api.updateSource(sourceId, { paused }, signal),
-      paused ? `${sourceName(sourceId)} is disabled.` : `${sourceName(sourceId)} is enabled.`,
+      (api, signal) => api.updatePostSource(postSourceId, { paused }, signal),
+      paused ? `${sourceName(postSourceId)} is disabled.` : `${sourceName(postSourceId)} is enabled.`,
       options,
     );
   }
@@ -1107,11 +1113,11 @@ export function createScfdConsole(options: ScfdConsoleOptions) {
    * Turns a catalog entry on or off for this instance. A `new` entry is set up first, so a failure keeps the entry as
    * it was; `name` words the notice when the catalog is not loaded. Resolves `true` on success.
    */
-  async function setCatalogSourceTurnedOn(key: string, turnedOn: boolean, name?: string) {
+  async function setCatalogPostSourceTurnedOn(key: string, turnedOn: boolean, name?: string) {
     const label = name ?? catalog.value.find((entry) => entry.key === key)?.name ?? key;
     const done = await mutate(
       async (api, signal) => {
-        const result = await api.setCatalogSourceTurnedOn(key, turnedOn, signal);
+        const result = await api.setCatalogPostSourceTurnedOn(key, turnedOn, signal);
         if (result.ok && !signal.aborted)
           catalog.value = catalog.value.map((entry) => (entry.key === key ? result.value : entry));
         return result;
@@ -1123,16 +1129,19 @@ export function createScfdConsole(options: ScfdConsoleOptions) {
   }
 
   /** Sets the gap between two page reads of a source. */
-  function setReadingPace(sourceId: string, minDelayMs: number) {
+  function setReadingPace(postSourceId: string, minDelayMs: number) {
     return mutate(
-      (api, signal) => api.setSourceReading(sourceId, { minDelayMs }, signal),
+      (api, signal) => api.setPostSourceReading(postSourceId, { minDelayMs }, signal),
       `Reading pace saved: a page every ${minDelayMs / 1000} s.`,
     );
   }
 
   /** Sets a source's display name or publisher. */
-  function updateSource(sourceId: string, update: SourceUpdate) {
-    return mutate((api, signal) => api.updateSource(sourceId, update, signal), `${sourceName(sourceId)} saved.`);
+  function updatePostSource(postSourceId: string, update: PostSourceUpdate) {
+    return mutate(
+      (api, signal) => api.updatePostSource(postSourceId, update, signal),
+      `${sourceName(postSourceId)} saved.`,
+    );
   }
 
   /** Declares a publisher in the pool; resolves the publisher, or nothing on failure. */
@@ -1151,38 +1160,40 @@ export function createScfdConsole(options: ScfdConsoleOptions) {
   }
 
   /** Reads a source's posts, newest first; the caller holds them. */
-  function readSourcePosts(
-    sourceId: string,
+  function readPostSourcePosts(
+    postSourceId: string,
     signal?: AbortSignal,
-  ): Promise<Result<readonly SourcePostModel[], ApiFailure>> {
+  ): Promise<Result<readonly PostSourcePostModel[], ApiFailure>> {
     const api = client.value;
     return api
-      ? api.listSourcePosts(sourceId, SourcePostsLimit, signal)
+      ? api.listPostSourcePosts(postSourceId, PostSourcePostsLimit, signal)
       : Promise.resolve(ResultExtensions.fail(offline()));
   }
 
-  function querySourcePosts(sourceId: string, query: SourcePostQuery, signal?: AbortSignal) {
+  function queryPostSourcePosts(postSourceId: string, query: PostSourcePostQuery, signal?: AbortSignal) {
     const api = client.value;
-    return api ? api.querySourcePosts(sourceId, query, signal) : Promise.resolve(ResultExtensions.fail(offline()));
+    return api
+      ? api.queryPostSourcePosts(postSourceId, query, signal)
+      : Promise.resolve(ResultExtensions.fail(offline()));
   }
 
   /** Reads one page of a source's processed posts. */
-  function querySourceProcessed(sourceId: string, query: SourceProcessedQuery, signal?: AbortSignal) {
+  function queryPostSourceProcessed(postSourceId: string, query: PostSourceProcessedQuery, signal?: AbortSignal) {
     const api = client.value;
-    return api?.querySourceProcessed
-      ? api.querySourceProcessed(sourceId, query, signal)
+    return api?.queryPostSourceProcessed
+      ? api.queryPostSourceProcessed(postSourceId, query, signal)
       : Promise.resolve(ResultExtensions.fail(offline()));
   }
 
   /** Reads one processed post in full: its tags, extraction with quotes, and each AI pass. */
-  function readSourceProcessedPost(
-    sourceId: string,
+  function readPostSourceProcessedPost(
+    postSourceId: string,
     postId: string,
     signal?: AbortSignal,
-  ): Promise<Result<SourceProcessedPostDetailsModel, ApiFailure>> {
+  ): Promise<Result<PostSourceProcessedPostDetailsModel, ApiFailure>> {
     const api = client.value;
-    return api?.getSourceProcessedPost
-      ? api.getSourceProcessedPost(sourceId, postId, signal)
+    return api?.getPostSourceProcessedPost
+      ? api.getPostSourceProcessedPost(postSourceId, postId, signal)
       : Promise.resolve(ResultExtensions.fail(offline()));
   }
 
@@ -1221,13 +1232,13 @@ export function createScfdConsole(options: ScfdConsoleOptions) {
 
   /** Reads derived output for the post's captures from this source. */
   function readPostProcessing(
-    sourceId: string,
+    postSourceId: string,
     postId: string,
     signal?: AbortSignal,
   ): Promise<Result<readonly PostProcessingModel[], ApiFailure>> {
     const api = client.value;
     return api?.listPostProcessing
-      ? api.listPostProcessing(postId, signal, sourceId)
+      ? api.listPostProcessing(postId, signal, postSourceId)
       : Promise.resolve(ResultExtensions.fail(offline()));
   }
 
@@ -1289,19 +1300,19 @@ export function createScfdConsole(options: ScfdConsoleOptions) {
     focusedPipelineId,
     loaded: loaded as Readonly<Ref<boolean>>,
     tenants: tenants as Readonly<ShallowRef<readonly TenantModel[]>>,
-    sources: sources as Readonly<ShallowRef<readonly SourceModel[]>>,
-    sourceListState: sourceListState as Readonly<Ref<ReadState>>,
+    postSources: sources as Readonly<ShallowRef<readonly PostSourceModel[]>>,
+    postSourceListState: postSourceListState as Readonly<Ref<ReadState>>,
     pipelines: pipelines as Readonly<ShallowRef<readonly PipelineModel[]>>,
     runs,
-    overviews: overviews as Readonly<ShallowRef<readonly SourceOverviewModel[]>>,
+    overviews: overviews as Readonly<ShallowRef<readonly PostSourceOverviewModel[]>>,
     overviewState: overviewState as Readonly<Ref<ReadState>>,
     publishers: publishers as Readonly<ShallowRef<readonly PostPublisherModel[]>>,
-    catalog: catalog as Readonly<ShallowRef<readonly CatalogSourceModel[]>>,
+    catalog: catalog as Readonly<ShallowRef<readonly CatalogPostSourceModel[]>>,
     catalogState: catalogState as Readonly<Ref<ReadState>>,
     availableCount,
     subscriptions: visibleSubscriptions,
     subscriptionState: subscriptionState as Readonly<Ref<ReadState>>,
-    capabilities: capabilities as Readonly<ShallowRef<Readonly<Record<string, SourceCapabilitiesModel>>>>,
+    capabilities: capabilities as Readonly<ShallowRef<Readonly<Record<string, PostSourceCapabilitiesModel>>>>,
     capabilityErrors: capabilityErrors as Readonly<ShallowRef<Readonly<Record<string, string>>>>,
     isOperator: isOperator as ComputedRef<boolean | undefined>,
     localWorkerEnabled: localWorkerEnabled as ComputedRef<boolean | undefined>,
@@ -1309,7 +1320,7 @@ export function createScfdConsole(options: ScfdConsoleOptions) {
     canOperate,
     can,
     canCapture,
-    sourceOf,
+    postSourceOf,
     pipelineOf,
     runsOf,
     runStateOf,
@@ -1345,20 +1356,20 @@ export function createScfdConsole(options: ScfdConsoleOptions) {
     setPipelineCollecting,
     saveSectionSchedule,
     collectNow,
-    stopSourceRuns,
-    setSourcePaused,
-    setCatalogSourceTurnedOn,
+    stopPostSourceRuns,
+    setPostSourcePaused,
+    setCatalogPostSourceTurnedOn,
     setReadingPace,
-    updateSource,
+    updatePostSource,
     createPublisher,
-    readSourcePosts,
-    querySourcePosts,
+    readPostSourcePosts,
+    queryPostSourcePosts,
     readPost,
     canReadPostProcessing,
     readPostProcessing,
     canReadProcessed,
-    querySourceProcessed,
-    readSourceProcessedPost,
+    queryPostSourceProcessed,
+    readPostSourceProcessedPost,
     pageTitle,
     canReadSubjects,
     searchSubjects,

@@ -79,8 +79,8 @@ Counts what the saved selector would deliver over the pool's live posts that cha
 days, at most 365; at most 5,000 posts, `truncated` past it), before or after a change. It reads the subscription's own
 tenant and judges each post as delivery does.
 
-- stdout: `{ subscription, selectorVersion, sinceUtc, considered, tagged, matched, noMatch, pending, truncated, sources, clauses, samples, nearMisses }`.
-  `tagged` over `considered` is the coverage; `sources` counts per source of each post's context link, so a post no
+- stdout: `{ subscription, selectorVersion, sinceUtc, considered, tagged, matched, noMatch, pending, truncated, postSources, clauses, samples, nearMisses }`.
+  `tagged` over `considered` is the coverage; `postSources` counts per source of each post's context link, so a post no
   source clause admits is in `considered` and in no source row.
 - `clauses`: per subject term (`domain:…`, `topic:…`) the matched posts that stop matching without it (`adds`), per
   exclusion (`except:…`, `exclude-domain:…`, `exclude-topic:…`, `exclude-timeframe:…`, `type`) the posts that would match
@@ -102,7 +102,7 @@ Judges every post of the pool that changed since `--since` (default 7 days back,
 - `items` list the disagreements, filter-only first, then selector-only, then the pending posts with `--pending`, each in
   post id order, together at most `--limit` (default 50, 1 to 1,000); the counts always cover every post.
   `--counts-only` lists none and excludes `--limit` and `--pending`.
-- An item carries `postId`, `source` (`{family}/{handle}` of the context link), `title` and `titleEn` (scrubbed and cut to
+- An item carries `postId`, `postSource` (`{family}/{handle}` of the context link), `title` and `titleEn` (scrubbed and cut to
   140 characters as in § Preview), `filter` (`yes` · `no` · `undecided`), `selector`
   (`match` · `noMatch` · `pending`), the `clauses` behind it, `subjectType`, the most specific `domains`, `topics` and the
   `timeframe` of the Layer 1 answer. stderr lists the same disagreements without titles.
@@ -129,9 +129,9 @@ adopter.
 Ocharo's selector is `ocharo setup … --selector` (`deployment.md` § Provisioning Ocharo on a target); `--selector-reset`
 puts the shipped file back after a client's edit. The file, `ocharo-selector.json` (format `ocharo-selector@1`), sets
 `followRegistry: true` (optional, false by default): setup binds the post publisher of every registry publisher the
-instance provisions, matched by its `key` (the registry's publisher id), in registry rank order, each with `postPublisher` and `sourceName` in its context. Its `sources[]`
+instance provisions, matched by its `key` (the registry's publisher id), in registry rank order, each with `postPublisher` and `sourceName` in its context. Its `postSources[]`
 entries then only override a publisher's context (CAEx and Uzexpocentre keep `defaultKind`), and a listed publisher that
-is not provisioned is skipped; an instance with no registry publisher refuses, and `sources` may be empty only with the
+is not provisioned is skipped; an instance with no registry publisher refuses, and `postSources` may be empty only with the
 flag. Without it the file lists the publishers it binds and refuses one that is missing. A consumer's cutover to
 a selector subscription runs in this order:
 

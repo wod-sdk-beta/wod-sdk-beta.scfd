@@ -22,16 +22,16 @@ export interface ConsoleSection {
 }
 
 /** The routes of one source's page: Overview, its tabs, and one of its posts. */
-export const SourceRoutes = [
+export const PostSourceRoutes = [
   RouteName.Source,
-  RouteName.SourcePosts,
-  RouteName.SourceProcessed,
-  RouteName.SourceProcessedPost,
-  RouteName.SourcePost,
-  RouteName.SourcePipelines,
-  RouteName.SourceRun,
-  RouteName.SourceRuns,
-  RouteName.SourceSettings,
+  RouteName.PostSourcePosts,
+  RouteName.PostSourceProcessed,
+  RouteName.PostSourceProcessedPost,
+  RouteName.PostSourcePost,
+  RouteName.PostSourcePipelines,
+  RouteName.PostSourceRun,
+  RouteName.PostSourceRuns,
+  RouteName.PostSourceSettings,
 ] as const;
 
 /** The routed views of a pipeline and its stages. */
@@ -52,7 +52,7 @@ export const ConsoleSections: readonly ConsoleSection[] = [
   {
     label: 'Collect',
     destinations: [
-      { label: 'Sources', route: RouteName.Sources, icon: ConsoleIconKey.Sources, within: SourceRoutes },
+      { label: 'Sources', route: RouteName.Sources, icon: ConsoleIconKey.Sources, within: PostSourceRoutes },
       { label: 'Available', route: RouteName.Available, icon: ConsoleIconKey.Available, operatorOnly: true },
       { label: 'Pipelines', route: RouteName.Pipelines, icon: ConsoleIconKey.Pipelines, within: PipelineRoutes },
       { label: 'Subjects', route: RouteName.Subjects, icon: ConsoleIconKey.Subjects, within: [RouteName.Subject] },
@@ -91,8 +91,8 @@ export function destinationOf(route: string) {
 }
 
 /** Whether a route is one source's page or one of its tabs. */
-export function isSourceRoute(route: string) {
-  return (SourceRoutes as readonly string[]).includes(route);
+export function isPostSourceRoute(route: string) {
+  return (PostSourceRoutes as readonly string[]).includes(route);
 }
 
 export function isPipelineRoute(route: string) {

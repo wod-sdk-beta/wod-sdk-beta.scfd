@@ -67,10 +67,10 @@ def main():
     tenant = next((row for row in request("/api/tenants") if row["slug"] == args.tenant), None)
     if tenant is None:
         tenant = request("/api/tenants", {"slug": args.tenant, "name": "OLX verification"})
-    source = next((row for row in request("/api/sources")
+    source = next((row for row in request("/api/post-sources")
                    if row["handle"] == source_url.hostname and row["family"] == "site"), None)
     if source is None:
-        source = request("/api/sources", {
+        source = request("/api/post-sources", {
             "family": "site", "handle": source_url.hostname,
             "posture": "ownFetch", "permission": "open",
             "aiAllowed": False, "robotsPolicy": "obey", "checkPolicy": "web-direct",
@@ -78,10 +78,10 @@ def main():
     if source["aiAllowed"] or source["robotsPolicy"] != "obey":
         raise RuntimeError("Existing source settings differ from the verification setup.")
     pipeline = next((row for row in request("/api/pipelines")
-                     if row["sourceId"] == source["id"] and row["scope"].get("url") == target), None)
+                     if row["postSourceId"] == source["id"] and row["scope"].get("url") == target), None)
     if pipeline is None:
         pipeline = request("/api/pipelines", {
-            "sourceId": source["id"], "name": "OLX · Tashkent · verification",
+            "postSourceId": source["id"], "name": "OLX · Tashkent · verification",
             "scope": {"url": target, "parameters": {}}, "schedules": [], "ai": "off",
             "limits": {"maxPages": 3, "maxItems": 2, "maxRequests": 8, "maxBytes": 12582912,
                        "maxDuration": "PT2M", "maxProbes": 2},
@@ -105,7 +105,7 @@ def main():
     current = [post for post in posts if any(link.get("lastCheckRunId") == run["id"] for link in post["links"])]
     events = request("/api/subscriptions/" + subscription["id"] + "/events")
     evidence = {"sourceUrl": target, "tenantId": tenant["id"],
-                "sourceId": source["id"], "pipelineId": pipeline["id"], "subscriptionId": subscription["id"],
+                "postSourceId": source["id"], "pipelineId": pipeline["id"], "subscriptionId": subscription["id"],
                 "run": run, "posts": current, "delivery": events, "fullCoverage": False}
     args.output.parent.mkdir(parents=True, exist_ok=True)
     args.output.write_text(json.dumps(evidence, ensure_ascii=False, indent=2) + "\n")

@@ -11,7 +11,7 @@ public sealed record PostProcessingModel
     public required Guid CaptureId { get; init; }
 
     /// <summary>Gets the source that supplied the input.</summary>
-    public required Guid SourceId { get; init; }
+    public required Guid PostSourceId { get; init; }
 
     /// <summary>Gets the source link.</summary>
     public required Guid LinkId { get; init; }

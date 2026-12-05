@@ -28,14 +28,14 @@ export const SidebarRowClass = 'pointer-coarse:[[data-sidebar-drawer]_&]:h-11';
 export const declared: readonly TouchAllowance[] = [
   {
     id: 'reveal',
-    why: 'SourcePostsTab: under (hover: none) a card shows its image arrows and photo dots at rest',
+    why: 'PostSourcePostsTab: under (hover: none) a card shows its image arrows and photo dots at rest',
     matches: (element) => element.touchChange === 'reveal',
     props: ['opacity'],
     kind: 'difference',
   },
   {
     id: 'dense',
-    why: 'SourceRunsTab: the runs table is a dense list; in its card layout the targets sit 4px apart and keep a 24px reach each',
+    why: 'PostSourceRunsTab: the runs table is a dense list; in its card layout the targets sit 4px apart and keep a 24px reach each',
     matches: (element) => element.touchChange === 'dense',
     kind: 'reach',
   },

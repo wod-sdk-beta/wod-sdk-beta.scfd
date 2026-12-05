@@ -6,9 +6,9 @@ import { Icon } from '@wow-two-beta/fe/foundation/icons';
 import { InertPill, InertPillVariant } from '@wow-two-beta/fe/presentation/display';
 import { Tooltip } from '@wow-two-beta/fe/presentation/overlays';
 import {
-  type SourceListingSummary,
-  type SourceOverviewModel,
-  type SourceProcessedPostModel,
+  type PostSourceListingSummary,
+  type PostSourceOverviewModel,
+  type PostSourceProcessedPostModel,
   SubjectType,
   ExtractionStatus,
   ExtractionUseCase,
@@ -29,8 +29,8 @@ import { ExtendedPlacement } from './ExtendedPlacement';
  */
 defineOptions({ name: 'ProcessedPostCard' });
 const props = defineProps<{
-  source: Pick<SourceOverviewModel, 'sourceId' | 'family' | 'faviconUrl'>;
-  post: SourceProcessedPostModel;
+  source: Pick<PostSourceOverviewModel, 'postSourceId' | 'family' | 'faviconUrl'>;
+  post: PostSourceProcessedPostModel;
 }>();
 
 const tags = computed(() => props.post.tags);
@@ -38,7 +38,7 @@ const extraction = computed(() => props.post.extraction);
 const formatIcon = computed(() => eventKindIconOf(extraction.value?.event?.format));
 const flags = computed(() => unsureFlags(tags.value, extraction.value));
 const flagNames = computed(() => flags.value.map((flag) => flag.field).join(', '));
-const listing = computed<SourceListingSummary | undefined>(() => {
+const listing = computed<PostSourceListingSummary | undefined>(() => {
   const value = extraction.value?.status === ExtractionStatus.Done ? extraction.value.listing : undefined;
   if (!value && tags.value.subjectType !== SubjectType.Listing && props.post.kind !== SubjectType.Listing)
     return undefined;
@@ -69,7 +69,7 @@ const summary = computed(() => {
   return [];
 });
 const place = computed(
-  () => ({ kind: PlaceKind.Source, id: props.source.sourceId, processed: props.post.postId }) as const,
+  () => ({ kind: PlaceKind.Source, id: props.source.postSourceId, processed: props.post.postId }) as const,
 );
 const extractionLabel = computed(() =>
   extraction.value?.useCase === ExtractionUseCase.ExtractListing ? 'Listing extraction' : 'Event extraction',

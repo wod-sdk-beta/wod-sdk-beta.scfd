@@ -65,13 +65,13 @@ public sealed class EngineIsolationTests
         var runs = scope.ServiceProvider.GetRequiredService<IRunBroker>();
         var brokenRun = EngineHost.Data(await runs.StartAsync(broken.PipelineId));
         var healthyRun = EngineHost.Data(await runs.StartAsync(healthy.PipelineId));
-        await host.ExecuteAsync("""UPDATE scfd.runs SET frozen='{"source":42}'::jsonb WHERE id=@run""", ("run", brokenRun.Id));
+        await host.ExecuteAsync("""UPDATE scfd.runs SET frozen='{"postSource":42}'::jsonb WHERE id=@run""", ("run", brokenRun.Id));
 
         (await host.DrainAsync()).Should().Be(2, "the healthy run's listing and detail run; the broken item is failed, not run");
 
         (await host.ScalarAsync<string>("SELECT state FROM scfd.work_item WHERE run_id=@run", ("run", brokenRun.Id))).Should().Be("failed");
         (await host.ScalarAsync<string>("SELECT last_error FROM scfd.work_item WHERE run_id=@run", ("run", brokenRun.Id)))
-            .Should().Be("The run's frozen settings could not be read (JsonException at $.source).");
+            .Should().Be("The run's frozen settings could not be read (JsonException at $.postSource).");
         (await host.ScalarAsync<string>("SELECT status FROM scfd.runs WHERE id=@run", ("run", brokenRun.Id))).Should().Be("failed");
         EngineHost.Data(await runs.GetAsync(healthyRun.Id)).Status.Should().Be(RunStatus.Completed);
         host.Fetcher.Calls.Should().NotContain(url => url.Contains("alpha.uz", StringComparison.Ordinal));
@@ -270,12 +270,12 @@ public sealed class EngineIsolationTests
 
     private sealed class RefusingPostBroker(IPostBroker inner) : IPostBroker
     {
-        public Task<Result<CaptureSaveResult>> SaveCaptureAsync(Guid sourceId, Guid? runId, Capture capture,
+        public Task<Result<CaptureSaveResult>> SaveCaptureAsync(Guid postSourceId, Guid? runId, Capture capture,
             PostEnvelope envelope, CancellationToken cancellationToken = default) =>
             Task.FromResult(Result<CaptureSaveResult>.Fail(AppErrorFactory.Validation(StoreMessage)));
 
-        public Task<Result<PostModel>> ObserveLinkAsync(Guid sourceId, LinkObservation observation, Guid? runId = null,
-            CancellationToken cancellationToken = default) => inner.ObserveLinkAsync(sourceId, observation, runId, cancellationToken);
+        public Task<Result<PostModel>> ObserveLinkAsync(Guid postSourceId, LinkObservation observation, Guid? runId = null,
+            CancellationToken cancellationToken = default) => inner.ObserveLinkAsync(postSourceId, observation, runId, cancellationToken);
 
         public Task<Result<PostModel>> GetPostAsync(Guid postId, CancellationToken cancellationToken = default) =>
             inner.GetPostAsync(postId, cancellationToken);

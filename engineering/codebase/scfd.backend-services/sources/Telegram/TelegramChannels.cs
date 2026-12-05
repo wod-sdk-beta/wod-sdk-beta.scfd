@@ -14,7 +14,7 @@ public static partial class TelegramChannels
 
     /// <summary>Returns the registry handle of a channel, <c>tg:{username}</c>.</summary>
     /// <param name="username">The channel's lowercase public username.</param>
-    public static string Handle(string username) => SourceConstants.TelegramHandlePrefix + username;
+    public static string Handle(string username) => PostSourceConstants.TelegramHandlePrefix + username;
 
     /// <summary>Returns the public preview page of a channel's newest messages.</summary>
     /// <param name="username">The channel's lowercase public username.</param>
@@ -37,11 +37,11 @@ public static partial class TelegramChannels
     {
         username = string.Empty;
 
-        if (handle is null || !handle.StartsWith(SourceConstants.TelegramHandlePrefix, StringComparison.Ordinal)
-            || !Username().IsMatch(handle[SourceConstants.TelegramHandlePrefix.Length..]))
+        if (handle is null || !handle.StartsWith(PostSourceConstants.TelegramHandlePrefix, StringComparison.Ordinal)
+            || !Username().IsMatch(handle[PostSourceConstants.TelegramHandlePrefix.Length..]))
             return false;
 
-        username = handle[SourceConstants.TelegramHandlePrefix.Length..];
+        username = handle[PostSourceConstants.TelegramHandlePrefix.Length..];
         return true;
     }
 

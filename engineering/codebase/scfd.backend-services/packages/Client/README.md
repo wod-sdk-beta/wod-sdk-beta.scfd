@@ -15,7 +15,7 @@ services.AddScfdClient(options =>
 });
 services.AddScfdDataClient(); // Client.Delivery: IPostBroker, IDeliveryBroker
 services.AddScfdRunClient();  // Client.Runs: IRunBroker
-services.AddScfdSourceClient(); // Client.Sources: ISourceOverviewBroker
+services.AddScfdPostSourceClient(); // Client.Sources: IPostSourceOverviewBroker
 services.AddScfdSubjectClient(); // Client.Subjects: ISubjectsBroker, under posts:read
 ```
 
@@ -38,7 +38,7 @@ services.AddScfdDataClient(); // takes the same token
 
 The resource defaults to `BaseAddress` with its trailing slash. Set `ApiKey` or `Identity`, not both.
 
-- `IScfdReadBroker` — `GetAllSources` and `GetPostById`. Registered by `AddScfdClient` and
+- `IScfdReadBroker` — `GetAllPostSources` and `GetPostById`. Registered by `AddScfdClient` and
   available with the `posts:read` scope.
 - `IRealEstateSearchBroker` — `SearchListings` on the real-estate host's category routes. Registered by
   `AddScfdRealEstateClient` with its own URL and credential.
@@ -46,7 +46,7 @@ The resource defaults to `BaseAddress` with its trailing slash. Set `ApiKey` or 
   `X-Api-Key`.
 - `IRunBroker` — pipeline executions, cancellation, pause controls, container-scoped host health and a source host's
   reading pace.
-- `ISourceOverviewBroker` — the console's per-source overview, a source's posts and a post's revisions.
+- `IPostSourceOverviewBroker` — the console's per-source overview, a source's posts and a post's revisions.
 - `IPostBroker` — post queries and operator-only ingestion and merge controls.
 - `IDeliveryBroker` — tenant-owned subscriptions and pull cursors; replaying a cursor replays its stable event IDs.
 - `ISubjectsBroker` — subjects of a visible container: search with years, a subject's timeline, its posts per year,

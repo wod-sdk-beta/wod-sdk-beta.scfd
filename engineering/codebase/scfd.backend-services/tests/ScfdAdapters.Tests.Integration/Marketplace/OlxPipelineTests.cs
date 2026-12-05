@@ -28,13 +28,13 @@ using WoW.Two.Sdk.Beta.Be.ScfdAdapters.Marketplace;
 namespace ScfdAdapters.Tests.Integration.Marketplace;
 
 /// <summary>Exercises filtered pagination, durable listing delivery and availability policy over PostgreSQL.</summary>
-[Collection(SourceDeliveryCollection.Name)]
+[Collection(PostSourceDeliveryCollection.Name)]
 public sealed class OlxPipelineTests
 {
     [Fact]
     public async Task Olx_ShouldTraverseFilteredPages_ArchiveListings_AndKeepUnknownChecksInconclusive()
     {
-        string connectionString = await SourcePostgres.NewDatabaseAsync();
+        string connectionString = await PostSourcePostgres.NewDatabaseAsync();
         var clock = new FakeTimeProvider(new DateTimeOffset(2026, 10, 27, 9, 0, 0, TimeSpan.Zero));
         var fetcher = new FixtureFetcher(clock);
         var services = new ServiceCollection().AddLogging().AddSingleton<TimeProvider>(clock);
@@ -42,22 +42,22 @@ public sealed class OlxPipelineTests
         services.AddScfdFetching();
         services.AddScfdReaders().AddScfdExtraction().AddScfdPosts().AddScfdDelivery();
         services.AddScfdEngine();
-        services.AddScfdListingSources();
+        services.AddScfdListingPostSources();
         services.AddSingleton<IPageFetcher>(fetcher);
         await using var provider = services.BuildServiceProvider(validateScopes: true);
         await provider.MigrateScfdOnStartupAsync("olx-fixture");
         await using var scope = provider.CreateAsyncScope();
         var registry = scope.ServiceProvider.GetRequiredService<IRegistrationBroker>();
         Guid tenant = Value(await registry.RegisterTenantAsync(new TenantRegistration { Slug = "olx-test", Name = "OLX test" })).Id;
-        Guid source = Value(await registry.RegisterSourceAsync(new SourceRegistration
+        Guid source = Value(await registry.RegisterPostSourceAsync(new PostSourceRegistration
         {
-            Family = SourceFamily.Site, Handle = "www.olx.uz",
-            Posture = SourcePosture.OwnFetch, AiAllowed = false,
+            Family = PostSourceFamily.Site, Handle = "www.olx.uz",
+            Posture = PostSourcePosture.OwnFetch, AiAllowed = false,
             CheckPolicy = "web-direct",
         })).Id;
         Guid pipeline = Value(await registry.DeclarePipelineAsync(new PipelineDeclaration
         {
-            SourceId = source, Name = "OLX fixture",
+            PostSourceId = source, Name = "OLX fixture",
             Scope = new() { Url = "https://www.olx.uz/oz/elektronika/?q=desk&search%5Bfilter_float_price%3Ato%5D=10000000" },
             Limits = new() { MaxPages = 10, MaxItems = 10, MaxRequests = 20 },
         })).Id;

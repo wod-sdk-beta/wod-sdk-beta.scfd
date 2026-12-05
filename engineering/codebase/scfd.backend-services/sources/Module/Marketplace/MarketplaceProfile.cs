@@ -72,7 +72,7 @@ public sealed record MarketplaceSite(string Key, string Handle, string Name, str
     /// <summary>Gets Realt24's public Tashkent apartment rent and sale catalogs.</summary>
     public static MarketplaceSite Realt24 { get; } = new("realt24-uz", "realt24.uz", "Realt24", "Realt24", "none");
     /// <summary>Gets SalomUy's public Tashkent resale apartment catalog.</summary>
-    public static MarketplaceSite SalomUy { get; } = new(SalomUySourceAdapter.SourceKey, SalomUySourceAdapter.Host, "SalomUy", "SalomUy", "none");
+    public static MarketplaceSite SalomUy { get; } = new(SalomUySourceAdapter.PostSourceKey, SalomUySourceAdapter.Host, "SalomUy", "SalomUy", "none");
     /// <summary>Gets Immo's public Tashkent apartment sale and new-build complex catalogs.</summary>
     public static MarketplaceSite Immo { get; } = new("immo-uz", "immo.uz", "Immo", "Immo", "none");
     /// <summary>Gets Etagi's public Tashkent apartment sale and rent catalogs.</summary>

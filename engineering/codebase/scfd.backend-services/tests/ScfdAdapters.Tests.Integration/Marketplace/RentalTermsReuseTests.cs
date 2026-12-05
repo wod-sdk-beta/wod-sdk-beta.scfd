@@ -29,7 +29,7 @@ namespace ScfdAdapters.Tests.Integration.Marketplace;
 
 /// <summary>rental-terms@2 over PostgreSQL: a newer capture whose description did not change keeps the earlier answer
 /// without a model call; a changed description is sent again.</summary>
-[Collection(SourceDeliveryCollection.Name)]
+[Collection(PostSourceDeliveryCollection.Name)]
 public sealed class RentalTermsReuseTests
 {
     private const string Route = "fixture/lease-model";
@@ -50,7 +50,7 @@ public sealed class RentalTermsReuseTests
         var apartments = setup.Searches.Single(search => search.Key == "apartments-rent");
         var pipeline = Value(await registry.DeclarePipelineAsync(new PipelineDeclaration
         {
-            SourceId = apartments.SourceId, Name = "Fixture rental terms v2", Scope = new() { Url = Listing },
+            PostSourceId = apartments.PostSourceId, Name = "Fixture rental terms v2", Scope = new() { Url = Listing },
             Schedules = [new()
             {
                 Kind = WorkKind.PostContentProcessing, Mode = ScheduleMode.Manual,
@@ -58,7 +58,7 @@ public sealed class RentalTermsReuseTests
             }],
         }));
 
-        var first = await SaveAsync(services, host.Clock, apartments.SourceId, "projection one", Description);
+        var first = await SaveAsync(services, host.Clock, apartments.PostSourceId, "projection one", Description);
         (await RunAsync(services, pipeline.Id)).Should().Be(RunStatus.Completed);
 
         host.Runner.Requests.Should().ContainSingle("the first capture's description is new");
@@ -67,7 +67,7 @@ public sealed class RentalTermsReuseTests
 
         // A price or photo edit makes a new capture whose description is the same.
         host.Clock.Advance(TimeSpan.FromMinutes(1));
-        var second = await SaveAsync(services, host.Clock, apartments.SourceId, "projection two", Description);
+        var second = await SaveAsync(services, host.Clock, apartments.PostSourceId, "projection two", Description);
         second.CaptureId.Should().NotBe(first.CaptureId);
         (await RunAsync(services, pipeline.Id)).Should().Be(RunStatus.Completed);
 
@@ -87,7 +87,7 @@ public sealed class RentalTermsReuseTests
             .GetProperty("status").GetString().Should().Be("absent");
 
         host.Clock.Advance(TimeSpan.FromMinutes(1));
-        var third = await SaveAsync(services, host.Clock, apartments.SourceId, "projection three", Changed);
+        var third = await SaveAsync(services, host.Clock, apartments.PostSourceId, "projection three", Changed);
         (await RunAsync(services, pipeline.Id)).Should().Be(RunStatus.Completed);
 
         host.Runner.Requests.Should().HaveCount(2, "a changed description is sent to the model");
@@ -99,9 +99,9 @@ public sealed class RentalTermsReuseTests
 
     private static string Sha256(string text) => Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(text)));
 
-    private static async Task<(Guid CaptureId, Guid PostId)> SaveAsync(IServiceProvider services, TimeProvider clock, Guid sourceId, string projection, string text)
+    private static async Task<(Guid CaptureId, Guid PostId)> SaveAsync(IServiceProvider services, TimeProvider clock, Guid postSourceId, string projection, string text)
     {
-        var saved = Value(await services.GetRequiredService<IPostBroker>().SaveCaptureAsync(sourceId, null, new Capture
+        var saved = Value(await services.GetRequiredService<IPostBroker>().SaveCaptureAsync(postSourceId, null, new Capture
         {
             ExternalKey = "ID00002", Url = Listing, RequestUrl = Listing, FinalUrl = Listing, CapturedAtUtc = clock.GetUtcNow(),
             Body = Encoding.UTF8.GetBytes(projection), ContentProjection = projection,
@@ -140,7 +140,7 @@ public sealed class RentalTermsReuseTests
 
     private static async Task<Host> StartAsync()
     {
-        string connection = await SourcePostgres.NewDatabaseAsync();
+        string connection = await PostSourcePostgres.NewDatabaseAsync();
         var clock = new FakeTimeProvider(DateTimeOffset.UtcNow);
         var runner = new ScriptedRunner(JsonSerializer.Serialize(new
         {
@@ -154,7 +154,7 @@ public sealed class RentalTermsReuseTests
         services.AddScfdFetching();
         services.AddScfdReaders().AddScfdExtraction().AddScfdPosts().AddScfdDelivery();
         services.AddScfdEngine();
-        services.AddScfdListingSources();
+        services.AddScfdListingPostSources();
         services.Configure<RentalTermsOptions>(options => options.Models = [Route]);
         services.AddSingleton<IAiRunner>(runner);
         services.AddSingleton<IPromptsBroker>(new ScriptedPrompts());

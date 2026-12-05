@@ -5,7 +5,7 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Steps;
 namespace WoW.Two.Sdk.Beta.Be.ScfdAdapters.Hata;
 
 /// <summary>Declares HATA's public Tashkent long-term apartment rental search.</summary>
-public sealed partial class HataSourceAdapter : ISourceAdapter, ISourceConfigurationProvider, ISourceSectionCatalog
+public sealed partial class HataSourceAdapter : ISourceAdapter, IPostSourceConfigurationProvider, IPostSourceSectionCatalog
 {
     /// <summary>The public HATA listing host.</summary>
     public const string Host = "hata.uz";
@@ -19,27 +19,27 @@ public sealed partial class HataSourceAdapter : ISourceAdapter, ISourceConfigura
     public string Key => "hata-uz";
 
     /// <inheritdoc />
-    public SourceFamily Family => SourceFamily.Site;
+    public PostSourceFamily Family => PostSourceFamily.Site;
 
     /// <inheritdoc />
-    public bool Serves(SourceModel source)
+    public bool Serves(PostSourceModel source)
     {
         return source.Family == Family && source.Handle == Host;
     }
 
     /// <inheritdoc />
-    public SourceConfigurationModel DescribeConfiguration(SourceModel source)
+    public PostSourceConfigurationModel DescribeConfiguration(PostSourceModel source)
     {
         return new()
         {
             DisplayName = "HATA",
             Message = "Reads the public Tashkent long-term apartment rental catalog and its listing details.",
-            ScopeSchema = SourceScopeSchemas.Catalog(Sections(source)),
+            ScopeSchema = PostSourceScopeSchemas.Catalog(Sections(source)),
         };
     }
 
     /// <inheritdoc />
-    public IReadOnlyList<SourceSectionDefinition> Sections(SourceModel source)
+    public IReadOnlyList<PostSourceSectionDefinition> Sections(PostSourceModel source)
     {
         return [new("Tashkent apartment rentals", RentCatalog, "ru")
         {
@@ -51,7 +51,7 @@ public sealed partial class HataSourceAdapter : ISourceAdapter, ISourceConfigura
     }
 
     /// <inheritdoc />
-    public AdapterDescriptor Describe(SourceModel source)
+    public AdapterDescriptor Describe(PostSourceModel source)
     {
         var requirements = new StepRequirements { MinDelay = TimeSpan.FromSeconds(5) };
         return new()

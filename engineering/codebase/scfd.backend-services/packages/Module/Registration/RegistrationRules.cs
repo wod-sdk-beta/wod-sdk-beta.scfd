@@ -21,10 +21,10 @@ internal static partial class RegistrationRules
     private static readonly IdnMapping Idn = new();
 
     /// <summary>Lists the families whose handle is a host.</summary>
-    private static readonly HashSet<SourceFamily> WebFamilies =
+    private static readonly HashSet<PostSourceFamily> WebFamilies =
     [
-        SourceFamily.Page, SourceFamily.Structured, SourceFamily.Site, SourceFamily.Render, SourceFamily.Api,
-        SourceFamily.Feed, SourceFamily.Link, SourceFamily.Listing,
+        PostSourceFamily.Page, PostSourceFamily.Structured, PostSourceFamily.Site, PostSourceFamily.Render, PostSourceFamily.Api,
+        PostSourceFamily.Feed, PostSourceFamily.Link, PostSourceFamily.Listing,
     ];
 
     /// <summary>Normalizes a tenant slug: trimmed, lowercased, letters, digits and inner hyphens.</summary>
@@ -69,7 +69,7 @@ internal static partial class RegistrationRules
 
     /// <summary>Normalizes a source handle by family: a host for web families, <c>tg:{username}</c> for Telegram, a
     /// lowercased handle otherwise.</summary>
-    public static (string? Handle, AppError? Error) NormalizeHandle(SourceFamily family, string? handle)
+    public static (string? Handle, AppError? Error) NormalizeHandle(PostSourceFamily family, string? handle)
     {
         var value = handle?.Trim() ?? string.Empty;
 
@@ -79,13 +79,13 @@ internal static partial class RegistrationRules
         var normalized = family switch
         {
             _ when WebFamilies.Contains(family) => NormalizeHost(value),
-            SourceFamily.Telegram => NormalizeTelegram(value),
+            PostSourceFamily.Telegram => NormalizeTelegram(value),
             _ => NormalizePlain(value),
         };
 
-        return normalized is { Length: > 0 and <= SourceConstants.MaxHandleLength }
+        return normalized is { Length: > 0 and <= PostSourceConstants.MaxHandleLength }
             ? (normalized, null)
-            : (null, RegistrationErrors.Invalid(family == SourceFamily.Telegram
+            : (null, RegistrationErrors.Invalid(family == PostSourceFamily.Telegram
                 ? "A Telegram handle is a public username: 4–32 letters, digits and underscores."
                 : WebFamilies.Contains(family)
                     ? "A web source's handle is a host name, such as mstar.uz."
@@ -93,13 +93,13 @@ internal static partial class RegistrationRules
     }
 
     /// <summary>Validates the source fields beyond its handle.</summary>
-    public static AppError? ValidateSource(SourceRegistration registration)
+    public static AppError? ValidatePostSource(PostSourceRegistration registration)
     {
         if (registration.Authority is < 0 or > 100)
             return RegistrationErrors.Invalid("A source's authority must be 0–100.");
-        if (!SourceConstants.RetentionClasses.Contains(registration.RetentionClass))
+        if (!PostSourceConstants.RetentionClasses.Contains(registration.RetentionClass))
             return RegistrationErrors.Invalid($"The retention class '{registration.RetentionClass}' is not seeded.");
-        if (registration.CheckPolicy is { } checkPolicy && !SourceConstants.CheckPolicies.Contains(checkPolicy))
+        if (registration.CheckPolicy is { } checkPolicy && !PostSourceConstants.CheckPolicies.Contains(checkPolicy))
             return RegistrationErrors.Invalid($"The check policy '{checkPolicy}' is not seeded.");
         if (!Enum.IsDefined(registration.ModelProcessing))
             return RegistrationErrors.Invalid("Model processing is off, manual or auto.");
@@ -258,7 +258,7 @@ internal static partial class RegistrationRules
     }
 
     /// <summary>Normalizes a stated post publisher key: trimmed, lowercased, a slug within
-    /// <see cref="SourceConstants.MaxPostPublisherKeyLength"/>; null when the request states none.</summary>
+    /// <see cref="PostSourceConstants.MaxPostPublisherKeyLength"/>; null when the request states none.</summary>
     public static (string? Key, AppError? Error) NormalizePostPublisherKey(string? key)
     {
         var value = key?.Trim().ToLowerInvariant();
@@ -266,41 +266,41 @@ internal static partial class RegistrationRules
         if (string.IsNullOrEmpty(value))
             return (null, null);
 
-        return value.Length <= SourceConstants.MaxPostPublisherKeyLength && SlugPattern().IsMatch(value)
+        return value.Length <= PostSourceConstants.MaxPostPublisherKeyLength && SlugPattern().IsMatch(value)
             ? (value, null)
             : (null, RegistrationErrors.Invalid(
-                $"The key must be 1–{SourceConstants.MaxPostPublisherKeyLength} lowercase letters, digits and inner hyphens."));
+                $"The key must be 1–{PostSourceConstants.MaxPostPublisherKeyLength} lowercase letters, digits and inner hyphens."));
     }
 
     /// <summary>Derives a post publisher's key from its name: accents and apostrophes dropped, every other run outside
-    /// a–z and 0–9 one hyphen, cut to <see cref="SourceConstants.MaxPostPublisherKeyLength"/>; <c>publisher</c> when
+    /// a–z and 0–9 one hyphen, cut to <see cref="PostSourceConstants.MaxPostPublisherKeyLength"/>; <c>publisher</c> when
     /// nothing is left.</summary>
     public static string DerivePostPublisherKey(string name)
     {
         var folded = ApostrophePattern().Replace(name.Normalize(NormalizationForm.FormKD).ToLowerInvariant(), string.Empty);
         var slug = NonSlugPattern().Replace(folded, "-").Trim('-');
 
-        if (slug.Length > SourceConstants.MaxPostPublisherKeyLength)
-            slug = slug[..SourceConstants.MaxPostPublisherKeyLength].TrimEnd('-');
+        if (slug.Length > PostSourceConstants.MaxPostPublisherKeyLength)
+            slug = slug[..PostSourceConstants.MaxPostPublisherKeyLength].TrimEnd('-');
 
         return slug.Length == 0 ? "publisher" : slug;
     }
 
     /// <summary>Numbers a derived key another publisher holds, <c>{key}-{ordinal}</c> within
-    /// <see cref="SourceConstants.MaxPostPublisherKeyLength"/>; the first ordinal is the key itself.</summary>
+    /// <see cref="PostSourceConstants.MaxPostPublisherKeyLength"/>; the first ordinal is the key itself.</summary>
     public static string NumberPostPublisherKey(string key, int ordinal)
     {
         if (ordinal < 2)
             return key;
 
         var suffix = "-" + ordinal.ToString(CultureInfo.InvariantCulture);
-        var room = SourceConstants.MaxPostPublisherKeyLength - suffix.Length;
+        var room = PostSourceConstants.MaxPostPublisherKeyLength - suffix.Length;
 
         return (key.Length <= room ? key : key[..room].TrimEnd('-')) + suffix;
     }
 
     /// <summary>Normalizes a post publisher's description: trimmed, null when blank, within
-    /// <see cref="SourceConstants.MaxPostPublisherDescriptionLength"/>.</summary>
+    /// <see cref="PostSourceConstants.MaxPostPublisherDescriptionLength"/>.</summary>
     public static (string? Description, AppError? Error) NormalizeDescription(string? description)
     {
         var trimmed = description?.Trim();
@@ -308,9 +308,9 @@ internal static partial class RegistrationRules
         if (string.IsNullOrEmpty(trimmed))
             return (null, null);
 
-        return trimmed.Length <= SourceConstants.MaxPostPublisherDescriptionLength
+        return trimmed.Length <= PostSourceConstants.MaxPostPublisherDescriptionLength
             ? (trimmed, null)
-            : (null, RegistrationErrors.Invalid($"The description must be at most {SourceConstants.MaxPostPublisherDescriptionLength} characters."));
+            : (null, RegistrationErrors.Invalid($"The description must be at most {PostSourceConstants.MaxPostPublisherDescriptionLength} characters."));
     }
 
     /// <summary>Builds the canonical scope key: <c>*</c> for the whole source, else the normalized URL and the parameters
@@ -462,7 +462,7 @@ internal static partial class RegistrationRules
     private static string? NormalizeTelegram(string value)
     {
         var name = value.ToLowerInvariant();
-        foreach (var prefix in new[] { "https://t.me/s/", "https://t.me/", "http://t.me/", "t.me/s/", "t.me/", SourceConstants.TelegramHandlePrefix, "@" })
+        foreach (var prefix in new[] { "https://t.me/s/", "https://t.me/", "http://t.me/", "t.me/s/", "t.me/", PostSourceConstants.TelegramHandlePrefix, "@" })
         {
             if (name.StartsWith(prefix, StringComparison.Ordinal))
             {
@@ -472,7 +472,7 @@ internal static partial class RegistrationRules
         }
 
         name = name.Split('/', 2)[0];
-        return TelegramPattern().IsMatch(name) ? SourceConstants.TelegramHandlePrefix + name : null;
+        return TelegramPattern().IsMatch(name) ? PostSourceConstants.TelegramHandlePrefix + name : null;
     }
 
     private static string? NormalizePlain(string value)

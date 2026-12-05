@@ -29,9 +29,9 @@ public sealed class PipelineStages(
     /// <param name="descriptor">The serving adapter's descriptor, empty without one.</param>
     /// <param name="catalog">The section's discovery catalog (<see cref="RunPlanner.DiscoverySection"/>).</param>
     /// <param name="kind">The stage.</param>
-    internal static bool IsAvailable(PipelineModel pipeline, SourceModel source, AdapterDescriptor descriptor,
-        SourceSectionDefinition? catalog, WorkKind kind) =>
-        pipeline.State == PipelineState.Active && SourceCollectionSelection.CanRead(source)
+    internal static bool IsAvailable(PipelineModel pipeline, PostSourceModel source, AdapterDescriptor descriptor,
+        PostSourceSectionDefinition? catalog, WorkKind kind) =>
+        pipeline.State == PipelineState.Active && PostSourceCollectionSelection.CanRead(source)
         && RunPlanner.StageSteps(descriptor, kind).Count > 0 && (kind != WorkKind.PostPreviewCapture || catalog is not null);
 
     /// <summary>Returns the SQL of a one-row derived table that counts a section's discovered items waiting for a details
@@ -48,11 +48,11 @@ public sealed class PipelineStages(
     /// <summary>Returns an adapter's descriptor for a source, or an empty one when no adapter serves it.</summary>
     /// <param name="adapter">The serving adapter.</param>
     /// <param name="source">The source.</param>
-    internal static AdapterDescriptor Describe(ISourceAdapter? adapter, SourceModel source) => adapter?.Describe(source)
+    internal static AdapterDescriptor Describe(ISourceAdapter? adapter, PostSourceModel source) => adapter?.Describe(source)
         ?? new AdapterDescriptor { Steps = [], Plans = new Dictionary<WorkKind, IReadOnlyList<string>>() };
 
     /// <summary>Resolves one registered section by its instance configuration identity.</summary>
-    public async Task<Guid?> FindSectionAsync(string? source, SourceFamily? family, string? sectionUrl,
+    public async Task<Guid?> FindSectionAsync(string? source, PostSourceFamily? family, string? sectionUrl,
         CancellationToken ct)
     {
         if (string.IsNullOrWhiteSpace(source))
@@ -65,7 +65,7 @@ public sealed class PipelineStages(
               AND (p.scope->>'url') IS NOT DISTINCT FROM @url::text
             LIMIT 2
             """, ("source", source), ("url", sectionUrl),
-            ("family", family is { } value ? SnakeCaseEnum<SourceFamily>.ToText(value) : null));
+            ("family", family is { } value ? SnakeCaseEnum<PostSourceFamily>.ToText(value) : null));
         await using var reader = await command.ExecuteReaderAsync(ct);
 
         if (!await reader.ReadAsync(ct))
@@ -77,7 +77,7 @@ public sealed class PipelineStages(
     }
 
     /// <summary>Reads the three stages for an already authorized source section.</summary>
-    public async Task<IReadOnlyList<PipelineStageModel>> ListAsync(PipelineModel pipeline, SourceModel source, CancellationToken ct)
+    public async Task<IReadOnlyList<PipelineStageModel>> ListAsync(PipelineModel pipeline, PostSourceModel source, CancellationToken ct)
     {
         var adapter = adapters.LastOrDefault(item => item.Serves(source));
         var descriptor = Describe(adapter, source);
@@ -162,7 +162,7 @@ public sealed class PipelineStages(
     }
 
     /// <summary>Saves one stage without replacing any other schedule on its section.</summary>
-    public async Task<Result<bool>> SaveAsync(PipelineModel pipeline, SourceModel source, ScheduleDeclaration schedule,
+    public async Task<Result<bool>> SaveAsync(PipelineModel pipeline, PostSourceModel source, ScheduleDeclaration schedule,
         bool seedOnly, CancellationToken ct)
     {
         if (!Kinds.Contains(schedule.Kind) || schedule.Stage is null)

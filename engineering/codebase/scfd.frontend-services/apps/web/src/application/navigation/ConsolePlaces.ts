@@ -1,15 +1,21 @@
 import type { RouteLocationRaw } from 'vue-router';
-import { publisherElementId, type ConsolePlace, PipelineTab, SourceTab, PlaceKind } from '@wow-two-beta/fe-scfd/admin';
+import {
+  publisherElementId,
+  type ConsolePlace,
+  PipelineTab,
+  PostSourceTab,
+  PlaceKind,
+} from '@wow-two-beta/fe-scfd/admin';
 import { RouteName } from './RouteName';
 
 /** The route of each tab of a source's page. @internal */
-const SourceTabRoutes: Record<SourceTab, RouteName> = {
-  [SourceTab.Overview]: RouteName.Source,
-  [SourceTab.Posts]: RouteName.SourcePosts,
-  [SourceTab.Processed]: RouteName.SourceProcessed,
-  [SourceTab.Pipelines]: RouteName.SourcePipelines,
-  [SourceTab.Runs]: RouteName.SourceRuns,
-  [SourceTab.Settings]: RouteName.SourceSettings,
+const PostSourceTabRoutes: Record<PostSourceTab, RouteName> = {
+  [PostSourceTab.Overview]: RouteName.Source,
+  [PostSourceTab.Posts]: RouteName.PostSourcePosts,
+  [PostSourceTab.Processed]: RouteName.PostSourceProcessed,
+  [PostSourceTab.Pipelines]: RouteName.PostSourcePipelines,
+  [PostSourceTab.Runs]: RouteName.PostSourceRuns,
+  [PostSourceTab.Settings]: RouteName.PostSourceSettings,
 };
 
 /** The route of each tab of a pipeline's page. @internal */
@@ -27,10 +33,10 @@ const StageTabRoutes: Record<PipelineTab, RouteName> = {
 };
 
 /** Reads the route of a source tab; a tab the table does not know (a stale link) falls back to Overview. @internal */
-function sourceTabRoute(tab: string | undefined) {
-  return tab !== undefined && Object.hasOwn(SourceTabRoutes, tab)
-    ? SourceTabRoutes[tab as SourceTab]
-    : SourceTabRoutes[SourceTab.Overview];
+function postSourceTabRoute(tab: string | undefined) {
+  return tab !== undefined && Object.hasOwn(PostSourceTabRoutes, tab)
+    ? PostSourceTabRoutes[tab as PostSourceTab]
+    : PostSourceTabRoutes[PostSourceTab.Overview];
 }
 
 /** Resolves a console place, as the shared panels name it, to this app's route. */
@@ -45,13 +51,13 @@ export function placeLocation(place: ConsolePlace): RouteLocationRaw {
       return { name: RouteName.Available };
     case PlaceKind.Source:
       if (place.processed)
-        return { name: RouteName.SourceProcessedPost, params: { id: place.id, postId: place.processed } };
-      if (place.post) return { name: RouteName.SourcePost, params: { id: place.id, postId: place.post } };
-      if (place.run) return { name: RouteName.SourceRun, params: { id: place.id, runId: place.run } };
+        return { name: RouteName.PostSourceProcessedPost, params: { id: place.id, postId: place.processed } };
+      if (place.post) return { name: RouteName.PostSourcePost, params: { id: place.id, postId: place.post } };
+      if (place.run) return { name: RouteName.PostSourceRun, params: { id: place.id, runId: place.run } };
       return {
-        name: sourceTabRoute(place.tab),
+        name: postSourceTabRoute(place.tab),
         params: { id: place.id },
-        ...(place.tab === SourceTab.Runs && place.day ? { query: { day: place.day } } : {}),
+        ...(place.tab === PostSourceTab.Runs && place.day ? { query: { day: place.day } } : {}),
       };
     case PlaceKind.Pipeline:
       return {

@@ -13,8 +13,8 @@ internal sealed record SubjectPost(
     DateTimeOffset FirstSeenAt,
     DateTimeOffset LastChangedAt,
     DateOnly? PostedOn,
-    Guid? SourceId,
-    string? Source,
+    Guid? PostSourceId,
+    string? PostSource,
     string? ExternalKey,
     string? Url,
     string? AuthorKey);

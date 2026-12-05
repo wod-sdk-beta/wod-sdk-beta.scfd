@@ -50,7 +50,7 @@ public sealed class CraftfairDeadlineTests
         };
         var capture = Value(await new CraftfairCaptureReader().ReadAsync(document)).Captures.Single();
 
-        return Value(await new RulesPostExtractor().ExtractAsync(capture, new ExtractionRequest { Family = SourceFamily.Site }));
+        return Value(await new RulesPostExtractor().ExtractAsync(capture, new ExtractionRequest { Family = PostSourceFamily.Site }));
     }
 
     private static T Value<T>(Result<T> result) where T : notnull => result is Result<T>.Success success ? success.Value

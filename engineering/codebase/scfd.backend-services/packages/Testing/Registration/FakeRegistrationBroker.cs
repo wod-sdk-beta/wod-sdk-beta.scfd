@@ -19,16 +19,16 @@ public sealed partial class FakeRegistrationBroker(TimeProvider? time = null) : 
 {
     private const string Alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789";
 
-    private static readonly HashSet<SourceFamily> WebFamilies =
+    private static readonly HashSet<PostSourceFamily> WebFamilies =
     [
-        SourceFamily.Page, SourceFamily.Structured, SourceFamily.Site, SourceFamily.Render, SourceFamily.Api,
-        SourceFamily.Feed, SourceFamily.Link, SourceFamily.Listing,
+        PostSourceFamily.Page, PostSourceFamily.Structured, PostSourceFamily.Site, PostSourceFamily.Render, PostSourceFamily.Api,
+        PostSourceFamily.Feed, PostSourceFamily.Link, PostSourceFamily.Listing,
     ];
 
     private readonly Lock gate = new();
     private readonly List<TenantModel> tenants = [];
     private readonly List<(ApiKeyModel Key, string Hash)> keys = [];
-    private readonly List<SourceModel> sources = [];
+    private readonly List<PostSourceModel> sources = [];
     private readonly List<PostPublisherModel> publishers = [];
     private readonly List<PipelineModel> pipelines = [];
 
@@ -157,24 +157,24 @@ public sealed partial class FakeRegistrationBroker(TimeProvider? time = null) : 
     }
 
     /// <inheritdoc />
-    public Task<Result<SourceModel>> RegisterSourceAsync(SourceRegistration registration, CancellationToken cancellationToken = default)
+    public Task<Result<PostSourceModel>> RegisterPostSourceAsync(PostSourceRegistration registration, CancellationToken cancellationToken = default)
     {
         if (Handle(registration.Family, registration.Handle) is not { } handle)
-            return Fail<SourceModel>(RegistrationErrors.Invalid("The handle is malformed."));
+            return Fail<PostSourceModel>(RegistrationErrors.Invalid("The handle is malformed."));
         if (registration.Authority is < 0 or > 100
-            || !SourceConstants.RetentionClasses.Contains(registration.RetentionClass)
-            || (registration.CheckPolicy is { } checkPolicy && !SourceConstants.CheckPolicies.Contains(checkPolicy))
+            || !PostSourceConstants.RetentionClasses.Contains(registration.RetentionClass)
+            || (registration.CheckPolicy is { } checkPolicy && !PostSourceConstants.CheckPolicies.Contains(checkPolicy))
             || !Enum.IsDefined(registration.ModelProcessing)
             || (registration.CapabilityPolicy is { } policy && !IsValid(policy)))
-            return Fail<SourceModel>(RegistrationErrors.Invalid("The source is malformed."));
+            return Fail<PostSourceModel>(RegistrationErrors.Invalid("The source is malformed."));
 
         lock (gate)
         {
             if (sources.Any(source => source.Family == registration.Family && source.Handle == handle))
-                return Fail<SourceModel>(RegistrationErrors.SourceExists(handle));
+                return Fail<PostSourceModel>(RegistrationErrors.PostSourceExists(handle));
 
             var now = Clock.GetUtcNow();
-            var source = new SourceModel
+            var source = new PostSourceModel
             {
                 Id = Guid.CreateVersion7(now),
                 
@@ -188,7 +188,7 @@ public sealed partial class FakeRegistrationBroker(TimeProvider? time = null) : 
                 RetentionClass = registration.RetentionClass,
                 CheckPolicy = registration.CheckPolicy,
                 CapabilityPolicy = registration.CapabilityPolicy ?? new CapabilityPolicy(),
-                State = SourceState.Active,
+                State = PostSourceState.Active,
                 StateSinceUtc = now,
                 CreatedAtUtc = now,
             };
@@ -198,57 +198,57 @@ public sealed partial class FakeRegistrationBroker(TimeProvider? time = null) : 
     }
 
     /// <inheritdoc />
-    public Task<Result<SourceModel>> GetSourceAsync(Guid sourceId, CancellationToken cancellationToken = default)
+    public Task<Result<PostSourceModel>> GetPostSourceAsync(Guid postSourceId, CancellationToken cancellationToken = default)
     {
         lock (gate)
-            return sources.FirstOrDefault(source => source.Id == sourceId) is { } source
+            return sources.FirstOrDefault(source => source.Id == postSourceId) is { } source
                 ? Ok(source)
-                : Fail<SourceModel>(RegistrationErrors.SourceNotFound(sourceId));
+                : Fail<PostSourceModel>(RegistrationErrors.PostSourceNotFound(postSourceId));
     }
 
     /// <inheritdoc />
-    public Task<Result<IReadOnlyList<SourceModel>>> ListSourcesAsync(CancellationToken cancellationToken = default)
+    public Task<Result<IReadOnlyList<PostSourceModel>>> ListPostSourcesAsync(CancellationToken cancellationToken = default)
     {
         lock (gate)
         {
-            return Ok<IReadOnlyList<SourceModel>>([.. sources
+            return Ok<IReadOnlyList<PostSourceModel>>([.. sources
                 .OrderBy(source => source.Family).ThenBy(source => source.Handle, StringComparer.Ordinal)]);
         }
     }
 
     /// <inheritdoc />
-    public Task<Result<SourceModel>> UpdateSourceAsync(Guid sourceId, SourceUpdate update, CancellationToken cancellationToken = default)
+    public Task<Result<PostSourceModel>> UpdatePostSourceAsync(Guid postSourceId, PostSourceUpdate update, CancellationToken cancellationToken = default)
     {
         if (update.ClearPostPublisher && update.PostPublisherId is not null)
-            return Fail<SourceModel>(RegistrationErrors.Invalid("Set a publisher or clear it, not both."));
+            return Fail<PostSourceModel>(RegistrationErrors.Invalid("Set a publisher or clear it, not both."));
 
         var (mode, modeConflict) = update.ResolveModelProcessing();
 
         if (modeConflict || mode is { } requested && !Enum.IsDefined(requested))
-            return Fail<SourceModel>(RegistrationErrors.Invalid("Set modelProcessing, or aiAllowed that agrees with it."));
+            return Fail<PostSourceModel>(RegistrationErrors.Invalid("Set modelProcessing, or aiAllowed that agrees with it."));
 
         // A blank name clears the display name; any other name must fit.
         var displayName = string.IsNullOrWhiteSpace(update.Name) ? null : Name(update.Name, RegistrationConstants.MaxNameLength);
 
         if (!string.IsNullOrWhiteSpace(update.Name) && displayName is null)
-            return Fail<SourceModel>(RegistrationErrors.Invalid("The name is malformed."));
+            return Fail<PostSourceModel>(RegistrationErrors.Invalid("The name is malformed."));
 
         lock (gate)
         {
-            var index = sources.FindIndex(source => source.Id == sourceId);
+            var index = sources.FindIndex(source => source.Id == postSourceId);
 
             if (index < 0)
-                return Fail<SourceModel>(RegistrationErrors.SourceNotFound(sourceId));
+                return Fail<PostSourceModel>(RegistrationErrors.PostSourceNotFound(postSourceId));
 
             var source = sources[index];
 
-            if (update.Paused is not null && source.State is not (SourceState.Active or SourceState.Paused))
-                return Fail<SourceModel>(AppErrorFactory.Conflict("The source cannot change its master pause while unavailable or retired."));
+            if (update.Paused is not null && source.State is not (PostSourceState.Active or PostSourceState.Paused))
+                return Fail<PostSourceModel>(AppErrorFactory.Conflict("The source cannot change its master pause while unavailable or retired."));
 
             if (update.PostPublisherId is { } postPublisherId)
             {
                 if (publishers.FirstOrDefault(publisher => publisher.Id == postPublisherId) is not { } publisher)
-                    return Fail<SourceModel>(RegistrationErrors.PostPublisherNotFound(postPublisherId));
+                    return Fail<PostSourceModel>(RegistrationErrors.PostPublisherNotFound(postPublisherId));
                 source = source with { PostPublisherId = postPublisherId };
             }
             else if (update.ClearPostPublisher)
@@ -258,8 +258,8 @@ public sealed partial class FakeRegistrationBroker(TimeProvider? time = null) : 
 
             if (update.Name is not null)
                 source = source with { Name = displayName };
-            if (update.Paused is { } paused && source.State != (paused ? SourceState.Paused : SourceState.Active))
-                source = source with { State = paused ? SourceState.Paused : SourceState.Active, StateSinceUtc = Clock.GetUtcNow() };
+            if (update.Paused is { } paused && source.State != (paused ? PostSourceState.Paused : PostSourceState.Active))
+                source = source with { State = paused ? PostSourceState.Paused : PostSourceState.Active, StateSinceUtc = Clock.GetUtcNow() };
             if (mode is { } processing)
                 source = source with { ModelProcessing = processing };
             sources[index] = source;
@@ -275,12 +275,12 @@ public sealed partial class FakeRegistrationBroker(TimeProvider? time = null) : 
 
         var key = Optional(declaration.Key)?.ToLowerInvariant();
 
-        if (key is not null && (key.Length > SourceConstants.MaxPostPublisherKeyLength || !SlugPattern().IsMatch(key)))
+        if (key is not null && (key.Length > PostSourceConstants.MaxPostPublisherKeyLength || !SlugPattern().IsMatch(key)))
             return Fail<PostPublisherModel>(RegistrationErrors.Invalid("The key is malformed."));
 
         var description = Optional(declaration.Description);
 
-        if (description is { Length: > SourceConstants.MaxPostPublisherDescriptionLength })
+        if (description is { Length: > PostSourceConstants.MaxPostPublisherDescriptionLength })
             return Fail<PostPublisherModel>(RegistrationErrors.Invalid("The description is too long."));
 
         lock (gate)
@@ -316,26 +316,26 @@ public sealed partial class FakeRegistrationBroker(TimeProvider? time = null) : 
     /// <inheritdoc />
     public Task<Result<PipelineModel>> DeclarePipelineAsync(PipelineDeclaration declaration, CancellationToken cancellationToken = default)
     {
-        SourceModel? source;
+        PostSourceModel? source;
 
         lock (gate)
         {
-            source = sources.FirstOrDefault(candidate => candidate.Id == declaration.SourceId);
+            source = sources.FirstOrDefault(candidate => candidate.Id == declaration.PostSourceId);
         }
 
         if (source is null)
-            return Fail<PipelineModel>(RegistrationErrors.SourceNotFound(declaration.SourceId));
+            return Fail<PipelineModel>(RegistrationErrors.PostSourceNotFound(declaration.PostSourceId));
 
         var scopeKey = ScopeKey(declaration.Scope);
 
-        if (source.Permission == SourcePermission.Denied || scopeKey is null
+        if (source.Permission == PostSourcePermission.Denied || scopeKey is null
             || (declaration.Name is { } name && Name(name, PipelineConstants.MaxNameLength) is null)
             || !IsValid(declaration.Schedules) || !IsValid(declaration.Steps) || !IsValid(declaration.Limits))
             return Fail<PipelineModel>(RegistrationErrors.Invalid("The pipeline is malformed."));
 
         lock (gate)
         {
-            if (pipelines.Any(pipeline => pipeline.SourceId == declaration.SourceId && pipeline.ScopeKey == scopeKey))
+            if (pipelines.Any(pipeline => pipeline.PostSourceId == declaration.PostSourceId && pipeline.ScopeKey == scopeKey))
                 return Fail<PipelineModel>(RegistrationErrors.PipelineExists(scopeKey));
 
             var now = Clock.GetUtcNow();
@@ -343,11 +343,11 @@ public sealed partial class FakeRegistrationBroker(TimeProvider? time = null) : 
             {
                 Id = Guid.CreateVersion7(now),
                 
-                SourceId = declaration.SourceId,
+                PostSourceId = declaration.PostSourceId,
                 ScopeKey = scopeKey,
                 Scope = declaration.Scope ?? new PipelineScope(),
                 Name = declaration.Name?.Trim(),
-                State = source.Permission is SourcePermission.Open or SourcePermission.Granted ? PipelineState.Active : PipelineState.PendingApproval,
+                State = source.Permission is PostSourcePermission.Open or PostSourcePermission.Granted ? PipelineState.Active : PipelineState.PendingApproval,
                 Pinned = declaration.Pinned,
                 Ai = declaration.Ai,
                 Limits = declaration.Limits,
@@ -383,11 +383,11 @@ public sealed partial class FakeRegistrationBroker(TimeProvider? time = null) : 
                 return Fail<PipelineModel>(RegistrationErrors.PipelineNotFound(pipelineId));
 
             var pipeline = pipelines[index];
-            var source = sources.Single(candidate => candidate.Id == pipeline.SourceId);
+            var source = sources.Single(candidate => candidate.Id == pipeline.PostSourceId);
             var scopeKey = ScopeKey(update.Scope);
 
             if (update.Scope is null || update.Schedules is null || scopeKey is null
-                || source.Permission == SourcePermission.Denied
+                || source.Permission == PostSourcePermission.Denied
                 || (update.Name is { } name && Name(name, PipelineConstants.MaxNameLength) is null)
                 || !IsValid(update.Schedules)
                 || update.Limits?.MaxPages is < 1 or > PipelineConstants.MaxPagesOnUpdate)
@@ -407,7 +407,7 @@ public sealed partial class FakeRegistrationBroker(TimeProvider? time = null) : 
             if (!IsValid(limits))
                 return Fail<PipelineModel>(RegistrationErrors.Invalid("The pipeline's limits are malformed."));
             if (pipelines.Any(candidate => candidate.Id != pipelineId
-                    && candidate.SourceId == pipeline.SourceId && candidate.ScopeKey == scopeKey))
+                    && candidate.PostSourceId == pipeline.PostSourceId && candidate.ScopeKey == scopeKey))
                 return Fail<PipelineModel>(RegistrationErrors.PipelineExists(scopeKey));
 
             var schedules = pipeline.Schedules.ToDictionary(row => row.Kind);
@@ -501,8 +501,8 @@ public sealed partial class FakeRegistrationBroker(TimeProvider? time = null) : 
         var folded = ApostrophePattern().Replace(name.Normalize(NormalizationForm.FormKD).ToLowerInvariant(), string.Empty);
         var slug = NonSlugPattern().Replace(folded, "-").Trim('-');
 
-        if (slug.Length > SourceConstants.MaxPostPublisherKeyLength)
-            slug = slug[..SourceConstants.MaxPostPublisherKeyLength].TrimEnd('-');
+        if (slug.Length > PostSourceConstants.MaxPostPublisherKeyLength)
+            slug = slug[..PostSourceConstants.MaxPostPublisherKeyLength].TrimEnd('-');
         if (slug.Length == 0)
             slug = "publisher";
 
@@ -511,14 +511,14 @@ public sealed partial class FakeRegistrationBroker(TimeProvider? time = null) : 
         for (var ordinal = 2; publishers.Exists(publisher => publisher.Key == candidate); ordinal++)
         {
             var suffix = "-" + ordinal.ToString(CultureInfo.InvariantCulture);
-            var room = SourceConstants.MaxPostPublisherKeyLength - suffix.Length;
+            var room = PostSourceConstants.MaxPostPublisherKeyLength - suffix.Length;
             candidate = (slug.Length <= room ? slug : slug[..room].TrimEnd('-')) + suffix;
         }
 
         return candidate;
     }
 
-    private static string? Handle(SourceFamily family, string? raw)
+    private static string? Handle(PostSourceFamily family, string? raw)
     {
         var value = raw?.Trim().ToLowerInvariant() ?? string.Empty;
 
@@ -541,12 +541,12 @@ public sealed partial class FakeRegistrationBroker(TimeProvider? time = null) : 
                 return null;
             }
 
-            return Uri.CheckHostName(host) == UriHostNameType.Dns && host.Length <= SourceConstants.MaxHandleLength ? host : null;
+            return Uri.CheckHostName(host) == UriHostNameType.Dns && host.Length <= PostSourceConstants.MaxHandleLength ? host : null;
         }
 
-        if (family == SourceFamily.Telegram)
+        if (family == PostSourceFamily.Telegram)
         {
-            foreach (var prefix in new[] { "https://t.me/s/", "https://t.me/", "http://t.me/", "t.me/s/", "t.me/", SourceConstants.TelegramHandlePrefix, "@" })
+            foreach (var prefix in new[] { "https://t.me/s/", "https://t.me/", "http://t.me/", "t.me/s/", "t.me/", PostSourceConstants.TelegramHandlePrefix, "@" })
             {
                 if (value.StartsWith(prefix, StringComparison.Ordinal))
                 {
@@ -556,11 +556,11 @@ public sealed partial class FakeRegistrationBroker(TimeProvider? time = null) : 
             }
 
             value = value.Split('/', 2)[0];
-            return TelegramPattern().IsMatch(value) ? SourceConstants.TelegramHandlePrefix + value : null;
+            return TelegramPattern().IsMatch(value) ? PostSourceConstants.TelegramHandlePrefix + value : null;
         }
 
         value = value.TrimStart('@');
-        return value.Length is > 0 and <= SourceConstants.MaxHandleLength && !value.Any(char.IsWhiteSpace) ? value : null;
+        return value.Length is > 0 and <= PostSourceConstants.MaxHandleLength && !value.Any(char.IsWhiteSpace) ? value : null;
     }
 
     private static string? ScopeKey(PipelineScope? scope)

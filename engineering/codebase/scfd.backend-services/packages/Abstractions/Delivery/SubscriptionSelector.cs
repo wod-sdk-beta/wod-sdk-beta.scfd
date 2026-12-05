@@ -28,7 +28,7 @@ public sealed record SubscriptionSelector
     public IReadOnlyList<string> ExcludeTimeframes { get; init; } = [];
 
     /// <summary>Gets the sources the post must come from; empty includes mean the whole container.</summary>
-    public SelectorSources Sources { get; init; } = new();
+    public SelectorPostSources PostSources { get; init; } = new();
 }
 
 /// <summary>Represents one domain include: a taxonomy node and the descendants that do not count.</summary>
@@ -44,23 +44,23 @@ public sealed record SelectorDomain
 }
 
 /// <summary>Represents the source clause of a selector: which links of a post count.</summary>
-public sealed record SelectorSources
+public sealed record SelectorPostSources
 {
     /// <summary>Gets the refs a link must match; empty means every link of the container.</summary>
-    public IReadOnlyList<SelectorSourceRef> Include { get; init; } = [];
+    public IReadOnlyList<SelectorPostSourceRef> Include { get; init; } = [];
 
     /// <summary>Gets the refs that remove a link; an excluded link never counts, even when an include matches it.</summary>
-    public IReadOnlyList<SelectorSourceRef> Exclude { get; init; } = [];
+    public IReadOnlyList<SelectorPostSourceRef> Exclude { get; init; } = [];
 }
 
 /// <summary>Represents a reference to a post publisher, a source or a section (pipeline); exactly one id is set.</summary>
-public sealed record SelectorSourceRef
+public sealed record SelectorPostSourceRef
 {
     /// <summary>Gets the post publisher the link's source belongs to.</summary>
     public Guid? PostPublisherId { get; init; }
 
     /// <summary>Gets the source the link belongs to.</summary>
-    public Guid? SourceId { get; init; }
+    public Guid? PostSourceId { get; init; }
 
     /// <summary>Gets the pipeline whose source and path scope the link must fall in.</summary>
     public Guid? PipelineId { get; init; }

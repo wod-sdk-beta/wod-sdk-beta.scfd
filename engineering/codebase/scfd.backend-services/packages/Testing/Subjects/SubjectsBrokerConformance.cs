@@ -62,7 +62,7 @@ public abstract class SubjectsBrokerConformance
         hit.Years.Select(year => (year.Year, year.Occurrences, year.Predicted, year.Posts)).Should().Equal(
             (2022, 0L, false, 1L), (2023, 1L, false, 1L), (2024, 1L, false, 2L), (2025, 1L, false, 1L), (2026, 0L, true, 0L));
         hit.Predicted.Should().Be(new DateOnly(2026, 10, 19));
-        (hit.Occurrences, hit.Posts, hit.Sources).Should().Be((3L, 5L, 2L));
+        (hit.Occurrences, hit.Posts, hit.PostSources).Should().Be((3L, 5L, 2L));
 
         Value(await Subjects.SearchAsync("visa fashion week", domain: "style-fashion")).Where(found => found.Id == context.Visa).Select(found => found.Id)
             .Should().Equal(context.Visa);
@@ -88,7 +88,7 @@ public abstract class SubjectsBrokerConformance
         timeline.RequestedId.Should().BeNull();
         timeline.Name.Should().Be(Visa);
         timeline.Aliases.Should().Contain("Toshkent moda haftaligi");
-        (timeline.Posts, timeline.Sources).Should().Be((5L, 2L));
+        (timeline.Posts, timeline.PostSources).Should().Be((5L, 2L));
         timeline.Years.Select(year => (year.Year, year.Posts)).Should().Equal((2022, 1L), (2023, 1L), (2024, 2L), (2025, 1L), (2026, 0L));
         timeline.Years[0].Occurrences.Should().BeEmpty("a post of 2022 names no occurrence");
         var held = timeline.Years[2].Occurrences.Should().ContainSingle().Which;
@@ -104,7 +104,7 @@ public abstract class SubjectsBrokerConformance
 
     /// <summary>A year's posts come from every source, newest posted first, page by page; a role keeps its posts only.</summary>
     [Fact]
-    public async Task ListPosts_ShouldPageAYearsPostsAcrossSources()
+    public async Task ListPosts_ShouldPageAYearsPostsAcrossPostSources()
     {
         var context = await ContextAsync();
 
@@ -118,9 +118,9 @@ public abstract class SubjectsBrokerConformance
         (report.PostId, report.Role, report.Year, report.Title, report.PostedAt, report.OccurrenceId)
             .Should().Be((context.ReportB, SubjectRoles.Report, 2024, $"Visa Fashion Week 2024: the shows {run}", "2024-10-20", context.Occurrences[2024]));
         (announcement.PostId, announcement.Role, announcement.Title).Should().Be((context.AnnounceA, SubjectRoles.Announcement, $"Visa Fashion Week 2024 opens {run}"));
-        new[] { report.Source, announcement.Source }.Should().BeEquivalentTo(context.SourceB.Handle, context.SourceA.Handle);
-        new[] { report.SourceId, announcement.SourceId }.Should().BeEquivalentTo([context.SourceB.Id, context.SourceA.Id]);
-        report.Link.Should().Be($"https://{context.SourceB.Handle}/shows-2024");
+        new[] { report.PostSource, announcement.PostSource }.Should().BeEquivalentTo(context.PostSourceB.Handle, context.PostSourceA.Handle);
+        new[] { report.PostSourceId, announcement.PostSourceId }.Should().BeEquivalentTo([context.PostSourceB.Id, context.PostSourceA.Id]);
+        report.Link.Should().Be($"https://{context.PostSourceB.Handle}/shows-2024");
         Value(await Subjects.ListPostsAsync(context.Visa, year: 2024, cursor: second.Next)).Data.Should().BeEmpty();
 
         var all = Value(await Subjects.ListPostsAsync(context.Visa));
@@ -226,14 +226,14 @@ public abstract class SubjectsBrokerConformance
     private async Task<Context> ContextAsync()
     {
         var unique = Guid.NewGuid().ToString("N")[..12];
-        var sourceA = await SourceAsync($"a-{unique}.example");
-        var sourceB = await SourceAsync($"b-{unique}.example");
-        var announceA = await PostAsync(sourceA, "opens-2024", "Visa Fashion Week 2024 opens", "2024-10-10");
-        var reportB = await PostAsync(sourceB, "shows-2024", "Visa Fashion Week 2024: the shows", "2024-10-20");
-        var returnA = await PostAsync(sourceA, "returns-2025", "Visa Fashion Week returns", "2025-09-01");
-        var historyB = await PostAsync(sourceB, "history", "How Tashkent's fashion week began", "2023-10");
-        var teaserA = await PostAsync(sourceA, "teaser", "A fashion week for Tashkent?", "2022-05-01");
-        var fairA = await PostAsync(sourceA, "fair-2025", "Samarkand craft fair in May", "2025-04-01");
+        var postSourceA = await PostSourceAsync($"a-{unique}.example");
+        var postSourceB = await PostSourceAsync($"b-{unique}.example");
+        var announceA = await PostAsync(postSourceA, "opens-2024", "Visa Fashion Week 2024 opens", "2024-10-10");
+        var reportB = await PostAsync(postSourceB, "shows-2024", "Visa Fashion Week 2024: the shows", "2024-10-20");
+        var returnA = await PostAsync(postSourceA, "returns-2025", "Visa Fashion Week returns", "2025-09-01");
+        var historyB = await PostAsync(postSourceB, "history", "How Tashkent's fashion week began", "2023-10");
+        var teaserA = await PostAsync(postSourceA, "teaser", "A fashion week for Tashkent?", "2022-05-01");
+        var fairA = await PostAsync(postSourceA, "fair-2025", "Samarkand craft fair in May", "2025-04-01");
         var now = Clock.GetUtcNow();
         var occurrences = new Dictionary<int, Guid> { [2023] = Guid.NewGuid(), [2024] = Guid.NewGuid(), [2025] = Guid.NewGuid(), [2026] = Guid.NewGuid() };
         var place = new OccurrencePlaceModel { Venue = "Uzexpocentre", City = "Tashkent", Country = "Uzbekistan" };
@@ -266,17 +266,17 @@ public abstract class SubjectsBrokerConformance
         await SeedAsync(visa);
         await SeedAsync(fair);
 
-        return new Context(sourceA, sourceB, visa.Id, fair.Id, occurrences, announceA, reportB, returnA, historyB, teaserA);
+        return new Context(postSourceA, postSourceB, visa.Id, fair.Id, occurrences, announceA, reportB, returnA, historyB, teaserA);
     }
 
-    private async Task<SourceModel> SourceAsync(string handle) =>
-        Value(await Registry.RegisterSourceAsync(new SourceRegistration
+    private async Task<PostSourceModel> PostSourceAsync(string handle) =>
+        Value(await Registry.RegisterPostSourceAsync(new PostSourceRegistration
         {
-            Family = SourceFamily.Site, Handle = handle,
-            Posture = SourcePosture.OwnFetch,
+            Family = PostSourceFamily.Site, Handle = handle,
+            Posture = PostSourcePosture.OwnFetch,
         }));
 
-    private async Task<Guid> PostAsync(SourceModel source, string key, string title, string? postedAt)
+    private async Task<Guid> PostAsync(PostSourceModel source, string key, string title, string? postedAt)
     {
         title = $"{title} {run}";
         string url = $"https://{source.Handle}/{key}";
@@ -339,6 +339,6 @@ public abstract class SubjectsBrokerConformance
     private static AppError Error<T>(Result<T> result) where T : notnull =>
         result is Result<T>.Failure failure ? failure.Error : throw new Xunit.Sdk.XunitException("Expected failure.");
 
-    private sealed record Context(SourceModel SourceA, SourceModel SourceB, Guid Visa, Guid Fair, Dictionary<int, Guid> Occurrences,
+    private sealed record Context(PostSourceModel PostSourceA, PostSourceModel PostSourceB, Guid Visa, Guid Fair, Dictionary<int, Guid> Occurrences,
         Guid AnnounceA, Guid ReportB, Guid ReturnA, Guid HistoryB, Guid TeaserA);
 }

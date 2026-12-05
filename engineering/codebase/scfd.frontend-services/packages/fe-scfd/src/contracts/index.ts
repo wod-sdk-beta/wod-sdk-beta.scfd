@@ -4,25 +4,25 @@ export * from './WireVocabularies';
 export type * from './ListingModels';
 export type { PostProcessingModel } from './PostProcessingModel';
 export type { ApiKeyModel, TenantModel } from './TenantModel';
-export type { SourceModel } from './SourceModel';
-export type { SourceCapabilitiesModel } from './SourceCapabilitiesModel';
-export { SourceReadiness, SourceScopeSchemaId } from './SourceCapabilitiesModel';
-export type { SourceImagePolicy, SourceImagePreset } from './SourceImagePolicy';
+export type { PostSourceModel } from './PostSourceModel';
+export type { PostSourceCapabilitiesModel } from './PostSourceCapabilitiesModel';
+export { PostSourceReadiness, PostSourceScopeSchemaId } from './PostSourceCapabilitiesModel';
+export type { PostSourceImagePolicy, PostSourceImagePreset } from './PostSourceImagePolicy';
 export {
-  type SourceFilteredPage,
-  type SourcePostFacet,
-  type SourcePostFacetOption,
-  type SourcePostFilterDefinition,
-  SourcePostFilterKey,
-  type SourcePostFilters,
-  type SourcePostPage,
-  type SourcePostQuery,
-  SourcePostSort,
-} from './SourcePostQuery';
-export { SourcePostFilterKeys, SourcePostSearchMaxLength, SourcePostSorts } from './SourcePostQuery';
-export * from './SourceOverviewModel';
-export * from './SourceSummaryModel';
-export * from './CatalogSourceModel';
+  type PostSourceFilteredPage,
+  type PostSourcePostFacet,
+  type PostSourcePostFacetOption,
+  type PostSourcePostFilterDefinition,
+  PostSourcePostFilterKey,
+  type PostSourcePostFilters,
+  type PostSourcePostPage,
+  type PostSourcePostQuery,
+  PostSourcePostSort,
+} from './PostSourcePostQuery';
+export { PostSourcePostFilterKeys, PostSourcePostSearchMaxLength, PostSourcePostSorts } from './PostSourcePostQuery';
+export * from './PostSourceOverviewModel';
+export * from './PostSourceSummaryModel';
+export * from './CatalogPostSourceModel';
 export type {
   PipelineModel,
   PipelineAutoOffModel,
@@ -44,8 +44,8 @@ export {
   type RunOperationModel,
 } from './PipelineStagesModel';
 export * from './ProcessedModels';
-export { SourceProcessedLimits } from './ProcessedModels';
+export { PostSourceProcessedLimits } from './ProcessedModels';
 export * from './SubjectModels';
 export { SubjectRouteConstants } from './SubjectModels';
-export type * from './SourceRunModels';
-export { SourceRunLimits } from './SourceRunModels';
+export type * from './PostSourceRunModels';
+export { PostSourceRunLimits } from './PostSourceRunModels';

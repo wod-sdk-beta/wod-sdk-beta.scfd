@@ -20,7 +20,7 @@ public sealed class AfishaCaptureReaderTests
     {
         var adapter = new AfishaSourceAdapter();
         var now = new DateTimeOffset(2026, 11, 20, 19, 0, 0, TimeSpan.Zero);
-        var post = new SourcePostModel
+        var post = new PostSourcePostModel
         {
             PostId = Guid.NewGuid(),
             Kind = PostKind.Event,
@@ -33,12 +33,12 @@ public sealed class AfishaCaptureReaderTests
             EndsAt = "2026-11-21",
             Url = "https://www.afisha.uz/ru/concerts/2026/10/14/show",
         };
-        adapter.ReadPostFilter(SourcePostFilterKeys.PublisherCategory, post, now).Should().Be("concerts");
-        SourcePostDates.Timing(post, now.AddMinutes(-1)).Should().Be("upcoming");
-        SourcePostDates.Timing(post, now).Should().Be("ongoing");
-        SourcePostDates.Timing(post, now.AddDays(1)).Should().Be("finished");
-        SourcePostDates.Timing(post with { EndsAt = null }, now).Should().Be("endUnknown");
-        SourcePostDates.Timing(post with { StartsAt = null, EndsAt = null }, now).Should().Be("undated");
+        adapter.ReadPostFilter(PostSourcePostFilterKeys.PublisherCategory, post, now).Should().Be("concerts");
+        PostSourcePostDates.Timing(post, now.AddMinutes(-1)).Should().Be("upcoming");
+        PostSourcePostDates.Timing(post, now).Should().Be("ongoing");
+        PostSourcePostDates.Timing(post, now.AddDays(1)).Should().Be("finished");
+        PostSourcePostDates.Timing(post with { EndsAt = null }, now).Should().Be("endUnknown");
+        PostSourcePostDates.Timing(post with { StartsAt = null, EndsAt = null }, now).Should().Be("undated");
     }
 
     [Fact]
@@ -143,7 +143,7 @@ public sealed class AfishaCaptureReaderTests
     }
 
     [Fact]
-    public async Task Read_ShouldUseDayPrecision_WhenTheSourceSaysItsTimeIsNotExact()
+    public async Task Read_ShouldUseDayPrecision_WhenThePostSourceSaysItsTimeIsNotExact()
     {
         string html = Page("", new
         {

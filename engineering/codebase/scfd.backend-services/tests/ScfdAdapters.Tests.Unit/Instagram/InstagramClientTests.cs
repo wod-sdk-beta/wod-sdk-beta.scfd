@@ -16,23 +16,23 @@ public sealed class InstagramClientTests
     [Fact]
     public void Console_readiness_uses_the_clients_local_validation_without_disclosing_settings()
     {
-        var source = new SourceModel
+        var source = new PostSourceModel
         {
-            Id = Guid.NewGuid(), Family = SourceFamily.Instagram, Handle = "instagram.com",
-            Posture = SourcePosture.Official,
-            Permission = SourcePermission.Open, AiAllowed = false, RobotsPolicy = RobotsPolicy.Obey,
+            Id = Guid.NewGuid(), Family = PostSourceFamily.Instagram, Handle = "instagram.com",
+            Posture = PostSourcePosture.Official,
+            Permission = PostSourcePermission.Open, AiAllowed = false, RobotsPolicy = RobotsPolicy.Obey,
             Authority = 50, RetentionClass = "standard", CapabilityPolicy = new(),
-            State = SourceState.Active, StateSinceUtc = DateTimeOffset.UnixEpoch, CreatedAtUtc = DateTimeOffset.UnixEpoch,
+            State = PostSourceState.Active, StateSinceUtc = DateTimeOffset.UnixEpoch, CreatedAtUtc = DateTimeOffset.UnixEpoch,
         };
         InstagramOptions settings = Settings();
         var adapter = new InstagramSourceAdapter(Options.Create(settings));
-        adapter.DescribeConfiguration(source).Readiness.Should().Be(SourceReadiness.Ready);
+        adapter.DescribeConfiguration(source).Readiness.Should().Be(PostSourceReadiness.Ready);
         JsonSerializer.Serialize(adapter.DescribeConfiguration(source)).Should().NotContain(settings.AccessToken).And.NotContain(settings.ProfessionalAccountId);
         settings.BaseAddress = "https://other.example/";
-        adapter.DescribeConfiguration(source).Readiness.Should().Be(SourceReadiness.ConfigurationRequired);
+        adapter.DescribeConfiguration(source).Readiness.Should().Be(PostSourceReadiness.ConfigurationRequired);
         settings.BaseAddress = "https://graph.facebook.com/";
         settings.ProfessionalAccountId = "not-a-numeric-id";
-        adapter.DescribeConfiguration(source).Readiness.Should().Be(SourceReadiness.ConfigurationRequired);
+        adapter.DescribeConfiguration(source).Readiness.Should().Be(PostSourceReadiness.ConfigurationRequired);
     }
 
     [Fact]

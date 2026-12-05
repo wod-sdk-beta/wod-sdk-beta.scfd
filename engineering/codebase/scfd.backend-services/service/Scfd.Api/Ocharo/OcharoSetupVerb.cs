@@ -9,7 +9,7 @@ using Scfd.Api.Sources;
 
 namespace Scfd.Api.Ocharo;
 
-/// <summary>Answers <c>ocharo setup</c>: the same idempotent setup as <c>POST api/ocharo/sources/setup</c>, run on the
+/// <summary>Answers <c>ocharo setup</c>: the same idempotent setup as <c>POST api/ocharo/post-sources/setup</c>, run on the
 /// deployed host's services, so a platform job provisions Ocharo's tenant and subscriptions with no operator token.</summary>
 /// <remarks>
 ///   - <c>ocharo setup [--publisher &lt;id&gt;]... [--tenant &lt;slug&gt;] [--instagram] [--schedules] [--model-processing &lt;mode&gt;] [--selector [--selector-reset]] [--run] [--refresh]</c>; each <c>--publisher</c>
@@ -78,7 +78,7 @@ public static class OcharoSetupVerb
 
         await using var scope = services.CreateAsyncScope();
 
-        if (scope.ServiceProvider.GetService<OcharoSourceProvisioner>() is not { } provisioner)
+        if (scope.ServiceProvider.GetService<OcharoPostSourceProvisioner>() is not { } provisioner)
         {
             await error.WriteLineAsync("ocharo setup runs on the internal source host; Scfd:Sources:Audience is public.");
 
@@ -99,7 +99,7 @@ public static class OcharoSetupVerb
         if (kinds.Count > 0)
         {
             var broker = scope.ServiceProvider.GetRequiredService<IRunBroker>();
-            foreach (var source in value.Sources)
+            foreach (var source in value.PostSources)
             foreach (var kind in kinds)
             {
                 var started = await broker.StartAsync(source.PipelineId, kind, ct);
@@ -116,20 +116,20 @@ public static class OcharoSetupVerb
             }
         }
 
-        foreach (var source in value.Sources)
+        foreach (var source in value.PostSources)
             await error.WriteLineAsync($"{source.PostPublisherId}/{source.ChannelId}: pipeline {source.PipelineId}, subscription {source.SubscriptionId}");
         if (value.SelectorSubscriptionId is { } selectorId)
             await error.WriteLineAsync($"selector {OcharoSelector.Current.Name}: subscription {selectorId}, version {value.SelectorVersion}");
         foreach (var entry in value.Skipped)
             await error.WriteLineAsync($"skipped {entry}: the instance turned it off; name it with --publisher to turn it on again");
-        await error.WriteLineAsync($"tenant {value.TenantId}, {value.Sources.Count} subscription(s), {runs.Count} run(s) queued");
+        await error.WriteLineAsync($"tenant {value.TenantId}, {value.PostSources.Count} subscription(s), {runs.Count} run(s) queued");
         bool workerEnabled = PipelinesVerb.WorkerEnabled(scope.ServiceProvider);
         if (runs.Count > 0 && !workerEnabled)
             await error.WriteLineAsync(PipelinesVerb.WorkerOffWarning);
         var result = new OrderedDictionary<string, object?>
         {
             ["tenantId"] = value.TenantId,
-            ["subscriptions"] = value.Sources.Select(source => new
+            ["subscriptions"] = value.PostSources.Select(source => new
             {
                 postPublisherId = source.PostPublisherId,
                 channelId = source.ChannelId,
@@ -154,7 +154,7 @@ public static class OcharoSetupVerb
         TextWriter error, CancellationToken ct)
     {
         var publishers = new List<string>();
-        string tenant = OcharoSourceProvisioner.DefaultTenantSlug;
+        string tenant = OcharoPostSourceProvisioner.DefaultTenantSlug;
         for (var index = 1; index < arguments.Count; index++)
         {
             bool valued = index + 1 < arguments.Count && !arguments[index + 1].StartsWith("--", StringComparison.Ordinal);
@@ -175,7 +175,7 @@ public static class OcharoSetupVerb
 
         await using var scope = services.CreateAsyncScope();
 
-        if (scope.ServiceProvider.GetService<OcharoSourceProvisioner>() is not { } provisioner)
+        if (scope.ServiceProvider.GetService<OcharoPostSourceProvisioner>() is not { } provisioner)
         {
             await error.WriteLineAsync("ocharo status runs on the internal source host; Scfd:Sources:Audience is public.");
 
@@ -241,7 +241,7 @@ public static class OcharoSetupVerb
         out bool? instagramHourly)
     {
         publishers = [];
-        tenant = OcharoSourceProvisioner.DefaultTenantSlug;
+        tenant = OcharoPostSourceProvisioner.DefaultTenantSlug;
         schedules = false;
         includeInstagram = false;
         kinds = [];
@@ -267,7 +267,7 @@ public static class OcharoSetupVerb
                     schedules = true;
                     break;
                 case "--model-processing" when modelProcessing is null && index + 1 < arguments.Count
-                    && SourcesVerb.TryParseMode(arguments[index + 1], out var mode):
+                    && PostSourcesVerb.TryParseMode(arguments[index + 1], out var mode):
                     modelProcessing = mode;
                     index++;
                     break;

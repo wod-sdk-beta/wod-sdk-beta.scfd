@@ -91,7 +91,7 @@ internal static class DiscoveryStore
         // Listings go first, so a walk that stops at a page with nothing new knows it before it queues the next page.
         foreach (var target in next)
         {
-            if (!RunPlanner.InScope(target.Target, frozen.Source, frozen.Pipeline.Scope, frozen.Adapter))
+            if (!RunPlanner.InScope(target.Target, frozen.PostSource, frozen.Pipeline.Scope, frozen.Adapter))
                 continue;
 
             var role = frozen.Adapter.Steps.FirstOrDefault(step => step.Key == target.StepKey)?.Role;
@@ -108,7 +108,7 @@ internal static class DiscoveryStore
 
         foreach (var target in next)
         {
-            if (!RunPlanner.InScope(target.Target, frozen.Source, frozen.Pipeline.Scope, frozen.Adapter))
+            if (!RunPlanner.InScope(target.Target, frozen.PostSource, frozen.Pipeline.Scope, frozen.Adapter))
                 continue;
 
             string address = Address(target.Target);
@@ -174,7 +174,7 @@ internal static class DiscoveryStore
             )
             SELECT EXISTS(SELECT 1 FROM recorded WHERE detail_state='pending')
                AND NOT EXISTS(SELECT 1 FROM prior WHERE detail_state='pending')
-            """, ("id", Guid.CreateVersion7(now)), ("source", item.SourceId),
+            """, ("id", Guid.CreateVersion7(now)), ("source", item.PostSourceId),
             ("pipeline", item.PipelineId), ("external", externalKey), ("url", address), ("catalog", item.Target), ("now", now),
             ("title", observation?.Title), ("published", observation?.PublishedAtUtc?.ToUniversalTime()),
             ("modified", observation?.LastModifiedUtc?.ToUniversalTime()), ("native", observation?.NativeFields?.GetRawText()));
@@ -195,7 +195,7 @@ internal static class DiscoveryStore
               AND d.next_detail_at<=@now AND NOT EXISTS (
                 SELECT 1 FROM scfd.runs r WHERE r.id=d.reserved_run_id AND r.status IN ('queued','running','paused'))
             ORDER BY d.next_detail_at,d.id LIMIT @batch FOR UPDATE OF d SKIP LOCKED
-            """, ("pipeline", frozen.Pipeline.Id), ("source", frozen.Source.Id),
+            """, ("pipeline", frozen.Pipeline.Id), ("source", frozen.PostSource.Id),
             ("now", now), ("batch", frozen.Stage!.BatchSize)))
         await using (var reader = await command.ExecuteReaderAsync(ct))
         {
@@ -219,7 +219,7 @@ internal static class DiscoveryStore
     /// <summary>Reads whether <see cref="SeedDetailsAsync"/> would queue at least one detail now: a pending or failed discovery of
     /// the pipeline whose next detail time has come and that no queued, running or paused run holds. A parked one's never comes.</summary>
     internal static async Task<bool> AnyDueAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, PipelineModel pipeline,
-        SourceModel source, DateTimeOffset now, CancellationToken ct)
+        PostSourceModel source, DateTimeOffset now, CancellationToken ct)
     {
         await using var command = EngineSql.Command(connection, transaction, """
             SELECT EXISTS (
@@ -265,7 +265,7 @@ internal static class DiscoveryStore
             WHERE id=@id AND post_source_id=@source AND reserved_run_id=@run
             """, ct, ("state", state), ("link", link), ("next", retry ?? now.AddMinutes(5)), ("retry", retry), ("now", now),
             ("limit", DetailAttemptLimit), ("retries", DetailRetries), ("revision", revision),
-            ("id", id), ("source", item.SourceId), ("run", item.RunId));
+            ("id", id), ("source", item.PostSourceId), ("run", item.RunId));
     }
 
     internal static string Address(string url) =>

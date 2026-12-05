@@ -57,7 +57,7 @@ services.AddScfdClient(options =>
     options.BaseAddress = new Uri("https://scfd.example.com/");
     options.ApiKey = "hv_…";
 });
-// IScfdReadBroker provides GetAllSources and GetPostById.
+// IScfdReadBroker provides GetAllPostSources and GetPostById.
 services.AddScfdDataClient(); // IPostBroker and IDeliveryBroker
 services.AddScfdRunClient();  // IRunBroker
 ```
@@ -79,16 +79,16 @@ conditional requests. Challenges, blocks and rate limits become recorded outcome
 supplied account-session, CAPTCHA and Instagram integrations ship in the image and stay disabled until explicitly
 configured; a configured route keeps the same robots, permission, pacing, redirect and refusal policies.
 
-`GET /api/sources/{sourceId}/capabilities` describes the installed reader, supported operations, local readiness and
+`GET /api/post-sources/{postSourceId}/capabilities` describes the installed reader, supported operations, local readiness and
 saved scope schema under the source's tenant visibility rules; only display-safe metadata crosses
-`ISourceConfigurationProvider`.
+`IPostSourceConfigurationProvider`.
 
 Pipelines store a starting URL with search filters, query overrides and per-kind cadence. Interval, cron, adaptive
 and manual modes support IANA timezones and optional active-hour windows. Disabled schedules stay manual-only.
 `PUT api/pipelines/{id}` replaces the name, complete scope and schedule list and keeps the pipeline's identity,
 lifecycle, limits, step overrides, schedule IDs and run history; queued runs keep their frozen scope.
 
-Ocharo's sources are provisioned explicitly: `POST /api/ocharo/sources/setup` or the host verb
+Ocharo's sources are provisioned explicitly: `POST /api/ocharo/post-sources/setup` or the host verb
 `ocharo setup --publisher <id>` creates or reuses the tenant, pipelines and filtered `wow2.event.v1`
 subscriptions, schedules off unless asked. [Provisioning](engineering/deployment/deployment.md#provisioning-ocharo-on-a-target)
 

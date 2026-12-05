@@ -40,7 +40,7 @@ const week: SubjectSummaryModel = {
   predicted: '2027-11-21',
   occurrences: 2,
   posts: 3,
-  sources: 2,
+  postSources: 2,
   lastSeenAtUtc: '2026-11-19T09:00:00Z',
 };
 const flatSummary: SubjectSummaryModel = {
@@ -54,7 +54,7 @@ const flatSummary: SubjectSummaryModel = {
   years: [{ year: 2024, occurrences: 0, posts: 1 }],
   occurrences: 0,
   posts: 1,
-  sources: 1,
+  postSources: 1,
   lastSeenAtUtc: '2026-11-19T09:00:00Z',
 };
 
@@ -183,7 +183,7 @@ describe('subject page', () => {
     firstSeenAtUtc: '2025-10-01T09:00:00Z',
     lastSeenAtUtc: '2026-11-19T09:00:00Z',
     posts: 3,
-    sources: 2,
+    postSources: 2,
     years: [
       {
         year: 2025,
@@ -225,8 +225,8 @@ describe('subject page', () => {
       changes: ['place'],
       year: 2026,
       title: 'Fashion week moves to the Youth Palace',
-      sourceId: 'telegram',
-      source: 'Afisha Telegram',
+      postSourceId: 'telegram',
+      postSource: 'Afisha Telegram',
       postedAt: '2026-11-07',
       firstSeenAtUtc: '2026-11-07T09:00:00Z',
       boundAtUtc: '2026-11-07T09:05:00Z',
@@ -237,8 +237,8 @@ describe('subject page', () => {
       changes: [],
       year: 2025,
       title: 'Fashion week: the collections',
-      sourceId: 'afisha',
-      source: 'Afisha.uz',
+      postSourceId: 'afisha',
+      postSource: 'Afisha.uz',
       postedAt: '2025-11-27',
       firstSeenAtUtc: '2025-11-27T09:00:00Z',
       boundAtUtc: '2025-11-27T09:05:00Z',

@@ -21,7 +21,7 @@ internal static class RunPlanner
         NpgsqlConnection connection,
         NpgsqlTransaction transaction,
         PipelineModel pipeline,
-        SourceModel source,
+        PostSourceModel source,
         IReadOnlyList<ISourceAdapter> adapters,
         IServiceProvider services,
         WorkKind kind,
@@ -39,8 +39,8 @@ internal static class RunPlanner
         }
 
         if (!source.TurnedOn)
-            return Result<Guid>.Fail(SourceCatalogConstants.TurnedOff());
-        if (source.State != SourceState.Active || source.Permission is not (SourcePermission.Open or SourcePermission.Granted))
+            return Result<Guid>.Fail(PostSourceCatalogConstants.TurnedOff());
+        if (source.State != PostSourceState.Active || source.Permission is not (PostSourcePermission.Open or PostSourcePermission.Granted))
             return Result<Guid>.Fail(AppErrorFactory.Forbidden("The source is not available for fetching."));
 
         var stage = StageOptions(pipeline, kind);
@@ -63,7 +63,7 @@ internal static class RunPlanner
         ISourceAdapter? adapter = adapters.LastOrDefault(candidate => candidate.Serves(source));
         AdapterDescriptor descriptor = adapter?.Describe(source) ?? new AdapterDescriptor { Steps = [], Plans = new Dictionary<WorkKind, IReadOnlyList<string>>() };
 
-        if (SourceAddress.Resolve(source, descriptor) is null)
+        if (PostSourceAddress.Resolve(source, descriptor) is null)
             return Result<Guid>.Fail(AppErrorFactory.Validation("The adapter's source address is invalid."));
 
         var steps = StageSteps(descriptor, kind);
@@ -115,7 +115,7 @@ internal static class RunPlanner
             WorkKind.PostFollowUpCapture => pipeline.Limits with { MaxItems = stage!.BatchSize, MaxRequests = null },
             _ => pipeline.Limits,
         };
-        if (adapter is ISourceRunLimitsResolver resolver)
+        if (adapter is IPostSourceRunLimitsResolver resolver)
             limits = resolver.ResolveRunLimits(source, limits, kind);
 
         if (RegistrationRules.ValidateLimits(limits) is { } limitError)
@@ -232,9 +232,9 @@ internal static class RunPlanner
         _ => descriptor.Plans.GetValueOrDefault(kind) ?? [],
     };
 
-    internal static SourceSectionDefinition? DiscoverySection(ISourceAdapter? adapter, SourceModel source, PipelineScope scope)
+    internal static PostSourceSectionDefinition? DiscoverySection(ISourceAdapter? adapter, PostSourceModel source, PipelineScope scope)
     {
-        if (adapter is not ISourceSectionCatalog registry || scope.Parameters.Count != 0)
+        if (adapter is not IPostSourceSectionCatalog registry || scope.Parameters.Count != 0)
             return null;
 
         var descriptor = adapter.Describe(source);
@@ -248,9 +248,9 @@ internal static class RunPlanner
             RegistrationRules.CanonicalScopeKey(new PipelineScope { Url = section.Url }).ScopeKey == key);
     }
 
-    internal static bool InScope(string target, SourceModel source, PipelineScope scope, AdapterDescriptor? descriptor = null)
+    internal static bool InScope(string target, PostSourceModel source, PipelineScope scope, AdapterDescriptor? descriptor = null)
     {
-        if (SourceAddress.Resolve(source, descriptor) is not { } address
+        if (PostSourceAddress.Resolve(source, descriptor) is not { } address
             || !Uri.TryCreate(target, UriKind.Absolute, out Uri? uri) || !address.IncludesOrigin(uri))
             return false;
         if (Uri.TryCreate(scope.Url, UriKind.Absolute, out Uri? root))
@@ -269,10 +269,10 @@ internal static class RunPlanner
         CancellationToken ct)
     {
         StepDescriptor? step = frozen.Adapter.Steps.SingleOrDefault(candidate => candidate.Key == target.StepKey);
-        var sourceAddress = SourceAddress.Resolve(frozen.Source, frozen.Adapter);
+        var postSourceAddress = PostSourceAddress.Resolve(frozen.PostSource, frozen.Adapter);
 
-        if (step is null || sourceAddress is null
-            || (frozen.Kind != WorkKind.PostContentProcessing && !InScope(target.Target, frozen.Source, frozen.Pipeline.Scope, frozen.Adapter)))
+        if (step is null || postSourceAddress is null
+            || (frozen.Kind != WorkKind.PostContentProcessing && !InScope(target.Target, frozen.PostSource, frozen.Pipeline.Scope, frozen.Adapter)))
             return EnqueueResult.Skipped;
 
         frozen.Pipeline.Steps.TryGetValue(step.Key, out StepOverride? change);
@@ -297,16 +297,16 @@ internal static class RunPlanner
             if (admitted >= pageLimit)
                 return EnqueueResult.PageLimit;
         }
-        StepCapabilityPolicy? policy = frozen.Source.CapabilityPolicy.Steps.GetValueOrDefault(step.Key);
+        StepCapabilityPolicy? policy = frozen.PostSource.CapabilityPolicy.Steps.GetValueOrDefault(step.Key);
         string lane = frozen.Kind == WorkKind.PostContentProcessing ? ProcessingStore.Step
-            : change?.Lane ?? policy?.Lane ?? frozen.Source.CapabilityPolicy.Defaults?.Lane ?? step.Lane;
+            : change?.Lane ?? policy?.Lane ?? frozen.PostSource.CapabilityPolicy.Defaults?.Lane ?? step.Lane;
         // A Post Preview Capture or Post FollowUp Capture stage that sets its own gap, or fetches in parallel, paces its requests itself: the plan carries it,
         // so work already queued keeps the pacing it was queued with.
         StepRequirements requirements = frozen.Kind is WorkKind.PostPreviewCapture or WorkKind.PostFollowUpCapture
             && frozen.Stage is { } tuned && (tuned.GapMs is not null || tuned.Parallel > 1)
             ? step.Requires with { Pace = new() { Gap = tuned.GapMs is { } gapMs ? TimeSpan.FromMilliseconds(gapMs) : null } }
             : step.Requires;
-        var plan = new ResolvedPlan { StepKey = step.Key, HostKey = sourceAddress.HostKey, Lane = lane, Requirements = requirements };
+        var plan = new ResolvedPlan { StepKey = step.Key, HostKey = postSourceAddress.HostKey, Lane = lane, Requirements = requirements };
         await EngineSql.ExecuteAsync(connection, transaction,
             "INSERT INTO scfd.host_state(host_key,next_allowed_at,updated_at) VALUES(@host,@now,@now) ON CONFLICT DO NOTHING", ct,
             ("host", plan.HostKey), ("now", now));
@@ -444,7 +444,7 @@ internal static class RunPlanner
             FROM scfd.post_links l LEFT JOIN scfd.link_schedule s ON s.link_id=l.id
             WHERE l.post_source_id=@source
               AND (l.external_key=ANY(@addresses) OR l.url_key=ANY(@keys))
-            """, ("source", frozen.Source.Id), ("addresses", addresses),
+            """, ("source", frozen.PostSource.Id), ("addresses", addresses),
             ("keys", byKey.Keys.Select(Convert.FromHexString).ToArray()));
         await using NpgsqlDataReader reader = await command.ExecuteReaderAsync(ct);
         while (await reader.ReadAsync(ct))

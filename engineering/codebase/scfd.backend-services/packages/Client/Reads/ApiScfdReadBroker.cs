@@ -11,9 +11,9 @@ namespace WoW.Two.Sdk.Beta.Be.Scfd.Client.Reads;
 internal sealed class ApiScfdReadBroker(HttpClient http) : IScfdReadBroker
 {
     /// <inheritdoc />
-    public Task<Result<PostSearchSources>> GetAllSources(CancellationToken cancellationToken = default) =>
+    public Task<Result<PostSearchSources>> GetAllPostSources(CancellationToken cancellationToken = default) =>
         ScfdDataHttp.SendAsync<PostSearchSources>(http, HttpMethod.Get,
-            $"{PostSearchRouteConstants.Sources}",
+            $"{PostSearchRouteConstants.PostSources}",
             null, cancellationToken);
 
     /// <inheritdoc />

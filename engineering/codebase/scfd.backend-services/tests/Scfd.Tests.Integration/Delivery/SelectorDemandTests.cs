@@ -178,7 +178,7 @@ public sealed class SelectorDemandTests
     }
 
     [Fact]
-    public async Task ConfiguredPair_ShouldStillQueueExtraction_ForEverySource()
+    public async Task ConfiguredPair_ShouldStillQueueExtraction_ForEveryPostSource()
     {
         await using var host = await StartExtractingAsync(new PostExtractionWant { SubjectType = "listing", Domain = "real-estate" });
         var a = await TenantAsync(host, "tenant-a");
@@ -301,10 +301,10 @@ public sealed class SelectorDemandTests
     private static async Task<TenantSpace> TenantAsync(TagsHost host, string slug)
     {
         var tenant = PostHost.Value(await host.Registry.RegisterTenantAsync(new TenantRegistration { Slug = slug, Name = slug })).Id;
-        var source = PostHost.Value(await host.Registry.RegisterSourceAsync(new SourceRegistration
+        var source = PostHost.Value(await host.Registry.RegisterPostSourceAsync(new PostSourceRegistration
         {
-            Family = SourceFamily.Site, Handle = $"{slug}.uz",
-            Posture = SourcePosture.OwnFetch, Authority = 50, CheckPolicy = "web-direct",
+            Family = PostSourceFamily.Site, Handle = $"{slug}.uz",
+            Posture = PostSourcePosture.OwnFetch, Authority = 50, CheckPolicy = "web-direct",
         })).Id;
 
         return new TenantSpace(tenant, source, $"{slug}.uz");
@@ -322,7 +322,7 @@ public sealed class SelectorDemandTests
             ContentType = "text/html",
         };
 
-        return PostHost.Value(await host.Posts.SaveCaptureAsync(tenant.Source, null, capture,
+        return PostHost.Value(await host.Posts.SaveCaptureAsync(tenant.PostSource, null, capture,
             PostStoreTests.Envelope(title, text))).Post.Id;
     }
 
@@ -353,7 +353,7 @@ public sealed class SelectorDemandTests
         public ValueTask DisposeAsync() => provider.DisposeAsync();
     }
 
-    private sealed record TenantSpace(Guid TenantId, Guid Source, string Domain);
+    private sealed record TenantSpace(Guid TenantId, Guid PostSource, string Domain);
 
     /// <summary>Starts the tagging host with the extraction pass composed, its demand the selector's beside the configured
     /// pairs given, and the extraction use cases and prompts registered as the extraction tests register them.</summary>

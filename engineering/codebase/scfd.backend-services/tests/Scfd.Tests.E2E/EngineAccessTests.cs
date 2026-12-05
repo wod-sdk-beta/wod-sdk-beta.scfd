@@ -280,14 +280,14 @@ public sealed class EngineAccessTests(ScfdApiFixture fixture)
     private static async Task<Lane> PipelineAsync(HttpClient client, string tenantId)
     {
         var host = "access-" + Unique() + ".example";
-        var source = await DataAsync(await PostAsync(client, "/api/sources", new
+        var source = await DataAsync(await PostAsync(client, "/api/post-sources", new
         {
             family = "site", handle = host, posture = "ownFetch",
         }));
-        var sourceId = source.GetProperty("id").GetString()!;
-        var pipeline = await DataAsync(await PostAsync(client, "/api/pipelines", new { sourceId }));
+        var postSourceId = source.GetProperty("id").GetString()!;
+        var pipeline = await DataAsync(await PostAsync(client, "/api/pipelines", new { postSourceId }));
 
-        return new(tenantId, sourceId, pipeline.GetProperty("id").GetString()!, host);
+        return new(tenantId, postSourceId, pipeline.GetProperty("id").GetString()!, host);
     }
 
     private static async Task<string> KeyAsync(HttpClient client, string tenant, params string[] scopes)
@@ -302,7 +302,7 @@ public sealed class EngineAccessTests(ScfdApiFixture fixture)
         var url = "https://" + lane.Host + "/event";
         var result = await DataAsync(await PostAsync(client, "/api/posts/captures", new
         {
-            sourceId = lane.SourceId,
+            postSourceId = lane.PostSourceId,
             capture = new
             {
                 externalKey = url, url, requestUrl = url, finalUrl = url, httpStatus = 200, capturedAtUtc = DateTimeOffset.UtcNow,
@@ -346,5 +346,5 @@ public sealed class EngineAccessTests(ScfdApiFixture fixture)
     }
 
     private static string Unique() => Guid.NewGuid().ToString("N")[..12];
-    private sealed record Lane(string TenantId, string SourceId, string PipelineId, string Host);
+    private sealed record Lane(string TenantId, string PostSourceId, string PipelineId, string Host);
 }

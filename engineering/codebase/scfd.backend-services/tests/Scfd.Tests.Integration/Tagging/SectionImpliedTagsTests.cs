@@ -66,14 +66,14 @@ public sealed class SectionImpliedTagsTests
             """, ("post", post.Id))).Should().Be($"done|listing|real-estate/apartments|true|evergreen|true|true|true|true|true|{Rule}|1");
         (await host.Tags.ProcessDueAsync()).Should().Be(0);
         host.Caller.Requests.Should().BeEmpty("no model is called for the tags");
-        var overview = host.Scoped.GetRequiredService<ISourceOverviewBroker>();
-        var listed = PostHost.Value(await overview.QuerySourceProcessedAsync(olx.SourceId, new()));
+        var overview = host.Scoped.GetRequiredService<IPostSourceOverviewBroker>();
+        var listed = PostHost.Value(await overview.QueryPostSourceProcessedAsync(olx.PostSourceId, new()));
         var tagsAnswer = listed.Items.Should().ContainSingle().Which.Tags.Answer;
         tagsAnswer.Rule.Should().Be("section-implied@1");
         tagsAnswer.Provider.Should().BeNull();
         tagsAnswer.Model.Should().BeNull();
 
-        var details = PostHost.Value(await overview.GetSourceProcessedPostAsync(olx.SourceId, post.Id));
+        var details = PostHost.Value(await overview.GetPostSourceProcessedPostAsync(olx.PostSourceId, post.Id));
 
         details.Passes.Should().ContainSingle().Which.Answer.Should().Be(tagsAnswer);
 
@@ -399,7 +399,7 @@ public sealed class SectionImpliedTagsTests
     {
         var host = await TagsHost.StartAsync(enabled, configure: services =>
         {
-            services.AddScfdSources();
+            services.AddScfdPostSources();
             services.AddScfdPostExtraction().Configure(options => options.Wanted = [.. wanted ?? [PostExtractionTests.Want("listing", "real-estate")]]);
             services.AddSingleton<ISourceAdapter>(new OlxCatalog());
             services.AddSingleton<IDeliveryPostFilter>(new QuietListingFilter());
@@ -420,10 +420,10 @@ public sealed class SectionImpliedTagsTests
 
     private static async Task<Olx> OlxAsync(TagsHost host, ModelProcessingMode mode = ModelProcessingMode.Auto)
     {
-        var source = PostHost.Value(await host.Registry.RegisterSourceAsync(new SourceRegistration
+        var source = PostHost.Value(await host.Registry.RegisterPostSourceAsync(new PostSourceRegistration
         {
-            Family = SourceFamily.Site, Handle = "olx.uz",
-            Posture = SourcePosture.OwnFetch, Authority = 50, CheckPolicy = "web-direct",
+            Family = PostSourceFamily.Site, Handle = "olx.uz",
+            Posture = PostSourcePosture.OwnFetch, Authority = 50, CheckPolicy = "web-direct",
             ModelProcessing = mode,
         }));
 
@@ -457,12 +457,12 @@ public sealed class SectionImpliedTagsTests
         host.ScalarAsync<long>("SELECT count(*) FROM scfd.post_work WHERE post_id=@post AND kind=@kind", ("post", postId), ("kind", kind));
 
     /// <summary>One OLX source in the test container: its pipelines are the sections, and a save is a capture of a run on one.</summary>
-    private sealed record Olx(TagsHost Host, Guid SourceId)
+    private sealed record Olx(TagsHost Host, Guid PostSourceId)
     {
         internal async Task<Guid> PipelineAsync(string searchUrl) =>
             (await Host.Registry.DeclarePipelineAsync(new PipelineDeclaration
             {
-                SourceId = SourceId, Scope = new PipelineScope { Url = searchUrl }, Name = "OLX · " + searchUrl[^20..],
+                PostSourceId = PostSourceId, Scope = new PipelineScope { Url = searchUrl }, Name = "OLX · " + searchUrl[^20..],
             })).ValueOrThrow().Id;
 
         internal async Task<CaptureSaveResult> SaveAsync(Guid pipeline, string key, string title, string text)
@@ -486,7 +486,7 @@ public sealed class SectionImpliedTagsTests
                 Extraction = new ExtractionStamp { NormVersion = "test@1", RulesVersion = "test@1" },
             };
 
-            return (await Host.Posts.SaveCaptureAsync(SourceId, run, capture, envelope)).ValueOrThrow();
+            return (await Host.Posts.SaveCaptureAsync(PostSourceId, run, capture, envelope)).ValueOrThrow();
         }
     }
 
@@ -504,20 +504,20 @@ public sealed class SectionImpliedTagsTests
 
     /// <summary>Stands in for the OLX adapter: it serves <c>olx.uz</c> and declares four sections, two of which imply tags, one
     /// implies none, and one names a taxonomy node that does not exist.</summary>
-    private sealed class OlxCatalog : ISourceAdapter, ISourceSectionCatalog
+    private sealed class OlxCatalog : ISourceAdapter, IPostSourceSectionCatalog
     {
         public string Key => "olx-uz";
 
-        public SourceFamily Family => SourceFamily.Site;
+        public PostSourceFamily Family => PostSourceFamily.Site;
 
-        public bool Serves(SourceModel source) => source.Family == Family && source.Handle == "olx.uz";
+        public bool Serves(PostSourceModel source) => source.Family == Family && source.Handle == "olx.uz";
 
-        public AdapterDescriptor Describe(SourceModel source) => new()
+        public AdapterDescriptor Describe(PostSourceModel source) => new()
         {
             SourceUrl = "https://www.olx.uz/", HostKey = "www.olx.uz", Steps = [], Plans = new Dictionary<WorkKind, IReadOnlyList<string>>(),
         };
 
-        public IReadOnlyList<SourceSectionDefinition> Sections(SourceModel source) =>
+        public IReadOnlyList<PostSourceSectionDefinition> Sections(PostSourceModel source) =>
         [
             Section("apartments-rent", ApartmentsUrl, new SectionImpliedTags("listing", "real-estate/apartments")),
             Section("houses-rent", HousesUrl, new SectionImpliedTags("listing", "real-estate/houses")),
@@ -525,7 +525,7 @@ public sealed class SectionImpliedTagsTests
             Section("ghost", GhostUrl, new SectionImpliedTags("listing", "real-estate/no-such-node")),
         ];
 
-        private static SourceSectionDefinition Section(string key, string url, SectionImpliedTags? implied) =>
+        private static PostSourceSectionDefinition Section(string key, string url, SectionImpliedTags? implied) =>
             new(key, url, "und") { Key = key, RestrictToPath = false, RegisterPassivePipeline = false, ImpliedTags = implied };
     }
 }

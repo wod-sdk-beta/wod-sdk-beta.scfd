@@ -35,7 +35,7 @@ public sealed class EventContractPagesTests
 {
     private const string WriteSwitch = "SCFD_WRITE_CONTRACT";
     private const string Schema = "wow2.event.v1";
-    private const string SourceHost = "afisha.example.test";
+    private const string PostSourceHost = "afisha.example.test";
     private const string Catalog = "ocharo-fashion";
     private static readonly DateTimeOffset Start = new(2026, 11, 10, 9, 0, 0, TimeSpan.Zero);
 
@@ -72,11 +72,11 @@ public sealed class EventContractPagesTests
         // The subscription every page comes from: the event schema under Ocharo's filter and catalog, as `ocharo setup`
         // provisions it, live from now on. Every post below passes the filter unless a case says otherwise.
         string tenantId = await CreateAsync(client, "/api/tenants", new { slug = "events-contract", name = "Events contract" });
-        string sourceId = await CreateAsync(client, "/api/sources", new
+        string postSourceId = await CreateAsync(client, "/api/post-sources", new
         {
-            family = "site", handle = SourceHost, posture = "ownFetch",
+            family = "site", handle = PostSourceHost, posture = "ownFetch",
         });
-        string pipelineId = await CreateAsync(client, "/api/pipelines", new { sourceId });
+        string pipelineId = await CreateAsync(client, "/api/pipelines", new { postSourceId });
         Tick();
         string subscriptionId = await CreateAsync(client, "/api/subscriptions", new
         {
@@ -90,7 +90,7 @@ public sealed class EventContractPagesTests
         Data(subscription).GetProperty("context").GetProperty("catalog").GetString().Should().Be(Catalog);
         files.Add(new("subscription.json", ["subscription"], normalizer.Normalize(subscription)));
 
-        var source = Guid.Parse(sourceId);
+        var source = Guid.Parse(postSourceId);
         await using var scope = host.Services.CreateAsyncScope();
         var posts = scope.ServiceProvider.GetRequiredService<IPostBroker>();
         var extractor = scope.ServiceProvider.GetRequiredService<IPostExtractor>();
@@ -98,7 +98,7 @@ public sealed class EventContractPagesTests
 
         async Task<PostModel> SaveAsync(Capture capture, Func<PostEnvelope, PostEnvelope>? shape = null)
         {
-            var envelope = (await extractor.ExtractAsync(capture, new ExtractionRequest { Family = SourceFamily.Site })).ValueOrThrow();
+            var envelope = (await extractor.ExtractAsync(capture, new ExtractionRequest { Family = PostSourceFamily.Site })).ValueOrThrow();
             var saved = (await posts.SaveCaptureAsync(source, null, capture, shape?.Invoke(envelope) ?? envelope)).ValueOrThrow();
 
             return saved.Post;
@@ -350,11 +350,11 @@ public sealed class EventContractPagesTests
 
     private static Capture Rich(DateTimeOffset at, string price) => EventCapture(at, RichSlug, """
         {"@context":"https://schema.org","@type":"Event","name":"Показ коллекций молодых дизайнеров","description":"Дизайнеры показывают одежду из атласа и адраса. Справки: +998 71 000 00 00.","startDate":"2026-12-05T19:00:00+05:00","endDate":"2026-12-06","inLanguage":"ru","location":{"@type":"Place","name":"Дворец Истиклол","address":{"@type":"PostalAddress","addressLocality":"Ташкент","streetAddress":"ул. Амира Темура, 107"},"geo":{"@type":"GeoCoordinates","latitude":41.3139,"longitude":69.2803}},"organizer":{"@type":"Organization","name":"Tashkent Designers Club","url":"https://designers.example.test/"},"offers":{"@type":"Offer","price":"PRICE","priceCurrency":"UZS","url":"https://HOST/events/SLUG/tickets"},"image":"https://HOST/media/SLUG.jpg"}
-        """.Replace("PRICE", price).Replace("HOST", SourceHost).Replace("SLUG", RichSlug), published: Start.AddDays(-2), links: [new() { Url = $"https://{SourceHost}/venues/istiqlol", Text = "Дворец Истиклол" }]);
+        """.Replace("PRICE", price).Replace("HOST", PostSourceHost).Replace("SLUG", RichSlug), published: Start.AddDays(-2), links: [new() { Url = $"https://{PostSourceHost}/venues/istiqlol", Text = "Дворец Истиклол" }]);
 
     private const string PosterSlug = "autumn-collection";
 
-    private static string PosterUrl(int number) => $"https://{SourceHost}/media/{PosterSlug}-{number}.jpg";
+    private static string PosterUrl(int number) => $"https://{PostSourceHost}/media/{PosterSlug}-{number}.jpg";
 
     /// <summary>A show with two images, for the case where SCFD copied the first.</summary>
     private static Capture Posters(DateTimeOffset at) => EventCapture(at, PosterSlug, """
@@ -442,7 +442,7 @@ public sealed class EventContractPagesTests
         };
     }
 
-    private static string EventUrl(string slug) => $"https://{SourceHost}/events/{slug}";
+    private static string EventUrl(string slug) => $"https://{PostSourceHost}/events/{slug}";
 
     /// <summary>Whether an event payload carries a relevance verdict, which no page may.</summary>
     private static bool HasVerdict(JsonElement data) => data.TryGetProperty("classification", out _);

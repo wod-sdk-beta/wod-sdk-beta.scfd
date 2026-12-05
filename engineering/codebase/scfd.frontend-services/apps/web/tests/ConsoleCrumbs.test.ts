@@ -1,13 +1,13 @@
 import { flushPromises, mount } from '@vue/test-utils';
-import type { PostPublisherModel, SourceOverviewModel } from '@wow-two-beta/fe-scfd/contracts';
+import type { PostPublisherModel, PostSourceOverviewModel } from '@wow-two-beta/fe-scfd/contracts';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ref } from 'vue';
 import { createMemoryHistory, createRouter } from 'vue-router';
 import AppLayout from '../src/bootstrap/AppLayout.vue';
 import ConsoleTrail from '../src/presentation/shell/ConsoleTrail.vue';
-import { publisherCrumbOf, showsNameBesideGlyph, sourceCrumbOf } from '../src/presentation/shell/ConsoleCrumbs';
+import { publisherCrumbOf, showsNameBesideGlyph, postSourceCrumbOf } from '../src/presentation/shell/ConsoleCrumbs';
 
-type Overview = Pick<SourceOverviewModel, 'sourceId' | 'name' | 'family' | 'postPublisherId'>;
+type Overview = Pick<PostSourceOverviewModel, 'postSourceId' | 'name' | 'family' | 'postPublisherId'>;
 type Publisher = Pick<PostPublisherModel, 'id' | 'name'>;
 
 /** The console's sources and publishers the mocked session serves. */
@@ -17,7 +17,7 @@ vi.mock('@wow-two-beta/fe-scfd/admin', async (importOriginal) => ({
   ...(await importOriginal<object>()),
   useScfdConsole: () => ({
     overviews: ref(world.overviews),
-    overviewOf: (id: string) => world.overviews.find((item) => item.sourceId === id),
+    overviewOf: (id: string) => world.overviews.find((item) => item.postSourceId === id),
     publisherOf: (id?: string) => world.publishers.find((item) => item.id === id),
     pipelineOf: () => undefined,
     pipelineLabel: () => 'Pipeline',
@@ -35,8 +35,13 @@ afterEach(() => {
   world.publishers = [];
 });
 
-const source = (sourceId: string, name: string, family: Overview['family'], postPublisherId?: string): Overview => ({
-  sourceId,
+const source = (
+  postSourceId: string,
+  name: string,
+  family: Overview['family'],
+  postPublisherId?: string,
+): Overview => ({
+  postSourceId,
   name,
   family,
   ...(postPublisherId ? { postPublisherId } : {}),
@@ -136,26 +141,26 @@ describe('trail crumb rules', () => {
 
   it('labels the only source of its type in its group by the type, titled with its name', () => {
     expect(showsNameBesideGlyph(afisha, group, siblings)).toBe(false);
-    expect(sourceCrumbOf(afisha, group, siblings, '/sources/afisha-site')).toEqual({
+    expect(postSourceCrumbOf(afisha, group, siblings, '/sources/afisha-site')).toEqual({
       label: 'Website',
       title: 'Afisha.uz',
       glyph: 'site',
       href: '/sources/afisha-site',
     });
-    expect(sourceCrumbOf(siblings[1]!, group, siblings)).toEqual({
+    expect(postSourceCrumbOf(siblings[1]!, group, siblings)).toEqual({
       label: 'Telegram',
       title: 'Afisha on Telegram',
       glyph: 'telegram',
     });
     const solo = source('teplo-main', 'teplo.main', 'instagram', 'teplo');
-    expect(sourceCrumbOf(solo, { id: 'teplo' }, [solo]).label).toBe('Instagram');
+    expect(postSourceCrumbOf(solo, { id: 'teplo' }, [solo]).label).toBe('Instagram');
   });
 
   it('keeps the source name as the label when the group holds another source read the same way', () => {
     const twin = source('afisha-feed', 'Afisha feed', 'feed', 'afisha');
     expect(showsNameBesideGlyph(afisha, group, [...siblings, twin])).toBe(true);
     expect(showsNameBesideGlyph(twin, group, [...siblings, twin])).toBe(true);
-    expect(sourceCrumbOf(afisha, group, [...siblings, twin])).toEqual({
+    expect(postSourceCrumbOf(afisha, group, [...siblings, twin])).toEqual({
       label: 'Afisha.uz',
       title: 'Afisha.uz',
       glyph: 'site',
@@ -171,7 +176,7 @@ describe('trail crumb rules', () => {
     const loose = source('loose', 'Loose', 'site');
     expect(showsNameBesideGlyph(loose, undefined, [loose])).toBe(true);
     expect(showsNameBesideGlyph(afisha, undefined, siblings)).toBe(true);
-    expect(sourceCrumbOf(loose, undefined, [loose])).toEqual({ label: 'Loose', title: 'Loose', glyph: 'site' });
+    expect(postSourceCrumbOf(loose, undefined, [loose])).toEqual({ label: 'Loose', title: 'Loose', glyph: 'site' });
   });
 
   it('labels a group by its name, with no title', () => {

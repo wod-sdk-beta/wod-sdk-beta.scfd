@@ -6,9 +6,9 @@ import { useScfdConsole } from './ScfdConsole';
 import { kindGlyphOf, readMethodGlyphOf, sectionGlyphOf, Glyph } from './PostGlyphs';
 import { PostLabel } from './PostLabels';
 import PostLanguagePill from './PostLanguagePill.vue';
-import { readMethodOf } from './SourceWords';
-import { SourceFamily } from '../../contracts';
-import { UndeterminedLanguage } from './SourceSections';
+import { readMethodOf } from './PostSourceWords';
+import { PostSourceFamily } from '../../contracts';
+import { UndeterminedLanguage } from './PostSourceSections';
 
 /**
  * Post metadata pills for its source or section, language and removal state. The detail page can also supply a kind.
@@ -41,7 +41,7 @@ const props = withDefaults(
     publisherCategory: undefined,
     language: undefined,
     sourceName: undefined,
-    family: SourceFamily.Site,
+    family: PostSourceFamily.Site,
     removed: false,
     hidden: undefined,
     onImage: false,
@@ -66,7 +66,7 @@ const language = computed(() => {
   return shows(PostLabel.Language) && locale !== UndeterminedLanguage ? locale : undefined;
 });
 const removed = computed(() => props.removed && shows(PostLabel.Removed));
-const sourceGlyph = computed(() => readMethodGlyphOf(readMethodOf(props.family)));
+const postSourceGlyph = computed(() => readMethodGlyphOf(readMethodOf(props.family)));
 const tone = computed<InertPillVariant>(
   () => props.tone ?? (props.onImage ? InertPillVariant.Frost : InertPillVariant.Outline),
 );
@@ -84,13 +84,13 @@ const tone = computed<InertPillVariant>(
     </InertPill>
     <InertPill v-if="category" :variant="tone" is-shrinkable>
       <template #leading>
-        <PillIcon :name="props.publisherCategory ? sectionGlyphOf(category) : sourceGlyph" />
+        <PillIcon :name="props.publisherCategory ? sectionGlyphOf(category) : postSourceGlyph" />
       </template>
       {{ category.toLowerCase() }}
     </InertPill>
     <PostLanguagePill v-if="language" :language="language" :variant="tone" :compact="props.compact" />
     <InertPill v-if="sourceLabel" :variant="tone" is-shrinkable>
-      <template #leading><PillIcon :name="sourceGlyph" /></template>
+      <template #leading><PillIcon :name="postSourceGlyph" /></template>
       {{ sourceLabel.toLowerCase() }}
     </InertPill>
     <InertPill v-if="removed" :variant="tone">

@@ -58,8 +58,8 @@ internal static class SubjectStore
     }
 
     /// <summary>Hashes an author's url, handle or name on one source, so offers compare authors without keeping them.</summary>
-    internal static string AuthorKey(Guid sourceId, string author) =>
-        Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes($"{sourceId:D}\u001f{author.Trim().ToLowerInvariant()}")))[..32];
+    internal static string AuthorKey(Guid postSourceId, string author) =>
+        Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes($"{postSourceId:D}\u001f{author.Trim().ToLowerInvariant()}")))[..32];
 
     /// <summary>Reads the done extraction answers for a post's content, event first.</summary>
     internal static async Task<List<SubjectAnswer>> ReadAnswersAsync(NpgsqlConnection connection, NpgsqlTransaction? transaction, Guid postId,
@@ -163,17 +163,17 @@ internal static class SubjectStore
     }
 
     /// <summary>Reads the open listing an ad's source and external key already offer on, or null.</summary>
-    internal static async Task<Guid?> ReadListingByLinkAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid? sourceId, string? externalKey, Guid postId, CancellationToken ct)
+    internal static async Task<Guid?> ReadListingByLinkAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid? postSourceId, string? externalKey, Guid postId, CancellationToken ct)
     {
-        if (sourceId is null || externalKey is null)
+        if (postSourceId is null || externalKey is null)
             return null;
 
         return await PostSql.ScalarAsync(connection, transaction, """
             SELECT r.subject_id FROM scfd.subject_relations r JOIN scfd.subjects e ON e.id=r.subject_id
-            WHERE r.offer->>'sourceId'=@source AND r.offer->>'externalKey'=@key AND r.post_id<>@post
+            WHERE r.offer->>'postSourceId'=@source AND r.offer->>'externalKey'=@key AND r.post_id<>@post
               AND e.merged_into IS NULL
             ORDER BY r.created_at LIMIT 1
-            """, ct, ("source", sourceId.Value.ToString("D")), ("key", externalKey), ("post", postId)) as Guid?;
+            """, ct, ("source", postSourceId.Value.ToString("D")), ("key", externalKey), ("post", postId)) as Guid?;
     }
 
     /// <summary>Reads which of <paramref name="subjectIds"/> hold an offer from <paramref name="authorKey"/>.</summary>
@@ -410,7 +410,7 @@ internal static class SubjectStore
                 PostId = reader.GetGuid(0), Role = reader.GetString(1), Changes = reader.GetFieldValue<string[]>(2),
                 OccurrenceId = reader.IsDBNull(3) ? null : reader.GetGuid(3), Confidence = reader.GetDecimal(4),
                 Offer = reader.IsDBNull(5) ? null : System.Text.Json.JsonDocument.Parse(reader.GetString(5)).RootElement.Clone(),
-                CreatedAtUtc = reader.GetFieldValue<DateTimeOffset>(6), Source = reader.IsDBNull(7) ? null : reader.GetString(7),
+                CreatedAtUtc = reader.GetFieldValue<DateTimeOffset>(6), PostSource = reader.IsDBNull(7) ? null : reader.GetString(7),
             });
 
         return relations;

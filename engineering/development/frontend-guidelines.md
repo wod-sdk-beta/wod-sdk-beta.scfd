@@ -29,7 +29,7 @@ Defer to `wow-two-ws/conventions/development/frontend/`.
 - The console counts a run as needing attention -- Home's failed count, Runs' "Needs attention" chip -- when it
   failed, was interrupted, or ended `partial` for a reason other than `pageLimit` or `itemLimit`; a run that stops
   at its own limit is a normal stop (`ConsoleFormat.isFailedRun`).
-- The Overview's activity grid (`SourceActivityCells`) draws the summary's 371 UTC days: danger with a cross on a failed run,
+- The Overview's activity grid (`PostSourceActivityCells`) draws the summary's 371 UTC days: danger with a cross on a failed run,
   else success; fill 0 empty, 1 runs without new posts, 2-4 by new-post terciles; new posts but no run is success 1 (a
   toneless day draws empty). A day opens Runs at `?day=YYYY-MM-DD`, its UTC `[from, to)` alongside the chips.
 - App source uses `bootstrap`, `presentation`, `application`, `domain`, and `integration` layers.
@@ -75,7 +75,7 @@ Defer to `wow-two-ws/conventions/development/frontend/`.
 
 - The console trail on a tablet or desktop reads `Sources › [publisher glyph] publisher › [type glyph] source`. The source
   crumb always carries a title, never its glyph alone and never the host name. It is the type glyph and the type label
-  (`sourceTypeLabel`: "Website", "Instagram", ...) when the source is the only one of its read method under its publisher,
+  (`postSourceTypeLabel`: "Website", "Instagram", ...) when the source is the only one of its read method under its publisher,
   and the glyph and the source's name when the publisher holds two or more of that type, so they can be told apart. A source
   with no publisher, or an unknown one, keeps the glyph and its name. The crumb's hover `title` is always the
   source's name. The phone bar's one title stays the source's name, never the type label.

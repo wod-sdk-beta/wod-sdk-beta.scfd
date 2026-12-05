@@ -3,7 +3,11 @@ import { flushPromises, mount } from '@vue/test-utils';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ResultExtensions } from '@wow-two-beta/fe/foundation/results';
 import type { ScfdConsole } from '../src/admin/scfdConsole/ScfdConsole';
-import type { SourceOverviewModel, SourceProcessedPostDetailsModel, SourceProcessedPostModel } from '../src/contracts';
+import type {
+  PostSourceOverviewModel,
+  PostSourceProcessedPostDetailsModel,
+  PostSourceProcessedPostModel,
+} from '../src/contracts';
 import PhotoGallery from '../src/admin/scfdConsole/PhotoGallery.vue';
 import ProcessedPostPanel from '../src/admin/scfdConsole/ProcessedPostPanel.vue';
 import { createScfdClient } from '../src/kit';
@@ -26,11 +30,11 @@ const LinkStub = defineComponent({
   },
 });
 
-const source = { sourceId: 'afisha', name: 'Afisha.uz', family: 'site' } as unknown as SourceOverviewModel;
+const source = { postSourceId: 'afisha', name: 'Afisha.uz', family: 'site' } as unknown as PostSourceOverviewModel;
 const RunId = '1b9d6bcd-bbfd-4b2d-9b5d-ab8dfbbd4bed';
 const Answered = '2026-11-19T09:00:00Z';
 
-const runway: SourceProcessedPostModel = {
+const runway: PostSourceProcessedPostModel = {
   postId: 'runway',
   title: 'Показ мод The Fashion Show Line 2026',
   url: 'https://www.afisha.uz/ru/fashion/1',
@@ -97,7 +101,7 @@ const runway: SourceProcessedPostModel = {
   },
 };
 
-const runwayDetails: SourceProcessedPostDetailsModel = {
+const runwayDetails: PostSourceProcessedPostDetailsModel = {
   post: runway,
   evidence: [
     { field: 'occurrences[0]', certainty: 'stated', quotes: ['The show runs on 21–23 November'] },
@@ -112,7 +116,7 @@ const runwayDetails: SourceProcessedPostDetailsModel = {
 };
 
 /** A post the AI tagged as no subject: no extraction, no url and no pass past the tags. */
-const bare: SourceProcessedPostDetailsModel = {
+const bare: PostSourceProcessedPostDetailsModel = {
   post: {
     postId: 'essay',
     title: 'A guide to the season’s fabrics',
@@ -135,7 +139,7 @@ const bare: SourceProcessedPostDetailsModel = {
   ],
 };
 
-function open(details: SourceProcessedPostDetailsModel, imageUrls: readonly string[] = []) {
+function open(details: PostSourceProcessedPostDetailsModel, imageUrls: readonly string[] = []) {
   const read = vi.fn(async () => ResultExtensions.ok(details));
   const photos = vi.fn(async () =>
     ResultExtensions.ok({ items: [{ postId: details.post.postId, imageUrls }], total: 1 }),
@@ -143,12 +147,12 @@ function open(details: SourceProcessedPostDetailsModel, imageUrls: readonly stri
   const pageTitle = shallowRef<string>();
   session = {
     overviewOf: () => source,
-    readSourceProcessedPost: read,
-    querySourcePosts: photos,
+    readPostSourceProcessedPost: read,
+    queryPostSourcePosts: photos,
     pageTitle,
   } as unknown as ScfdConsole;
   const wrapper = mount(ProcessedPostPanel, {
-    props: { sourceId: 'afisha', postId: 'runway' },
+    props: { postSourceId: 'afisha', postId: 'runway' },
     global: { stubs: { ConsoleLink: LinkStub } },
   });
   wrappers.push(wrapper);
@@ -429,7 +433,7 @@ describe('processed post page', () => {
         runwayDetails.passes[0]!,
         { pass: 'extract-event', status: 'failed', error: 'no date found', answer: runway.extraction!.answer },
       ],
-    } as SourceProcessedPostDetailsModel;
+    } as PostSourceProcessedPostDetailsModel;
     const { wrapper } = open(failedExtraction);
     await flushPromises();
     const section = wrapper.get('[aria-label="Event extraction"]');
@@ -456,12 +460,12 @@ describe('processed post page', () => {
       .mockResolvedValueOnce(ResultExtensions.ok(runwayDetails));
     session = {
       overviewOf: () => source,
-      readSourceProcessedPost: read,
-      querySourcePosts: vi.fn(async () => ResultExtensions.fail({ kind: 'offline' })),
+      readPostSourceProcessedPost: read,
+      queryPostSourcePosts: vi.fn(async () => ResultExtensions.fail({ kind: 'offline' })),
       pageTitle: shallowRef<string>(),
     } as unknown as ScfdConsole;
     const wrapper = mount(ProcessedPostPanel, {
-      props: { sourceId: 'afisha', postId: 'runway' },
+      props: { postSourceId: 'afisha', postId: 'runway' },
       global: { stubs: { ConsoleLink: LinkStub } },
     });
     wrappers.push(wrapper);
@@ -489,7 +493,7 @@ describe('processed post page', () => {
 });
 
 describe('processed post route', () => {
-  it('reads one processed post from `api/sources/{id}/processed/{postId}` and refuses a malformed body', async () => {
+  it('reads one processed post from `api/post-sources/{id}/processed/{postId}` and refuses a malformed body', async () => {
     const fetch = vi.fn<typeof globalThis.fetch>(async (input) => {
       const path = new URL(String(input), 'https://console.example/').pathname;
       return path.endsWith('/missing')
@@ -499,13 +503,13 @@ describe('processed post route', () => {
           : Response.json({ data: runwayDetails });
     });
     const api = createScfdClient({ fetch });
-    const found = await api.getSourceProcessedPost!('afisha', 'runway');
+    const found = await api.getPostSourceProcessedPost!('afisha', 'runway');
     expect(found.ok && found.value.evidence[0]?.quotes[0]).toBe('The show runs on 21–23 November');
     expect(found.ok && found.value.passes[0]?.inferenceId).toBe(RunId);
     expect(new URL(String(fetch.mock.calls[0]![0]), 'https://console.example/').pathname).toBe(
-      '/api/sources/afisha/processed/runway',
+      '/api/post-sources/afisha/processed/runway',
     );
-    expect((await api.getSourceProcessedPost!('afisha', 'missing')).ok).toBe(false);
-    expect((await api.getSourceProcessedPost!('afisha', 'broken')).ok).toBe(false);
+    expect((await api.getPostSourceProcessedPost!('afisha', 'missing')).ok).toBe(false);
+    expect((await api.getPostSourceProcessedPost!('afisha', 'broken')).ok).toBe(false);
   });
 });

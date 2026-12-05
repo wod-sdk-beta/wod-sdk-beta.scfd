@@ -73,8 +73,8 @@ public sealed class MarketplaceListingImporter(
 
         if (target.Pipeline is not { } pipeline || target.SubscriptionId is null)
             return Result<CaptureSaveResult>.Fail(AppErrorFactory.NotFound("Run marketplace setup before importing listings."));
-        if (await registry.GetSourceAsync(pipeline.SourceId, cancellationToken) is not Result<SourceModel>.Success { Value: var registered }
-            || registered.State != SourceState.Active || registered.Permission != SourcePermission.Restricted)
+        if (await registry.GetPostSourceAsync(pipeline.PostSourceId, cancellationToken) is not Result<PostSourceModel>.Success { Value: var registered }
+            || registered.State != PostSourceState.Active || registered.Permission != PostSourcePermission.Restricted)
             return Result<CaptureSaveResult>.Fail(AppErrorFactory.Conflict("The marketplace source is unavailable for imports."));
 
         string canonical = new UriBuilder(url) { Fragment = string.Empty, Query = string.Empty }.Uri.AbsoluteUri;
@@ -114,7 +114,7 @@ public sealed class MarketplaceListingImporter(
             Extraction = new() { NormVersion = "marketplace-import@1", RulesVersion = "marketplace-import@1" },
         };
 
-        return await posts.SaveCaptureAsync(pipeline.SourceId, null, capture,
+        return await posts.SaveCaptureAsync(pipeline.PostSourceId, null, capture,
             ListingSchemaMapper.WithProjection(envelope, listingMaps, canonical), cancellationToken);
     }
 

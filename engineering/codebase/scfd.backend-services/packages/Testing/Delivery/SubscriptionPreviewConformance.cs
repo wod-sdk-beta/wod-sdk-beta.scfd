@@ -42,24 +42,24 @@ public abstract class SubscriptionPreviewConformance
     public async Task Preview_ShouldCountMatchesPendingAndClauses()
     {
         var context = await ContextAsync();
-        var otherSource = await SourceAsync(context, "other");
+        var otherPostSource = await PostSourceAsync(context, "other");
         var publisher = Value(await Registry.DeclarePostPublisherAsync(new PostPublisherDeclaration { Name = "Publisher A" }));
-        Value(await Registry.UpdateSourceAsync(context.Source, new SourceUpdate { Name = "Source A", PostPublisherId = publisher.Id }));
-        var fashion = await SaveAsync(context, context.Source, "high-fashion", "High fashion event", ["type:event", "domain:style-fashion/high-fashion", "domain:style-fashion"], "Tashkent Fashion Week");
-        await SaveAsync(context, context.Source, "beauty-expo", "Beauty expo", ["type:event", "domain:" + Beauty, "domain:style-fashion", "topic:cosmetics"]);
-        var show = await SaveAsync(context, context.Source, "beauty-show", "Beauty show", ["type:event", "domain:" + Beauty, "domain:style-fashion", "topic:cosmetics", "topic:fashion-show"]);
-        await SaveAsync(context, context.Source, "listing", "A listing", ["type:listing", "domain:style-fashion/high-fashion", "domain:style-fashion"]);
-        await SaveAsync(context, otherSource, "marathon", "A marathon", ["type:event", "domain:sports", "topic:marathon"]);
-        await SaveAsync(context, otherSource, "untagged", "A fresh post with no answer yet", []);
+        Value(await Registry.UpdatePostSourceAsync(context.PostSource, new PostSourceUpdate { Name = "Source A", PostPublisherId = publisher.Id }));
+        var fashion = await SaveAsync(context, context.PostSource, "high-fashion", "High fashion event", ["type:event", "domain:style-fashion/high-fashion", "domain:style-fashion"], "Tashkent Fashion Week");
+        await SaveAsync(context, context.PostSource, "beauty-expo", "Beauty expo", ["type:event", "domain:" + Beauty, "domain:style-fashion", "topic:cosmetics"]);
+        var show = await SaveAsync(context, context.PostSource, "beauty-show", "Beauty show", ["type:event", "domain:" + Beauty, "domain:style-fashion", "topic:cosmetics", "topic:fashion-show"]);
+        await SaveAsync(context, context.PostSource, "listing", "A listing", ["type:listing", "domain:style-fashion/high-fashion", "domain:style-fashion"]);
+        await SaveAsync(context, otherPostSource, "marathon", "A marathon", ["type:event", "domain:sports", "topic:marathon"]);
+        await SaveAsync(context, otherPostSource, "untagged", "A fresh post with no answer yet", []);
 
         var preview = Value(await Preview.PreviewAsync(Request(context, Fashion)));
 
         preview.SinceUtc.Should().BeCloseTo(Clock.GetUtcNow().AddDays(-SelectorRules.DefaultWindowDays), TimeSpan.FromMinutes(5));
         (preview.Considered, preview.Tagged, preview.Matched, preview.NoMatch, preview.Pending).Should().Be((6, 5, 2, 3, 1));
         preview.Truncated.Should().BeFalse();
-        preview.Sources.Should().Equal(
-            new PreviewSourceCount { SourceId = context.Source, Name = "Source A", PostPublisherId = publisher.Id, Considered = 4, Matched = 2, Pending = 0 },
-            new PreviewSourceCount { SourceId = otherSource, Considered = 2, Matched = 0, Pending = 1 });
+        preview.PostSources.Should().Equal(
+            new PreviewPostSourceCount { PostSourceId = context.PostSource, Name = "Source A", PostPublisherId = publisher.Id, Considered = 4, Matched = 2, Pending = 0 },
+            new PreviewPostSourceCount { PostSourceId = otherPostSource, Considered = 2, Matched = 0, Pending = 1 });
         preview.Clauses.Should().Equal(
             new PreviewClauseCount { Clause = "type", Removes = 1 },
             new PreviewClauseCount { Clause = "domain:style-fashion", Adds = 1 },
@@ -86,11 +86,11 @@ public abstract class SubscriptionPreviewConformance
 
         var publisherOnly = Value(await Preview.PreviewAsync(Request(context, Fashion with
         {
-            Sources = new SelectorSources { Include = [new SelectorSourceRef { PostPublisherId = publisher.Id }] },
+            PostSources = new SelectorPostSources { Include = [new SelectorPostSourceRef { PostPublisherId = publisher.Id }] },
         })));
 
         (publisherOnly.Considered, publisherOnly.Matched, publisherOnly.NoMatch, publisherOnly.Pending).Should().Be((6, 2, 4, 0));
-        publisherOnly.Sources.Should().ContainSingle().Which.SourceId.Should().Be(context.Source);
+        publisherOnly.PostSources.Should().ContainSingle().Which.PostSourceId.Should().Be(context.PostSource);
     }
 
     /// <summary>A preview refuses an unknown tenant, a window over a year or in the future, a sample count out of
@@ -109,12 +109,12 @@ public abstract class SubscriptionPreviewConformance
         Error(await Preview.PreviewAsync(Request(context, new SubscriptionSelector { SubjectTypes = ["concert"] }))).Type.Should().Be(AppErrorType.Validation);
         Error(await Preview.PreviewAsync(Request(context, Fashion with
         {
-            Sources = new SelectorSources { Include = [new SelectorSourceRef { SourceId = Guid.NewGuid() }] },
+            PostSources = new SelectorPostSources { Include = [new SelectorPostSourceRef { PostSourceId = Guid.NewGuid() }] },
         }))).Type.Should().Be(AppErrorType.Validation);
 
         var empty = Value(await Preview.PreviewAsync(Request(context, Fashion with
         {
-            Sources = new SelectorSources { Include = [new SelectorSourceRef { SourceId = context.Source }] },
+            PostSources = new SelectorPostSources { Include = [new SelectorPostSourceRef { PostSourceId = context.PostSource }] },
         })));
 
         // The window holds every case's posts in the one pool, so only what the case's own, empty source could match is asserted.
@@ -126,20 +126,20 @@ public abstract class SubscriptionPreviewConformance
     {
         var unique = Guid.NewGuid().ToString("N");
         var tenant = Value(await Registry.RegisterTenantAsync(new TenantRegistration { Slug = "preview-" + unique, Name = "Preview conformance" }));
-        var source = Value(await Registry.RegisterSourceAsync(new SourceRegistration
+        var source = Value(await Registry.RegisterPostSourceAsync(new PostSourceRegistration
         {
-            Family = SourceFamily.Site, Handle = unique + ".example",
-            Posture = SourcePosture.OwnFetch,
+            Family = PostSourceFamily.Site, Handle = unique + ".example",
+            Posture = PostSourcePosture.OwnFetch,
         }));
 
         return new Context(unique, tenant.Id, source.Id);
     }
 
-    private async Task<Guid> SourceAsync(Context context, string name) =>
-        Value(await Registry.RegisterSourceAsync(new SourceRegistration
+    private async Task<Guid> PostSourceAsync(Context context, string name) =>
+        Value(await Registry.RegisterPostSourceAsync(new PostSourceRegistration
         {
-            Family = SourceFamily.Site, Handle = $"{name}.{context.Unique}.example",
-            Posture = SourcePosture.OwnFetch,
+            Family = PostSourceFamily.Site, Handle = $"{name}.{context.Unique}.example",
+            Posture = PostSourcePosture.OwnFetch,
         })).Id;
 
     /// <summary>Saves one capture whose envelope carries the Layer 1 tags, as a resolved answer would, and returns its post.</summary>
@@ -168,5 +168,5 @@ public abstract class SubscriptionPreviewConformance
 
     private static T Value<T>(Result<T> result) where T : notnull => result is Result<T>.Success success ? success.Value : throw new Xunit.Sdk.XunitException(((Result<T>.Failure)result).Error.Message);
     private static AppError Error<T>(Result<T> result) where T : notnull => result is Result<T>.Failure failure ? failure.Error : throw new Xunit.Sdk.XunitException("Expected failure.");
-    private sealed record Context(string Unique, Guid Tenant, Guid Source);
+    private sealed record Context(string Unique, Guid Tenant, Guid PostSource);
 }

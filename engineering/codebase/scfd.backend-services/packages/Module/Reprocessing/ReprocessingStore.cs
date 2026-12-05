@@ -8,17 +8,17 @@ namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Reprocessing;
 /// <summary>Represents which posts a re-run or a sample reads: named posts, listed sources or every source, changed since a
 /// time. Named posts and listed sources are explicit operator choices: a <c>manual</c> source's posts run; only a run over
 /// every source leaves them out.</summary>
-internal sealed record RerunScope(IReadOnlyList<Guid>? PostIds, IReadOnlyList<Guid>? SourceIds, DateTimeOffset? SinceUtc, int? PromptBefore)
+internal sealed record RerunScope(IReadOnlyList<Guid>? PostIds, IReadOnlyList<Guid>? PostSourceIds, DateTimeOffset? SinceUtc, int? PromptBefore)
 {
     /// <summary>Gets whether an operator named the posts: extraction then takes any post tagged with its subject type.</summary>
     internal bool Named => PostIds is { Count: > 0 };
 
     /// <summary>Gets whether an operator named the posts or listed the sources: a <c>manual</c> source's posts run.</summary>
-    internal bool Explicit => Named || SourceIds is { Count: > 0 };
+    internal bool Explicit => Named || PostSourceIds is { Count: > 0 };
 
     /// <summary>Gets the scope's name: <c>posts</c>, <c>sources</c> or <c>all</c>.</summary>
     internal string Name => Named ? PostReprocessingConstants.PostsScope
-        : SourceIds is { Count: > 0 } ? PostReprocessingConstants.SourcesScope : PostReprocessingConstants.AllScope;
+        : PostSourceIds is { Count: > 0 } ? PostReprocessingConstants.PostSourcesScope : PostReprocessingConstants.AllScope;
 }
 
 /// <summary>Represents one post a sample drew: its id, revision and, when asked for, its current done answer.</summary>
@@ -45,7 +45,7 @@ internal static class ReprocessingStore
         PostSql.ExecuteAsync(connection, transaction, """
             INSERT INTO scfd.processing_runs(id,use_cases,scope,post_source_ids,post_ids,since,prompt_before,requested_by,created_at)
             VALUES(@run,@useCases,@scope,@sources,@posts,@since,@before,@by,@now)
-            """, ct, ("run", runId), ("useCases", useCases.ToArray()), ("scope", scope.Name), ("sources", (scope.SourceIds ?? []).ToArray()),
+            """, ct, ("run", runId), ("useCases", useCases.ToArray()), ("scope", scope.Name), ("sources", (scope.PostSourceIds ?? []).ToArray()),
             ("posts", (scope.PostIds ?? []).ToArray()), ("since", scope.SinceUtc), ("before", scope.PromptBefore), ("by", requestedBy), ("now", now));
 
     /// <summary>Stores the counts a run queued with.</summary>
@@ -72,7 +72,7 @@ internal static class ReprocessingStore
         var parameters = new List<(string, object?)>
         {
             ("run", runId), ("kind", useCase), ("now", now), ("explicit", scope.Explicit), ("since", scope.SinceUtc),
-            ("posts", scope.PostIds is { Count: > 0 } posts ? posts.ToArray() : null), ("sources", scope.SourceIds is { Count: > 0 } sources ? sources.ToArray() : null),
+            ("posts", scope.PostIds is { Count: > 0 } posts ? posts.ToArray() : null), ("sources", scope.PostSourceIds is { Count: > 0 } sources ? sources.ToArray() : null),
             ("before", scope.PromptBefore),
         };
         string join = "", demand = "", follows = "", before;
@@ -202,14 +202,14 @@ internal static class ReprocessingStore
     /// <summary>Draws a seeded sample of current posts for an eval set: inside the sources and since filter, no source
     /// <c>off</c>, for extraction tagged with the use case's subject type, and with a done answer when it is to be the
     /// expected one. The same seed over the same posts draws the same sample.</summary>
-    internal static async Task<IReadOnlyList<SampledPost>> SampleAsync(NpgsqlDataSource dataSource, string useCase, IReadOnlyList<Guid> sourceIds,
+    internal static async Task<IReadOnlyList<SampledPost>> SampleAsync(NpgsqlDataSource dataSource, string useCase, IReadOnlyList<Guid> postSourceIds,
         DateTimeOffset? since, int sample, int seed, bool current, CancellationToken ct)
     {
         string hash = PostTagsContent.SqlHash("p.base");
         bool tagging = useCase == PostTagsConstants.UseCase;
         var parameters = new List<(string, object?)>
         {
-            ("sources", sourceIds.Count > 0 ? sourceIds.ToArray() : null), ("since", since), ("sample", sample), ("seed", seed.ToString("D")),
+            ("sources", postSourceIds.Count > 0 ? postSourceIds.ToArray() : null), ("since", since), ("sample", sample), ("seed", seed.ToString("D")),
         };
         string join, expected;
         if (tagging)

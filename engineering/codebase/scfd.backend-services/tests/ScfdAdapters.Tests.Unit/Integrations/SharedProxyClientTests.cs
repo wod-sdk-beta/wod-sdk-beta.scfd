@@ -58,7 +58,7 @@ public sealed class SharedProxyClientTests
     }
 
     [Fact]
-    public async Task Acquire_ShouldKeepOneClientForEachSourceOrigin()
+    public async Task Acquire_ShouldKeepOneClientForEachPostSourceOrigin()
     {
         var host = FixedOlx(profile: false);
 

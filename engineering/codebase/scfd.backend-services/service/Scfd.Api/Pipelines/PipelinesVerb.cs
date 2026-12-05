@@ -24,7 +24,7 @@ namespace Scfd.Api.Pipelines;
 /// sets one schedule's cadence or switch, sets how many failed runs in a row turn a pipeline's collecting schedules off, and reads
 /// a pipeline's state and the host lanes' pauses, and lifts a host's pause, from the deployed host, so a platform job does each with
 /// no operator token — the
-/// verb forms of <c>PUT api/sources/{id}/reading</c>, <c>POST api/runs</c>, <c>POST api/runs/{id}/cancel</c>,
+/// verb forms of <c>PUT api/post-sources/{id}/reading</c>, <c>POST api/runs</c>, <c>POST api/runs/{id}/cancel</c>,
 /// <c>POST api/pipelines/{id}/pause</c>, <c>PUT api/pipelines/{id}</c>, <c>PUT api/pipelines/{id}/stages</c>,
 /// <c>GET api/pipelines/{id}</c> and <c>GET api/hosts</c>.</summary>
 /// <remarks>
@@ -58,7 +58,7 @@ namespace Scfd.Api.Pipelines;
 ///     engine has planned no work for, or a lane it lacks, is refused
 ///   - <c>pipelines pace --source &lt;id|family/handle&gt; --ms &lt;1000-60000&gt;</c> sets the least gap
 ///     between two requests to the source's host, which every source on that host shares; a source is named as
-///     <c>sources processing</c> names it, and the last line is <c>{"sourceId","host","minDelayMs"}</c>
+///     <c>sources processing</c> names it, and the last line is <c>{"postSourceId","host","minDelayMs"}</c>
 ///   - <c>pipelines schedule --pipeline &lt;id&gt; --kind capture|check|refresh|post_preview_capture|post_follow_up_capture
 ///     (--every &lt;duration&gt; | --cron '&lt;expr&gt;' [--tz &lt;zone&gt;]) [--off|--on]
 ///     [--walk full|new|resume] [--batch &lt;1-500&gt;] [--gap-ms &lt;0-60000|host&gt;] [--parallel &lt;1-16&gt;]</c>
@@ -458,11 +458,11 @@ public static partial class PipelinesVerb
     private static async Task<object> PaceAsync(IRegistrationBroker registry, IRunBroker runs, Request request, TextWriter error,
         CancellationToken ct)
     {
-        var source = Resolve(await ReadSourcesAsync(registry, ct), request.Source!);
-        var health = Value(await runs.SetReadingPaceAsync(source.Source.Id, request.Ms!.Value, ct));
+        var source = Resolve(await ReadPostSourcesAsync(registry, ct), request.PostSource!);
+        var health = Value(await runs.SetReadingPaceAsync(source.PostSource.Id, request.Ms!.Value, ct));
         await error.WriteLineAsync($"{source.Label}: host {health.HostKey} reads at least {health.MinDelayMs} ms apart, for every source on that host");
 
-        return new { sourceId = source.Source.Id, host = health.HostKey, minDelayMs = health.MinDelayMs };
+        return new { postSourceId = source.PostSource.Id, host = health.HostKey, minDelayMs = health.MinDelayMs };
     }
 
     private static async Task<object> ScheduleAsync(IRegistrationBroker registry, PipelineStages stages, Request request, TextWriter error,
@@ -544,7 +544,7 @@ public static partial class PipelinesVerb
             throw new Refusal($"Pipeline {pipeline.Id:D} has an enabled capture schedule, and a section runs either capture or the Post Preview Capture and "
                 + $"Post FollowUp Capture stages; run `pipelines schedule --pipeline {pipeline.Id:D} --kind capture --off` first.");
 
-        var source = Value(await registry.GetSourceAsync(pipeline.SourceId, ct));
+        var source = Value(await registry.GetPostSourceAsync(pipeline.PostSourceId, ct));
         var stored = pipeline.Schedules.FirstOrDefault(schedule => schedule.Kind == kind);
         var current = stored?.Stage ?? DefaultStage(pipeline, kind);
         // An omitted flag keeps the stored value; the stage is saved whole, as PUT api/pipelines/{id}/stages saves it.
@@ -753,22 +753,22 @@ public static partial class PipelinesVerb
     private static string Snake<TEnum>(TEnum value) where TEnum : struct, Enum =>
         JsonNamingPolicy.SnakeCaseLower.ConvertName(value.ToString());
 
-    private static string Label(SourceModel source) =>
+    private static string Label(PostSourceModel source) =>
         JsonNamingPolicy.SnakeCaseLower.ConvertName(source.Family.ToString()) + "/" + source.Handle;
 
-    private static async Task<List<Entry>> ReadSourcesAsync(IRegistrationBroker registry, CancellationToken ct) =>
-        [.. Value(await registry.ListSourcesAsync(ct)).Select(source => new Entry(source, Label(source)))];
+    private static async Task<List<Entry>> ReadPostSourcesAsync(IRegistrationBroker registry, CancellationToken ct) =>
+        [.. Value(await registry.ListPostSourcesAsync(ct)).Select(source => new Entry(source, Label(source)))];
 
     private static Entry Resolve(List<Entry> all, string token)
     {
         var matches = (Guid.TryParseExact(token, "D", out var id)
-            ? all.Where(entry => entry.Source.Id == id)
+            ? all.Where(entry => entry.PostSource.Id == id)
             : all.Where(entry => string.Equals(entry.Label, token, StringComparison.OrdinalIgnoreCase))).ToList();
         return matches switch
         {
             [] => throw new Refusal($"No source matches '{token}'."),
             [var only] => only,
-            _ => throw new Refusal($"'{token}' matches {matches.Count} sources ({string.Join(", ", matches.OrderBy(entry => entry.Source.Id).Select(entry => entry.Source.Id.ToString("D")))}); "
+            _ => throw new Refusal($"'{token}' matches {matches.Count} sources ({string.Join(", ", matches.OrderBy(entry => entry.PostSource.Id).Select(entry => entry.PostSource.Id.ToString("D")))}); "
                 + "name one by its id."),
         };
     }
@@ -832,7 +832,7 @@ public static partial class PipelinesVerb
                     request.Kind = kind;
                     break;
                 case "--source":
-                    request.Source = next;
+                    request.PostSource = next;
                     break;
                 case "--lane":
                     request.Lane = next.Trim();
@@ -877,7 +877,7 @@ public static partial class PipelinesVerb
             "pause" or "resume" => seen.IsSubsetOf(["--pipeline"]) && request.Pipeline is not null,
             "active" or "hosts" => seen.Count == 0,
             "unpause-host" => seen.IsSubsetOf(["--lane"]) && request.Host is not null,
-            "pace" => seen.IsSubsetOf(["--source", "--ms"]) && request.Source is not null && request.Ms is not null,
+            "pace" => seen.IsSubsetOf(["--source", "--ms"]) && request.PostSource is not null && request.Ms is not null,
             "schedule" => seen.IsSubsetOf(["--pipeline", "--kind", "--every", "--cron", "--tz", "--off", "--on", "--walk", "--batch", "--gap-ms", "--parallel"])
                 && request.Pipeline is not null && request.Kind is not null
                 // One cadence at most: an interval or a cron with its zone; with neither, --off or --on switches the stored row.
@@ -960,7 +960,7 @@ public static partial class PipelinesVerb
         internal string? Cron { get; set; }
         internal string? TimeZone { get; set; }
         internal WorkKind? Kind { get; set; }
-        internal string? Source { get; set; }
+        internal string? PostSource { get; set; }
         internal string? Host { get; set; }
         internal string? Lane { get; set; }
         internal int? Ms { get; set; }
@@ -976,7 +976,7 @@ public static partial class PipelinesVerb
         internal int? Parallel { get; set; }
     }
 
-    private sealed record Entry(SourceModel Source, string Label);
+    private sealed record Entry(PostSourceModel PostSource, string Label);
 
     private sealed class Refusal(string message) : Exception(message);
 }

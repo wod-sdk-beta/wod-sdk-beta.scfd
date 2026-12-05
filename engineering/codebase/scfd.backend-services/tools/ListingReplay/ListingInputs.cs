@@ -108,7 +108,7 @@ internal static class ListingInputs
     {
         var reader = new JoymeeCaptureReader();
         var extractor = new RulesPostExtractor(ReplayReport.Maps);
-        var request = new ExtractionRequest { Family = SourceFamily.Site, Ai = AiMode.Off };
+        var request = new ExtractionRequest { Family = PostSourceFamily.Site, Ai = AiMode.Off };
         int rowNumber = 0;
         foreach (JsonElement row in Rows(file, JoymeeName))
         {

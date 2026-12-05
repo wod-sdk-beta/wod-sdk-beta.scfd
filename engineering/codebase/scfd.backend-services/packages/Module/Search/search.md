@@ -30,7 +30,7 @@ source discovery and full post reads.
 
 | Operation | Request | Access and purpose |
 | --- | --- | --- |
-| `GetAllSources` | `GET /api/sources/available?containerId=<id>` on SCFD | `posts:read`. Returns the filter IDs in `data.sources` and `data.groups`. |
+| `GetAllPostSources` | `GET /api/post-sources/available?containerId=<id>` on SCFD | `posts:read`. Returns the filter IDs in `data.sources` and `data.groups`. |
 | `GetPostById` | `GET /api/posts/<postId>?containerId=<id>` | `posts:read`. Returns the canonical post and its links. |
 | Category search | `GET /api/apartments/search`, `GET /api/houses/search`, and the other routes below | `posts:read`. Starts a listing search or reads a numbered page. |
 | `IndexListings` | `POST /api/listings/index?containerId=<id>&limit=32` | Operator. Indexes one batch of 1–64 eligible new or changed listings. |
@@ -50,9 +50,9 @@ The `commercial` route includes commercial and mixed-use listings. A commercial-
   It scopes all three reads and travels in the query string.
 - Source discovery includes eligible registered sources with no posts and only groups represented by those
   sources. Catalog-off, retired and denied sources are omitted. Each source also reports its availability and model processing setting.
-- `includeSourceIds` and `includePostPublisherIds` intersect when both are supplied. For example,
+- `includePostSourceIds` and `includePostPublisherIds` intersect when both are supplied. For example,
   include the Afisha group and the Afisha Instagram source to search that channel alone.
-  Repeat the query parameter to send more than one ID. `excludeSourceIds` and `excludePostPublisherIds` remove matching sources.
+  Repeat the query parameter to send more than one ID. `excludePostSourceIds` and `excludePostPublisherIds` remove matching sources.
   An ID in both include and exclude lists for its dimension is a validation error.
 - A new search can use `tag` and one `dateFilter`. Send `dateFilter.type`, `dateFilter.start` and `dateFilter.end` in
   the query string. Listing routes accept `postDate` and `collectedDate`. At least one bound is required with the type.
@@ -123,4 +123,4 @@ grows with the eligible corpus. Measure it on the intended collection before int
 An embeddings batch is a separate provider request from the chat inference budget.
 
 Model calls honor the sources' processing modes. An operator can index a container by hand and include
-a manual source in a model search by naming it in `includeSourceIds`.
+a manual source in a model search by naming it in `includePostSourceIds`.

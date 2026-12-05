@@ -7,7 +7,7 @@ namespace WoW.Two.Sdk.Beta.Be.Scfd.Posts;
 public sealed record SaveCaptureRequest
 {
     /// <summary>Gets the registered source.</summary>
-    public required Guid SourceId { get; init; }
+    public required Guid PostSourceId { get; init; }
     /// <summary>Gets the run that made the capture, when one exists.</summary>
     public Guid? RunId { get; init; }
     /// <summary>Gets the capture to store.</summary>

@@ -38,7 +38,7 @@ public sealed class SellerPhonesExtractionTests
     [InlineData("90-123-45-67", "+998901234567")]
     [InlineData("(90) 123 45 67", "+998901234567")]
     [InlineData("93 765 43 21", "+998937654321")]
-    public async Task Extract_ShouldReadALocalNumberInTheSellerName_ForAnUzbekSource(string seller, string expected)
+    public async Task Extract_ShouldReadALocalNumberInTheSellerName_ForAnUzbekPostSource(string seller, string expected)
     {
         var post = await Extract(Olx(seller));
 
@@ -145,7 +145,7 @@ public sealed class SellerPhonesExtractionTests
     }
 
     [Fact]
-    public async Task Extract_ShouldNotAddTheUzbekLocalRule_ToAnAuthorNameOnAnotherSource()
+    public async Task Extract_ShouldNotAddTheUzbekLocalRule_ToAnAuthorNameOnAnotherPostSource()
     {
         var post = await Extract(Olx("90 123 45 67", url: OtherAd));
 
@@ -182,7 +182,7 @@ public sealed class SellerPhonesExtractionTests
     }
 
     private static async Task<PostEnvelope> Extract(Capture capture) =>
-        (await new RulesPostExtractor().ExtractAsync(capture, new() { Family = SourceFamily.Site })).Data();
+        (await new RulesPostExtractor().ExtractAsync(capture, new() { Family = PostSourceFamily.Site })).Data();
 
     /// <summary>Builds the capture an OLX ad reads into: the normalized product with the seller as its offer's seller, and the
     /// metadata node with the listing attributes under <c>sourceFields.fields.attributes</c>.</summary>

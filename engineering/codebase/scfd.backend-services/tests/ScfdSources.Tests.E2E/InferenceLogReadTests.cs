@@ -91,23 +91,23 @@ public sealed class InferenceLogReadTests
     [Fact]
     public async Task Processed_read_prices_a_pass_from_its_log_row_with_shared_ai_off()
     {
-        string database = await SourcePostgres.NewDatabaseAsync();
+        string database = await PostSourcePostgres.NewDatabaseAsync();
         var tagged = await TagOnePostWithSharedAiAsync(database);
         var row = await LogRowAsync(database, tagged.InferenceId);
 
         await using var host = Compose(new Dictionary<string, string?> { ["DB_CONNECTION"] = database }).Build();
         await host.ConfigureAsync();
         await using var scope = host.Services.CreateAsyncScope();
-        var overview = scope.ServiceProvider.GetRequiredService<ISourceOverviewBroker>();
+        var overview = scope.ServiceProvider.GetRequiredService<IPostSourceOverviewBroker>();
 
-        var page = (await overview.QuerySourceProcessedAsync(tagged.SourceId, new SourceProcessedQuery())).ValueOrThrow();
+        var page = (await overview.QueryPostSourceProcessedAsync(tagged.PostSourceId, new PostSourceProcessedQuery())).ValueOrThrow();
 
         var answer = page.Items.Should().ContainSingle().Which.Tags.Answer;
         answer.Should().Match<ProcessedAnswerModel>(value => value.Provider == "anthropic" && value.CostMicroUsd == row.CostMicroUsd
             && value.LatencyMs == LatencyMs && value.InputTokens == 10_000 && value.OutputTokens == 2_000);
         row.CostMicroUsd.Should().BePositive("the log priced the call");
 
-        var details = (await overview.GetSourceProcessedPostAsync(tagged.SourceId, tagged.PostId)).ValueOrThrow();
+        var details = (await overview.GetPostSourceProcessedPostAsync(tagged.PostSourceId, tagged.PostId)).ValueOrThrow();
 
         var pass = details.Passes.Should().ContainSingle().Subject;
         pass.InferenceId.Should().Be(tagged.InferenceId);
@@ -121,7 +121,7 @@ public sealed class InferenceLogReadTests
     [Fact]
     public async Task Database_without_the_ai_schema_boots_with_shared_ai_off_and_serves_the_pass_unpriced()
     {
-        string database = await SourcePostgres.NewDatabaseAsync();
+        string database = await PostSourcePostgres.NewDatabaseAsync();
         var tagged = await TagOnePostWithSharedAiAsync(database);
         await ExecuteAsync(database, "DROP SCHEMA ai CASCADE");
 
@@ -130,14 +130,14 @@ public sealed class InferenceLogReadTests
 
         (await ScalarAsync<long>(database, "SELECT count(*) FROM ai.ai_inferences")).Should().Be(0, "the boot applied the log's set");
         await using var scope = host.Services.CreateAsyncScope();
-        var overview = scope.ServiceProvider.GetRequiredService<ISourceOverviewBroker>();
+        var overview = scope.ServiceProvider.GetRequiredService<IPostSourceOverviewBroker>();
 
-        var page = (await overview.QuerySourceProcessedAsync(tagged.SourceId, new SourceProcessedQuery())).ValueOrThrow();
+        var page = (await overview.QueryPostSourceProcessedAsync(tagged.PostSourceId, new PostSourceProcessedQuery())).ValueOrThrow();
 
         page.Items.Should().ContainSingle().Which.Tags.Answer.Should().Match<ProcessedAnswerModel>(answer => answer.Provider == "anthropic"
             && answer.CostMicroUsd == null && answer.LatencyMs == null && answer.InputTokens == null);
 
-        var pass = (await overview.GetSourceProcessedPostAsync(tagged.SourceId, tagged.PostId)).ValueOrThrow().Passes.Single();
+        var pass = (await overview.GetPostSourceProcessedPostAsync(tagged.PostSourceId, tagged.PostId)).ValueOrThrow().Passes.Single();
 
         pass.InferenceId.Should().Be(tagged.InferenceId);
         pass.Attempts.Should().BeEmpty();
@@ -150,7 +150,7 @@ public sealed class InferenceLogReadTests
     [InlineData("SCFD.Api")]
     public async Task Local_boot_moves_an_ai_claim_held_under_a_former_host_name_and_prices_the_pass(string formerApplication)
     {
-        string database = await SourcePostgres.NewDatabaseAsync();
+        string database = await PostSourcePostgres.NewDatabaseAsync();
         var tagged = await TagOnePostWithSharedAiAsync(database);
         var row = await LogRowAsync(database, tagged.InferenceId);
         await using var host = Compose(new Dictionary<string, string?> { ["DB_CONNECTION"] = database }).Build();
@@ -164,8 +164,8 @@ public sealed class InferenceLogReadTests
         (await ScalarAsync<string>(database, "SELECT instance FROM ai.migration_schema_owner")).Should().Be(instance);
         (await ScalarAsync<string>(database, "SELECT claimed_by FROM ai.migration_schema_owner")).Should().Be("claim");
         await using var scope = host.Services.CreateAsyncScope();
-        var page = (await scope.ServiceProvider.GetRequiredService<ISourceOverviewBroker>()
-            .QuerySourceProcessedAsync(tagged.SourceId, new SourceProcessedQuery())).ValueOrThrow();
+        var page = (await scope.ServiceProvider.GetRequiredService<IPostSourceOverviewBroker>()
+            .QueryPostSourceProcessedAsync(tagged.PostSourceId, new PostSourceProcessedQuery())).ValueOrThrow();
 
         page.Items.Should().ContainSingle().Which.Tags.Answer.CostMicroUsd.Should().Be(row.CostMicroUsd);
     }
@@ -174,7 +174,7 @@ public sealed class InferenceLogReadTests
     public async Task Local_boot_still_refuses_an_ai_schema_another_instance_claimed()
     {
         const string Foreign = "Other.Api@local";
-        string database = await SourcePostgres.NewDatabaseAsync();
+        string database = await PostSourcePostgres.NewDatabaseAsync();
         await using (var first = Compose(new Dictionary<string, string?> { ["DB_CONNECTION"] = database }).Build())
             await first.ConfigureAsync();
         await ExecuteAsync(database, $"UPDATE ai.migration_schema_owner SET instance = '{Foreign}'");
@@ -188,7 +188,7 @@ public sealed class InferenceLogReadTests
 
     /// <summary>Tags one post on a host with shared AI on and a scripted model, then stops the host, leaving the answer and
     /// its priced, timed log row in the database.</summary>
-    private static async Task<(Guid SourceId, Guid PostId, Guid InferenceId)> TagOnePostWithSharedAiAsync(string database)
+    private static async Task<(Guid PostSourceId, Guid PostId, Guid InferenceId)> TagOnePostWithSharedAiAsync(string database)
     {
         var caller = new ScriptedAiModelCaller();
         var builder = Compose(new Dictionary<string, string?>
@@ -203,7 +203,7 @@ public sealed class InferenceLogReadTests
         await host.ConfigureAsync();
 
         (await TagsVerbAsync(host.Services, ["prompt", "--file", "-", "--by", "operator"], Draft())).Exit.Should().Be(0);
-        var (sourceId, postId) = await SeedPostAsync(host.Services);
+        var (postSourceId, postId) = await SeedPostAsync(host.Services);
         caller.Enqueue(ScriptedAiModelCaller.Answer(JsonSerializer.Serialize(new
         {
             subjectType = "event", domains = new[] { new { node = "style-fashion", primary = true } }, topics = new[] { "fashion-week" },
@@ -216,17 +216,17 @@ public sealed class InferenceLogReadTests
         run.Exit.Should().Be(0, run.Error);
         Guid inferenceId = await ScalarAsync<Guid>(database, "SELECT inference_id FROM scfd.post_tags WHERE post_id=@post AND status='done'",
             ("post", postId));
-        return (sourceId, postId, inferenceId);
+        return (postSourceId, postId, inferenceId);
     }
 
-    private static async Task<(Guid SourceId, Guid PostId)> SeedPostAsync(IServiceProvider services)
+    private static async Task<(Guid PostSourceId, Guid PostId)> SeedPostAsync(IServiceProvider services)
     {
         await using var scope = services.CreateAsyncScope();
         var registry = scope.ServiceProvider.GetRequiredService<IRegistrationBroker>();
-        var source = (await registry.RegisterSourceAsync(new SourceRegistration
+        var source = (await registry.RegisterPostSourceAsync(new PostSourceRegistration
         {
-            Family = SourceFamily.Site, Handle = "fashion.example",
-            Posture = SourcePosture.OwnFetch,
+            Family = PostSourceFamily.Site, Handle = "fashion.example",
+            Posture = PostSourcePosture.OwnFetch,
         })).ValueOrThrow();
         var capture = new Capture
         {

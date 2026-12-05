@@ -5,7 +5,7 @@ import { SidebarMenu, SidebarMenuItem, SidebarMenuSection } from '@wow-two-beta/
 import { Tooltip, Placement } from '@wow-two-beta/fe/presentation/overlays';
 import {
   OtherPublisherKey,
-  SourceIcon,
+  PostSourceIcon,
   WorkInitials,
   WorkLabels,
   publisherElementId,
@@ -14,7 +14,7 @@ import {
 import { type PipelineStageKind, WorkKind } from '@wow-two-beta/fe-scfd/contracts';
 import { RouteName } from '../../application/navigation/RouteName';
 import ConsoleIcon from './ConsoleIcon.vue';
-import { ConsoleSections, destinationOf, isPipelineRoute, isSourceRoute } from './ConsoleDestinations';
+import { ConsoleSections, destinationOf, isPipelineRoute, isPostSourceRoute } from './ConsoleDestinations';
 import { Size } from '@wow-two-beta/fe/foundation/styles';
 
 /**
@@ -26,11 +26,11 @@ const props = withDefaults(defineProps<{ collapsed?: boolean }>(), { collapsed: 
 const route = useRoute();
 const session = useScfdConsole();
 const routeName = computed(() => String(route.name ?? ''));
-const inSource = computed(() => isSourceRoute(routeName.value));
+const inPostSource = computed(() => isPostSourceRoute(routeName.value));
 const inPipeline = computed(() => isPipelineRoute(routeName.value));
 const labelClass = computed(() => (props.collapsed ? 'sr-only' : 'min-w-0 flex-1 truncate text-start'));
 
-const focusedSource = shallowRef<{ client: object | null; id: string }>();
+const focusedPostSource = shallowRef<{ client: object | null; id: string }>();
 const focusedStage = shallowRef<{ pipelineId: string; kind: PipelineStageKind }>();
 watchEffect(() => {
   const client = session.client.value;
@@ -38,7 +38,7 @@ watchEffect(() => {
   if (inPipeline.value) {
     const pipeline = session.pipelineOf(id);
     if (pipeline) {
-      focusedSource.value = { client, id: pipeline.sourceId };
+      focusedPostSource.value = { client, id: pipeline.postSourceId };
       session.focusedPipelineId.value = id;
       const stage = route.params['stage'];
       focusedStage.value =
@@ -48,19 +48,19 @@ watchEffect(() => {
           ? { pipelineId: id, kind: stage }
           : undefined;
     }
-  } else if (inSource.value && session.overviewOf(id)) {
-    focusedSource.value = { client, id };
+  } else if (inPostSource.value && session.overviewOf(id)) {
+    focusedPostSource.value = { client, id };
   }
 });
 
 const trail = computed(() => {
-  if (focusedSource.value?.client !== session.client.value) return undefined;
-  const id = focusedSource.value.id;
+  if (focusedPostSource.value?.client !== session.client.value) return undefined;
+  const id = focusedPostSource.value.id;
   const source = session.overviewOf(id);
   if (!source) return undefined;
   const publisher = session.publisherOf(source.postPublisherId);
   const focused = session.pipelineOf(session.focusedPipelineId.value);
-  const pipelineId = focused?.sourceId === id ? focused.id : source.sections[0]?.pipelineId;
+  const pipelineId = focused?.postSourceId === id ? focused.id : source.sections[0]?.pipelineId;
   const stage = focusedStage.value?.pipelineId === pipelineId ? focusedStage.value?.kind : undefined;
   const section = pipelineId ? session.sectionLabel(pipelineId) : '';
   const stageLabel = stage ? WorkLabels[stage] : undefined;
@@ -84,7 +84,7 @@ const trail = computed(() => {
 });
 const activeDestination = computed(() => {
   const current = destinationOf(routeName.value)?.destination.route;
-  if (current === RouteName.Sources && trail.value && inSource.value) return undefined;
+  if (current === RouteName.Sources && trail.value && inPostSource.value) return undefined;
   if (current === RouteName.Pipelines && trail.value?.pipeline && inPipeline.value) return undefined;
   return current;
 });
@@ -158,9 +158,9 @@ const sections = computed(() =>
                   :open-delay="150"
                   :placement="Placement.Right"
                 >
-                  <SidebarMenuItem as-child :is-active="inSource && route.params['id'] === trail.id">
+                  <SidebarMenuItem as-child :is-active="inPostSource && route.params['id'] === trail.id">
                     <template #icon>
-                      <SourceIcon
+                      <PostSourceIcon
                         :family="trail.source.family"
                         :favicon-url="trail.source.faviconUrl"
                         :size="Size.Xs"

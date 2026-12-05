@@ -116,7 +116,7 @@ public static partial class SelectorRules
             if (!Timeframes.Contains(timeframe))
                 return $"Timeframe '{timeframe}' is not one of {string.Join(", ", Timeframes)}.";
 
-        var sources = selector.Sources;
+        var sources = selector.PostSources;
 
         if (sources is null)
             return null;
@@ -142,7 +142,7 @@ public static partial class SelectorRules
             ExcludeDomains = Clean(selector.ExcludeDomains),
             ExcludeTopics = Clean(selector.ExcludeTopics),
             ExcludeTimeframes = Clean(selector.ExcludeTimeframes),
-            Sources = new SelectorSources { Include = Refs(selector.Sources?.Include), Exclude = Refs(selector.Sources?.Exclude) },
+            PostSources = new SelectorPostSources { Include = Refs(selector.PostSources?.Include), Exclude = Refs(selector.PostSources?.Exclude) },
         };
     }
 
@@ -204,15 +204,15 @@ public static partial class SelectorRules
     /// <param name="tag">The envelope's tag.</param>
     public static bool IsAnswerTag(PostTag tag) => tag.Tier is ExtractionTier.SmallModel or ExtractionTier.Rules;
 
-    private static string? ValidateRefs(IReadOnlyList<SelectorSourceRef> refs, string list, bool exclude)
+    private static string? ValidateRefs(IReadOnlyList<SelectorPostSourceRef> refs, string list, bool exclude)
     {
         if (refs.Count > MaxRefs)
             return $"The {list} list names at most {MaxRefs} source refs.";
 
         foreach (var reference in refs)
         {
-            if (reference is null || (reference.PostPublisherId.HasValue ? 1 : 0) + (reference.SourceId.HasValue ? 1 : 0) + (reference.PipelineId.HasValue ? 1 : 0) != 1)
-                return "A source ref names exactly one of postPublisherId, sourceId or pipelineId.";
+            if (reference is null || (reference.PostPublisherId.HasValue ? 1 : 0) + (reference.PostSourceId.HasValue ? 1 : 0) + (reference.PipelineId.HasValue ? 1 : 0) != 1)
+                return "A source ref names exactly one of postPublisherId, postSourceId or pipelineId.";
 
             var context = reference.Context;
 
@@ -242,11 +242,11 @@ public static partial class SelectorRules
     private static IReadOnlyList<string> Clean(IReadOnlyList<string>? values) =>
         [.. Items(values).Select(CleanOne).Distinct(StringComparer.Ordinal)];
 
-    private static IReadOnlyList<SelectorSourceRef> Refs(IReadOnlyList<SelectorSourceRef>? refs) =>
+    private static IReadOnlyList<SelectorPostSourceRef> Refs(IReadOnlyList<SelectorPostSourceRef>? refs) =>
     [
         .. Items(refs).Where(reference => reference is not null)
             .Select(reference => reference with { Context = new Dictionary<string, string>(reference.Context ?? new Dictionary<string, string>(), StringComparer.Ordinal) })
-            .DistinctBy(reference => string.Join('|', reference.PostPublisherId, reference.SourceId, reference.PipelineId,
+            .DistinctBy(reference => string.Join('|', reference.PostPublisherId, reference.PostSourceId, reference.PipelineId,
                 string.Join('\u0001', reference.Context.OrderBy(pair => pair.Key, StringComparer.Ordinal).Select(pair => pair.Key + '\u0002' + pair.Value)))),
     ];
 

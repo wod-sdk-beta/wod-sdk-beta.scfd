@@ -21,9 +21,9 @@ internal static class CatalogSql
     }
 
     /// <summary>Links a source to the entry and records the entry as off.</summary>
-    internal static async Task TurnOffAsync(string connectionString, Guid sourceId, string key = Key)
+    internal static async Task TurnOffAsync(string connectionString, Guid postSourceId, string key = Key)
     {
-        await ExecuteAsync(connectionString, "UPDATE scfd.post_sources SET catalog_key=@key WHERE id=@id", ("key", key), ("id", sourceId));
+        await ExecuteAsync(connectionString, "UPDATE scfd.post_sources SET catalog_key=@key WHERE id=@id", ("key", key), ("id", postSourceId));
         await SetAsync(connectionString, key, false);
     }
 
@@ -35,13 +35,13 @@ internal static class CatalogSql
 }
 
 /// <summary>A catalog a test controls: its entries, the sources it finds and what its set-up does.</summary>
-internal sealed class TestCatalog(string key, params CatalogEntry[] entries) : ISourceCatalog
+internal sealed class TestCatalog(string key, params CatalogEntry[] entries) : IPostSourceCatalog
 {
     internal List<string> SetUps { get; } = [];
 
     internal Func<string, Result<CatalogSetUp>> SetUp { get; set; } = _ => Result<CatalogSetUp>.Ok(new CatalogSetUp([]));
 
-    internal IReadOnlyList<CatalogSourceLink> Links { get; set; } = [];
+    internal IReadOnlyList<CatalogPostSourceLink> Links { get; set; } = [];
 
     public string Key { get; } = key;
 
@@ -53,11 +53,11 @@ internal sealed class TestCatalog(string key, params CatalogEntry[] entries) : I
         return Task.FromResult(SetUp(entryKey));
     }
 
-    public Task<IReadOnlyList<CatalogSourceLink>> FindSourcesAsync(CancellationToken cancellationToken = default) => Task.FromResult(Links);
+    public Task<IReadOnlyList<CatalogPostSourceLink>> FindPostSourcesAsync(CancellationToken cancellationToken = default) => Task.FromResult(Links);
 
     internal static CatalogEntry Entry(string key, string name = "Entry") => new()
     {
         Key = key, Catalog = key.Split('.')[0], Name = name, Kind = CatalogKind.Events, Channels = 1,
-        Hosts = [new CatalogHost(SourceFamily.Site, "mstar.uz")],
+        Hosts = [new CatalogHost(PostSourceFamily.Site, "mstar.uz")],
     };
 }

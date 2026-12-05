@@ -428,7 +428,7 @@ public sealed class RentalTermsV2Tests
     private static ServiceProvider BuildHost(ScriptedRunner model, ScriptedPrompts prompts, IProcessingBudget? budget = null)
     {
         var services = new ServiceCollection();
-        services.AddScfdListingSources();
+        services.AddScfdListingPostSources();
         if (budget is not null)
             services.AddSingleton(budget);
         services.Configure<RentalTermsOptions>(options => options.Models = [Route]);
@@ -439,13 +439,13 @@ public sealed class RentalTermsV2Tests
 
     private static CaptureProcessInput Input(string text, ICaptureProcessTrace? trace = null)
     {
-        var source = new SourceModel
+        var source = new PostSourceModel
         {
-            Id = Guid.NewGuid(), Family = SourceFamily.Site, Handle = "www.olx.uz",
-            Posture = SourcePosture.OwnFetch,
-            Permission = SourcePermission.Open, AiAllowed = true, RobotsPolicy = RobotsPolicy.Obey,
+            Id = Guid.NewGuid(), Family = PostSourceFamily.Site, Handle = "www.olx.uz",
+            Posture = PostSourcePosture.OwnFetch,
+            Permission = PostSourcePermission.Open, AiAllowed = true, RobotsPolicy = RobotsPolicy.Obey,
             Authority = 50, RetentionClass = "standard", CapabilityPolicy = new(),
-            State = SourceState.Active, StateSinceUtc = DateTimeOffset.UnixEpoch, CreatedAtUtc = DateTimeOffset.UnixEpoch,
+            State = PostSourceState.Active, StateSinceUtc = DateTimeOffset.UnixEpoch, CreatedAtUtc = DateTimeOffset.UnixEpoch,
         };
         return new(source, Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), null, text, null,
             new Dictionary<string, JsonElement>(), Route, trace ?? new DirectTrace(), PromptVersion);

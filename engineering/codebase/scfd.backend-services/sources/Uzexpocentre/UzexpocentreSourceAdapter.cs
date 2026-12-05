@@ -5,29 +5,29 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Steps;
 namespace WoW.Two.Sdk.Beta.Be.ScfdAdapters.Uzexpocentre;
 
 /// <summary>Reads the venue's explicit exhibition calendar without assuming future recurrence.</summary>
-public sealed class UzexpocentreSourceAdapter : ISourceAdapter, ISourceConfigurationProvider, ISourceSectionCatalog
+public sealed class UzexpocentreSourceAdapter : ISourceAdapter, IPostSourceConfigurationProvider, IPostSourceSectionCatalog
 {
     /// <inheritdoc />
-    public SourceConfigurationModel DescribeConfiguration(SourceModel source) => new()
+    public PostSourceConfigurationModel DescribeConfiguration(PostSourceModel source) => new()
     {
         DisplayName = "Uzexpocentre exhibitions",
         Message = "The source adapter is installed. Remote access is evaluated during each run.",
-        ScopeSchema = SourceScopeSchemas.Catalog(Sections(source)),
+        ScopeSchema = PostSourceScopeSchemas.Catalog(Sections(source)),
     };
 
     /// <inheritdoc />
-    public IReadOnlyList<SourceSectionDefinition> Sections(SourceModel source) =>
+    public IReadOnlyList<PostSourceSectionDefinition> Sections(PostSourceModel source) =>
         [new("Venue calendar", $"https://{source.Handle}/en/menu/krgazmalar-rezhasi", "en")
             { Key = "calendar", RestrictToPath = false, RegisterPassivePipeline = false }];
 
     /// <inheritdoc />
     public string Key => "uzexpocentre-uz";
     /// <inheritdoc />
-    public SourceFamily Family => SourceFamily.Site;
+    public PostSourceFamily Family => PostSourceFamily.Site;
     /// <inheritdoc />
-    public bool Serves(SourceModel source) => source.Family == Family && source.Handle is "uzexpocentre.uz" or "www.uzexpocentre.uz";
+    public bool Serves(PostSourceModel source) => source.Family == Family && source.Handle is "uzexpocentre.uz" or "www.uzexpocentre.uz";
     /// <inheritdoc />
-    public AdapterDescriptor Describe(SourceModel source) => new()
+    public AdapterDescriptor Describe(PostSourceModel source) => new()
     {
         // Every row's URL is the calendar itself, so refreshing, linking or checking one row would re-read the whole
         // calendar; the calendar is only enumerated.

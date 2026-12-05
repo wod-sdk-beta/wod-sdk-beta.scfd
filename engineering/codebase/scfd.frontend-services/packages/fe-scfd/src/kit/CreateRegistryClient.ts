@@ -5,7 +5,7 @@ import {
   type ApiClientOptions,
 } from '@wow-two-beta/fe/foundation/http';
 import { ResultExtensions, type Result } from '@wow-two-beta/fe/foundation/results';
-import { ApiKeyConstants, RegistrationRouteConstants, type PipelineModel, type SourceModel } from '../contracts';
+import { ApiKeyConstants, RegistrationRouteConstants, type PipelineModel, type PostSourceModel } from '../contracts';
 
 /** The slashes at the end of a base url. @internal */
 const TrailingSlashes = /\/+$/;
@@ -25,7 +25,7 @@ export interface RegistryClientOptions extends Pick<ApiClientOptions, 'scope' | 
 /** Reads SCFD's registry over HTTP. */
 export interface RegistryClient {
   /** Lists the pool's sources. */
-  listSources(signal?: AbortSignal): Promise<Result<readonly SourceModel[], ApiFailure>>;
+  listPostSources(signal?: AbortSignal): Promise<Result<readonly PostSourceModel[], ApiFailure>>;
   /** Lists the pool's pipelines. */
   listPipelines(signal?: AbortSignal): Promise<Result<readonly PipelineModel[], ApiFailure>>;
 }
@@ -69,10 +69,10 @@ export function createRegistryClient(options: RegistryClientOptions = {}): Regis
   });
 
   return {
-    listSources(signal) {
-      return client.get(RegistrationRouteConstants.sources, {
+    listPostSources(signal) {
+      return client.get(RegistrationRouteConstants.postSources, {
         ...(signal !== undefined ? { signal } : {}),
-        decode: decodeList<SourceModel>(),
+        decode: decodeList<PostSourceModel>(),
       });
     },
     listPipelines(signal) {

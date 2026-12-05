@@ -308,7 +308,7 @@ public sealed class PipelineAutoOffTests
         using var services = host.Services.CreateScope();
         var stages = services.ServiceProvider.GetRequiredService<PipelineStages>();
         var pipeline = (await Registry(host).GetPipelineAsync(registration.PipelineId)).ValueOrThrow();
-        var source = (await Registry(host).GetSourceAsync(pipeline.SourceId)).ValueOrThrow();
+        var source = (await Registry(host).GetPostSourceAsync(pipeline.PostSourceId)).ValueOrThrow();
         host.Clock.Advance(TimeSpan.FromMinutes(1));
         (await stages.SaveAsync(pipeline, source, Stage(WorkKind.PostPreviewCapture), seedOnly: false, CancellationToken.None)).ValueOrThrow();
 

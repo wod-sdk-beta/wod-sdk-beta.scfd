@@ -19,9 +19,9 @@ import {
 
 import { commercialKindOf, priceBasisOf, spaceUseOf, wordOf } from './ListingWords';
 
-import { languageName } from './SourceSections';
+import { languageName } from './PostSourceSections';
 
-import { agoOf, eventDatesOf } from './SourceWords';
+import { agoOf, eventDatesOf } from './PostSourceWords';
 import { MillisecondsPerSecond } from './TimeUnits';
 
 import { LineKey } from './LineKey';

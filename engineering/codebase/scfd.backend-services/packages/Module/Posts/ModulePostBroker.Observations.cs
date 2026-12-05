@@ -15,7 +15,7 @@ internal sealed partial class ModulePostBroker
     ];
 
     /// <inheritdoc />
-    public async Task<Result<PostModel>> ObserveLinkAsync(Guid sourceId, LinkObservation observation, Guid? runId = null, CancellationToken cancellationToken = default)
+    public async Task<Result<PostModel>> ObserveLinkAsync(Guid postSourceId, LinkObservation observation, Guid? runId = null, CancellationToken cancellationToken = default)
     {
         if (string.IsNullOrWhiteSpace(observation.ExternalKey) || !ObservationReasons.Contains(observation.Reason) || !Enum.IsDefined(observation.Signal))
             return Invalid<PostModel>("The observation requires a source-local key, a supported reason and a valid signal.");
@@ -23,12 +23,12 @@ internal sealed partial class ModulePostBroker
         await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
         await using var transaction = await connection.BeginTransactionAsync(cancellationToken);
         await PostSql.LockAsync(connection, transaction, cancellationToken);
-        var link = await FindLinkAsync(connection, transaction, sourceId, observation.ExternalKey, cancellationToken);
+        var link = await FindLinkAsync(connection, transaction, postSourceId, observation.ExternalKey, cancellationToken);
 
         if (link is null) return Missing<PostModel>("Link not found in the source and container.");
         if (runId is not null && await PostSql.ScalarAsync(connection, transaction,
                 "SELECT 1 FROM scfd.runs r JOIN scfd.pipelines p ON p.id=r.pipeline_id WHERE r.id=@run AND p.post_source_id=@source", cancellationToken,
-                ("run", runId), ("source", sourceId)) is null)
+                ("run", runId), ("source", postSourceId)) is null)
             return Invalid<PostModel>("The observation's run must belong to its source and container.");
 
         var now = Now();

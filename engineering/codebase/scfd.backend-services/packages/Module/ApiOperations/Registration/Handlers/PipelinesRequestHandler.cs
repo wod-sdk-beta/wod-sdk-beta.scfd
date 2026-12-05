@@ -74,7 +74,7 @@ internal sealed class PipelinesRequestHandler(IRegistrationBroker broker, Pipeli
         if (await VisibleAsync(pipelineId, ct, resolvedCaller) is not { } scope)
             return AppResult<IReadOnlyList<PipelineStageModel>>.Fail(RegistrationErrors.PipelineNotFound(pipelineId));
 
-        var values = await stages.ListAsync(scope.Pipeline, scope.Source, ct);
+        var values = await stages.ListAsync(scope.Pipeline, scope.PostSource, ct);
 
         return AppResult<IReadOnlyList<PipelineStageModel>>.Ok(values);
     }
@@ -89,7 +89,7 @@ internal sealed class PipelinesRequestHandler(IRegistrationBroker broker, Pipeli
         if (resolvedCaller is not { IsOperator: true } && SetsOperatorPacing([schedule], scope.Pipeline.Schedules))
             return AppResult<bool>.Fail(AppErrorFactory.Forbidden(OperatorPacing));
 
-        return (await stages.SaveAsync(scope.Pipeline, scope.Source, schedule, seedOnly: false, ct)).ToAppResult();
+        return (await stages.SaveAsync(scope.Pipeline, scope.PostSource, schedule, seedOnly: false, ct)).ToAppResult();
     }
 
     public async ValueTask<AppResult<IReadOnlyList<PipelineDiscoveryModel>>> HandleAsync(ListPipelineDiscoveriesQuery message, CancellationToken ct)
@@ -118,11 +118,11 @@ internal sealed class PipelinesRequestHandler(IRegistrationBroker broker, Pipeli
         && !(Uri.TryCreate(stored?.Url?.Trim(), UriKind.Absolute, out var kept) && kept.Scheme == url.Scheme
              && kept.Port == url.Port && string.Equals(kept.IdnHost, url.IdnHost, StringComparison.OrdinalIgnoreCase));
 
-    private async Task<(PipelineModel Pipeline, SourceModel Source)?> VisibleAsync(Guid pipelineId, CancellationToken ct, Caller? resolvedCaller)
+    private async Task<(PipelineModel Pipeline, PostSourceModel PostSource)?> VisibleAsync(Guid pipelineId, CancellationToken ct, Caller? resolvedCaller)
     {
         if (resolvedCaller is null
             || await broker.GetPipelineAsync(pipelineId, ct) is not Result<PipelineModel>.Success { Value: var pipeline }
-            || await broker.GetSourceAsync(pipeline.SourceId, ct) is not Result<SourceModel>.Success { Value: var source })
+            || await broker.GetPostSourceAsync(pipeline.PostSourceId, ct) is not Result<PostSourceModel>.Success { Value: var source })
             return null;
 
         return (pipeline, source);

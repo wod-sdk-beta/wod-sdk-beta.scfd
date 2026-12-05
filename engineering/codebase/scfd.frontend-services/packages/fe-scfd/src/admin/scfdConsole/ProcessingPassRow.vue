@@ -10,7 +10,7 @@ import { costText, latencyText, markAttrsOf, markLabel, PassWords, shortRunId, t
 
 import { attemptCostText, attemptsOf, errorKindWords, OutcomeWords, totalCostText } from './ProcessingPassWords';
 
-import { agoOf, dateTimeOf } from './SourceWords';
+import { agoOf, dateTimeOf } from './PostSourceWords';
 import { Glyph } from './PostGlyphs';
 
 /**

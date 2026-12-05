@@ -20,7 +20,7 @@ public static class ScfdReaderServiceCollectionExtensions
         services.TryAddEnumerable(ServiceDescriptor.Singleton<ICaptureReader, IcsCaptureReader>());
         services.TryAddEnumerable(ServiceDescriptor.Singleton<ICaptureReader, JsonLdEventReader>());
         services.TryAddEnumerable(ServiceDescriptor.Singleton<ICaptureReader, PageCaptureReader>());
-        foreach (var family in new[] { SourceFamily.Site, SourceFamily.Structured, SourceFamily.Page, SourceFamily.Feed, SourceFamily.Link })
+        foreach (var family in new[] { PostSourceFamily.Site, PostSourceFamily.Structured, PostSourceFamily.Page, PostSourceFamily.Feed, PostSourceFamily.Link })
         {
             var adapter = new GenericSourceAdapter(family);
             // Generic fallbacks precede named adapters even when a hosting-startup plugin registered first.

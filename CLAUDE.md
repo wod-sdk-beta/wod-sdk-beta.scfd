@@ -45,7 +45,7 @@ engineering/             ← the HOW
   the source. Proxy/IP, CAPTCHA, account-session and Instagram integrations stay disabled until explicitly configured.
 - Management screens ship in `fe-scfd`'s `./admin` export; `apps/web`'s console composes them and builds none itself.
 - Standalone UI work uses `pnpm dev:demo` with synthetic client data. `VITE_API_TARGET` selects a local API key host.
-- Source capability discovery returns declarative metadata through `ISourceConfigurationProvider`; no reader
+- Source capability discovery returns declarative metadata through `IPostSourceConfigurationProvider`; no reader
   implementation or credential enters the UI package. See `engineering/architecture/composition.md`.
 - Package versions come from tags (`be-v*` NuGet, `fe-v*` npm) in `publish-packages.yml`; never commit a version,
   never create a GitHub Release for a package tag. The image version comes from the version track (`v*`).

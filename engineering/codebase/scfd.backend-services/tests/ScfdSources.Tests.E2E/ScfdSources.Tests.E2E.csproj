@@ -8,7 +8,7 @@
     <PackageReference Include="Microsoft.NET.Test.Sdk" />
     <PackageReference Include="xunit.runner.visualstudio" PrivateAssets="all" />
     <ProjectReference Include="../../service/Scfd.Api/Scfd.Api.csproj" />
-    <Compile Include="../Shared/SourcePostgres.cs" Link="Shared/SourcePostgres.cs" />
+    <Compile Include="../Shared/PostSourcePostgres.cs" Link="Shared/PostSourcePostgres.cs" />
     <Using Include="Xunit" />
   </ItemGroup>
 </Project>

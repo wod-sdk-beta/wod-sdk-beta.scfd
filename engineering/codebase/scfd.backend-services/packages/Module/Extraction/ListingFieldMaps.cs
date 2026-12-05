@@ -38,7 +38,7 @@ public sealed class ListingFieldMaps
 
     /// <summary>Finds the map for a post's native fields: the <c>source</c> extra's string <c>schema</c> names a map and its
     /// <c>fields</c> is an object.</summary>
-    internal (IListingFieldMap Map, JsonElement Source, JsonElement Fields)? Find(PostEnvelope envelope) =>
+    internal (IListingFieldMap Map, JsonElement PostSource, JsonElement Fields)? Find(PostEnvelope envelope) =>
         envelope.Extras.TryGetValue("source", out var source) && source.ValueKind == JsonValueKind.Object
         && source.TryGetProperty("schema", out var schema) && schema.ValueKind == JsonValueKind.String
         && maps.TryGetValue(schema.GetString()!, out var map)

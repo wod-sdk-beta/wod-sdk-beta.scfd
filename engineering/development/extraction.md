@@ -37,7 +37,7 @@ Extraction needs the shared AI module (`Scfd:Processing:Ai:Enabled`, internal au
 - After tagging: a done `post-tags` answer about the post's current title and text queues the use case of its subject
   type, in the same transaction, when a wanted pair matches and that content has no done answer.
 - Section-implied (the listing route): when every source supplying the post's title and text comes from a section that
-  declares implied tags (`SourceSectionDefinition.ImpliedTags`: OLX apartments, houses and daily rent declare `listing`
+  declares implied tags (`PostSourceSectionDefinition.ImpliedTags`: OLX apartments, houses and daily rent declare `listing`
   with `real-estate/apartments`, `real-estate/houses` and `real-estate/real-estate-renting-and-leasing`, and the Joymee and
   BirBir apartment rentals declare `listing` with `real-estate/apartments`), the post write
   stores those tags itself (tier `Rules`, version `Rule`, classifier `rule:section-implied@1`, no `titleEn`) and queues
@@ -69,7 +69,7 @@ Prompt text lives in the shared AI database; keep drafts outside the repository.
   - `{{attributes}}`: the ad's attribute lines as `label: value`, a badge such as `Бизнес` (no value, or a value that
     repeats the label) as the label alone, in the stored order, at most 40 lines of 200 characters, phones scrubbed.
   - `{{section}}`: for any source, the section key (for example `apartments-rent` or `commercial-sale`) when the pipeline's
-    scope address is one of the adapter's sections (`ISourceSectionCatalog`), else the pipeline's name.
+    scope address is one of the adapter's sections (`IPostSourceSectionCatalog`), else the pipeline's name.
   - `{{seller}}`: the site's own account type. OLX: `business` or `private` from the ad's own flag, else its `Бизнес` /
     `Частное лицо` (`Biznes` / `Jismoniy shaxs`) badge, else `unknown`. Joymee: `owner` for `advertiserType` 1, `agent`
     for 2, else `unknown`; its attributes are never scanned for a badge and its seller name never reaches the prompt.

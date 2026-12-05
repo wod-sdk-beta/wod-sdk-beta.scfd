@@ -26,7 +26,7 @@ import {
   Tag,
   TriangleAlert,
 } from 'lucide-vue-next';
-import type { ReadMethod } from './SourceWords';
+import type { ReadMethod } from './PostSourceWords';
 
 /** Defines the glyph of a post pill; each member keys one `lucide-vue-next` component in {@link Glyphs}. */
 export const Glyph = {

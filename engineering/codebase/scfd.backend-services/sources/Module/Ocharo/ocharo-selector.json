@@ -16,7 +16,7 @@
     "excludeTopics": [],
     "excludeTimeframes": ["past"]
   },
-  "sources": [
+  "postSources": [
     { "postPublisher": "afisha" },
     { "postPublisher": "anons" },
     { "postPublisher": "caex", "context": { "defaultKind": "exhibition" } },

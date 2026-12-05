@@ -98,7 +98,7 @@ public sealed class OcharoSetupVerbTests
         pipeline.Limits.MaxItems.Should().Be(50);
         pipeline.Schedules.Should().ContainSingle().Which.Should().Match<ScheduleModel>(schedule =>
             schedule.Kind == WorkKind.Capture && schedule.Enabled && schedule.Cron == "3 * * * *" && schedule.TimeZone == "Asia/Tashkent");
-        Assert.IsType<Result<SourceModel>.Success>(await registry.GetSourceAsync(pipeline.SourceId)).Value.ModelProcessing
+        Assert.IsType<Result<PostSourceModel>.Success>(await registry.GetPostSourceAsync(pipeline.PostSourceId)).Value.ModelProcessing
             .Should().Be(ModelProcessingMode.Auto);
 
         var manual = await Run(host.Services,
@@ -107,13 +107,13 @@ public sealed class OcharoSetupVerbTests
         manual.Exit.Should().Be(0, manual.Error);
         Assert.IsType<Result<PipelineModel>.Success>(await registry.GetPipelineAsync(pipelineId)).Value.Schedules
             .Should().OnlyContain(schedule => !schedule.Enabled);
-        Assert.IsType<Result<SourceModel>.Success>(await registry.GetSourceAsync(pipeline.SourceId)).Value.ModelProcessing
+        Assert.IsType<Result<PostSourceModel>.Success>(await registry.GetPostSourceAsync(pipeline.PostSourceId)).Value.ModelProcessing
             .Should().Be(ModelProcessingMode.Manual);
 
-        var sourceRows = Assert.IsType<Result<IReadOnlyList<SourceModel>>.Success>(
-            await registry.ListSourcesAsync()).Value;
+        var postSourceRows = Assert.IsType<Result<IReadOnlyList<PostSourceModel>>.Success>(
+            await registry.ListPostSourcesAsync()).Value;
 
-        sourceRows.Where(source => source.Family != SourceFamily.Instagram)
+        postSourceRows.Where(source => source.Family != PostSourceFamily.Instagram)
             .Should().OnlyContain(source => source.ModelProcessing == ModelProcessingMode.Off);
     }
 
@@ -286,8 +286,8 @@ public sealed class OcharoSetupVerbTests
         using (var scope = host.Services.CreateScope())
         {
             var registry = scope.ServiceProvider.GetRequiredService<IRegistrationBroker>();
-            foreach (var source in await SourcesAsync(registry))
-                Assert.IsType<Result<SourceModel>.Success>(await registry.UpdateSourceAsync(source.Id, new() { ModelProcessing = ModelProcessingMode.Auto }));
+            foreach (var source in await PostSourcesAsync(registry))
+                Assert.IsType<Result<PostSourceModel>.Success>(await registry.UpdatePostSourceAsync(source.Id, new() { ModelProcessing = ModelProcessingMode.Auto }));
         }
 
         var again = await Run(host.Services, ["setup", "--publisher", "afisha", "--schedules"]);
@@ -329,7 +329,7 @@ public sealed class OcharoSetupVerbTests
         stored.Context.Should().Equal(new Dictionary<string, string> { ["catalog"] = "ocharo-fashion" });
         stored.Selector!.SubjectTypes.Should().Equal("event");
         stored.Selector.ExcludeTimeframes.Should().Equal("past");
-        var include = stored.Selector.Sources.Include;
+        var include = stored.Selector.PostSources.Include;
         include.Select(reference => reference.Context["postPublisher"]).Should().Equal(SelectorPublishers);
         include.Single(reference => reference.Context["postPublisher"] == "caex").Context["defaultKind"].Should().Be("exhibition");
         (await PublisherNamesAsync(host, include.Select(reference => reference.PostPublisherId!.Value))).Should()
@@ -407,14 +407,14 @@ public sealed class OcharoSetupVerbTests
 
         var stored = Assert.Single(await SelectorSubscriptionsAsync(host));
 
-        stored.Selector!.Sources.Include.Select(reference => reference.Context["postPublisher"]).Should().Equal("afisha");
+        stored.Selector!.PostSources.Include.Select(reference => reference.Context["postPublisher"]).Should().Equal("afisha");
 
         var more = await Run(host.Services, ["setup", "--publisher", "caex", "--publisher", "anons", "--selector", "--selector-reset"]);
 
         more.Exit.Should().Be(0, more.Error);
         Last(more.Output).GetProperty("selectorVersion").GetInt32().Should().Be(2);
 
-        var include = Assert.Single(await SelectorSubscriptionsAsync(host)).Selector!.Sources.Include;
+        var include = Assert.Single(await SelectorSubscriptionsAsync(host)).Selector!.PostSources.Include;
 
         include.Select(reference => reference.Context["postPublisher"]).Should().Equal("afisha", "anons", "caex");
         include.Single(reference => reference.Context["postPublisher"] == "caex").Context["defaultKind"].Should().Be("exhibition");
@@ -449,14 +449,14 @@ public sealed class OcharoSetupVerbTests
     {
         using var scope = host.Services.CreateScope();
 
-        return (await SourcesAsync(scope.ServiceProvider.GetRequiredService<IRegistrationBroker>())).Select(source => source.ModelProcessing).ToList();
+        return (await PostSourcesAsync(scope.ServiceProvider.GetRequiredService<IRegistrationBroker>())).Select(source => source.ModelProcessing).ToList();
     }
 
-    private static async Task<List<SourceModel>> SourcesAsync(IRegistrationBroker registry)
+    private static async Task<List<PostSourceModel>> PostSourcesAsync(IRegistrationBroker registry)
     {
         var tenants = Assert.IsType<Result<IReadOnlyList<TenantModel>>.Success>(await registry.ListTenantsAsync()).Value;
-        var sources = new List<SourceModel>();
-                    sources.AddRange(Assert.IsType<Result<IReadOnlyList<SourceModel>>.Success>(await registry.ListSourcesAsync()).Value);
+        var sources = new List<PostSourceModel>();
+                    sources.AddRange(Assert.IsType<Result<IReadOnlyList<PostSourceModel>>.Success>(await registry.ListPostSourcesAsync()).Value);
 
         return sources;
     }
@@ -502,7 +502,7 @@ public sealed class OcharoSetupVerbTests
         });
         builder.Configuration.AddInMemoryCollection(new Dictionary<string, string?>
         {
-            ["DatabaseSettings:ConnectionString"] = await SourcePostgres.NewDatabaseAsync(),
+            ["DatabaseSettings:ConnectionString"] = await PostSourcePostgres.NewDatabaseAsync(),
             ["Scfd:Operator:ApiKey"] = "hv_OcharoSetupVerbTestOperator00000",
             ["Scfd:Worker:Enabled"] = "false",
             ["AllowedHosts"] = "localhost",

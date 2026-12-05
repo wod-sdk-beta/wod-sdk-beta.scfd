@@ -13,7 +13,7 @@ namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Tagging;
 
 /// <summary>Represents a post as the pass reads it: the post, the strictest model-processing mode of the sources supplying
 /// its title and text, and the section hint for <c>sourceCategory</c>.</summary>
-internal sealed record PostTagsSubject(PostModel Post, bool Current, ModelProcessingMode Mode, string? Section, string? SectionUrl = null, Guid? SourceId = null)
+internal sealed record PostTagsSubject(PostModel Post, bool Current, ModelProcessingMode Mode, string? Section, string? SectionUrl = null, Guid? PostSourceId = null)
 {
     /// <summary>Gets whether work nobody named may send the post to a model: every source is <c>auto</c>.</summary>
     internal bool Automatic => Mode == ModelProcessingMode.Auto;
@@ -38,13 +38,13 @@ internal static class PostTagsStore
         EXISTS(SELECT 1 FROM scfd.post_links l WHERE l.post_id=p.id AND l.id::text IN (p.field_prov->>'title',p.field_prov->>'text'))
         AND NOT EXISTS(SELECT 1 FROM scfd.post_links l JOIN scfd.post_sources s ON s.id=l.post_source_id
             WHERE l.post_id=p.id AND l.id::text IN (p.field_prov->>'title',p.field_prov->>'text')
-              AND (s.model_processing<>'auto' OR {CatalogGate.SourceOff}))
+              AND (s.model_processing<>'auto' OR {CatalogGate.PostSourceOff}))
         """;
 
     /// <summary>The strictest mode, over post alias <c>p</c>, of the sources supplying the title and text: <c>off</c> when
     /// none supplies them or any is off (its mode, or the instance's catalog), <c>manual</c> when any is manual, else <c>auto</c>.</summary>
     internal const string ModeSql = $"""
-        (SELECT CASE WHEN count(*)=0 OR bool_or(s.model_processing='off' OR {CatalogGate.SourceOff}) THEN 'off'
+        (SELECT CASE WHEN count(*)=0 OR bool_or(s.model_processing='off' OR {CatalogGate.PostSourceOff}) THEN 'off'
                      WHEN bool_or(s.model_processing='manual') THEN 'manual' ELSE 'auto' END
          FROM scfd.post_links l JOIN scfd.post_sources s ON s.id=l.post_source_id
          WHERE l.post_id=p.id AND l.id::text IN (p.field_prov->>'title',p.field_prov->>'text'))
@@ -84,7 +84,7 @@ internal static class PostTagsStore
         bool current;
         ModelProcessingMode mode;
         string? section, sectionUrl;
-        Guid? sourceId;
+        Guid? postSourceId;
         await using (var command = PostSql.Command(connection, null, $"""
                          SELECT p.merged_into IS NULL AND p.purged_at IS NULL,{ModeSql},section.name,section.url,section.post_source_id
                          FROM scfd.posts p
@@ -107,11 +107,11 @@ internal static class PostTagsStore
             mode = ParseMode(reader.GetString(1));
             section = reader.IsDBNull(2) ? null : reader.GetString(2);
             sectionUrl = reader.IsDBNull(3) ? null : reader.GetString(3);
-            sourceId = reader.IsDBNull(4) ? null : reader.GetGuid(4);
+            postSourceId = reader.IsDBNull(4) ? null : reader.GetGuid(4);
         }
         var post = await ModulePostBroker.ReadPostAsync(maps, connection, null, postId, ct);
 
-        return post is null ? null : new PostTagsSubject(post, current, mode, section, sectionUrl, sourceId);
+        return post is null ? null : new PostTagsSubject(post, current, mode, section, sectionUrl, postSourceId);
     }
 
     /// <summary>Reads the base of a post's revision from a delivered snapshot, for an eval subject that names a revision
@@ -161,7 +161,7 @@ internal static class PostTagsStore
     }
 
     /// <summary>Queues stored posts that have no done answer for their current title and text.</summary>
-    internal static async Task<int> BackfillAsync(NpgsqlDataSource dataSource, DateTimeOffset? since, int limit, Guid? sourceId,
+    internal static async Task<int> BackfillAsync(NpgsqlDataSource dataSource, DateTimeOffset? since, int limit, Guid? postSourceId,
         DateTimeOffset now, CancellationToken ct)
     {
         await using var connection = await dataSource.OpenConnectionAsync(ct);
@@ -181,7 +181,7 @@ internal static class PostTagsStore
             ON CONFLICT (post_id,kind) DO UPDATE SET content_hash=EXCLUDED.content_hash,queued_at=EXCLUDED.queued_at,
                 not_before=EXCLUDED.not_before,attempts=0,last_error=NULL
             WHERE scfd.post_work.lease_owner IS NULL
-            """, ct, ("kind", PostTagsConstants.WorkKind), ("now", now), ("since", since), ("source", sourceId), ("limit", limit));
+            """, ct, ("kind", PostTagsConstants.WorkKind), ("now", now), ("since", since), ("source", postSourceId), ("limit", limit));
     }
 
     /// <summary>The condition, over a <c>scfd.post_tags</c> row, that a model gave the answer: tags a source section implies

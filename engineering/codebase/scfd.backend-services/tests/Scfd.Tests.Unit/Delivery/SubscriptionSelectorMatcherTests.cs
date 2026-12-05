@@ -8,8 +8,8 @@ namespace Scfd.Tests.Unit.Delivery;
 public sealed class SubscriptionSelectorMatcherTests
 {
     private static readonly Guid PostPublisherId = Guid.Parse("0f000000-0000-0000-0000-000000000001");
-    private static readonly Guid SourceId = Guid.Parse("0f000000-0000-0000-0000-000000000002");
-    private static readonly Guid OtherSourceId = Guid.Parse("0f000000-0000-0000-0000-000000000003");
+    private static readonly Guid PostSourceId = Guid.Parse("0f000000-0000-0000-0000-000000000002");
+    private static readonly Guid OtherPostSourceId = Guid.Parse("0f000000-0000-0000-0000-000000000003");
     private static readonly Guid PipelineId = Guid.Parse("0f000000-0000-0000-0000-000000000004");
     private static readonly Guid LinkId = Guid.Parse("0f000000-0000-0000-0000-000000000011");
     private static readonly Guid OtherLinkId = Guid.Parse("0f000000-0000-0000-0000-000000000012");
@@ -179,21 +179,21 @@ public sealed class SubscriptionSelectorMatcherTests
     {
         var selector = Fashion() with
         {
-            Sources = new SelectorSources { Include = [new() { PostPublisherId = PostPublisherId }], Exclude = [new() { SourceId = SourceId }] },
+            PostSources = new SelectorPostSources { Include = [new() { PostPublisherId = PostPublisherId }], Exclude = [new() { PostSourceId = PostSourceId }] },
         };
 
         var result = Judge(selector, Post("type:event", "domain:style-fashion"));
 
-        Expect(result, SelectorVerdict.NoMatch, "no-source");
+        Expect(result, SelectorVerdict.NoMatch, "no-post-source");
         result.Context.Should().BeEmpty();
     }
 
     [Fact]
     public void Evaluate_ShouldRefuseALink_ThatNoIncludeNames()
     {
-        var selector = Fashion() with { Sources = new SelectorSources { Include = [new() { PostPublisherId = Guid.NewGuid() }] } };
+        var selector = Fashion() with { PostSources = new SelectorPostSources { Include = [new() { PostPublisherId = Guid.NewGuid() }] } };
 
-        Expect(Judge(selector, Post("type:event", "domain:style-fashion")), SelectorVerdict.NoMatch, "no-source");
+        Expect(Judge(selector, Post("type:event", "domain:style-fashion")), SelectorVerdict.NoMatch, "no-post-source");
     }
 
     [Fact]
@@ -201,33 +201,33 @@ public sealed class SubscriptionSelectorMatcherTests
     {
         var sections = new Dictionary<Guid, SelectorSection>
         {
-            [PipelineId] = new(PipelineId, SourceId, new PipelineScope { Url = "https://example.test/events", RestrictToPath = true }),
+            [PipelineId] = new(PipelineId, PostSourceId, new PipelineScope { Url = "https://example.test/events", RestrictToPath = true }),
         };
-        var selector = Fashion() with { Sources = new SelectorSources { Include = [new() { PipelineId = PipelineId }] } };
+        var selector = Fashion() with { PostSources = new SelectorPostSources { Include = [new() { PipelineId = PipelineId }] } };
         var inside = Post("type:event", "domain:style-fashion");
-        var outside = inside with { Links = [new SelectorLink(LinkId, SourceId, PostPublisherId, "https://example.test/news/1")] };
+        var outside = inside with { Links = [new SelectorLink(LinkId, PostSourceId, PostPublisherId, "https://example.test/news/1")] };
 
         Expect(Judge(selector, inside, sections: sections), SelectorVerdict.Match, "type:event", "domain:style-fashion");
-        Expect(Judge(selector, outside, sections: sections), SelectorVerdict.NoMatch, "no-source");
-        Expect(Judge(selector, inside, sections: NoSections), SelectorVerdict.NoMatch, "no-source");
+        Expect(Judge(selector, outside, sections: sections), SelectorVerdict.NoMatch, "no-post-source");
+        Expect(Judge(selector, inside, sections: NoSections), SelectorVerdict.NoMatch, "no-post-source");
     }
 
     [Fact]
-    public void Evaluate_ShouldMergeRefContexts_PublisherThenSourceThenSection()
+    public void Evaluate_ShouldMergeRefContexts_PublisherThenPostSourceThenSection()
     {
         var sections = new Dictionary<Guid, SelectorSection>
         {
-            [PipelineId] = new(PipelineId, SourceId, new PipelineScope()),
+            [PipelineId] = new(PipelineId, PostSourceId, new PipelineScope()),
         };
         var selector = Fashion() with
         {
-            Sources = new SelectorSources
+            PostSources = new SelectorPostSources
             {
                 Include =
                 [
                     new() { PipelineId = PipelineId, Context = Context(("d", "section")) },
-                    new() { SourceId = SourceId, Context = Context(("c", "source"), ("d", "source"), ("e", "first")) },
-                    new() { SourceId = SourceId, Context = Context(("e", "second")) },
+                    new() { PostSourceId = PostSourceId, Context = Context(("c", "source"), ("d", "source"), ("e", "first")) },
+                    new() { PostSourceId = PostSourceId, Context = Context(("e", "second")) },
                     new() { PostPublisherId = PostPublisherId, Context = Context(("b", "publisher"), ("c", "publisher"), ("d", "publisher")) },
                     new() { PostPublisherId = Guid.NewGuid(), Context = Context(("z", "elsewhere")) },
                 ],
@@ -249,34 +249,34 @@ public sealed class SubscriptionSelectorMatcherTests
     {
         var selector = new SubscriptionSelector
         {
-            Sources = new SelectorSources
+            PostSources = new SelectorPostSources
             {
                 Include =
                 [
-                    new() { SourceId = SourceId, Context = Context(("kind", "first")) },
-                    new() { SourceId = OtherSourceId, Context = Context(("kind", "second")) },
+                    new() { PostSourceId = PostSourceId, Context = Context(("kind", "first")) },
+                    new() { PostSourceId = OtherPostSourceId, Context = Context(("kind", "second")) },
                 ],
                 Exclude = [],
             },
         };
-        var links = new[] { new SelectorLink(LinkId, SourceId, PostPublisherId, "https://a.test/1"), new SelectorLink(OtherLinkId, OtherSourceId, null, "https://b.test/1") };
+        var links = new[] { new SelectorLink(LinkId, PostSourceId, PostPublisherId, "https://a.test/1"), new SelectorLink(OtherLinkId, OtherPostSourceId, null, "https://b.test/1") };
         var post = Post() with { Links = links };
 
         Judge(selector, post with { PrimaryLinkId = OtherLinkId }).Context["kind"].Should().Be("second");
         Judge(selector, post with { PrimaryLinkId = null }).Context["kind"].Should().Be("first");
         Judge(selector, post with { PrimaryLinkId = Guid.NewGuid() }).Context["kind"].Should().Be("first");
-        var withoutSecond = selector with { Sources = selector.Sources with { Exclude = [new() { SourceId = OtherSourceId }] } };
+        var withoutSecond = selector with { PostSources = selector.PostSources with { Exclude = [new() { PostSourceId = OtherPostSourceId }] } };
         Judge(withoutSecond, post with { PrimaryLinkId = OtherLinkId }).Context["kind"].Should().Be("first");
     }
 
     [Fact]
-    public void Evaluate_ShouldMatchOnSourcesAlone_WhenNoTagClause()
+    public void Evaluate_ShouldMatchOnPostSourcesAlone_WhenNoTagClause()
     {
-        var selector = new SubscriptionSelector { Sources = new SelectorSources { Include = [new() { PostPublisherId = PostPublisherId, Context = Context(("defaultKind", "exhibition")) }] } };
+        var selector = new SubscriptionSelector { PostSources = new SelectorPostSources { Include = [new() { PostPublisherId = PostPublisherId, Context = Context(("defaultKind", "exhibition")) }] } };
 
         var result = Judge(selector, Post());
 
-        Expect(result, SelectorVerdict.Match, "sources");
+        Expect(result, SelectorVerdict.Match, "postSources");
         result.Context["defaultKind"].Should().Be("exhibition");
     }
 
@@ -389,7 +389,7 @@ public sealed class SubscriptionSelectorMatcherTests
         {
             Kind = kind, Title = "A post", Tags = tags, Extraction = new ExtractionStamp { NormVersion = "test@1", RulesVersion = "test@1" },
         },
-        Links = [new SelectorLink(LinkId, SourceId, PostPublisherId, "https://example.test/events/1")],
+        Links = [new SelectorLink(LinkId, PostSourceId, PostPublisherId, "https://example.test/events/1")],
         PrimaryLinkId = LinkId,
     };
 

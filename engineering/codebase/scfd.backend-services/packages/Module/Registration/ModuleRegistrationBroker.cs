@@ -18,24 +18,24 @@ namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Registration;
 
 /// <summary>Integrates the registry over the module's store: validates, normalizes and writes the registry tables.</summary>
 /// <remarks>Duplicates are checked before the insert for a readable error, and the unique indexes catch the race.</remarks>
-internal sealed class ModuleRegistrationBroker(ScfdDbContext db, TimeProvider time, SourceSectionRegistration sections,
+internal sealed class ModuleRegistrationBroker(ScfdDbContext db, TimeProvider time, PostSourceSectionRegistration sections,
     IServiceProviderIsKeyedService keyedServices, IServiceProvider services, IEnumerable<ISourceAdapter> adapters) : IRegistrationBroker
 {
     /// <summary>Holds PostgreSQL's unique-violation state.</summary>
     private const string UniqueViolation = "23505";
 
-    private async Task<Result> ValidateSourcePipelineAsync(SourceRow source, PipelineScope scope, PipelineLimits limits,
+    private async Task<Result> ValidatePostSourcePipelineAsync(PostSourceRow source, PipelineScope scope, PipelineLimits limits,
         CancellationToken ct)
     {
         var checkPolicy = source.CheckPolicyId is { } id
             ? await db.CheckPolicies.AsNoTracking().Where(policy => policy.Id == id).Select(policy => policy.Key).SingleOrDefaultAsync(ct)
             : null;
-        SourceModel model = source.ToModel(checkPolicy);
-        return adapters.LastOrDefault(adapter => adapter.Serves(model)) is ISourcePipelineValidator validator
+        PostSourceModel model = source.ToModel(checkPolicy);
+        return adapters.LastOrDefault(adapter => adapter.Serves(model)) is IPostSourcePipelineValidator validator
             ? validator.ValidatePipeline(model, scope, limits) : Result.Ok();
     }
 
-    private async Task<AppError?> ValidateProcessSchedulesAsync(SourceRow source,
+    private async Task<AppError?> ValidateProcessSchedulesAsync(PostSourceRow source,
         IReadOnlyList<ScheduleDeclaration> schedules, IReadOnlyList<ScheduleModel> previous, CancellationToken ct)
     {
         foreach (var schedule in schedules.Where(item => item.Kind == WorkKind.PostContentProcessing && item.Enabled && item.Mode != ScheduleMode.Manual))
@@ -176,29 +176,29 @@ internal sealed class ModuleRegistrationBroker(ScfdDbContext db, TimeProvider ti
     }
 
     /// <inheritdoc />
-    public async Task<Result<SourceModel>> RegisterSourceAsync(SourceRegistration registration, CancellationToken cancellationToken = default)
+    public async Task<Result<PostSourceModel>> RegisterPostSourceAsync(PostSourceRegistration registration, CancellationToken cancellationToken = default)
     {
         var (handle, handleError) = RegistrationRules.NormalizeHandle(registration.Family, registration.Handle);
 
         if (handleError is not null)
-            return Result<SourceModel>.Fail(handleError);
+            return Result<PostSourceModel>.Fail(handleError);
 
-        if (RegistrationRules.ValidateSource(registration) is { } sourceError)
-            return Result<SourceModel>.Fail(sourceError);
-        if (await db.Sources.AnyAsync(
+        if (RegistrationRules.ValidatePostSource(registration) is { } postSourceError)
+            return Result<PostSourceModel>.Fail(postSourceError);
+        if (await db.PostSources.AnyAsync(
                 row => row.Family == registration.Family && row.Handle == handle,
                 cancellationToken))
-            return Result<SourceModel>.Fail(RegistrationErrors.SourceExists(handle!));
+            return Result<PostSourceModel>.Fail(RegistrationErrors.PostSourceExists(handle!));
 
         Guid? checkPolicyId = registration.CheckPolicy is { } checkPolicy
             ? await db.CheckPolicies.Where(row => row.Key == checkPolicy).Select(row => (Guid?)row.Id).SingleOrDefaultAsync(cancellationToken)
             : null;
 
         if (registration.CheckPolicy is not null && checkPolicyId is null)
-            return Result<SourceModel>.Fail(RegistrationErrors.Invalid($"The check policy '{registration.CheckPolicy}' is not seeded."));
+            return Result<PostSourceModel>.Fail(RegistrationErrors.Invalid($"The check policy '{registration.CheckPolicy}' is not seeded."));
 
         var now = Now();
-        var row = new SourceRow
+        var row = new PostSourceRow
         {
             Id = Guid.CreateVersion7(now),
             
@@ -212,61 +212,61 @@ internal sealed class ModuleRegistrationBroker(ScfdDbContext db, TimeProvider ti
             RetentionClass = registration.RetentionClass,
             CheckPolicyId = checkPolicyId,
             CapabilityPolicy = StoreJson.Write(registration.CapabilityPolicy ?? new CapabilityPolicy()),
-            State = SourceState.Active,
+            State = PostSourceState.Active,
             StateSince = now,
             CreatedAt = now,
         };
-        db.Sources.Add(row);
+        db.PostSources.Add(row);
         await sections.StageAsync(row.ToModel(registration.CheckPolicy), cancellationToken);
 
-        return await SaveAsync(() => row.ToModel(registration.CheckPolicy), () => RegistrationErrors.SourceExists(handle!), cancellationToken);
+        return await SaveAsync(() => row.ToModel(registration.CheckPolicy), () => RegistrationErrors.PostSourceExists(handle!), cancellationToken);
     }
 
     /// <inheritdoc />
-    public async Task<Result<SourceModel>> GetSourceAsync(Guid sourceId, CancellationToken cancellationToken = default)
+    public async Task<Result<PostSourceModel>> GetPostSourceAsync(Guid postSourceId, CancellationToken cancellationToken = default)
     {
-        var row = await db.Sources.AsNoTracking().SingleOrDefaultAsync(source => source.Id == sourceId, cancellationToken);
+        var row = await db.PostSources.AsNoTracking().SingleOrDefaultAsync(source => source.Id == postSourceId, cancellationToken);
 
         if (row is null)
-            return Result<SourceModel>.Fail(RegistrationErrors.SourceNotFound(sourceId));
+            return Result<PostSourceModel>.Fail(RegistrationErrors.PostSourceNotFound(postSourceId));
 
         var checkPolicy = row.CheckPolicyId is { } id
             ? await db.CheckPolicies.AsNoTracking().Where(policy => policy.Id == id).Select(policy => policy.Key).SingleOrDefaultAsync(cancellationToken)
             : null;
 
-        return Result<SourceModel>.Ok(row.ToModel(checkPolicy, await TurnedOnAsync(row, cancellationToken)));
+        return Result<PostSourceModel>.Ok(row.ToModel(checkPolicy, await TurnedOnAsync(row, cancellationToken)));
     }
 
     /// <summary>Reads whether the instance keeps the row's catalog entry on: a row with no key, or an entry with no record or an
     /// <c>on</c> one, is on.</summary>
-    private async Task<bool> TurnedOnAsync(SourceRow row, CancellationToken cancellationToken) =>
+    private async Task<bool> TurnedOnAsync(PostSourceRow row, CancellationToken cancellationToken) =>
         row.CatalogKey is not { } key || !await db.CatalogRecords.AsNoTracking().AnyAsync(record => record.Key == key && !record.TurnedOn, cancellationToken);
 
     /// <inheritdoc />
-    public async Task<Result<IReadOnlyList<SourceModel>>> ListSourcesAsync(CancellationToken cancellationToken = default)
+    public async Task<Result<IReadOnlyList<PostSourceModel>>> ListPostSourcesAsync(CancellationToken cancellationToken = default)
     {
         var keys = await CheckPolicyKeysAsync(cancellationToken);
-        var rows = await db.Sources.AsNoTracking().ToListAsync(cancellationToken);
+        var rows = await db.PostSources.AsNoTracking().ToListAsync(cancellationToken);
         var off = await db.CatalogRecords.AsNoTracking().Where(record => !record.TurnedOn).Select(record => record.Key).ToListAsync(cancellationToken);
 
-        return Result<IReadOnlyList<SourceModel>>.Ok([.. rows
+        return Result<IReadOnlyList<PostSourceModel>>.Ok([.. rows
             .OrderBy(row => row.Family).ThenBy(row => row.Handle, StringComparer.Ordinal)
             .Select(row => row.ToModel(row.CheckPolicyId is { } id ? keys.GetValueOrDefault(id) : null,
                 row.CatalogKey is not { } key || !off.Contains(key)))]);
     }
 
     /// <inheritdoc />
-    public async Task<Result<SourceModel>> UpdateSourceAsync(Guid sourceId, SourceUpdate update, CancellationToken cancellationToken = default)
+    public async Task<Result<PostSourceModel>> UpdatePostSourceAsync(Guid postSourceId, PostSourceUpdate update, CancellationToken cancellationToken = default)
     {
         if (update.ClearPostPublisher && update.PostPublisherId is not null)
-            return Result<SourceModel>.Fail(RegistrationErrors.Invalid("Set a publisher or clear it, not both."));
+            return Result<PostSourceModel>.Fail(RegistrationErrors.Invalid("Set a publisher or clear it, not both."));
 
         var (mode, modeConflict) = update.ResolveModelProcessing();
 
         if (modeConflict)
-            return Result<SourceModel>.Fail(RegistrationErrors.Invalid("Set modelProcessing, or aiAllowed that agrees with it."));
+            return Result<PostSourceModel>.Fail(RegistrationErrors.Invalid("Set modelProcessing, or aiAllowed that agrees with it."));
         if (mode is { } requested && !Enum.IsDefined(requested))
-            return Result<SourceModel>.Fail(RegistrationErrors.Invalid("Model processing is off, manual or auto."));
+            return Result<PostSourceModel>.Fail(RegistrationErrors.Invalid("Model processing is off, manual or auto."));
 
         string? displayName = null;
         if (update.Name is not null && !string.IsNullOrWhiteSpace(update.Name))
@@ -274,7 +274,7 @@ internal sealed class ModuleRegistrationBroker(ScfdDbContext db, TimeProvider ti
             var (name, nameError) = RegistrationRules.NormalizeName(update.Name);
 
             if (nameError is not null)
-                return Result<SourceModel>.Fail(nameError);
+                return Result<PostSourceModel>.Fail(nameError);
 
             displayName = name;
         }
@@ -283,23 +283,23 @@ internal sealed class ModuleRegistrationBroker(ScfdDbContext db, TimeProvider ti
         await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
         if (update.Paused is not null || mode is not null)
             await db.Database.ExecuteSqlRawAsync("SELECT pg_advisory_xact_lock(hashtextextended('scfd:scheduler',0))", cancellationToken);
-        var row = await RelationalQueryableExtensions.FromSql(db.Sources, $"SELECT * FROM scfd.post_sources WHERE id = {sourceId} FOR UPDATE")
+        var row = await RelationalQueryableExtensions.FromSql(db.PostSources, $"SELECT * FROM scfd.post_sources WHERE id = {postSourceId} FOR UPDATE")
             .SingleOrDefaultAsync(cancellationToken);
 
         if (row is null)
-            return Result<SourceModel>.Fail(RegistrationErrors.SourceNotFound(sourceId));
+            return Result<PostSourceModel>.Fail(RegistrationErrors.PostSourceNotFound(postSourceId));
 
         await db.Entry(row).ReloadAsync(cancellationToken);
 
-        if (update.Paused is not null && row.State is not (SourceState.Active or SourceState.Paused))
-            return Result<SourceModel>.Fail(AppErrorFactory.Conflict("The source cannot change its master pause while unavailable or retired."));
+        if (update.Paused is not null && row.State is not (PostSourceState.Active or PostSourceState.Paused))
+            return Result<PostSourceModel>.Fail(AppErrorFactory.Conflict("The source cannot change its master pause while unavailable or retired."));
 
         if (update.PostPublisherId is { } postPublisherId)
         {
             var publisher = await db.PostPublishers.AsNoTracking().SingleOrDefaultAsync(candidate => candidate.Id == postPublisherId, cancellationToken);
 
             if (publisher is null)
-                return Result<SourceModel>.Fail(RegistrationErrors.PostPublisherNotFound(postPublisherId));
+                return Result<PostSourceModel>.Fail(RegistrationErrors.PostPublisherNotFound(postPublisherId));
 
             row.PostPublisherId = postPublisherId;
         }
@@ -310,9 +310,9 @@ internal sealed class ModuleRegistrationBroker(ScfdDbContext db, TimeProvider ti
 
         if (update.Name is not null)
             row.DisplayName = displayName;
-        if (update.Paused is { } paused && row.State != (paused ? SourceState.Paused : SourceState.Active))
+        if (update.Paused is { } paused && row.State != (paused ? PostSourceState.Paused : PostSourceState.Active))
         {
-            row.State = paused ? SourceState.Paused : SourceState.Active;
+            row.State = paused ? PostSourceState.Paused : PostSourceState.Active;
             row.StateSince = Now();
         }
         if (mode is { } processing)
@@ -324,7 +324,7 @@ internal sealed class ModuleRegistrationBroker(ScfdDbContext db, TimeProvider ti
             ? await db.CheckPolicies.AsNoTracking().Where(policy => policy.Id == id).Select(policy => policy.Key).SingleOrDefaultAsync(cancellationToken)
             : null;
 
-        return Result<SourceModel>.Ok(row.ToModel(checkPolicy, await TurnedOnAsync(row, cancellationToken)));
+        return Result<PostSourceModel>.Ok(row.ToModel(checkPolicy, await TurnedOnAsync(row, cancellationToken)));
     }
 
     /// <inheritdoc />
@@ -388,12 +388,12 @@ internal sealed class ModuleRegistrationBroker(ScfdDbContext db, TimeProvider ti
     /// <inheritdoc />
     public async Task<Result<PipelineModel>> DeclarePipelineAsync(PipelineDeclaration declaration, CancellationToken cancellationToken = default)
     {
-        var source = await db.Sources.AsNoTracking().SingleOrDefaultAsync(row => row.Id == declaration.SourceId, cancellationToken);
+        var source = await db.PostSources.AsNoTracking().SingleOrDefaultAsync(row => row.Id == declaration.PostSourceId, cancellationToken);
 
         if (source is null)
-            return Result<PipelineModel>.Fail(RegistrationErrors.SourceNotFound(declaration.SourceId));
-        if (PipelineRules.ValidateSource(source.Permission) is { } sourceError)
-            return Result<PipelineModel>.Fail(sourceError);
+            return Result<PipelineModel>.Fail(RegistrationErrors.PostSourceNotFound(declaration.PostSourceId));
+        if (PipelineRules.ValidatePostSource(source.Permission) is { } postSourceError)
+            return Result<PipelineModel>.Fail(postSourceError);
         if (RegistrationRules.ValidatePipeline(declaration, key => CaptureProcessors.IsRegistered(keyedServices, key)) is { } pipelineError)
             return Result<PipelineModel>.Fail(pipelineError);
         if (await ValidateProcessSchedulesAsync(source, declaration.Schedules, [], cancellationToken) is { } processingError)
@@ -403,11 +403,11 @@ internal sealed class ModuleRegistrationBroker(ScfdDbContext db, TimeProvider ti
 
         if (scopeError is not null)
             return Result<PipelineModel>.Fail(scopeError);
-        if (await ValidateSourcePipelineAsync(source, declaration.Scope ?? new(), declaration.Limits, cancellationToken)
+        if (await ValidatePostSourcePipelineAsync(source, declaration.Scope ?? new(), declaration.Limits, cancellationToken)
             is Result.Failure { Error: var adapterError })
             return Result<PipelineModel>.Fail(adapterError);
         if (await db.Pipelines.AnyAsync(
-                row => row.SourceId == declaration.SourceId && row.ScopeKey == scopeKey,
+                row => row.PostSourceId == declaration.PostSourceId && row.ScopeKey == scopeKey,
                 cancellationToken))
             return Result<PipelineModel>.Fail(RegistrationErrors.PipelineExists(scopeKey!));
 
@@ -416,7 +416,7 @@ internal sealed class ModuleRegistrationBroker(ScfdDbContext db, TimeProvider ti
         {
             Id = Guid.CreateVersion7(now),
             
-            SourceId = declaration.SourceId,
+            PostSourceId = declaration.PostSourceId,
             ScopeKey = scopeKey!,
             Scope = StoreJson.Write(declaration.Scope ?? new PipelineScope()),
             Name = declaration.Name?.Trim(),
@@ -468,7 +468,7 @@ internal sealed class ModuleRegistrationBroker(ScfdDbContext db, TimeProvider ti
             return Result<PipelineModel>.Fail(RegistrationErrors.PipelineNotFound(pipelineId));
 
         await db.Entry(pipeline).ReloadAsync(cancellationToken);
-        var source = await db.Sources.AsNoTracking().SingleAsync(row => row.Id == pipeline.SourceId, cancellationToken);
+        var source = await db.PostSources.AsNoTracking().SingleAsync(row => row.Id == pipeline.PostSourceId, cancellationToken);
         var schedules = await db.Schedules.Where(row => row.PipelineId == pipelineId).ToListAsync(cancellationToken);
         foreach (var row in schedules)
             await db.Entry(row).ReloadAsync(cancellationToken);
@@ -476,11 +476,11 @@ internal sealed class ModuleRegistrationBroker(ScfdDbContext db, TimeProvider ti
             .Select(row => row.Kind).ToHashSet();
         var declaration = new PipelineDeclaration
         {
-            SourceId = pipeline.SourceId,
+            PostSourceId = pipeline.PostSourceId,
             Name = update.Name, Scope = update.Scope, Schedules = update.Schedules,
         };
 
-        if ((PipelineRules.ValidateSource(source.Permission)
+        if ((PipelineRules.ValidatePostSource(source.Permission)
             ?? RegistrationRules.ValidatePipeline(declaration, key => CaptureProcessors.IsRegistered(keyedServices, key),
                 disabledStages)) is { } error)
             return Result<PipelineModel>.Fail(error);
@@ -497,11 +497,11 @@ internal sealed class ModuleRegistrationBroker(ScfdDbContext db, TimeProvider ti
 
         if (limitsError is not null)
             return Result<PipelineModel>.Fail(limitsError);
-        if (await ValidateSourcePipelineAsync(source, update.Scope, limits, cancellationToken)
+        if (await ValidatePostSourcePipelineAsync(source, update.Scope, limits, cancellationToken)
             is Result.Failure { Error: var adapterError })
             return Result<PipelineModel>.Fail(adapterError);
         if (await db.Pipelines.AnyAsync(row => row.Id != pipelineId
-                && row.SourceId == pipeline.SourceId && row.ScopeKey == scopeKey, cancellationToken))
+                && row.PostSourceId == pipeline.PostSourceId && row.ScopeKey == scopeKey, cancellationToken))
             return Result<PipelineModel>.Fail(RegistrationErrors.PipelineExists(scopeKey!));
 
         foreach (var row in schedules)

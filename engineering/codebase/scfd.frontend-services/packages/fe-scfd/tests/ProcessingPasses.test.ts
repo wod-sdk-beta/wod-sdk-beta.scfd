@@ -63,7 +63,7 @@ const rule: ProcessedPassModel = {
 };
 const processor: PostProcessingModel = {
   captureId: 'capture',
-  sourceId: 'olx',
+  postSourceId: 'olx',
   linkId: 'link',
   runId: 'run-1234',
   processor: 'rental-terms@2:anthropic/claude-haiku-5-5:prompt-3',
@@ -90,7 +90,7 @@ function show(passes: readonly ProcessedPassModel[], processors?: readonly PostP
     readPostProcessing: vi.fn(async () => ResultExtensions.ok(processors ?? [])),
   } as unknown as ScfdConsole;
   const wrapper = mount(ProcessingPasses, {
-    props: { sourceId: 'olx', postId: 'post', passes },
+    props: { postSourceId: 'olx', postId: 'post', passes },
     global: { stubs: { ConsoleLink: { template: '<a><slot /></a>' } } },
   });
   wrappers.push(wrapper);
@@ -137,7 +137,7 @@ describe('processing passes', () => {
   });
 
   it('adds the source’s capture processors in the same shape, their fields and output folded', async () => {
-    const wrapper = show([rule], [processor, { ...processor, sourceId: 'private-source', processor: 'hidden' }]);
+    const wrapper = show([rule], [processor, { ...processor, postSourceId: 'private-source', processor: 'hidden' }]);
     await flushPromises();
     expect(session.readPostProcessing).toHaveBeenCalledWith('olx', 'post', expect.any(AbortSignal));
     const row = wrapper.get('li[data-processor]');

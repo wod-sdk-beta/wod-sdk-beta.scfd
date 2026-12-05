@@ -3,9 +3,9 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Search;
 
 /// <summary>Holds the source and publisher filters available to the caller.</summary>
-/// <param name="Sources">Eligible sources, including sources with no collected posts.</param>
+/// <param name="PostSources">Eligible sources, including sources with no collected posts.</param>
 /// <param name="PostPublishers">Publishers represented by those sources.</param>
-public sealed record PostSearchSources(IReadOnlyList<PostSearchSource> Sources, IReadOnlyList<PostSearchPublisher> PostPublishers);
+public sealed record PostSearchSources(IReadOnlyList<PostSearchSource> PostSources, IReadOnlyList<PostSearchPublisher> PostPublishers);
 
 /// <summary>Describes one source a caller can select, with its platform and processing settings.</summary>
 /// <param name="Id">The UUID used in the source filters.</param>
@@ -15,7 +15,7 @@ public sealed record PostSearchSources(IReadOnlyList<PostSearchSource> Sources, 
 /// <param name="Family">The family of the source, such as Instagram or site.</param>
 /// <param name="State">The source's current availability.</param>
 /// <param name="ModelProcessing">The source's model processing policy.</param>
-public sealed record PostSearchSource(Guid Id, Guid? PostPublisherId, string Name, string Handle, SourceFamily Family, SourceState State,
+public sealed record PostSearchSource(Guid Id, Guid? PostPublisherId, string Name, string Handle, PostSourceFamily Family, PostSourceState State,
     ModelProcessingMode ModelProcessing);
 
 /// <summary>Describes a publisher a caller can select.</summary>

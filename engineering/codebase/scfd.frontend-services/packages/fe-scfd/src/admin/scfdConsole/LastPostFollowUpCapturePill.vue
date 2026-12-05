@@ -2,7 +2,7 @@
 import { InertPill, InertPillVariant } from '@wow-two-beta/fe/presentation/display';
 import { computed } from 'vue';
 import { Tooltip } from '@wow-two-beta/fe/presentation/overlays';
-import { type SourcePostFollowUpCaptureModel, RunStatus } from '../../contracts';
+import { type PostSourcePostFollowUpCaptureModel, RunStatus } from '../../contracts';
 
 import ConsoleLink from './ConsoleLink.vue';
 import LastPostFollowUpCaptureIcon from './LastPostFollowUpCaptureIcon.vue';
@@ -14,17 +14,21 @@ import {
   statusWords,
   tipText,
   type TipLine,
-} from './SourceWords';
+} from './PostSourceWords';
 import { CoarseHitArea, Size, FocusRing } from '@wow-two-beta/fe/foundation/styles';
 import { PlaceKind } from './PlaceKind';
 
 /** Compact last-collection age and result, with exact timing and an audit link for incomplete runs. */
 defineOptions({ name: 'LastPostFollowUpCapturePill' });
 const props = withDefaults(
-  defineProps<{ collection?: SourcePostFollowUpCaptureModel; sourceId?: string; size?: Extract<Size, 'sm' | 'md'> }>(),
+  defineProps<{
+    collection?: PostSourcePostFollowUpCaptureModel;
+    postSourceId?: string;
+    size?: Extract<Size, 'sm' | 'md'>;
+  }>(),
   {
     collection: undefined,
-    sourceId: undefined,
+    postSourceId: undefined,
     size: Size.Sm,
   },
 );
@@ -56,8 +60,8 @@ const hint = computed<TipLine[]>(() => {
       <span v-for="(line, index) in hint" :key="index" class="block">{{ line.text }}</span>
     </template>
     <ConsoleLink
-      v-if="incomplete && props.sourceId && props.collection"
-      :to="{ kind: PlaceKind.Source, id: props.sourceId, run: props.collection.runId }"
+      v-if="incomplete && props.postSourceId && props.collection"
+      :to="{ kind: PlaceKind.Source, id: props.postSourceId, run: props.collection.runId }"
       class="relative z-10 max-w-full rounded-full"
       :class="[CoarseHitArea.After, FocusRing.Default]"
       v-bind="{ 'aria-label': `${text}. Open run audit`, tabindex: 0 }"

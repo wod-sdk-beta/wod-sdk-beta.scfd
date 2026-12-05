@@ -47,7 +47,7 @@ public sealed record SubscriptionPreviewModel
     public bool Truncated { get; init; }
 
     /// <summary>Gets the counts per source of each post's context link.</summary>
-    public IReadOnlyList<PreviewSourceCount> Sources { get; init; } = [];
+    public IReadOnlyList<PreviewPostSourceCount> PostSources { get; init; } = [];
 
     /// <summary>Gets what each clause adds or removes.</summary>
     public IReadOnlyList<PreviewClauseCount> Clauses { get; init; } = [];
@@ -60,10 +60,10 @@ public sealed record SubscriptionPreviewModel
 }
 
 /// <summary>Represents a source's share of a preview.</summary>
-public sealed record PreviewSourceCount
+public sealed record PreviewPostSourceCount
 {
     /// <summary>Gets the source.</summary>
-    public required Guid SourceId { get; init; }
+    public required Guid PostSourceId { get; init; }
 
     /// <summary>Gets the source's display name.</summary>
     public string? Name { get; init; }

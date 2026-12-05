@@ -23,10 +23,10 @@ public sealed class PostProcessingController(ISender sender, CallerResolver call
     [HttpGet]
     [Authorize(Policy = ScfdScopeConstants.PostsRead)]
     public async Task<IActionResult> List(Guid postId, [FromQuery] int limit = 50,
-        [FromQuery] Guid? sourceId = null, CancellationToken ct = default)
+        [FromQuery] Guid? postSourceId = null, CancellationToken ct = default)
     {
         var resolvedCaller = await callers.ResolveAsync(User, ct);
-        var result = await sender.SendAsync(new ListPostProcessingQuery(postId, limit, sourceId, resolvedCaller), ct);
+        var result = await sender.SendAsync(new ListPostProcessingQuery(postId, limit, postSourceId, resolvedCaller), ct);
 
         return result.Match<IActionResult>(
             success => Ok(ApiResponse<IReadOnlyList<PostProcessingModel>>.Ok(success.Data)),

@@ -27,11 +27,11 @@ internal sealed partial class PostSearchStore([FromKeyedServices(ScfdModuleConst
     private const string LinkAllowed = $"""
         l.retired_at IS NULL AND l.state IN ('live', 'relisted')
         AND l.url ~* '^https?://[^/?#[:space:]]+[^[:space:]]*$'
-        AND s.state <> 'retired' AND s.permission <> 'denied' AND NOT {CatalogGate.SourceOff}
+        AND s.state <> 'retired' AND s.permission <> 'denied' AND NOT {CatalogGate.PostSourceOff}
         AND (NOT @modelOnly OR s.model_processing = 'auto' OR (@allowManual AND s.model_processing = 'manual'))
-        AND (cardinality(@includeSources) = 0 OR s.id = ANY(@includeSources))
+        AND (cardinality(@includePostSources) = 0 OR s.id = ANY(@includePostSources))
         AND (cardinality(@includePublishers) = 0 OR s.post_publisher_id = ANY(@includePublishers))
-        AND s.id <> ALL(@excludeSources)
+        AND s.id <> ALL(@excludePostSources)
         AND (s.post_publisher_id IS NULL OR s.post_publisher_id <> ALL(@excludePublishers))
         """;
 
@@ -366,8 +366,8 @@ internal sealed partial class PostSearchStore([FromKeyedServices(ScfdModuleConst
         command.Parameters.AddWithValue("embeddings", options.Value.EmbeddingsEnabled);
         command.Parameters.AddWithValue("modelOnly", modelOnly);
         command.Parameters.AddWithValue("allowManual", allowManual);
-        command.Parameters.AddWithValue("includeSources", query.IncludeSourceIds.ToArray());
-        command.Parameters.AddWithValue("excludeSources", query.ExcludeSourceIds.ToArray());
+        command.Parameters.AddWithValue("includePostSources", query.IncludePostSourceIds.ToArray());
+        command.Parameters.AddWithValue("excludePostSources", query.ExcludePostSourceIds.ToArray());
         command.Parameters.AddWithValue("includePublishers", query.IncludePostPublisherIds.ToArray());
         command.Parameters.AddWithValue("excludePublishers", query.ExcludePostPublisherIds.ToArray());
         command.Parameters.AddWithValue("kind", NpgsqlDbType.Text, (object?)query.Kind ?? DBNull.Value);

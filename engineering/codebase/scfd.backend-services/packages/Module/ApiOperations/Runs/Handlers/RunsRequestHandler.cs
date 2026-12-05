@@ -21,9 +21,9 @@ internal sealed class RunsRequestHandler(IRunBroker runs, IRegistrationBroker re
         ICommandHandler<CancelRunCommand, AppResult<RunModel>>,
         ICommandHandler<SetPipelinePausedCommand, AppResult<PipelineModel>>,
         IQueryHandler<ListRunHostsQuery, AppResult<IReadOnlyList<HostHealthModel>>>,
-        ICommandHandler<SetSourceReadingPaceCommand, AppResult<SourceHealthModel>>,
+        ICommandHandler<SetPostSourceReadingPaceCommand, AppResult<PostSourceHealthModel>>,
         ICommandHandler<StartPipelineRunCommand, AppResult<RunModel>>,
-        IQueryHandler<ListSourceRunsQuery, AppResult<SourceRunPage>>
+        IQueryHandler<ListPostSourceRunsQuery, AppResult<PostSourceRunPage>>
 {
     public async ValueTask<AppResult<IReadOnlyList<RunModel>>> HandleAsync(ListRunsQuery message, CancellationToken ct)
     {
@@ -35,15 +35,15 @@ internal sealed class RunsRequestHandler(IRunBroker runs, IRegistrationBroker re
         return (await runs.ListAsync(pipelineId, limit, ct)).ToAppResult();
     }
 
-    public async ValueTask<AppResult<SourceRunPage>> HandleAsync(ListSourceRunsQuery message, CancellationToken ct)
+    public async ValueTask<AppResult<PostSourceRunPage>> HandleAsync(ListPostSourceRunsQuery message, CancellationToken ct)
     {
-        var (sourceId, query, resolvedCaller) = message;
+        var (postSourceId, query, resolvedCaller) = message;
 
         if (resolvedCaller is null
-            || await registry.GetSourceAsync(sourceId, ct) is not Result<SourceModel>)
-            return AppResult<SourceRunPage>.Fail(RegistrationErrors.SourceNotFound(sourceId));
+            || await registry.GetPostSourceAsync(postSourceId, ct) is not Result<PostSourceModel>)
+            return AppResult<PostSourceRunPage>.Fail(RegistrationErrors.PostSourceNotFound(postSourceId));
 
-        return (await runs.ListBySourceAsync(sourceId, query, ct)).ToAppResult();
+        return (await runs.ListByPostSourceAsync(postSourceId, query, ct)).ToAppResult();
     }
 
     public async ValueTask<AppResult<RunModel>> HandleAsync(GetRunQuery message, CancellationToken ct)
@@ -100,9 +100,9 @@ internal sealed class RunsRequestHandler(IRunBroker runs, IRegistrationBroker re
         return (await runs.HostsAsync(ct)).ToAppResult();
     }
 
-    public async ValueTask<AppResult<SourceHealthModel>> HandleAsync(SetSourceReadingPaceCommand message, CancellationToken ct)
+    public async ValueTask<AppResult<PostSourceHealthModel>> HandleAsync(SetPostSourceReadingPaceCommand message, CancellationToken ct)
     {
-        return (await runs.SetReadingPaceAsync(message.SourceId, message.MinDelayMs, ct)).ToAppResult();
+        return (await runs.SetReadingPaceAsync(message.PostSourceId, message.MinDelayMs, ct)).ToAppResult();
     }
 
     // Route scopes are the only limit; a pipeline the registry does not hold answers as missing.

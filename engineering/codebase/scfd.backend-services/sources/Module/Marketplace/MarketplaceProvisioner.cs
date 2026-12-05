@@ -12,7 +12,7 @@ namespace WoW.Two.Sdk.Beta.Be.ScfdAdapters.Marketplace;
 /// <summary>Applies a marketplace profile: the consumer's tenant, sources by marketplace and intake mode,
 /// one pipeline and one listing subscription per saved search, and the consumer's key. Existing rows and operator settings
 /// are kept.</summary>
-public sealed class MarketplaceProvisioner(IRegistrationBroker registry, IDeliveryBroker delivery, ISourceCatalogRecords? records = null)
+public sealed class MarketplaceProvisioner(IRegistrationBroker registry, IDeliveryBroker delivery, IPostSourceCatalogRecords? records = null)
 {
     private static readonly SemaphoreSlim SetupGate = new(1, 1);
 
@@ -36,7 +36,7 @@ public sealed class MarketplaceProvisioner(IRegistrationBroker registry, IDelive
     /// them, and its entry turns on even when it was off; none sets up the whole profile.</param>
     /// <param name="recordCatalog">Whether setup stamps the instance's catalog key on the sources it sets up and turns their entries on
     /// (<c>setup</c>); false leaves both to the caller, as the catalog's own set-up does. Without the instance's catalog records
-    /// (<see cref="ISourceCatalogRecords"/>) setup neither stamps nor skips.</param>
+    /// (<see cref="IPostSourceCatalogRecords"/>) setup neither stamps nor skips.</param>
     /// <returns>The IDs, the entries a whole-profile setup skipped because the instance turned them off
     /// (<see cref="MarketplaceSetup.Skipped"/>), and a key secret only when this call issued one.</returns>
     public async Task<Result<MarketplaceSetup>> EnsureAsync(MarketplaceProfile profile, bool enableSchedules = false,
@@ -69,8 +69,8 @@ public sealed class MarketplaceProvisioner(IRegistrationBroker registry, IDelive
         {
             // A whole-profile setup never turns a site the operator deliberately turned off back on.
             var off = await records.OffKeysAsync(cancellationToken);
-            var held = profile.Searches.Where(search => off.Contains(MarketplaceSourceCatalog.EntryKey(search.Site.Key))).ToArray();
-            foreach (string key in held.Select(search => MarketplaceSourceCatalog.EntryKey(search.Site.Key)).Distinct(StringComparer.Ordinal))
+            var held = profile.Searches.Where(search => off.Contains(MarketplacePostSourceCatalog.EntryKey(search.Site.Key))).ToArray();
+            foreach (string key in held.Select(search => MarketplacePostSourceCatalog.EntryKey(search.Site.Key)).Distinct(StringComparer.Ordinal))
                 skipped.Add(key);
             selected = [.. profile.Searches.Except(held)];
         }
@@ -83,18 +83,18 @@ public sealed class MarketplaceProvisioner(IRegistrationBroker registry, IDelive
             TenantModel tenant = tenants.SingleOrDefault(item => item.Slug == profile.TenantSlug) ?? Value(await registry.RegisterTenantAsync(
                 new() { Slug = profile.TenantSlug, Name = profile.TenantName, PlatformCredentialsAllowed = false }, cancellationToken));
 
-            var sources = new Dictionary<MarketplaceSite, SourceModel>();
+            var sources = new Dictionary<MarketplaceSite, PostSourceModel>();
             var pipelines = Value(await registry.ListPipelinesAsync(cancellationToken)).ToList();
             var subscriptions = Value(await delivery.ListSubscriptionsAsync(tenant.Id, cancellationToken)).ToList();
             var rows = new List<MarketplaceSearchRegistration>();
             foreach (MarketplaceSearch search in selected)
             {
                 if (!sources.TryGetValue(search.Site, out var source))
-                    sources[search.Site] = source = await EnsureSourceAsync(search.Site, modelProcessing, opensOnly, cancellationToken);
-                bool canCapture = !search.Site.ImportOnly && source.State == SourceState.Active
-                    && source.Permission is SourcePermission.Open or SourcePermission.Granted;
+                    sources[search.Site] = source = await EnsurePostSourceAsync(search.Site, modelProcessing, opensOnly, cancellationToken);
+                bool canCapture = !search.Site.ImportOnly && source.State == PostSourceState.Active
+                    && source.Permission is PostSourcePermission.Open or PostSourcePermission.Granted;
                 var schedules = Cadence(profile, search.Site, enableSchedules && canCapture);
-                PipelineModel? pipeline = pipelines.SingleOrDefault(item => item.SourceId == source.Id && item.Scope.Url == search.Url);
+                PipelineModel? pipeline = pipelines.SingleOrDefault(item => item.PostSourceId == source.Id && item.Scope.Url == search.Url);
                 if (pipeline is not null && enableSchedules && canCapture
                     && ScheduleProvisioning.EnabledCadence(pipeline, schedules) is { } cadence)
                 {
@@ -108,7 +108,7 @@ public sealed class MarketplaceProvisioner(IRegistrationBroker registry, IDelive
                 {
                     pipeline = Value(await registry.DeclarePipelineAsync(new()
                     {
-                        SourceId = source.Id, Scope = new() { Url = search.Url }, Name = search.Name,
+                        PostSourceId = source.Id, Scope = new() { Url = search.Url }, Name = search.Name,
                         Ai = AiMode.Off, Pinned = false, Schedules = schedules, Limits = profile.Limits,
                     }, cancellationToken));
                     pipelines.Add(pipeline);
@@ -138,7 +138,7 @@ public sealed class MarketplaceProvisioner(IRegistrationBroker registry, IDelive
 
             if (records is not null && recordCatalog)
                 foreach (var entry in sources.GroupBy(pair => pair.Key.Key, StringComparer.Ordinal))
-                    await records.RecordSetUpAsync(MarketplaceSourceCatalog.EntryKey(entry.Key), [.. entry.Select(pair => pair.Value.Id).Distinct()],
+                    await records.RecordSetUpAsync(MarketplacePostSourceCatalog.EntryKey(entry.Key), [.. entry.Select(pair => pair.Value.Id).Distinct()],
                         overrideOff: siteKey is not null, cancellationToken);
 
             MarketplaceConsumerKey? key = await EnsureKeyAsync(tenant.Id, profile.Consumer, keys, cancellationToken);
@@ -168,12 +168,12 @@ public sealed class MarketplaceProvisioner(IRegistrationBroker registry, IDelive
                     $"Tenant {profile.TenantSlug} does not exist yet; run marketplace setup first."));
 
             var pipelines = Value(await registry.ListPipelinesAsync(cancellationToken));
-            var sources = Value(await registry.ListSourcesAsync(cancellationToken));
+            var sources = Value(await registry.ListPostSourcesAsync(cancellationToken));
             var subscriptions = Value(await delivery.ListSubscriptionsAsync(tenant.Id, cancellationToken));
             var rows = profile.Searches.Select(search =>
             {
                 var source = sources.SingleOrDefault(item => item.Handle == search.Site.Handle && item.Family == Family(search.Site));
-                PipelineModel? pipeline = pipelines.FirstOrDefault(item => item.SourceId == source?.Id && item.Scope.Url == search.Url);
+                PipelineModel? pipeline = pipelines.FirstOrDefault(item => item.PostSourceId == source?.Id && item.Scope.Url == search.Url);
                 Guid? subscription = pipeline is null ? null : subscriptions.FirstOrDefault(item => item.PipelineId == pipeline.Id
                     && item.FilterKey == MarketplaceListingFilter.FilterKey && item.State == SubscriptionState.Active)?.Id;
                 return new MarketplaceSearchStatus(search.Key, pipeline, subscription);
@@ -188,20 +188,20 @@ public sealed class MarketplaceProvisioner(IRegistrationBroker registry, IDelive
 
     /// <summary>Creates or reuses the source for a marketplace site, named and grouped for the console; an
     /// operator's name or publisher is kept, and a collected source takes the requested model-processing mode.</summary>
-    private async Task<SourceModel> EnsureSourceAsync(MarketplaceSite site, ModelProcessingMode? modelProcessing,
+    private async Task<PostSourceModel> EnsurePostSourceAsync(MarketplaceSite site, ModelProcessingMode? modelProcessing,
         bool opensOnly, CancellationToken cancellationToken)
     {
-        var sources = Value(await registry.ListSourcesAsync(cancellationToken));
+        var sources = Value(await registry.ListPostSourcesAsync(cancellationToken));
         var family = Family(site);
         var source = sources.SingleOrDefault(item => item.Family == family && item.Handle == site.Handle);
 
         ModelProcessingMode? requested = site.ImportOnly ? null : modelProcessing;
 
-        source ??= Value(await registry.RegisterSourceAsync(new()
+        source ??= Value(await registry.RegisterPostSourceAsync(new()
             {
                 Family = family, Handle = site.Handle,
-                Posture = site.ImportOnly ? SourcePosture.ConsentedIntake : SourcePosture.OwnFetch,
-                Permission = site.ImportOnly ? SourcePermission.Restricted : SourcePermission.Open,
+                Posture = site.ImportOnly ? PostSourcePosture.ConsentedIntake : PostSourcePosture.OwnFetch,
+                Permission = site.ImportOnly ? PostSourcePermission.Restricted : PostSourcePermission.Open,
                 ModelProcessing = requested ?? ModelProcessingMode.Off, RobotsPolicy = RobotsPolicy.Obey,
                 CheckPolicy = site.CheckPolicy,
             }, cancellationToken));
@@ -209,7 +209,7 @@ public sealed class MarketplaceProvisioner(IRegistrationBroker registry, IDelive
         if (source.RobotsPolicy != RobotsPolicy.Obey || (site.ImportOnly && source.AiAllowed))
             throw new ProvisioningFailure(AppErrorFactory.Conflict(
                 $"The existing {site.Name} source has a different AI or robots posture. Review it before applying this profile."));
-        if (site.ImportOnly && (source.Posture != SourcePosture.ConsentedIntake || source.Permission != SourcePermission.Restricted))
+        if (site.ImportOnly && (source.Posture != PostSourcePosture.ConsentedIntake || source.Permission != PostSourcePermission.Restricted))
             throw new ProvisioningFailure(AppErrorFactory.Conflict($"The existing {site.Name} source is not restricted to imports."));
 
         bool setsMode = requested is { } mode && source.ModelProcessing != mode
@@ -226,7 +226,7 @@ public sealed class MarketplaceProvisioner(IRegistrationBroker registry, IDelive
                 ?? Value(await registry.DeclarePostPublisherAsync(new() { Key = site.Key, Name = site.PostPublisher }, cancellationToken))).Id;
         }
 
-        return Value(await registry.UpdateSourceAsync(source.Id, new()
+        return Value(await registry.UpdatePostSourceAsync(source.Id, new()
         {
             Name = source.Name is null ? site.Name : null,
             PostPublisherId = postPublisherId,
@@ -236,9 +236,9 @@ public sealed class MarketplaceProvisioner(IRegistrationBroker registry, IDelive
 
     /// <summary>Gets the family a site's source carries: manual for an import-only site, else a site.</summary>
     /// <param name="site">The marketplace site.</param>
-    internal static SourceFamily FamilyOf(MarketplaceSite site) => site.ImportOnly ? SourceFamily.Manual : SourceFamily.Site;
+    internal static PostSourceFamily FamilyOf(MarketplaceSite site) => site.ImportOnly ? PostSourceFamily.Manual : PostSourceFamily.Site;
 
-    private static SourceFamily Family(MarketplaceSite site) => FamilyOf(site);
+    private static PostSourceFamily Family(MarketplaceSite site) => FamilyOf(site);
 
     /// <summary>Issues or rotates the consumer's <c>events:read</c> key as asked, and reports the newest active one.</summary>
     private async Task<MarketplaceConsumerKey?> EnsureKeyAsync(Guid tenantId, string consumer, MarketplaceKeyAction action,

@@ -4,12 +4,12 @@ import { Button, ButtonVariant } from '@wow-two-beta/fe/presentation/actions';
 import { Card, StatCard, InertPill, InertPillVariant } from '@wow-two-beta/fe/presentation/display';
 import { CoarseHitArea, Padding, Size } from '@wow-two-beta/fe/foundation/styles';
 import {
-  type SourceHealthModel,
-  type SourceOverviewModel,
+  type PostSourceHealthModel,
+  type PostSourceOverviewModel,
   RunStatus,
-  SourceOverviewState,
-  SourcePermission,
-  SourceState,
+  PostSourceOverviewState,
+  PostSourcePermission,
+  PostSourceState,
   SubscriptionState,
 } from '../../contracts';
 
@@ -22,9 +22,9 @@ import { runCounts, RunTones } from './PipelineActivity';
 
 import { useScfdConsole, type ConsolePlace } from './ScfdConsole';
 
-import { sourceStateLabel } from './SourcePresentation';
+import { postSourceStateLabel } from './PostSourcePresentation';
 
-import { outcomeWords, plural, statusWords, whenOf } from './SourceWords';
+import { outcomeWords, plural, statusWords, whenOf } from './PostSourceWords';
 import { ReadState } from './ReadState';
 
 import { PlaceKind } from './PlaceKind';
@@ -59,7 +59,9 @@ interface AttentionReason {
 
 const SubscribersPlace: ConsolePlace = { kind: PlaceKind.Subscribers };
 
-const sourcesKnown = computed(() => overviewState.value === ReadState.Ready || overviewState.value === ReadState.Stale);
+const postSourcesKnown = computed(
+  () => overviewState.value === ReadState.Ready || overviewState.value === ReadState.Stale,
+);
 /**
  * The runs read, over every section: loading until each section's runs answered once, unavailable when one never
  * could be read; the whole refresh failing before the runs were read counts as unavailable too.
@@ -80,7 +82,7 @@ const subscriptionsKnown = computed(
 const activeRuns = computed(() => runs.value.filter(isActiveRun).length);
 const failedRuns = computed(() => runs.value.filter(isFailedRun).length);
 const attention = computed(() =>
-  overviews.value.filter((source) => source.state === SourceOverviewState.NeedsAttention),
+  overviews.value.filter((source) => source.state === PostSourceOverviewState.NeedsAttention),
 );
 const collected = computed(() => overviews.value.filter((source) => source.sections.some((row) => row.collecting)));
 const activeSubscriptions = computed(() =>
@@ -96,21 +98,21 @@ function pendingWords(state: ReadState) {
 }
 
 /** The pills that say why a source needs attention, beside its last collection. */
-function reasonsOf(source: SourceOverviewModel): AttentionReason[] {
+function reasonsOf(source: PostSourceOverviewModel): AttentionReason[] {
   // An overview from a server that predates the health block carries none.
-  const health: Partial<SourceHealthModel> = source.health ?? {};
+  const health: Partial<PostSourceHealthModel> = source.health ?? {};
   const { pausedUntil, pauseReason, consecutiveFailures = 0 } = health;
   const reasons: AttentionReason[] = [];
   const unreadable =
-    (source.sourceState !== undefined &&
-      source.sourceState !== SourceState.Active &&
-      source.sourceState !== SourceState.Paused) ||
-    source.permission === SourcePermission.Restricted ||
-    source.permission === SourcePermission.Denied;
+    (source.postSourceState !== undefined &&
+      source.postSourceState !== PostSourceState.Active &&
+      source.postSourceState !== PostSourceState.Paused) ||
+    source.permission === PostSourcePermission.Restricted ||
+    source.permission === PostSourcePermission.Denied;
   if (unreadable)
     reasons.push({
       key: AttentionReasonKey.State,
-      text: sourceStateLabel(source).toLowerCase(),
+      text: postSourceStateLabel(source).toLowerCase(),
       tone: InertPillVariant.Danger,
     });
   if (pausedUntil && Date.parse(pausedUntil) > Date.now())
@@ -190,9 +192,9 @@ const subscribersLink = computed(() => {
       />
       <StatCard
         label="Sources needing attention"
-        :value="sourcesKnown ? attention.length : Unknown"
+        :value="postSourcesKnown ? attention.length : Unknown"
         :helper="
-          sourcesKnown
+          postSourcesKnown
             ? `${collected.length} of ${plural(overviews.length, 'source')} collected`
             : pendingWords(overviewState)
         "
@@ -263,12 +265,12 @@ const subscribersLink = computed(() => {
               <InertPill :variant="RunTones[run.status]">{{ statusWords(run.status) }}</InertPill>
               <ConsoleLink
                 v-if="session.pipelineOf(run.pipelineId)"
-                :to="{ kind: PlaceKind.Source, id: session.pipelineOf(run.pipelineId)!.sourceId, run: run.id }"
+                :to="{ kind: PlaceKind.Source, id: session.pipelineOf(run.pipelineId)!.postSourceId, run: run.id }"
                 class="relative min-w-0 text-sm font-medium text-primary hover:underline"
                 :class="CoarseHitArea.After"
               >
                 <span class="block truncate">
-                  {{ session.sourceName(session.pipelineOf(run.pipelineId)!.sourceId) }} ·
+                  {{ session.sourceName(session.pipelineOf(run.pipelineId)!.postSourceId) }} ·
                   {{ session.sectionLabel(run.pipelineId) }}
                 </span>
               </ConsoleLink>
@@ -294,18 +296,21 @@ const subscribersLink = computed(() => {
         <ul v-else-if="attention.length" class="divide-y divide-border" aria-label="Sources needing attention">
           <li
             v-for="source in attention"
-            :key="source.sourceId"
+            :key="source.postSourceId"
             class="flex min-w-0 flex-col gap-1.5 py-3"
-            v-bind="{ 'data-attention-source': source.sourceId }"
+            v-bind="{ 'data-attention-source': source.postSourceId }"
           >
             <ConsoleLink
-              :to="{ kind: PlaceKind.Source, id: source.sourceId }"
+              :to="{ kind: PlaceKind.Source, id: source.postSourceId }"
               class="min-w-0 truncate text-sm font-medium hover:underline"
             >
               {{ source.name }}
             </ConsoleLink>
             <div class="flex flex-wrap items-center gap-1.5">
-              <LastPostFollowUpCapturePill :collection="source.lastPostFollowUpCapture" :source-id="source.sourceId" />
+              <LastPostFollowUpCapturePill
+                :collection="source.lastPostFollowUpCapture"
+                :post-source-id="source.postSourceId"
+              />
               <InertPill
                 v-for="reason in reasonsOf(source)"
                 :key="reason.key"

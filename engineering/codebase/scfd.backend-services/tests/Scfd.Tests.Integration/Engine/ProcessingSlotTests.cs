@@ -30,7 +30,7 @@ public sealed class ProcessingSlotTests
         var runs = services.GetRequiredService<IRunBroker>();
         var engine = services.GetRequiredService<ScfdEngine>();
         var pipeline = (await registry.GetPipelineAsync(registration.PipelineId)).ValueOrThrow();
-        var source = (await registry.GetSourceAsync(pipeline.SourceId)).ValueOrThrow();
+        var source = (await registry.GetPostSourceAsync(pipeline.PostSourceId)).ValueOrThrow();
         var every = TimeSpan.FromHours(1);
         await ScheduleAsync(services, pipeline, source, processor.Key, every);
 
@@ -68,7 +68,7 @@ public sealed class ProcessingSlotTests
     private static Task<long> ProcessingRunsAsync(EngineHost host, Guid pipelineId) =>
         host.ScalarAsync<long>("SELECT count(*) FROM scfd.runs WHERE pipeline_id=@p AND kind='post_content_processing'", ("p", pipelineId));
 
-    private static async Task ScheduleAsync(IServiceProvider services, PipelineModel pipeline, SourceModel source, string processor,
+    private static async Task ScheduleAsync(IServiceProvider services, PipelineModel pipeline, PostSourceModel source, string processor,
         TimeSpan every)
     {
         var stage = new ScheduleDeclaration
@@ -80,7 +80,7 @@ public sealed class ProcessingSlotTests
             .ValueOrThrow().Should().BeTrue();
     }
 
-    private static async Task<CaptureSaveResult> SaveReadingAsync(IServiceProvider services, PipelineModel pipeline, SourceModel source,
+    private static async Task<CaptureSaveResult> SaveReadingAsync(IServiceProvider services, PipelineModel pipeline, PostSourceModel source,
         DateTimeOffset capturedAt)
     {
         var url = $"https://{source.Handle}/listing";

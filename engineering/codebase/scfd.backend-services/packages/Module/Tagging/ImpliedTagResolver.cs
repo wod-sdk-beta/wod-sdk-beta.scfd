@@ -20,7 +20,7 @@ internal sealed record ImpliedTags(string SubjectType, IReadOnlyList<string> Nod
 }
 
 /// <summary>Reads which tags a post's title and text sources imply by the section each came from: a source adapter's
-/// <see cref="ISourceSectionCatalog"/> declares them per section (<see cref="SectionImpliedTags"/>).</summary>
+/// <see cref="IPostSourceSectionCatalog"/> declares them per section (<see cref="SectionImpliedTags"/>).</summary>
 /// <remarks>
 ///   - a link's section is the pipeline of the run that made its newest capture, matched to the adapter's catalog by address
 ///     as <see cref="PostSections"/> does; a link with no run, an address no section names, or a section that implies nothing
@@ -41,12 +41,12 @@ internal sealed class ImpliedTagResolver(IServiceProvider services)
         if (linkIds.Count == 0 || services.GetService<ScfdDbContext>() is not { } db)
             return null;
 
-        var adapters = services.GetServices<ISourceAdapter>().Where(adapter => adapter is ISourceSectionCatalog).ToArray();
+        var adapters = services.GetServices<ISourceAdapter>().Where(adapter => adapter is IPostSourceSectionCatalog).ToArray();
 
         if (adapters.Length == 0)
             return null;
 
-        var addresses = new List<(Guid SourceId, string? Address)>();
+        var addresses = new List<(Guid PostSourceId, string? Address)>();
         await using (var command = PostSql.Command(connection, transaction, """
                          SELECT l.post_source_id,pl.scope->>'url'
                          FROM scfd.post_links l
@@ -63,14 +63,14 @@ internal sealed class ImpliedTagResolver(IServiceProvider services)
             return null;
 
         var declared = new List<SectionImpliedTags>();
-        foreach (var (sourceId, address) in addresses)
+        foreach (var (postSourceId, address) in addresses)
         {
-            if (await db.Sources.AsNoTracking().FirstOrDefaultAsync(source => source.Id == sourceId, ct) is not { } row)
+            if (await db.PostSources.AsNoTracking().FirstOrDefaultAsync(source => source.Id == postSourceId, ct) is not { } row)
                 return null;
 
             var source = row.ToModel(null);
 
-            if (adapters.LastOrDefault(adapter => adapter.Serves(source)) is not ISourceSectionCatalog catalog
+            if (adapters.LastOrDefault(adapter => adapter.Serves(source)) is not IPostSourceSectionCatalog catalog
                 || catalog.Sections(source).FirstOrDefault(section => PostSections.SameSection(section.Url, address))?.ImpliedTags is not { } implied)
                 return null;
 

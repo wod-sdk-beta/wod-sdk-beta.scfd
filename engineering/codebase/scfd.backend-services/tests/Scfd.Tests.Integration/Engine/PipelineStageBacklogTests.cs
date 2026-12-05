@@ -15,13 +15,13 @@ public sealed class PipelineStageBacklogTests
     [Fact]
     public async Task Backlog_ShouldReportQueuedAndFailedDetailsApart_OnTheStageListAndTheSummary()
     {
-        await using var host = await EngineHost.StartAsync(services => services.AddScfdSources());
+        await using var host = await EngineHost.StartAsync(services => services.AddScfdPostSources());
         var registration = await host.RegisterAsync();
         var other = await host.RegisterAsync(pipelineScope: new() { Url = "https://mstar.uz/other" });
         using var scope = host.Services.CreateScope();
         var registry = scope.ServiceProvider.GetRequiredService<IRegistrationBroker>();
         var pipeline = EngineHost.Data(await registry.GetPipelineAsync(registration.PipelineId));
-        var source = EngineHost.Data(await registry.GetSourceAsync(pipeline.SourceId));
+        var source = EngineHost.Data(await registry.GetPostSourceAsync(pipeline.PostSourceId));
         var elsewhere = EngineHost.Data(await registry.GetPipelineAsync(other.PipelineId));
         // Three queued, two failed (the second parked, as the eighth failure leaves it), one captured and one gone; the
         // other section's queued item counts only there.
@@ -35,11 +35,11 @@ public sealed class PipelineStageBacklogTests
             .Match<PipelineStageModel>(stage => stage.Pending == 3 && stage.Failed == 2);
         stages.Where(stage => stage.Kind != WorkKind.PostFollowUpCapture).Should().OnlyContain(stage => stage.Failed == null);
 
-        var summary = EngineHost.Data(await scope.ServiceProvider.GetRequiredService<ISourceOverviewBroker>().GetSummaryAsync(source.Id));
+        var summary = EngineHost.Data(await scope.ServiceProvider.GetRequiredService<IPostSourceOverviewBroker>().GetSummaryAsync(source.Id));
 
         summary.Sections.Single(section => section.PipelineId == registration.PipelineId).Stages.Single(stage => stage.Kind == WorkKind.PostFollowUpCapture).Should()
-            .Match<SourceStageSummaryModel>(stage => stage.Pending == 3 && stage.Failed == 2);
-        summary.Attention.Should().ContainSingle(item => item.Kind == SourceAttentionKind.Backlog && item.PipelineId == registration.PipelineId).Which.Count.Should().Be(5);
+            .Match<PostSourceStageSummaryModel>(stage => stage.Pending == 3 && stage.Failed == 2);
+        summary.Attention.Should().ContainSingle(item => item.Kind == PostSourceAttentionKind.Backlog && item.PipelineId == registration.PipelineId).Which.Count.Should().Be(5);
     }
 
     private static async Task SeedAsync(EngineHost host, PipelineModel pipeline, params (string State, bool Parked)[] rows)
@@ -53,7 +53,7 @@ public sealed class PipelineStageBacklogTests
                     RETURNING id)
                 INSERT INTO scfd.discovery_scopes(pipeline_id,discovery_id,catalog_url,last_seen_at)
                 SELECT @pipeline,id,'https://mstar.uz/sitemap.xml',now() FROM saved
-                """, ("source", pipeline.SourceId), ("pipeline", pipeline.Id),
+                """, ("source", pipeline.PostSourceId), ("pipeline", pipeline.Id),
                 ("key", Guid.NewGuid().ToString("N")), ("state", state), ("parked", parked));
     }
 }

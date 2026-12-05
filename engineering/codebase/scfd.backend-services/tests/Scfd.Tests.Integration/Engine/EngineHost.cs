@@ -76,23 +76,23 @@ internal sealed class EngineHost : IAsyncDisposable
     }
 
     internal async Task<(Guid TenantId, Guid PipelineId, Guid SubscriptionId)> RegisterAsync(
-        string host = "mstar.uz", SourceFamily family = SourceFamily.Site, IReadOnlyList<ScheduleDeclaration>? schedules = null,
+        string host = "mstar.uz", PostSourceFamily family = PostSourceFamily.Site, IReadOnlyList<ScheduleDeclaration>? schedules = null,
         PipelineScope? pipelineScope = null, PipelineLimits? limits = null)
     {
         using var scope = Services.CreateScope();
         var registry = scope.ServiceProvider.GetRequiredService<IRegistrationBroker>();
         var tenant = Data(await registry.RegisterTenantAsync(new() { Slug = "tenant-" + Guid.NewGuid().ToString("N")[..8], Name = "Fixture consumer" }));
         // One shared pool holds one source per handle: a second registration of the same site reuses it.
-        var source = Data(await registry.ListSourcesAsync()).FirstOrDefault(existing => existing.Family == family
+        var source = Data(await registry.ListPostSourcesAsync()).FirstOrDefault(existing => existing.Family == family
                 && string.Equals(existing.Handle, host, StringComparison.OrdinalIgnoreCase))
-            ?? Data(await registry.RegisterSourceAsync(new()
+            ?? Data(await registry.RegisterPostSourceAsync(new()
             {
                 Family = family, Handle = host,
-                Posture = SourcePosture.OwnFetch,
+                Posture = PostSourcePosture.OwnFetch,
             }));
         var pipeline = Data(await registry.DeclarePipelineAsync(new()
         {
-            SourceId = source.Id, Name = "Offline fixture", Schedules = schedules ?? [],
+            PostSourceId = source.Id, Name = "Offline fixture", Schedules = schedules ?? [],
             Scope = pipelineScope, Limits = limits ?? new(),
         }));
         var subscription = Data(await scope.ServiceProvider.GetRequiredService<IDeliveryBroker>().SubscribeAsync(new()

@@ -215,13 +215,13 @@ public sealed class UzexpocentreCaptureReaderTests
     public void Describe_ShouldOnlyEnumerateTheCalendar()
     {
         // Every row's URL is the calendar, so a refresh, link or check plan would re-read the whole calendar once per row.
-        AdapterDescriptor descriptor = new UzexpocentreSourceAdapter().Describe(new SourceModel
+        AdapterDescriptor descriptor = new UzexpocentreSourceAdapter().Describe(new PostSourceModel
         {
-            Id = Guid.NewGuid(), Family = SourceFamily.Site, Handle = "www.uzexpocentre.uz",
-            Posture = SourcePosture.OwnFetch,
-            Permission = SourcePermission.Open, RobotsPolicy = RobotsPolicy.Obey,
+            Id = Guid.NewGuid(), Family = PostSourceFamily.Site, Handle = "www.uzexpocentre.uz",
+            Posture = PostSourcePosture.OwnFetch,
+            Permission = PostSourcePermission.Open, RobotsPolicy = RobotsPolicy.Obey,
             Authority = 80, RetentionClass = "standard", CapabilityPolicy = new(),
-            State = SourceState.Active, StateSinceUtc = DateTimeOffset.UnixEpoch, CreatedAtUtc = DateTimeOffset.UnixEpoch,
+            State = PostSourceState.Active, StateSinceUtc = DateTimeOffset.UnixEpoch, CreatedAtUtc = DateTimeOffset.UnixEpoch,
         });
 
         descriptor.Steps.Select(step => step.Key).Should().Equal("enumerate");

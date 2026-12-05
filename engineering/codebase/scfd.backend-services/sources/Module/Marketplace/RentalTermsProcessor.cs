@@ -30,10 +30,10 @@ internal sealed class RentalTermsProcessor(IServiceProvider services) : ICapture
     public async Task<CaptureProcessResult> ProcessAsync(CaptureProcessInput input, CancellationToken cancellationToken = default)
     {
         string? model = input.Model;
-        string reason = input.Source.AiAllowed ? "The configured model route is unavailable."
+        string reason = input.PostSource.AiAllowed ? "The configured model route is unavailable."
             : "Model processing is disabled for this source; marketplace setup --allow-ai opens it.";
         var chat = await input.Trace.RunOperationAsync("resolve-model",
-            () => Task.FromResult(input.Source.AiAllowed && !string.IsNullOrWhiteSpace(model)
+            () => Task.FromResult(input.PostSource.AiAllowed && !string.IsNullOrWhiteSpace(model)
                 ? services.GetKeyedService<IChatClient>(model) : null),
             route => route is null ? new("failed", Message: reason) : new());
 

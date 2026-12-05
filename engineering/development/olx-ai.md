@@ -77,8 +77,8 @@ remain eligible after configuration is repaired.
 
 ## Results and consumers
 
-`GET /api/posts/{postId}/processing?limit=50&sourceId={sourceId}` requires `posts:read`.
-The optional `sourceId` filters results before the limit, including when several sources share a merged post.
+`GET /api/posts/{postId}/processing?limit=50&postSourceId={postSourceId}` requires `posts:read`.
+The optional `postSourceId` filters results before the limit, including when several sources share a merged post.
 It is also available
 through `IPostProcessingBroker` and the frontend client. Results include capture/link/run IDs, current-capture
 status, processor identity, completion time, review status and output. The output includes typed fields, quotes,

@@ -9,12 +9,12 @@ namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Registration;
 internal static class PipelineRules
 {
     /// <summary>Validates that the source can carry a pipeline: its permission is not denied.</summary>
-    public static AppError? ValidateSource(SourcePermission permission) =>
-        permission == SourcePermission.Denied
+    public static AppError? ValidatePostSource(PostSourcePermission permission) =>
+        permission == PostSourcePermission.Denied
             ? RegistrationErrors.Invalid("The source's permission is denied; nothing may be scheduled over it.")
             : null;
 
     /// <summary>Returns a new pipeline's state: active over an open or granted source, else waiting for approval.</summary>
-    public static PipelineState InitialState(SourcePermission permission) =>
-        permission is SourcePermission.Open or SourcePermission.Granted ? PipelineState.Active : PipelineState.PendingApproval;
+    public static PipelineState InitialState(PostSourcePermission permission) =>
+        permission is PostSourcePermission.Open or PostSourcePermission.Granted ? PipelineState.Active : PipelineState.PendingApproval;
 }

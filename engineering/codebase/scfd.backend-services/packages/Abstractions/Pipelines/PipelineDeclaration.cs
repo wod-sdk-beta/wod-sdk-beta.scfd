@@ -8,7 +8,7 @@ public sealed record PipelineDeclaration
 {
 
     /// <summary>Gets the source the pipeline collects.</summary>
-    public required Guid SourceId { get; init; }
+    public required Guid PostSourceId { get; init; }
 
     /// <summary>Gets the part of the source the pipeline collects; the whole source when null or empty.</summary>
     public PipelineScope? Scope { get; init; }

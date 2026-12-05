@@ -843,7 +843,7 @@ public sealed class PostExtractionValidationTests
     }
 
     [Fact]
-    public void ValidateEvent_ShouldKeepAStatedDateTheSourceDatesHold_WhateverItsQuote()
+    public void ValidateEvent_ShouldKeepAStatedDateThePostSourceDatesHold_WhateverItsQuote()
     {
         var corpus = Corpus(new PostEnvelope
         {

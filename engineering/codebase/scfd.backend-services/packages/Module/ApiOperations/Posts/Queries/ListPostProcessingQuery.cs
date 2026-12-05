@@ -8,5 +8,5 @@ namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.ApiOperations.Posts.Queries;
 internal sealed record ListPostProcessingQuery(
     Guid PostId,
     int Limit,
-    Guid? SourceId,
+    Guid? PostSourceId,
     Caller? Caller) : IQuery<AppResult<IReadOnlyList<PostProcessingModel>>>;

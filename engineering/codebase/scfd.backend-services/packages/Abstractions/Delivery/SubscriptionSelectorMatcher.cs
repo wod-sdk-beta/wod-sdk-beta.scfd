@@ -32,19 +32,19 @@ public static class SubscriptionSelectorMatcher
         if (schema == PostEnvelopeConstants.EventSchema && post.Envelope.Kind != PostKind.Event)
             return Verdict(SelectorVerdict.NoMatch, "no-schema");
 
-        var include = selector.Sources.Include;
-        var exclude = selector.Sources.Exclude;
+        var include = selector.PostSources.Include;
+        var exclude = selector.PostSources.Exclude;
         var eligible = post.Links.Where(link => (include.Count == 0 || include.Any(reference => Matches(reference, link, sections)))
             && !exclude.Any(reference => Matches(reference, link, sections))).ToList();
 
         if (eligible.Count == 0)
-            return Verdict(SelectorVerdict.NoMatch, "no-source");
+            return Verdict(SelectorVerdict.NoMatch, "no-post-source");
 
         var contextLink = eligible.FirstOrDefault(link => link.LinkId == post.PrimaryLinkId) ?? eligible[0];
         var context = MergeContext(subscriptionContext, include.Where(reference => Matches(reference, contextLink, sections)).ToList());
 
         if (!SelectorRules.HasTagClause(selector))
-            return new(SelectorVerdict.Match, ["sources"], context);
+            return new(SelectorVerdict.Match, ["postSources"], context);
 
         var small = post.Envelope.Tags.Where(SelectorRules.IsAnswerTag).Select(tag => tag.Tag).ToList();
 
@@ -121,18 +121,18 @@ public static class SubscriptionSelectorMatcher
     private static IEnumerable<string> Values(IEnumerable<string> tags, string prefix) =>
         tags.Where(tag => tag.StartsWith(prefix, StringComparison.Ordinal)).Select(tag => tag[prefix.Length..]);
 
-    private static bool Matches(SelectorSourceRef reference, SelectorLink link, IReadOnlyDictionary<Guid, SelectorSection> sections) =>
+    private static bool Matches(SelectorPostSourceRef reference, SelectorLink link, IReadOnlyDictionary<Guid, SelectorSection> sections) =>
         reference.PostPublisherId is { } publisher ? link.PostPublisherId == publisher
-        : reference.SourceId is { } source ? link.SourceId == source
+        : reference.PostSourceId is { } source ? link.PostSourceId == source
         : reference.PipelineId is { } pipeline && sections.TryGetValue(pipeline, out var section)
-            && section.SourceId == link.SourceId && section.Scope.IncludesUrl(link.Url);
+            && section.PostSourceId == link.PostSourceId && section.Scope.IncludesUrl(link.Url);
 
     private static IReadOnlyDictionary<string, string> MergeContext(IReadOnlyDictionary<string, string> subscriptionContext,
-        IReadOnlyList<SelectorSourceRef> matched)
+        IReadOnlyList<SelectorPostSourceRef> matched)
     {
         var merged = new Dictionary<string, string>(subscriptionContext, StringComparer.Ordinal);
         foreach (var reference in matched.Where(reference => reference.PostPublisherId.HasValue)
-                     .Concat(matched.Where(reference => reference.SourceId.HasValue))
+                     .Concat(matched.Where(reference => reference.PostSourceId.HasValue))
                      .Concat(matched.Where(reference => reference.PipelineId.HasValue)))
             foreach (var (key, value) in reference.Context)
                 merged[key] = value;

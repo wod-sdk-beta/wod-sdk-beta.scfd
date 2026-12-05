@@ -119,11 +119,11 @@ public sealed class ServiceAccessTests
     private static async Task<(string Tenant, string Subscription)> SubscriptionAsync(HttpClient client, string slug)
     {
         string tenantId = await RegisterAsync("/api/tenants", new { slug, name = slug });
-        string sourceId = await RegisterAsync("/api/sources", new
+        string postSourceId = await RegisterAsync("/api/post-sources", new
         {
             family = "site", handle = slug + ".example.test", posture = "ownFetch",
         });
-        string pipelineId = await RegisterAsync("/api/pipelines", new { sourceId });
+        string pipelineId = await RegisterAsync("/api/pipelines", new { postSourceId });
 
         return (tenantId, await RegisterAsync("/api/subscriptions", new { tenantId, pipelineId, backfill = "none" }));
 

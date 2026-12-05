@@ -84,7 +84,7 @@ public sealed class ScfdEngineTests
         using var scope = host.Services.CreateScope();
         var registry = scope.ServiceProvider.GetRequiredService<IRegistrationBroker>();
         var pipeline = EngineHost.Data(await registry.GetPipelineAsync(registration.PipelineId));
-        var source = EngineHost.Data(await registry.GetSourceAsync(pipeline.SourceId));
+        var source = EngineHost.Data(await registry.GetPostSourceAsync(pipeline.PostSourceId));
         var stages = scope.ServiceProvider.GetRequiredService<PipelineStages>();
         var runs = scope.ServiceProvider.GetRequiredService<IRunBroker>();
         var engine = scope.ServiceProvider.GetRequiredService<ScfdEngine>();
@@ -127,7 +127,7 @@ public sealed class ScfdEngineTests
         using var scope = host.Services.CreateScope();
         var registry = scope.ServiceProvider.GetRequiredService<IRegistrationBroker>();
         var pipeline = EngineHost.Data(await registry.GetPipelineAsync(registration.PipelineId));
-        var source = EngineHost.Data(await registry.GetSourceAsync(pipeline.SourceId));
+        var source = EngineHost.Data(await registry.GetPostSourceAsync(pipeline.PostSourceId));
         var stages = scope.ServiceProvider.GetRequiredService<PipelineStages>();
 
         Task<Result<bool>> Save(ScheduleDeclaration setting, bool seedOnly = false) =>
@@ -487,7 +487,7 @@ public sealed class ScfdEngineTests
     public async Task EditingAFilter_ShouldPreserveQueuedScopeAndUseNewScopeForTheNextRun()
     {
         await using var host = await EngineHost.StartAsync();
-        var registration = await host.RegisterAsync(family: SourceFamily.Structured,
+        var registration = await host.RegisterAsync(family: PostSourceFamily.Structured,
             pipelineScope: new() { Url = "https://mstar.uz/old?city=1" });
         host.Fetcher.Set("https://mstar.uz/old?city=1", Event("mstar.uz", 1));
         host.Fetcher.Set("https://mstar.uz/new?city=2", Event("mstar.uz", 2));
@@ -543,7 +543,7 @@ public sealed class ScfdEngineTests
     }
 
     [Fact]
-    public async Task Scheduler_ShouldRejectAMismatchedSourceHostWithoutCreatingAnOrphanRun()
+    public async Task Scheduler_ShouldRejectAMismatchedPostSourceHostWithoutCreatingAnOrphanRun()
     {
         await using var host = await EngineHost.StartAsync();
         var registration = await host.RegisterAsync(pipelineScope: new() { Url = "https://other.example/sitemap.xml" }, schedules:
@@ -558,7 +558,7 @@ public sealed class ScfdEngineTests
     public async Task Capture_ShouldApplyScopeParametersToTheActualFetchTarget()
     {
         await using var host = await EngineHost.StartAsync();
-        var registration = await host.RegisterAsync(family: SourceFamily.Structured, pipelineScope: new()
+        var registration = await host.RegisterAsync(family: PostSourceFamily.Structured, pipelineScope: new()
         {
             Url = "https://mstar.uz/event?lang=ru", Parameters = new Dictionary<string, string> { ["lang"] = "uz", ["city"] = "Toshkent markaz" },
         });

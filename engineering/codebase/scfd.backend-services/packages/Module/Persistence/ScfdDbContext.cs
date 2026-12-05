@@ -24,7 +24,7 @@ internal sealed class ScfdDbContext(DbContextOptions<ScfdDbContext> options) : D
 
     public DbSet<CheckPolicyRow> CheckPolicies => Set<CheckPolicyRow>();
 
-    public DbSet<SourceRow> Sources => Set<SourceRow>();
+    public DbSet<PostSourceRow> PostSources => Set<PostSourceRow>();
 
     public DbSet<PostPublisherRow> PostPublishers => Set<PostPublisherRow>();
 
@@ -49,14 +49,14 @@ internal sealed class ScfdDbContext(DbContextOptions<ScfdDbContext> options) : D
         var checkPolicy = modelBuilder.Entity<CheckPolicyRow>().ToTable(CheckPolicyRow.TableName);
         checkPolicy.HasKey(row => row.Id);
 
-        var source = modelBuilder.Entity<SourceRow>().ToTable(SourceRow.TableName);
+        var source = modelBuilder.Entity<PostSourceRow>().ToTable(PostSourceRow.TableName);
         source.HasKey(row => row.Id);
-        source.Property(row => row.Family).HasConversion(Text<SourceFamily>());
-        source.Property(row => row.Posture).HasConversion(Text<SourcePosture>());
-        source.Property(row => row.Permission).HasConversion(Text<SourcePermission>());
+        source.Property(row => row.Family).HasConversion(Text<PostSourceFamily>());
+        source.Property(row => row.Posture).HasConversion(Text<PostSourcePosture>());
+        source.Property(row => row.Permission).HasConversion(Text<PostSourcePermission>());
         source.Property(row => row.ModelProcessing).HasConversion(Text<ModelProcessingMode>());
         source.Property(row => row.RobotsPolicy).HasConversion(Text<RobotsPolicy>());
-        source.Property(row => row.State).HasConversion(Text<SourceState>());
+        source.Property(row => row.State).HasConversion(Text<PostSourceState>());
         Jsonb(source.Property(row => row.CapabilityPolicy));
 
         var publisher = modelBuilder.Entity<PostPublisherRow>().ToTable(PostPublisherRow.TableName);
@@ -67,8 +67,8 @@ internal sealed class ScfdDbContext(DbContextOptions<ScfdDbContext> options) : D
 
         var pipeline = modelBuilder.Entity<PipelineRow>().ToTable(PipelineRow.TableName);
         pipeline.HasKey(row => row.Id);
-        pipeline.Property(row => row.SourceId).HasColumnName("post_source_id");
-        pipeline.HasOne<SourceRow>().WithMany().HasForeignKey(row => row.SourceId);
+        pipeline.Property(row => row.PostSourceId).HasColumnName("post_source_id");
+        pipeline.HasOne<PostSourceRow>().WithMany().HasForeignKey(row => row.PostSourceId);
         pipeline.Property(row => row.State).HasConversion(Text<PipelineState>());
         pipeline.Property(row => row.PauseReason).HasConversion(Text<PipelinePauseReason>());
         pipeline.Property(row => row.AiMode).HasConversion(Text<AiMode>());

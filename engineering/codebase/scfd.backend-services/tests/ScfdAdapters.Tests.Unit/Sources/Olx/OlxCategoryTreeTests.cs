@@ -9,7 +9,7 @@ namespace ScfdAdapters.Tests.Unit.Sources.Olx;
 /// keyed by English paths, so a bad edit to the file fails here rather than in a run.</summary>
 public sealed partial class OlxCategoryTreeTests
 {
-    private static readonly SourceCategoryTree Tree = new OlxSourceAdapter().Categories(Source());
+    private static readonly SourceCategoryTree Tree = new OlxSourceAdapter().Categories(PostSource());
 
     [Fact]
     public void Categories_ShouldLoadTheDataFile_WithEveryNodeNamedInUzbekAndRussian()
@@ -65,12 +65,12 @@ public sealed partial class OlxCategoryTreeTests
     [GeneratedRegex(@"\A[a-z0-9]+(-[a-z0-9]+)*(/[a-z0-9]+(-[a-z0-9]+)*)*\z", RegexOptions.CultureInvariant)]
     private static partial Regex KeyForm();
 
-    private static SourceModel Source() => new()
+    private static PostSourceModel PostSource() => new()
     {
-        Id = Guid.NewGuid(), Family = SourceFamily.Site, Handle = "www.olx.uz",
-        Posture = SourcePosture.OwnFetch,
-        Permission = SourcePermission.Open, RobotsPolicy = RobotsPolicy.Obey,
+        Id = Guid.NewGuid(), Family = PostSourceFamily.Site, Handle = "www.olx.uz",
+        Posture = PostSourcePosture.OwnFetch,
+        Permission = PostSourcePermission.Open, RobotsPolicy = RobotsPolicy.Obey,
         Authority = 50, RetentionClass = "standard", CapabilityPolicy = new(),
-        State = SourceState.Active, StateSinceUtc = DateTimeOffset.UnixEpoch, CreatedAtUtc = DateTimeOffset.UnixEpoch,
+        State = PostSourceState.Active, StateSinceUtc = DateTimeOffset.UnixEpoch, CreatedAtUtc = DateTimeOffset.UnixEpoch,
     };
 }

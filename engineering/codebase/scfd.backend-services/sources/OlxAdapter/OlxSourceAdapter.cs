@@ -6,7 +6,7 @@ using WoW.Two.Sdk.Beta.Be.Sources.Olx;
 namespace WoW.Two.Sdk.Beta.Be.ScfdAdapters.Olx;
 
 /// <summary>Declares OLX Uzbekistan's public catalog, detail, refresh and availability operations.</summary>
-public sealed partial class OlxSourceAdapter : ISourceAdapter, ISourceConfigurationProvider, ISourceSectionCatalog
+public sealed partial class OlxSourceAdapter : ISourceAdapter, IPostSourceConfigurationProvider, IPostSourceSectionCatalog
 {
     private const string NewestFirst = "?search%5Border%5D=created_at%3Adesc";
 
@@ -32,18 +32,18 @@ public sealed partial class OlxSourceAdapter : ISourceAdapter, ISourceConfigurat
     public const string CommercialSaleCatalog = "https://www.olx.uz/nedvizhimost/kommercheskie-pomeshcheniya/prodazha/tashkent/" + NewestFirst;
 
     /// <inheritdoc />
-    public SourceConfigurationModel DescribeConfiguration(SourceModel source) => new()
+    public PostSourceConfigurationModel DescribeConfiguration(PostSourceModel source) => new()
     {
         DisplayName = "OLX Uzbekistan",
         Message = "The source adapter is installed. Remote access is evaluated during each run.",
-        ScopeSchema = SourceScopeSchemas.Catalog(Sections(source)),
+        ScopeSchema = PostSourceScopeSchemas.Catalog(Sections(source)),
         SourceFieldsSchema = OlxSourceFields.JsonSchema,
     };
 
     /// <inheritdoc />
     /// <remarks>Each section implies <c>listing</c> and its real-estate node. Commercial catalogs cover several kinds
     /// of premises, and their exact use is read from the individual ad.</remarks>
-    public IReadOnlyList<SourceSectionDefinition> Sections(SourceModel source) =>
+    public IReadOnlyList<PostSourceSectionDefinition> Sections(PostSourceModel source) =>
     [
         Section("apartments-rent", "Tashkent long-term apartments", ApartmentRentCatalog, "real-estate/apartments"),
         Section("houses-rent", "Tashkent long-term houses", HouseRentCatalog, "real-estate/houses"),
@@ -54,7 +54,7 @@ public sealed partial class OlxSourceAdapter : ISourceAdapter, ISourceConfigurat
         Section("commercial-sale", "Tashkent commercial sales", CommercialSaleCatalog, "real-estate/real-estate-buying-and-selling"),
     ];
 
-    private static SourceSectionDefinition Section(string key, string name, string url, string domain) =>
+    private static PostSourceSectionDefinition Section(string key, string name, string url, string domain) =>
         new(name, url, "und")
         {
             Key = key, RestrictToPath = false, RegisterPassivePipeline = false, ImpliedTags = new SectionImpliedTags("listing", domain),
@@ -63,15 +63,15 @@ public sealed partial class OlxSourceAdapter : ISourceAdapter, ISourceConfigurat
     /// <inheritdoc />
     public string Key => "olx-uz";
     /// <inheritdoc />
-    public SourceFamily Family => SourceFamily.Site;
+    public PostSourceFamily Family => PostSourceFamily.Site;
     /// <inheritdoc />
-    public bool Serves(SourceModel source)
+    public bool Serves(PostSourceModel source)
     {
         return source.Family == Family && OlxUrls.IsHost(source.Handle);
     }
 
     /// <inheritdoc />
-    public AdapterDescriptor Describe(SourceModel source)
+    public AdapterDescriptor Describe(PostSourceModel source)
     {
         ArgumentNullException.ThrowIfNull(source);
 

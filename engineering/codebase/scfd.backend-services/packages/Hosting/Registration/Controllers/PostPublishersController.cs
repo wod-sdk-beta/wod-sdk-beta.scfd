@@ -16,14 +16,14 @@ namespace WoW.Two.Sdk.Beta.Be.Scfd.Hosting.Registration.Controllers;
 
 /// <summary>Exposes post publishers over HTTP.</summary>
 [ApiController]
-[Route(SourceRouteConstants.PostPublishers)]
+[Route(PostSourceRouteConstants.PostPublishers)]
 public sealed class PostPublishersController(ISender sender, CallerResolver callers) : ControllerBase
 {
     /// <summary>Declares a post publisher, idempotent by key or name (operator only).</summary>
     /// <param name="declaration">The publisher to declare.</param>
     /// <param name="ct">The token that cancels the request.</param>
     [HttpPost]
-    [Authorize(Policy = AccessPolicies.ManageSources)]
+    [Authorize(Policy = AccessPolicies.ManagePostSources)]
     [ProducesResponseType<ApiResponse<PostPublisherModel>>(StatusCodes.Status200OK)]
     public async Task<IActionResult> Declare([FromBody] PostPublisherDeclaration declaration, CancellationToken ct)
     {

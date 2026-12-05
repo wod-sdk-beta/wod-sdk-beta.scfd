@@ -1,9 +1,9 @@
 <script setup lang="ts">
 import { RunAuditPanel } from '@wow-two-beta/fe-scfd/admin';
 
-const props = defineProps<{ sourceId: string; runId: string }>();
+const props = defineProps<{ postSourceId: string; runId: string }>();
 </script>
 
 <template>
-  <RunAuditPanel :source-id="props.sourceId" :run-id="props.runId" />
+  <RunAuditPanel :post-source-id="props.postSourceId" :run-id="props.runId" />
 </template>

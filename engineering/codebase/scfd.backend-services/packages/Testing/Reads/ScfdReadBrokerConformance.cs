@@ -30,7 +30,7 @@ public abstract class ScfdReadBrokerConformance
 
     /// <summary>Clients can discover sources before capture and read a post with its original link afterward.</summary>
     [Fact]
-    public async Task Reads_ShouldDiscoverSourcesAndOpenCanonicalPosts()
+    public async Task Reads_ShouldDiscoverPostSourcesAndOpenCanonicalPosts()
     {
         string slug = $"post-search-{Guid.NewGuid():N}";
         var tenant = (await Registry.RegisterTenantAsync(new TenantRegistration { Slug = slug, Name = slug })).ValueOrThrow();
@@ -38,13 +38,13 @@ public abstract class ScfdReadBrokerConformance
             .ValueOrThrow();
         var hiddenPublisher = (await Registry.DeclarePostPublisherAsync(new PostPublisherDeclaration { Name = "Hidden publisher" }))
             .ValueOrThrow();
-        var source = await RegisterSourceAsync("public", SourcePermission.Open);
-        var hiddenSource = await RegisterSourceAsync("denied", SourcePermission.Denied);
-        (await Registry.UpdateSourceAsync(source.Id, new SourceUpdate { PostPublisherId = publisher.Id, Name = "Arts channel" })).ValueOrThrow();
-        (await Registry.UpdateSourceAsync(hiddenSource.Id, new SourceUpdate { PostPublisherId = hiddenPublisher.Id })).ValueOrThrow();
+        var source = await RegisterPostSourceAsync("public", PostSourcePermission.Open);
+        var hiddenPostSource = await RegisterPostSourceAsync("denied", PostSourcePermission.Denied);
+        (await Registry.UpdatePostSourceAsync(source.Id, new PostSourceUpdate { PostPublisherId = publisher.Id, Name = "Arts channel" })).ValueOrThrow();
+        (await Registry.UpdatePostSourceAsync(hiddenPostSource.Id, new PostSourceUpdate { PostPublisherId = hiddenPublisher.Id })).ValueOrThrow();
 
-        var directory = (await Broker.GetAllSources()).ValueOrThrow();
-        var selected = directory.Sources.Should().ContainSingle().Which;
+        var directory = (await Broker.GetAllPostSources()).ValueOrThrow();
+        var selected = directory.PostSources.Should().ContainSingle().Which;
         selected.Id.Should().Be(source.Id);
         selected.PostPublisherId.Should().Be(publisher.Id);
         selected.Name.Should().Be("Arts channel");
@@ -55,17 +55,17 @@ public abstract class ScfdReadBrokerConformance
 
         post.Id.Should().Be(firstPost);
         post.Base.Title.Should().Be("Gallery opening");
-        post.Links.Should().ContainSingle().Which.SourceId.Should().Be(selected.Id);
+        post.Links.Should().ContainSingle().Which.PostSourceId.Should().Be(selected.Id);
     }
 
-    private async Task<SourceModel> RegisterSourceAsync(string name, SourcePermission permission) =>
-        (await Registry.RegisterSourceAsync(new SourceRegistration
+    private async Task<PostSourceModel> RegisterPostSourceAsync(string name, PostSourcePermission permission) =>
+        (await Registry.RegisterPostSourceAsync(new PostSourceRegistration
         {
-            Family = SourceFamily.Site, Handle = $"{name}.example", Permission = permission,
-            Posture = SourcePosture.OwnFetch,
+            Family = PostSourceFamily.Site, Handle = $"{name}.example", Permission = permission,
+            Posture = PostSourcePosture.OwnFetch,
         })).ValueOrThrow();
 
-    private async Task<Guid> SaveAsync(SourceModel source, string slug, string title, DateTimeOffset published)
+    private async Task<Guid> SaveAsync(PostSourceModel source, string slug, string title, DateTimeOffset published)
     {
         string url = $"https://{source.Handle}/{slug}";
         string text = $"Local prints from the city museum for {slug}.";

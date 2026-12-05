@@ -84,6 +84,11 @@ pair; a change takes the next free number. Source readers add no schema.
   `scfd.captures`, `discoveries`, `enumerations`, `pipelines`, `post_links` and `source_assets` to `post_source_id`,
   `scfd.processing_runs.source_ids` to `post_source_ids`, and their constraints and indexes. `scfd.source_assets` and
   `scfd.catalog_sources` keep their names, and stored JSON keeps its keys (`sourceId`). Its Rollback restores the old names.
+- The stored JSON says post source too: `052-post-source-json` renames a selector's `sources` key to `postSources`, a ref's
+  `sourceId` to `postSourceId` and the context key `sourceChannel` to `postSourceChannel`, the match clauses `sources` and
+  `no-source` to `postSources` and `no-post-source`, the links of a delivered event, `source` and
+  `pipeline.sourceId` in `scfd.runs.frozen`, a search snapshot's source filters and a subject relation's offer. The context
+  key `sourceName`, `fieldSources`, `sourceTags` and the adapter's `sourceUrl` stay. Its Rollback restores the old names.
 - A new table is created as `scfd.<plain name>`. The unified listings table will be `scfd.residential`; it does not
   exist yet.
 - No plain name is a Postgres reserved word, so every object kept its old name minus `harvest_`.

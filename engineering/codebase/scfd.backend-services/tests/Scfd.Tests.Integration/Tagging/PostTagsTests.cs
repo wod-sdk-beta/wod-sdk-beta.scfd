@@ -72,7 +72,7 @@ public sealed class PostTagsTests
     }
 
     [Fact]
-    public async Task Write_ShouldQueueNothing_WhenTaggingOrAiIsOffOrTheSourceDisallowsAi()
+    public async Task Write_ShouldQueueNothing_WhenTaggingOrAiIsOffOrThePostSourceDisallowsAi()
     {
         await using (var off = await TagsHost.StartAsync(enabled: false))
         {
@@ -90,7 +90,7 @@ public sealed class PostTagsTests
         }
 
         await using var host = await TagsHost.StartAsync();
-        PostHost.Value(await host.Registry.UpdateSourceAsync(host.SourceId, new SourceUpdate { AiAllowed = false }));
+        PostHost.Value(await host.Registry.UpdatePostSourceAsync(host.PostSourceId, new PostSourceUpdate { AiAllowed = false }));
         var closed = await host.SaveAsync("closed", "A fair", "A textile fair.");
 
         (await host.ScalarAsync<long>(WorkCount, ("post", closed.Post.Id))).Should().Be(0);
@@ -226,14 +226,14 @@ public sealed class PostTagsTests
         await using var host = await TagsHost.StartAsync(enabled: false);
         var tagged = await host.SaveAsync("tagged", "Tashkent Fashion Week", "Moda haftaligi.");
         var untagged = await host.SaveAsync("untagged", "Book fair", "Kitob yarmarkasi.");
-        var other = await host.SourceAsync("other.uz");
+        var other = await host.PostSourceAsync("other.uz");
         var elsewhere = await host.SaveAsync("elsewhere", "Car show", "Avtosalon.", other, "other.uz");
 
         (await host.ScalarAsync<long>("SELECT count(*) FROM scfd.post_work")).Should().Be(0);
         host.Caller.Enqueue(ScriptedAiModelCaller.Answer(TagsHost.Answer()));
         (await host.Tags.RunAsync(tagged.Post.Id)).ValueOrThrow().Status.Should().Be("done");
 
-        (await host.Tags.BackfillAsync(new PostTagsBackfillRequest { SourceId = host.SourceId })).ValueOrThrow().Should().Be(1);
+        (await host.Tags.BackfillAsync(new PostTagsBackfillRequest { PostSourceId = host.PostSourceId })).ValueOrThrow().Should().Be(1);
         (await host.ScalarAsync<long>(WorkCount, ("post", untagged.Post.Id))).Should().Be(1);
         (await host.Tags.BackfillAsync(new PostTagsBackfillRequest { Limit = 5 })).ValueOrThrow().Should().Be(2,
             "the waiting post is re-armed and the other source's post joins; the tagged one's SQL hash matches its answer");

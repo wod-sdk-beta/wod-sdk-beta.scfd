@@ -16,17 +16,17 @@ public sealed class ModuleRegistrationStoreTests
     private const string OperatorKey = "hv_IntegrationOperatorKey0000000000";
 
     [Fact]
-    public async Task RegisterSource_ShouldStoreSnakeCaseTextAndJsonb_WhenTheSchemaChecksThem()
+    public async Task RegisterPostSource_ShouldStoreSnakeCaseTextAndJsonb_WhenTheSchemaChecksThem()
     {
         await using var host = await ModuleHost.StartAsync();
         var broker = Broker(host);
 
-        var source = Value(await broker.RegisterSourceAsync(new SourceRegistration
+        var source = Value(await broker.RegisterPostSourceAsync(new PostSourceRegistration
         {
             
-            Family = SourceFamily.Youtube,
+            Family = PostSourceFamily.Youtube,
             Handle = "@WoWTwo",
-            Posture = SourcePosture.LicensedProvider,
+            Posture = PostSourcePosture.LicensedProvider,
             CheckPolicy = "none",
             CapabilityPolicy = new CapabilityPolicy { MonthUsd = 30m },
         }));
@@ -39,24 +39,24 @@ public sealed class ModuleRegistrationStoreTests
     }
 
     [Fact]
-    public async Task DeclarePipeline_ShouldStoreScheduleRowsAndPendingState_WhenTheSourceIsRestricted()
+    public async Task DeclarePipeline_ShouldStoreScheduleRowsAndPendingState_WhenThePostSourceIsRestricted()
     {
         await using var host = await ModuleHost.StartAsync();
         var broker = Broker(host);
         var tenant = Value(await broker.RegisterTenantAsync(new TenantRegistration { Slug = "events", Name = "Events" }));
-        var source = Value(await broker.RegisterSourceAsync(new SourceRegistration
+        var source = Value(await broker.RegisterPostSourceAsync(new PostSourceRegistration
         {
             
-            Family = SourceFamily.Site,
+            Family = PostSourceFamily.Site,
             Handle = "afisha.uz",
-            Posture = SourcePosture.OwnFetch,
-            Permission = SourcePermission.Restricted,
+            Posture = PostSourcePosture.OwnFetch,
+            Permission = PostSourcePermission.Restricted,
         }));
 
         var pipeline = Value(await broker.DeclarePipelineAsync(new PipelineDeclaration
         {
             
-            SourceId = source.Id,
+            PostSourceId = source.Id,
             Schedules = [new ScheduleDeclaration { Kind = WorkKind.PostPreviewCapture, Mode = ScheduleMode.Interval, Every = TimeSpan.FromHours(1) }],
         }));
 

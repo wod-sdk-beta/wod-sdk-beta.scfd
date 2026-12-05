@@ -2,7 +2,7 @@
 
 Domtut (domtut.uz) source reader for SCFD. This package performs no network I/O itself: `ICaptureReader` parses
 fetched HTML and `ILinkAvailabilityReader` supplies source-aware checks through SCFD's paced (3 s), robots-aware
-fetcher. `AddScfdListingSources` in ScfdAdapters.Module composes the source.
+fetcher. `AddScfdListingPostSources` in ScfdAdapters.Module composes the source.
 
 Reads the server-rendered new-build catalog (`/catalog-nedvijimosty`, its sections, the `*-class` pages, `/uz/`
 included) with forward `?p=` pagination and saved filters, and residential-complex pages under `/nedvizhimost/{slug}`.

@@ -18,21 +18,21 @@ public sealed class ModelProcessingModeTests
     [InlineData("""{"modelProcessing":"manual","aiAllowed":true}""", ModelProcessingMode.Manual)]
     [InlineData("""{"modelProcessing":"off","aiAllowed":false}""", ModelProcessingMode.Off)]
     [InlineData("{}", ModelProcessingMode.Off)]
-    public void Source_ShouldReadItsModeFromEitherSwitch_InAnyOrder(string json, ModelProcessingMode expected)
+    public void PostSource_ShouldReadItsModeFromEitherSwitch_InAnyOrder(string json, ModelProcessingMode expected)
     {
         var stored = JsonSerializer.SerializeToNode(Manual(), JsonOptionsConstants.Default)!.AsObject();
         stored.Remove("aiAllowed");
         stored.Remove("modelProcessing");
         foreach (var (name, value) in JsonNode.Parse(json)!.AsObject())
             stored[name] = value?.DeepClone();
-        var source = stored.Deserialize<SourceModel>(JsonOptionsConstants.Default)!;
+        var source = stored.Deserialize<PostSourceModel>(JsonOptionsConstants.Default)!;
 
         source.ModelProcessing.Should().Be(expected);
         source.AiAllowed.Should().Be(expected != ModelProcessingMode.Off);
     }
 
     [Fact]
-    public void Source_ShouldWriteBothSwitches_SoOlderReadersKeepTheirs()
+    public void PostSource_ShouldWriteBothSwitches_SoOlderReadersKeepTheirs()
     {
         var json = JsonSerializer.Serialize(Manual(), JsonOptionsConstants.Default);
 
@@ -41,22 +41,22 @@ public sealed class ModelProcessingModeTests
         document.RootElement.GetProperty("modelProcessing").GetString().Should().Be("manual");
     }
 
-    private static SourceModel Manual() => new()
+    private static PostSourceModel Manual() => new()
     {
-        Id = Guid.Empty, Family = SourceFamily.Site, Handle = "a.example",
-        Posture = SourcePosture.OwnFetch, Permission = SourcePermission.Open,
+        Id = Guid.Empty, Family = PostSourceFamily.Site, Handle = "a.example",
+        Posture = PostSourcePosture.OwnFetch, Permission = PostSourcePermission.Open,
         ModelProcessing = ModelProcessingMode.Manual, RobotsPolicy = RobotsPolicy.Obey,
-        Authority = 50, RetentionClass = "standard", CapabilityPolicy = new CapabilityPolicy(), State = SourceState.Active,
+        Authority = 50, RetentionClass = "standard", CapabilityPolicy = new CapabilityPolicy(), State = PostSourceState.Active,
         StateSinceUtc = DateTimeOffset.UnixEpoch, CreatedAtUtc = DateTimeOffset.UnixEpoch,
     };
 
     [Fact]
     public void Registration_ShouldStartAutomatic_AndMapTheOlderSwitch()
     {
-        new SourceRegistration { Family = SourceFamily.Site, Handle = "a",
-            Posture = SourcePosture.OwnFetch }.ModelProcessing.Should().Be(ModelProcessingMode.Auto);
-        new SourceRegistration { Family = SourceFamily.Site, Handle = "a",
-            Posture = SourcePosture.OwnFetch, AiAllowed = false }.ModelProcessing.Should().Be(ModelProcessingMode.Off);
+        new PostSourceRegistration { Family = PostSourceFamily.Site, Handle = "a",
+            Posture = PostSourcePosture.OwnFetch }.ModelProcessing.Should().Be(ModelProcessingMode.Auto);
+        new PostSourceRegistration { Family = PostSourceFamily.Site, Handle = "a",
+            Posture = PostSourcePosture.OwnFetch, AiAllowed = false }.ModelProcessing.Should().Be(ModelProcessingMode.Off);
     }
 
     [Theory]
@@ -69,5 +69,5 @@ public sealed class ModelProcessingModeTests
     [InlineData(ModelProcessingMode.Off, true, ModelProcessingMode.Off, true)]
     public void Update_ShouldResolveTheMode_AndFlagSwitchesThatDisagree(ModelProcessingMode? mode, bool? aiAllowed, ModelProcessingMode? expected,
         bool conflict) =>
-        new SourceUpdate { ModelProcessing = mode, AiAllowed = aiAllowed }.ResolveModelProcessing().Should().Be((expected, conflict));
+        new PostSourceUpdate { ModelProcessing = mode, AiAllowed = aiAllowed }.ResolveModelProcessing().Should().Be((expected, conflict));
 }

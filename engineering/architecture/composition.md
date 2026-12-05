@@ -21,8 +21,8 @@ For real runtime development, set `VITE_API_TARGET` and use `pnpm dev:http`. The
 to that local API. An embedding frontend wraps its pages in `ScfdConsoleProvider` from
 `@wow-two-beta/fe-scfd/admin`, which may take its own `ScfdClient`, and places the page panels
 `@wow-two-beta/fe-scfd/admin` exports (`packages/fe-scfd/src/admin/index.ts`) on its own routes: `HomePanel`,
-`SourcesGallery`, `AvailableSources`, `SourcePanel`, `RunAuditPanel`, `PipelinesPanel`, `PipelinePanel`, `PostPanel`,
-`ProcessedPostPanel`, `SubjectsPanel`, `SubjectPanel`, `SubscribersPanel`, `AccessPanel`, `SourceImagePolicyPanel`,
+`PostSourcesGallery`, `AvailablePostSources`, `PostSourcePanel`, `RunAuditPanel`, `PipelinesPanel`, `PipelinePanel`, `PostPanel`,
+`ProcessedPostPanel`, `SubjectsPanel`, `SubjectPanel`, `SubscribersPanel`, `AccessPanel`, `PostSourceImagePolicyPanel`,
 `ScfdConnectPanel`. The optional `connectionManaged` prop leaves connection ownership with that caller. The demo uses it so its
 synthetic client cannot be replaced by an accidental real API connection.
 
@@ -33,11 +33,11 @@ user sign-in and any views they build on the API. [Deployment settings](../deplo
 
 ## Adapter discovery
 
-`GET /api/sources/{sourceId}/capabilities` returns the selected adapter, supported work kinds, local readiness and
+`GET /api/post-sources/{postSourceId}/capabilities` returns the selected adapter, supported work kinds, local readiness and
 a declarative scope schema. It follows run planning's last-matching adapter selection. Source visibility
 is authorized before metadata is resolved; another tenant's source returns 404. No source/provider request is made.
 
-Adapters optionally implement `ISourceConfigurationProvider`. Without one, the runtime supplies generic URL/query
+Adapters optionally implement `IPostSourceConfigurationProvider`. Without one, the runtime supplies generic URL/query
 guidance. Without an installed adapter, readiness is `unavailable` and operations are empty.
 
 The shared console displays this metadata, applies URL requirements/guidance, and prevents newly enabling unsupported

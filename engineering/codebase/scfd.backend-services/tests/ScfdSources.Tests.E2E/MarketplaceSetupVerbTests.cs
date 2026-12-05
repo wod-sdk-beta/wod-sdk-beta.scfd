@@ -38,8 +38,8 @@ public sealed class MarketplaceSetupVerbTests
         var repeated = Last(again.Output);
         foreach (string id in new[] { "tenantId" })
             repeated.GetProperty(id).GetGuid().Should().Be(result.GetProperty(id).GetGuid());
-        searches.Take(3).Select(item => item.GetProperty("sourceId").GetGuid()).Distinct().Should().ContainSingle("OLX searches share one source");
-        searches.Select(item => item.GetProperty("sourceId").GetGuid()).Distinct().Should().HaveCount(5);
+        searches.Take(3).Select(item => item.GetProperty("postSourceId").GetGuid()).Distinct().Should().ContainSingle("OLX searches share one source");
+        searches.Select(item => item.GetProperty("postSourceId").GetGuid()).Distinct().Should().HaveCount(5);
         repeated.GetProperty("searches").EnumerateArray().Select(item => item.GetProperty("subscriptionId").GetGuid())
             .Should().Equal(searches.Select(item => item.GetProperty("subscriptionId").GetGuid()));
         repeated.GetProperty("runs").GetArrayLength().Should().Be(0);
@@ -188,10 +188,10 @@ public sealed class MarketplaceSetupVerbTests
         using var scope = host.Services.CreateScope();
         var registry = scope.ServiceProvider.GetRequiredService<IRegistrationBroker>();
         var tenant = Assert.IsType<Result<IReadOnlyList<TenantModel>>.Success>(await registry.ListTenantsAsync()).Value.Single(item => item.Slug == "haven");
-        var sources = Assert.IsType<Result<IReadOnlyList<SourceModel>>.Success>(await registry.ListSourcesAsync()).Value;
+        var sources = Assert.IsType<Result<IReadOnlyList<PostSourceModel>>.Success>(await registry.ListPostSourcesAsync()).Value;
 
-        return ([.. sources.Where(source => source.Family != SourceFamily.Manual).Select(source => source.ModelProcessing)],
-            [.. sources.Where(source => source.Family == SourceFamily.Manual).Select(source => source.ModelProcessing)]);
+        return ([.. sources.Where(source => source.Family != PostSourceFamily.Manual).Select(source => source.ModelProcessing)],
+            [.. sources.Where(source => source.Family == PostSourceFamily.Manual).Select(source => source.ModelProcessing)]);
     }
 
     private static JsonElement Last(string output) => JsonDocument.Parse(output.TrimEnd().Split('\n')[^1]).RootElement.Clone();
@@ -205,7 +205,7 @@ public sealed class MarketplaceSetupVerbTests
         });
         builder.Configuration.AddInMemoryCollection(new Dictionary<string, string?>
         {
-            ["DatabaseSettings:ConnectionString"] = await SourcePostgres.NewDatabaseAsync(),
+            ["DatabaseSettings:ConnectionString"] = await PostSourcePostgres.NewDatabaseAsync(),
             ["Scfd:Operator:ApiKey"] = "hv_MarketSetupVerbTestOperator00000",
             ["Scfd:Worker:Enabled"] = "false",
             ["AllowedHosts"] = "localhost",

@@ -4,13 +4,18 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ResultExtensions } from '@wow-two-beta/fe/foundation/results';
 import type { ScfdConsole, PostDetails } from '../src/admin/scfdConsole/ScfdConsole';
 import { ApiFailureFactory } from '@wow-two-beta/fe/foundation/http';
-import type { ListingProjection, PostModel, SourceProcessedPostDetailsModel } from '../src/contracts';
+import type { ListingProjection, PostModel, PostSourceProcessedPostDetailsModel } from '../src/contracts';
 import PostPanel from '../src/admin/scfdConsole/PostPanel.vue';
 
 /** The session members the post page reads; a new one it reads must be added here. */
 type PostSession = Pick<
   ScfdConsole,
-  'overviewOf' | 'capabilities' | 'canReadProcessed' | 'readPost' | 'querySourcePosts' | 'readSourceProcessedPost'
+  | 'overviewOf'
+  | 'capabilities'
+  | 'canReadProcessed'
+  | 'readPost'
+  | 'queryPostSourcePosts'
+  | 'readPostSourceProcessedPost'
 >;
 
 let session: PostSession;
@@ -51,14 +56,14 @@ async function mountPost(details: PostDetails, { processed = false } = {}) {
     capabilities: shallowRef({}),
     canReadProcessed: computed(() => true),
     readPost: async () => ResultExtensions.ok(details),
-    querySourcePosts: async () => ResultExtensions.ok({ items: [], matched: 0, total: 0, facets: [] }),
-    readSourceProcessedPost: async () =>
+    queryPostSourcePosts: async () => ResultExtensions.ok({ items: [], matched: 0, total: 0, facets: [] }),
+    readPostSourceProcessedPost: async () =>
       processed
-        ? ResultExtensions.ok({} as SourceProcessedPostDetailsModel)
+        ? ResultExtensions.ok({} as PostSourceProcessedPostDetailsModel)
         : ResultExtensions.fail(ApiFailureFactory.create('http', new Response(null, { status: 404 }))),
   } satisfies PostSession;
   const wrapper = mount(PostPanel, {
-    props: { sourceId: 'olx', postId: 'post-1' },
+    props: { postSourceId: 'olx', postId: 'post-1' },
     global: { stubs: { ConsoleLink: { template: '<a><slot /></a>' } } },
   });
   wrappers.push(wrapper);

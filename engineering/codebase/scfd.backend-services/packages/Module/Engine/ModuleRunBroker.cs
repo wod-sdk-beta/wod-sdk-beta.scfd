@@ -33,8 +33,8 @@ internal sealed class ModuleRunBroker(
 
         if (await registry.GetPipelineAsync(pipelineId, cancellationToken) is not Result<PipelineModel>.Success { Value: var pipeline })
             return Result<RunModel>.Fail(RegistrationErrors.PipelineNotFound(pipelineId));
-        if (await registry.GetSourceAsync(pipeline.SourceId, cancellationToken) is not Result<SourceModel>.Success { Value: var source })
-            return Result<RunModel>.Fail(RegistrationErrors.SourceNotFound(pipeline.SourceId));
+        if (await registry.GetPostSourceAsync(pipeline.PostSourceId, cancellationToken) is not Result<PostSourceModel>.Success { Value: var source })
+            return Result<RunModel>.Fail(RegistrationErrors.PostSourceNotFound(pipeline.PostSourceId));
 
         Result<Guid> queued = await RunPlanner.QueueAsync(connection, transaction, pipeline, source, [.. adapters], services, kind,
             clock.GetUtcNow(), null, null, cancellationToken);
@@ -87,13 +87,13 @@ internal sealed class ModuleRunBroker(
     /// <summary>Holds one keyset page of a source's runs, one more than <c>@take</c> asked for so the extra row tells a next
     /// page exists. Each pipeline reads its own newest runs through <c>ix_runs_pipeline_keyset</c>, so a page costs
     /// at most <c>@take</c> rows per pipeline whatever the history's length.</summary>
-    internal static readonly string SourceRunPageSql = SourceRunPage(ranged: false);
+    internal static readonly string PostSourceRunPageSql = PostSourceRunPage(ranged: false);
 
     /// <summary>Holds the same page of the runs that finished in <c>[@from, @to)</c>; either end may be null.
     /// <c>ix_runs_pipeline_finished</c> serves the range per pipeline.</summary>
-    internal static readonly string SourceRunRangePageSql = SourceRunPage(ranged: true);
+    internal static readonly string PostSourceRunRangePageSql = PostSourceRunPage(ranged: true);
 
-    /// <summary>Holds the range predicate of <see cref="SourceRunQuery.From"/> and <see cref="SourceRunQuery.To"/> on
+    /// <summary>Holds the range predicate of <see cref="PostSourceRunQuery.From"/> and <see cref="PostSourceRunQuery.To"/> on
     /// <c>finished_at</c>, the column the summary's activity grid buckets its days by; an active run has none and drops out.</summary>
     private const string RunRangeSql =
         "finished_at >= coalesce(@from::timestamptz, '-infinity'::timestamptz) AND finished_at < coalesce(@to::timestamptz, 'infinity'::timestamptz)";
@@ -101,7 +101,7 @@ internal sealed class ModuleRunBroker(
     /// <summary>Counts a source's runs that finished in <c>[@from, @to)</c> under the page's pipeline and attention filters:
     /// a ranged page's total. <c>ix_runs_pipeline_finished</c> answers it, its included status and reason deciding
     /// attention.</summary>
-    internal static readonly string SourceRunRangeCountSql = $"""
+    internal static readonly string PostSourceRunRangeCountSql = $"""
         SELECT coalesce(sum(c.n), 0)::int
         FROM scfd.pipelines p
         CROSS JOIN LATERAL (
@@ -112,7 +112,7 @@ internal sealed class ModuleRunBroker(
         WHERE p.post_source_id = @source AND (@pipeline::uuid IS NULL OR p.id = @pipeline::uuid)
         """;
 
-    private static string SourceRunPage(bool ranged) => $"""
+    private static string PostSourceRunPage(bool ranged) => $"""
         SELECT r.*
         FROM scfd.pipelines p
         CROSS JOIN LATERAL (
@@ -129,7 +129,7 @@ internal sealed class ModuleRunBroker(
         """;
 
     /// <summary>Holds the source's runs counted per pipeline over the whole history; a pipeline without runs counts zero.</summary>
-    internal static readonly string SourceRunCountsSql = $"""
+    internal static readonly string PostSourceRunCountsSql = $"""
         SELECT p.id, c.total, c.attention
         FROM scfd.pipelines p
         CROSS JOIN LATERAL (
@@ -139,42 +139,42 @@ internal sealed class ModuleRunBroker(
         ORDER BY p.id
         """;
 
-    public async Task<Result<SourceRunPage>> ListBySourceAsync(Guid sourceId, SourceRunQuery query, CancellationToken cancellationToken = default)
+    public async Task<Result<PostSourceRunPage>> ListByPostSourceAsync(Guid postSourceId, PostSourceRunQuery query, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(query);
 
-        if (await registry.GetSourceAsync(sourceId, cancellationToken) is not Result<SourceModel>.Success)
-            return Result<SourceRunPage>.Fail(RegistrationErrors.SourceNotFound(sourceId));
+        if (await registry.GetPostSourceAsync(postSourceId, cancellationToken) is not Result<PostSourceModel>.Success)
+            return Result<PostSourceRunPage>.Fail(RegistrationErrors.PostSourceNotFound(postSourceId));
 
         (DateTimeOffset QueuedAt, Guid Id)? after = null;
         if (!string.IsNullOrWhiteSpace(query.PageToken))
         {
             if (!PageTokenMapper.TryDecode(query.PageToken, [typeof(DateTimeOffset), typeof(Guid)], out var keys)
                 || keys[0] is not DateTimeOffset queuedAt || keys[1] is not Guid runId)
-                return Result<SourceRunPage>.Fail(RunErrors.PageTokenInvalid());
+                return Result<PostSourceRunPage>.Fail(RunErrors.PageTokenInvalid());
 
             after = (queuedAt.ToUniversalTime(), runId);
         }
 
         if (RunErrors.IsRangeInvalid(query))
-            return Result<SourceRunPage>.Fail(RunErrors.RangeInvalid());
+            return Result<PostSourceRunPage>.Fail(RunErrors.RangeInvalid());
 
         bool ranged = query.From is not null || query.To is not null;
         // The store takes timestamptz parameters in UTC only.
         DateTimeOffset? from = query.From?.ToUniversalTime(), to = query.To?.ToUniversalTime();
-        int size = PageSizeMapper.Clamp(query.PageSize ?? SourceRunQuery.DefaultPageSize, SourceRunQuery.MaxPageSize);
+        int size = PageSizeMapper.Clamp(query.PageSize ?? PostSourceRunQuery.DefaultPageSize, PostSourceRunQuery.MaxPageSize);
         await using NpgsqlConnection connection = await database.OpenConnectionAsync(cancellationToken);
-        var pipelines = new List<SourceRunPipelineCount>();
-        await using (NpgsqlCommand command = EngineSql.Command(connection, null, SourceRunCountsSql, ("source", sourceId)))
+        var pipelines = new List<PostSourceRunPipelineCount>();
+        await using (NpgsqlCommand command = EngineSql.Command(connection, null, PostSourceRunCountsSql, ("source", postSourceId)))
         await using (NpgsqlDataReader reader = await command.ExecuteReaderAsync(cancellationToken))
         {
             while (await reader.ReadAsync(cancellationToken))
-                pipelines.Add(new SourceRunPipelineCount(reader.GetGuid(0), reader.GetInt32(1), reader.GetInt32(2)));
+                pipelines.Add(new PostSourceRunPipelineCount(reader.GetGuid(0), reader.GetInt32(1), reader.GetInt32(2)));
         }
 
         var runs = new List<RunModel>(size + 1);
-        await using (NpgsqlCommand command = EngineSql.Command(connection, null, ranged ? SourceRunRangePageSql : SourceRunPageSql,
-            ("source", sourceId), ("pipeline", query.PipelineId), ("attention", query.NeedsAttention),
+        await using (NpgsqlCommand command = EngineSql.Command(connection, null, ranged ? PostSourceRunRangePageSql : PostSourceRunPageSql,
+            ("source", postSourceId), ("pipeline", query.PipelineId), ("attention", query.NeedsAttention),
             ("queued", after?.QueuedAt), ("after", after?.Id), ("take", size + 1), ("from", from), ("to", to)))
         await using (NpgsqlDataReader reader = await command.ExecuteReaderAsync(cancellationToken))
         {
@@ -185,7 +185,7 @@ internal sealed class ModuleRunBroker(
         int? rangedTotal = null;
         if (ranged)
         {
-            await using NpgsqlCommand command = EngineSql.Command(connection, null, SourceRunRangeCountSql, ("source", sourceId),
+            await using NpgsqlCommand command = EngineSql.Command(connection, null, PostSourceRunRangeCountSql, ("source", postSourceId),
                 ("pipeline", query.PipelineId), ("attention", query.NeedsAttention), ("from", from), ("to", to));
             rangedTotal = (int)(await command.ExecuteScalarAsync(cancellationToken))!;
         }
@@ -197,9 +197,9 @@ internal sealed class ModuleRunBroker(
             next = PageTokenMapper.Encode([runs[^1].QueuedAtUtc, runs[^1].Id]);
         }
 
-        var counts = SourceRunCounts.Of(pipelines);
+        var counts = PostSourceRunCounts.Of(pipelines);
 
-        return Result<SourceRunPage>.Ok(new SourceRunPage(runs, size, next,
+        return Result<PostSourceRunPage>.Ok(new PostSourceRunPage(runs, size, next,
             rangedTotal ?? counts.Matching(query.PipelineId, query.NeedsAttention), counts));
     }
 
@@ -226,8 +226,8 @@ internal sealed class ModuleRunBroker(
         if (await registry.GetPipelineAsync(pipelineId, cancellationToken) is not Result<PipelineModel>.Success { Value: var pipeline })
             return Result<PipelineModel>.Fail(RegistrationErrors.PipelineNotFound(pipelineId));
         // A resume of a section whose source the instance turned off is refused, as a manual run is.
-        if (!paused && await registry.GetSourceAsync(pipeline.SourceId, cancellationToken) is Result<SourceModel>.Success { Value.TurnedOn: false })
-            return Result<PipelineModel>.Fail(SourceCatalogConstants.TurnedOff());
+        if (!paused && await registry.GetPostSourceAsync(pipeline.PostSourceId, cancellationToken) is Result<PostSourceModel>.Success { Value.TurnedOn: false })
+            return Result<PipelineModel>.Fail(PostSourceCatalogConstants.TurnedOff());
 
         await using NpgsqlConnection connection = await database.OpenConnectionAsync(cancellationToken);
         int changed = await EngineSql.ExecuteAsync(connection, null,
@@ -235,7 +235,7 @@ internal sealed class ModuleRunBroker(
             UPDATE scfd.pipelines p SET state=@state,pause_reason=@reason,state_since=@now
             FROM scfd.post_sources s WHERE p.id=@id AND s.id=p.post_source_id
               AND (p.state='active' OR (p.state='paused' AND p.pause_reason='operator'))
-              AND (@paused OR (s.permission IN ('open','granted') AND s.state='active' AND NOT {CatalogGate.SourceOff}))
+              AND (@paused OR (s.permission IN ('open','granted') AND s.state='active' AND NOT {CatalogGate.PostSourceOff}))
             """, cancellationToken, ("id", pipelineId), ("paused", paused), ("state", paused ? "paused" : "active"),
             ("reason", paused ? "operator" : null), ("now", clock.GetUtcNow()));
 
@@ -269,18 +269,18 @@ internal sealed class ModuleRunBroker(
         return Result<IReadOnlyList<HostHealthModel>>.Ok(hosts);
     }
 
-    public async Task<Result<SourceHealthModel>> SetReadingPaceAsync(Guid sourceId, int minDelayMs, CancellationToken cancellationToken = default)
+    public async Task<Result<PostSourceHealthModel>> SetReadingPaceAsync(Guid postSourceId, int minDelayMs, CancellationToken cancellationToken = default)
     {
-        if (minDelayMs is < SourceConstants.MinReadingDelayMs or > SourceConstants.MaxReadingDelayMs)
-            return Result<SourceHealthModel>.Fail(AppErrorFactory.Validation(
-                $"The reading pace must be {SourceConstants.MinReadingDelayMs}–{SourceConstants.MaxReadingDelayMs} ms."));
-        if (await registry.GetSourceAsync(sourceId, cancellationToken) is not Result<SourceModel>.Success { Value: var source })
-            return Result<SourceHealthModel>.Fail(RegistrationErrors.SourceNotFound(sourceId));
+        if (minDelayMs is < PostSourceConstants.MinReadingDelayMs or > PostSourceConstants.MaxReadingDelayMs)
+            return Result<PostSourceHealthModel>.Fail(AppErrorFactory.Validation(
+                $"The reading pace must be {PostSourceConstants.MinReadingDelayMs}–{PostSourceConstants.MaxReadingDelayMs} ms."));
+        if (await registry.GetPostSourceAsync(postSourceId, cancellationToken) is not Result<PostSourceModel>.Success { Value: var source })
+            return Result<PostSourceHealthModel>.Fail(RegistrationErrors.PostSourceNotFound(postSourceId));
 
         var descriptor = adapters.LastOrDefault(adapter => adapter.Serves(source))?.Describe(source);
 
-        if (SourceAddress.Resolve(source, descriptor) is not { } address)
-            return Result<SourceHealthModel>.Fail(AppErrorFactory.Validation("The adapter's source address is invalid."));
+        if (PostSourceAddress.Resolve(source, descriptor) is not { } address)
+            return Result<PostSourceHealthModel>.Fail(AppErrorFactory.Validation("The adapter's source address is invalid."));
 
         await using NpgsqlConnection connection = await database.OpenConnectionAsync(cancellationToken);
         var now = clock.GetUtcNow();
@@ -290,10 +290,10 @@ internal sealed class ModuleRunBroker(
             INSERT INTO scfd.host_state(host_key,min_delay_ms,next_allowed_at,updated_at) VALUES(@host,@delay,@now,@now)
             ON CONFLICT(host_key) DO UPDATE SET min_delay_ms=EXCLUDED.min_delay_ms,updated_at=EXCLUDED.updated_at
             """, cancellationToken, ("host", address.HostKey), ("delay", minDelayMs), ("now", now));
-        var hosts = await SourceHealthSql.ReadHostsAsync(connection, [address.HostKey], cancellationToken);
-        var refusals = await SourceHealthSql.ReadRefusalsAsync(connection, [source.Id], cancellationToken);
+        var hosts = await PostSourceHealthSql.ReadHostsAsync(connection, [address.HostKey], cancellationToken);
+        var refusals = await PostSourceHealthSql.ReadRefusalsAsync(connection, [source.Id], cancellationToken);
 
-        return Result<SourceHealthModel>.Ok(SourceOverviewRules.Health(address.HostKey, hosts.GetValueOrDefault(address.HostKey),
+        return Result<PostSourceHealthModel>.Ok(PostSourceOverviewRules.Health(address.HostKey, hosts.GetValueOrDefault(address.HostKey),
             refusals.GetValueOrDefault(source.Id), now));
     }
 }

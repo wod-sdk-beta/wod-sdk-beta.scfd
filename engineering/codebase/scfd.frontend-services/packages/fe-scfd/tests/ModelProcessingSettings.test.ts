@@ -4,13 +4,13 @@ import { ref, shallowRef } from 'vue';
 import type { ScfdConsole } from '../src/admin/scfdConsole/ScfdConsole';
 import PipelineStageSettings from '../src/admin/scfdConsole/PipelineStageSettings.vue';
 import ChoicePicker from '../src/admin/scfdConsole/ChoicePicker.vue';
-import SourceSettingsTab from '../src/admin/scfdConsole/SourceSettingsTab.vue';
+import PostSourceSettingsTab from '../src/admin/scfdConsole/PostSourceSettingsTab.vue';
 import type {
   ModelProcessingMode,
   PipelineStageModel,
   PipelineStageOptions,
-  SourceOverviewModel,
-  SourceUpdate,
+  PostSourceOverviewModel,
+  PostSourceUpdate,
 } from '../src/contracts';
 
 let session: ScfdConsole;
@@ -19,15 +19,15 @@ vi.mock('../src/admin/scfdConsole/ScfdConsole', () => ({ useScfdConsole: () => s
 const wrappers: VueWrapper[] = [];
 const aiAllowed = ref<boolean>();
 const modelProcessing = ref<ModelProcessingMode>();
-const hasSourceScope = ref(true);
+const hasPostSourceScope = ref(true);
 const saveStage = vi.fn(async () => ({ ok: true, value: true }));
-const source: SourceOverviewModel = {
-  sourceId: 'olx',
+const source: PostSourceOverviewModel = {
+  postSourceId: 'olx',
   name: 'OLX Uzbekistan',
   handle: 'www.olx.uz',
   family: 'site',
   state: 'healthy',
-  sourceState: 'active',
+  postSourceState: 'active',
   newPostsDaily: [],
   sections: [],
   health: { hostKey: 'www.olx.uz', minDelayMs: 5000, consecutiveFailures: 0 },
@@ -36,12 +36,12 @@ const source: SourceOverviewModel = {
 beforeEach(() => {
   aiAllowed.value = false;
   modelProcessing.value = undefined;
-  hasSourceScope.value = true;
+  hasPostSourceScope.value = true;
   saveStage.mockClear();
   session = {
     client: shallowRef({ pipelineStages: { save: saveStage } }),
     canOperate: ref(true),
-    can: (scope: string) => scope === 'sources:manage' && hasSourceScope.value,
+    can: (scope: string) => scope === 'sources:manage' && hasPostSourceScope.value,
     pending: ref(false),
     publishers: ref([]),
     capabilities: shallowRef({}),
@@ -49,8 +49,8 @@ beforeEach(() => {
     pipelines: ref([]),
     sectionsOf: () => [],
     canCapture: () => false,
-    sourceOf: () => ({ aiAllowed: aiAllowed.value, modelProcessing: modelProcessing.value, state: 'active' }),
-    updateSource: vi.fn(async (_sourceId: string, update: SourceUpdate) => {
+    postSourceOf: () => ({ aiAllowed: aiAllowed.value, modelProcessing: modelProcessing.value, state: 'active' }),
+    updatePostSource: vi.fn(async (_postSourceId: string, update: PostSourceUpdate) => {
       modelProcessing.value = update.modelProcessing;
       aiAllowed.value = update.modelProcessing === undefined ? undefined : update.modelProcessing !== 'off';
       return true;
@@ -114,7 +114,7 @@ describe('stage model processing settings', () => {
         },
       }),
     );
-    expect(session.updateSource).not.toHaveBeenCalled();
+    expect(session.updatePostSource).not.toHaveBeenCalled();
   });
 
   it('names a processor by the label the server sends, never by one the console knows', async () => {
@@ -155,8 +155,8 @@ afterEach(() => {
   for (const wrapper of wrappers.splice(0)) wrapper.unmount();
 });
 
-function mountSourceSettings() {
-  const wrapper = mount(SourceSettingsTab, { props: { source } });
+function mountPostSourceSettings() {
+  const wrapper = mount(PostSourceSettingsTab, { props: { source } });
   wrappers.push(wrapper);
   return wrapper;
 }
@@ -176,36 +176,36 @@ function shown(settings: VueWrapper) {
 describe('source model processing settings', () => {
   it('saves off, manual and automatic independently of source and section schedules', async () => {
     modelProcessing.value = 'off';
-    const settings = mountSourceSettings();
+    const settings = mountPostSourceSettings();
     expect(shown(settings).modelValue).toBe('off');
     expect(settings.text()).toContain('Nothing from this source is sent to a model');
 
     picker(settings).vm.$emit('update:modelValue', 'manual');
     await flushPromises();
-    expect(session.updateSource).toHaveBeenNthCalledWith(1, 'olx', { modelProcessing: 'manual' });
+    expect(session.updatePostSource).toHaveBeenNthCalledWith(1, 'olx', { modelProcessing: 'manual' });
     expect(shown(settings).modelValue).toBe('manual');
     expect(settings.text()).toContain('operator runs that name its posts or list this source');
 
     picker(settings).vm.$emit('update:modelValue', 'auto');
     await flushPromises();
-    expect(session.updateSource).toHaveBeenNthCalledWith(2, 'olx', { modelProcessing: 'auto' });
+    expect(session.updatePostSource).toHaveBeenNthCalledWith(2, 'olx', { modelProcessing: 'auto' });
     expect(shown(settings).modelValue).toBe('auto');
   });
 
   it('reads an older host that reports only aiAllowed as automatic or off', () => {
     aiAllowed.value = true;
-    expect(shown(mountSourceSettings()).modelValue).toBe('auto');
+    expect(shown(mountPostSourceSettings()).modelValue).toBe('auto');
     aiAllowed.value = false;
-    expect(shown(mountSourceSettings()).modelValue).toBe('off');
+    expect(shown(mountPostSourceSettings()).modelValue).toBe('off');
   });
 
   it('waits for a known setting and requires source management access', () => {
     aiAllowed.value = undefined;
-    const settings = mountSourceSettings();
+    const settings = mountPostSourceSettings();
     expect(shown(settings).isDisabled).toBe(true);
-    expect(session.updateSource).not.toHaveBeenCalled();
+    expect(session.updatePostSource).not.toHaveBeenCalled();
 
-    hasSourceScope.value = false;
-    expect(mountSourceSettings().find(modelPicker).exists()).toBe(false);
+    hasPostSourceScope.value = false;
+    expect(mountPostSourceSettings().find(modelPicker).exists()).toBe(false);
   });
 });

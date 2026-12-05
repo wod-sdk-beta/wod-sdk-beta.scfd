@@ -26,7 +26,7 @@ namespace ScfdAdapters.Tests.Integration.Telegram;
 /// <summary>Runs one invented channel's preview through the real engine over PostgreSQL with a fixture fetcher: the page
 /// chain, the page budget, the pace the engine asks for, and what an unchanged or an edited message does to its post.
 /// A fixture run is no live access.</summary>
-[Collection(SourceDeliveryCollection.Name)]
+[Collection(PostSourceDeliveryCollection.Name)]
 public sealed class TelegramPipelineTests
 {
     private const string Newest = "https://t.me/s/demo_channel";
@@ -148,23 +148,23 @@ public sealed class TelegramPipelineTests
         internal static async Task<Fixture> StartAsync()
         {
             var fetcher = new PreviewFetcher();
-            string connectionString = await SourcePostgres.NewDatabaseAsync();
+            string connectionString = await PostSourcePostgres.NewDatabaseAsync();
             var services = new ServiceCollection().AddLogging();
             services.AddScfd().Configure(options => options.ConnectionString = connectionString);
             services.AddScfdFetching();
             services.AddScfdReaders().AddScfdExtraction().AddScfdPosts().AddScfdDelivery();
             services.AddScfdEngine();
-            services.AddOcharoEventSources();
+            services.AddOcharoEventPostSources();
             services.AddSingleton<IPageFetcher>(fetcher);
             var provider = services.BuildServiceProvider(validateScopes: true);
             await provider.MigrateScfdOnStartupAsync("telegram-fixture");
             var scope = provider.CreateAsyncScope();
             var registry = scope.ServiceProvider.GetRequiredService<IRegistrationBroker>();
             Value(await registry.RegisterTenantAsync(new() { Slug = "telegram-fixture", Name = "Telegram fixture", PlatformCredentialsAllowed = false }));
-            var source = Value(await registry.RegisterSourceAsync(new()
+            var source = Value(await registry.RegisterPostSourceAsync(new()
             {
-                Family = SourceFamily.Telegram, Handle = "demo_channel",
-                Posture = SourcePosture.OwnFetch,
+                Family = PostSourceFamily.Telegram, Handle = "demo_channel",
+                Posture = PostSourcePosture.OwnFetch,
                 ModelProcessing = ModelProcessingMode.Off, RobotsPolicy = RobotsPolicy.Obey, Authority = 80,
                 CheckPolicy = "none",
             }));
@@ -173,7 +173,7 @@ public sealed class TelegramPipelineTests
 
             var pipeline = Value(await registry.DeclarePipelineAsync(new()
             {
-                SourceId = source.Id, Scope = new() { Url = Newest }, Name = "Telegram · @demo_channel · Fixture",
+                PostSourceId = source.Id, Scope = new() { Url = Newest }, Name = "Telegram · @demo_channel · Fixture",
                 Limits = new() { MaxPages = 3, MaxItems = 150, MaxRequests = 180, MaxBytes = 30_000_000, MaxDuration = TimeSpan.FromMinutes(10) },
             }));
 

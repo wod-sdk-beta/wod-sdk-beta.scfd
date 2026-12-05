@@ -127,7 +127,7 @@ internal static class SelectorStore
     internal static SelectorPostFacts Facts(PostModel post, IReadOnlyDictionary<Guid, Guid?> publishers) => new()
     {
         Envelope = post.Base,
-        Links = [.. post.Links.Select(link => new SelectorLink(link.Id, link.SourceId, publishers.GetValueOrDefault(link.SourceId), link.Url))],
+        Links = [.. post.Links.Select(link => new SelectorLink(link.Id, link.PostSourceId, publishers.GetValueOrDefault(link.PostSourceId), link.Url))],
         PrimaryLinkId = post.FieldSources.TryGetValue("title", out var titleLink) ? titleLink : null,
     };
 
@@ -163,7 +163,7 @@ internal static class SelectorStore
         foreach (var (table, label, ids) in new[]
                  {
                      ("scfd.post_publishers", "Post publisher", refs.Where(reference => reference.PostPublisherId.HasValue).Select(reference => reference.PostPublisherId!.Value)),
-                     ("scfd.post_sources", "Source", refs.Where(reference => reference.SourceId.HasValue).Select(reference => reference.SourceId!.Value)),
+                     ("scfd.post_sources", "Source", refs.Where(reference => reference.PostSourceId.HasValue).Select(reference => reference.PostSourceId!.Value)),
                      ("scfd.pipelines", "Pipeline", refs.Where(reference => reference.PipelineId.HasValue).Select(reference => reference.PipelineId!.Value)),
                  })
         {
@@ -189,6 +189,6 @@ internal static class SelectorStore
     /// <summary>Reads a stored selector.</summary>
     internal static SubscriptionSelector ReadSelector(string json) => StoreJson.Read(json, new SubscriptionSelector());
 
-    private static IEnumerable<SelectorSourceRef> Refs(SubscriptionSelector selector) =>
-        (selector.Sources?.Include ?? []).Concat(selector.Sources?.Exclude ?? []);
+    private static IEnumerable<SelectorPostSourceRef> Refs(SubscriptionSelector selector) =>
+        (selector.PostSources?.Include ?? []).Concat(selector.PostSources?.Exclude ?? []);
 }

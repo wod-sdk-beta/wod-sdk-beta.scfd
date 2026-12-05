@@ -7,7 +7,7 @@ namespace WoW.Two.Sdk.Beta.Be.Scfd.Search;
 public sealed record PostSearchHit(
     Guid PostId,
     int Revision,
-    Guid SourceId,
+    Guid PostSourceId,
     string ExternalUrl,
     IReadOnlyList<string> SupportingUrls,
     string Kind,

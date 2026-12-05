@@ -23,8 +23,8 @@ internal sealed record PostSearchStartQuery : IQuery<AppResult<PostSearchResult>
     /// <summary>Gets whether the AI search should generate an answer.</summary>
     public required bool IncludeAnswer { get; init; }
 
-    /// <inheritdoc cref="PostSearchQuery.SourceFilter"/>
-    public required PostSearchSourceFilter SourceFilter { get; init; }
+    /// <inheritdoc cref="PostSearchQuery.PostSourceFilter"/>
+    public required PostSearchSourceFilter PostSourceFilter { get; init; }
 
     /// <inheritdoc cref="PostSearchQuery.Kind"/>
     public PostSearchKind? Kind { get; init; }

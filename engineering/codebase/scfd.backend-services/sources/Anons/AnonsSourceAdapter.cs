@@ -5,32 +5,32 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Steps;
 namespace WoW.Two.Sdk.Beta.Be.ScfdAdapters.Anons;
 
 /// <summary>Declares ANONS's public listing, event detail and known-link check steps.</summary>
-public sealed class AnonsSourceAdapter : ISourceAdapter, ISourceConfigurationProvider, ISourceSectionCatalog
+public sealed class AnonsSourceAdapter : ISourceAdapter, IPostSourceConfigurationProvider, IPostSourceSectionCatalog
 {
     /// <inheritdoc />
-    public SourceConfigurationModel DescribeConfiguration(SourceModel source) => new()
+    public PostSourceConfigurationModel DescribeConfiguration(PostSourceModel source) => new()
     {
         DisplayName = "ANONS Uzbekistan",
         Message = "The source adapter is installed. Remote access is evaluated during each run.",
-        ScopeSchema = SourceScopeSchemas.Catalog(Sections(source)),
+        ScopeSchema = PostSourceScopeSchemas.Catalog(Sections(source)),
     };
 
     /// <inheritdoc />
-    public IReadOnlyList<SourceSectionDefinition> Sections(SourceModel source) =>
-        [.. new[] { "ru", "uz" }.Select(locale => new SourceSectionDefinition("Events", $"https://{source.Handle}/{locale}/events", locale)
+    public IReadOnlyList<PostSourceSectionDefinition> Sections(PostSourceModel source) =>
+        [.. new[] { "ru", "uz" }.Select(locale => new PostSourceSectionDefinition("Events", $"https://{source.Handle}/{locale}/events", locale)
             { Key = "events", RestrictToPath = false, RegisterPassivePipeline = false })];
 
     /// <inheritdoc />
     public string Key => "anons-uz";
 
     /// <inheritdoc />
-    public SourceFamily Family => SourceFamily.Site;
+    public PostSourceFamily Family => PostSourceFamily.Site;
 
     /// <inheritdoc />
-    public bool Serves(SourceModel source) => source.Family == Family && AnonsUrls.IsHost(source.Handle);
+    public bool Serves(PostSourceModel source) => source.Family == Family && AnonsUrls.IsHost(source.Handle);
 
     /// <inheritdoc />
-    public AdapterDescriptor Describe(SourceModel source)
+    public AdapterDescriptor Describe(PostSourceModel source)
     {
         ArgumentNullException.ThrowIfNull(source);
 

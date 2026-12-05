@@ -14,9 +14,9 @@ import {
   type ProcessedExtractionModel,
   type ProcessedPassModel,
   type ProcessedTagsModel,
-  type SourceProcessedPage,
-  type SourceProcessedPostDetailsModel,
-  type SourceProcessedPostModel,
+  type PostSourceProcessedPage,
+  type PostSourceProcessedPostDetailsModel,
+  type PostSourceProcessedPostModel,
   ExtractionStatus,
 } from '@wow-two-beta/fe-scfd/contracts';
 
@@ -98,7 +98,7 @@ const Mini = 'openai/gpt-5-mini';
 const Flash = 'google/gemini-2.5-flash';
 
 /** The AI's reading of each demo post, by title; a post missing here is not processed yet. @internal */
-function readingOf(post: DemoPost): Pick<SourceProcessedPostModel, 'tags' | 'extraction'> | undefined {
+function readingOf(post: DemoPost): Pick<PostSourceProcessedPostModel, 'tags' | 'extraction'> | undefined {
   const at = post.firstSeenAt;
   const tags = (value: Partial<ProcessedTagsModel> & Pick<ProcessedTagsModel, 'answer'>): ProcessedTagsModel => ({
     status: 'done',
@@ -245,8 +245,8 @@ export function demoProcessedCount(posts: readonly DemoPost[]): number {
 }
 
 /** The demo posts the AI passes read, each with its post fields and what the passes made of it. @internal */
-function processedPostsOf(posts: readonly DemoPost[]): SourceProcessedPostModel[] {
-  return posts.flatMap((post): SourceProcessedPostModel[] => {
+function processedPostsOf(posts: readonly DemoPost[]): PostSourceProcessedPostModel[] {
+  return posts.flatMap((post): PostSourceProcessedPostModel[] => {
     const reading = readingOf(post);
     return reading
       ? [
@@ -269,15 +269,15 @@ function processedPostsOf(posts: readonly DemoPost[]): SourceProcessedPostModel[
   });
 }
 
-/** Answers `GET api/sources/{id}/processed` over the demo posts: filters, then a cursor page of the given size. */
+/** Answers `GET api/post-sources/{id}/processed` over the demo posts: filters, then a cursor page of the given size. */
 export function demoProcessedPage(
   posts: readonly DemoPost[],
   params: URLSearchParams,
-): Pick<SourceProcessedPage, 'items' | 'nextCursor' | 'total'> {
+): Pick<PostSourceProcessedPage, 'items' | 'nextCursor' | 'total'> {
   const items = processedPostsOf(posts);
   const type = params.get('subjectType');
   const extracted = params.get('extracted');
-  const hasExtraction = (post: SourceProcessedPostModel) =>
+  const hasExtraction = (post: PostSourceProcessedPostModel) =>
     (post.extraction as ProcessedExtractionModel | undefined)?.status === ExtractionStatus.Done;
   const matches = items.filter(
     (post) =>
@@ -294,7 +294,7 @@ export function demoProcessedPage(
 }
 
 /** The quotes the demo's extraction answers keep behind their fields, by post title. @internal */
-function evidenceOf(post: SourceProcessedPostModel): ProcessedEvidenceModel[] {
+function evidenceOf(post: PostSourceProcessedPostModel): ProcessedEvidenceModel[] {
   switch (post.title) {
     case DemoPostTitle.FashionShowLine:
       return [
@@ -370,11 +370,11 @@ function attemptsOf(answer: ProcessedAnswerModel, finalId: string, failedId?: st
   return [failed, final];
 }
 
-/** Answers `GET api/sources/{id}/processed/{postId}`: the post, the quotes behind its extraction and each pass. */
+/** Answers `GET api/post-sources/{id}/processed/{postId}`: the post, the quotes behind its extraction and each pass. */
 export function demoProcessedPost(
   posts: readonly DemoPost[],
   postId: string,
-): SourceProcessedPostDetailsModel | undefined {
+): PostSourceProcessedPostDetailsModel | undefined {
   const post = processedPostsOf(posts).find((item) => item.postId === postId);
   if (!post) return undefined;
   const tagsId = runIdOf(post.postId, 1);
@@ -442,8 +442,8 @@ export function demoSubjects(afishaId: string, posts: readonly DemoPost[], fixed
     role: SubjectPostModel['role'],
     year: number,
     title: string,
-    sourceId: string,
-    source: string,
+    postSourceId: string,
+    postSource: string,
     postedAt: string,
     more: Partial<SubjectPostModel> = {},
   ): SubjectPostModel => ({
@@ -452,8 +452,8 @@ export function demoSubjects(afishaId: string, posts: readonly DemoPost[], fixed
     changes: [],
     year,
     title,
-    sourceId,
-    source,
+    postSourceId,
+    postSource,
     postedAt,
     firstSeenAtUtc: `${postedAt}T09:00:00Z`,
     boundAtUtc: `${postedAt}T09:05:00Z`,
@@ -666,7 +666,7 @@ export function demoSubjects(afishaId: string, posts: readonly DemoPost[], fixed
       ...(predicted ? { predicted: predicted.starts } : {}),
       occurrences: subject.occurrences.filter((row) => !row.predicted).length,
       posts: subject.posts.length,
-      sources: new Set(subject.posts.map((row) => row.sourceId)).size,
+      postSources: new Set(subject.posts.map((row) => row.postSourceId)).size,
       lastSeenAtUtc:
         subject.posts
           .map((row) => row.boundAtUtc)
@@ -707,7 +707,7 @@ export function demoSubjects(afishaId: string, posts: readonly DemoPost[], fixed
         firstSeenAtUtc: subject.posts.map((row) => row.boundAtUtc).sort()[0] ?? head.lastSeenAtUtc,
         lastSeenAtUtc: head.lastSeenAtUtc,
         posts: head.posts,
-        sources: head.sources,
+        postSources: head.postSources,
         years: head.years.map((row) => ({
           year: row.year,
           occurrences: subject.occurrences.filter((item) => item.starts.startsWith(String(row.year))),

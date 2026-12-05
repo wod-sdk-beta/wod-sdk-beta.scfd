@@ -52,8 +52,8 @@ public sealed class MarketplaceHostTests
 
         await RunAsync(operatorClient, host.Services, apartments.GetProperty("pipelineId").GetString()!);
 
-        var sourceId = apartments.GetProperty("sourceId").GetGuid();
-        var filtered = await Data(await operatorClient.PostAsJsonAsync($"/api/sources/{sourceId}/posts/query",
+        var postSourceId = apartments.GetProperty("postSourceId").GetGuid();
+        var filtered = await Data(await operatorClient.PostAsJsonAsync($"/api/post-sources/{postSourceId}/posts/query",
             new { filters = new { rooms = new[] { "2" } } }));
 
         filtered.GetProperty("ignored").EnumerateArray().Select(key => key.GetString()).Should().Equal(["rooms"], "rooms is not a post filter key");
@@ -147,8 +147,8 @@ public sealed class MarketplaceHostTests
         collection.GetProperty("canCapture").GetBoolean().Should().BeTrue();
         fetcher.Requests.Should().BeEmpty();
 
-        var sourceId = searches.Single(row => row.GetProperty("key").GetString() == "birbir-apartments-rent").GetProperty("sourceId").GetGuid();
-        var capabilities = await Data(await admin.GetAsync($"/api/sources/{sourceId}/capabilities"));
+        var postSourceId = searches.Single(row => row.GetProperty("key").GetString() == "birbir-apartments-rent").GetProperty("postSourceId").GetGuid();
+        var capabilities = await Data(await admin.GetAsync($"/api/post-sources/{postSourceId}/capabilities"));
 
         capabilities.GetProperty("configuration").GetProperty("readiness").GetString().Should().Be("configurationRequired");
         capabilities.GetProperty("workKinds").GetArrayLength().Should().Be(0);
@@ -240,7 +240,7 @@ public sealed class MarketplaceHostTests
         using var admin = host.GetTestClient();
         admin.DefaultRequestHeaders.Add("X-Api-Key", OperatorKey);
 
-        var sources = await Data(await admin.GetAsync("/api/sources/catalog"));
+        var sources = await Data(await admin.GetAsync("/api/post-sources/catalog"));
         var entry = sources.EnumerateArray().Single(row => row.GetProperty("key").GetString() == "marketplace.salomuy-uz");
 
         entry.GetProperty("state").GetString().Should().Be("new");
@@ -282,7 +282,7 @@ public sealed class MarketplaceHostTests
         });
         builder.Configuration.AddInMemoryCollection(new Dictionary<string, string?>
         {
-            ["DatabaseSettings:ConnectionString"] = await SourcePostgres.NewDatabaseAsync(),
+            ["DatabaseSettings:ConnectionString"] = await PostSourcePostgres.NewDatabaseAsync(),
             ["Scfd:Operator:ApiKey"] = OperatorKey,
             ["Scfd:Worker:Enabled"] = "false",
             ["AllowedHosts"] = "localhost",

@@ -151,7 +151,7 @@ public sealed class PostEventKindTests
             Dates = start is null ? [] : [new PostDate { Role = DateRole.Start, Value = start, Precision = DatePrecision.Day, Raw = start }],
         };
 
-        return PostHost.Value(await host.Posts.SaveCaptureAsync(host.SourceId, null, capture, envelope));
+        return PostHost.Value(await host.Posts.SaveCaptureAsync(host.PostSourceId, null, capture, envelope));
     }
 
     /// <summary>Lists a subscription's events in append order: event ids share the fixed clock's millisecond.</summary>

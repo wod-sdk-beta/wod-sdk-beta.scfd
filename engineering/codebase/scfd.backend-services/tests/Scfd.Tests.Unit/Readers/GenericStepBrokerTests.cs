@@ -18,7 +18,7 @@ namespace Scfd.Tests.Unit.Readers;
 public sealed class GenericStepBrokerTests
 {
     [Fact]
-    public async Task Check_ShouldDeferSuccessfulHttpResponsesToTheSourceReader()
+    public async Task Check_ShouldDeferSuccessfulHttpResponsesToThePostSourceReader()
     {
         var document = CaptureReaderTests.Document("<h1>Unavailable</h1>");
         var fetcher = new Fetcher(new() { Outcome = FetchOutcome.Ok, Document = document });
@@ -34,7 +34,7 @@ public sealed class GenericStepBrokerTests
     }
 
     [Fact]
-    public async Task Check_ShouldKeepAnUnrecognizedSourceResponseInconclusive()
+    public async Task Check_ShouldKeepAnUnrecognizedPostSourceResponseInconclusive()
     {
         var fetcher = new Fetcher(new() { Outcome = FetchOutcome.Ok, Document = CaptureReaderTests.Document("<h1>Unknown</h1>") });
 
@@ -232,7 +232,7 @@ public sealed class GenericStepBrokerTests
     }
 
     [Fact]
-    public async Task Detail_ShouldMarkTheItemGone_WhenTheReaderRefusesAPageTheSourceMarksRemoved()
+    public async Task Detail_ShouldMarkTheItemGone_WhenTheReaderRefusesAPageThePostSourceMarksRemoved()
     {
         var evidence = new LinkObservation { ExternalKey = "stable-id", Signal = LinkSignal.StrongNegative, Reason = "soft_404", HttpStatus = 200 };
         var fetcher = new Fetcher(new() { Outcome = FetchOutcome.Ok, Document = CaptureReaderTests.Document("<h1>Removed</h1>") });
@@ -338,7 +338,7 @@ public sealed class GenericStepBrokerTests
         var broker = scope.ServiceProvider.GetServices<IStepBroker>()
             .Single(step => step.AdapterKey == "generic-feed" && step.StepKey == "detail");
 
-        var result = await broker.ExecuteAsync(Item(endpoint, stepKey: "detail"), new Context(SourceFamily.Feed));
+        var result = await broker.ExecuteAsync(Item(endpoint, stepKey: "detail"), new Context(PostSourceFamily.Feed));
 
         result.Outcome.Should().Be(FetchOutcome.Ok);
         result.EnumerationComplete.Should().BeFalse();
@@ -354,7 +354,7 @@ public sealed class GenericStepBrokerTests
     }
 
     [Fact]
-    public async Task Check_ShouldLetTheSourceReaderJudgeACached304Replay()
+    public async Task Check_ShouldLetThePostSourceReaderJudgeACached304Replay()
     {
         var fetcher = new Fetcher(new()
         {
@@ -429,7 +429,7 @@ public sealed class GenericStepBrokerTests
     private static StepItem Item(string target = "https://example.com/page", string externalKey = "stable-id", string stepKey = "check") => new()
     {
         WorkItemId = Guid.NewGuid(), RunId = Guid.NewGuid(), PipelineId = Guid.NewGuid(),
-        SourceId = Guid.NewGuid(), StepKey = stepKey, Lane = "default", HostKey = "example.com", Target = target,
+        PostSourceId = Guid.NewGuid(), StepKey = stepKey, Lane = "default", HostKey = "example.com", Target = target,
         Payload = JsonSerializer.SerializeToElement(new { externalKey }),
     };
 
@@ -443,7 +443,7 @@ public sealed class GenericStepBrokerTests
         }
     }
 
-    private sealed class Context(SourceFamily family = SourceFamily.Page) : IStepContext
+    private sealed class Context(PostSourceFamily family = PostSourceFamily.Page) : IStepContext
     {
         public List<StepSignal> Signals { get; } = [];
         public List<(string Key, StepOperationResult? Result)> Operations { get; } = [];
@@ -454,7 +454,7 @@ public sealed class GenericStepBrokerTests
             return value;
         }
         public ResolvedPlan Plan { get; } = new() { StepKey = "check", Lane = "default", HostKey = "example.com", Requirements = new() };
-        public SourceModel Source { get; } = new()
+        public PostSourceModel PostSource { get; } = new()
         {
             Id = Guid.NewGuid(), Family = family, Handle = "example.com",
             Posture = default, Permission = default,

@@ -27,7 +27,7 @@ internal static class SubjectsHost
     internal static ISubjectsBroker Reads(this TagsHost host) => host.Scoped.GetRequiredService<ISubjectsBroker>();
 
     /// <summary>Saves a capture of <paramref name="key"/> on a source, with an optional author profile, and returns the post.</summary>
-    internal static async Task<Guid> PostAsync(this TagsHost host, string key, string text, Guid? sourceId = null, string domain = "mstar.uz",
+    internal static async Task<Guid> PostAsync(this TagsHost host, string key, string text, Guid? postSourceId = null, string domain = "mstar.uz",
         string? author = null)
     {
         var capture = new Capture
@@ -44,7 +44,7 @@ internal static class SubjectsHost
         };
         host.Clock.Advance(TimeSpan.FromMinutes(1));
 
-        return PostHost.Value(await host.Posts.SaveCaptureAsync(sourceId ?? host.SourceId, null, capture, envelope)).Post.Id;
+        return PostHost.Value(await host.Posts.SaveCaptureAsync(postSourceId ?? host.PostSourceId, null, capture, envelope)).Post.Id;
     }
 
     /// <summary>Stores a done tags answer and a done extraction answer for the post's current content, as steps A and B do.</summary>
@@ -65,9 +65,9 @@ internal static class SubjectsHost
 
     /// <summary>Saves an event post with its answer and resolves it.</summary>
     internal static async Task<(Guid PostId, SubjectResolveOutcome Outcome)> EventAsync(this TagsHost host, string key, string answer,
-        Guid? sourceId = null, string domain = "mstar.uz")
+        Guid? postSourceId = null, string domain = "mstar.uz")
     {
-        var postId = await host.PostAsync(key, $"{key} {Guid.NewGuid():N}", sourceId, domain);
+        var postId = await host.PostAsync(key, $"{key} {Guid.NewGuid():N}", postSourceId, domain);
         await host.ExtractAsync(postId, "extract-event", answer, "style-fashion/womens-fashion");
 
         return (postId, (await host.Subjects().ResolveAsync(postId)).ValueOrThrow().Outcomes.Single());
@@ -75,9 +75,9 @@ internal static class SubjectsHost
 
     /// <summary>Changes a post's text, so its content has a new hash, stores the new answer and resolves it again.</summary>
     internal static async Task<SubjectResolveOutcome> ReviseAsync(this TagsHost host, Guid postId, string key, string useCase, string answer,
-        Guid? sourceId = null, string domain = "mstar.uz", string? author = null, string domainNode = "style-fashion")
+        Guid? postSourceId = null, string domain = "mstar.uz", string? author = null, string domainNode = "style-fashion")
     {
-        await host.PostAsync(key, $"{key} {Guid.NewGuid():N}", sourceId, domain, author);
+        await host.PostAsync(key, $"{key} {Guid.NewGuid():N}", postSourceId, domain, author);
         await host.ExtractAsync(postId, useCase, answer, domainNode);
 
         return (await host.Subjects().ResolveAsync(postId)).ValueOrThrow().Outcomes.Single();

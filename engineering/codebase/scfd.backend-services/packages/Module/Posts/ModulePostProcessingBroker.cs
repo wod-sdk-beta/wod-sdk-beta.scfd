@@ -14,7 +14,7 @@ internal sealed class ModulePostProcessingBroker(
 {
     /// <inheritdoc />
     public async Task<Result<IReadOnlyList<PostProcessingModel>>> ListAsync(Guid postId, int limit = 50,
-        Guid? sourceId = null, CancellationToken cancellationToken = default)
+        Guid? postSourceId = null, CancellationToken cancellationToken = default)
     {
         if (limit is < 1 or > 100)
             return Result<IReadOnlyList<PostProcessingModel>>.Fail(AppErrorFactory.Validation("The result limit must be between 1 and 100."));
@@ -42,7 +42,7 @@ internal sealed class ModulePostProcessingBroker(
               AND (@source::uuid IS NULL OR link.post_source_id=@source)
             ORDER BY COALESCE(result.processed_at,run.queued_at) DESC,result.capture_id,result.processor
             LIMIT @limit
-            """, ("post", postId), ("limit", limit), ("source", sourceId));
+            """, ("post", postId), ("limit", limit), ("source", postSourceId));
         var results = new List<PostProcessingModel>();
         await using (var reader = await command.ExecuteReaderAsync(cancellationToken))
         {
@@ -56,7 +56,7 @@ internal sealed class ModulePostProcessingBroker(
                 }
                 results.Add(new()
                 {
-                    CaptureId = reader.GetGuid(0), SourceId = reader.GetGuid(1), LinkId = reader.GetGuid(2),
+                    CaptureId = reader.GetGuid(0), PostSourceId = reader.GetGuid(1), LinkId = reader.GetGuid(2),
                     RunId = reader.GetGuid(3), Processor = reader.GetString(4), IsCurrent = reader.GetBoolean(5),
                     ProcessedAtUtc = reader.IsDBNull(6) ? null : reader.GetFieldValue<DateTimeOffset>(6),
                     RunStatus = reader.GetString(7), Output = output, RequiresReview = reader.GetBoolean(9),

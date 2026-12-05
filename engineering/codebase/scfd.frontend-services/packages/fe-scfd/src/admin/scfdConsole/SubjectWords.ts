@@ -11,7 +11,7 @@ import {
   SubjectType,
 } from '../../contracts';
 
-import { eventDatesOf } from './SourceWords';
+import { eventDatesOf } from './PostSourceWords';
 import { TimeFieldWidth } from './TimeUnits';
 
 /** Every dash. @internal */
@@ -75,9 +75,9 @@ export function occurrenceStatusWords(occurrence: Pick<OccurrenceModel, 'status'
 }
 
 /** A subject's counts in one line: `3 runs · 5 posts · 2 sources`. */
-export function countsText(subject: Pick<SubjectSummaryModel, 'occurrences' | 'posts' | 'sources'>) {
+export function countsText(subject: Pick<SubjectSummaryModel, 'occurrences' | 'posts' | 'postSources'>) {
   const count = (value: number, word: string) => `${value} ${value === 1 ? word : `${word}s`}`;
-  return [count(subject.occurrences, 'run'), count(subject.posts, 'post'), count(subject.sources, 'source')].join(
+  return [count(subject.occurrences, 'run'), count(subject.posts, 'post'), count(subject.postSources, 'source')].join(
     ' · ',
   );
 }

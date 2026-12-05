@@ -1,6 +1,6 @@
 import type { BreadcrumbItem } from '@wow-two-beta/fe/presentation/nav';
-import { readMethodOf, sourceTypeLabel, type ReadMethod } from '@wow-two-beta/fe-scfd/admin';
-import type { PostPublisherModel, SourceOverviewModel } from '@wow-two-beta/fe-scfd/contracts';
+import { readMethodOf, postSourceTypeLabel, type ReadMethod } from '@wow-two-beta/fe-scfd/admin';
+import type { PostPublisherModel, PostSourceOverviewModel } from '@wow-two-beta/fe-scfd/contracts';
 
 /**
  * One crumb of the trail. A `glyph` leads the label, and `title` is the hover text that names what the label
@@ -23,15 +23,15 @@ export function publisherCrumbOf(publisher: Pick<PostPublisherModel, 'name'>, hr
  * type is labelled by the type.
  */
 export function showsNameBesideGlyph(
-  source: Pick<SourceOverviewModel, 'sourceId' | 'family' | 'postPublisherId'>,
+  source: Pick<PostSourceOverviewModel, 'postSourceId' | 'family' | 'postPublisherId'>,
   publisher: Pick<PostPublisherModel, 'id'> | undefined,
-  overviews: readonly Pick<SourceOverviewModel, 'sourceId' | 'family' | 'postPublisherId'>[],
+  overviews: readonly Pick<PostSourceOverviewModel, 'postSourceId' | 'family' | 'postPublisherId'>[],
 ): boolean {
   if (!publisher || !source.postPublisherId) return true;
   const method = readMethodOf(source.family);
   return overviews.some(
     (other) =>
-      other.sourceId !== source.sourceId &&
+      other.postSourceId !== source.postSourceId &&
       other.postPublisherId === source.postPublisherId &&
       readMethodOf(other.family) === method,
   );
@@ -41,14 +41,14 @@ export function showsNameBesideGlyph(
  * The source's crumb: its type glyph and a label that is never the glyph alone — the source's name where
  * `showsNameBesideGlyph` says so, else the type's label ("Website", "Instagram"). The hover title is always the name.
  */
-export function sourceCrumbOf(
-  source: Pick<SourceOverviewModel, 'sourceId' | 'name' | 'family' | 'postPublisherId'>,
+export function postSourceCrumbOf(
+  source: Pick<PostSourceOverviewModel, 'postSourceId' | 'name' | 'family' | 'postPublisherId'>,
   publisher: Pick<PostPublisherModel, 'id'> | undefined,
-  overviews: readonly Pick<SourceOverviewModel, 'sourceId' | 'family' | 'postPublisherId'>[],
+  overviews: readonly Pick<PostSourceOverviewModel, 'postSourceId' | 'family' | 'postPublisherId'>[],
   href?: string,
 ): TrailItem {
   return {
-    label: showsNameBesideGlyph(source, publisher, overviews) ? source.name : sourceTypeLabel(source.family),
+    label: showsNameBesideGlyph(source, publisher, overviews) ? source.name : postSourceTypeLabel(source.family),
     title: source.name,
     glyph: readMethodOf(source.family),
     ...(href ? { href } : {}),

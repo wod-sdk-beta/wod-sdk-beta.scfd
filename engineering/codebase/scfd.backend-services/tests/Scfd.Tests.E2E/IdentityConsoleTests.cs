@@ -119,32 +119,32 @@ public sealed class IdentityConsoleTests : IAsyncLifetime
     public async Task SessionWrites_ShouldRequireCsrf()
     {
         using var client = await SessionAsync(_organization, "pipelines:read", "sources:manage");
-        using var withoutCsrf = await PostAsync(client, "/api/sources", Source());
+        using var withoutCsrf = await PostAsync(client, "/api/post-sources", PostSource());
 
         withoutCsrf.StatusCode.Should().Be(HttpStatusCode.BadRequest);
 
         client.DefaultRequestHeaders.Add("X-Csrf-Token", await CsrfAsync(client));
 
-        (await PostAsync(client, "/api/sources", Source())).StatusCode.Should().Be(HttpStatusCode.Created);
+        (await PostAsync(client, "/api/post-sources", PostSource())).StatusCode.Should().Be(HttpStatusCode.Created);
     }
 
     [Fact]
-    public async Task BoundSession_ShouldBeRefusedTheOperatorsPostureSwitches_WhenRegisteringASource()
+    public async Task BoundSession_ShouldBeRefusedTheOperatorsPostureSwitches_WhenRegisteringAPostSource()
     {
         using var client = await SessionAsync(_organization, "pipelines:read", "sources:manage");
         client.DefaultRequestHeaders.Add("X-Csrf-Token", await CsrfAsync(client));
 
-        (await PostAsync(client, "/api/sources", Source("\"robotsPolicy\":\"ignore\"")))
+        (await PostAsync(client, "/api/post-sources", PostSource("\"robotsPolicy\":\"ignore\"")))
             .StatusCode.Should().Be(HttpStatusCode.Forbidden);
-        (await PostAsync(client, "/api/sources", Source("\"capabilityPolicy\":{\"monthUsd\":5}")))
+        (await PostAsync(client, "/api/post-sources", PostSource("\"capabilityPolicy\":{\"monthUsd\":5}")))
             .StatusCode.Should().Be(HttpStatusCode.Forbidden);
-        (await PostAsync(client, "/api/sources", Source("\"robotsPolicy\":\"obey\",\"modelProcessing\":\"off\"")))
+        (await PostAsync(client, "/api/post-sources", PostSource("\"robotsPolicy\":\"obey\",\"modelProcessing\":\"off\"")))
             .StatusCode.Should().Be(HttpStatusCode.Created);
 
         using var operatorClient = await SessionAsync(Guid.NewGuid(), [], _operator);
         operatorClient.DefaultRequestHeaders.Add("X-Csrf-Token", await CsrfAsync(operatorClient));
 
-        (await PostAsync(operatorClient, "/api/sources", Source("\"robotsPolicy\":\"ignore\"")))
+        (await PostAsync(operatorClient, "/api/post-sources", PostSource("\"robotsPolicy\":\"ignore\"")))
             .StatusCode.Should().Be(HttpStatusCode.Created);
     }
 
@@ -154,7 +154,7 @@ public sealed class IdentityConsoleTests : IAsyncLifetime
         using var client = await SessionAsync(_organization, "pipelines:read", "posts:read");
         client.DefaultRequestHeaders.Add("X-Csrf-Token", await CsrfAsync(client));
 
-        (await PostAsync(client, "/api/sources", Source())).StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        (await PostAsync(client, "/api/post-sources", PostSource())).StatusCode.Should().Be(HttpStatusCode.Forbidden);
     }
 
     [Fact]
@@ -245,12 +245,12 @@ public sealed class IdentityConsoleTests : IAsyncLifetime
     private static async Task<string> CsrfAsync(HttpClient client) =>
         (await DataAsync(await client.GetAsync("/api/identity/session"))).GetProperty("csrfToken").GetString()!;
 
-    private static string Source() => $$"""
+    private static string PostSource() => $$"""
         {"family":"page","handle":"source-{{Guid.NewGuid():N}}.example",
          "posture":"ownFetch"}
         """;
 
-    private static string Source(string fields) => $$"""
+    private static string PostSource(string fields) => $$"""
         {"family":"page","handle":"source-{{Guid.NewGuid():N}}.example",
          "posture":"ownFetch",{{fields}}}
         """;

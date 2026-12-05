@@ -19,11 +19,11 @@ public class PostSearchParameters
     /// <inheritdoc cref="PostSearchQuery.Mode"/>
     public PostSearchMode? Mode { get; set; }
 
-    /// <inheritdoc cref="PostSearchSourceFilter.IncludeSourceIds"/>
-    public Guid[] IncludeSourceIds { get; set; } = [];
+    /// <inheritdoc cref="PostSearchSourceFilter.IncludePostSourceIds"/>
+    public Guid[] IncludePostSourceIds { get; set; } = [];
 
-    /// <inheritdoc cref="PostSearchSourceFilter.ExcludeSourceIds"/>
-    public Guid[] ExcludeSourceIds { get; set; } = [];
+    /// <inheritdoc cref="PostSearchSourceFilter.ExcludePostSourceIds"/>
+    public Guid[] ExcludePostSourceIds { get; set; } = [];
 
     /// <inheritdoc cref="PostSearchSourceFilter.IncludePostPublisherIds"/>
     public Guid[] IncludePostPublisherIds { get; set; } = [];
@@ -59,10 +59,10 @@ internal static class PostSearchParametersExtensions
         PostSearchKind? kind = null,
         RealEstateSearchFilter? realEstate = null)
     {
-        var sourceFilter = new PostSearchSourceFilter
+        var postSourceFilter = new PostSearchSourceFilter
         {
-            IncludeSourceIds = parameters.IncludeSourceIds,
-            ExcludeSourceIds = parameters.ExcludeSourceIds,
+            IncludePostSourceIds = parameters.IncludePostSourceIds,
+            ExcludePostSourceIds = parameters.ExcludePostSourceIds,
             IncludePostPublisherIds = parameters.IncludePostPublisherIds,
             ExcludePostPublisherIds = parameters.ExcludePostPublisherIds,
         };
@@ -80,7 +80,7 @@ internal static class PostSearchParametersExtensions
                 ListingType = realEstate?.Type,
                 Caller = caller,
                 HasInitialSearchInputs = PostSearchQueryMapping.HasInitialSearchInputs(parameters.SearchText,
-                    parameters.Mode, kind, parameters.Tag, parameters.DateFilter, parameters.IncludeAnswer, sourceFilter)
+                    parameters.Mode, kind, parameters.Tag, parameters.DateFilter, parameters.IncludeAnswer, postSourceFilter)
                     || realEstate?.Transaction is not null || realEstate?.PropertyUse is not null,
                 HasRepeatedDateFields = hasRepeatedDateFields,
             };
@@ -91,7 +91,7 @@ internal static class PostSearchParametersExtensions
             
             SearchText = parameters.SearchText ?? string.Empty,
             Mode = parameters.Mode ?? PostSearchMode.Text,
-            SourceFilter = sourceFilter,
+            PostSourceFilter = postSourceFilter,
             Kind = kind,
             Tag = parameters.Tag,
             DateFilter = parameters.DateFilter,

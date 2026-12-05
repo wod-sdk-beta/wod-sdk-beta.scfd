@@ -13,7 +13,7 @@ public static class RegistrationRouteConstants
     public const string ApiKeys = "api/api-keys";
 
     /// <summary>Holds the sources resource.</summary>
-    public const string Sources = "api/sources";
+    public const string PostSources = "api/post-sources";
 
     /// <summary>Holds the pipelines resource.</summary>
     public const string Pipelines = "api/pipelines";

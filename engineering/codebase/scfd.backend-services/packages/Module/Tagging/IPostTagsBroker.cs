@@ -42,7 +42,7 @@ public sealed record PostTagsBackfillRequest
     public int Limit { get; init; } = 1000;
 
     /// <summary>Gets a source the posts must have a link from.</summary>
-    public Guid? SourceId { get; init; }
+    public Guid? PostSourceId { get; init; }
 }
 
 /// <summary>Represents one tagging run of a post.</summary>

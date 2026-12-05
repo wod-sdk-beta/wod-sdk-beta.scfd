@@ -146,7 +146,7 @@ public sealed class ConfiguredFetchTransportTests
     }
 
     [Fact]
-    public async Task Acquire_ShouldUseOneChosenProxyAndNeverRotate_WhenTheSourceRefuses()
+    public async Task Acquire_ShouldUseOneChosenProxyAndNeverRotate_WhenThePostSourceRefuses()
     {
         var host = new IntegrationTestHost();
         host.AddRoute(FetchRouteMode.Proxy).Proxy = new ProxyConnectionOptions
@@ -236,7 +236,7 @@ public sealed class ConfiguredFetchTransportTests
     }
 
     [Fact]
-    public async Task Acquire_ShouldReleaseAnIpLeaseExactlyOnce_WithoutForwardingTheBrokerKeyToTheSource()
+    public async Task Acquire_ShouldReleaseAnIpLeaseExactlyOnce_WithoutForwardingTheBrokerKeyToThePostSource()
     {
         var host = new IntegrationTestHost();
         host.AddRoute(FetchRouteMode.IpLease).IpLease = Broker();

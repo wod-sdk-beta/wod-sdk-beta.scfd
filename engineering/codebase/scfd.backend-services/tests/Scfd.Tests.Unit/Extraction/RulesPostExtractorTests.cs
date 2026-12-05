@@ -28,7 +28,7 @@ public sealed class RulesPostExtractorTests
             })],
         };
 
-        PostEnvelope post = (await new RulesPostExtractor().ExtractAsync(capture, new() { Family = SourceFamily.Site })).Data();
+        PostEnvelope post = (await new RulesPostExtractor().ExtractAsync(capture, new() { Family = PostSourceFamily.Site })).Data();
 
         post.Kind.Should().Be(PostKind.Listing);
         post.Prices.Should().ContainSingle().Which.Role.Should().Be(PriceRole.Listed);
@@ -58,7 +58,7 @@ public sealed class RulesPostExtractorTests
             ],
         };
 
-        var post = (await new RulesPostExtractor().ExtractAsync(capture, new() { Family = SourceFamily.Page })).Data();
+        var post = (await new RulesPostExtractor().ExtractAsync(capture, new() { Family = PostSourceFamily.Page })).Data();
 
         post.Contacts.Should().ContainSingle().Which.Value.Should().Be("+998712051414");
         post.Contacts[0].Raw.Should().Be("(+998) 71−205−1414");
@@ -79,7 +79,7 @@ public sealed class RulesPostExtractorTests
     {
         var read = await new PageCaptureReader().ReadAsync(CaptureReaderTests.Document(
             "<html><main><p>Phone: " + raw + "</p></main></html>", "https://source.uz/event"));
-        var post = (await new RulesPostExtractor().ExtractAsync(read.Data().Captures.Single(), new() { Family = SourceFamily.Page })).Data();
+        var post = (await new RulesPostExtractor().ExtractAsync(read.Data().Captures.Single(), new() { Family = PostSourceFamily.Page })).Data();
 
         post.Contacts.Should().ContainSingle().Which.Value.Should().Be(normalized);
         post.Contacts[0].Raw.Should().Be(raw);
@@ -96,7 +96,7 @@ public sealed class RulesPostExtractorTests
               "offers":{"price":"150000","priceCurrency":"UZS","url":"https://mstar.uz/tickets/17"},
               "image":"/poster.jpg"}</script></html>
             """, "https://mstar.uz/event/17"));
-        var result = await new RulesPostExtractor().ExtractAsync(read.Data().Captures[0], new() { Family = SourceFamily.Structured });
+        var result = await new RulesPostExtractor().ExtractAsync(read.Data().Captures[0], new() { Family = PostSourceFamily.Structured });
 
         result.IsSuccess.Should().BeTrue();
         var post = result.Data();
@@ -199,7 +199,7 @@ public sealed class RulesPostExtractorTests
             """, "https://voyage.uz/event/1"));
         var result = await new RulesPostExtractor().ExtractAsync(read.Data().Captures[0], new()
         {
-            Family = SourceFamily.Page, Ai = AiMode.Full, AiAllowed = false, BudgetAllowsAi = false,
+            Family = PostSourceFamily.Page, Ai = AiMode.Full, AiAllowed = false, BudgetAllowsAi = false,
         });
         var post = result.Data();
         post.Contacts.Should().Contain(contact => contact.Kind == ContactKind.Phone && contact.Value == "+998901234567");
@@ -218,7 +218,7 @@ public sealed class RulesPostExtractorTests
     public async Task Extract_ShouldReadHiddenTelLinkAndKeepUncertainLanguageUnknown()
     {
         var read = await new PageCaptureReader().ReadAsync(CaptureReaderTests.Document("<main><h1>X123</h1><a href='tel:+442071234567'>Call</a></main>"));
-        var result = await new RulesPostExtractor().ExtractAsync(read.Data().Captures[0], new() { Family = SourceFamily.Page });
+        var result = await new RulesPostExtractor().ExtractAsync(read.Data().Captures[0], new() { Family = PostSourceFamily.Page });
 
         result.Data().Contacts.Should().Contain(contact => contact.Value == "+442071234567");
         result.Data().Language!.Code.Should().Be("und");
@@ -233,7 +233,7 @@ public sealed class RulesPostExtractorTests
     {
         var capture = CaptureReaderTests.Document("<main>" + text + "</main>");
         var read = await new PageCaptureReader().ReadAsync(capture);
-        var result = await new RulesPostExtractor().ExtractAsync(read.Data().Captures[0], new() { Family = SourceFamily.Page });
+        var result = await new RulesPostExtractor().ExtractAsync(read.Data().Captures[0], new() { Family = PostSourceFamily.Page });
 
         result.Data().Language!.Code.Should().Be(language);
         result.Data().Language!.Script.Should().Be(script);
@@ -243,6 +243,6 @@ public sealed class RulesPostExtractorTests
     {
         var read = await new JsonLdEventReader().ReadAsync(CaptureReaderTests.Document(json, "https://mstar.uz/event/17", "application/ld+json"));
 
-        return (await new RulesPostExtractor().ExtractAsync(read.Data().Captures[0], new() { Family = SourceFamily.Structured })).Data();
+        return (await new RulesPostExtractor().ExtractAsync(read.Data().Captures[0], new() { Family = PostSourceFamily.Structured })).Data();
     }
 }

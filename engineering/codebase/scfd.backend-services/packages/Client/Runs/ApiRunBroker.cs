@@ -27,7 +27,7 @@ internal sealed class ApiRunBroker(HttpClient http) : IRunBroker
         ScfdDataHttp.SendAsync<IReadOnlyList<RunModel>>(http, HttpMethod.Get, $"{Runs}?pipelineId={pipelineId}&limit={limit}", null, cancellationToken);
 
     /// <inheritdoc />
-    public Task<Result<SourceRunPage>> ListBySourceAsync(Guid sourceId, SourceRunQuery query, CancellationToken cancellationToken = default)
+    public Task<Result<PostSourceRunPage>> ListByPostSourceAsync(Guid postSourceId, PostSourceRunQuery query, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(query);
 
@@ -46,9 +46,9 @@ internal sealed class ApiRunBroker(HttpClient http) : IRunBroker
         if (query.PageSize is { } pageSize)
             parameters.Add("pageSize=" + pageSize.ToString(System.Globalization.CultureInfo.InvariantCulture));
 
-        string path = $"{RegistrationRouteConstants.Sources}/{sourceId:D}/{SourceRouteConstants.Runs}";
+        string path = $"{RegistrationRouteConstants.PostSources}/{postSourceId:D}/{PostSourceRouteConstants.Runs}";
 
-        return ScfdDataHttp.SendAsync<SourceRunPage>(http, HttpMethod.Get,
+        return ScfdDataHttp.SendAsync<PostSourceRunPage>(http, HttpMethod.Get,
             parameters.Count == 0 ? path : path + "?" + string.Join('&', parameters), null, cancellationToken);
     }
 
@@ -65,7 +65,7 @@ internal sealed class ApiRunBroker(HttpClient http) : IRunBroker
         ScfdDataHttp.SendAsync<IReadOnlyList<HostHealthModel>>(http, HttpMethod.Get, $"api/hosts", null, cancellationToken);
 
     /// <inheritdoc />
-    public Task<Result<SourceHealthModel>> SetReadingPaceAsync(Guid sourceId, int minDelayMs, CancellationToken cancellationToken = default) =>
-        ScfdDataHttp.SendAsync<SourceHealthModel>(http, HttpMethod.Put,
-            $"{RegistrationRouteConstants.Sources}/{sourceId}/{SourceRouteConstants.Reading}", new { MinDelayMs = minDelayMs }, cancellationToken);
+    public Task<Result<PostSourceHealthModel>> SetReadingPaceAsync(Guid postSourceId, int minDelayMs, CancellationToken cancellationToken = default) =>
+        ScfdDataHttp.SendAsync<PostSourceHealthModel>(http, HttpMethod.Put,
+            $"{RegistrationRouteConstants.PostSources}/{postSourceId}/{PostSourceRouteConstants.Reading}", new { MinDelayMs = minDelayMs }, cancellationToken);
 }

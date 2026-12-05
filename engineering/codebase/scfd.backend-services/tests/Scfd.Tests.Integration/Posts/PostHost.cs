@@ -23,7 +23,7 @@ internal sealed class PostHost(ServiceProvider services, AsyncServiceScope scope
     internal IDeliveryBroker Delivery => scope.ServiceProvider.GetRequiredService<IDeliveryBroker>();
     internal IRegistrationBroker Registry => scope.ServiceProvider.GetRequiredService<IRegistrationBroker>();
     internal Guid TenantId { get; private set; }
-    internal Guid SourceId { get; private set; }
+    internal Guid PostSourceId { get; private set; }
     internal Guid PipelineId { get; private set; }
 
     internal static async Task<PostHost> StartAsync()
@@ -37,21 +37,21 @@ internal sealed class PostHost(ServiceProvider services, AsyncServiceScope scope
         await provider.MigrateScfdOnStartupAsync("test");
         var host = new PostHost(provider, provider.CreateAsyncScope(), connectionString, clock);
         host.TenantId = Value(await host.Registry.RegisterTenantAsync(new TenantRegistration { Slug = "events", Name = "Events" })).Id;
-        host.SourceId = await host.SourceAsync("mstar.uz");
+        host.PostSourceId = await host.PostSourceAsync("mstar.uz");
         host.PipelineId = Value(await host.Registry.DeclarePipelineAsync(new PipelineDeclaration
         {
-            SourceId = host.SourceId,
+            PostSourceId = host.PostSourceId,
             Schedules = [new ScheduleDeclaration { Kind = WorkKind.Capture, Mode = ScheduleMode.Interval, Every = TimeSpan.FromHours(1) }],
         })).Id;
 
         return host;
     }
 
-    internal async Task<Guid> SourceAsync(string handle, int authority = 50, string checkPolicy = "web-direct") =>
-        Value(await Registry.RegisterSourceAsync(new SourceRegistration
+    internal async Task<Guid> PostSourceAsync(string handle, int authority = 50, string checkPolicy = "web-direct") =>
+        Value(await Registry.RegisterPostSourceAsync(new PostSourceRegistration
         {
-            Family = SourceFamily.Site, Handle = handle,
-            Posture = SourcePosture.OwnFetch, Authority = authority, CheckPolicy = checkPolicy,
+            Family = PostSourceFamily.Site, Handle = handle,
+            Posture = PostSourcePosture.OwnFetch, Authority = authority, CheckPolicy = checkPolicy,
         })).Id;
 
     internal async Task<T> ScalarAsync<T>(string sql, params (string Name, object Value)[] parameters)

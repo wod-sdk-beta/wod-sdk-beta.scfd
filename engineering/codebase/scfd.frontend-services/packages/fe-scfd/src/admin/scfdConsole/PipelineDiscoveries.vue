@@ -18,7 +18,7 @@ import ChoicePicker from './ChoicePicker.vue';
 import { useScfdConsole } from './ScfdConsole';
 
 import ConsoleLink from './ConsoleLink.vue';
-import { agoOf, clockOf, dateTimeOf, webUrlOf } from './SourceWords';
+import { agoOf, clockOf, dateTimeOf, webUrlOf } from './PostSourceWords';
 import { DiscoveryState } from '../../contracts';
 
 import { Padding, Radius, Size } from '@wow-two-beta/fe/foundation/styles';
@@ -34,7 +34,7 @@ import { PlaceKind } from './PlaceKind';
  * open only http(s) addresses; any other address shows as plain text.
  */
 defineOptions({ name: 'PipelineDiscoveries' });
-const props = defineProps<{ sourceId: string; pipelineId: string }>();
+const props = defineProps<{ postSourceId: string; pipelineId: string }>();
 const session = useScfdConsole();
 const client = computed(() => session.client.value?.pipelineStages);
 const state = ref<DiscoveryFilter>(DiscoveryFilter.All);
@@ -120,7 +120,7 @@ watch(
               <div class="min-w-0">
                 <ConsoleLink
                   v-if="item.postId"
-                  :to="{ kind: PlaceKind.Source, id: sourceId, post: item.postId }"
+                  :to="{ kind: PlaceKind.Source, id: postSourceId, post: item.postId }"
                   class="break-words text-primary hover:underline"
                 >
                   {{ item.title || 'Untitled post' }}

@@ -1,7 +1,7 @@
 import { InertPillVariant } from '@wow-two-beta/fe/presentation/display';
-import type { PostPublisherModel, SourceOverviewModel } from '../../contracts';
+import type { PostPublisherModel, PostSourceOverviewModel } from '../../contracts';
 
-import { statusWords } from './SourceWords';
+import { statusWords } from './PostSourceWords';
 
 /** The fewest days a publisher trend draws (days). @internal */
 const MinTrendDays = 14;
@@ -18,7 +18,7 @@ export interface GalleryPublisher {
   /** The stored publisher; absent for `Other`. */
   readonly model?: PostPublisherModel;
   /** Every source of the publisher. */
-  readonly sources: readonly SourceOverviewModel[];
+  readonly sources: readonly PostSourceOverviewModel[];
 }
 
 /** The key of the last entry, the sources filed under no publisher. */
@@ -32,7 +32,7 @@ export function publisherElementId(key: string) {
 /** Files sources under their publishers in the publishers' order; sources of none go in a last entry named `Other`. */
 export function galleryPublishersOf(
   publishers: readonly PostPublisherModel[],
-  sources: readonly SourceOverviewModel[],
+  sources: readonly PostSourceOverviewModel[],
 ) {
   const known = new Set(publishers.map((publisher) => publisher.id));
   const result: GalleryPublisher[] = publishers.map((publisher) => ({
@@ -56,7 +56,7 @@ export function galleryPublishersOf(
 }
 
 /** A publisher's 14-day trend: its sources' new posts summed per day. */
-export function publisherTrendOf(sources: readonly SourceOverviewModel[]) {
+export function publisherTrendOf(sources: readonly PostSourceOverviewModel[]) {
   const length = Math.max(MinTrendDays, ...sources.map((source) => source.newPostsDaily.length));
   return Array.from({ length }, (_, day) =>
     sources.reduce((sum, source) => {
@@ -67,7 +67,7 @@ export function publisherTrendOf(sources: readonly SourceOverviewModel[]) {
 }
 
 /** The ways a publisher's sources are read, each once: site, Telegram, Instagram, branch. */
-export function publisherFamiliesOf(sources: readonly SourceOverviewModel[]) {
+export function publisherFamiliesOf(sources: readonly PostSourceOverviewModel[]) {
   return [...new Set(sources.map((source) => source.family))];
 }
 
@@ -75,7 +75,7 @@ export function publisherFamiliesOf(sources: readonly SourceOverviewModel[]) {
 const PublisherStatuses = ['failed', 'interrupted', 'partial', 'cancelled', 'running', 'queued'] as const;
 
 /** A publisher's collection count and latest outcome. */
-export function publisherCollectionState(sources: readonly SourceOverviewModel[]): {
+export function publisherCollectionState(sources: readonly PostSourceOverviewModel[]): {
   text: string;
   tone: InertPillVariant;
 } {

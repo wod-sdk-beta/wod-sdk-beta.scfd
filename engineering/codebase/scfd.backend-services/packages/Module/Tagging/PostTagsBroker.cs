@@ -61,7 +61,7 @@ internal sealed class PostTagsBroker(
             return Result<int>.Fail(AppErrorFactory.Validation($"The limit must be between 1 and {MaxBackfill}."));
 
         return Result<int>.Ok(await PostTagsStore.BackfillAsync(dataSource, request.SinceUtc?.ToUniversalTime(), request.Limit,
-            request.SourceId, time.GetUtcNow(), cancellationToken));
+            request.PostSourceId, time.GetUtcNow(), cancellationToken));
     }
 
     /// <inheritdoc />

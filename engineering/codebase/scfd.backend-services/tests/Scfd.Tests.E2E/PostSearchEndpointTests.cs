@@ -145,19 +145,19 @@ public sealed class PostSearchEndpointTests(ScfdApiFixture fixture)
         clientServices.AddScfdRealEstateClient(options => { options.BaseAddress = reader.BaseAddress; options.ApiKey = tenantKey; })
             .ConfigurePrimaryHttpMessageHandler(() => realEstate.Server.CreateHandler());
         using var clients = clientServices.BuildServiceProvider();
-        var directory = (await clients.GetRequiredService<IScfdReadBroker>().GetAllSources()).ValueOrThrow();
+        var directory = (await clients.GetRequiredService<IScfdReadBroker>().GetAllPostSources()).ValueOrThrow();
         var broker = clients.GetRequiredService<IRealEstateSearchBroker>();
         var savedPage = (await broker.SearchListings(new(RealEstateListingType.Apartment), new PostSearchQuery
         {
             SearchId = searchId, PageToken = 1, PageSize = 1,
         })).ValueOrThrow();
 
-        directory.Sources.Should().ContainSingle().Which.Id.Should().Be(work.SourceId);
+        directory.PostSources.Should().ContainSingle().Which.Id.Should().Be(work.PostSourceId);
         savedPage.Hits.Should().ContainSingle().Which.PostId.Should().Be(Hits(second).Single());
     }
 
     [Fact]
-    public async Task RealEstateSearch_ShouldFindImportedBirBirRentalsFromTheirSavedSourceFacts()
+    public async Task RealEstateSearch_ShouldFindImportedBirBirRentalsFromTheirSavedPostSourceFacts()
     {
         string database = (await PostgresServer.SharedAsync()).NewDatabase("birbir_search");
         await using var collector = ScfdApiFixture.CreateHost(database);
@@ -383,11 +383,11 @@ public sealed class PostSearchEndpointTests(ScfdApiFixture fixture)
         using var reader = fixture.CreateClient(key);
         using var anonymous = fixture.CreateClient();
 
-        (await anonymous.GetAsync($"/api/sources/available")).StatusCode.Should().Be(HttpStatusCode.Unauthorized);
+        (await anonymous.GetAsync($"/api/post-sources/available")).StatusCode.Should().Be(HttpStatusCode.Unauthorized);
 
-        var choices = await DataAsync(await reader.GetAsync($"/api/sources/available"));
+        var choices = await DataAsync(await reader.GetAsync($"/api/post-sources/available"));
 
-        choices.GetProperty("sources").EnumerateArray().Select(choice => choice.GetProperty("id").GetGuid()).Should().Contain(work.SourceId);
+        choices.GetProperty("postSources").EnumerateArray().Select(choice => choice.GetProperty("id").GetGuid()).Should().Contain(work.PostSourceId);
 
         var details = await DataAsync(await reader.GetAsync(PostRouteConstants.ById(saved.Post.Id)));
 
@@ -395,7 +395,7 @@ public sealed class PostSearchEndpointTests(ScfdApiFixture fixture)
         (await reader.GetAsync(PostRouteConstants.ById(otherPost.Post.Id))).StatusCode.Should().Be(HttpStatusCode.OK, "one shared pool");
 
         // The pool holds the other source's post too: the ranked page is this source's own.
-        var request = Request(work, "выставка") with { SourceFilter = new() { IncludeSourceIds = [work.SourceId] } };
+        var request = Request(work, "выставка") with { PostSourceFilter = new() { IncludePostSourceIds = [work.PostSourceId] } };
         (await SearchAsync(anonymous, request)).StatusCode.Should().Be(HttpStatusCode.Unauthorized);
         (await SearchAsync(reader, request with { PageSize = 0 })).StatusCode.Should().Be(HttpStatusCode.BadRequest);
         (await SearchAsync(reader, request with { PageSize = 501 })).StatusCode.Should().Be(HttpStatusCode.BadRequest);
@@ -447,18 +447,18 @@ public sealed class PostSearchEndpointTests(ScfdApiFixture fixture)
     }
 
     [Fact]
-    public async Task Search_ShouldIntersectSourceAndPublisherFiltersAndPreferExactTitles()
+    public async Task Search_ShouldIntersectPostSourceAndPublisherFiltersAndPreferExactTitles()
     {
         using var scope = fixture.Host.Services.CreateScope();
         var services = scope.ServiceProvider;
         var first = await RegisterAsync(services, embeddings: false);
         var registry = services.GetRequiredService<IRegistrationBroker>();
-        var second = await RegisterSourceAsync(registry, first.TenantId, authority: 50);
-        var third = await RegisterSourceAsync(registry, first.TenantId, authority: 50);
+        var second = await RegisterPostSourceAsync(registry, first.TenantId, authority: 50);
+        var third = await RegisterPostSourceAsync(registry, first.TenantId, authority: 50);
         var publisher = (await registry.DeclarePostPublisherAsync(new PostPublisherDeclaration
             { Name = "Arts publisher" })).ValueOrThrow();
-        (await registry.UpdateSourceAsync(first.SourceId, new SourceUpdate { PostPublisherId = publisher.Id })).ValueOrThrow();
-        (await registry.UpdateSourceAsync(second.SourceId, new SourceUpdate { PostPublisherId = publisher.Id })).ValueOrThrow();
+        (await registry.UpdatePostSourceAsync(first.PostSourceId, new PostSourceUpdate { PostPublisherId = publisher.Id })).ValueOrThrow();
+        (await registry.UpdatePostSourceAsync(second.PostSourceId, new PostSourceUpdate { PostPublisherId = publisher.Id })).ValueOrThrow();
         await SaveAsync(services, first, "Art Bazaar", "Meet the woodcarvers from Kokand.");
         await SaveAsync(services, second, "Art Bazaar program", "Prints made by learners in the city museum.");
         await SaveAsync(services, third, "Textile art in Samarkand", "Visit the bazaar to see silk demonstrations.");
@@ -468,36 +468,36 @@ public sealed class PostSearchEndpointTests(ScfdApiFixture fixture)
         var unfiltered = (await DataAsync(await SearchAsync(admin, request))).GetProperty("hits");
 
         unfiltered.GetArrayLength().Should().Be(3);
-        unfiltered[0].GetProperty("sourceId").GetGuid().Should().Be(first.SourceId);
+        unfiltered[0].GetProperty("postSourceId").GetGuid().Should().Be(first.PostSourceId);
         unfiltered[0].GetProperty("closeness").GetDouble().Should().Be(1);
-        unfiltered[1].GetProperty("sourceId").GetGuid().Should().Be(second.SourceId);
+        unfiltered[1].GetProperty("postSourceId").GetGuid().Should().Be(second.PostSourceId);
 
         var intersection = request with
         {
-            SourceFilter = new() { IncludePostPublisherIds = [publisher.Id], IncludeSourceIds = [first.SourceId, third.SourceId] },
+            PostSourceFilter = new() { IncludePostPublisherIds = [publisher.Id], IncludePostSourceIds = [first.PostSourceId, third.PostSourceId] },
         };
         var matching = await DataAsync(await SearchAsync(admin, intersection));
         matching.GetProperty("hits").GetArrayLength().Should().Be(1);
 
         var reordered = intersection with
         {
-            SourceFilter = intersection.SourceFilter with { IncludeSourceIds = [third.SourceId, first.SourceId, third.SourceId] },
+            PostSourceFilter = intersection.PostSourceFilter with { IncludePostSourceIds = [third.PostSourceId, first.PostSourceId, third.PostSourceId] },
         };
         (await DataAsync(await SearchAsync(admin, reordered))).GetProperty("searchId").GetGuid()
             .Should().Be(matching.GetProperty("searchId").GetGuid());
 
-        var exclusion = request with { SourceFilter = new() { IncludePostPublisherIds = [publisher.Id], ExcludeSourceIds = [second.SourceId] } };
+        var exclusion = request with { PostSourceFilter = new() { IncludePostPublisherIds = [publisher.Id], ExcludePostSourceIds = [second.PostSourceId] } };
         var filtered = (await DataAsync(await SearchAsync(admin, exclusion))).GetProperty("hits");
 
         filtered.GetArrayLength().Should().Be(1);
-        filtered[0].GetProperty("sourceId").GetGuid().Should().Be(first.SourceId);
+        filtered[0].GetProperty("postSourceId").GetGuid().Should().Be(first.PostSourceId);
 
-        var excludedPublisher = request with { SourceFilter = new() { ExcludePostPublisherIds = [publisher.Id] } };
-        (await DataAsync(await SearchAsync(admin, excludedPublisher))).GetProperty("hits")[0].GetProperty("sourceId").GetGuid()
-            .Should().Be(third.SourceId);
-        (await SearchAsync(admin, intersection with { SourceFilter = intersection.SourceFilter with { ExcludeSourceIds = [first.SourceId] } }))
+        var excludedPublisher = request with { PostSourceFilter = new() { ExcludePostPublisherIds = [publisher.Id] } };
+        (await DataAsync(await SearchAsync(admin, excludedPublisher))).GetProperty("hits")[0].GetProperty("postSourceId").GetGuid()
+            .Should().Be(third.PostSourceId);
+        (await SearchAsync(admin, intersection with { PostSourceFilter = intersection.PostSourceFilter with { ExcludePostSourceIds = [first.PostSourceId] } }))
             .StatusCode.Should().Be(HttpStatusCode.BadRequest);
-        (await SearchAsync(admin, intersection with { SourceFilter = intersection.SourceFilter with { ExcludePostPublisherIds = [publisher.Id] } }))
+        (await SearchAsync(admin, intersection with { PostSourceFilter = intersection.PostSourceFilter with { ExcludePostPublisherIds = [publisher.Id] } }))
             .StatusCode.Should().Be(HttpStatusCode.BadRequest);
     }
 
@@ -610,7 +610,7 @@ public sealed class PostSearchEndpointTests(ScfdApiFixture fixture)
         data.GetProperty("hits").EnumerateArray().Select(hit => hit.GetProperty("postId").GetGuid());
 
     [Fact]
-    public async Task Index_ShouldReuseUnchangedVectorsAndExcludeOldContentAndIneligibleSources()
+    public async Task Index_ShouldReuseUnchangedVectorsAndExcludeOldContentAndIneligiblePostSources()
     {
         var provider = new SearchEmbeddings();
         await using var host = ScfdApiFixture.CreateHost((await PostgresServer.SharedAsync()).NewDatabase("search_vectors"),
@@ -656,8 +656,8 @@ public sealed class PostSearchEndpointTests(ScfdApiFixture fixture)
         (await DataAsync(await SearchAsync(admin, request))).GetProperty("hits").GetArrayLength().Should().Be(0);
         (await DataAsync(await admin.PostAsync(index, null))).GetProperty("indexed").GetInt32().Should().Be(1);
 
-        (await services.GetRequiredService<IRegistrationBroker>().UpdateSourceAsync(work.SourceId,
-            new SourceUpdate { ModelProcessing = ModelProcessingMode.Off })).ValueOrThrow();
+        (await services.GetRequiredService<IRegistrationBroker>().UpdatePostSourceAsync(work.PostSourceId,
+            new PostSourceUpdate { ModelProcessing = ModelProcessingMode.Off })).ValueOrThrow();
         int callsBeforeOffSearch = provider.Calls;
         var off = await DataAsync(await SearchAsync(admin, Request(work, "watercolor")));
 
@@ -714,8 +714,8 @@ public sealed class PostSearchEndpointTests(ScfdApiFixture fixture)
         caller.Requests.Should().HaveCount(3);
         caller.Requests[^1].User.Should().StartWith("Question:");
 
-        (await services.GetRequiredService<IRegistrationBroker>().UpdateSourceAsync(work.SourceId,
-            new SourceUpdate { ModelProcessing = ModelProcessingMode.Off })).ValueOrThrow();
+        (await services.GetRequiredService<IRegistrationBroker>().UpdatePostSourceAsync(work.PostSourceId,
+            new PostSourceUpdate { ModelProcessing = ModelProcessingMode.Off })).ValueOrThrow();
         var insufficient = (await DataAsync(await SearchAsync(admin, request))).GetProperty("answer");
 
         insufficient.GetProperty("claims").GetArrayLength().Should().Be(0);
@@ -895,7 +895,7 @@ public sealed class PostSearchEndpointTests(ScfdApiFixture fixture)
         return ScriptedAiModelCaller.Answer(JsonSerializer.Serialize(new { scores }));
     }
 
-    private static async Task SeedSearchMatchesAsync(string database, SearchSource source, int count)
+    private static async Task SeedSearchMatchesAsync(string database, SearchPostSource source, int count)
     {
         await using var db = new NpgsqlConnection(database);
         await db.OpenAsync();
@@ -917,12 +917,12 @@ public sealed class PostSearchEndpointTests(ScfdApiFixture fixture)
             FROM sample JOIN posts ON id = post_id
             """, db);
         insert.Parameters.AddWithValue("count", count);
-        insert.Parameters.AddWithValue("source", source.SourceId);
+        insert.Parameters.AddWithValue("source", source.PostSourceId);
         insert.Parameters.AddWithValue("url", source.Url);
         (await insert.ExecuteNonQueryAsync()).Should().Be(count);
     }
 
-    private static PostSearchQuery Request(SearchSource source, string text) =>
+    private static PostSearchQuery Request(SearchPostSource source, string text) =>
         new() { SearchText = text, PageSize = 5 };
 
     private static Task<HttpResponseMessage> SearchAsync(HttpClient client, PostSearchQuery query, bool omitPageSize = false,
@@ -943,7 +943,7 @@ public sealed class PostSearchEndpointTests(ScfdApiFixture fixture)
             switch (field.Value.ValueKind)
             {
                 case JsonValueKind.Object:
-                    foreach (var parameter in QueryParameters(field.Value, field.Name == "sourceFilter" ? "" : name + "."))
+                    foreach (var parameter in QueryParameters(field.Value, field.Name == "postSourceFilter" ? "" : name + "."))
                         yield return parameter;
                     break;
                 case JsonValueKind.Array:
@@ -969,27 +969,27 @@ public sealed class PostSearchEndpointTests(ScfdApiFixture fixture)
         }
     }
 
-    private static async Task<SearchSource> RegisterAsync(IServiceProvider services, bool embeddings)
+    private static async Task<SearchPostSource> RegisterAsync(IServiceProvider services, bool embeddings)
     {
         var registry = services.GetRequiredService<IRegistrationBroker>();
         var slug = $"search-{Guid.NewGuid():N}";
         var tenant = (await registry.RegisterTenantAsync(new TenantRegistration { Slug = slug, Name = "Search fixture" })).ValueOrThrow();
-        return await RegisterSourceAsync(registry, tenant.Id, authority: 50);
+        return await RegisterPostSourceAsync(registry, tenant.Id, authority: 50);
     }
 
-    private static async Task<SearchSource> RegisterSourceAsync(IRegistrationBroker registry, Guid tenantId, short authority)
+    private static async Task<SearchPostSource> RegisterPostSourceAsync(IRegistrationBroker registry, Guid tenantId, short authority)
     {
         var host = $"search-{Guid.NewGuid():N}.example";
-        var source = (await registry.RegisterSourceAsync(new SourceRegistration
+        var source = (await registry.RegisterPostSourceAsync(new PostSourceRegistration
         {
-            Family = SourceFamily.Site, Handle = host, Authority = authority,
-            Posture = SourcePosture.OwnFetch,
+            Family = PostSourceFamily.Site, Handle = host, Authority = authority,
+            Posture = PostSourcePosture.OwnFetch,
         })).ValueOrThrow();
 
         return new(tenantId, source.Id, $"https://{host}/events/post");
     }
 
-    private static async Task<CaptureSaveResult> SaveAsync(IServiceProvider services, SearchSource source, string title, string text,
+    private static async Task<CaptureSaveResult> SaveAsync(IServiceProvider services, SearchPostSource source, string title, string text,
         string? originKey = null, DateTimeOffset? published = null, IReadOnlyList<PostDate>? dates = null,
         ListingProjection? listing = null)
     {
@@ -1008,11 +1008,11 @@ public sealed class PostSearchEndpointTests(ScfdApiFixture fixture)
             Extraction = new ExtractionStamp { NormVersion = "test@1", RulesVersion = "test@1" },
         };
 
-        return (await services.GetRequiredService<IPostBroker>().SaveCaptureAsync(source.SourceId, null, capture, envelope))
+        return (await services.GetRequiredService<IPostBroker>().SaveCaptureAsync(source.PostSourceId, null, capture, envelope))
             .ValueOrThrow();
     }
 
-    private sealed record SearchSource(Guid TenantId, Guid SourceId, string Url);
+    private sealed record SearchPostSource(Guid TenantId, Guid PostSourceId, string Url);
 
     private sealed class SearchEmbeddings : IPostSearchEmbeddings
     {

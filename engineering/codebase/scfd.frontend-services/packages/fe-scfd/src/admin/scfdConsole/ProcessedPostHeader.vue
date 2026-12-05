@@ -4,9 +4,9 @@ import { StringExtensions } from '@wow-two-beta/fe/foundation/formatters';
 import { InertPill, InertPillVariant } from '@wow-two-beta/fe/presentation/display';
 import { Tooltip } from '@wow-two-beta/fe/presentation/overlays';
 import {
-  type SourceListingSummary,
-  type SourceOverviewModel,
-  type SourceProcessedPostModel,
+  type PostSourceListingSummary,
+  type PostSourceOverviewModel,
+  type PostSourceProcessedPostModel,
   PostState,
   ProcessedSubjectType,
   ExtractionStatus,
@@ -23,13 +23,13 @@ import PostCardDates from './PostCardDates.vue';
 import { postCardAspectClass } from './PostGalleryStyles';
 import PostLanguagePill from './PostLanguagePill.vue';
 import ProviderMark from './ProviderMark.vue';
-import SourceIcon from './SourceIcon.vue';
-import SourceImage from './SourceImage.vue';
+import PostSourceIcon from './PostSourceIcon.vue';
+import PostSourceImage from './PostSourceImage.vue';
 import { kindGlyphOf, Glyph, ReportedKind } from './PostGlyphs';
 import { cardAnswer, subjectTypeWords, provenanceLines } from './ProcessedWords';
-import { imageSrcOf, webUrlOf } from './SourceWords';
+import { imageSrcOf, webUrlOf } from './PostSourceWords';
 import { Size } from '@wow-two-beta/fe/foundation/styles';
-import { UndeterminedLanguage } from './SourceSections';
+import { UndeterminedLanguage } from './PostSourceSections';
 import { ExtendedPlacement } from './ExtendedPlacement';
 
 /**
@@ -39,14 +39,14 @@ import { ExtendedPlacement } from './ExtendedPlacement';
 defineOptions({ name: 'ProcessedPostHeader' });
 const props = withDefaults(
   defineProps<{
-    source: Pick<SourceOverviewModel, 'sourceId' | 'family' | 'faviconUrl'>;
-    post: SourceProcessedPostModel;
+    source: Pick<PostSourceOverviewModel, 'postSourceId' | 'family' | 'faviconUrl'>;
+    post: PostSourceProcessedPostModel;
     /** The source's images in capture order, including private copies when available. */
     imageUrls?: readonly string[];
     /** Where the title links, stretched over the card; omitted, the header is the page's photo frame and has no title. */
     to?: ConsolePlace;
     /** The facts to show on a listing's card. */
-    listing?: SourceListingSummary;
+    listing?: PostSourceListingSummary;
   }>(),
   { imageUrls: undefined, to: undefined, listing: undefined },
 );
@@ -142,7 +142,7 @@ const offer = computed(() => listingOfferOf(props.listing?.transaction));
       </li>
       <slot name="listingStatus"></slot>
     </ul>
-    <SourceImage
+    <PostSourceImage
       v-if="props.to && image"
       :src="image"
       preset="s3"
@@ -157,7 +157,7 @@ const offer = computed(() => listingOfferOf(props.listing?.transaction));
     />
     <PhotoGallery v-else-if="!props.to && photos.length" :images="photos" :is-muted="removed" fixed-height />
     <div v-else class="absolute end-4 top-1/2 -z-10 -translate-y-1/2 opacity-35" aria-hidden="true">
-      <SourceIcon
+      <PostSourceIcon
         :family="props.source.family"
         :favicon-url="props.source.faviconUrl"
         :size="Size.Lg"

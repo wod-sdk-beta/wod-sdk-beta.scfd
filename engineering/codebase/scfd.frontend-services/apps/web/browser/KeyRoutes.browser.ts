@@ -31,11 +31,11 @@ import { SidebarRowClass, allowanceFor, declaredDeviceClass, reachAllowanceFor }
  * are keyed by what they are, not their order (`shootPage`).
  */
 
-const SourceId = '00000000-0000-4000-8000-000000000200';
+const PostSourceId = '00000000-0000-4000-8000-000000000200';
 const Routes = {
-  overview: `/sources/${SourceId}`,
-  posts: `/sources/${SourceId}/posts`,
-  runs: `/sources/${SourceId}/runs`,
+  overview: `/sources/${PostSourceId}`,
+  posts: `/sources/${PostSourceId}/posts`,
+  runs: `/sources/${PostSourceId}/runs`,
   sources: '/sources',
 } as const;
 

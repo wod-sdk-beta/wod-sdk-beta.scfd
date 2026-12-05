@@ -1,7 +1,7 @@
 import type { BuildYearRole, PropertyKind } from './WireVocabularies';
 
 /** Housing fields shipped with a source's post list. */
-export interface SourceListingSummary {
+export interface PostSourceListingSummary {
   readonly propertyKind?: string;
   readonly space?: ListingSpaceSummary;
   readonly rooms?: number;

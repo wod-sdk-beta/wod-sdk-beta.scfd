@@ -22,12 +22,12 @@ public static class RegistrationErrors
     public static AppError ApiKeyNotFound(Guid keyId) => AppErrorFactory.NotFound($"No API key has the id {keyId}.");
 
     /// <summary>Creates the error for an unknown source.</summary>
-    /// <param name="sourceId">The identifier no source has.</param>
-    public static AppError SourceNotFound(Guid sourceId) => AppErrorFactory.NotFound($"No source has the id {sourceId}.");
+    /// <param name="postSourceId">The identifier no source has.</param>
+    public static AppError PostSourceNotFound(Guid postSourceId) => AppErrorFactory.NotFound($"No source has the id {postSourceId}.");
 
     /// <summary>Creates the error for a handle another source of the family holds in the container.</summary>
     /// <param name="handle">The taken handle.</param>
-    public static AppError SourceExists(string handle) =>
+    public static AppError PostSourceExists(string handle) =>
         AppErrorFactory.Conflict($"The pool already has a source with the handle '{handle}' in this family.");
 
     /// <summary>Creates the error for an unknown post publisher.</summary>

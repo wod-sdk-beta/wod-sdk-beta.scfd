@@ -7,15 +7,15 @@ namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Search;
 internal sealed partial class PostSearchService
 {
     /// <inheritdoc />
-    public async Task<Result<PostSearchSources>> GetAllSources(CancellationToken cancellationToken)
+    public async Task<Result<PostSearchSources>> GetAllPostSources(CancellationToken cancellationToken)
     {
-        var sourcesResult = await registry.ListSourcesAsync(cancellationToken);
+        var postSourcesResult = await registry.ListPostSourcesAsync(cancellationToken);
 
-        if (sourcesResult is Result<IReadOnlyList<SourceModel>>.Failure sourceFailure)
-            return Result<PostSearchSources>.Fail(sourceFailure.Error);
+        if (postSourcesResult is Result<IReadOnlyList<PostSourceModel>>.Failure postSourceFailure)
+            return Result<PostSearchSources>.Fail(postSourceFailure.Error);
 
-        var sources = ((Result<IReadOnlyList<SourceModel>>.Success)sourcesResult).Value
-            .Where(source => source.TurnedOn && source.State != SourceState.Retired && source.Permission != SourcePermission.Denied)
+        var sources = ((Result<IReadOnlyList<PostSourceModel>>.Success)postSourcesResult).Value
+            .Where(source => source.TurnedOn && source.State != PostSourceState.Retired && source.Permission != PostSourcePermission.Denied)
             .Select(source => new PostSearchSource(source.Id, source.PostPublisherId, source.Name ?? source.Handle, source.Handle, source.Family,
                 source.State, source.ModelProcessing))
             .ToArray();

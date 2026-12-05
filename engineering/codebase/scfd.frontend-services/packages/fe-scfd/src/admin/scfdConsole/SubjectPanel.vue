@@ -23,7 +23,7 @@ import {
 
 import { placeText } from './ProcessedWords';
 
-import { dateOf } from './SourceWords';
+import { dateOf } from './PostSourceWords';
 import { useScfdConsole } from './ScfdConsole';
 
 import { ReadState } from './ReadState';
@@ -33,7 +33,7 @@ import { PlaceKind } from './PlaceKind';
 
 import { HttpStatus } from './HttpStatus';
 
-import { SourceTab } from './SourceTab';
+import { PostSourceTab } from './PostSourceTab';
 
 /**
  * One subject: its name above the page, then on a wide page the years it ran in a main column, newest first — the
@@ -145,8 +145,8 @@ onScopeDispose(() => {
 });
 
 function postPlace(post: SubjectPostModel) {
-  return post.sourceId
-    ? ({ kind: PlaceKind.Source, id: post.sourceId, tab: SourceTab.Posts, post: post.postId } as const)
+  return post.postSourceId
+    ? ({ kind: PlaceKind.Source, id: post.postSourceId, tab: PostSourceTab.Posts, post: post.postId } as const)
     : undefined;
 }
 </script>
@@ -200,7 +200,8 @@ function postPlace(post: SubjectPostModel) {
             <div>
               <dt class="text-muted-foreground">Posts</dt>
               <dd class="font-semibold">
-                {{ subject.posts }} from {{ subject.sources }} {{ subject.sources === 1 ? 'source' : 'sources' }}
+                {{ subject.posts }} from {{ subject.postSources }}
+                {{ subject.postSources === 1 ? 'source' : 'sources' }}
               </dd>
             </div>
             <div>
@@ -273,7 +274,7 @@ function postPlace(post: SubjectPostModel) {
                   </ConsoleLink>
                   <span v-else class="min-w-0 font-medium break-words">{{ post.title ?? 'Untitled post' }}</span>
                   <span class="text-muted-foreground">
-                    {{ post.source ?? 'Unknown source' }}
+                    {{ post.postSource ?? 'Unknown source' }}
                     <template v-if="post.postedAt">· {{ dateOf(post.postedAt) }}</template>
                   </span>
                 </li>

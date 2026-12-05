@@ -42,7 +42,7 @@ public sealed record SubjectSummaryModel
     public long Posts { get; init; }
 
     /// <summary>Gets how many sources published those posts.</summary>
-    public long Sources { get; init; }
+    public long PostSources { get; init; }
 
     /// <summary>Gets when a post last bound to it.</summary>
     public required DateTimeOffset LastSeenAtUtc { get; init; }

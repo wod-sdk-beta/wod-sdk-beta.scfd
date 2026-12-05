@@ -17,11 +17,11 @@ describe('registry client', () => {
   it('reads the pool from the envelope and sends the key', async () => {
     const { fetch, client } = clientAnswering(() => Response.json({ data: [{ id: 's-1' }] }), 'hv_key');
 
-    const result = await client.listSources();
+    const result = await client.listPostSources();
 
     expect(result.ok && result.value).toEqual([{ id: 's-1' }]);
     const request = requestOf(fetch);
-    expect(request.url).toBe(`${serviceUrl}/api/sources`);
+    expect(request.url).toBe(`${serviceUrl}/api/post-sources`);
     expect(request.headers.get('X-Api-Key')).toBe('hv_key');
   });
 
@@ -36,7 +36,7 @@ describe('registry client', () => {
   it('rejects a list whose items carry no id', async () => {
     const { client } = clientAnswering(() => Response.json({ data: [{ kind: 'pool' }] }));
 
-    const result = await client.listSources();
+    const result = await client.listPostSources();
 
     expect(result.ok).toBe(false);
   });
@@ -58,6 +58,6 @@ describe('registry client', () => {
 
   it('keeps sources to their id check', async () => {
     const { client } = clientAnswering(() => Response.json({ data: [{ id: 's-1' }] }));
-    expect((await client.listSources()).ok).toBe(true);
+    expect((await client.listPostSources()).ok).toBe(true);
   });
 });

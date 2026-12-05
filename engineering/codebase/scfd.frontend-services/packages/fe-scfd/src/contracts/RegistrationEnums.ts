@@ -17,7 +17,7 @@ export const ApiKeyState = {
 
 export type ApiKeyState = (typeof ApiKeyState)[keyof typeof ApiKeyState];
 /** Defines the source family. */
-export const SourceFamily = {
+export const PostSourceFamily = {
   /** Refers to the page family. */
   Page: 'page',
   /** Refers to the structured family. */
@@ -54,9 +54,9 @@ export const SourceFamily = {
   Manual: 'manual',
 } as const;
 
-export type SourceFamily = (typeof SourceFamily)[keyof typeof SourceFamily];
+export type PostSourceFamily = (typeof PostSourceFamily)[keyof typeof PostSourceFamily];
 /** Defines the source posture. */
-export const SourcePosture = {
+export const PostSourcePosture = {
   /** Refers to the official posture. */
   Official: 'official',
   /** Refers to the licensed provider posture. */
@@ -67,9 +67,9 @@ export const SourcePosture = {
   ConsentedIntake: 'consentedIntake',
 } as const;
 
-export type SourcePosture = (typeof SourcePosture)[keyof typeof SourcePosture];
+export type PostSourcePosture = (typeof PostSourcePosture)[keyof typeof PostSourcePosture];
 /** Defines the source permission. */
-export const SourcePermission = {
+export const PostSourcePermission = {
   /** Refers to the open permission. */
   Open: 'open',
   /** Refers to the restricted permission. */
@@ -80,7 +80,7 @@ export const SourcePermission = {
   Denied: 'denied',
 } as const;
 
-export type SourcePermission = (typeof SourcePermission)[keyof typeof SourcePermission];
+export type PostSourcePermission = (typeof PostSourcePermission)[keyof typeof PostSourcePermission];
 /** Defines how a model may process a source's posts: never, on operator runs only, or automatically. */
 export const ModelProcessingMode = {
   /** Refers to the off mode. */
@@ -102,7 +102,7 @@ export const RobotsPolicy = {
 
 export type RobotsPolicy = (typeof RobotsPolicy)[keyof typeof RobotsPolicy];
 /** Defines the source state. */
-export const SourceState = {
+export const PostSourceState = {
   /** Refers to the active state. */
   Active: 'active',
   /** Refers to the paused state. */
@@ -117,7 +117,7 @@ export const SourceState = {
   Retired: 'retired',
 } as const;
 
-export type SourceState = (typeof SourceState)[keyof typeof SourceState];
+export type PostSourceState = (typeof PostSourceState)[keyof typeof PostSourceState];
 /** Defines the pipeline state. */
 export const PipelineState = {
   /** Refers to the proposed state. */

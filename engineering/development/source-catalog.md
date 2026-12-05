@@ -7,7 +7,7 @@ registry, the marketplace sites); the instance's own database records which of t
 Sources page lists only turned-on sources, and Available lists the rest. Turning a source off disables it on that
 instance: its rows, posts, captures, runs and settings stay, and it can be turned on again.
 
-Code: the seam `ISourceCatalog` in `packages/Abstractions/Sources/`; the record, the gate fragment and the broker in
+Code: the seam `IPostSourceCatalog` in `packages/Abstractions/Sources/`; the record, the gate fragment and the broker in
 `packages/Module/Catalog/` (lead doc `catalog.md`); the routes in `packages/Hosting/Sources/`; the catalogs in
 `sources/Module/Ocharo/` and `sources/Module/Marketplace/`; the `sources catalog` verb in
 `service/Scfd.Api/Sources/`. Developer, 2026-11-21: "instance itself will be able to configure which sources
@@ -26,7 +26,7 @@ will be ever turned on - saved in db"; "we can remove afisha etc from this one -
   starts collecting anywhere by itself.
 - A publisher with no collectible channel (`planned`, `reference`, `manual`) is no entry, since nothing of it could run.
 - A source row links to its entry through `scfd.post_sources.catalog_key`. A source with no key, registered by hand through
-  `POST api/sources`, stays outside the catalog and is listed and run as before.
+  `POST api/post-sources`, stays outside the catalog and is listed and run as before.
 
 ## Every source has a publisher
 
@@ -51,8 +51,8 @@ Developer, 2026-11-25: every source has a publisher, a lone source included.
   load every registry route, preset seed and marketplace profile, run setup against the fake registry and fail naming a
   source with no publisher.
 - **`Other`.** The console's `Other` bucket is only a safety net for sources added at runtime, such as a user's feed or a
-  site registered by hand through `POST api/sources`. To file one: `POST api/post-publishers` declares the publisher, then
-  `PUT api/sources/{id}` with `{ "postPublisherId": "…" }` moves the source under it (both operator, `ManageSources`).
+  site registered by hand through `POST api/post-sources`. To file one: `POST api/post-publishers` declares the publisher, then
+  `PUT api/post-sources/{id}` with `{ "postPublisherId": "…" }` moves the source under it (both operator, `ManagePostSources`).
 
 ## States
 
@@ -86,9 +86,9 @@ it, and every gate reads it when it acts, not when the work was queued.
 | Capture | the work claim (`ScfdEngine.ClaimAsync`) | leaves its queued work queued and unclaimed |
 | Capture writes and imports | `ModulePostBroker.SaveCaptureAsync` | refused |
 | AI: tags, extraction, subjects, re-runs, the Post Content Processing stage | the model-processing fragments (`PostTagsStore.AutoSql`, `ModeSql`), re-checked at claim | reads as `off`: queues nothing, and drops queued work at claim as mode `off` does; `processing rerun` restores it |
-| Image copies | the source-asset worker (`SourceAssetStore`) | leaves its queued copies queued and unfetched |
+| Image copies | the source-asset worker (`PostSourceAssetStore`) | leaves its queued copies queued and unfetched |
 | Delivery | the event writes and the selector scope | writes no event for a post whose every link is an off source |
-| Section staging at boot | `ReconcileScfdSourceSectionsAsync` | is skipped |
+| Section staging at boot | `ReconcileScfdPostSourceSectionsAsync` | is skipped |
 
 - Turning off takes the scheduler lock the master pause takes; a step already in flight may finish.
 - Turning on again resumes the source as it was: neither switch changes its pause, schedules, sections or
@@ -108,7 +108,7 @@ it, and every gate reads it when it acts, not when the work was queued.
 ## Who switches
 
 - Platform operators only: `Scfd:Console:OperatorSubjectIds`, the operator API key and operator service clients.
-  The switch needs the `ManageSources` policy; the catalog read needs the operator too, since it lists the whole
+  The switch needs the `ManagePostSources` policy; the catalog read needs the operator too, since it lists the whole
   registry, not one tenant's sources.
 - A tenant caller sees neither the catalog nor Available; its Sources page leaves off sources out as well.
 
@@ -116,11 +116,11 @@ it, and every gate reads it when it acts, not when the work was queued.
 
 | Route | Policy | Does |
 |---|---|---|
-| `GET api/sources/catalog` | operator | lists every entry: key, catalog, name, hosts, channel count, state, changed at and by, and the sources it set up (id, name) |
-| `PUT api/sources/catalog/{key}` `{ "turnedOn": true }` | `ManageSources` | turns the entry on; a `new` entry is [set up first](#setting-up-on-turn-on) |
-| `PUT api/sources/catalog/{key}` `{ "turnedOn": false }` | `ManageSources` | turns the entry off; a `new` entry gets an off record and nothing is set up |
-| `GET api/sources/overview` | as before | leaves off sources out |
-| `GET api/sources`, `GET api/sources/{id}` | as before | carry `catalogKey` and `turnedOn`; an off source still answers, so its page opens from Available |
+| `GET api/post-sources/catalog` | operator | lists every entry: key, catalog, name, hosts, channel count, state, changed at and by, and the sources it set up (id, name) |
+| `PUT api/post-sources/catalog/{key}` `{ "turnedOn": true }` | `ManagePostSources` | turns the entry on; a `new` entry is [set up first](#setting-up-on-turn-on) |
+| `PUT api/post-sources/catalog/{key}` `{ "turnedOn": false }` | `ManagePostSources` | turns the entry off; a `new` entry gets an off record and nothing is set up |
+| `GET api/post-sources/overview` | as before | leaves off sources out |
+| `GET api/post-sources`, `GET api/post-sources/{id}` | as before | carry `catalogKey` and `turnedOn`; an off source still answers, so its page opens from Available |
 
 - An unknown key answers 404. A set-up that fails answers 409 with its reason, and the record stays as it was.
 - The verb `sources catalog [--state new|on|off]`, `sources catalog on <key>` and `sources catalog off <key>` does the
@@ -142,7 +142,7 @@ it, and every gate reads it when it acts, not when the work was queued.
 - A bulk setup (`ocharo setup` with no `--publisher`, `marketplace setup --profile`) skips an `off` entry and lists it under
   `skipped`, so it never turns an operator's deliberate off back on.
 - `ocharo setup --publisher <id>` names the entry, so it turns that publisher on even when it was off.
-- `POST api/ocharo/sources/setup` and `POST api/marketplace/{profile}/setup` follow the same rules.
+- `POST api/ocharo/post-sources/setup` and `POST api/marketplace/{profile}/setup` follow the same rules.
 
 ## Console
 

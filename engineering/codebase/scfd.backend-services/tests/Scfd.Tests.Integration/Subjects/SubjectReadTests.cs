@@ -24,10 +24,10 @@ public sealed class SubjectReadTests
     private const string Tfw = "Tashkent Fashion Week";
 
     [Fact]
-    public async Task Search_ShouldReturnTheYears_AndAYearsPostsShouldSpanTwoSources()
+    public async Task Search_ShouldReturnTheYears_AndAYearsPostsShouldSpanTwoPostSources()
     {
         await using var host = await StartAsync();
-        var moda = await host.SourceAsync("moda.uz");
+        var moda = await host.PostSourceAsync("moda.uz");
         var (first, created) = await host.EventAsync("tfw-2025", Event(Tfw, "Toshkent moda haftaligi", [Run("2025-10-20", "2025-10-25")]));
         var (second, _) = await host.EventAsync("nedelya", Event(Tfw, "Неделя моды в Ташкенте", [Run("2026-10-19", "2026-10-24")], city: "Ташкент"),
             moda, "moda.uz");
@@ -41,12 +41,12 @@ public sealed class SubjectReadTests
         hit.Aliases.Should().Contain("Неделя моды в Ташкенте");
         hit.Years.Select(year => (year.Year, year.Occurrences, year.Predicted, year.Posts))
             .Should().Equal((2025, 1L, false, 1L), (2026, 1L, false, 2L), (2027, 0L, true, 0L));
-        (hit.Posts, hit.Sources, hit.Occurrences, hit.Predicted).Should().Be((3L, 2L, 2L, new DateOnly(2027, 10, 19)));
+        (hit.Posts, hit.PostSources, hit.Occurrences, hit.Predicted).Should().Be((3L, 2L, 2L, new DateOnly(2027, 10, 19)));
 
         var year = (await host.Reads().ListPostsAsync(subjectId, 2026)).ValueOrThrow();
 
         year.Data.Select(post => post.PostId).Should().BeEquivalentTo([second, third]);
-        year.Data.Select(post => post.Source).Should().BeEquivalentTo(["moda.uz", "mstar.uz"], "the year's posts come from both sources");
+        year.Data.Select(post => post.PostSource).Should().BeEquivalentTo(["moda.uz", "mstar.uz"], "the year's posts come from both sources");
         year.Data.Should().OnlyContain(post => post.Year == 2026 && post.Role == SubjectRoles.Announcement && post.OccurrenceId != null);
         year.Data.Select(post => post.Link).Should().BeEquivalentTo(["https://moda.uz/nedelya", "https://mstar.uz/tfw-2026"]);
         year.Data.Select(post => post.Title).Should().BeEquivalentTo(["nedelya", "tfw-2026"], "titles only, never the text");
@@ -155,7 +155,7 @@ public sealed class SubjectReadTests
         changes[3].Changes.Should().Equal("cadence");
         (changes[4].RelatedSubjectId, changes[5].RelatedSubjectId).Should().Be((two, one));
 
-        var olx = await host.SourceAsync("www.olx.uz");
+        var olx = await host.PostSourceAsync("www.olx.uz");
         const string owner = "https://www.olx.uz/list/user/one/";
         var ad = await host.PostAsync("a1", "Ijaraga 2 xonali kvartira 500", olx, "www.olx.uz", owner);
         await host.ExtractAsync(ad, "extract-listing", Listing(500m), "real-estate/apartments");

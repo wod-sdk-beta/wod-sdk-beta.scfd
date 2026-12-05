@@ -46,28 +46,28 @@ internal sealed class ApiRegistrationBroker(HttpClient http) : IRegistrationBrok
         SendAsync<ApiKeyModel>(HttpMethod.Delete, $"{TenantKeys(tenantId)}/{keyId}", null, cancellationToken);
 
     /// <inheritdoc />
-    public Task<Result<SourceModel>> RegisterSourceAsync(SourceRegistration registration, CancellationToken cancellationToken = default) =>
-        SendAsync<SourceModel>(HttpMethod.Post, RegistrationRouteConstants.Sources, registration, cancellationToken);
+    public Task<Result<PostSourceModel>> RegisterPostSourceAsync(PostSourceRegistration registration, CancellationToken cancellationToken = default) =>
+        SendAsync<PostSourceModel>(HttpMethod.Post, RegistrationRouteConstants.PostSources, registration, cancellationToken);
 
     /// <inheritdoc />
-    public Task<Result<SourceModel>> GetSourceAsync(Guid sourceId, CancellationToken cancellationToken = default) =>
-        SendAsync<SourceModel>(HttpMethod.Get, $"{RegistrationRouteConstants.Sources}/{sourceId}", null, cancellationToken);
+    public Task<Result<PostSourceModel>> GetPostSourceAsync(Guid postSourceId, CancellationToken cancellationToken = default) =>
+        SendAsync<PostSourceModel>(HttpMethod.Get, $"{RegistrationRouteConstants.PostSources}/{postSourceId}", null, cancellationToken);
 
     /// <inheritdoc />
-    public Task<Result<IReadOnlyList<SourceModel>>> ListSourcesAsync(CancellationToken cancellationToken = default) =>
-        SendAsync<IReadOnlyList<SourceModel>>(HttpMethod.Get, RegistrationRouteConstants.Sources, null, cancellationToken);
+    public Task<Result<IReadOnlyList<PostSourceModel>>> ListPostSourcesAsync(CancellationToken cancellationToken = default) =>
+        SendAsync<IReadOnlyList<PostSourceModel>>(HttpMethod.Get, RegistrationRouteConstants.PostSources, null, cancellationToken);
 
     /// <inheritdoc />
-    public Task<Result<SourceModel>> UpdateSourceAsync(Guid sourceId, SourceUpdate update, CancellationToken cancellationToken = default) =>
-        SendAsync<SourceModel>(HttpMethod.Put, $"{RegistrationRouteConstants.Sources}/{sourceId}", update, cancellationToken);
+    public Task<Result<PostSourceModel>> UpdatePostSourceAsync(Guid postSourceId, PostSourceUpdate update, CancellationToken cancellationToken = default) =>
+        SendAsync<PostSourceModel>(HttpMethod.Put, $"{RegistrationRouteConstants.PostSources}/{postSourceId}", update, cancellationToken);
 
     /// <inheritdoc />
     public Task<Result<PostPublisherModel>> DeclarePostPublisherAsync(PostPublisherDeclaration declaration, CancellationToken cancellationToken = default) =>
-        SendAsync<PostPublisherModel>(HttpMethod.Post, SourceRouteConstants.PostPublishers, declaration, cancellationToken);
+        SendAsync<PostPublisherModel>(HttpMethod.Post, PostSourceRouteConstants.PostPublishers, declaration, cancellationToken);
 
     /// <inheritdoc />
     public Task<Result<IReadOnlyList<PostPublisherModel>>> ListPostPublishersAsync(CancellationToken cancellationToken = default) =>
-        SendAsync<IReadOnlyList<PostPublisherModel>>(HttpMethod.Get, SourceRouteConstants.PostPublishers, null, cancellationToken);
+        SendAsync<IReadOnlyList<PostPublisherModel>>(HttpMethod.Get, PostSourceRouteConstants.PostPublishers, null, cancellationToken);
 
     /// <inheritdoc />
     public Task<Result<PipelineModel>> DeclarePipelineAsync(PipelineDeclaration declaration, CancellationToken cancellationToken = default) =>

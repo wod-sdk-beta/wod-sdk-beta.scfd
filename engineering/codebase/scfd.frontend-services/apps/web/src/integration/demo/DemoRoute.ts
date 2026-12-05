@@ -14,8 +14,8 @@ export const DemoResource = {
   Runs: 'runs',
   /** Refers to the settings resource. */
   Settings: 'settings',
-  /** Refers to the sources resource. */
-  Sources: 'sources',
+  /** Refers to the post-sources resource. */
+  PostSources: 'post-sources',
   /** Refers to the subscriptions resource. */
   Subscriptions: 'subscriptions',
   /** Refers to the tenants resource. */
@@ -34,8 +34,8 @@ export const DemoItem = {
   Events: 'events',
   /** Refers to the overview item. */
   Overview: 'overview',
-  /** Refers to the source-images item. */
-  SourceImages: 'source-images',
+  /** Refers to the post-source-images item. */
+  PostSourceImages: 'post-source-images',
 } as const;
 
 export type DemoItem = (typeof DemoItem)[keyof typeof DemoItem];
