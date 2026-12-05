@@ -1,6 +1,6 @@
 # SCFD — Backlog
 
-*Last updated: 2026-12-04*
+*Last updated: 2026-12-05*
 
 Every unbuilt item, grouped; top of each group = next. Shipped work lives in [`version-track/`](version-track/).
 Shape: wow-two-ws/conventions/planning/version-track/version-track.md
@@ -186,6 +186,12 @@ Shape: wow-two-ws/conventions/planning/version-track/version-track.md
 - [ ] Add a real browser renderer behind `IBrowserRenderer`
 - [ ] Ability to prove each resolver against a fake origin that raises its blocker
 - [ ] Ability to pause only the blocked level and read why in the console
+
+### Iteration 54 — Parser drift detection
+
+- [ ] Ability to detect a source's changed page classes before they corrupt posts
+  - [ ] Sample several posts per source and compare which fields each parse fills
+  - [ ] Flag a source whose parses still succeed but stop filling a field they used to fill
 
 ### Verification
 

@@ -60,6 +60,13 @@ requires durable data-protection keys. The image serves the console at `/` besid
   processed post keeps one row per raw revision, so the subject and dedup stages never re-parse, and a re-run with a
   newer prompt replaces that revision's row; the subject is the one merged version, rewritten in place with a revision
   number and field sources naming the post revision behind each field, never a copy.
+- 2026-12-05 — capture bodies: the raw page HTML is kept 60 days after capture, so a fixed parser can re-read pages
+  and recover fields such as image URLs; a parse that misses a field its source always has (images, price) counts as
+  failed and writes no revision.
+- 2026-12-05 — deletion: the link and the subject carry the deleted-externally state; the raw post gets no new revision
+  when its link is deleted.
+- 2026-12-05 — a processed post is one generic classification row plus one domain table (listing or event) for that
+  domain's fields.
 
 ## Acceptance
 
