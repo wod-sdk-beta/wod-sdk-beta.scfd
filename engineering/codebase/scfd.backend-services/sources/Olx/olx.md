@@ -32,11 +32,17 @@ edit to that file: `tools/olx-categories.py` regenerates it from a fresh read
 
 ## Fields an ad always carries
 
-A detail ad that misses one is a failed parse: no capture revision is written and the run records the failure
-(`ICaptureReader.MissingFields`). OLX names `images` and `price` only in the categories below; an availability check still
-reads such a page. Other categories name none, since job, giveaway and unmeasured ads may publish neither.
+A detail ad that misses one is a failed parse (`ICaptureReader.MissingFields`). The engine writes no capture revision
+and the run records the failure; the collection broker fails the read as `UnexpectedContent`. Both call
+`ReadWithRequiredFieldsAsync` (`sources/Collection`); an availability check still reads such a page.
+
+OLX names `images` and `price` only in the categories below. The deepest category of the tree that the ad's path names
+decides: a city, region, `/oz/` or `/ru/` segment changes nothing, and a sibling such as `komnaty_arenda` stays
+unchecked. Other categories name none, since job, giveaway and unmeasured ads may publish neither.
+
+Measured 2026-12-05.
 
 | Category path | Evidence |
 |---|---|
 | `/nedvizhimost/kvartiry/arenda-dolgosrochnaya` | 10 of 10 earlier SCFD captures of long-term rentals carried photos and a price; 931 of 931 archived OLX housing rows carried a price (`engineering/research/housing-listing-analysis-2026-11/`) |
-| `/nedvizhimost/kvartiry/arenda-dolgosrochnaya/kvartiry_arenda` | the same rentals: the apartments child of that category |
+| `/nedvizhimost/kvartiry/arenda-dolgosrochnaya/kvartiry_arenda` | inferred from the same rentals as the apartments child of that category, not measured separately |

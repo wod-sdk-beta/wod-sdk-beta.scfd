@@ -27,6 +27,7 @@ public sealed class SaleReader(ISourceCollectionBroker<OlxGetAllRequest> olx)
 - A catalog is read by a category of OLX.uz's own tree, newest first, with an optional region slug, or by a saved URL,
   which carries its own filters. `Query`, `Deals` and internal categories are refused.
 - An ad is read by URL only; a request by id fails validation. A gone ad fails `NotFound`.
+- A long-term apartment rental with no photo or no price is a failed parse, `UnexpectedContent`.
 - Requests to the host are at least 2 seconds apart, and the broker saves nothing.
 
 ## Reader

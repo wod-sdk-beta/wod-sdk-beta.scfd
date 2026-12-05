@@ -1,5 +1,5 @@
-using WoW.Two.Sdk.Beta.Be.Foundation.Errors;
 using WoW.Two.Sdk.Beta.Be.Foundation.Results;
+using WoW.Two.Sdk.Beta.Be.Sources.Collection.Extensions;
 using WoW.Two.Sdk.Beta.Be.Sources.Fetching;
 using WoW.Two.Sdk.Beta.Be.Sources.Readers;
 using WoW.Two.Sdk.Beta.Be.Scfd.Steps;
@@ -142,7 +142,7 @@ public sealed class GenericStepBroker : IStepBroker
         {
             var reader = readers.FirstOrDefault(candidate => candidate.CanRead(document));
 
-            return reader is null ? null : RefuseIncomplete(reader, await reader.ReadAsync(document, cancellationToken));
+            return reader is null ? null : await reader.ReadWithRequiredFieldsAsync(document, cancellationToken);
         }, result => result switch
         {
             Result<CaptureReadResult>.Success parsedResponse => new(Input: 1,
@@ -199,17 +199,6 @@ public sealed class GenericStepBroker : IStepBroker
                 ExternalKey = capture.ExternalKey, Signal = LinkSignal.Present, Reason = "seen_again", HttpStatus = document.StatusCode,
             }).ToList(),
         };
-    }
-
-    /// <summary>Fails a read whose capture misses a field its source always has, so no capture revision is written.</summary>
-    private static Result<CaptureReadResult> RefuseIncomplete(ICaptureReader reader, Result<CaptureReadResult> read)
-    {
-        if (read is not Result<CaptureReadResult>.Success success) return read;
-
-        string[] missing = [.. success.Value.Captures.SelectMany(reader.MissingFields).Distinct(StringComparer.Ordinal)];
-
-        return missing.Length == 0 ? read : Result<CaptureReadResult>.Fail(AppErrorFactory.Validation(
-            $"The parse missed {string.Join(" and ", missing)}, which this source always has."));
     }
 
     private static Task<LinkObservation?> InspectLinkAsync(ILinkAvailabilityReader availability, FetchedDocument document,

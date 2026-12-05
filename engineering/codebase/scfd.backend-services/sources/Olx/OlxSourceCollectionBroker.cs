@@ -1,4 +1,3 @@
-using System.Text.Json;
 using System.Text.RegularExpressions;
 using WoW.Two.Sdk.Beta.Be.Foundation.Results;
 using WoW.Two.Sdk.Beta.Be.Sources.Categories;
@@ -92,40 +91,8 @@ public sealed partial class OlxSourceCollectionBroker : StaticSourceCollectionBr
 
     /// <summary>Finds the category of the real-estate path the reader took from the ad's page; without one, or with a path
     /// of any other shape, places nothing.</summary>
-    private static OlxExternalCategory? Place(Capture capture)
-    {
-        if (PublishedPath(capture) is not { } path)
-            return null;
-
-        var segments = path.Split('/', StringSplitOptions.RemoveEmptyEntries);
-        if (segments is ["oz" or "ru", ..])
-            segments = segments[1..];
-
-        // The path itself, then each parent: OLX often appends the city as one more segment.
-        for (int length = segments.Length; length > 0; length--)
-        {
-            if (OlxCategoryTrees.External.TryFindByRoute("/" + string.Join('/', segments[..length]), out var node))
-                return new OlxExternalCategory(node.Key);
-        }
-
-        return null;
-    }
-
-    /// <summary>Reads <c>sourceFields.fields.categoryPath</c> from the capture's structured nodes.</summary>
-    private static string? PublishedPath(Capture capture)
-    {
-        foreach (var node in capture.Structured)
-        {
-            if (Member(node, "sourceFields") is { } source && Member(source, "fields") is { } fields
-                && Member(fields, "categoryPath") is { ValueKind: JsonValueKind.String } path)
-                return path.GetString();
-        }
-
-        return null;
-    }
-
-    private static JsonElement? Member(JsonElement owner, string name) =>
-        owner.ValueKind == JsonValueKind.Object && owner.TryGetProperty(name, out var value) ? value : null;
+    private static OlxExternalCategory? Place(Capture capture) =>
+        OlxCaptureReader.CategoryNode(capture) is { } node ? new OlxExternalCategory(node.Key) : null;
 
     [GeneratedRegex(@"^[a-z0-9]+([-_][a-z0-9]+)*\z", RegexOptions.CultureInvariant)]
     private static partial Regex RegionSlug();

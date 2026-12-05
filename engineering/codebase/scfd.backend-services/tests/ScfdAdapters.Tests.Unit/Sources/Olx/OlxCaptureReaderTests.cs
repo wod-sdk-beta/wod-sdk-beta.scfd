@@ -300,18 +300,26 @@ public sealed class OlxCaptureReaderTests
     }
 
     [Theory]
-    [InlineData("kvartiry/arenda-dolgosrochnaya", true, true, "")]
-    [InlineData("kvartiry/arenda-dolgosrochnaya", false, true, "images")]
-    [InlineData("kvartiry/arenda-dolgosrochnaya", true, false, "price")]
-    [InlineData("kvartiry/arenda-dolgosrochnaya/kvartiry_arenda", false, false, "images,price")]
-    [InlineData("kvartiry/arenda-dolgosrochnaya/komnaty_arenda", false, false, "")]
-    [InlineData("doma/arenda-dolgosrochnaya", false, false, "")]
+    [InlineData("/nedvizhimost/kvartiry/arenda-dolgosrochnaya/", true, true, "")]
+    [InlineData("/nedvizhimost/kvartiry/arenda-dolgosrochnaya/", false, true, "images")]
+    [InlineData("/nedvizhimost/kvartiry/arenda-dolgosrochnaya/", true, false, "price")]
+    [InlineData("/nedvizhimost/kvartiry/arenda-dolgosrochnaya/kvartiry_arenda/", false, false, "images,price")]
+    [InlineData("/nedvizhimost/kvartiry/arenda-dolgosrochnaya/tashkent/", false, false, "images,price")]
+    [InlineData("/nedvizhimost/kvartiry/arenda-dolgosrochnaya/toshkent-oblast/", false, false, "images,price")]
+    [InlineData("/nedvizhimost/kvartiry/arenda-dolgosrochnaya/kvartiry_arenda/tashkent/", false, false, "images,price")]
+    [InlineData("/oz/nedvizhimost/kvartiry/arenda-dolgosrochnaya/", false, false, "images,price")]
+    [InlineData("/ru/nedvizhimost/kvartiry/arenda-dolgosrochnaya/", false, false, "images,price")]
+    [InlineData("/oz/nedvizhimost/kvartiry/arenda-dolgosrochnaya/kvartiry_arenda/tashkent/", false, false, "images,price")]
+    [InlineData("/nedvizhimost/kvartiry/arenda-dolgosrochnaya/komnaty_arenda/", false, false, "")]
+    [InlineData("/oz/nedvizhimost/kvartiry/arenda-dolgosrochnaya/komnaty_arenda/tashkent/", false, false, "")]
+    [InlineData("/nedvizhimost/kvartiry/prodazha/tashkent/", false, false, "")]
+    [InlineData("/nedvizhimost/doma/arenda-dolgosrochnaya/tashkent/", false, false, "")]
     public async Task MissingFields_ShouldNameImagesAndPrice_OnlyInACategoryThatAlwaysCarriesThem(
-        string category, bool photo, bool price, string expected)
+        string path, bool photo, bool price, string expected)
     {
         var reader = new OlxCaptureReader();
         string markup = "<div data-testid='offer_title'><h4>Flat</h4></div><div data-testid='ad_description'><div>Two rooms</div></div>"
-            + $"<nav data-testid='breadcrumbs'><a href='/nedvizhimost/{category}/'>Category</a></nav>"
+            + $"<nav data-testid='breadcrumbs'><a href='{path}'>Category</a></nav>"
             + (photo ? "<img data-testid='swiper-image' src='https://frankfurt.apollo.olxcdn.com/v1/files/a/image'>" : "")
             + (price ? "<div data-testid='ad-price-container'><h3>700 USD</h3></div>" : "");
 

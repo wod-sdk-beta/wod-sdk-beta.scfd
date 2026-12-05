@@ -1,11 +1,12 @@
 using WoW.Two.Sdk.Beta.Be.Foundation.Results;
+using WoW.Two.Sdk.Beta.Be.Sources.Collection.Extensions;
 using WoW.Two.Sdk.Beta.Be.Sources.Fetching;
 using WoW.Two.Sdk.Beta.Be.Sources.Readers;
 
 namespace WoW.Two.Sdk.Beta.Be.Sources.Collection;
 
-/// <summary>Turns a fetched or rendered page into a collected page: availability evidence, the reader, the shell check. An
-/// ad page the reader refuses is gone when the availability evidence says it was removed.</summary>
+/// <summary>Turns a fetched or rendered page into a collected page: availability evidence, the reader, the required fields,
+/// the shell check. An ad page the reader refuses is gone when the availability evidence says it was removed.</summary>
 internal static class PageReading
 {
     internal const string RenderRequiredWarning = "render_required";
@@ -56,7 +57,7 @@ internal static class PageReading
         var reader = request.Readers.FirstOrDefault(candidate => candidate.CanRead(document));
         if (reader is null)
             return new() { Outcome = FetchOutcome.Unrecognized, Document = document, ResourceUsage = resourceUsage, Message = "No reader understood the response." };
-        var read = await reader.ReadAsync(document, cancellationToken);
+        var read = await reader.ReadWithRequiredFieldsAsync(document, cancellationToken);
         if (read is not Result<CaptureReadResult>.Success parsed)
         {
             // A source that marks the item removed answers 200 with a page its reader refuses; that ad is gone.

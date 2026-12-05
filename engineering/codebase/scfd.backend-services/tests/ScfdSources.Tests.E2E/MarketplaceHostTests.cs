@@ -496,6 +496,7 @@ public sealed class MarketplaceHostTests
                 html = $"<div data-testid='offer_title'><h4>Сдаётся квартира {id}</h4></div>"
                     + "<div data-testid='ad_description'><div>Долгосрочная аренда, Юнусабад</div></div>"
                     + "<nav data-testid='breadcrumbs'><a href='/nedvizhimost/kvartiry/arenda-dolgosrochnaya/tashkent/'>Квартиры</a></nav>"
+                    + "<img data-testid='swiper-image' src='https://frankfurt.apollo.olxcdn.com/v1/files/a/image'>"
                     + $"<div data-testid='ad-parameters-container'><p>Количество комнат: {(id == "Ab12" ? 2 : 3)}</p></div>"
                     + "<div data-testid='ad-price-container'><h3>5 000 000 сум</h3></div>";
             }

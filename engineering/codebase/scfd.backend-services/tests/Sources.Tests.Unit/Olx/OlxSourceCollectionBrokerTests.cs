@@ -124,6 +124,34 @@ public sealed class OlxSourceCollectionBrokerTests
     }
 
     [Theory]
+    [InlineData("/nedvizhimost/kvartiry/arenda-dolgosrochnaya/", false, true, "images")]
+    [InlineData("/oz/nedvizhimost/kvartiry/arenda-dolgosrochnaya/tashkent/", true, false, "price")]
+    [InlineData("/nedvizhimost/kvartiry/arenda-dolgosrochnaya/kvartiry_arenda/toshkent-oblast/", false, false, "images and price")]
+    public async Task GetById_ShouldFailTheParse_WhenTheAdMissesAFieldItsCategoryAlwaysCarries(
+        string published, bool photo, bool price, string missing)
+    {
+        pages.Page(OlxPages.Ad, OlxPages.AdPage(published, photo, price));
+
+        var result = await broker.GetByIdAsync(new SourceGetByIdRequest { Url = OlxPages.Ad });
+
+        var error = result.Should().BeOfType<Result<SourceCollectionItem>.Failure>().Which.Error;
+        SourceCollectionErrors.Outcome(error).Should().Be(FetchOutcome.UnexpectedContent);
+        error.Message.Should().Contain($"The parse missed {missing}, which this source always has.");
+    }
+
+    [Theory]
+    [InlineData("/nedvizhimost/kvartiry/arenda-dolgosrochnaya/komnaty_arenda/tashkent/")]
+    [InlineData("/nedvizhimost/kvartiry/prodazha/")]
+    public async Task GetById_ShouldReadAnAdWithNoPhotoOrPrice_WhenItsCategoryIsNotListed(string published)
+    {
+        pages.Page(OlxPages.Ad, OlxPages.AdPage(published, photo: false, price: false));
+
+        var item = Value(await broker.GetByIdAsync(new SourceGetByIdRequest { Url = OlxPages.Ad }));
+
+        item.Capture.Warnings.Should().Contain(["photos_not_extracted", "price_not_extracted"]);
+    }
+
+    [Theory]
     [InlineData("<div data-testid='ad-inactive'></div>")]
     [InlineData("<h1>Объявление больше недоступно</h1>")]
     public async Task GetById_ShouldReportGone_WhenA200PageSaysTheAdWasRemoved(string body)

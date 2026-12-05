@@ -6,6 +6,7 @@ using AngleSharp.Dom;
 using AngleSharp.Html.Parser;
 using WoW.Two.Sdk.Beta.Be.Foundation.Errors;
 using WoW.Two.Sdk.Beta.Be.Foundation.Results;
+using WoW.Two.Sdk.Beta.Be.Sources.Categories;
 using WoW.Two.Sdk.Beta.Be.Sources.Challenges;
 using WoW.Two.Sdk.Beta.Be.Sources.Readers;
 using WoW.Two.Sdk.Beta.Be.Sources.Fetching;
@@ -319,6 +320,39 @@ public sealed partial class OlxCaptureReader : ICaptureReader, ILinkAvailability
             .Select(anchor => anchor.GetAttribute("href")).OfType<string>());
         return candidates.Select(candidate => OlxUrls.RealEstateCategoryPath(basis, candidate)).OfType<string>()
             .OrderByDescending(path => path.Count(character => character == '/')).FirstOrDefault();
+    }
+
+    /// <summary>Finds the deepest category of OLX's tree that the capture's published category path names; none without
+    /// a path, or with one of any other shape.</summary>
+    internal static SourceCategoryNode? CategoryNode(Capture capture)
+    {
+        if (PublishedCategoryPath(capture) is not { } path) return null;
+
+        string[] segments = path.Split('/', StringSplitOptions.RemoveEmptyEntries);
+        if (segments is ["oz" or "ru", ..]) segments = segments[1..];
+
+        // The path itself, then each parent: OLX often appends the city or region as one more segment.
+        for (int length = segments.Length; length > 0; length--)
+        {
+            if (OlxCategoryTrees.External.TryFindByRoute("/" + string.Join('/', segments[..length]), out var node))
+                return node;
+        }
+
+        return null;
+    }
+
+    /// <summary>Reads <c>sourceFields.fields.categoryPath</c> from the capture's structured nodes.</summary>
+    private static string? PublishedCategoryPath(Capture capture)
+    {
+        foreach (JsonElement node in capture.Structured)
+        {
+            if (node.ValueKind == JsonValueKind.Object && node.TryGetProperty("sourceFields", out JsonElement source)
+                && source.ValueKind == JsonValueKind.Object && source.TryGetProperty("fields", out JsonElement fields)
+                && OlxEmbeddedData.Text(fields, "categoryPath") is { } path)
+                return path;
+        }
+
+        return null;
     }
 
     private static Dictionary<string, object> StableFacts(JsonElement? native)

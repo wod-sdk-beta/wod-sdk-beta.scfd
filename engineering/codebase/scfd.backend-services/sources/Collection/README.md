@@ -16,6 +16,8 @@ services.AddSourceCollection(configuration, fetch => fetch.UserAgent = "Haven/1.
   `services.AddChallengeDetector<TDetector>()`, in the order added; the first verdict wins, and nothing solves what it finds.
 - `InMemoryFetchHostStore` keeps pacing, pauses and robots per host for the process and the newest 1,024 response
   validators. A host that runs several workers or must survive restarts plugs its own `IFetchHostStore`.
+- Both page collectors fail a read whose capture misses a field its source always has (`ICaptureReader.MissingFields`);
+  a caller that parses on its own gets the same check from `ReadWithRequiredFieldsAsync`.
 - References `WoW2.Sdk.Beta.Be.Sources.Abstractions` and core; never an SCFD package.
 
 ## Brokers
