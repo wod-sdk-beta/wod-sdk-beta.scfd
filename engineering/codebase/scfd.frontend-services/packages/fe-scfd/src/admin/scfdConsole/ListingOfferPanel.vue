@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 import { OfferType, type ListingProjection } from '../../contracts';
-import { listPriceOf } from './ListingWords';
+import { listPriceOf, textOf } from './ListingWords';
 
 /** A listing's first offer: the rent or asking price, then its terms. Renders nothing for a listing with no offer. */
 defineOptions({ name: 'ListingOfferPanel' });
@@ -25,7 +25,7 @@ const terms = computed(() =>
       label: 'Previous price',
       value:
         previous.value &&
-        (offer.value?.previousPrice?.currency ? previous.value : `${previous.value} · currency unstated`),
+        (textOf(offer.value?.previousPrice?.currency) ? previous.value : `${previous.value} · currency unstated`),
     },
     {
       label: 'Commission',

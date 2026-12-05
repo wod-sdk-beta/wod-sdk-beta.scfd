@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 import { BuildYearRole, type ListingProjection } from '../../contracts';
-import { areaOf, floorOf, wordOf, yearOf } from './ListingWords';
+import { areaOf, floorOf, textOf, wordOf, yearOf } from './ListingWords';
 
 /** A JSON pointer escape for a slash. @internal */
 const PointerSlash = /~1/g;
@@ -23,9 +23,14 @@ const props = defineProps<{ listing: ListingProjection; description?: string }>(
 const PanelClass = 'min-w-0 rounded-2xl border border-border bg-card p-5';
 const WidePanelClass = `${PanelClass} col-span-full`;
 
-type Fact = { label: string; value?: string | number };
+type Fact = { label: string; value?: string };
 function present(facts: Fact[]) {
-  return facts.filter((item) => (typeof item.value === 'number' && Number.isFinite(item.value)) || !!item.value);
+  return facts.filter((item) => !!item.value);
+}
+
+/** The entries of a stored list; a value that is not a list has none, and its null entries are dropped. */
+function entriesOf<Entry>(list: readonly Entry[] | undefined): Entry[] {
+  return Array.isArray(list) ? list.filter((entry) => entry != null) : [];
 }
 
 const buildYearLabel = computed(() => {
@@ -41,21 +46,20 @@ const buildYearLabel = computed(() => {
 /** What the unit is and how big: its kind, rooms, floor, areas and layout. */
 const propertyFacts = computed(() => {
   const { unit, property } = props.listing;
+  const bathrooms = textOf(unit.bathroomsMin);
+  const ceilingHeight = textOf(unit.ceilingHeightM);
   return present([
     { label: 'Property', value: wordOf(property.kind) },
     { label: 'Market', value: wordOf(property.marketSegment) },
-    { label: 'Rooms', value: unit.rooms },
+    { label: 'Rooms', value: textOf(unit.rooms) },
     { label: 'Floor', value: floorOf(unit.floor, unit.buildingFloors) },
     { label: 'Total area', value: areaOf(unit.totalAreaM2) },
     { label: 'Living area', value: areaOf(unit.livingAreaM2) },
     { label: 'Kitchen area', value: areaOf(unit.kitchenAreaM2) },
     { label: 'Lot area', value: areaOf(unit.lotAreaM2) },
     { label: 'Layout', value: [wordOf(unit.layout), wordOf(unit.roomConnectivity)].filter(Boolean).join(' · ') },
-    {
-      label: 'Bathroom',
-      value: unit.bathroomsMin == null ? wordOf(unit.bathroomArrangement) : `${unit.bathroomsMin}+`,
-    },
-    { label: 'Ceiling height', value: unit.ceilingHeightM == null ? undefined : `${unit.ceilingHeightM} m` },
+    { label: 'Bathroom', value: bathrooms ? `${bathrooms}+` : wordOf(unit.bathroomArrangement) },
+    { label: 'Ceiling height', value: ceilingHeight && `${ceilingHeight} m` },
   ]);
 });
 /** How it is built and kept: construction, age, finish, renovation and furnishing. */
@@ -81,9 +85,10 @@ const featureGroups = computed(() =>
   Object.entries(scopeNames)
     .map(([scope, label]) => ({
       label,
-      items: (props.listing.features ?? [])
+      items: entriesOf(props.listing.features)
         .filter((feature) => feature.scope === scope && feature.present)
-        .map((feature) => wordOf(feature.code)),
+        .map((feature) => wordOf(feature.code))
+        .filter(Boolean),
     }))
     .filter((group) => group.items.length),
 );
@@ -98,10 +103,20 @@ const flagWords: Readonly<Record<string, string>> = {
   buildYearConflict: 'Construction and handover values differ.',
   unconfirmedZeroPrice: 'The publisher did not confirm that this offer is free.',
 };
-const flags = computed(() => (props.listing.qualityFlags ?? []).map((flag) => flagWords[flag] ?? wordOf(flag)));
-const unknown = computed(() => props.listing.unknownValues ?? []);
-function sourceLabel(path: string) {
-  const leaf = path.split('/').pop()?.replace(PointerSlash, '/').replace(PointerTilde, '~').replace(Underscores, ' ');
+const flags = computed(() =>
+  entriesOf(props.listing.qualityFlags)
+    .map(textOf)
+    .filter((flag) => flag !== undefined)
+    .map((flag) => flagWords[flag] ?? wordOf(flag)),
+);
+const unknown = computed(() => entriesOf(props.listing.unknownValues).filter((item) => typeof item === 'object'));
+function sourceLabel(path: unknown) {
+  const leaf = textOf(path)
+    ?.split('/')
+    .pop()
+    ?.replace(PointerSlash, '/')
+    .replace(PointerTilde, '~')
+    .replace(Underscores, ' ');
   return wordOf(leaf);
 }
 </script>

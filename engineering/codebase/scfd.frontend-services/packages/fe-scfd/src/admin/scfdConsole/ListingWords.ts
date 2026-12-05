@@ -62,6 +62,15 @@ function isNumber(value: unknown): value is number {
   return typeof value === 'number' && Number.isFinite(value);
 }
 
+/**
+ * A stored listing value as text. A capture's listing is stored unvalidated, so a key the contract types as text can
+ * hold any JSON value: a non-empty string reads as itself, a number as its digits, anything else as unstated.
+ */
+export function textOf(value: unknown): string | undefined {
+  if (isNumber(value)) return String(value);
+  return typeof value === 'string' && value ? value : undefined;
+}
+
 export function listingOf(extra: unknown): ListingProjection | undefined {
   if (!extra || typeof extra !== 'object') return undefined;
   const candidate = extra as Partial<ListingProjection>;
@@ -72,16 +81,17 @@ export function listingOf(extra: unknown): ListingProjection | undefined {
 
 export function listPriceOf(value?: ListingMoney, period?: string) {
   if (!value) return undefined;
-  const withCurrency = (amount: number) => [NumberOf.format(amount), value.currency].filter(Boolean).join(' ');
-  let text = value.raw?.trim() || undefined;
-  if (!text || value.currency) {
+  const currency = textOf(value.currency);
+  const withCurrency = (amount: number) => [NumberOf.format(amount), currency].filter(Boolean).join(' ');
+  let text = textOf(value.raw)?.trim() || undefined;
+  if (!text || currency) {
     if (isNumber(value.amount)) text = withCurrency(value.amount);
     else if (isNumber(value.min) && isNumber(value.max) && value.min <= value.max)
       text = `${NumberOf.format(value.min)}–${withCurrency(value.max)}`;
     else if (isNumber(value.min) && !isNumber(value.max)) text = `From ${withCurrency(value.min)}`;
     else if (isNumber(value.max) && !isNumber(value.min)) text = `Up to ${withCurrency(value.max)}`;
   }
-  return text && [text, priceBasisOf(value.basis), period].filter(Boolean).join(' / ');
+  return text && [text, priceBasisOf(value.basis), textOf(period)].filter(Boolean).join(' / ');
 }
 
 /**
@@ -173,7 +183,7 @@ export function listingOfferOf(transaction?: string) {
 }
 
 export function placeOfListing(listing: Pick<ListingCardSummary, 'city' | 'district'>) {
-  return [...new Set([listing.district, listing.city].filter(Boolean))].join(' · ');
+  return [...new Set([textOf(listing.district), textOf(listing.city)].filter(Boolean))].join(' · ');
 }
 
 /** A district without its `район` / `tumani` suffix: `Мирабадский район` reads `Мирабадский`. */
@@ -191,9 +201,10 @@ export function placePillsOf(listing: Pick<ListingCardSummary, 'city' | 'distric
   ].filter((pill): pill is PlacePill => !!pill);
 }
 
-export function wordOf(value?: string) {
-  if (!value) return undefined;
-  return value.replace(CamelCaseBoundary, '$1 $2').replace(FirstLowerLetter, (letter) => letter.toUpperCase());
+export function wordOf(value: unknown) {
+  return textOf(value)
+    ?.replace(CamelCaseBoundary, '$1 $2')
+    .replace(FirstLowerLetter, (letter) => letter.toUpperCase());
 }
 
 export function yearOf(year?: ListingProjection['property']['buildYear']) {

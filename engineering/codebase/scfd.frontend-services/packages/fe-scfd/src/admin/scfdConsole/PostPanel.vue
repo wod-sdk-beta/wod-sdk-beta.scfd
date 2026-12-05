@@ -9,7 +9,7 @@ import BackLink from './BackLink.vue';
 import ConsoleLink from './ConsoleLink.vue';
 import ListingOfferPanel from './ListingOfferPanel.vue';
 import ListingPostFacts from './ListingPostFacts.vue';
-import { listingOf, placeOfListing } from './ListingWords';
+import { listingOf, placeOfListing, textOf } from './ListingWords';
 
 import PhotoGallery from './PhotoGallery.vue';
 import PostAgePill from './PostAgePill.vue';
@@ -90,7 +90,7 @@ const listing = computed(() => listingOf(base.value?.extras?.listing));
 const listingPlace = computed(() => {
   const location = listing.value?.place;
   if (!location) return [];
-  return [...new Set([placeOfListing(location), location.address].filter((line): line is string => !!line))];
+  return [...new Set([placeOfListing(location), textOf(location.address)].filter((line): line is string => !!line))];
 });
 const place = computed(() => {
   if (listingPlace.value.length) return listingPlace.value;

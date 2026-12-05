@@ -115,6 +115,106 @@ describe('post page listing facts', () => {
   });
 });
 
+/** The shown value of one fact in the Property panel, or nothing when the panel leaves the fact off. */
+function factOf(page: Awaited<ReturnType<typeof mountPost>>, label: string) {
+  const facts = page.get('section[aria-label="Property"]').findAll('dl > div');
+  return facts
+    .find((fact) => fact.get('dt').text() === label)
+    ?.get('dd')
+    .text();
+}
+
+/** A stored listing with `value` under every key the page formats; `listOf` shapes each of its lists. */
+function storedListingOf(value: unknown, listOf: (...entries: unknown[]) => unknown) {
+  return {
+    schema: 'wow2.listing.v1',
+    property: {
+      kind: value,
+      marketSegment: value,
+      construction: value,
+      buildYear: value,
+      finishing: value,
+      renovation: value,
+    },
+    unit: {
+      rooms: value,
+      floor: 4,
+      buildingFloors: value,
+      totalAreaM2: value,
+      layout: value,
+      roomConnectivity: value,
+      bathroomArrangement: value,
+      bathroomsMin: value,
+      ceilingHeightM: value,
+      furnishing: value,
+    },
+    offers: [
+      {
+        transaction: value,
+        period: value,
+        price: { amount: 400, currency: value, raw: value, basis: value },
+        previousPrice: { amount: 500, currency: value },
+      },
+    ],
+    place: { city: value, district: value, address: value },
+    features: listOf(value, { scope: 'unit', present: true, code: value }),
+    qualityFlags: listOf(value),
+    unknownValues: listOf(value, { sourcePath: value, raw: value }),
+  };
+}
+
+/** Values JSON can hold where the contract says text; the last object breaks any string conversion. */
+const storedValues: [string, unknown][] = [
+  ['a number', 7],
+  ['a boolean', true],
+  ['an object', { code: 'apartment' }],
+  ['an object with its own toString', { toString: 'x', valueOf: 'y' }],
+  ['an array', [{ toString: 'x' }]],
+  ['a null', null],
+];
+
+describe('post page stored listing values that are not text', () => {
+  it.each([
+    ['a number', 7, '7'],
+    ['a boolean', true, undefined],
+    ['an object', { code: 'apartment' }, undefined],
+  ])('renders the page with %s under property.kind', async (_, kind, shown) => {
+    const page = await mountPost(postOf({ listing: { ...listing, property: { kind } } }));
+    expect(factOf(page, 'Property')).toBe(shown);
+    expect(factOf(page, 'Floor')).toBe('Floor 4 of 9');
+    expect(page.get('section[aria-label="Offer"]').text()).toContain('400 USD / month');
+  });
+
+  it.each(storedValues)('renders a listing with %s under every formatted key and list entry', async (_, value) => {
+    const page = await mountPost(postOf({ listing: storedListingOf(value, (...entries) => entries) }));
+    expect(factOf(page, 'Floor')).toContain('Floor 4');
+    expect(page.get('section[aria-label="Offer"]').text()).toContain('400');
+    expect(page.text()).not.toContain('[object Object]');
+  });
+
+  it.each([...storedValues.filter(([, value]) => !Array.isArray(value)), ['a word', 'flat'] as const])(
+    'renders a listing with %s where its feature, flag and review lists belong',
+    async (_, value) => {
+      const page = await mountPost(postOf({ listing: storedListingOf(value, () => value) }));
+      expect(factOf(page, 'Floor')).toContain('Floor 4');
+      expect(page.find('[data-listing-features]').exists()).toBe(false);
+      expect(page.find('details').exists()).toBe(false);
+    },
+  );
+
+  it('leaves off what has no text and keeps the stated amounts', async () => {
+    const value = { code: 'x' };
+    const page = await mountPost(postOf({ listing: storedListingOf(value, (...entries) => entries) }));
+    expect(page.findAll('section[aria-label="Property"] dt').map((term) => term.text())).toEqual(['Floor']);
+    expect(page.find('section[aria-label="Building and finish"]').exists()).toBe(false);
+    expect(page.find('section[aria-label="Place"]').exists()).toBe(false);
+    expect(page.find('[data-listing-features]').exists()).toBe(false);
+    const offer = page.get('section[aria-label="Offer"]');
+    expect(offer.get('p').text()).toBe('400');
+    expect(offer.get('dd').text()).toBe('500 · currency unstated');
+  });
+});
+
 describe('post page processing', () => {
   it('links the processed post instead of listing processing results, and only when it exists', async () => {
     const unprocessed = await mountPost(postOf({ listing }));
