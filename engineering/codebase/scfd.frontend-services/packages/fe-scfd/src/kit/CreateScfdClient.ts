@@ -15,7 +15,6 @@ import {
   type PostSourceCapabilitiesModel,
   type PostSourceOverviewModel,
   type PostPublisherModel,
-  type PostPublisherDraft,
   type PostSourceUpdate,
   type PostSourceReadingUpdate,
   type PostSourceHealthModel,
@@ -193,8 +192,6 @@ export interface ScfdClient extends RegistryClient {
   listPostSourceOverview(signal?: AbortSignal): Promise<Result<readonly PostSourceOverviewModel[], ApiFailure>>;
   /** Reads the publishers the pool's sources are filed under. */
   listPostPublishers(signal?: AbortSignal): Promise<Result<readonly PostPublisherModel[], ApiFailure>>;
-  /** Declares a publisher, idempotent by name. */
-  createPostPublisher(body: PostPublisherDraft, signal?: AbortSignal): Promise<Result<PostPublisherModel, ApiFailure>>;
   /** Reads every source the image registers with whether this instance turned it on; operators only. */
   listPostSourceCatalog(signal?: AbortSignal): Promise<Result<readonly CatalogPostSourceModel[], ApiFailure>>;
   /** Turns one catalog entry on or off; a `new` entry is set up first. Answers with the updated entry. */
@@ -705,12 +702,6 @@ export function createScfdClient(options: RegistryClientOptions = {}): ScfdClien
       api.get(RegistrationRouteConstants.postPublishers, {
         ...signalOf(signal),
         decode: list<PostPublisherModel>,
-      }),
-    createPostPublisher: (body, signal) =>
-      api.post(RegistrationRouteConstants.postPublishers, {
-        body: { ...body, description: body.description ?? null },
-        ...signalOf(signal),
-        decode: object<PostPublisherModel>,
       }),
     listPostSourceCatalog: (signal) =>
       api.get(RegistrationRouteConstants.postSourceCatalog, { ...signalOf(signal), decode: catalogEntries }),

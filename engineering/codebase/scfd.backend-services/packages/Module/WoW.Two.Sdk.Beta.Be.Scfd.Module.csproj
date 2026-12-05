@@ -38,6 +38,10 @@
     <InternalsVisibleTo Include="Scfd.Tests.Migrations" />
     <!-- The subject reads' conformance seeds subjects through the layer's own writers, change events included. -->
     <InternalsVisibleTo Include="Scfd.Tests.Conformance" />
+    <!-- These tiers seed publishers and compose the source provisioners over the in-host declaration. -->
+    <InternalsVisibleTo Include="ScfdAdapters.Tests.Unit" />
+    <InternalsVisibleTo Include="ScfdAdapters.Tests.Integration" />
+    <InternalsVisibleTo Include="ScfdSources.Tests.E2E" />
     <!-- The OLX rental-terms@2 processor shares the evidence check and answer types of PostExtraction/. -->
     <InternalsVisibleTo Include="WoW.Two.Sdk.Beta.Be.ScfdAdapters.Module" />
   </ItemGroup>

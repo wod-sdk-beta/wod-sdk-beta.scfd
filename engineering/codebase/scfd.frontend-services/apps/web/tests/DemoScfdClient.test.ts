@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { createDemoScfdClient } from '../src/integration/demo/CreateDemoScfdClient';
-import { type PostPublisherDraft, RunReason } from '@wow-two-beta/fe-scfd/contracts';
+import { RunReason } from '@wow-two-beta/fe-scfd/contracts';
 
 describe('standalone demo client', () => {
   it('edits sections, runs collections and pulls delivery without calling a backend or real source', async () => {
@@ -73,7 +73,7 @@ describe('standalone demo client', () => {
     expect(reading.ok && reading.value.minDelayMs).toBe(10000);
   });
 
-  it('declares a publisher as the service does: a key is required, and a taken key or name answers its holder', async () => {
+  it('lists the seeded publishers as declared and never saved again', async () => {
     const api = createDemoScfdClient();
     const list = async () => {
       const result = await api.listPostPublishers();
@@ -84,27 +84,6 @@ describe('standalone demo client', () => {
     const afisha = seeded.find((publisher) => publisher.key === 'afisha')!;
     expect(afisha).toMatchObject({ name: 'Afisha', isDeclared: true });
     expect(afisha.updatedAt).toBe(afisha.createdAt);
-
-    const keyless = await api.createPostPublisher({ name: 'Keyless' } as PostPublisherDraft);
-    expect(keyless).toMatchObject({
-      ok: false,
-      failure: { status: 400, problem: { code: 'Validation', detail: 'A publisher needs a key.' } },
-    });
-    for (const key of ['  ', 'afisha-media', 'a'.repeat(65)]) {
-      const refused = await api.createPostPublisher({ key, name: 'Refused' });
-      expect(refused).toMatchObject({ ok: false, failure: { status: 400, problem: { code: 'Validation' } } });
-    }
-    expect(await list()).toHaveLength(seeded.length);
-
-    const byKey = await api.createPostPublisher({ key: 'afisha', name: 'Anons' });
-    expect(byKey.ok && byKey.value).toEqual(afisha);
-    const byName = await api.createPostPublisher({ key: 'another_key', name: 'afisha' });
-    expect(byName.ok && byName.value).toEqual(afisha);
-    expect(await list()).toHaveLength(seeded.length);
-
-    const declared = await api.createPostPublisher({ key: 'anons_media', name: 'Anons!' });
-    expect(declared.ok && declared.value).toMatchObject({ key: 'anons_media', name: 'Anons!', isDeclared: true });
-    expect(await list()).toHaveLength(seeded.length + 1);
   });
 
   it('serves the source catalog: twelve sources on seven turned-on entries, five new entries and one turned off', async () => {

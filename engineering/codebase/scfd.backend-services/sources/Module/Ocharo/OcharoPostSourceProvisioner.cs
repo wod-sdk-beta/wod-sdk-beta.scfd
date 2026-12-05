@@ -7,13 +7,30 @@ using WoW.Two.Sdk.Beta.Be.Scfd.PostPublishers;
 using WoW.Two.Sdk.Beta.Be.Scfd.Registration;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
 using WoW.Two.Sdk.Beta.Be.Scfd.Tenants;
+using WoW.Two.Sdk.Beta.Be.Scfd.Module.Registration;
 
 namespace WoW.Two.Sdk.Beta.Be.ScfdAdapters.Ocharo;
 
 /// <summary>Explicitly registers reviewed channels; existing operator settings are preserved.</summary>
-public sealed class OcharoPostSourceProvisioner(IRegistrationBroker registry, IDeliveryBroker delivery, IPostSourceCatalogRecords? records = null)
+public sealed class OcharoPostSourceProvisioner
 {
     private static readonly SemaphoreSlim SetupGate = new(1, 1);
+
+    private readonly IRegistrationBroker registry;
+    private readonly IPostPublisherDeclarations declarations;
+    private readonly IDeliveryBroker delivery;
+    private readonly IPostSourceCatalogRecords? records;
+
+    /// <summary>Composes setup over the registry, the host's publisher declarations, delivery and the instance's catalog
+    /// records. Internal: publishers are declared inside the host only, so DI builds the provisioner.</summary>
+    internal OcharoPostSourceProvisioner(IRegistrationBroker registry, IPostPublisherDeclarations declarations, IDeliveryBroker delivery,
+        IPostSourceCatalogRecords? records = null)
+    {
+        this.registry = registry;
+        this.declarations = declarations;
+        this.delivery = delivery;
+        this.records = records;
+    }
 
     /// <summary>Holds the slug of the tenant that owns Ocharo's sources by default.</summary>
     public const string DefaultTenantSlug = "ocharo";
@@ -115,7 +132,7 @@ public sealed class OcharoPostSourceProvisioner(IRegistrationBroker registry, ID
                     publishers ??= Value(await registry.ListPostPublishersAsync(cancellationToken)).ToList();
                     stored = publishers.FirstOrDefault(item => item.Key == publisher.Id);
                     if (stored is null)
-                        publishers.Add(stored = Value(await registry.DeclarePostPublisherAsync(new() { Key = publisher.Id, Name = publisher.Name, Description = null }, cancellationToken)));
+                        publishers.Add(stored = Value(await declarations.DeclarePostPublisherAsync(new() { Key = publisher.Id, Name = publisher.Name, Description = null }, cancellationToken)));
                 }
                 if (source is null)
                 {

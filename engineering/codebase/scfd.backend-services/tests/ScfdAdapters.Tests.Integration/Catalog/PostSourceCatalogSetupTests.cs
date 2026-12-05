@@ -17,6 +17,7 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Registration;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
 using WoW.Two.Sdk.Beta.Be.ScfdAdapters.Marketplace;
 using WoW.Two.Sdk.Beta.Be.ScfdAdapters.Ocharo;
+using WoW.Two.Sdk.Beta.Be.Scfd.Module.Registration;
 
 namespace ScfdAdapters.Tests.Integration.Catalog;
 
@@ -71,7 +72,7 @@ public sealed class PostSourceCatalogSetupTests
     {
         await using var host = await StartAsync();
         var scope = host.Scope;
-        var before = new OcharoPostSourceProvisioner(scope.ServiceProvider.GetRequiredService<IRegistrationBroker>(), scope.ServiceProvider.GetRequiredService<IDeliveryBroker>());
+        var before = new OcharoPostSourceProvisioner(scope.ServiceProvider.GetRequiredService<IRegistrationBroker>(), scope.ServiceProvider.GetRequiredService<IPostPublisherDeclarations>(), scope.ServiceProvider.GetRequiredService<IDeliveryBroker>());
         Value(await before.EnsureAsync());
 
         (await host.ScalarAsync<long>("SELECT count(*) FROM scfd.post_sources WHERE catalog_key IS NOT NULL")).Should().Be(0, "a source set up before the catalog carries no key");

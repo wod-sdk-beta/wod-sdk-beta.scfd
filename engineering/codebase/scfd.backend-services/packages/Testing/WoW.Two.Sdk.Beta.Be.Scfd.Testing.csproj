@@ -16,4 +16,10 @@
     <ProjectReference Include="..\Abstractions\WoW.Two.Sdk.Beta.Be.Scfd.Abstractions.csproj" />
   </ItemGroup>
 
+  <!-- These tiers seed publishers in the fake, which the contract does not let a consumer declare. -->
+  <ItemGroup>
+    <InternalsVisibleTo Include="Scfd.Tests.Conformance" />
+    <InternalsVisibleTo Include="ScfdAdapters.Tests.Unit" />
+  </ItemGroup>
+
 </Project>

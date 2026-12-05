@@ -10,7 +10,6 @@ using WoW.Two.Sdk.Beta.Be.Sources.Readers;
 using WoW.Two.Sdk.Beta.Be.Scfd.Registration;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
 using WoW.Two.Sdk.Beta.Be.Scfd.Tenants;
-using WoW.Two.Sdk.Beta.Be.Sources.PostPublishers.Models;
 using Xunit;
 
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Testing.Delivery;
@@ -45,8 +44,8 @@ public abstract class SubscriptionPreviewConformance
         var context = await ContextAsync();
         var otherPostSource = await PostSourceAsync(context, "other");
         var sitePublisherId = Value(await Registry.GetPostSourceAsync(otherPostSource)).PostPublisherId;
-        var publisher = Value(await Registry.DeclarePostPublisherAsync(new PostPublisherSpec { Key = "publisher_a", Name = "Publisher A", Description = null }));
-        Value(await Registry.UpdatePostSourceAsync(context.PostSource, new PostSourceUpdate { Name = "Source A", PostPublisherId = publisher.Id }));
+        var publisherId = Value(await Registry.UpdatePostSourceAsync(context.PostSource, new PostSourceUpdate { Name = "Source A" })).PostPublisherId;
+        publisherId.Should().NotBe(sitePublisherId, "each site files under its own publisher");
         var fashion = await SaveAsync(context, context.PostSource, "high-fashion", "High fashion event", ["type:event", "domain:style-fashion/high-fashion", "domain:style-fashion"], "Tashkent Fashion Week");
         await SaveAsync(context, context.PostSource, "beauty-expo", "Beauty expo", ["type:event", "domain:" + Beauty, "domain:style-fashion", "topic:cosmetics"]);
         var show = await SaveAsync(context, context.PostSource, "beauty-show", "Beauty show", ["type:event", "domain:" + Beauty, "domain:style-fashion", "topic:cosmetics", "topic:fashion-show"]);
@@ -60,7 +59,7 @@ public abstract class SubscriptionPreviewConformance
         (preview.Considered, preview.Tagged, preview.Matched, preview.NoMatch, preview.Pending).Should().Be((6, 5, 2, 3, 1));
         preview.Truncated.Should().BeFalse();
         preview.PostSources.Should().Equal(
-            new PreviewPostSourceCount { PostSourceId = context.PostSource, Name = "Source A", PostPublisherId = publisher.Id, Considered = 4, Matched = 2, Pending = 0 },
+            new PreviewPostSourceCount { PostSourceId = context.PostSource, Name = "Source A", PostPublisherId = publisherId, Considered = 4, Matched = 2, Pending = 0 },
             new PreviewPostSourceCount { PostSourceId = otherPostSource, PostPublisherId = sitePublisherId, Considered = 2, Matched = 0, Pending = 1 });
         preview.Clauses.Should().Equal(
             new PreviewClauseCount { Clause = "type", Removes = 1 },
@@ -88,7 +87,7 @@ public abstract class SubscriptionPreviewConformance
 
         var publisherOnly = Value(await Preview.PreviewAsync(Request(context, Fashion with
         {
-            PostSources = new SelectorPostSources { Include = [new SelectorPostSourceRef { PostPublisherId = publisher.Id }] },
+            PostSources = new SelectorPostSources { Include = [new SelectorPostSourceRef { PostPublisherId = publisherId }] },
         })));
 
         (publisherOnly.Considered, publisherOnly.Matched, publisherOnly.NoMatch, publisherOnly.Pending).Should().Be((6, 2, 4, 0));

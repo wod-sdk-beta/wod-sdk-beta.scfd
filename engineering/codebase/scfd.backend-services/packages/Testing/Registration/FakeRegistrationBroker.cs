@@ -272,8 +272,9 @@ public sealed partial class FakeRegistrationBroker(TimeProvider? time = null) : 
         }
     }
 
-    /// <inheritdoc />
-    public Task<Result<PostPublisherModel>> DeclarePostPublisherAsync(PostPublisherSpec spec, CancellationToken cancellationToken = default)
+    /// <summary>Declares a publisher as the module does inside its host; no contract member, so a consumer's test cannot
+    /// declare one. A taken key, or a name taken in any case, returns that publisher, the key's holder first.</summary>
+    internal Task<Result<PostPublisherModel>> DeclarePostPublisherAsync(PostPublisherSpec spec, CancellationToken cancellationToken = default)
     {
         if (Name(spec.Name, PostPublisherConstants.MaxNameLength) is not { } name)
             return Fail<PostPublisherModel>(RegistrationErrors.Invalid("The name is malformed."));

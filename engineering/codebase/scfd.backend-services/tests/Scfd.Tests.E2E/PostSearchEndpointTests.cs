@@ -27,6 +27,7 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
 using WoW.Two.Sdk.Beta.Be.Scfd.Tenants;
 using WoW.Two.Sdk.Beta.Be.Sources.PostPublishers.Models;
 using WoW.Two.Sdk.Beta.Be.Testing;
+using WoW.Two.Sdk.Beta.Be.Scfd.Module.Registration;
 using RealEstateProgram = Scfd.RealEstate.Api.Program;
 
 namespace Scfd.Tests.E2E;
@@ -452,7 +453,7 @@ public sealed class PostSearchEndpointTests(ScfdApiFixture fixture)
         var registry = services.GetRequiredService<IRegistrationBroker>();
         var second = await RegisterPostSourceAsync(registry, first.TenantId, authority: 50);
         var third = await RegisterPostSourceAsync(registry, first.TenantId, authority: 50);
-        var publisher = (await registry.DeclarePostPublisherAsync(new PostPublisherSpec
+        var publisher = (await services.GetRequiredService<IPostPublisherDeclarations>().DeclarePostPublisherAsync(new PostPublisherSpec
             { Key = "arts_publisher", Name = "Arts publisher", Description = null })).ValueOrThrow();
         (await registry.UpdatePostSourceAsync(first.PostSourceId, new PostSourceUpdate { PostPublisherId = publisher.Id })).ValueOrThrow();
         (await registry.UpdatePostSourceAsync(second.PostSourceId, new PostSourceUpdate { PostPublisherId = publisher.Id })).ValueOrThrow();

@@ -1,7 +1,4 @@
 <script setup lang="ts">
-import { computed, ref, useId, watch } from 'vue';
-import { Button } from '@wow-two-beta/fe/presentation/actions';
-import { InputState, TextInput } from '@wow-two-beta/fe/presentation/forms';
 import {
   Modal,
   ModalBody,
@@ -14,47 +11,18 @@ import {
 } from '@wow-two-beta/fe/presentation/overlays';
 import { useScfdConsole } from './ScfdConsole';
 import { plural } from './PostSourceWords';
-import { existingPostPublisherWords, postPublisherKeyError } from './PostPublisherWords';
-import { ButtonType } from '@wow-two-beta/fe/foundation/dom';
 
 /**
  * A small dialog over the Sources page: the publishers whose channels or branches are sources, with how many sources
- * each holds, and, for an operator, a form that declares a new one under a typed name and key. A taken key or name
- * creates nothing: the form says which publisher holds it and keeps what was typed. A source joins a publisher on its
- * Settings.
+ * each holds. The list is read-only: setup declares publishers, and a source joins one on its Settings.
  */
 defineOptions({ name: 'PostPublishersDialog' });
 const props = defineProps<{ open: boolean }>();
 const emit = defineEmits<{ 'update:open': [open: boolean] }>();
-const { publishers, overviews, pending, canOperate, can, createPublisher } = useScfdConsole();
-const name = ref('');
-const key = ref('');
-const description = ref('');
-/** What the last submit said when it created nothing. */
-const existing = ref<string>();
-const keyErrorId = useId();
-const keyError = computed(() => postPublisherKeyError(key.value.trim()));
-const canCreate = computed(() => !!name.value.trim() && !!key.value.trim() && !keyError.value);
-watch([name, key], () => {
-  existing.value = undefined;
-});
+const { publishers, overviews } = useScfdConsole();
 
 function countOf(postPublisherId: string) {
   return overviews.value.filter((source) => source.postPublisherId === postPublisherId).length;
-}
-
-async function create() {
-  if (!canCreate.value) return;
-  existing.value = undefined;
-  const declared = await createPublisher({ key: key.value, name: name.value, description: description.value });
-  if (!declared) return;
-  if (declared.isExisting) {
-    existing.value = existingPostPublisherWords(declared.publisher);
-    return;
-  }
-  name.value = '';
-  key.value = '';
-  description.value = '';
 }
 </script>
 
@@ -88,42 +56,6 @@ async function create() {
           </li>
         </ul>
         <p v-else class="text-sm text-muted-foreground">No publishers yet.</p>
-        <form
-          v-if="canOperate && can('sources:manage')"
-          class="space-y-3 border-t border-border pt-4"
-          aria-label="New publisher"
-          @submit.prevent="create"
-        >
-          <label class="block space-y-1.5 text-sm">
-            <span class="font-medium">Name</span>
-            <TextInput v-model="name" placeholder="Afisha" :is-required="true" maxlength="120" />
-          </label>
-          <div class="space-y-1.5">
-            <label class="block space-y-1.5 text-sm">
-              <span class="font-medium">Key</span>
-              <TextInput
-                v-model="key"
-                placeholder="afisha"
-                :is-required="true"
-                :state="keyError ? InputState.Invalid : InputState.Default"
-                v-bind="{
-                  autocapitalize: 'off',
-                  autocomplete: 'off',
-                  spellcheck: false,
-                  'aria-invalid': keyError ? true : undefined,
-                  'aria-describedby': keyError ? keyErrorId : undefined,
-                }"
-              />
-            </label>
-            <p v-if="keyError" :id="keyErrorId" class="text-sm text-destructive" role="alert">{{ keyError }}</p>
-          </div>
-          <label class="block space-y-1.5 text-sm">
-            <span class="font-medium">Description (optional)</span>
-            <TextInput v-model="description" placeholder="Event listings across Uzbekistan." maxlength="240" />
-          </label>
-          <p v-if="existing" class="text-sm font-medium wrap-anywhere" role="status">{{ existing }}</p>
-          <Button :type="ButtonType.Submit" :is-loading="pending">Create publisher</Button>
-        </form>
       </ModalBody>
     </ModalContent>
   </Modal>

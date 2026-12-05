@@ -9,7 +9,6 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Registration;
 using WoW.Two.Sdk.Beta.Be.Scfd.Search;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
 using WoW.Two.Sdk.Beta.Be.Scfd.Tenants;
-using WoW.Two.Sdk.Beta.Be.Sources.PostPublishers.Models;
 using Xunit;
 
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Testing.Reads;
@@ -35,14 +34,11 @@ public abstract class ScfdReadBrokerConformance
     {
         string slug = $"post-search-{Guid.NewGuid():N}";
         var tenant = (await Registry.RegisterTenantAsync(new TenantRegistration { Slug = slug, Name = slug })).ValueOrThrow();
-        var publisher = (await Registry.DeclarePostPublisherAsync(new PostPublisherSpec { Key = "arts_publisher", Name = "Arts publisher", Description = null }))
-            .ValueOrThrow();
-        var hiddenPublisher = (await Registry.DeclarePostPublisherAsync(new PostPublisherSpec { Key = "hidden_publisher", Name = "Hidden publisher", Description = null }))
-            .ValueOrThrow();
         var source = await RegisterPostSourceAsync("public", PostSourcePermission.Open);
         var hiddenPostSource = await RegisterPostSourceAsync("denied", PostSourcePermission.Denied);
-        (await Registry.UpdatePostSourceAsync(source.Id, new PostSourceUpdate { PostPublisherId = publisher.Id, Name = "Arts channel" })).ValueOrThrow();
-        (await Registry.UpdatePostSourceAsync(hiddenPostSource.Id, new PostSourceUpdate { PostPublisherId = hiddenPublisher.Id })).ValueOrThrow();
+        hiddenPostSource.PostPublisherId.Should().NotBe(source.PostPublisherId, "each site files under its own publisher");
+        var publisher = (await Registry.ListPostPublishersAsync()).ValueOrThrow().Single(item => item.Id == source.PostPublisherId);
+        (await Registry.UpdatePostSourceAsync(source.Id, new PostSourceUpdate { Name = "Arts channel" })).ValueOrThrow();
 
         var directory = (await Broker.GetAllPostSources()).ValueOrThrow();
         var selected = directory.PostSources.Should().ContainSingle().Which;

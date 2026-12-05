@@ -1,9 +1,7 @@
-using System.Text.Json.Serialization;
-
 namespace WoW.Two.Sdk.Beta.Be.Sources.PostPublishers.Models;
 
-/// <summary>Represents the publisher a caller wants declared; declaring a taken key or name returns that publisher
-/// unchanged, the key's holder first.</summary>
+/// <summary>Represents the publisher a host wants declared; declaring a taken key or name returns that publisher
+/// unchanged, the key's holder first. No HTTP route takes it.</summary>
 public sealed record PostPublisherSpec
 {
     /// <summary>Gets the publisher's key, lowercase snake_case (no hyphen, no <c>/</c>) within
@@ -17,6 +15,5 @@ public sealed record PostPublisherSpec
 
     /// <summary>Gets what the publisher is, at most <see cref="PostPublisherConstants.MaxDescriptionLength"/> characters,
     /// or null when nothing is said.</summary>
-    [JsonIgnore(Condition = JsonIgnoreCondition.Never)]
     public required string? Description { get; init; }
 }

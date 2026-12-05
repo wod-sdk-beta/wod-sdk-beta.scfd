@@ -57,7 +57,7 @@ public sealed class OcharoPostSourcesTests
         var registry = new FakeRegistrationBroker();
         var posts = new FakePostBroker(registry);
         var delivery = new FakeDeliveryBroker(posts, registry, null, [new OcharoFashionFilter()]);
-        var provisioner = new OcharoPostSourceProvisioner(registry, delivery);
+        var provisioner = new OcharoPostSourceProvisioner(registry, new FakePostPublisherDeclarations(registry), delivery);
         OcharoSetup first = Value(await provisioner.EnsureAsync());
         OcharoSetup second = Value(await provisioner.EnsureAsync());
 
@@ -89,7 +89,7 @@ public sealed class OcharoPostSourcesTests
     {
         var registry = new FakeRegistrationBroker();
         var delivery = new FakeDeliveryBroker(new FakePostBroker(registry), registry, null, [new OcharoFashionFilter()]);
-        OcharoSetup setup = Value(await new OcharoPostSourceProvisioner(registry, delivery).EnsureAsync(enableSchedules: true));
+        OcharoSetup setup = Value(await new OcharoPostSourceProvisioner(registry, new FakePostPublisherDeclarations(registry), delivery).EnsureAsync(enableSchedules: true));
         var pipelines = Value(await registry.ListPipelinesAsync());
 
         pipelines.Should().OnlyContain(pipeline => pipeline.Schedules.All(schedule => schedule.Enabled));
@@ -100,7 +100,7 @@ public sealed class OcharoPostSourcesTests
     {
         var registry = new FakeRegistrationBroker();
         var delivery = new FakeDeliveryBroker(new FakePostBroker(registry), registry, null, [new OcharoFashionFilter()]);
-        var provisioner = new OcharoPostSourceProvisioner(registry, delivery);
+        var provisioner = new OcharoPostSourceProvisioner(registry, new FakePostPublisherDeclarations(registry), delivery);
 
         OcharoSetup manual = Value(await provisioner.EnsureAsync(postPublisherIds: ["afisha"]));
         OcharoSetup scheduled = Value(await provisioner.EnsureAsync(enableSchedules: true, includeInstagram: true, postPublisherIds: ["afisha", "teplo"]));
@@ -129,7 +129,7 @@ public sealed class OcharoPostSourcesTests
     {
         var registry = new FakeRegistrationBroker();
         var delivery = new FakeDeliveryBroker(new FakePostBroker(registry), registry, null, [new OcharoFashionFilter()]);
-        var provisioner = new OcharoPostSourceProvisioner(registry, delivery);
+        var provisioner = new OcharoPostSourceProvisioner(registry, new FakePostPublisherDeclarations(registry), delivery);
         OcharoSetup earlier = Value(await provisioner.EnsureAsync(postPublisherIds: ["afisha"]));
         var (sixHours, bare) = (earlier.PostSources[0].PipelineId, earlier.PostSources[1].PipelineId);
         foreach (var (id, schedules) in new (Guid, List<ScheduleDeclaration>)[]
@@ -158,7 +158,7 @@ public sealed class OcharoPostSourcesTests
     {
         var registry = new FakeRegistrationBroker();
         var delivery = new FakeDeliveryBroker(new FakePostBroker(registry), registry, null, [new OcharoFashionFilter()]);
-        var provisioner = new OcharoPostSourceProvisioner(registry, delivery);
+        var provisioner = new OcharoPostSourceProvisioner(registry, new FakePostPublisherDeclarations(registry), delivery);
         OcharoSetup manual = Value(await provisioner.EnsureAsync(postPublisherIds: ["afisha"]));
         PipelineModel tuned = Value(await registry.GetPipelineAsync(manual.PostSources[0].PipelineId));
         Value(await registry.UpdatePipelineAsync(tuned.Id, new()
@@ -189,7 +189,7 @@ public sealed class OcharoPostSourcesTests
     {
         var registry = new FakeRegistrationBroker();
         var delivery = new FakeDeliveryBroker(new FakePostBroker(registry), registry, null, [new OcharoFashionFilter()]);
-        var provisioner = new OcharoPostSourceProvisioner(registry, delivery);
+        var provisioner = new OcharoPostSourceProvisioner(registry, new FakePostPublisherDeclarations(registry), delivery);
         OcharoSetup setup = Value(await provisioner.EnsureAsync(postPublisherIds: ["afisha"]));
 
         var source = Value(await registry.GetPostSourceAsync(setup.PostSources[0].PostSourceId));
@@ -211,7 +211,7 @@ public sealed class OcharoPostSourcesTests
     {
         var registry = new FakeRegistrationBroker();
         var delivery = new FakeDeliveryBroker(new FakePostBroker(registry), registry, null, [new OcharoFashionFilter()]);
-        var provisioner = new OcharoPostSourceProvisioner(registry, delivery);
+        var provisioner = new OcharoPostSourceProvisioner(registry, new FakePostPublisherDeclarations(registry), delivery);
         string[] ids = ["afisha", "anons", "caex", "uzexpocentre"];
 
         OcharoSetup setup = Value(await provisioner.EnsureAsync(postPublisherIds: ids));
@@ -230,7 +230,7 @@ public sealed class OcharoPostSourcesTests
     {
         var registry = new FakeRegistrationBroker();
         var delivery = new FakeDeliveryBroker(new FakePostBroker(registry), registry, null, [new OcharoFashionFilter()]);
-        var provisioner = new OcharoPostSourceProvisioner(registry, delivery);
+        var provisioner = new OcharoPostSourceProvisioner(registry, new FakePostPublisherDeclarations(registry), delivery);
 
         OcharoSetup manual = Value(await provisioner.EnsureAsync(postPublisherIds: ["afisha"], modelProcessing: ModelProcessingMode.Manual));
 

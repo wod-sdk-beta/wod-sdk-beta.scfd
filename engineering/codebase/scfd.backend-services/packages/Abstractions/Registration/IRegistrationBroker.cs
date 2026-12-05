@@ -3,7 +3,6 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Pipelines;
 using WoW.Two.Sdk.Beta.Be.Scfd.PostPublishers;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
 using WoW.Two.Sdk.Beta.Be.Scfd.Tenants;
-using WoW.Two.Sdk.Beta.Be.Sources.PostPublishers.Models;
 
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Registration;
 
@@ -86,14 +85,6 @@ public interface IRegistrationBroker
     /// <returns>The source; <c>NotFound</c> for an unknown source or publisher, <c>Validation</c> for a name over 200
     /// characters or a publisher of another container.</returns>
     Task<Result<PostSourceModel>> UpdatePostSourceAsync(Guid postSourceId, PostSourceUpdate update, CancellationToken cancellationToken = default);
-
-    /// <summary>Declares a publisher of sources; a taken key, or a name taken in any case, returns that publisher
-    /// unchanged, the key's holder first.</summary>
-    /// <param name="spec">The publisher to declare.</param>
-    /// <param name="cancellationToken">The token that cancels the call.</param>
-    /// <returns>The publisher; <c>Validation</c> for a blank or long name, a missing or malformed key or a long
-    /// description.</returns>
-    Task<Result<PostPublisherModel>> DeclarePostPublisherAsync(PostPublisherSpec spec, CancellationToken cancellationToken = default);
 
     /// <summary>Lists the post publishers, by name.</summary>
     /// <param name="cancellationToken">The token that cancels the call.</param>

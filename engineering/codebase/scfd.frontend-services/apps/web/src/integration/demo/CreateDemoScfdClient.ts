@@ -41,7 +41,6 @@ import {
 } from '@wow-two-beta/fe-scfd/contracts';
 import {
   PostPublisherKeyMaxLength,
-  PostPublisherKeyPattern,
   PostSourceRunLimits,
   PostSourceScopeSchemaId,
 } from '@wow-two-beta/fe-scfd/contracts';
@@ -249,7 +248,7 @@ const DemoNewEntries: readonly {
   },
 ];
 
-/** A seed publisher's key, its name in snake_case; the declare route takes only a stated key. */
+/** A seed publisher's key, its name in snake_case. */
 const demoKeyOf = (name: string): string =>
   name
     .normalize('NFKD')
@@ -1471,12 +1470,6 @@ export function createDemoScfdClient(): ScfdClient {
 
   const reply = (data: unknown) => Response.json({ data });
   const missing = () => Response.json({ title: 'Not found in this demo workspace' }, { status: 404 });
-  /** The service's 400 for a request it refuses, as its problem details word it. */
-  const invalid = (detail: string) =>
-    Response.json(
-      { status: 400, detail, code: 'Validation' },
-      { status: 400, headers: { 'content-type': 'application/problem+json' } },
-    );
   const transport: typeof globalThis.fetch = async (input, init) => {
     const request = input instanceof Request ? input : null;
     const url = new URL(request?.url ?? String(input), 'https://demo.scfd.example.test');
@@ -1648,31 +1641,6 @@ export function createDemoScfdClient(): ScfdClient {
       path[4] === DemoSegment.Query
     )
       return demoOf(itemId) ? reply(queryProcessed(itemId, body)) : missing();
-    if (method === DemoHttpMethod.Post && resource === DemoResource.PostPublishers && !itemId) {
-      const name = String(body.name ?? '').trim();
-      const key = String(body.key ?? '')
-        .trim()
-        .toLowerCase();
-      if (!key) return invalid('A publisher needs a key.');
-      if (key.length > PostPublisherKeyMaxLength || !PostPublisherKeyPattern.test(key))
-        return invalid(
-          `The key must be 1–${PostPublisherKeyMaxLength} lowercase letters, digits and single inner underscores.`,
-        );
-      // A taken key or name answers its holder unchanged, the key's holder first.
-      const existing =
-        publishers.find((publisher) => publisher.key === key) ??
-        publishers.find((publisher) => publisher.name.toLowerCase() === name.toLowerCase());
-      if (existing) return reply(existing);
-      const row: PostPublisherModel = {
-        id: id(),
-        key,
-        name,
-        description: body.description ? String(body.description) : null,
-        ...declaredAt(now()),
-      };
-      publishers.push(row);
-      return reply(row);
-    }
     if (method === DemoHttpMethod.Put && resource === DemoResource.Settings && itemId === DemoItem.PostSourceImages) {
       const asked = Array.isArray(body.postPresets) ? (body.postPresets as unknown[]) : [];
       imagePolicy = { ...imagePolicy, postPresets: imagePresets.filter((preset) => asked.includes(preset)) };

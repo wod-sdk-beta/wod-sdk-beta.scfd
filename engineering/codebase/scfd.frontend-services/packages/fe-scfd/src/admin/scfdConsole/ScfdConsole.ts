@@ -29,7 +29,6 @@ import {
   type RunModel,
   type ScheduleModel,
   type PostSourceCapabilitiesModel,
-  type PostPublisherDraft,
   type PostPublisherModel,
   type PostSourceModel,
   type PostSourceOverviewModel,
@@ -79,13 +78,6 @@ export type { PipelineTab, PostSourceTab };
 export interface ActionOptions {
   /** No success or failure notice: the caller shows the outcome inline. */
   readonly quiet?: boolean;
-}
-
-/** What declaring a publisher answered. */
-export interface DeclaredPostPublisher {
-  readonly publisher: PostPublisherModel;
-  /** The pool already held it, for its key or its name, so nothing was created. */
-  readonly isExisting: boolean;
 }
 
 /** Names a place in the console, so a panel can link to it without knowing the host app's routes. */
@@ -1154,35 +1146,6 @@ export function createScfdConsole(options: ScfdConsoleOptions) {
     );
   }
 
-  /**
-   * Declares a publisher in the pool; resolves what the service answered, or nothing on failure. The answer does not
-   * say whether it created the publisher, so the list is read first: a publisher already in it is an existing one,
-   * which gets no "created" notice.
-   */
-  async function createPublisher(draft: PostPublisherDraft): Promise<DeclaredPostPublisher | undefined> {
-    let declared: DeclaredPostPublisher | undefined;
-    const name = draft.name.trim();
-    const description = draft.description?.trim();
-    await mutate(
-      async (api, signal) => {
-        const held = await api.listPostPublishers(signal);
-        if (!held.ok) return ResultExtensions.fail(held.failure);
-        const result = await api.createPostPublisher(
-          { key: draft.key.trim(), name, ...(description ? { description } : {}) },
-          signal,
-        );
-        if (result.ok && !signal.aborted)
-          declared = {
-            publisher: result.value,
-            isExisting: held.value.some((publisher) => publisher.id === result.value.id),
-          };
-        return result;
-      },
-      () => (declared && !declared.isExisting ? `Publisher ${name} created.` : undefined),
-    );
-    return declared;
-  }
-
   /** Reads a source's posts, newest first; the caller holds them. */
   function readPostSourcePosts(
     postSourceId: string,
@@ -1385,7 +1348,6 @@ export function createScfdConsole(options: ScfdConsoleOptions) {
     setCatalogPostSourceTurnedOn,
     setReadingPace,
     updatePostSource,
-    createPublisher,
     readPostSourcePosts,
     queryPostSourcePosts,
     readPost,

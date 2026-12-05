@@ -12,7 +12,6 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Registration;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
 using WoW.Two.Sdk.Beta.Be.Scfd.Steps;
 using WoW.Two.Sdk.Beta.Be.Scfd.Tenants;
-using WoW.Two.Sdk.Beta.Be.Sources.PostPublishers.Models;
 using Xunit;
 
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Testing.Delivery;
@@ -173,16 +172,16 @@ public abstract class SelectorDeliveryConformance
         var context = await ContextAsync();
         var second = await PostSourceAsync(context, "second");
         var third = await PostSourceAsync(context, "third");
-        var publisher = Value(await Registry.DeclarePostPublisherAsync(new PostPublisherSpec { Key = "publishers", Name = "Publishers", Description = null }));
-        foreach (var source in new[] { context.PostSource, second })
-            Value(await Registry.UpdatePostSourceAsync(source, new PostSourceUpdate { PostPublisherId = publisher.Id }));
+        // The first source's site publisher takes the second too, so one publisher ref names both.
+        var publisherId = Value(await Registry.GetPostSourceAsync(context.PostSource)).PostPublisherId;
+        Value(await Registry.UpdatePostSourceAsync(second, new PostSourceUpdate { PostPublisherId = publisherId }));
         var selector = Fashion with
         {
             PostSources = new SelectorPostSources
             {
                 Include =
                 [
-                    new SelectorPostSourceRef { PostPublisherId = publisher.Id, Context = new Dictionary<string, string> { ["defaultKind"] = "exhibition", ["region"] = "tashkent" } },
+                    new SelectorPostSourceRef { PostPublisherId = publisherId, Context = new Dictionary<string, string> { ["defaultKind"] = "exhibition", ["region"] = "tashkent" } },
                     new SelectorPostSourceRef { PostSourceId = context.PostSource, Context = new Dictionary<string, string> { ["defaultKind"] = "trade-fair" } },
                     new SelectorPostSourceRef { PipelineId = context.Pipeline, Context = new Dictionary<string, string> { ["section"] = "main" } },
                 ],

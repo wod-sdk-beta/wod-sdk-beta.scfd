@@ -16,7 +16,6 @@ namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.ApiOperations.Registration.Handlers;
 
 internal sealed class PostSourcesRequestHandler(IRegistrationBroker broker, PostSourceCapabilitiesResolver capabilities)
     : ICommandHandler<UpdatePostSourceCommand, AppResult<PostSourceModel>>,
-        ICommandHandler<DeclarePostPublisherCommand, AppResult<PostPublisherModel>>,
         IQueryHandler<ListPostPublishersQuery, AppResult<IReadOnlyList<PostPublisherModel>>>,
         IQueryHandler<GetPostSourceQuery, AppResult<PostSourceModel>>,
         IQueryHandler<GetPostSourceCapabilitiesQuery, AppResult<PostSourceCapabilitiesModel>>,
@@ -34,11 +33,6 @@ internal sealed class PostSourcesRequestHandler(IRegistrationBroker broker, Post
         var (postSourceId, update) = message;
 
         return (await broker.UpdatePostSourceAsync(postSourceId, update, ct)).ToAppResult();
-    }
-
-    public async ValueTask<AppResult<PostPublisherModel>> HandleAsync(DeclarePostPublisherCommand message, CancellationToken ct)
-    {
-        return (await broker.DeclarePostPublisherAsync(message.Spec, ct)).ToAppResult();
     }
 
     public async ValueTask<AppResult<IReadOnlyList<PostPublisherModel>>> HandleAsync(ListPostPublishersQuery message, CancellationToken ct)

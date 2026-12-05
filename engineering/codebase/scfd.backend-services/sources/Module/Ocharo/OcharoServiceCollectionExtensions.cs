@@ -9,6 +9,8 @@ using WoW.Two.Sdk.Beta.Be.ScfdAdapters.Caex;
 using WoW.Two.Sdk.Beta.Be.ScfdAdapters.Craftfair;
 using WoW.Two.Sdk.Beta.Be.ScfdAdapters.Telegram;
 using WoW.Two.Sdk.Beta.Be.ScfdAdapters.Uzexpocentre;
+using WoW.Two.Sdk.Beta.Be.Scfd.Module.Registration;
+using WoW.Two.Sdk.Beta.Be.Scfd.Registration;
 
 namespace WoW.Two.Sdk.Beta.Be.ScfdAdapters.Ocharo;
 
@@ -29,7 +31,9 @@ public static class OcharoServiceCollectionExtensions
         services.AddScfdWebBroker<TelegramSourceAdapter, TelegramPreviewCaptureReader>();
         services.TryAddEnumerable(ServiceDescriptor.Singleton<IDeliveryPostFilter, OcharoFashionFilter>());
         services.TryAddEnumerable(ServiceDescriptor.Singleton<IDeliveryPostFilter, OcharoRelevanceFilter>());
-        services.TryAddScoped<OcharoPostSourceProvisioner>();
+        services.TryAddScoped(provider => new OcharoPostSourceProvisioner(provider.GetRequiredService<IRegistrationBroker>(),
+            provider.GetRequiredService<IPostPublisherDeclarations>(), provider.GetRequiredService<IDeliveryBroker>(),
+            provider.GetService<IPostSourceCatalogRecords>()));
         services.TryAddEnumerable(ServiceDescriptor.Scoped<IPostSourceCatalog, OcharoPostSourceCatalog>());
         return services;
     }

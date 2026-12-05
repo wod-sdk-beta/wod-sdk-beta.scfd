@@ -54,14 +54,13 @@ public sealed class RegistrationEndpointTests(ScfdApiFixture fixture)
     }
 
     [Fact]
-    public async Task PostPublisher_ShouldAnswer400Problem_WhenTheKeyIsMissing()
+    public async Task PostPublisher_ShouldRefuseADeclaration_WhenPostedOverHttp()
     {
         using var client = fixture.CreateClient(ScfdApiFixture.OperatorKey);
 
-        using var missing = await PostAsync(client, "/api/post-publishers", """{"name":"Keyless"}""");
+        using var posted = await PostAsync(client, "/api/post-publishers", """{"key":"posted","name":"Posted","description":null}""");
 
-        missing.StatusCode.Should().Be(HttpStatusCode.BadRequest);
-        missing.Content.Headers.ContentType?.MediaType.Should().Be("application/problem+json");
+        posted.StatusCode.Should().Be(HttpStatusCode.NotFound);
     }
 
     [Fact]

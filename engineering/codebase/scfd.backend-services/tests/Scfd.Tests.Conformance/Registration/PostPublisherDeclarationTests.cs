@@ -1,0 +1,134 @@
+using AwesomeAssertions;
+using Microsoft.Extensions.DependencyInjection;
+using WoW.Two.Sdk.Beta.Be.Foundation.Errors;
+using WoW.Two.Sdk.Beta.Be.Foundation.Results;
+using WoW.Two.Sdk.Beta.Be.Scfd.Module.Registration;
+using WoW.Two.Sdk.Beta.Be.Scfd.PostPublishers;
+using WoW.Two.Sdk.Beta.Be.Scfd.Registration;
+using WoW.Two.Sdk.Beta.Be.Scfd.Testing.Registration;
+using WoW.Two.Sdk.Beta.Be.Sources.PostPublishers;
+using WoW.Two.Sdk.Beta.Be.Sources.PostPublishers.Models;
+
+namespace Scfd.Tests.Conformance.Registration;
+
+/// <summary>The rules of the in-host publisher declaration, which the module and the fake share. No broker contract
+/// carries it, so the client has no form here.</summary>
+public abstract class PostPublisherDeclarationRules
+{
+    /// <summary>Gets the registry the declared publishers are listed through.</summary>
+    protected abstract IRegistrationBroker Broker { get; }
+
+    /// <summary>Declares a publisher through the form under test.</summary>
+    protected abstract Task<Result<PostPublisherModel>> DeclareAsync(PostPublisherSpec spec);
+
+    /// <summary>A publisher's name is unique whatever its case, so declaring it again returns it.</summary>
+    [Fact]
+    public async Task DeclarePostPublisher_ShouldReturnTheSamePublisher_WhenTheNameRepeatsInAnyCase()
+    {
+        var unique = Unique();
+        var publisher = Value(await DeclareAsync(new PostPublisherSpec
+        {
+            Key = $"afisha_{unique}", Name = $" Afisha {unique} ", Description = " Tashkent's listings ",
+        }));
+        var again = Value(await DeclareAsync(new PostPublisherSpec
+        {
+            Key = $"other_{unique}", Name = $"AFISHA {unique}".ToUpperInvariant(),
+            Description = null,
+        }));
+
+        publisher.Should().Match<PostPublisherModel>(value => value.Name == $"Afisha {unique}"
+            && value.Description == "Tashkent's listings" && value.IsDeclared && value.UpdatedAt == value.CreatedAt);
+        again.Should().BeEquivalentTo(publisher);
+        Value(await Broker.ListPostPublishersAsync()).Should().ContainSingle(item => item.Id == publisher.Id).Which.Should().BeEquivalentTo(publisher);
+    }
+
+    /// <summary>A declaration without a key, or with a blank one, is refused and declares nothing.</summary>
+    [Fact]
+    public async Task DeclarePostPublisher_ShouldFail_WhenTheKeyIsMissingOrBlank()
+    {
+        var name = "Keyless " + Unique();
+
+        foreach (var key in new[] { null, string.Empty, " " })
+            Error(await DeclareAsync(new PostPublisherSpec { Key = key!, Name = name, Description = null }))
+                .Type.Should().Be(AppErrorType.Validation);
+        Value(await Broker.ListPostPublishersAsync()).Should().NotContain(publisher => publisher.Name == name);
+    }
+
+    /// <summary>A stated key identifies the publisher: declaring it again returns its holder under any name, and a taken
+    /// name still returns the publisher that holds it.</summary>
+    [Fact]
+    public async Task DeclarePostPublisher_ShouldReturnTheHolder_WhenTheKeyOrTheNameIsTaken()
+    {
+        var unique = Unique();
+        var publisher = Value(await DeclareAsync(new PostPublisherSpec { Key = $" KEYED_{unique} ", Name = $"Keyed {unique}x", Description = null }));
+
+        var byKey = Value(await DeclareAsync(new PostPublisherSpec { Key = publisher.Key, Name = $"Renamed {unique}", Description = null }));
+        var byName = Value(await DeclareAsync(new PostPublisherSpec { Key = $"free_{unique}", Name = publisher.Name, Description = null }));
+
+        publisher.Key.Should().Be($"keyed_{unique}");
+        byKey.Should().BeEquivalentTo(publisher);
+        byName.Should().BeEquivalentTo(publisher);
+        Value(await Broker.ListPostPublishersAsync()).Should().ContainSingle(item => item.Key == publisher.Key).Which.Id.Should().Be(publisher.Id);
+    }
+
+    /// <summary>A blank name, a key that is not lowercase snake_case or is too long, or a long description is refused.</summary>
+    [Fact]
+    public async Task DeclarePostPublisher_ShouldFail_WhenThePublisherIsMalformed()
+    {
+        Error(await DeclareAsync(new PostPublisherSpec { Key = "blank_name", Name = "  ", Description = null }))
+            .Type.Should().Be(AppErrorType.Validation);
+        Error(await DeclareAsync(new PostPublisherSpec
+        {
+            Key = "long_description", Name = "Long", Description = new string('d', PostPublisherConstants.MaxDescriptionLength + 1),
+        })).Type.Should().Be(AppErrorType.Validation);
+        foreach (var key in new[] { "ocharo.afisha", "two words", "afisha-uz", "ocharo/afisha", "_afisha", "afisha_", "afisha__uz", new string('k', PostPublisherConstants.MaxKeyLength + 1) })
+            Error(await DeclareAsync(new PostPublisherSpec { Name = "Malformed " + Unique(), Key = key, Description = null }))
+                .Type.Should().Be(AppErrorType.Validation, key);
+    }
+
+    /// <summary>A publisher's strings take a value as long as their column and refuse a longer one.</summary>
+    [Fact]
+    public async Task DeclarePostPublisher_ShouldHoldEveryStringToItsColumnBound()
+    {
+        var name = Unique().PadRight(PostPublisherConstants.MaxNameLength, 'n');
+        var description = new string('d', PostPublisherConstants.MaxDescriptionLength);
+        var key = Unique().PadRight(PostPublisherConstants.MaxKeyLength, 'k');
+
+        var publisher = Value(await DeclareAsync(new PostPublisherSpec { Key = key, Name = name, Description = description }));
+
+        (publisher.Key, publisher.Name, publisher.Description).Should().Be((key, name, description));
+        Error(await DeclareAsync(new PostPublisherSpec { Key = "over_" + Unique(), Name = name + "n", Description = null }))
+            .Type.Should().Be(AppErrorType.Validation);
+    }
+
+    private static string Unique() => Guid.NewGuid().ToString("N")[..12];
+
+    private static T Value<T>(Result<T> result) where T : notnull => result.ValueOrThrow();
+
+    private static AppError Error<T>(Result<T> result) where T : notnull => result.Should().BeOfType<Result<T>.Failure>().Which.Error;
+}
+
+/// <summary>The declaration rules over the module's PostgreSQL store.</summary>
+public sealed class ModulePostPublisherDeclarationTests : PostPublisherDeclarationRules, IClassFixture<ModuleFixture>, IDisposable
+{
+    private readonly AsyncServiceScope scope;
+
+    public ModulePostPublisherDeclarationTests(ModuleFixture fixture) => scope = fixture.Services.CreateAsyncScope();
+
+    protected override IRegistrationBroker Broker => scope.ServiceProvider.GetRequiredService<IRegistrationBroker>();
+
+    protected override Task<Result<PostPublisherModel>> DeclareAsync(PostPublisherSpec spec) =>
+        scope.ServiceProvider.GetRequiredService<IPostPublisherDeclarations>().DeclarePostPublisherAsync(spec);
+
+    public void Dispose() => scope.Dispose();
+}
+
+/// <summary>The same rules over the test kit's fake, which the provisioners' unit tests declare through.</summary>
+public sealed class FakePostPublisherDeclarationTests : PostPublisherDeclarationRules
+{
+    private readonly FakeRegistrationBroker registry = new(TimeProvider.System);
+
+    protected override IRegistrationBroker Broker => registry;
+
+    protected override Task<Result<PostPublisherModel>> DeclareAsync(PostPublisherSpec spec) => registry.DeclarePostPublisherAsync(spec);
+}

@@ -16,6 +16,8 @@ using WoW.Two.Sdk.Beta.Be.ScfdAdapters.Uybor;
 using WoW.Two.Sdk.Beta.Be.ScfdAdapters.Joymee;
 using WoW.Two.Sdk.Beta.Be.ScfdAdapters.Olx;
 using WoW.Two.Sdk.Beta.Be.Sources.Olx;
+using WoW.Two.Sdk.Beta.Be.Scfd.Module.Registration;
+using WoW.Two.Sdk.Beta.Be.Scfd.Registration;
 
 namespace WoW.Two.Sdk.Beta.Be.ScfdAdapters.Marketplace;
 
@@ -41,7 +43,9 @@ public static class MarketplaceServiceCollectionExtensions
         services.TryAddKeyedScoped<ICaptureProcessor, RentalTermsProcessor>(RentalTermsProcessor.ProcessorKey);
         services.AddOptions<RentalTermsOptions>();
         services.TryAddKeyedScoped<ICaptureProcessor, RentalTermsV2Processor>(RentalTermsDefinition.ProcessorKey);
-        services.TryAddScoped<MarketplaceProvisioner>();
+        services.TryAddScoped(provider => new MarketplaceProvisioner(provider.GetRequiredService<IRegistrationBroker>(),
+            provider.GetRequiredService<IPostPublisherDeclarations>(), provider.GetRequiredService<IDeliveryBroker>(),
+            provider.GetService<IPostSourceCatalogRecords>()));
         services.TryAddEnumerable(ServiceDescriptor.Scoped<IPostSourceCatalog, MarketplacePostSourceCatalog>());
         services.TryAddScoped<MarketplaceListingImporter>();
         return services;

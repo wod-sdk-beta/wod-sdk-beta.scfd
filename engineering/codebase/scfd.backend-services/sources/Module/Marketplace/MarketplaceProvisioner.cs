@@ -6,15 +6,32 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Pipelines;
 using WoW.Two.Sdk.Beta.Be.Scfd.Registration;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
 using WoW.Two.Sdk.Beta.Be.Scfd.Tenants;
+using WoW.Two.Sdk.Beta.Be.Scfd.Module.Registration;
 
 namespace WoW.Two.Sdk.Beta.Be.ScfdAdapters.Marketplace;
 
 /// <summary>Applies a marketplace profile: the consumer's tenant, sources by marketplace and intake mode,
 /// one pipeline and one listing subscription per saved search, and the consumer's key. Existing rows and operator settings
 /// are kept.</summary>
-public sealed class MarketplaceProvisioner(IRegistrationBroker registry, IDeliveryBroker delivery, IPostSourceCatalogRecords? records = null)
+public sealed class MarketplaceProvisioner
 {
     private static readonly SemaphoreSlim SetupGate = new(1, 1);
+
+    private readonly IRegistrationBroker registry;
+    private readonly IPostPublisherDeclarations declarations;
+    private readonly IDeliveryBroker delivery;
+    private readonly IPostSourceCatalogRecords? records;
+
+    /// <summary>Composes setup over the registry, the host's publisher declarations, delivery and the instance's catalog
+    /// records. Internal: publishers are declared inside the host only, so DI builds the provisioner.</summary>
+    internal MarketplaceProvisioner(IRegistrationBroker registry, IPostPublisherDeclarations declarations, IDeliveryBroker delivery,
+        IPostSourceCatalogRecords? records = null)
+    {
+        this.registry = registry;
+        this.declarations = declarations;
+        this.delivery = delivery;
+        this.records = records;
+    }
 
     /// <summary>Creates what the profile names and is missing. Schedules start disabled unless requested; a request also
     /// switches on the profile's cadences of pipelines that already exist, keeping an operator-tuned interval.</summary>
@@ -201,7 +218,7 @@ public sealed class MarketplaceProvisioner(IRegistrationBroker registry, IDelive
         {
             var publishers = Value(await registry.ListPostPublishersAsync(cancellationToken));
             var publisher = publishers.FirstOrDefault(item => item.Key == site.Key)
-                ?? Value(await registry.DeclarePostPublisherAsync(new() { Key = site.Key, Name = site.PostPublisher, Description = null }, cancellationToken));
+                ?? Value(await declarations.DeclarePostPublisherAsync(new() { Key = site.Key, Name = site.PostPublisher, Description = null }, cancellationToken));
             source = Value(await registry.RegisterPostSourceAsync(new()
             {
                 Family = family, Handle = site.Handle, PostPublisherId = publisher.Id,

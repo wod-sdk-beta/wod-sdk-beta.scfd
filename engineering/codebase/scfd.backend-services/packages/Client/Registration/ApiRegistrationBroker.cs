@@ -9,7 +9,6 @@ using WoW.Two.Sdk.Beta.Be.Scfd.PostPublishers;
 using WoW.Two.Sdk.Beta.Be.Scfd.Registration;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
 using WoW.Two.Sdk.Beta.Be.Scfd.Tenants;
-using WoW.Two.Sdk.Beta.Be.Sources.PostPublishers.Models;
 
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Client.Registration;
 
@@ -62,10 +61,6 @@ internal sealed class ApiRegistrationBroker(HttpClient http) : IRegistrationBrok
     /// <inheritdoc />
     public Task<Result<PostSourceModel>> UpdatePostSourceAsync(Guid postSourceId, PostSourceUpdate update, CancellationToken cancellationToken = default) =>
         SendAsync<PostSourceModel>(HttpMethod.Put, $"{RegistrationRouteConstants.PostSources}/{postSourceId}", update, cancellationToken);
-
-    /// <inheritdoc />
-    public Task<Result<PostPublisherModel>> DeclarePostPublisherAsync(PostPublisherSpec spec, CancellationToken cancellationToken = default) =>
-        SendAsync<PostPublisherModel>(HttpMethod.Post, PostSourceRouteConstants.PostPublishers, spec, cancellationToken);
 
     /// <inheritdoc />
     public Task<Result<IReadOnlyList<PostPublisherModel>>> ListPostPublishersAsync(CancellationToken cancellationToken = default) =>

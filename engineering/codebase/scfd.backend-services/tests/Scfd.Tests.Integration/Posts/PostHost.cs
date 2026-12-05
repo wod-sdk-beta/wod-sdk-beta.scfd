@@ -12,6 +12,7 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Posts;
 using WoW.Two.Sdk.Beta.Be.Scfd.Registration;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
 using WoW.Two.Sdk.Beta.Be.Scfd.Tenants;
+using WoW.Two.Sdk.Beta.Be.Scfd.Module.Registration;
 
 namespace Scfd.Tests.Integration.Posts;
 
@@ -22,6 +23,7 @@ internal sealed class PostHost(ServiceProvider services, AsyncServiceScope scope
     internal IPostBroker Posts => scope.ServiceProvider.GetRequiredService<IPostBroker>();
     internal IDeliveryBroker Delivery => scope.ServiceProvider.GetRequiredService<IDeliveryBroker>();
     internal IRegistrationBroker Registry => scope.ServiceProvider.GetRequiredService<IRegistrationBroker>();
+    internal IPostPublisherDeclarations Publishers => scope.ServiceProvider.GetRequiredService<IPostPublisherDeclarations>();
     internal Guid TenantId { get; private set; }
     internal Guid PostSourceId { get; private set; }
     internal Guid PipelineId { get; private set; }

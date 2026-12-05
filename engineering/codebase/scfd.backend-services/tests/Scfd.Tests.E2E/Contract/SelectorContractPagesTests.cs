@@ -17,6 +17,8 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Posts;
 using WoW.Two.Sdk.Beta.Be.Sources.Readers;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
 using WoW.Two.Sdk.Beta.Be.Identity.ApiKeys;
+using WoW.Two.Sdk.Beta.Be.Scfd.Module.Registration;
+using WoW.Two.Sdk.Beta.Be.Sources.PostPublishers.Models;
 using Capture = WoW.Two.Sdk.Beta.Be.Sources.Readers.Capture;
 
 namespace Scfd.Tests.E2E.Contract;
@@ -58,7 +60,14 @@ public sealed class SelectorContractPagesTests
 
         // One container, one publisher, one source in it: the selector follows the publisher, and the source belongs to it.
         string tenantId = await CreateAsync(client, "/api/tenants", new { slug = "selector-contract", name = "Selector contract" });
-        string postPublisherId = await PostAsync(client, "/api/post-publishers", new { key = "example_publisher", name = "Example publisher" }, HttpStatusCode.OK);
+        string postPublisherId;
+        await using (var declaring = host.Services.CreateAsyncScope())
+        {
+            var declarations = declaring.ServiceProvider.GetRequiredService<IPostPublisherDeclarations>();
+            postPublisherId = (await declarations.DeclarePostPublisherAsync(new PostPublisherSpec
+                { Key = "example_publisher", Name = "Example publisher", Description = null })).ValueOrThrow().Id.ToString();
+        }
+
         string postSourceId = await CreateAsync(client, "/api/post-sources", new
         {
             family = "site", handle = PostSourceHost, posture = "ownFetch",

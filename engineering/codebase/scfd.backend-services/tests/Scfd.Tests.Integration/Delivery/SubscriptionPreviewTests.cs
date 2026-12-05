@@ -22,6 +22,7 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Registration;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
 using WoW.Two.Sdk.Beta.Be.Scfd.Tenants;
 using WoW.Two.Sdk.Beta.Be.Sources.PostPublishers.Models;
+using WoW.Two.Sdk.Beta.Be.Scfd.Module.Registration;
 
 namespace Scfd.Tests.Integration.Delivery;
 
@@ -142,7 +143,7 @@ public sealed class SubscriptionPreviewTests
     public async Task Preview_ShouldBreakCountsDownByPostSource()
     {
         await using var host = await PreviewHost.StartAsync();
-        var publisher = PostHost.Value(await host.Registry.DeclarePostPublisherAsync(new PostPublisherSpec { Key = "publisher_a", Name = "Publisher A", Description = null }));
+        var publisher = PostHost.Value(await host.Publishers.DeclarePostPublisherAsync(new PostPublisherSpec { Key = "publisher_a", Name = "Publisher A", Description = null }));
         var postSourceA = await host.PostSourceAsync("a.example");
         PostHost.Value(await host.Registry.UpdatePostSourceAsync(postSourceA, new PostSourceUpdate { Name = "Source A", PostPublisherId = publisher.Id }));
         var postSourceB = await host.PostSourceAsync("b.example");
@@ -285,6 +286,7 @@ public sealed class SubscriptionPreviewTests
         internal FakeTimeProvider Clock { get; } = clock;
         internal IPostBroker Posts => scope.ServiceProvider.GetRequiredService<IPostBroker>();
         internal IRegistrationBroker Registry => scope.ServiceProvider.GetRequiredService<IRegistrationBroker>();
+        internal IPostPublisherDeclarations Publishers => scope.ServiceProvider.GetRequiredService<IPostPublisherDeclarations>();
         internal ISubscriptionPreviewBroker Preview => scope.ServiceProvider.GetRequiredService<ISubscriptionPreviewBroker>();
         internal Guid TenantId { get; private set; }
         internal Guid PostSourceId { get; private set; }

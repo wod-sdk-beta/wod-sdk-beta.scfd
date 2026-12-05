@@ -16,7 +16,6 @@ using Xunit;
 using WoW.Two.Sdk.Beta.Be.Scfd.Posts.Enums;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources.Enums;
 using WoW.Two.Sdk.Beta.Be.Scfd.Subjects.Enums;
-using WoW.Two.Sdk.Beta.Be.Sources.PostPublishers.Models;
 
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Testing.Sources;
 
@@ -96,13 +95,14 @@ public abstract class PostSourceOverviewBrokerConformance
     {
         var context = await ContextAsync();
         var second = await PostSourceAsync("b-" + Unique() + ".example");
-        var publisher = Value(await Registry.DeclarePostPublisherAsync(new PostPublisherSpec { Key = "publisher_" + Unique(), Name = "Publisher " + Unique(), Description = null }));
-        Value(await Registry.UpdatePostSourceAsync(second.Id, new PostSourceUpdate { Name = " A Second ", PostPublisherId = publisher.Id }));
+        var publisherId = context.PostSource.PostPublisherId;
+        second.PostPublisherId.Should().NotBe(publisherId, "each site files under its own publisher");
+        Value(await Registry.UpdatePostSourceAsync(second.Id, new PostSourceUpdate { Name = " A Second ", PostPublisherId = publisherId }));
 
         var overviews = Own(await Overview.ListOverviewAsync());
 
         overviews.Select(overview => overview.PostSourceId).Should().Equal(second.Id, context.PostSource.Id);
-        overviews[0].Should().Match<PostSourceOverviewModel>(overview => overview.Name == "A Second" && overview.PostPublisherId == publisher.Id
+        overviews[0].Should().Match<PostSourceOverviewModel>(overview => overview.Name == "A Second" && overview.PostPublisherId == publisherId
             && overview.Handle == second.Handle && overview.Family == PostSourceFamily.Site);
         var first = overviews[1];
         first.Name.Should().Be(context.PostSource.Handle);

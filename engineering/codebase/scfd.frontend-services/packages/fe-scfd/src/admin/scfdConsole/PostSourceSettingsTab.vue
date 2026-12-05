@@ -1,8 +1,8 @@
 <script setup lang="ts">
-import { computed, onMounted, ref, useId, watch } from 'vue';
+import { computed, onMounted, ref, watch } from 'vue';
 import { Button, ButtonVariant } from '@wow-two-beta/fe/presentation/actions';
 import { Card } from '@wow-two-beta/fe/presentation/display';
-import { InputState, SwitchInput, TextInput } from '@wow-two-beta/fe/presentation/forms';
+import { SwitchInput, TextInput } from '@wow-two-beta/fe/presentation/forms';
 import {
   AlertModal,
   AlertModalAction,
@@ -41,7 +41,6 @@ import {
   plural,
   whenOf,
 } from './PostSourceWords';
-import { existingPostPublisherWords, postPublisherKeyError } from './PostPublisherWords';
 import { Padding, Radius } from '@wow-two-beta/fe/foundation/styles';
 import { Glyph } from './PostGlyphs';
 import { ButtonType } from '@wow-two-beta/fe/foundation/dom';
@@ -63,10 +62,8 @@ const PageLimits = Array.from({ length: 20 }, (_, index) => index + 1);
 /**
  * A source's Settings, for operators only: every section the adapter lists, each with its collecting on or off, how often
  * it is collected and checked for changes and where it stops; how the source is read — on or off, its pace, and the
- * pause, failures in a row and last refusal that hold it back; and its publisher and name. **New publisher** declares
- * one under a typed name and key and files the source under it; a taken key or name creates nothing, files the source
- * under the publisher that holds it and says which. Catalog sections use the
- * adapter's URLs; custom profiles use its URL schema and run bounds. A source its catalog entry set up also reads
+ * pause, failures in a row and last refusal that hold it back; and its publisher, picked from the declared ones, and
+ * name. Catalog sections use the adapter's URLs; custom profiles use its URL schema and run bounds. A source its catalog entry set up also reads
  * "Turned on for this instance" with **Turn off**, after a confirm that names every source the entry covers. Wide, the
  * sections take the main column and Reading and Publisher stack in a 22rem column beside it, as the post page lays out
  * its panels; narrow, everything stacks. Every panel is an SDK `Card` at the content padding step.
@@ -192,25 +189,6 @@ async function turnOff() {
 
 /* Publisher and name. */
 const name = ref(props.source.name);
-const newPublisher = ref('');
-const newPublisherKey = ref('');
-/** What the last Create said when it created nothing. */
-const existingPublisher = ref<string>();
-const keyErrorId = useId();
-const keyError = computed(() => postPublisherKeyError(newPublisherKey.value.trim()));
-const canCreatePublisher = computed(
-  () => !!newPublisher.value.trim() && !!newPublisherKey.value.trim() && !keyError.value,
-);
-/* Typing again drops the note; emptying the fields after a Create keeps it. */
-watch([newPublisher, newPublisherKey], ([typedName, typedKey]) => {
-  if (typedName || typedKey) existingPublisher.value = undefined;
-});
-watch(
-  () => props.source.postSourceId,
-  () => {
-    existingPublisher.value = undefined;
-  },
-);
 watch(
   () => props.source.name,
   (value) => {
@@ -224,18 +202,6 @@ const publisherValue = computed(() => props.source.postPublisherId ?? '');
 
 function fileUnder(value: string) {
   void session.updatePostSource(props.source.postSourceId, { postPublisherId: value });
-}
-async function createAndFile() {
-  if (!canCreatePublisher.value) return;
-  existingPublisher.value = undefined;
-  const declared = await session.createPublisher({ key: newPublisherKey.value, name: newPublisher.value });
-  if (!declared) return;
-  newPublisher.value = '';
-  newPublisherKey.value = '';
-  const { publisher, isExisting } = declared;
-  const filed = await session.updatePostSource(props.source.postSourceId, { postPublisherId: publisher.id });
-  if (isExisting)
-    existingPublisher.value = existingPostPublisherWords(publisher) + (filed ? ' This source is filed under it.' : '');
 }
 function saveName() {
   const value = name.value.trim();
@@ -566,41 +532,6 @@ function saveName() {
                 :is-disabled="pending"
                 @update:model-value="fileUnder"
               />
-            </dd>
-            <dt class="text-muted-foreground">New publisher</dt>
-            <dd>
-              <form class="flex min-w-0 flex-wrap gap-2" aria-label="New publisher" @submit.prevent="createAndFile">
-                <TextInput
-                  v-model="newPublisher"
-                  placeholder="Name a new publisher"
-                  :is-required="true"
-                  maxlength="120"
-                  class="min-w-0 basis-full"
-                  v-bind="{ 'aria-label': 'New publisher name' }"
-                />
-                <TextInput
-                  v-model="newPublisherKey"
-                  placeholder="Key, e.g. afisha"
-                  :is-required="true"
-                  :state="keyError ? InputState.Invalid : InputState.Default"
-                  class="min-w-0 flex-1"
-                  v-bind="{
-                    'aria-label': 'New publisher key',
-                    autocapitalize: 'off',
-                    autocomplete: 'off',
-                    spellcheck: false,
-                    'aria-invalid': keyError ? true : undefined,
-                    'aria-describedby': keyError ? keyErrorId : undefined,
-                  }"
-                />
-                <Button :type="ButtonType.Submit" :variant="ButtonVariant.Outline" :is-disabled="pending">
-                  Create
-                </Button>
-                <p v-if="keyError" :id="keyErrorId" class="basis-full text-destructive" role="alert">{{ keyError }}</p>
-                <p v-if="existingPublisher" class="basis-full font-medium wrap-anywhere" role="status">
-                  {{ existingPublisher }}
-                </p>
-              </form>
             </dd>
             <dt class="text-muted-foreground">Name</dt>
             <dd>

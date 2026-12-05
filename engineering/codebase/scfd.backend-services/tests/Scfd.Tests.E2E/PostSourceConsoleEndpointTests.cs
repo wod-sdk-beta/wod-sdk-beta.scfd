@@ -7,6 +7,9 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
 using NpgsqlTypes;
+using WoW.Two.Sdk.Beta.Be.Scfd.Module.Registration;
+using WoW.Two.Sdk.Beta.Be.Sources.PostPublishers.Models;
+using WoW.Two.Sdk.Beta.Be.Foundation.Results;
 
 namespace Scfd.Tests.E2E;
 
@@ -18,7 +21,6 @@ public sealed class PostSourceConsoleEndpointTests(ScfdApiFixture fixture)
     [Theory]
     [InlineData("GET", "/api/post-sources/overview")]
     [InlineData("GET", "/api/post-publishers")]
-    [InlineData("POST", "/api/post-publishers")]
     [InlineData("PUT", "/api/post-sources/00000000-0000-0000-0000-000000000001")]
     [InlineData("PUT", "/api/post-sources/00000000-0000-0000-0000-000000000001/reading")]
     [InlineData("GET", "/api/post-sources/00000000-0000-0000-0000-000000000001/posts")]
@@ -42,13 +44,14 @@ public sealed class PostSourceConsoleEndpointTests(ScfdApiFixture fixture)
         using var admin = fixture.CreateClient(ScfdApiFixture.OperatorKey);
         var lane = await LaneAsync(admin);
 
-        var publisher = await DataAsync(await admin.PostAsync("/api/post-publishers", Json(new { key = "afisha", name = "Afisha", description = "Listings" })));
-        var again = await DataAsync(await admin.PostAsync("/api/post-publishers", Json(new { key = "afisha_again", name = "AFISHA" })));
-        var postPublisherId = publisher.GetProperty("id").GetString();
-        again.GetProperty("id").GetString().Should().Be(postPublisherId);
-        again.GetProperty("name").GetString().Should().Be("Afisha", "a declaration never renames a publisher");
-        publisher.GetProperty("key").GetString().Should().Be("afisha");
-        Keys(publisher).Should().BeEquivalentTo("id", "key", "name", "description", "isDeclared", "createdAt", "updatedAt");
+        // No route declares a publisher: the host does, and the console reads it back and picks it.
+        string postPublisherId;
+        await using (var scope = fixture.Host.Services.CreateAsyncScope())
+        {
+            var declarations = scope.ServiceProvider.GetRequiredService<IPostPublisherDeclarations>();
+            postPublisherId = (await declarations.DeclarePostPublisherAsync(new PostPublisherSpec { Key = "afisha", Name = "Afisha", Description = "Listings" }))
+                .ValueOrThrow().Id.ToString();
+        }
 
         var listed = (await DataAsync(await admin.GetAsync($"/api/post-publishers"))).EnumerateArray().ToList();
 
@@ -137,7 +140,6 @@ public sealed class PostSourceConsoleEndpointTests(ScfdApiFixture fixture)
         using var client = fixture.CreateClient(await KeyAsync(admin, own.TenantId, "pipelines:read", "pipelines:manage", "posts:read"));
         using var narrow = fixture.CreateClient(await KeyAsync(admin, own.TenantId, "events:read"));
 
-        await ExpectAsync(client.PostAsync("/api/post-publishers", Json(new { name = "Mine" })), HttpStatusCode.Forbidden);
         await ExpectAsync(client.PutAsJsonAsync($"/api/post-sources/{own.PostSourceId}", new { name = "Mine" }), HttpStatusCode.Forbidden);
         await ExpectAsync(client.PutAsJsonAsync($"/api/post-sources/{own.PostSourceId}/reading", new { minDelayMs = 1000 }), HttpStatusCode.Forbidden);
         await ExpectAsync(client.PutAsJsonAsync($"/api/pipelines/{own.PipelineId}", Edit(own, new { maxPages = 2 })), HttpStatusCode.Forbidden);
