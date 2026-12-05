@@ -1,6 +1,6 @@
 # SCFD product context
 
-*Last updated: 2026-11-30*
+*Last updated: 2026-12-05*
 
 ## Current state
 
@@ -56,6 +56,10 @@ requires durable data-protection keys. The image serves the console at `/` besid
 - 2026-11-17 — Afisha collects its Russian sections only, for current events; the Ocharo registry carries no Uzbek
   Afisha channel.
 - 2026-11-17 — BirBir keeps direct collection beside its import sections; it does not become import-only.
+- 2026-12-05 — post revisions: the raw post keeps one content copy per changed capture, the source's original; the
+  processed post keeps one row per raw revision, so the subject and dedup stages never re-parse, and a re-run with a
+  newer prompt replaces that revision's row; the subject is the one merged version, rewritten in place with a revision
+  number and field sources naming the post revision behind each field, never a copy.
 
 ## Acceptance
 
