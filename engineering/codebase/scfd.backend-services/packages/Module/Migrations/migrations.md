@@ -120,6 +120,7 @@ pair; a change takes the next free number. Source readers add no schema.
   a taken one `_2`), the `ocharo.` and `marketplace.` catalog keys in `scfd.catalog_sources` and `scfd.post_sources`, so a
   turned-off entry stays off, and the `postPublisher` context of subscriptions and selectors. Channel ids, search keys,
   reader keys and the delivered event history keep their hyphens. Its Rollback drops the check and restores the hyphens.
+  Edge case: with publisher keys that differ only by a doubled hyphen (`a-b` and `a--b`), the second is renamed `a_b_2` while its selector and subscription context becomes `a_b`, the other publisher's key.
 - Every publisher has an update time (`060-publisher-update-time-required`): `scfd.post_publishers.updated_at` is NOT
   NULL, since the save interceptor stamps it on an insert too, and a row without one takes its `created_at`.
   `scfd.post_sources.updated_at` stays nullable. Its Rollback drops NOT NULL and keeps the times.
