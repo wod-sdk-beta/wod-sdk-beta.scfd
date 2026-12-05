@@ -1,4 +1,5 @@
 using System.Text.Json;
+using WoW.Two.Sdk.Beta.Be.Scfd.Runs;
 
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Posts;
 
@@ -29,7 +30,7 @@ public sealed record PostProcessingModel
     public DateTimeOffset? ProcessedAtUtc { get; init; }
 
     /// <summary>Gets the associated run's status.</summary>
-    public required string RunStatus { get; init; }
+    public required RunStatus RunStatus { get; init; }
 
     /// <summary>Gets the versioned processor output, including its evidence and inference provenance when available.</summary>
     public JsonElement? Output { get; init; }

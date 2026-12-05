@@ -416,6 +416,78 @@ export const CallErrorKind = {
 
 export type CallErrorKind = (typeof CallErrorKind)[keyof typeof CallErrorKind];
 
+/** Defines how two posts' content matches. */
+export const PostDuplicateMatch = {
+  /** Refers to content that matches exactly. */
+  Exact: 'exact',
+  /** Refers to content that is close. */
+  Similar: 'similar',
+} as const;
+
+export type PostDuplicateMatch = (typeof PostDuplicateMatch)[keyof typeof PostDuplicateMatch];
+
+/** Defines what a link check saw, as the be contract's `LinkSignal` names it. */
+export const LinkCheckOutcome = {
+  /** Refers to a link that was seen. */
+  Present: 'Present',
+  /** Refers to a weak sign the link is gone. */
+  WeakNegative: 'WeakNegative',
+  /** Refers to a strong sign the link is gone. */
+  StrongNegative: 'StrongNegative',
+} as const;
+
+export type LinkCheckOutcome = (typeof LinkCheckOutcome)[keyof typeof LinkCheckOutcome];
+
+/** Defines the kind of run that checked a link, in the stored snake_case names of `WorkKind`. */
+export const LinkCheckRunKind = {
+  /** Refers to a capture run. */
+  Capture: 'capture',
+  /** Refers to a post_preview_capture run. */
+  PostPreviewCapture: 'post_preview_capture',
+  /** Refers to a refresh run. */
+  Refresh: 'refresh',
+  /** Refers to a sweep run. */
+  Sweep: 'sweep',
+  /** Refers to a check run. */
+  Check: 'check',
+  /** Refers to a metrics run. */
+  Metrics: 'metrics',
+  /** Refers to a link run. */
+  Link: 'link',
+  /** Refers to a intake run. */
+  Intake: 'intake',
+  /** Refers to a post_follow_up_capture run. */
+  PostFollowUpCapture: 'post_follow_up_capture',
+  /** Refers to a post_content_processing run. */
+  PostContentProcessing: 'post_content_processing',
+} as const;
+
+export type LinkCheckRunKind = (typeof LinkCheckRunKind)[keyof typeof LinkCheckRunKind];
+
+/** Defines the challenge a host last raised, as the Sources contract's `ChallengeKind` names it. */
+export const HostChallengeKind = {
+  /** Refers to a script interstitial. */
+  JsInterstitial: 'JsInterstitial',
+  /** Refers to a reCAPTCHA. */
+  CaptchaRecaptcha: 'CaptchaRecaptcha',
+  /** Refers to an hCaptcha. */
+  CaptchaHcaptcha: 'CaptchaHcaptcha',
+  /** Refers to a Turnstile check. */
+  CaptchaTurnstile: 'CaptchaTurnstile',
+  /** Refers to a GeeTest check. */
+  CaptchaGeetest: 'CaptchaGeetest',
+  /** Refers to a Friendly Captcha check. */
+  CaptchaFriction: 'CaptchaFriction',
+  /** Refers to another captcha. */
+  CaptchaOther: 'CaptchaOther',
+  /** Refers to a waiting room. */
+  WaitingRoom: 'WaitingRoom',
+  /** Refers to a login wall. */
+  LoginWall: 'LoginWall',
+} as const;
+
+export type HostChallengeKind = (typeof HostChallengeKind)[keyof typeof HostChallengeKind];
+
 /** Defines where a post link stands at its source. */
 export const LinkState = {
   /** Refers to the live state. */

@@ -9,6 +9,7 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Module.Extraction;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module.Persistence;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module.PostExtraction;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module.Tagging;
+using WoW.Two.Sdk.Beta.Be.Scfd.Pipelines;
 using WoW.Two.Sdk.Beta.Be.Scfd.Posts;
 using Capture = WoW.Two.Sdk.Beta.Be.Sources.Readers.Capture;
 
@@ -131,10 +132,10 @@ internal sealed partial class ModulePostBroker
         LastCheckedAtUtc = reader.IsDBNull(8) ? null : reader.GetFieldValue<DateTimeOffset>(8),
         LastSeenAtUtc = reader.IsDBNull(9) ? null : reader.GetFieldValue<DateTimeOffset>(9),
         NextCheckEligibleAtUtc = reader.IsDBNull(10) ? null : reader.GetFieldValue<DateTimeOffset>(10),
-        LastCheckOutcome = reader.IsDBNull(11) ? null : reader.GetString(11),
+        LastCheckOutcome = reader.IsDBNull(11) ? null : Enum.Parse<LinkSignal>(reader.GetString(11)),
         LastCheckHttpStatus = reader.IsDBNull(12) ? null : reader.GetInt16(12),
         LastCheckRunId = reader.IsDBNull(13) ? null : reader.GetGuid(13),
-        LastCheckRunKind = reader.IsDBNull(14) ? null : reader.GetString(14),
+        LastCheckRunKind = reader.IsDBNull(14) ? null : SnakeCaseEnum<WorkKind>.Parse(reader.GetString(14)),
         CheckCount = reader.GetInt32(15),
         SourceFields = reader.IsDBNull(16) ? null : JsonSerializer.Deserialize<JsonElement>(reader.GetString(16)),
         Duplicate = ReadDuplicate(reader, 17) is { } duplicate ? duplicate with { ReferencePostSourceId = reader.GetGuid(23) } : null,

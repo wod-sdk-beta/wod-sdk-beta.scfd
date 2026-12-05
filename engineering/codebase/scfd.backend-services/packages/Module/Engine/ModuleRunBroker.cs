@@ -262,7 +262,7 @@ internal sealed class ModuleRunBroker(
             {
                 HostKey = reader.GetString(0), Lane = reader.GetString(1),
                 PausedUntilUtc = reader.IsDBNull(2) ? null : reader.GetFieldValue<DateTimeOffset>(2),
-                ConsecutiveFailures = reader.GetInt32(3), LastChallengeKind = reader.IsDBNull(4) ? null : reader.GetString(4),
+                ConsecutiveFailures = reader.GetInt32(3), LastChallengeKind = reader.IsDBNull(4) ? null : Enum.Parse<ChallengeKind>(reader.GetString(4)),
                 Queued = reader.GetInt32(5), Running = reader.GetInt32(6),
             });
 

@@ -347,7 +347,7 @@ public static partial class PipelinesVerb
                         || (Held(lane.HostKey, lane.Lane) && (state.PausedUntil > now || state.RetryAfterUntil > now)),
                     pausedUntilUtc = lane.PausedUntilUtc,
                     consecutiveFailures = lane.ConsecutiveFailures,
-                    lastChallengeKind = lane.LastChallengeKind,
+                    lastChallengeKind = lane.LastChallengeKind?.ToString(),
                     hostPausedUntilUtc = state.PausedUntil,
                     retryAfterUntilUtc = state.RetryAfterUntil,
                     pauseReason = state.Reason,
@@ -406,7 +406,7 @@ public static partial class PipelinesVerb
             }
             if (parts.Count > 0)
                 await error.WriteLineAsync($"{before.HostKey}/{lane.Lane}: cleared {string.Join(" and ", parts)}"
-                    + (lane.LastChallengeKind is { Length: > 0 } challenge ? $" (last challenge {challenge}, kept)" : ""));
+                    + (lane.LastChallengeKind is { } challenge ? $" (last challenge {challenge}, kept)" : ""));
         }
 
         if (before.HostPausedUntilUtc is { } paused)
@@ -443,7 +443,7 @@ public static partial class PipelinesVerb
                     lane = lane.Lane,
                     pausedUntilUtc = lane.PausedUntilUtc,
                     consecutiveFailures = lane.ConsecutiveFailures,
-                    lastChallengeKind = lane.LastChallengeKind,
+                    lastChallengeKind = lane.LastChallengeKind?.ToString(),
                 }).ToArray(),
                 hostPausedUntilUtc = before.HostPausedUntilUtc,
                 retryAfterUntilUtc = before.RetryAfterUntilUtc,

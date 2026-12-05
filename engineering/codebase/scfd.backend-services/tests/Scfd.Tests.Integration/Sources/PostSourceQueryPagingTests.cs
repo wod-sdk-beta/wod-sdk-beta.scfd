@@ -3,6 +3,7 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Extraction;
 using WoW.Two.Sdk.Beta.Be.Scfd.Posts;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
 using WoW.Two.Sdk.Beta.Be.Sources.Readers;
+using WoW.Two.Sdk.Beta.Be.Scfd.Sources.Enums;
 
 namespace Scfd.Tests.Integration.Sources;
 
@@ -124,15 +125,15 @@ public sealed class PostSourceQueryPagingTests
     {
         await using var host = await PostSourceHost.StartAsync(DayOne);
         var source = await RegisterAsync(host, Handle);
-        (string Name, PostKind Kind, string? Start, string? End, bool Inline, string? Timing)[] posts =
+        (string Name, PostKind Kind, string? Start, string? End, bool Inline, EventTiming? Timing)[] posts =
         [
-            ("finished", PostKind.Event, "2026-11-01", "2026-11-02", false, "finished"),
-            ("ongoing", PostKind.Event, "2026-11-08", "2026-11-12", false, "ongoing"),
-            ("range", PostKind.Event, "2026-11-08", "2026-11-11", true, "ongoing"),
-            ("range-over", PostKind.Event, "2026-11-01", "2026-11-03", true, "finished"),
-            ("open", PostKind.Event, "2026-11-05", null, false, "endUnknown"),
-            ("upcoming", PostKind.Event, "2026-12-01", null, false, "upcoming"),
-            ("undated", PostKind.Event, null, null, false, "undated"),
+            ("finished", PostKind.Event, "2026-11-01", "2026-11-02", false, EventTiming.Finished),
+            ("ongoing", PostKind.Event, "2026-11-08", "2026-11-12", false, EventTiming.Ongoing),
+            ("range", PostKind.Event, "2026-11-08", "2026-11-11", true, EventTiming.Ongoing),
+            ("range-over", PostKind.Event, "2026-11-01", "2026-11-03", true, EventTiming.Finished),
+            ("open", PostKind.Event, "2026-11-05", null, false, EventTiming.EndUnknown),
+            ("upcoming", PostKind.Event, "2026-12-01", null, false, EventTiming.Upcoming),
+            ("undated", PostKind.Event, null, null, false, EventTiming.Undated),
             ("news", PostKind.News, "2026-11-08", null, false, null),
         ];
         foreach (var (name, kind, start, end, inline, _) in posts)
@@ -161,7 +162,7 @@ public sealed class PostSourceQueryPagingTests
         shown.Single(post => post.Title == "ongoing").EndsAt.Should().Be("2026-11-12");
         var exact = PostSourceHost.Value(await host.Overview.QueryPostSourcePostsAsync(source,
             new PostSourcePostQuery { PostId = shown.Single(post => post.Title == "open").PostId, Limit = 1 }));
-        exact.Items.Should().ContainSingle().Which.EventTiming.Should().Be("endUnknown");
+        exact.Items.Should().ContainSingle().Which.EventTiming.Should().Be(EventTiming.EndUnknown);
     }
 
     private static async Task<Guid> RegisterAsync(PostSourceHost host, string handle) =>

@@ -1,3 +1,4 @@
+import type { RunStatus } from './EngineModels';
 /** A processor's result for one capture, separate from the source's asserted facts. */
 export interface PostProcessingModel {
   readonly captureId: string;
@@ -7,7 +8,7 @@ export interface PostProcessingModel {
   readonly processor: string;
   readonly isCurrent: boolean;
   readonly processedAtUtc?: string | null;
-  readonly runStatus: string;
+  readonly runStatus: RunStatus;
   readonly requiresReview?: boolean;
   readonly output?: unknown;
 }

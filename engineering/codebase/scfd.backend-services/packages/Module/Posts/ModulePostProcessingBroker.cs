@@ -4,7 +4,9 @@ using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
 using WoW.Two.Sdk.Beta.Be.Foundation.Errors;
 using WoW.Two.Sdk.Beta.Be.Foundation.Results;
+using WoW.Two.Sdk.Beta.Be.Scfd.Module.Persistence;
 using WoW.Two.Sdk.Beta.Be.Scfd.Posts;
+using WoW.Two.Sdk.Beta.Be.Scfd.Runs;
 
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Posts;
 
@@ -59,7 +61,7 @@ internal sealed class ModulePostProcessingBroker(
                     CaptureId = reader.GetGuid(0), PostSourceId = reader.GetGuid(1), LinkId = reader.GetGuid(2),
                     RunId = reader.GetGuid(3), Processor = reader.GetString(4), IsCurrent = reader.GetBoolean(5),
                     ProcessedAtUtc = reader.IsDBNull(6) ? null : reader.GetFieldValue<DateTimeOffset>(6),
-                    RunStatus = reader.GetString(7), Output = output, RequiresReview = reader.GetBoolean(9),
+                    RunStatus = SnakeCaseEnum<RunStatus>.Parse(reader.GetString(7)), Output = output, RequiresReview = reader.GetBoolean(9),
                 });
             }
         }

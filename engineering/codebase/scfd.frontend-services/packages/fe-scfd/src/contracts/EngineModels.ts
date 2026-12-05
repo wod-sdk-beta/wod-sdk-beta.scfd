@@ -1,5 +1,13 @@
 import type { WorkKind } from './RegistrationEnums';
-import { DatePrecision, type FetchOutcome, type RunReason } from './WireVocabularies';
+import {
+  DatePrecision,
+  type FetchOutcome,
+  type HostChallengeKind,
+  type LinkCheckOutcome,
+  type LinkCheckRunKind,
+  type PostDuplicateMatch,
+  type RunReason,
+} from './WireVocabularies';
 import type {
   ContactKind,
   DateRole,
@@ -102,7 +110,7 @@ export interface HostHealthModel {
   readonly lane: string;
   readonly pausedUntilUtc?: string;
   readonly consecutiveFailures: number;
-  readonly lastChallengeKind?: string;
+  readonly lastChallengeKind?: HostChallengeKind;
   readonly queued: number;
   readonly running: number;
 }
@@ -112,7 +120,7 @@ export interface PostDuplicateModel {
   readonly groupId: string;
   readonly referencePostId: string;
   readonly referenceUrl: string;
-  readonly match: 'exact' | 'similar';
+  readonly match: PostDuplicateMatch;
   readonly similarity: number;
   /** The source of the reference link, when the read knows it; a tenant's copy drops a reference to a source it may not see. */
   readonly referencePostSourceId?: string;
@@ -131,10 +139,10 @@ export interface PostLinkModel {
   readonly lastCheckedAtUtc?: string;
   readonly lastSeenAtUtc?: string;
   readonly nextCheckEligibleAtUtc?: string;
-  readonly lastCheckOutcome?: string;
+  readonly lastCheckOutcome?: LinkCheckOutcome;
   readonly lastCheckHttpStatus?: number;
   readonly lastCheckRunId?: string;
-  readonly lastCheckRunKind?: string;
+  readonly lastCheckRunKind?: LinkCheckRunKind;
   readonly checkCount?: number;
   readonly sourceFields?: Readonly<Record<string, unknown>>;
   readonly duplicate?: PostDuplicateModel;

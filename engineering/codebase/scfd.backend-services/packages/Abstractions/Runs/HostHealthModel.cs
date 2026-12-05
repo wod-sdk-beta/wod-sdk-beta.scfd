@@ -1,3 +1,7 @@
+using System.Text.Json.Serialization;
+using WoW.Two.Sdk.Beta.Be.Scfd.Serialization;
+using WoW.Two.Sdk.Beta.Be.Sources.Challenges;
+
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Runs;
 
 /// <summary>Represents an engine host lane's current pause and queue.</summary>
@@ -12,7 +16,8 @@ public sealed record HostHealthModel
     /// <summary>Gets the lane's consecutive failures.</summary>
     public int ConsecutiveFailures { get; init; }
     /// <summary>Gets the last challenge kind.</summary>
-    public string? LastChallengeKind { get; init; }
+    [JsonConverter(typeof(PascalCaseEnumConverter<ChallengeKind>))]
+    public ChallengeKind? LastChallengeKind { get; init; }
     /// <summary>Gets the number of queued items.</summary>
     public int Queued { get; init; }
     /// <summary>Gets the number of running items.</summary>

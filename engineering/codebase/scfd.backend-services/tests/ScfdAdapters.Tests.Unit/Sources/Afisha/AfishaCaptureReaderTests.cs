@@ -6,6 +6,7 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Extraction;
 using WoW.Two.Sdk.Beta.Be.Scfd.Posts;
 using WoW.Two.Sdk.Beta.Be.Sources.Readers;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
+using WoW.Two.Sdk.Beta.Be.Scfd.Sources.Enums;
 using WoW.Two.Sdk.Beta.Be.ScfdAdapters.Afisha;
 
 namespace ScfdAdapters.Tests.Unit.Sources.Afisha;
@@ -34,11 +35,11 @@ public sealed class AfishaCaptureReaderTests
             Url = "https://www.afisha.uz/ru/concerts/2026/10/14/show",
         };
         adapter.ReadPostFilter(PostSourcePostFilterKeys.PublisherCategory, post, now).Should().Be("concerts");
-        PostSourcePostDates.Timing(post, now.AddMinutes(-1)).Should().Be("upcoming");
-        PostSourcePostDates.Timing(post, now).Should().Be("ongoing");
-        PostSourcePostDates.Timing(post, now.AddDays(1)).Should().Be("finished");
-        PostSourcePostDates.Timing(post with { EndsAt = null }, now).Should().Be("endUnknown");
-        PostSourcePostDates.Timing(post with { StartsAt = null, EndsAt = null }, now).Should().Be("undated");
+        PostSourcePostDates.Timing(post, now.AddMinutes(-1)).Should().Be(EventTiming.Upcoming);
+        PostSourcePostDates.Timing(post, now).Should().Be(EventTiming.Ongoing);
+        PostSourcePostDates.Timing(post, now.AddDays(1)).Should().Be(EventTiming.Finished);
+        PostSourcePostDates.Timing(post with { EndsAt = null }, now).Should().Be(EventTiming.EndUnknown);
+        PostSourcePostDates.Timing(post with { StartsAt = null, EndsAt = null }, now).Should().Be(EventTiming.Undated);
     }
 
     [Fact]

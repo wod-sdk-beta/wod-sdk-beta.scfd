@@ -1,5 +1,6 @@
 using System.Globalization;
 using WoW.Two.Sdk.Beta.Be.Scfd.Extraction;
+using WoW.Two.Sdk.Beta.Be.Scfd.Sources.Enums;
 
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Sources;
 
@@ -9,18 +10,18 @@ public static class PostSourcePostDates
     internal static readonly TimeZoneInfo DefaultTimeZone = TimeZoneInfo.FindSystemTimeZoneById("Asia/Tashkent");
 
     /// <summary>Returns a timing label for a post with an event date, or no label for other kinds.</summary>
-    public static string? Timing(PostSourcePostModel post, DateTimeOffset asOf, TimeZoneInfo? timeZone = null) =>
+    public static EventTiming? Timing(PostSourcePostModel post, DateTimeOffset asOf, TimeZoneInfo? timeZone = null) =>
         post.Kind == PostKind.Event
             ? Timing(Boundary(post.StartsAt, timeZone), Boundary(post.EndsAt, timeZone, end: true), asOf)
             : null;
 
-    internal static string Timing(DateTimeOffset? start, DateTimeOffset? end, DateTimeOffset asOf)
+    internal static EventTiming Timing(DateTimeOffset? start, DateTimeOffset? end, DateTimeOffset asOf)
     {
-        if (end <= asOf) return "finished";
-        if (start is null) return "undated";
-        if (start > asOf) return "upcoming";
+        if (end <= asOf) return EventTiming.Finished;
+        if (start is null) return EventTiming.Undated;
+        if (start > asOf) return EventTiming.Upcoming;
 
-        return end is null ? "endUnknown" : "ongoing";
+        return end is null ? EventTiming.EndUnknown : EventTiming.Ongoing;
     }
 
     internal static DateTimeOffset? Boundary(string? value, TimeZoneInfo? timeZone, bool end = false)

@@ -118,7 +118,7 @@ public sealed class FakePostBroker(IRegistrationBroker registry, TimeProvider? c
             entry.CheckedAt = time.GetUtcNow();
             entry.NextCheck = entry.CheckedAt.Value.AddHours(6);
             entry.CheckCount++;
-            entry.Outcome = observation.Signal.ToString();
+            entry.Outcome = observation.Signal;
             entry.CheckHttpStatus = observation.HttpStatus;
             entry.CheckRunId = runId;
             if (observation.Signal == LinkSignal.Present) entry.LastSeen = entry.CheckedAt;
@@ -312,7 +312,7 @@ public sealed class FakePostBroker(IRegistrationBroker registry, TimeProvider? c
         internal Guid? CaptureId;
         internal DateTimeOffset? At;
         internal DateTimeOffset? CheckedAt, LastSeen, NextCheck;
-        internal string? Outcome;
+        internal LinkSignal? Outcome;
         internal int CheckCount;
         internal int? CheckHttpStatus;
         internal Guid? CheckRunId;

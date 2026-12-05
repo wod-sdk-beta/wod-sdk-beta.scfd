@@ -5,6 +5,7 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Extraction;
 using WoW.Two.Sdk.Beta.Be.Scfd.Pipelines;
 using WoW.Two.Sdk.Beta.Be.Scfd.Posts;
 using WoW.Two.Sdk.Beta.Be.Scfd.Registration;
+using WoW.Two.Sdk.Beta.Be.Scfd.Sources.Enums;
 using static WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostSourcePostFilterKeys;
 
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Sources;
@@ -64,8 +65,8 @@ public sealed class PostSourcePostQuerySelection
 
     /// <summary>Returns a post's event timing at the query's reference time, in the adapter's time zone.</summary>
     /// <param name="post">A post with its event dates.</param>
-    /// <returns>The timing label for an event; none for another kind.</returns>
-    public string? Timing(PostSourcePostModel post)
+    /// <returns>The timing of an event; none for another kind.</returns>
+    public EventTiming? Timing(PostSourcePostModel post)
     {
         ArgumentNullException.ThrowIfNull(post);
 

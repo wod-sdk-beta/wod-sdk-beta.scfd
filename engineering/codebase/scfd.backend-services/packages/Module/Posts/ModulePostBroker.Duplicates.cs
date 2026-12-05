@@ -3,6 +3,7 @@ using Npgsql;
 using WoW.Two.Sdk.Beta.Be.Scfd.Extraction;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module.Persistence;
 using WoW.Two.Sdk.Beta.Be.Scfd.Posts;
+using WoW.Two.Sdk.Beta.Be.Scfd.Posts.Enums;
 
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Posts;
 
@@ -17,7 +18,7 @@ internal sealed partial class ModulePostBroker
 
     internal static PostDuplicateModel? ReadDuplicate(NpgsqlDataReader reader, int start) => reader.IsDBNull(start) ? null
         : new(reader.GetGuid(start), reader.GetGuid(start + 1), reader.GetString(start + 2),
-            reader.GetString(start + 3), reader.GetFloat(start + 4));
+            SnakeCaseEnum<PostDuplicateMatch>.Parse(reader.GetString(start + 3)), reader.GetFloat(start + 4));
 
     /// <summary>Rechecks a changed source reading and copies that depended on it, inside the existing container lock.</summary>
     private static async Task RefreshDuplicatesAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid linkId, DateTimeOffset now, CancellationToken ct)
@@ -44,7 +45,7 @@ internal sealed partial class ModulePostBroker
                     INSERT INTO scfd.post_duplicates (link_id,reference_link_id,match,similarity,matched_at)
                     VALUES (@link,@reference,@match,@score,@now)
                     """, ct, ("link", member), ("reference", confirmed.LinkId),
-                    ("match", confirmed.Score == 1f ? "exact" : "similar"), ("score", confirmed.Score), ("now", now));
+                    ("match", SnakeCaseEnum<PostDuplicateMatch>.ToText(confirmed.Score == 1f ? PostDuplicateMatch.Exact : PostDuplicateMatch.Similar)), ("score", confirmed.Score), ("now", now));
         }
     }
 

@@ -184,7 +184,7 @@ public static class MarketplaceSetupVerb
         var hosts = health.Select(host => $"{host.HostKey}/{host.Lane}"
             + (host.PausedUntilUtc > now ? " paused until " + Time(host.PausedUntilUtc) : " open")
             + (host.ConsecutiveFailures > 0 ? $" {host.ConsecutiveFailures} failures" : "")
-            + (host.LastChallengeKind is { Length: > 0 } challenge ? " challenge " + challenge : "")
+            + (host.LastChallengeKind is { } challenge ? " challenge " + challenge : "")
             + $" {host.Queued} queued {host.Running} running").ToList();
         foreach (string host in hosts)
             await error.WriteLineAsync("host " + host);

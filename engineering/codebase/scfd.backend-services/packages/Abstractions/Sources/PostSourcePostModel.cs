@@ -1,5 +1,6 @@
 using WoW.Two.Sdk.Beta.Be.Scfd.Extraction;
 using WoW.Two.Sdk.Beta.Be.Scfd.Posts;
+using WoW.Two.Sdk.Beta.Be.Scfd.Sources.Enums;
 
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Sources;
 
@@ -69,7 +70,7 @@ public sealed record PostSourcePostModel
     public string? PublisherCategory { get; init; }
 
     /// <summary>Gets the source adapter's timing at the query's reference time.</summary>
-    public string? EventTiming { get; init; }
+    public EventTiming? EventTiming { get; init; }
 
     /// <summary>Gets the venue explicitly named in the captured post, when available.</summary>
     public string? Venue { get; init; }

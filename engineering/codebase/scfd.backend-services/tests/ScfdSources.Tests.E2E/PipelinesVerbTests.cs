@@ -848,16 +848,16 @@ public sealed class PipelinesVerbTests(ITestOutputHelper log)
         lane.GetProperty("queued").GetInt32().Should().BeGreaterThan(0, "the queued capture run waits on the lane");
 
         await SqlAsync(host.Services,
-            "UPDATE scfd.host_lane SET paused_until=now()+interval '2 hours',consecutive_failures=3,last_challenge_kind='blocked' WHERE host_key='www.afisha.uz'");
+            "UPDATE scfd.host_lane SET paused_until=now()+interval '2 hours',consecutive_failures=3,last_challenge_kind='WaitingRoom' WHERE host_key='www.afisha.uz'");
         var paused = await Run(host.Services, "hosts");
 
         paused.Exit.Should().Be(0, paused.Error);
         var row = LastLine(paused.Output).GetProperty("hosts").EnumerateArray()
             .First(item => item.GetProperty("host").GetString() == "www.afisha.uz");
         (row.GetProperty("paused").GetBoolean(), row.GetProperty("consecutiveFailures").GetInt32(), row.GetProperty("lastChallengeKind").GetString())
-            .Should().Be((true, 3, "blocked"));
+            .Should().Be((true, 3, "WaitingRoom"));
         row.GetProperty("pausedUntilUtc").ValueKind.Should().Be(JsonValueKind.String);
-        paused.Error.Should().Contain("www.afisha.uz/").And.Contain("paused until").And.Contain("3 failure(s) in a row, last challenge blocked");
+        paused.Error.Should().Contain("www.afisha.uz/").And.Contain("paused until").And.Contain("3 failure(s) in a row, last challenge WaitingRoom");
     }
 
     [Fact]
@@ -987,7 +987,7 @@ public sealed class PipelinesVerbTests(ITestOutputHelper log)
         var pipelineId = await PipelineAsync(host.Services);
         await Run(host.Services, "run", "--pipeline", pipelineId.ToString("D"));
         await SqlAsync(host.Services, """
-            UPDATE scfd.host_lane SET paused_until=now()+interval '2 hours',consecutive_failures=3,last_challenge_kind='blocked' WHERE host_key='www.afisha.uz';
+            UPDATE scfd.host_lane SET paused_until=now()+interval '2 hours',consecutive_failures=3,last_challenge_kind='WaitingRoom' WHERE host_key='www.afisha.uz';
             UPDATE scfd.host_state SET paused_until=now()+interval '2 hours',pause_reason='Challenge',retry_after_until=now()+interval '10 minutes'
             WHERE host_key='www.afisha.uz'
             """);
@@ -1004,13 +1004,13 @@ public sealed class PipelinesVerbTests(ITestOutputHelper log)
         var lane = before.GetProperty("lanes").EnumerateArray().First();
         var name = lane.GetProperty("lane").GetString();
         lane.GetProperty("pausedUntilUtc").ValueKind.Should().Be(JsonValueKind.String);
-        (lane.GetProperty("consecutiveFailures").GetInt32(), lane.GetProperty("lastChallengeKind").GetString()).Should().Be((3, "blocked"));
+        (lane.GetProperty("consecutiveFailures").GetInt32(), lane.GetProperty("lastChallengeKind").GetString()).Should().Be((3, "WaitingRoom"));
         (before.GetProperty("hostPausedUntilUtc").ValueKind, before.GetProperty("retryAfterUntilUtc").ValueKind, before.GetProperty("pauseReason").GetString())
             .Should().Be((JsonValueKind.String, JsonValueKind.String, "challenge"));
         line.GetProperty("cleared").EnumerateArray().Select(item => item.GetString()).Should()
             .Contain([$"{name}.pausedUntilUtc", $"{name}.consecutiveFailures", "hostPausedUntilUtc", "retryAfterUntilUtc", "pauseReason"]);
         lifted.Error.Should().Contain($"www.afisha.uz/{name}: cleared the lane's pause until")
-            .And.Contain("and 3 failure(s) in a row (last challenge blocked, kept)")
+            .And.Contain("and 3 failure(s) in a row (last challenge WaitingRoom, kept)")
             .And.Contain("www.afisha.uz: cleared the host's pause until")
             .And.Contain("www.afisha.uz: cleared the host's Retry-After until")
             .And.Contain("www.afisha.uz: cleared the host's pause reason (challenge)")

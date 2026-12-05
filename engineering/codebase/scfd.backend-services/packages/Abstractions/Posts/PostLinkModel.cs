@@ -1,4 +1,8 @@
 using System.Text.Json;
+using System.Text.Json.Serialization;
+using WoW.Two.Sdk.Beta.Be.Scfd.Pipelines;
+using WoW.Two.Sdk.Beta.Be.Scfd.Serialization;
+using WoW.Two.Sdk.Beta.Be.Sources.Readers;
 
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Posts;
 
@@ -32,13 +36,15 @@ public sealed record PostLinkModel
     /// <summary>Gets when a cadence-based check becomes eligible, without promising a scheduled execution.</summary>
     public DateTimeOffset? NextCheckEligibleAtUtc { get; init; }
     /// <summary>Gets the latest recorded availability outcome, or null if none exists.</summary>
-    public string? LastCheckOutcome { get; init; }
+    [JsonConverter(typeof(PascalCaseEnumConverter<LinkSignal>))]
+    public LinkSignal? LastCheckOutcome { get; init; }
     /// <summary>Gets the HTTP status behind the latest recorded availability observation.</summary>
     public int? LastCheckHttpStatus { get; init; }
     /// <summary>Gets the run identifier that produced the latest observation, when recorded.</summary>
     public Guid? LastCheckRunId { get; init; }
     /// <summary>Gets the originating run kind, so capture evidence is distinguishable from a dedicated check.</summary>
-    public string? LastCheckRunKind { get; init; }
+    [JsonConverter(typeof(SnakeCaseEnumConverter<WorkKind>))]
+    public WorkKind? LastCheckRunKind { get; init; }
     /// <summary>Gets the count of recorded availability observations, excluding inconclusive fetch failures.</summary>
     public int CheckCount { get; init; }
     /// <summary>Gets this link's latest native source field envelope, independently of the merged post's mapped fields.</summary>

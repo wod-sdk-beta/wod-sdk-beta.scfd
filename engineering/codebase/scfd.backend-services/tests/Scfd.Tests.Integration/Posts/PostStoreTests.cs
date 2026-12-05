@@ -3,6 +3,7 @@ using AwesomeAssertions;
 using WoW.Two.Sdk.Beta.Be.Scfd.Delivery;
 using WoW.Two.Sdk.Beta.Be.Scfd.Extraction;
 using WoW.Two.Sdk.Beta.Be.Scfd.Posts;
+using WoW.Two.Sdk.Beta.Be.Scfd.Posts.Enums;
 using WoW.Two.Sdk.Beta.Be.Sources.Readers;
 using WoW.Two.Sdk.Beta.Be.Scfd.Steps;
 
@@ -63,7 +64,7 @@ public sealed class PostStoreTests
         link.LastCheckedAtUtc.Should().Be(host.Clock.GetUtcNow());
         link.LastSeenAtUtc.Should().Be(host.Clock.GetUtcNow());
         link.NextCheckEligibleAtUtc.Should().Be(host.Clock.GetUtcNow().AddHours(6));
-        link.LastCheckOutcome.Should().Be("Present");
+        link.LastCheckOutcome.Should().Be(LinkSignal.Present);
         link.LastCheckHttpStatus.Should().Be(304);
         link.CheckCount.Should().Be(1);
         link.SourceFields!.Value.GetProperty("fields").GetProperty("postSourceOnly").GetBoolean().Should().BeTrue();
@@ -115,7 +116,7 @@ public sealed class PostStoreTests
             secondCopy, Envelope("Masterclass", text)));
 
         duplicate.Post.Links.Single().Duplicate.Should().Be(new PostDuplicateModel(original.LinkId,
-            original.Post.Id, primary.Url, "exact", 1f) { ReferencePostSourceId = host.PostSourceId });
+            original.Post.Id, primary.Url, PostDuplicateMatch.Exact, 1f) { ReferencePostSourceId = host.PostSourceId });
         another.Post.Links.Single().Duplicate.Should().Be(duplicate.Post.Links.Single().Duplicate);
 
         var edit = PostHost.Value(await host.Posts.SaveCaptureAsync(host.PostSourceId, null,
