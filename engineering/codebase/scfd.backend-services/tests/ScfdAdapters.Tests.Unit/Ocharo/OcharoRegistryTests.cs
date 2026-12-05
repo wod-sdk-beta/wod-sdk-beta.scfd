@@ -33,7 +33,7 @@ public sealed class OcharoRegistryTests
         idem.Aggregates.Should().Contain(["caex", "iticket"]);
         var venue = registry.PostPublishers.Single(publisher => publisher.Id == "caex");
         venue.Channels.Single(channel => channel.Primary).AdapterKey.Should().Be("caex-uz");
-        var visa = registry.PostPublishers.Single(publisher => publisher.Id == "vfw-tashkent");
+        var visa = registry.PostPublishers.Single(publisher => publisher.Id == "vfw_tashkent");
         visa.Channels.Single(channel => channel.RelatedPostPublisherId == "uzexpocentre")
             .Mode.Should().Be("reference");
     }
@@ -257,17 +257,17 @@ public sealed class OcharoRegistryTests
     private static readonly (string Channel, string Route, string Seed)[] Wave1 =
     [
         ("caex/baraka-retail-fair", "generic-feed", "https://caex-barakafriday.com/feed/"),
-        ("human-house/primary", "generic-feed", "https://human-house.com/feed/"),
+        ("human_house/primary", "generic-feed", "https://human-house.com/feed/"),
         ("idem/festival-listings", "generic-feed", "https://idem.uz/cal/c/festival.ics"),
-        ("hd-magazine/primary", "generic-feed", "https://mag.humodoc.com/ru/feed.xml"),
-        ("kultura-uz/primary", "generic-feed", "https://www.kultura.uz/rss.cgi?lan=r"),
+        ("hd_magazine/primary", "generic-feed", "https://mag.humodoc.com/ru/feed.xml"),
+        ("kultura_uz/primary", "generic-feed", "https://www.kultura.uz/rss.cgi?lan=r"),
         ("spot/primary", "generic-feed", "https://www.spot.uz/ru/rss/"),
-        ("expo-position/primary", "generic-feed", "https://expoposition.com/feed/"),
+        ("expo_position/primary", "generic-feed", "https://expoposition.com/feed/"),
         ("atakent/primary", "generic-structured", "https://www.atakentexpo.kz/calendar"),
         ("hunarmand/association-calls", "generic-site", "https://www.hunarmandlar.uz/sitemap.xml"),
-        ("bmca-uz/primary", "generic-site", "https://texworld-apparel.uz/sitemap.xml"),
-        ("bmca-uz/portfolio", "generic-site", "https://bmca.uz/sitemap.xml"),
-        ("bmca-uz/apparel-sourcing", "generic-site", "https://apparel-sourcing.uz/sitemap.xml"),
+        ("bmca_uz/primary", "generic-site", "https://texworld-apparel.uz/sitemap.xml"),
+        ("bmca_uz/portfolio", "generic-site", "https://bmca.uz/sitemap.xml"),
+        ("bmca_uz/apparel-sourcing", "generic-site", "https://apparel-sourcing.uz/sitemap.xml"),
         ("catexpo/primary", "generic-site", "https://fashionexpo.kz/Sitemap.xml"),
         ("idem/primary", "generic-site", "https://idem.uz/sitemap.xml"),
         ("ttysi/primary", "generic-site", "https://ttysi.uz/sitemap.xml"),
@@ -276,9 +276,9 @@ public sealed class OcharoRegistryTests
         ("visituzbek/primary", "generic-site", "https://www.visituzbek.uz/sitemap.xml"),
         ("eventflow/primary", "generic-site", "https://eventflow.uz/sitemap.xml"),
         ("biexpo/primary", "generic-site", "https://biexpo.kg/sitemap.xml"),
-        ("central-asia-textile-expo/primary", "generic-site", "https://centralasiatextileexpo.com/sitemap.xml"),
+        ("central_asia_textile_expo/primary", "generic-site", "https://centralasiatextileexpo.com/sitemap.xml"),
         ("olbilet/primary", "generic-site", "https://olbilet.uz/sitemap.xml"),
-        ("aral-school/primary", "generic-site", "https://www.aralschool.uz/sitemap.xml"),
+        ("aral_school/primary", "generic-site", "https://www.aralschool.uz/sitemap.xml"),
         ("ichkari/primary", "generic-site", "https://ichkari.com/sitemap.xml"),
         ("emkp/primary", "generic-site", "https://www.emkp.org/sitemap.xml"),
     ];
@@ -349,19 +349,19 @@ public sealed class OcharoRegistryTests
     [Fact]
     public void Wave_1_leaves_out_the_gov_uz_channels_Ticketon_Afishas_calendar_the_newsrooms_the_related_channels_and_a_shop()
     {
-        string[] newsrooms = ["uzdaily", "kabar", "yuz", "dunyo", "namangan-today", "tashkent-city"];
+        string[] newsrooms = ["uzdaily", "kabar", "yuz", "dunyo", "namangan_today", "tashkent_city"];
         // Glamour Avenue's robots.txt names a sitemap on another host, a shop's. The related channels are not owned, so none
         // passes the registry check for a reader channel.
-        string[] related = ["acdf/bukhara-biennial-programme", "namangan-region/flower-festival-programme", "kfw/astana-edition-publisher"];
+        string[] related = ["acdf/bukhara-biennial-programme", "namangan_region/flower-festival-programme", "kfw/astana-edition-publisher"];
         var channels = OcharoPostSourceRegistry.Current.PostPublishers
             .SelectMany(publisher => publisher.Channels.Select(channel => (PostPublisher: publisher.Id, Channel: channel))).ToArray();
 
         var leftOut = channels.Where(row => new Uri(row.Channel.Url).Host is "gov.uz" or "www.gov.uz" || row.PostPublisher == "ticketon"
             || newsrooms.Contains(row.PostPublisher) || row.PostPublisher == "afisha" && row.Channel.Id == "calendar"
-            || related.Contains($"{row.PostPublisher}/{row.Channel.Id}") || row.PostPublisher == "glamour-avenue" && row.Channel.Id == "primary").ToArray();
+            || related.Contains($"{row.PostPublisher}/{row.Channel.Id}") || row.PostPublisher == "glamour_avenue" && row.Channel.Id == "primary").ToArray();
 
         leftOut.Should().HaveCountGreaterThan(related.Length + newsrooms.Length);
-        // Wave 2 takes the one Telegram channel of the tashkent-city newsroom publisher; the rest of the publisher stays out.
+        // Wave 2 takes the one Telegram channel of the tashkent_city newsroom publisher; the rest of the publisher stays out.
         leftOut.Where(row => row.Channel.AdapterKey != TelegramSourceAdapter.AdapterKey).Should()
             .OnlyContain(row => row.Channel.Mode != "reader" && row.Channel.AdapterKey == null && row.Channel.Setup == null);
         channels.Where(row => related.Contains($"{row.PostPublisher}/{row.Channel.Id}")).Should()
@@ -395,23 +395,23 @@ public sealed class OcharoRegistryTests
     /// A seed is the preview page of the same channel, whatever page the registry cites.</summary>
     private static readonly (string Channel, string Username)[] Wave2 =
     [
-        ("uz-tourism/committee-telegram", "uzbektourismofficial"),
-        ("iteca-uz/organizer-telegram", "iteca"),
-        ("arts-academy/academy-telegram", "artacademyuz"),
-        ("qashqadaryo-region/primary", "kashkadaryo_travel"),
-        ("navoi-tourism/primary", "navoitourism"),
-        ("tashkent-city/primary", "visittashkent"),
-        ("goethe-uz/primary", "goetheinstituttaschkent"),
+        ("uz_tourism/committee-telegram", "uzbektourismofficial"),
+        ("iteca_uz/organizer-telegram", "iteca"),
+        ("arts_academy/academy-telegram", "artacademyuz"),
+        ("qashqadaryo_region/primary", "kashkadaryo_travel"),
+        ("navoi_tourism/primary", "navoitourism"),
+        ("tashkent_city/primary", "visittashkent"),
+        ("goethe_uz/primary", "goetheinstituttaschkent"),
         ("twig/primary", "twig2018"),
         ("biexpo/organizer-telegram", "biexpo4you"),
-        ("glamour-avenue/official-telegram", "glamour_avenue"),
+        ("glamour_avenue/official-telegram", "glamour_avenue"),
     ];
 
     /// <summary>The probes' other four Telegram routes: channels a publisher does not own, which the registry check keeps out of reader mode.</summary>
     private static readonly string[] Wave2Related =
     [
-        "fergana-region/regional-tourism-updates", "khorezm-region/regional-tourism-updates",
-        "bukhara-region/regional-tourism-updates", "namangan-region/regional-tourism-updates",
+        "fergana_region/regional-tourism-updates", "khorezm_region/regional-tourism-updates",
+        "bukhara_region/regional-tourism-updates", "namangan_region/regional-tourism-updates",
     ];
 
     /// <summary>The Telegram routes of Wave 2's publishers, ranked 1 to 100; Wave 5's two channels are read apart below.</summary>
@@ -447,7 +447,7 @@ public sealed class OcharoRegistryTests
             .SelectMany(publisher => publisher.Channels.Select(channel => (Key: $"{publisher.Id}/{channel.Id}", Channel: channel)))
             .ToDictionary(row => row.Key, row => row.Channel);
         // The preview of the first redirects to its channel page; the body of the other two timed out.
-        string[] unreadable = ["hunarmand/telegram-announcements", "caex/venue-telegram", "human-house/gallery-telegram"];
+        string[] unreadable = ["hunarmand/telegram-announcements", "caex/venue-telegram", "human_house/gallery-telegram"];
 
         foreach (string key in Wave2Related.Concat(unreadable))
             (channels[key].Mode, channels[key].Method, channels[key].AdapterKey, channels[key].Setup, channels[key].Seed)
@@ -528,27 +528,27 @@ public sealed class OcharoRegistryTests
     /// <c>engineering/research/ocharo-source-registry.md</c>.</summary>
     private static readonly (string PostPublisher, string Route, string Seed)[] Wave5 =
     [
-        ("podium-uz", "generic-site", "https://podium.uz/sitemap.xml"),
-        ("tashkentdesignweek-uz", "generic-site", "https://www.tashkentdesignweek.uz/sitemap.xml"),
-        ("jewelryfair-uz", "generic-site", "https://jewelryfair.uz/wp-sitemap.xml"),
-        ("anhor-uz", "generic-site", "https://anhor.uz/sitemap-index.xml"),
-        ("art-blog-uz", "generic-feed", "https://art-blog.uz/feed"),
-        ("myticket-uz", "generic-site", "https://myticket.uz/sitemap.xml"),
-        ("proart-uz", "generic-site", "https://proart.uz/"),
-        ("98mag-kz", "generic-site", "https://www.98mag.kz/sitemap_index.xml"),
-        ("elle-com-kz", "generic-site", "https://elle.com.kz/sitemap.xml"),
-        ("esquire-kz", "generic-site", "https://esquire.kz/sitemap.xml"),
-        ("weproject-media", "generic-site", "https://weproject.media/sitemap.xml"),
-        ("bishkekft-com", "generic-feed", "https://bishkekft.com/feed/"),
-        ("ticketon-tj", "generic-site", "https://ticketon.tj/sitemap.xml"),
-        ("mffrussia-com", "generic-feed", "https://www.mffrussia.com/blog-feed.xml"),
-        ("cis-fashion-ru", "generic-site", "https://cis-fashion.ru/sitemap.xml"),
-        ("designoutlook-ru", "generic-site", "https://designoutlook.ru/sitemap.xml"),
-        ("riamoda-ru", "generic-feed", "https://riamoda.ru/rss.xml"),
-        ("exponet-ru", "generic-site", "https://exponet.ru/exhibitions/area/cis/topics/moda/dates/future/index.en.html"),
-        ("styleofeurasia-com", "generic-site", "https://www.styleofeurasia.com/"),
-        ("aydatuda-tg", "telegram-preview", "https://t.me/s/aydatuda"),
-        ("proartworld-tg", "telegram-preview", "https://t.me/s/proartworld"),
+        ("podium_uz", "generic-site", "https://podium.uz/sitemap.xml"),
+        ("tashkentdesignweek_uz", "generic-site", "https://www.tashkentdesignweek.uz/sitemap.xml"),
+        ("jewelryfair_uz", "generic-site", "https://jewelryfair.uz/wp-sitemap.xml"),
+        ("anhor_uz", "generic-site", "https://anhor.uz/sitemap-index.xml"),
+        ("art_blog_uz", "generic-feed", "https://art-blog.uz/feed"),
+        ("myticket_uz", "generic-site", "https://myticket.uz/sitemap.xml"),
+        ("proart_uz", "generic-site", "https://proart.uz/"),
+        ("98mag_kz", "generic-site", "https://www.98mag.kz/sitemap_index.xml"),
+        ("elle_com_kz", "generic-site", "https://elle.com.kz/sitemap.xml"),
+        ("esquire_kz", "generic-site", "https://esquire.kz/sitemap.xml"),
+        ("weproject_media", "generic-site", "https://weproject.media/sitemap.xml"),
+        ("bishkekft_com", "generic-feed", "https://bishkekft.com/feed/"),
+        ("ticketon_tj", "generic-site", "https://ticketon.tj/sitemap.xml"),
+        ("mffrussia_com", "generic-feed", "https://www.mffrussia.com/blog-feed.xml"),
+        ("cis_fashion_ru", "generic-site", "https://cis-fashion.ru/sitemap.xml"),
+        ("designoutlook_ru", "generic-site", "https://designoutlook.ru/sitemap.xml"),
+        ("riamoda_ru", "generic-feed", "https://riamoda.ru/rss.xml"),
+        ("exponet_ru", "generic-site", "https://exponet.ru/exhibitions/area/cis/topics/moda/dates/future/index.en.html"),
+        ("styleofeurasia_com", "generic-site", "https://www.styleofeurasia.com/"),
+        ("aydatuda_tg", "telegram-preview", "https://t.me/s/aydatuda"),
+        ("proartworld_tg", "telegram-preview", "https://t.me/s/proartworld"),
     ];
 
     private static readonly HashSet<string> Wave5PublisherIds = Wave5.Select(row => row.PostPublisher).ToHashSet(StringComparer.Ordinal);

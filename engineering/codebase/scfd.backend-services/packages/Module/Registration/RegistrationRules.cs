@@ -257,7 +257,7 @@ internal static partial class RegistrationRules
         return ValidateLimits(merged) is { } error ? (stored, error) : (merged, null);
     }
 
-    /// <summary>Normalizes a stated post publisher key: trimmed, lowercased, a slug within
+    /// <summary>Normalizes a stated post publisher key: trimmed, lowercased, snake_case within
     /// <see cref="PostSourceConstants.MaxPostPublisherKeyLength"/>; null when the request states none.</summary>
     public static (string? Key, AppError? Error) NormalizePostPublisherKey(string? key)
     {
@@ -266,28 +266,28 @@ internal static partial class RegistrationRules
         if (string.IsNullOrEmpty(value))
             return (null, null);
 
-        return value.Length <= PostSourceConstants.MaxPostPublisherKeyLength && SlugPattern().IsMatch(value)
+        return value.Length <= PostSourceConstants.MaxPostPublisherKeyLength && PostPublisherKeyPattern().IsMatch(value)
             ? (value, null)
             : (null, RegistrationErrors.Invalid(
-                $"The key must be 1–{PostSourceConstants.MaxPostPublisherKeyLength} lowercase letters, digits and inner hyphens."));
+                $"The key must be 1–{PostSourceConstants.MaxPostPublisherKeyLength} lowercase letters, digits and single inner underscores."));
     }
 
     /// <summary>Derives a post publisher's key from its name: accents and apostrophes dropped, every other run outside
-    /// a–z and 0–9 one hyphen, cut to <see cref="PostSourceConstants.MaxPostPublisherKeyLength"/>; <c>publisher</c> when
+    /// a–z and 0–9 one underscore, cut to <see cref="PostSourceConstants.MaxPostPublisherKeyLength"/>; <c>publisher</c> when
     /// nothing is left.</summary>
     public static string DerivePostPublisherKey(string name)
     {
         var folded = ApostrophePattern().Replace(name.Normalize(NormalizationForm.FormKD).ToLowerInvariant(), string.Empty);
-        var slug = NonSlugPattern().Replace(folded, "-").Trim('-');
+        var slug = NonSlugPattern().Replace(folded, "_").Trim('_');
 
         if (slug.Length > PostSourceConstants.MaxPostPublisherKeyLength)
-            slug = slug[..PostSourceConstants.MaxPostPublisherKeyLength].TrimEnd('-');
+            slug = slug[..PostSourceConstants.MaxPostPublisherKeyLength].TrimEnd('_');
 
         return slug.Length == 0 ? "publisher" : slug;
     }
 
     /// <summary>Declares the publisher of a source that names none: its site, named by the handle (cut to the name limit) and
-    /// keyed by the handle's slug. A handle with no a–z or 0–9 states no key, so it takes a free <c>publisher</c> one.</summary>
+    /// keyed by the handle's snake_case form. A handle with no a–z or 0–9 states no key, so it takes a free <c>publisher</c> one.</summary>
     public static PostPublisherDeclaration SitePublisher(string handle)
     {
         var key = DerivePostPublisherKey(handle);
@@ -299,17 +299,17 @@ internal static partial class RegistrationRules
         };
     }
 
-    /// <summary>Numbers a derived key another publisher holds, <c>{key}-{ordinal}</c> within
+    /// <summary>Numbers a derived key another publisher holds, <c>{key}_{ordinal}</c> within
     /// <see cref="PostSourceConstants.MaxPostPublisherKeyLength"/>; the first ordinal is the key itself.</summary>
     public static string NumberPostPublisherKey(string key, int ordinal)
     {
         if (ordinal < 2)
             return key;
 
-        var suffix = "-" + ordinal.ToString(CultureInfo.InvariantCulture);
+        var suffix = "_" + ordinal.ToString(CultureInfo.InvariantCulture);
         var room = PostSourceConstants.MaxPostPublisherKeyLength - suffix.Length;
 
-        return (key.Length <= room ? key : key[..room].TrimEnd('-')) + suffix;
+        return (key.Length <= room ? key : key[..room].TrimEnd('_')) + suffix;
     }
 
     /// <summary>Normalizes a post publisher's description: trimmed, null when blank, within
@@ -496,6 +496,10 @@ internal static partial class RegistrationRules
 
     [GeneratedRegex("^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?$")]
     private static partial Regex SlugPattern();
+
+    /// <summary>Matches a post publisher key, the pattern <c>ck_post_publishers_key</c> holds.</summary>
+    [GeneratedRegex("^[a-z0-9]+(?:_[a-z0-9]+)*$")]
+    private static partial Regex PostPublisherKeyPattern();
 
     /// <summary>Matches the combining accents a decomposed name carries, and the apostrophes a slug drops.</summary>
     [GeneratedRegex("[\\u0300-\\u036f\\u02bb\\u02bc\\u2018\\u2019'`]")]

@@ -33,7 +33,7 @@ public sealed class PostSourceCatalogImportTests
     {
         await using var host = await StartAsync();
         Value(await host.Scoped<MarketplaceProvisioner>().EnsureAsync(MarketplaceProfiles.Haven));
-        await host.Scoped<PostSourceCatalogStore>().SetAsync("marketplace.domtut-uz", false, "subject-1");
+        await host.Scoped<PostSourceCatalogStore>().SetAsync("marketplace.domtut_uz", false, "subject-1");
 
         var refused = await host.Scoped<MarketplaceListingImporter>().ImportAsync(MarketplaceProfiles.Haven, Search, Listing, default);
 
@@ -43,7 +43,7 @@ public sealed class PostSourceCatalogImportTests
         (await host.ScalarAsync<string>("SELECT (SELECT count(*) FROM scfd.captures) || ',' || (SELECT count(*) FROM scfd.posts) || ',' || (SELECT count(*) FROM scfd.post_links)"))
             .Should().Be("0,0,0", "a refused import stores nothing");
 
-        await host.Scoped<PostSourceCatalogStore>().SetAsync("marketplace.domtut-uz", true, "subject-1");
+        await host.Scoped<PostSourceCatalogStore>().SetAsync("marketplace.domtut_uz", true, "subject-1");
 
         Value(await host.Scoped<MarketplaceListingImporter>().ImportAsync(MarketplaceProfiles.Haven, Search, Listing, default));
 

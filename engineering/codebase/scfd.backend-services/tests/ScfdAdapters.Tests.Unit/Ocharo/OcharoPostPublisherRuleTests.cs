@@ -87,7 +87,7 @@ public sealed class OcharoPostPublisherRuleTests
     public async Task Each_lone_instagram_profile_is_a_publisher_of_one_that_setup_declares_by_its_name()
     {
         var registry = new FakeRegistrationBroker();
-        var setup = Value(await Provisioner(registry).EnsureAsync(includeInstagram: true, postPublisherIds: ["sandiq-uz", "zanmakon", "gorod24-tashkent"]));
+        var setup = Value(await Provisioner(registry).EnsureAsync(includeInstagram: true, postPublisherIds: ["sandiq_uz", "zanmakon", "gorod24_tashkent"]));
 
         var publishers = Value(await registry.ListPostPublishersAsync());
         var sources = Value(await registry.ListPostSourcesAsync());
@@ -106,12 +106,12 @@ public sealed class OcharoPostPublisherRuleTests
     public async Task A_publisher_with_a_planned_website_and_an_instagram_profile_sets_up_the_profile_in_its_publisher()
     {
         var registry = new FakeRegistrationBroker();
-        var publisher = OcharoPostSourceRegistry.Current.PostPublishers.Single(item => item.Id == "cca-tashkent");
+        var publisher = OcharoPostSourceRegistry.Current.PostPublishers.Single(item => item.Id == "cca_tashkent");
 
         publisher.Channels.Should().HaveCount(2);
         publisher.Channels.Single(channel => channel.Primary).Mode.Should().Be("planned", "no reader serves the website yet, so it sets up nothing");
         publisher.Channels.Single(channel => channel.Mode == "provider").Setup.Should().Be("selected");
-        var setup = Value(await Provisioner(registry).EnsureAsync(includeInstagram: true, postPublisherIds: ["cca-tashkent"]));
+        var setup = Value(await Provisioner(registry).EnsureAsync(includeInstagram: true, postPublisherIds: ["cca_tashkent"]));
 
         var publishers = Value(await registry.ListPostPublishersAsync());
         var sources = Value(await registry.ListPostSourcesAsync());

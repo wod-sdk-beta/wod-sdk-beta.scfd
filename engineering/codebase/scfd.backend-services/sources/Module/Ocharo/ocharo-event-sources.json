@@ -207,7 +207,7 @@
       ]
     },
     {
-      "id": "uz-tourism",
+      "id": "uz_tourism",
       "name": "Tourism Committee and national tourism portal",
       "rank": 3,
       "tier": "P1",
@@ -512,7 +512,7 @@
       ]
     },
     {
-      "id": "iteca-uz",
+      "id": "iteca_uz",
       "name": "Iteca Uzbekistan",
       "rank": 8,
       "tier": "P1",
@@ -627,7 +627,7 @@
       ]
     },
     {
-      "id": "art-time",
+      "id": "art_time",
       "name": "Art Time and Art Bazaar",
       "rank": 9,
       "tier": "P1",
@@ -681,7 +681,7 @@
       ]
     },
     {
-      "id": "vfw-tashkent",
+      "id": "vfw_tashkent",
       "name": "Visa Fashion Week Tashkent",
       "rank": 10,
       "tier": "P1",
@@ -750,7 +750,7 @@
       ]
     },
     {
-      "id": "human-house",
+      "id": "human_house",
       "name": "Human House",
       "rank": 11,
       "tier": "P1",
@@ -818,7 +818,7 @@
       ]
     },
     {
-      "id": "bmca-uz",
+      "id": "bmca_uz",
       "name": "BMCA Uzbekistan apparel cluster",
       "rank": 12,
       "tier": "P1",
@@ -912,7 +912,7 @@
       ]
     },
     {
-      "id": "tft-expo",
+      "id": "tft_expo",
       "name": "Tashkent Fashion and Textile Expo",
       "rank": 13,
       "tier": "P1",
@@ -1133,7 +1133,7 @@
       ]
     },
     {
-      "id": "art-station",
+      "id": "art_station",
       "name": "Art Station",
       "rank": 16,
       "tier": "P1",
@@ -1175,7 +1175,7 @@
       ]
     },
     {
-      "id": "arts-academy",
+      "id": "arts_academy",
       "name": "Academy of Arts of Uzbekistan",
       "rank": 17,
       "tier": "P1",
@@ -1375,7 +1375,7 @@
       ]
     },
     {
-      "id": "fergana-region",
+      "id": "fergana_region",
       "name": "Fergana regional government and tourism",
       "rank": 21,
       "tier": "P1",
@@ -1410,7 +1410,7 @@
       ]
     },
     {
-      "id": "khorezm-region",
+      "id": "khorezm_region",
       "name": "Khorezm regional government and tourism",
       "rank": 22,
       "tier": "P1",
@@ -1445,7 +1445,7 @@
       ]
     },
     {
-      "id": "bukhara-region",
+      "id": "bukhara_region",
       "name": "Bukhara regional government and tourism",
       "rank": 23,
       "tier": "P1",
@@ -1480,7 +1480,7 @@
       ]
     },
     {
-      "id": "samarkand-region",
+      "id": "samarkand_region",
       "name": "Samarqand regional government",
       "rank": 24,
       "tier": "P1",
@@ -1504,7 +1504,7 @@
       ]
     },
     {
-      "id": "namangan-region",
+      "id": "namangan_region",
       "name": "Namangan government and festival programme",
       "rank": 25,
       "tier": "P1",
@@ -1554,7 +1554,7 @@
       ]
     },
     {
-      "id": "andijan-region",
+      "id": "andijan_region",
       "name": "Andijan regional government",
       "rank": 26,
       "tier": "P2",
@@ -1578,7 +1578,7 @@
       ]
     },
     {
-      "id": "margilan-city",
+      "id": "margilan_city",
       "name": "Margilan city government",
       "rank": 27,
       "tier": "P2",
@@ -1602,7 +1602,7 @@
       ]
     },
     {
-      "id": "kokand-city",
+      "id": "kokand_city",
       "name": "Kokand city government",
       "rank": 28,
       "tier": "P2",
@@ -1626,7 +1626,7 @@
       ]
     },
     {
-      "id": "samarkand-city",
+      "id": "samarkand_city",
       "name": "Samarqand city government",
       "rank": 29,
       "tier": "P2",
@@ -1650,7 +1650,7 @@
       ]
     },
     {
-      "id": "bukhara-city",
+      "id": "bukhara_city",
       "name": "Bukhara city government",
       "rank": 30,
       "tier": "P2",
@@ -1674,7 +1674,7 @@
       ]
     },
     {
-      "id": "qashqadaryo-region",
+      "id": "qashqadaryo_region",
       "name": "Qashqadaryo government and tourism",
       "rank": 31,
       "tier": "P2",
@@ -1702,7 +1702,7 @@
       ]
     },
     {
-      "id": "shahrisabz-city",
+      "id": "shahrisabz_city",
       "name": "Shahrisabz city government",
       "rank": 32,
       "tier": "P2",
@@ -1726,7 +1726,7 @@
       ]
     },
     {
-      "id": "nurota-district",
+      "id": "nurota_district",
       "name": "Nurota district government",
       "rank": 33,
       "tier": "P2",
@@ -1750,7 +1750,7 @@
       ]
     },
     {
-      "id": "navoi-tourism",
+      "id": "navoi_tourism",
       "name": "Navoiy regional tourism",
       "rank": 34,
       "tier": "P2",
@@ -1793,7 +1793,7 @@
       ]
     },
     {
-      "id": "chust-district",
+      "id": "chust_district",
       "name": "Chust district government",
       "rank": 35,
       "tier": "P2",
@@ -1817,7 +1817,7 @@
       ]
     },
     {
-      "id": "tashkent-city",
+      "id": "tashkent_city",
       "name": "Tashkent city tourism and municipal notices",
       "rank": 36,
       "tier": "P2",
@@ -1857,7 +1857,7 @@
       ]
     },
     {
-      "id": "min-culture",
+      "id": "min_culture",
       "name": "Uzbekistan Ministry of Culture",
       "rank": 37,
       "tier": "P2",
@@ -1881,7 +1881,7 @@
       ]
     },
     {
-      "id": "women-family",
+      "id": "women_family",
       "name": "Committee on Family and Women",
       "rank": 38,
       "tier": "P2",
@@ -1905,7 +1905,7 @@
       ]
     },
     {
-      "id": "youth-affairs",
+      "id": "youth_affairs",
       "name": "Youth Affairs Agency",
       "rank": 39,
       "tier": "P2",
@@ -1929,7 +1929,7 @@
       ]
     },
     {
-      "id": "light-industry",
+      "id": "light_industry",
       "name": "Light Industry Development Agency",
       "rank": 40,
       "tier": "P2",
@@ -1977,7 +1977,7 @@
       ]
     },
     {
-      "id": "vostock-textile",
+      "id": "vostock_textile",
       "name": "Vostock textile forum",
       "rank": 42,
       "tier": "P2",
@@ -2123,7 +2123,7 @@
       ]
     },
     {
-      "id": "unesco-tashkent",
+      "id": "unesco_tashkent",
       "name": "UNESCO Tashkent",
       "rank": 47,
       "tier": "P2",
@@ -2171,7 +2171,7 @@
       ]
     },
     {
-      "id": "goethe-uz",
+      "id": "goethe_uz",
       "name": "Goethe-Institut Uzbekistan",
       "rank": 49,
       "tier": "P2",
@@ -2225,7 +2225,7 @@
       ]
     },
     {
-      "id": "tashkent-design-week",
+      "id": "tashkent_design_week",
       "name": "Tashkent Design Week",
       "rank": 50,
       "tier": "P2",
@@ -2376,7 +2376,7 @@
       ]
     },
     {
-      "id": "hd-magazine",
+      "id": "hd_magazine",
       "name": "HD Magazine",
       "rank": 54,
       "tier": "P2",
@@ -2404,7 +2404,7 @@
       ]
     },
     {
-      "id": "elle-uz",
+      "id": "elle_uz",
       "name": "ELLE Uzbekistan",
       "rank": 55,
       "tier": "P2",
@@ -2428,7 +2428,7 @@
       ]
     },
     {
-      "id": "park-in-mall",
+      "id": "park_in_mall",
       "name": "Park in Mall venue",
       "rank": 56,
       "tier": "P2",
@@ -2537,7 +2537,7 @@
       ]
     },
     {
-      "id": "compass-mall",
+      "id": "compass_mall",
       "name": "Compass Mall",
       "rank": 59,
       "tier": "P2",
@@ -2613,7 +2613,7 @@
       ]
     },
     {
-      "id": "vfw-almaty",
+      "id": "vfw_almaty",
       "name": "Visa Fashion Week Almaty",
       "rank": 61,
       "tier": "P2",
@@ -2682,7 +2682,7 @@
       ]
     },
     {
-      "id": "tfw-dushanbe",
+      "id": "tfw_dushanbe",
       "name": "Tajikistan Fashion Week and Fashion Publisher TZ",
       "rank": 63,
       "tier": "P2",
@@ -2720,7 +2720,7 @@
       ]
     },
     {
-      "id": "central-asia-textile-expo",
+      "id": "central_asia_textile_expo",
       "name": "Central Asia Textile Expo",
       "rank": 64,
       "tier": "P2",
@@ -2772,7 +2772,7 @@
       ]
     },
     {
-      "id": "kultura-uz",
+      "id": "kultura_uz",
       "name": "Kultura Uzbekistan",
       "rank": 66,
       "tier": "P3",
@@ -2800,7 +2800,7 @@
       ]
     },
     {
-      "id": "gazeta-uz",
+      "id": "gazeta_uz",
       "name": "Gazeta Uzbekistan",
       "rank": 67,
       "tier": "P3",
@@ -2972,7 +2972,7 @@
       ]
     },
     {
-      "id": "golden-pages",
+      "id": "golden_pages",
       "name": "Golden Pages Uzbekistan exhibitions",
       "rank": 74,
       "tier": "P3",
@@ -3044,7 +3044,7 @@
       ]
     },
     {
-      "id": "visit-tashkent-guide",
+      "id": "visit_tashkent_guide",
       "name": "VisitTashkent events guide",
       "rank": 77,
       "tier": "P3",
@@ -3180,7 +3180,7 @@
       ]
     },
     {
-      "id": "namangan-today",
+      "id": "namangan_today",
       "name": "Namangan Today",
       "rank": 82,
       "tier": "P3",
@@ -3204,7 +3204,7 @@
       ]
     },
     {
-      "id": "glamour-avenue",
+      "id": "glamour_avenue",
       "name": "Glamour Avenue",
       "rank": 83,
       "tier": "P3",
@@ -3257,7 +3257,7 @@
       ]
     },
     {
-      "id": "tashkent-city-mall",
+      "id": "tashkent_city_mall",
       "name": "Tashkent City Mall",
       "rank": 84,
       "tier": "P3",
@@ -3281,7 +3281,7 @@
       ]
     },
     {
-      "id": "cultural-heritage-agency",
+      "id": "cultural_heritage_agency",
       "name": "Uzbekistan Cultural Heritage Agency",
       "rank": 85,
       "tier": "P3",
@@ -3316,7 +3316,7 @@
       ]
     },
     {
-      "id": "guz-partners",
+      "id": "guz_partners",
       "name": "German-Uzbekistan Textile Business Partnership",
       "rank": 86,
       "tier": "P3",
@@ -3406,7 +3406,7 @@
       ]
     },
     {
-      "id": "osiyo-ramzi",
+      "id": "osiyo_ramzi",
       "name": "Osiyo Ramzi",
       "rank": 88,
       "tier": "P3",
@@ -3444,7 +3444,7 @@
       ]
     },
     {
-      "id": "lex-uz",
+      "id": "lex_uz",
       "name": "LexUZ policy register",
       "rank": 89,
       "tier": "P3",
@@ -3468,7 +3468,7 @@
       ]
     },
     {
-      "id": "aral-school",
+      "id": "aral_school",
       "name": "Aral School",
       "rank": 90,
       "tier": "P3",
@@ -3538,7 +3538,7 @@
       ]
     },
     {
-      "id": "history-museum",
+      "id": "history_museum",
       "name": "State Museum of History of Uzbekistan",
       "rank": 92,
       "tier": "P3",
@@ -3604,7 +3604,7 @@
       ]
     },
     {
-      "id": "expo-position",
+      "id": "expo_position",
       "name": "Expo Position Uzbekistan",
       "rank": 94,
       "tier": "P3",
@@ -3632,7 +3632,7 @@
       ]
     },
     {
-      "id": "un-uzbekistan",
+      "id": "un_uzbekistan",
       "name": "United Nations in Uzbekistan",
       "rank": 95,
       "tier": "P3",
@@ -3656,7 +3656,7 @@
       ]
     },
     {
-      "id": "bonum-factum",
+      "id": "bonum_factum",
       "name": "Bonum Factum Gallery",
       "rank": 96,
       "tier": "P3",
@@ -3680,7 +3680,7 @@
       ]
     },
     {
-      "id": "uz-chamber",
+      "id": "uz_chamber",
       "name": "Uzbekistan Chamber of Commerce and Industry",
       "rank": 97,
       "tier": "P3",
@@ -3816,7 +3816,7 @@
       ]
     },
     {
-      "id": "podium-uz",
+      "id": "podium_uz",
       "name": "Podium Tashkent",
       "rank": 101,
       "tier": "P3",
@@ -3844,13 +3844,13 @@
       ]
     },
     {
-      "id": "tashkentdesignweek-uz",
+      "id": "tashkentdesignweek_uz",
       "name": "Tashkent Design Week (tashkentdesignweek.uz)",
       "rank": 102,
       "tier": "P3",
       "sourceType": "Organizer",
       "coverage": "Uzbekistan",
-      "rationale": "Annual design week site with programme and news; the same event as the tashkent-design-week publisher, read on its own site.",
+      "rationale": "Annual design week site with programme and news; the same event as the tashkent_design_week publisher, read on its own site.",
       "eventFamilies": [],
       "aggregates": [],
       "channels": [
@@ -3872,7 +3872,7 @@
       ]
     },
     {
-      "id": "jewelryfair-uz",
+      "id": "jewelryfair_uz",
       "name": "Global Jewelry Fair",
       "rank": 103,
       "tier": "P3",
@@ -3915,7 +3915,7 @@
       ]
     },
     {
-      "id": "anhor-uz",
+      "id": "anhor_uz",
       "name": "Anhor.uz",
       "rank": 104,
       "tier": "P3",
@@ -3943,7 +3943,7 @@
       ]
     },
     {
-      "id": "art-blog-uz",
+      "id": "art_blog_uz",
       "name": "Art-blog.uz",
       "rank": 105,
       "tier": "P3",
@@ -3971,7 +3971,7 @@
       ]
     },
     {
-      "id": "myticket-uz",
+      "id": "myticket_uz",
       "name": "MyTicket.uz",
       "rank": 106,
       "tier": "P3",
@@ -3999,7 +3999,7 @@
       ]
     },
     {
-      "id": "proart-uz",
+      "id": "proart_uz",
       "name": "ProART",
       "rank": 107,
       "tier": "P3",
@@ -4026,7 +4026,7 @@
       ]
     },
     {
-      "id": "98mag-kz",
+      "id": "98mag_kz",
       "name": "98mag",
       "rank": 108,
       "tier": "P3",
@@ -4054,13 +4054,13 @@
       ]
     },
     {
-      "id": "elle-com-kz",
+      "id": "elle_com_kz",
       "name": "ELLE Kazakhstan",
       "rank": 109,
       "tier": "P3",
       "sourceType": "Media",
       "coverage": "Kazakhstan",
-      "rationale": "Fashion magazine, Kazakhstan edition; the registry's elle-uz is the Uzbekistan edition.",
+      "rationale": "Fashion magazine, Kazakhstan edition; the registry's elle_uz is the Uzbekistan edition.",
       "eventFamilies": [],
       "aggregates": [],
       "channels": [
@@ -4082,7 +4082,7 @@
       ]
     },
     {
-      "id": "esquire-kz",
+      "id": "esquire_kz",
       "name": "Esquire Kazakhstan",
       "rank": 110,
       "tier": "P3",
@@ -4110,7 +4110,7 @@
       ]
     },
     {
-      "id": "weproject-media",
+      "id": "weproject_media",
       "name": "weproject",
       "rank": 111,
       "tier": "P3",
@@ -4138,7 +4138,7 @@
       ]
     },
     {
-      "id": "bishkekft-com",
+      "id": "bishkekft_com",
       "name": "Bishkek Fashion Textile",
       "rank": 112,
       "tier": "P3",
@@ -4166,7 +4166,7 @@
       ]
     },
     {
-      "id": "ticketon-tj",
+      "id": "ticketon_tj",
       "name": "Ticketon Tajikistan",
       "rank": 113,
       "tier": "P3",
@@ -4194,7 +4194,7 @@
       ]
     },
     {
-      "id": "mffrussia-com",
+      "id": "mffrussia_com",
       "name": "Moscow Fashion Fair",
       "rank": 114,
       "tier": "P3",
@@ -4222,7 +4222,7 @@
       ]
     },
     {
-      "id": "cis-fashion-ru",
+      "id": "cis_fashion_ru",
       "name": "CIS Fashion",
       "rank": 115,
       "tier": "P3",
@@ -4250,7 +4250,7 @@
       ]
     },
     {
-      "id": "designoutlook-ru",
+      "id": "designoutlook_ru",
       "name": "Design-Perspective",
       "rank": 116,
       "tier": "P3",
@@ -4278,7 +4278,7 @@
       ]
     },
     {
-      "id": "riamoda-ru",
+      "id": "riamoda_ru",
       "name": "RIA Moda",
       "rank": 117,
       "tier": "P3",
@@ -4306,7 +4306,7 @@
       ]
     },
     {
-      "id": "exponet-ru",
+      "id": "exponet_ru",
       "name": "Exponet",
       "rank": 118,
       "tier": "P3",
@@ -4333,7 +4333,7 @@
       ]
     },
     {
-      "id": "styleofeurasia-com",
+      "id": "styleofeurasia_com",
       "name": "Style of Eurasia",
       "rank": 119,
       "tier": "P3",
@@ -4360,7 +4360,7 @@
       ]
     },
     {
-      "id": "aydatuda-tg",
+      "id": "aydatuda_tg",
       "name": "Aydatuda Telegram channel",
       "rank": 120,
       "tier": "P3",
@@ -4387,7 +4387,7 @@
       ]
     },
     {
-      "id": "proartworld-tg",
+      "id": "proartworld_tg",
       "name": "ProArt World Telegram channel",
       "rank": 121,
       "tier": "P3",
@@ -4414,7 +4414,7 @@
       ]
     },
     {
-      "id": "sandiq-uz",
+      "id": "sandiq_uz",
       "name": "SANDIQ concept store",
       "rank": 122,
       "tier": "P3",
@@ -4468,7 +4468,7 @@
       ]
     },
     {
-      "id": "cca-tashkent",
+      "id": "cca_tashkent",
       "name": "CCA Tashkent",
       "rank": 124,
       "tier": "P3",
@@ -4507,7 +4507,7 @@
       ]
     },
     {
-      "id": "gorod24-tashkent",
+      "id": "gorod24_tashkent",
       "name": "Gorod 24 Tashkent",
       "rank": 125,
       "tier": "P3",

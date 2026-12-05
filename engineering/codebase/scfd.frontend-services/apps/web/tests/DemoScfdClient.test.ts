@@ -74,7 +74,7 @@ describe('standalone demo client', () => {
     const byKey = await api.createPostPublisher({ key: 'afisha', name: 'Another name' });
     expect(byKey.ok && byKey.value.name).toBe('Afisha');
     const derived = await api.createPostPublisher({ name: 'Anons!' });
-    expect(derived.ok && derived.value.key).toBe('anons-2');
+    expect(derived.ok && derived.value.key).toBe('anons_2');
     const reading = await api.setPostSourceReading(afisha.postSourceId, { minDelayMs: 10000 });
     expect(reading.ok && reading.value.minDelayMs).toBe(10000);
   });
@@ -122,7 +122,7 @@ describe('standalone demo client', () => {
     expect(back.ok && back.value.state).toBe('on');
     expect(await overview()).toHaveLength(13);
 
-    const birbir = ofState('new').find((entry) => entry.key === 'marketplace.birbir-uz')!;
+    const birbir = ofState('new').find((entry) => entry.key === 'marketplace.birbir_uz')!;
     const setUp = await api.setCatalogPostSourceTurnedOn(birbir.key, true);
     expect(setUp.ok && setUp.value.state).toBe('on');
     expect(setUp.ok && setUp.value.postSources.map((source) => source.name)).toEqual(['birbir.uz']);

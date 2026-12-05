@@ -115,6 +115,11 @@ pair; a change takes the next free number. Source readers add no schema.
   and nothing reads or changes it yet. A publisher's `name` and `description` hold more than spaces
   (`ck_post_publishers_name`, `ck_post_publishers_description`), their only length rules are the `varchar` bounds, and a
   blank description became NULL. Its Rollback drops the columns and restores the length checks.
+- A post publisher's key is lowercase snake_case (`059-publisher-snake-keys`, `ck_post_publishers_key`), and so are the
+  registry publisher ids and marketplace site keys it comes from. Its Apply rewrites the stored publisher keys (numbering
+  a taken one `_2`), the `ocharo.` and `marketplace.` catalog keys in `scfd.catalog_sources` and `scfd.post_sources`, so a
+  turned-off entry stays off, and the `postPublisher` context of subscriptions and selectors. Channel ids, search keys,
+  reader keys and the delivered event history keep their hyphens. Its Rollback drops the check and restores the hyphens.
 - A new table is created as `scfd.<plain name>`. The unified listings table will be `scfd.residential`; it does not
   exist yet.
 - No plain name is a Postgres reserved word, so every object kept its old name minus `harvest_`.

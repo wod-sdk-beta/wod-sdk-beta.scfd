@@ -145,12 +145,12 @@ describe('SCFD console client', () => {
       const turnedOn = { ...entry, state: 'on', postSources: [{ postSourceId: 's', name: 'Afisha.uz' }] };
       const fetch = vi.fn<typeof globalThis.fetch>(async () => Response.json({ data: turnedOn }));
       const api = createScfdClient({ fetch });
-      const result = await api.setCatalogPostSourceTurnedOn('marketplace.olx-uz', true);
+      const result = await api.setCatalogPostSourceTurnedOn('marketplace.olx_uz', true);
       expect(result.ok && result.value.state).toBe('on');
-      await api.setCatalogPostSourceTurnedOn('marketplace.olx-uz', false);
+      await api.setCatalogPostSourceTurnedOn('marketplace.olx_uz', false);
       const [url, init] = fetch.mock.calls[0]!;
       const address = new URL(String(url), 'https://console.example/available');
-      expect(`${init?.method} ${address.pathname}`).toBe('PUT /api/post-sources/catalog/marketplace.olx-uz');
+      expect(`${init?.method} ${address.pathname}`).toBe('PUT /api/post-sources/catalog/marketplace.olx_uz');
       expect(JSON.parse(String(init?.body))).toEqual({ turnedOn: true });
       expect(JSON.parse(String(fetch.mock.calls[1]?.[1]?.body))).toEqual({ turnedOn: false });
     });

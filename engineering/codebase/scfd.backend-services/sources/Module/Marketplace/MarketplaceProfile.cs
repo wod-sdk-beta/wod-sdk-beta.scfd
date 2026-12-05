@@ -54,7 +54,8 @@ public sealed record MarketplaceProfile
 public sealed record MarketplaceSearch(string Key, string Name, string Url, MarketplaceSite Site);
 
 /// <summary>A marketplace whose reader ships in the image: the source row setup registers for it.</summary>
-/// <param name="Key">The reader's key.</param>
+/// <param name="Key">The site's key, lowercase snake_case: its post publisher's key and the tail of its catalog entry's key. A
+/// reader's key is a separate value.</param>
 /// <param name="Handle">The host the source reads, as its URLs name it.</param>
 /// <param name="Name">The source's display name in the console.</param>
 /// <param name="PostPublisher">The post publisher the console lists it under.</param>
@@ -64,27 +65,27 @@ public sealed record MarketplaceSite(string Key, string Handle, string Name, str
     bool ImportOnly = false)
 {
     /// <summary>Gets OLX Uzbekistan, shown in the console as OLX.</summary>
-    public static MarketplaceSite Olx { get; } = new("olx-uz", "www.olx.uz", "OLX", "OLX");
+    public static MarketplaceSite Olx { get; } = new("olx_uz", "www.olx.uz", "OLX", "OLX");
     /// <summary>Gets Joymee's public listing API.</summary>
-    public static MarketplaceSite Joymee { get; } = new("joymee-uz", "api.joymee.uz", "Joymee", "Joymee", "none");
+    public static MarketplaceSite Joymee { get; } = new("joymee_uz", "api.joymee.uz", "Joymee", "Joymee", "none");
     /// <summary>Gets Realting's public Tashkent sale and long-term rental catalogs.</summary>
-    public static MarketplaceSite Realting { get; } = new("realting-uz", "realting.uz", "Realting", "Realting", "none");
+    public static MarketplaceSite Realting { get; } = new("realting_uz", "realting.uz", "Realting", "Realting", "none");
     /// <summary>Gets Realt24's public Tashkent apartment rent and sale catalogs.</summary>
-    public static MarketplaceSite Realt24 { get; } = new("realt24-uz", "realt24.uz", "Realt24", "Realt24", "none");
+    public static MarketplaceSite Realt24 { get; } = new("realt24_uz", "realt24.uz", "Realt24", "Realt24", "none");
     /// <summary>Gets SalomUy's public Tashkent resale apartment catalog.</summary>
-    public static MarketplaceSite SalomUy { get; } = new(SalomUySourceAdapter.PostSourceKey, SalomUySourceAdapter.Host, "SalomUy", "SalomUy", "none");
+    public static MarketplaceSite SalomUy { get; } = new("salomuy_uz", SalomUySourceAdapter.Host, "SalomUy", "SalomUy", "none");
     /// <summary>Gets Immo's public Tashkent apartment sale and new-build complex catalogs.</summary>
-    public static MarketplaceSite Immo { get; } = new("immo-uz", "immo.uz", "Immo", "Immo", "none");
+    public static MarketplaceSite Immo { get; } = new("immo_uz", "immo.uz", "Immo", "Immo", "none");
     /// <summary>Gets Etagi's public Tashkent apartment sale and rent catalogs.</summary>
-    public static MarketplaceSite Etagi { get; } = new("etagi-tashkent", "tashkent.etagi.com", "Etagi", "Etagi", "none");
+    public static MarketplaceSite Etagi { get; } = new("etagi_tashkent", "tashkent.etagi.com", "Etagi", "Etagi", "none");
     /// <summary>Gets HATA's public Tashkent long-term apartment rental catalog.</summary>
-    public static MarketplaceSite Hata { get; } = new("hata-uz", "hata.uz", "HATA", "HATA", "none");
+    public static MarketplaceSite Hata { get; } = new("hata_uz", "hata.uz", "HATA", "HATA", "none");
     /// <summary>Gets Uybor's public Tashkent apartment rent and sale listing API.</summary>
-    public static MarketplaceSite Uybor { get; } = new("uybor-uz", "api.uybor.uz", "Uybor", "Uybor", "none");
+    public static MarketplaceSite Uybor { get; } = new("uybor_uz", "api.uybor.uz", "Uybor", "Uybor", "none");
     /// <summary>Gets the restricted BirBir import source.</summary>
-    public static MarketplaceSite BirBir { get; } = new("birbir-uz", BirBirSourceAdapter.Host, "BirBir", "BirBir", "none", ImportOnly: true);
+    public static MarketplaceSite BirBir { get; } = new("birbir_uz", BirBirSourceAdapter.Host, "BirBir", "BirBir", "none", ImportOnly: true);
     /// <summary>Gets BirBir's direct collection source.</summary>
     public static MarketplaceSite BirBirCollection { get; } = BirBir with { ImportOnly = false };
     /// <summary>Gets the Domtut rental import source.</summary>
-    public static MarketplaceSite Domtut { get; } = new("domtut-uz", "domtut.uz", "Domtut rentals", "Domtut", "none", ImportOnly: true);
+    public static MarketplaceSite Domtut { get; } = new("domtut_uz", "domtut.uz", "Domtut rentals", "Domtut", "none", ImportOnly: true);
 }

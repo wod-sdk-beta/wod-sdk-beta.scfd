@@ -53,7 +53,7 @@ const kultura: CatalogPostSourceModel = {
   postSources: [{ postSourceId: 'source-3', name: 'Kultura.uz' }],
 };
 const philharmonic: CatalogPostSourceModel = {
-  key: 'ocharo.city-philharmonic',
+  key: 'ocharo.city_philharmonic',
   catalog: 'ocharo',
   name: 'City Philharmonic',
   kind: 'events',
@@ -63,7 +63,7 @@ const philharmonic: CatalogPostSourceModel = {
   postSources: [],
 };
 const birbir: CatalogPostSourceModel = {
-  key: 'marketplace.birbir-uz',
+  key: 'marketplace.birbir_uz',
   catalog: 'marketplace',
   name: 'BirBir',
   description: 'Classified listings.',
@@ -301,12 +301,12 @@ describe('Available sources', () => {
     const put = api.calls.find((call) => call.method === 'PUT');
     expect(put).toEqual({
       method: 'PUT',
-      path: '/api/post-sources/catalog/marketplace.birbir-uz',
+      path: '/api/post-sources/catalog/marketplace.birbir_uz',
       body: { turnedOn: true },
     });
     const after = catalogCalls(api.calls);
     expect(after.filter((call) => call === 'GET /api/post-sources/catalog').length).toBeGreaterThan(before);
-    expect(after.indexOf('PUT /api/post-sources/catalog/marketplace.birbir-uz')).toBeLessThan(
+    expect(after.indexOf('PUT /api/post-sources/catalog/marketplace.birbir_uz')).toBeLessThan(
       after.lastIndexOf('GET /api/post-sources/catalog'),
     );
     expect(wrapper.find('article[aria-label="BirBir"]').exists()).toBe(false);

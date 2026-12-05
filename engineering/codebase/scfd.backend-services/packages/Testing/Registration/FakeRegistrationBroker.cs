@@ -274,7 +274,7 @@ public sealed partial class FakeRegistrationBroker(TimeProvider? time = null) : 
 
         var key = Optional(declaration.Key)?.ToLowerInvariant();
 
-        if (key is not null && (key.Length > PostSourceConstants.MaxPostPublisherKeyLength || !SlugPattern().IsMatch(key)))
+        if (key is not null && (key.Length > PostSourceConstants.MaxPostPublisherKeyLength || !PostPublisherKeyPattern().IsMatch(key)))
             return Fail<PostPublisherModel>(RegistrationErrors.Invalid("The key is malformed."));
 
         var description = Optional(declaration.Description);
@@ -494,7 +494,7 @@ public sealed partial class FakeRegistrationBroker(TimeProvider? time = null) : 
     private static string? Optional(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
 
     /// <summary>Returns the publisher of a source that names none, as the module declares it: its site, named by the handle and
-    /// keyed by the handle's slug.</summary>
+    /// keyed by the handle's snake_case form.</summary>
     private Guid SitePublisherId(string handle)
     {
         var key = Slug(handle);
@@ -511,10 +511,10 @@ public sealed partial class FakeRegistrationBroker(TimeProvider? time = null) : 
     private static string Slug(string name)
     {
         var folded = ApostrophePattern().Replace(name.Normalize(NormalizationForm.FormKD).ToLowerInvariant(), string.Empty);
-        var slug = NonSlugPattern().Replace(folded, "-").Trim('-');
+        var slug = NonSlugPattern().Replace(folded, "_").Trim('_');
 
         if (slug.Length > PostSourceConstants.MaxPostPublisherKeyLength)
-            slug = slug[..PostSourceConstants.MaxPostPublisherKeyLength].TrimEnd('-');
+            slug = slug[..PostSourceConstants.MaxPostPublisherKeyLength].TrimEnd('_');
         return slug.Length == 0 ? "publisher" : slug;
     }
 
@@ -527,9 +527,9 @@ public sealed partial class FakeRegistrationBroker(TimeProvider? time = null) : 
 
         for (var ordinal = 2; publishers.Exists(publisher => publisher.Key == candidate); ordinal++)
         {
-            var suffix = "-" + ordinal.ToString(CultureInfo.InvariantCulture);
+            var suffix = "_" + ordinal.ToString(CultureInfo.InvariantCulture);
             var room = PostSourceConstants.MaxPostPublisherKeyLength - suffix.Length;
-            candidate = (slug.Length <= room ? slug : slug[..room].TrimEnd('-')) + suffix;
+            candidate = (slug.Length <= room ? slug : slug[..room].TrimEnd('_')) + suffix;
         }
 
         return candidate;
@@ -652,6 +652,9 @@ public sealed partial class FakeRegistrationBroker(TimeProvider? time = null) : 
 
     [GeneratedRegex("^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?$")]
     private static partial Regex SlugPattern();
+
+    [GeneratedRegex("^[a-z0-9]+(?:_[a-z0-9]+)*$")]
+    private static partial Regex PostPublisherKeyPattern();
 
     [GeneratedRegex("[\\u0300-\\u036f\\u02bb\\u02bc\\u2018\\u2019'`]")]
     private static partial Regex ApostrophePattern();

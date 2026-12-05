@@ -155,7 +155,7 @@ export interface PostSourceOverviewModel {
 /** Mirrors `PostPublisherModel`: a publisher whose channels or branches are its sources. */
 export interface PostPublisherModel {
   readonly id: string;
-  /** A slug unique among publishers; selectors match a publisher by it. */
+  /** Lowercase snake_case, unique among publishers; selectors match a publisher by it. */
   readonly key: string;
   readonly name: string;
   readonly description?: string;

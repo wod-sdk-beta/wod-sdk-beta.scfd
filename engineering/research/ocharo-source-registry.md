@@ -39,8 +39,8 @@ Instagram `provider` channel at `setup` `selected` and the same unverified eligi
 
 | Publisher | Channels | Coverage |
 |---|---|---|
-| CCA Tashkent (`cca-tashkent`, type `Institution`) | website `https://ccat.uz/en` (primary, `planned`, `index-detail`); Instagram `cca_tashkent`, named "CCA Tashkent Instagram" | Centre for Contemporary Arts Tashkent: exhibitions, opening and public programme, residencies, news |
-| Gorod 24 Tashkent (`gorod24-tashkent`, type `Place and facility announcements`) | Instagram `gorod24_tashkent` (primary) | A city account announcing new places and facilities: openings, venues, services |
+| CCA Tashkent (`cca_tashkent`, type `Institution`) | website `https://ccat.uz/en` (primary, `planned`, `index-detail`); Instagram `cca_tashkent`, named "CCA Tashkent Instagram" | Centre for Contemporary Arts Tashkent: exhibitions, opening and public programme, residencies, news |
+| Gorod 24 Tashkent (`gorod24_tashkent`, type `Place and facility announcements`) | Instagram `gorod24_tashkent` (primary) | A city account announcing new places and facilities: openings, venues, services |
 
 - CCA's website is `planned`, as the other website channels without a reader are: no `adapterKey`, `seed` or `setup`, so
   nothing is set up for it. Its `robots.txt` allows every path and names no sitemap, and the English home page carries no
@@ -94,17 +94,17 @@ with dated items (6 RSS, 1 iCalendar). A fixture parse and a feed read are no li
 | Channel | Route | Pipeline seed |
 |---|---|---|
 | `caex/baraka-retail-fair` | `generic-feed` | `https://caex-barakafriday.com/feed/` |
-| `human-house/primary` | `generic-feed` | `https://human-house.com/feed/` |
+| `human_house/primary` | `generic-feed` | `https://human-house.com/feed/` |
 | `idem/festival-listings` | `generic-feed` | `https://idem.uz/cal/c/festival.ics` |
-| `hd-magazine/primary` | `generic-feed` | `https://mag.humodoc.com/ru/feed.xml` |
-| `kultura-uz/primary` | `generic-feed` | `https://www.kultura.uz/rss.cgi?lan=r` |
+| `hd_magazine/primary` | `generic-feed` | `https://mag.humodoc.com/ru/feed.xml` |
+| `kultura_uz/primary` | `generic-feed` | `https://www.kultura.uz/rss.cgi?lan=r` |
 | `spot/primary` | `generic-feed` | `https://www.spot.uz/ru/rss/` |
-| `expo-position/primary` | `generic-feed` | `https://expoposition.com/feed/` |
+| `expo_position/primary` | `generic-feed` | `https://expoposition.com/feed/` |
 | `atakent/primary` | `generic-structured` | `https://www.atakentexpo.kz/calendar` |
 | `hunarmand/association-calls` | `generic-site` | `https://www.hunarmandlar.uz/sitemap.xml` |
-| `bmca-uz/primary` | `generic-site` | `https://texworld-apparel.uz/sitemap.xml` |
-| `bmca-uz/portfolio` | `generic-site` | `https://bmca.uz/sitemap.xml` |
-| `bmca-uz/apparel-sourcing` | `generic-site` | `https://apparel-sourcing.uz/sitemap.xml` |
+| `bmca_uz/primary` | `generic-site` | `https://texworld-apparel.uz/sitemap.xml` |
+| `bmca_uz/portfolio` | `generic-site` | `https://bmca.uz/sitemap.xml` |
+| `bmca_uz/apparel-sourcing` | `generic-site` | `https://apparel-sourcing.uz/sitemap.xml` |
 | `catexpo/primary` | `generic-site` | `https://fashionexpo.kz/Sitemap.xml` |
 | `idem/primary` | `generic-site` | `https://idem.uz/sitemap.xml` |
 | `ttysi/primary` | `generic-site` | `https://ttysi.uz/sitemap.xml` |
@@ -113,9 +113,9 @@ with dated items (6 RSS, 1 iCalendar). A fixture parse and a feed read are no li
 | `visituzbek/primary` | `generic-site` | `https://www.visituzbek.uz/sitemap.xml` |
 | `eventflow/primary` | `generic-site` | `https://eventflow.uz/sitemap.xml` |
 | `biexpo/primary` | `generic-site` | `https://biexpo.kg/sitemap.xml` |
-| `central-asia-textile-expo/primary` | `generic-site` | `https://centralasiatextileexpo.com/sitemap.xml` |
+| `central_asia_textile_expo/primary` | `generic-site` | `https://centralasiatextileexpo.com/sitemap.xml` |
 | `olbilet/primary` | `generic-site` | `https://olbilet.uz/sitemap.xml` |
-| `aral-school/primary` | `generic-site` | `https://www.aralschool.uz/sitemap.xml` |
+| `aral_school/primary` | `generic-site` | `https://www.aralschool.uz/sitemap.xml` |
 | `ichkari/primary` | `generic-site` | `https://ichkari.com/sitemap.xml` |
 | `emkp/primary` | `generic-site` | `https://www.emkp.org/sitemap.xml` |
 
@@ -124,18 +124,18 @@ with dated items (6 RSS, 1 iCalendar). A fixture parse and a feed read are no li
   a sitemap seed walks article addresses, within `MaxPages` 5 a run. The registry's `seed` field carries it; a seed
   equal to the channel URL stays unset. No two kept channels share a seed.
 - `idem/festival-listings` seeds at `https://idem.uz/cal/c/festival.ics`, the page's `webcal://` link read over HTTPS.
-  `bmca-uz/primary`'s `robots.txt` names its sitemap with `http://`; the seed is the `https://` form, which no probe
+  `bmca_uz/primary`'s `robots.txt` names its sitemap with `http://`; the seed is the `https://` form, which no probe
   fetched. A sitemap lists a site's every page, not only its events, so a site channel reads as many of them as the run
   bounds allow and the tagging model decides what is relevant.
-- `kultura-uz/primary`'s feed is `windows-1251`; the readers register the runtime's code-page provider once, so it
+- `kultura_uz/primary`'s feed is `windows-1251`; the readers register the runtime's code-page provider once, so it
   decodes cold.
 - Dropped by the registry check, which lets only an `owned` channel take `mode` `reader`: `acdf/bukhara-biennial-programme`,
-  `namangan-region/flower-festival-programme`, `kfw/astana-edition-publisher` are `related`; they stay `planned`.
-- Dropped: `glamour-avenue/primary`, because its robots.txt names a sitemap on another host (glamourboutique.uz, a
+  `namangan_region/flower-festival-programme`, `kfw/astana-edition-publisher` are `related`; they stay `planned`.
+- Dropped: `glamour_avenue/primary`, because its robots.txt names a sitemap on another host (glamourboutique.uz, a
   shop), not the channel's; it stays as it was.
 - Left out on purpose: the `gov.uz` channels (a Wave 2 reader), Ticketon (paused, a challenge), `afisha/calendar`
-  (Afisha's reader owns that host), and the newsrooms `uzdaily`, `kabar`, `yuz`, `dunyo`, `namangan-today` and
-  `tashkent-city` (whole sites; sections only, none confirmed).
+  (Afisha's reader owns that host), and the newsrooms `uzdaily`, `kabar`, `yuz`, `dunyo`, `namangan_today` and
+  `tashkent_city` (whole sites; sections only, none confirmed).
 
 ### Wave 2: Telegram channels (2026-11-21)
 
@@ -147,24 +147,24 @@ between requests, `MaxPages` 3 a run, the newest page first.
 
 | Channel | Pipeline seed |
 |---|---|
-| `uz-tourism/committee-telegram` | `https://t.me/s/uzbektourismofficial` |
-| `iteca-uz/organizer-telegram` | `https://t.me/s/iteca` |
-| `arts-academy/academy-telegram` | `https://t.me/s/artacademyuz` |
-| `qashqadaryo-region/primary` | `https://t.me/s/kashkadaryo_travel` |
-| `navoi-tourism/primary` | `https://t.me/s/navoitourism` |
-| `tashkent-city/primary` | `https://t.me/s/visittashkent` |
-| `goethe-uz/primary` | `https://t.me/s/goetheinstituttaschkent` |
+| `uz_tourism/committee-telegram` | `https://t.me/s/uzbektourismofficial` |
+| `iteca_uz/organizer-telegram` | `https://t.me/s/iteca` |
+| `arts_academy/academy-telegram` | `https://t.me/s/artacademyuz` |
+| `qashqadaryo_region/primary` | `https://t.me/s/kashkadaryo_travel` |
+| `navoi_tourism/primary` | `https://t.me/s/navoitourism` |
+| `tashkent_city/primary` | `https://t.me/s/visittashkent` |
+| `goethe_uz/primary` | `https://t.me/s/goetheinstituttaschkent` |
 | `twig/primary` | `https://t.me/s/twig2018` |
 | `biexpo/organizer-telegram` | `https://t.me/s/biexpo4you` |
-| `glamour-avenue/official-telegram` | `https://t.me/s/glamour_avenue` |
+| `glamour_avenue/official-telegram` | `https://t.me/s/glamour_avenue` |
 
 - Left as they were, because only an `owned` channel takes `mode` `reader` and these four are `related`:
-  `fergana-region/regional-tourism-updates`, `khorezm-region/regional-tourism-updates`,
-  `bukhara-region/regional-tourism-updates`, `namangan-region/regional-tourism-updates`; they stay `manual`.
+  `fergana_region/regional-tourism-updates`, `khorezm_region/regional-tourism-updates`,
+  `bukhara_region/regional-tourism-updates`, `namangan_region/regional-tourism-updates`; they stay `manual`.
 - Left as they were, the ledger having routed them `manual`: `hunarmand/telegram-announcements` (the preview redirects to
-  the channel page, with no dated message widgets) and `caex/venue-telegram` and `human-house/gallery-telegram` (the body
+  the channel page, with no dated message widgets) and `caex/venue-telegram` and `human_house/gallery-telegram` (the body
   timed out).
-- `glamour-avenue/official-telegram` cites the channel page; its seed is the preview page. `twig/primary` (latest dated
+- `glamour_avenue/official-telegram` cites the channel page; its seed is the preview page. `twig/primary` (latest dated
   message 2023-09-20) and `biexpo/organizer-telegram` (2026-11-10) are dated but quiet, so they may add little.
 - Posts are classified like every other source's: the publication time is the post's, never an event date. No live
   capture ran, and `t.me/robots.txt` answered 404 on 2026-11-21, which means no rules.
@@ -179,27 +179,27 @@ one catalog entry (`ocharo.{groupId}`) that starts `new` on every instance.
 
 | Channel | Route | Pipeline seed |
 |---|---|---|
-| `podium-uz/primary` | `generic-site` | `https://podium.uz/sitemap.xml` |
-| `tashkentdesignweek-uz/primary` | `generic-site` | `https://www.tashkentdesignweek.uz/sitemap.xml` |
-| `jewelryfair-uz/primary` | `generic-site` | `https://jewelryfair.uz/wp-sitemap.xml` |
-| `anhor-uz/primary` | `generic-site` | `https://anhor.uz/sitemap-index.xml` |
-| `art-blog-uz/primary` | `generic-feed` | `https://art-blog.uz/feed` |
-| `myticket-uz/primary` | `generic-site` | `https://myticket.uz/sitemap.xml` |
-| `proart-uz/primary` | `generic-site` | `https://proart.uz/` |
-| `98mag-kz/primary` | `generic-site` | `https://www.98mag.kz/sitemap_index.xml` |
-| `elle-com-kz/primary` | `generic-site` | `https://elle.com.kz/sitemap.xml` |
-| `esquire-kz/primary` | `generic-site` | `https://esquire.kz/sitemap.xml` |
-| `weproject-media/primary` | `generic-site` | `https://weproject.media/sitemap.xml` |
-| `bishkekft-com/primary` | `generic-feed` | `https://bishkekft.com/feed/` |
-| `ticketon-tj/primary` | `generic-site` | `https://ticketon.tj/sitemap.xml` |
-| `mffrussia-com/primary` | `generic-feed` | `https://www.mffrussia.com/blog-feed.xml` |
-| `cis-fashion-ru/primary` | `generic-site` | `https://cis-fashion.ru/sitemap.xml` |
-| `designoutlook-ru/primary` | `generic-site` | `https://designoutlook.ru/sitemap.xml` |
-| `riamoda-ru/primary` | `generic-feed` | `https://riamoda.ru/rss.xml` |
-| `exponet-ru/primary` | `generic-site` | `https://exponet.ru/exhibitions/area/cis/topics/moda/dates/future/index.en.html` |
-| `styleofeurasia-com/primary` | `generic-site` | `https://www.styleofeurasia.com/` |
-| `aydatuda-tg/primary` | `telegram-preview` | `https://t.me/s/aydatuda` |
-| `proartworld-tg/primary` | `telegram-preview` | `https://t.me/s/proartworld` |
+| `podium_uz/primary` | `generic-site` | `https://podium.uz/sitemap.xml` |
+| `tashkentdesignweek_uz/primary` | `generic-site` | `https://www.tashkentdesignweek.uz/sitemap.xml` |
+| `jewelryfair_uz/primary` | `generic-site` | `https://jewelryfair.uz/wp-sitemap.xml` |
+| `anhor_uz/primary` | `generic-site` | `https://anhor.uz/sitemap-index.xml` |
+| `art_blog_uz/primary` | `generic-feed` | `https://art-blog.uz/feed` |
+| `myticket_uz/primary` | `generic-site` | `https://myticket.uz/sitemap.xml` |
+| `proart_uz/primary` | `generic-site` | `https://proart.uz/` |
+| `98mag_kz/primary` | `generic-site` | `https://www.98mag.kz/sitemap_index.xml` |
+| `elle_com_kz/primary` | `generic-site` | `https://elle.com.kz/sitemap.xml` |
+| `esquire_kz/primary` | `generic-site` | `https://esquire.kz/sitemap.xml` |
+| `weproject_media/primary` | `generic-site` | `https://weproject.media/sitemap.xml` |
+| `bishkekft_com/primary` | `generic-feed` | `https://bishkekft.com/feed/` |
+| `ticketon_tj/primary` | `generic-site` | `https://ticketon.tj/sitemap.xml` |
+| `mffrussia_com/primary` | `generic-feed` | `https://www.mffrussia.com/blog-feed.xml` |
+| `cis_fashion_ru/primary` | `generic-site` | `https://cis-fashion.ru/sitemap.xml` |
+| `designoutlook_ru/primary` | `generic-site` | `https://designoutlook.ru/sitemap.xml` |
+| `riamoda_ru/primary` | `generic-feed` | `https://riamoda.ru/rss.xml` |
+| `exponet_ru/primary` | `generic-site` | `https://exponet.ru/exhibitions/area/cis/topics/moda/dates/future/index.en.html` |
+| `styleofeurasia_com/primary` | `generic-site` | `https://www.styleofeurasia.com/` |
+| `aydatuda_tg/primary` | `telegram-preview` | `https://t.me/s/aydatuda` |
+| `proartworld_tg/primary` | `telegram-preview` | `https://t.me/s/proartworld` |
 
 - Feeds: the screen read the 7 feed URLs from alternate links and fetched none. Each was fetched once on 2026-11-21 under
   the identified agent after its host's `robots.txt` (14 requests, 7 seconds apart, no redirect followed, no retry).
@@ -217,7 +217,7 @@ one catalog entry (`ocharo.{groupId}`) that starts `new` on every instance.
 - Left out: 6 `manual` keeps that need a page reader (`tatlerasia.kz`, `kassir.kz`, `kassir.kg`, `tourismboard.az`,
   `cpm-moscow.com`, `eventseye.com`) and 5 `cannot` keeps (`portalbilet.uz`, `sxodim.uz`, `namangan-tourism.uz`, `echipta.tj`,
   `moscowfashion.ru`); they have no registry group.
-- `tashkentdesignweek-uz` carries the same event as the P2 group `tashkent-design-week` (`designweek.uz`); it is its own P3
+- `tashkentdesignweek_uz` carries the same event as the P2 group `tashkent_design_week` (`designweek.uz`); it is its own P3
   group here, with its own source.
 - No capture ran. A feed read is no live capture; the channels run only after `ocharo setup` provisions them.
 

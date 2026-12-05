@@ -7,7 +7,7 @@ public sealed record PostPublisherModel
     /// <summary>Gets the publisher's identifier.</summary>
     public required Guid Id { get; init; }
 
-    /// <summary>Gets the publisher's key, a slug unique among publishers; selectors match a publisher by it.</summary>
+    /// <summary>Gets the publisher's key, lowercase snake_case and unique among publishers; selectors match a publisher by it.</summary>
     public required string Key { get; init; }
 
     /// <summary>Gets the publisher's name, unique in its container without regard to case.</summary>

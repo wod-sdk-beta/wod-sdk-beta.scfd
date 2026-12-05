@@ -3,7 +3,7 @@ namespace WoW.Two.Sdk.Beta.Be.ScfdAdapters.Ocharo;
 /// <summary>One publisher or operator. Shared hosting does not establish shared ownership.</summary>
 public sealed record OcharoPostPublisher
 {
-    /// <summary>The stable publisher ID from the source inventory.</summary>
+    /// <summary>The stable publisher ID from the source inventory, lowercase snake_case: the post publisher's key.</summary>
     public required string Id { get; init; }
 
     /// <summary>The reviewed publisher name. It identifies the publisher: setup and selectors match publishers by it.</summary>

@@ -135,7 +135,7 @@ public sealed class PostSourceCatalogSetupTests
         await using var host = await StartAsync();
         var broker = host.Scoped<PostSourceCatalogBroker>();
 
-        var on = Value(await broker.SwitchAsync("marketplace.olx-uz", true, "subject-2"));
+        var on = Value(await broker.SwitchAsync("marketplace.olx_uz", true, "subject-2"));
 
         on.State.Should().Be(CatalogState.On);
         on.PostSources.Should().ContainSingle("OLX is listed by the Haven and the Listings profiles, and one pool holds one OLX source");
@@ -145,7 +145,7 @@ public sealed class PostSourceCatalogSetupTests
         {
             var source = Value(await registry.GetPostSourceAsync(created.PostSourceId));
 
-            (source.Handle, source.CatalogKey, source.ModelProcessing).Should().Be(("www.olx.uz", "marketplace.olx-uz", ModelProcessingMode.Off));
+            (source.Handle, source.CatalogKey, source.ModelProcessing).Should().Be(("www.olx.uz", "marketplace.olx_uz", ModelProcessingMode.Off));
 
             var pipelines = Value(await registry.ListPipelinesAsync());
 
@@ -161,17 +161,17 @@ public sealed class PostSourceCatalogSetupTests
     public async Task MarketplaceSetup_ShouldStampAndTurnOnItsSites_AndSkipAnOffSiteForAProfile()
     {
         await using var host = await StartAsync();
-        await host.Scoped<PostSourceCatalogStore>().SetAsync("marketplace.olx-uz", false, "subject-1");
+        await host.Scoped<PostSourceCatalogStore>().SetAsync("marketplace.olx_uz", false, "subject-1");
 
         var setup = Value(await host.Scoped<MarketplaceProvisioner>().EnsureAsync(MarketplaceProfiles.Haven));
 
-        setup.Skipped.Should().Equal("marketplace.olx-uz");
+        setup.Skipped.Should().Equal("marketplace.olx_uz");
         setup.Searches.Should().NotContain(search => search.Key.EndsWith("-rent", StringComparison.Ordinal) && search.Url.Contains("olx.uz", StringComparison.Ordinal));
         (await host.ScalarAsync<long>("SELECT count(*) FROM scfd.post_sources WHERE handle='www.olx.uz'")).Should().Be(0);
         (await host.ScalarAsync<string>("SELECT string_agg(catalog_key, ',' ORDER BY catalog_key) FROM scfd.post_sources"))
-            .Should().Be("marketplace.birbir-uz,marketplace.birbir-uz,marketplace.domtut-uz,marketplace.joymee-uz");
+            .Should().Be("marketplace.birbir_uz,marketplace.birbir_uz,marketplace.domtut_uz,marketplace.joymee_uz");
         (await host.ScalarAsync<string>("SELECT string_agg(key || ':' || turned_on || ':' || changed_by, ',' ORDER BY key) FROM scfd.catalog_sources"))
-            .Should().Be("marketplace.birbir-uz:true:setup,marketplace.domtut-uz:true:setup,marketplace.joymee-uz:true:setup,marketplace.olx-uz:false:subject-1");
+            .Should().Be("marketplace.birbir_uz:true:setup,marketplace.domtut_uz:true:setup,marketplace.joymee_uz:true:setup,marketplace.olx_uz:false:subject-1");
     }
 
     private static async Task<CatalogHost> StartAsync()

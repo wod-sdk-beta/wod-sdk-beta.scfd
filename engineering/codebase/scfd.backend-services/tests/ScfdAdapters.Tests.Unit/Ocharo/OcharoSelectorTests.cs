@@ -94,7 +94,7 @@ public sealed class OcharoSelectorTests
     public void Resolve_WithFollowRegistry_ShouldBindEveryProvisionedPublisher_InRegistryRankOrder_KeepingTheOverrides()
     {
         // Out of rank order, with Teplo (rank 2) that the file does not list and a publisher the registry does not know.
-        var stranger = new PostPublisherModel { Id = Guid.Parse("00000000-0000-7000-8000-000000000999"), Key = "not-a-publisher", Name = "Not a publisher" };
+        var stranger = new PostPublisherModel { Id = Guid.Parse("00000000-0000-7000-8000-000000000999"), Key = "not_a_publisher", Name = "Not a publisher" };
         var container = new[] { "uzexpocentre", "teplo", "caex", "afisha", "hunarmand" }.Select(GroupOf).Append(stranger).ToList();
 
         var resolved = OcharoSelector.Current.Resolve(container).ValueOrThrow();
@@ -123,7 +123,7 @@ public sealed class OcharoSelectorTests
     public void Resolve_ShouldMatchAPublisherByItsKey_NeverByItsName()
     {
         var renamed = PostPublishers["afisha"] with { Name = "Renamed here" };
-        var namesake = PostPublishers["anons"] with { Key = "anons-by-hand" };
+        var namesake = PostPublishers["anons"] with { Key = "anons_by_hand" };
 
         var resolved = OcharoSelector.Current.Resolve([renamed, namesake]).ValueOrThrow();
         var listed = (Explicit with { PostSources = [.. Explicit.PostSources.Where(source => source.PostPublisher == "anons")] }).Resolve([namesake]);
@@ -154,7 +154,7 @@ public sealed class OcharoSelectorTests
     [Fact]
     public void Resolve_WithFollowRegistry_ShouldRefuseAContainerWithNoRegistryPublisher()
     {
-        var stranger = new PostPublisherModel { Id = Guid.Parse("00000000-0000-7000-8000-000000000999"), Key = "not-a-publisher", Name = "Not a publisher" };
+        var stranger = new PostPublisherModel { Id = Guid.Parse("00000000-0000-7000-8000-000000000999"), Key = "not_a_publisher", Name = "Not a publisher" };
 
         foreach (IReadOnlyList<PostPublisherModel> container in new IReadOnlyList<PostPublisherModel>[] { [], [stranger] })
         {
@@ -173,7 +173,7 @@ public sealed class OcharoSelectorTests
         Explicit.Invoking(file => file.Validate()).Should().NotThrow();
         (OcharoSelector.Current with { PostSources = [new() { PostPublisher = "afisha" }, new() { PostPublisher = "afisha" }] })
             .Invoking(file => file.Validate()).Should().Throw<InvalidOperationException>("a publisher is listed once");
-        (OcharoSelector.Current with { PostSources = [new() { PostPublisher = "not-in-the-registry" }] })
+        (OcharoSelector.Current with { PostSources = [new() { PostPublisher = "not_in_the_registry" }] })
             .Invoking(file => file.Validate()).Should().Throw<InvalidOperationException>("an override names a registry publisher");
     }
 

@@ -25,7 +25,7 @@ namespace Scfd.Api.Marketplace;
 ///   - <c>--issue-key</c> issues the consumer's <c>events:read</c> key when it holds no active one; <c>--rotate-key</c>
 ///     revokes its active keys and issues one. The secret goes only into the last stdout line, once; stderr never carries it
 ///   - every site setup sets up joins the instance's source catalog (<c>sources catalog</c>) and is turned on; a site the instance
-///     turned off is skipped, and its key (<c>marketplace.olx-uz</c>) is listed under <c>skipped</c>
+///     turned off is skipped, and its key (<c>marketplace.olx_uz</c>) is listed under <c>skipped</c>
 ///   - stderr carries the report; the last stdout line is one JSON object with the tenant, searches (source,
 ///     pipeline and subscription each), the consumer key, queued runs, <c>workerEnabled</c> and the skipped entries; runs queued
 ///     on a target whose <c>Scfd:Worker:Enabled</c> is false add a stderr line that they wait for a worker

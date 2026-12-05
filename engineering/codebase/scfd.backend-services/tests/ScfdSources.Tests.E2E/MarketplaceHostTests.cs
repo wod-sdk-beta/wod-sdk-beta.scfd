@@ -241,7 +241,7 @@ public sealed class MarketplaceHostTests
         admin.DefaultRequestHeaders.Add("X-Api-Key", OperatorKey);
 
         var sources = await Data(await admin.GetAsync("/api/post-sources/catalog"));
-        var entry = sources.EnumerateArray().Single(row => row.GetProperty("key").GetString() == "marketplace.salomuy-uz");
+        var entry = sources.EnumerateArray().Single(row => row.GetProperty("key").GetString() == "marketplace.salomuy_uz");
 
         entry.GetProperty("state").GetString().Should().Be("new");
         entry.GetProperty("name").GetString().Should().Be("SalomUy");

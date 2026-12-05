@@ -18,7 +18,7 @@ will be ever turned on - saved in db"; "we can remove afisha etc from this one -
 | Catalog | Entry | Key | 2026-11-21 |
 |---|---|---|---|
 | Ocharo registry (`ocharo-event-sources.json`) | a publisher with at least one channel in `mode` `reader` or `provider` | `ocharo.{postPublisherId}`, e.g. `ocharo.afisha` | 57 entries |
-| Marketplace (`MarketplaceProfile` sites) | a site | `marketplace.{siteKey}`, e.g. `marketplace.olx-uz` | 4 entries (BirBir's import and collection sites share `birbir-uz`) |
+| Marketplace (`MarketplaceProfile` sites) | a site | `marketplace.{siteKey}`, e.g. `marketplace.olx_uz` | 4 entries (BirBir's import and collection sites share `birbir_uz`) |
 
 - An entry is the unit the console and the developer name: a publisher (Afisha, ANONS) or a site (OLX, BirBir). Its
   channels or searches turn on and off with it; a channel's own choice stays with its pipeline (sections, pause).
@@ -41,9 +41,10 @@ Developer, 2026-11-25: every source has a publisher, a lone source included.
   site declares its publisher in the same record; setup declares the publisher and registers the source under it. An
   existing source keeps its publisher, as it keeps its name.
 - **A registration that names none.** The source takes its site's publisher: name the handle (cut to 200), key the
-  handle's slug (`mstar.uz` → `mstar-uz`, `tg:anons` → `tg-anons`). The key's holder is reused, else the name's, else
-  one is declared; a handle with no a–z or 0–9 takes `publisher`, `publisher-2` and on.
-- **`key`.** A publisher's identity: a slug unique among publishers, at most 64 characters, with no product prefix. Setup
+  handle in snake_case (`mstar.uz` → `mstar_uz`, `tg:anons` → `tg_anons`). The key's holder is reused, else the name's, else
+  one is declared; a handle with no a–z or 0–9 takes `publisher`, `publisher_2` and on.
+- **`key`.** A publisher's identity: lowercase snake_case (no hyphen, no `/`), unique among publishers, at most 64
+  characters, with no product prefix. Setup
   declares the Ocharo publisher id or the marketplace site key; a request without a key derives it from the name, numbered
   when taken. Setup and selectors match publishers by key, never by name.
 - **`name`.** The only name a publisher shows, unique in any case; it never changes once declared. A declaration whose key

@@ -53,7 +53,7 @@ public sealed partial record OcharoPostSourceRegistry
 
             // Keep the existing preset order for callers that do not select publishers.
             IEnumerable<OcharoPostPublisher> publishers = instagram && postPublisherIds is null
-                ? PostPublishers.OrderBy(publisher => publisher.Id == "vfw-tashkent" ? 0 : 1) : PostPublishers;
+                ? PostPublishers.OrderBy(publisher => publisher.Id == "vfw_tashkent" ? 0 : 1) : PostPublishers;
             foreach (OcharoPostPublisher publisher in publishers)
             {
                 if (postPublisherIds is not null && !postPublisherIds.Contains(publisher.Id))
@@ -97,7 +97,7 @@ public sealed partial record OcharoPostSourceRegistry
         var seeds = new HashSet<string>(StringComparer.Ordinal);
         foreach (OcharoPostPublisher publisher in PostPublishers)
         {
-            if (!Identifier().IsMatch(publisher.Id) || publisher.Tier is not ("P1" or "P2" or "P3")
+            if (!PublisherKey().IsMatch(publisher.Id) || publisher.Tier is not ("P1" or "P2" or "P3")
                 || publisher.Channels.Count(channel => channel.Primary) != 1
                 || publisher.Channels.Select(channel => channel.Id).Distinct(StringComparer.Ordinal).Count() != publisher.Channels.Count
                 || publisher.Aggregates.Any(id => id == publisher.Id || !postPublisherIds.Contains(id)))
@@ -160,6 +160,11 @@ public sealed partial record OcharoPostSourceRegistry
         Uri.TryCreate(value, UriKind.Absolute, out Uri? url) && url.UserInfo.Length == 0
         && (url.Scheme == Uri.UriSchemeHttps || !requireHttps && url.Scheme == Uri.UriSchemeHttp);
 
+    /// <summary>Matches a publisher id, which is the post publisher's key: lowercase snake_case.</summary>
+    [GeneratedRegex("^[a-z0-9]+(?:_[a-z0-9]+)*$", RegexOptions.CultureInvariant)]
+    private static partial Regex PublisherKey();
+
+    /// <summary>Matches a channel id.</summary>
     [GeneratedRegex("^[a-z0-9]+(?:-[a-z0-9]+)*$", RegexOptions.CultureInvariant)]
     private static partial Regex Identifier();
 

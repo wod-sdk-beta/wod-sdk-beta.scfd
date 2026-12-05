@@ -4,7 +4,7 @@ namespace WoW.Two.Sdk.Beta.Be.Scfd.Sources;
 /// unchanged, the key's holder first.</summary>
 public sealed record PostPublisherDeclaration
 {
-    /// <summary>Gets the publisher's key, a slug of lowercase letters, digits and inner hyphens within
+    /// <summary>Gets the publisher's key, lowercase snake_case (no hyphen, no <c>/</c>) within
     /// <see cref="PostSourceConstants.MaxPostPublisherKeyLength"/>; a registry passes its own publisher or site id. Omitted
     /// or blank, the key is derived from the name and takes a number when another publisher holds it.</summary>
     public string? Key { get; init; }

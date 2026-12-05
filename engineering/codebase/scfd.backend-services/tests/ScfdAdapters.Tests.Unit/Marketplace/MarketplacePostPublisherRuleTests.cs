@@ -30,7 +30,7 @@ public sealed class MarketplacePostPublisherRuleTests
                 ? search with { Site = MarketplaceSite.Joymee with { PostPublisher = " " } } : search)],
         };
 
-        WithoutPublisher([profile]).Should().Equal("haven/joymee-apartments-rent (joymee-uz)");
+        WithoutPublisher([profile]).Should().Equal("haven/joymee-apartments-rent (joymee_uz)");
     }
 
     [Fact]

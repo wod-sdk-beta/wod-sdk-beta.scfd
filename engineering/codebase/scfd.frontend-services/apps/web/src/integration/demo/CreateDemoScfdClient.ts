@@ -183,7 +183,7 @@ const DemoCatalogOf: Readonly<Record<string, { key: string; kind: CatalogPostSou
   'Craft fair': { key: 'ocharo.craftfair', kind: 'events' },
   Teplo: { key: 'marketplace.teplo', kind: 'listings' },
   CAEx: { key: 'ocharo.caex', kind: 'events' },
-  OLX: { key: 'marketplace.olx-uz', kind: 'listings' },
+  OLX: { key: 'marketplace.olx_uz', kind: 'listings' },
   Kultura: { key: 'ocharo.kultura', kind: 'events' },
 };
 
@@ -200,7 +200,7 @@ const DemoNewEntries: readonly {
   readonly channels: number;
 }[] = [
   {
-    key: 'ocharo.city-philharmonic',
+    key: 'ocharo.city_philharmonic',
     name: 'City Philharmonic',
     description: 'Concerts of the city philharmonic.',
     kind: 'events',
@@ -208,7 +208,7 @@ const DemoNewEntries: readonly {
     channels: 2,
   },
   {
-    key: 'ocharo.opera-theatre',
+    key: 'ocharo.opera_theatre',
     name: 'Opera and Ballet Theatre',
     description: 'Performances and premieres.',
     kind: 'events',
@@ -219,7 +219,7 @@ const DemoNewEntries: readonly {
     channels: 3,
   },
   {
-    key: 'ocharo.kassa-tickets',
+    key: 'ocharo.kassa_tickets',
     name: 'Kassa Tickets',
     description: 'Ticket sales for concerts and shows.',
     kind: 'events',
@@ -227,7 +227,7 @@ const DemoNewEntries: readonly {
     channels: 4,
   },
   {
-    key: 'marketplace.birbir-uz',
+    key: 'marketplace.birbir_uz',
     name: 'BirBir',
     description: 'Classified listings.',
     kind: 'listings',
@@ -235,7 +235,7 @@ const DemoNewEntries: readonly {
     channels: 3,
   },
   {
-    key: 'marketplace.domtut-uz',
+    key: 'marketplace.domtut_uz',
     name: 'Domtut',
     description: 'Homes to rent and to buy.',
     kind: 'listings',
@@ -251,16 +251,16 @@ const demoKeyOf = (name: string): string =>
     .normalize('NFKD')
     .toLowerCase()
     .replace(/[\u0300-\u036f\u02bb\u02bc\u2018\u2019'`]/g, '')
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-+|-+$/g, '')
+    .replace(/[^a-z0-9]+/g, '_')
+    .replace(/^_+|_+$/g, '')
     .slice(0, 64)
-    .replace(/-+$/, '') || 'publisher';
+    .replace(/_+$/, '') || 'publisher';
 
 /** Numbers a derived key past the ones other publishers hold. */
 const freeDemoKey = (key: string, taken: readonly string[]): string => {
   let candidate = key;
   for (let ordinal = 2; taken.includes(candidate); ordinal++)
-    candidate = `${key.slice(0, 63 - String(ordinal).length).replace(/-+$/, '')}-${ordinal}`;
+    candidate = `${key.slice(0, 63 - String(ordinal).length).replace(/_+$/, '')}_${ordinal}`;
   return candidate;
 };
 

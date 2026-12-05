@@ -82,7 +82,7 @@ public sealed class OcharoSetupVerbTests
         original.Exit.Should().Be(0, original.Error);
 
         var hourly = await Run(host.Services,
-            ["setup", "--publisher", "afisha", "--publisher", "art-time", "--instagram-hourly", "--model-processing", "auto", "--selector"]);
+            ["setup", "--publisher", "afisha", "--publisher", "art_time", "--instagram-hourly", "--model-processing", "auto", "--selector"]);
 
         hourly.Exit.Should().Be(0, hourly.Error);
         using var json = JsonDocument.Parse(hourly.Output.TrimEnd().Split('\n')[^1]);
@@ -92,7 +92,7 @@ public sealed class OcharoSetupVerbTests
 
         using var scope = host.Services.CreateScope();
         var registry = scope.ServiceProvider.GetRequiredService<IRegistrationBroker>();
-        Guid pipelineId = registered.Single(row => row.GetProperty("postPublisherId").GetString() == "art-time").GetProperty("pipelineId").GetGuid();
+        Guid pipelineId = registered.Single(row => row.GetProperty("postPublisherId").GetString() == "art_time").GetProperty("pipelineId").GetGuid();
         var pipeline = Assert.IsType<Result<PipelineModel>.Success>(await registry.GetPipelineAsync(pipelineId)).Value;
 
         pipeline.Limits.MaxItems.Should().Be(50);
@@ -102,7 +102,7 @@ public sealed class OcharoSetupVerbTests
             .Should().Be(ModelProcessingMode.Auto);
 
         var manual = await Run(host.Services,
-            ["setup", "--publisher", "art-time", "--instagram-manual", "--model-processing", "manual"]);
+            ["setup", "--publisher", "art_time", "--instagram-manual", "--model-processing", "manual"]);
 
         manual.Exit.Should().Be(0, manual.Error);
         Assert.IsType<Result<PipelineModel>.Success>(await registry.GetPipelineAsync(pipelineId)).Value.Schedules

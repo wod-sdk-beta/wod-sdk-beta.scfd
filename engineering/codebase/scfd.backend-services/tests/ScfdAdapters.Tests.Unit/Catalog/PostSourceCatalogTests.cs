@@ -42,12 +42,12 @@ public sealed class PostSourceCatalogTests
     {
         var entries = Marketplace().Entries();
 
-        entries.Select(entry => entry.Key).Should().Equal("marketplace.olx-uz", "marketplace.joymee-uz", "marketplace.birbir-uz", "marketplace.domtut-uz",
-            "marketplace.hata-uz", "marketplace.realting-uz", "marketplace.realt24-uz", "marketplace.salomuy-uz", "marketplace.etagi-tashkent", "marketplace.immo-uz");
+        entries.Select(entry => entry.Key).Should().Equal("marketplace.olx_uz", "marketplace.joymee_uz", "marketplace.birbir_uz", "marketplace.domtut_uz",
+            "marketplace.hata_uz", "marketplace.realting_uz", "marketplace.realt24_uz", "marketplace.salomuy_uz", "marketplace.etagi_tashkent", "marketplace.immo_uz");
         entries.Should().OnlyContain(entry => entry.Catalog == "marketplace" && entry.Kind == CatalogKind.Listings);
         entries.Select(entry => entry.Channels).Should().Equal(10, 2, 2, 1, 1, 2, 2, 1, 2, 2);
-        entries.Single(entry => entry.Key == "marketplace.olx-uz").Hosts.Should().Equal([new CatalogHost(PostSourceFamily.Site, "www.olx.uz")]);
-        entries.Single(entry => entry.Key == "marketplace.birbir-uz").Hosts.Should().BeEquivalentTo(
+        entries.Single(entry => entry.Key == "marketplace.olx_uz").Hosts.Should().Equal([new CatalogHost(PostSourceFamily.Site, "www.olx.uz")]);
+        entries.Single(entry => entry.Key == "marketplace.birbir_uz").Hosts.Should().BeEquivalentTo(
         [
             new CatalogHost(PostSourceFamily.Manual, BirBirSourceAdapter.Host), new CatalogHost(PostSourceFamily.Site, BirBirSourceAdapter.Host),
         ], "BirBir's import and collection variants are two sources of one entry");
@@ -90,24 +90,24 @@ public sealed class PostSourceCatalogTests
     [Fact]
     public async Task MarketplaceSetup_ShouldSkipAnOffSiteForAProfile_AndSetUpOnlyTheNamedSiteForAnEntry()
     {
-        var records = new FakeRecords { Off = { "marketplace.olx-uz" } };
+        var records = new FakeRecords { Off = { "marketplace.olx_uz" } };
         var provisioner = MarketplaceProvisioner(records);
 
         var bulk = Value(await provisioner.EnsureAsync(MarketplaceProfiles.Haven));
 
-        bulk.Skipped.Should().Equal("marketplace.olx-uz");
+        bulk.Skipped.Should().Equal("marketplace.olx_uz");
         bulk.Searches.Select(search => search.Key).Should().Equal("joymee-apartments-rent", "birbir-apartments-rent", "birbir-collection", "domtut-apartments-rent");
-        records.SetUps.Select(call => call.Key).Should().BeEquivalentTo(["marketplace.joymee-uz", "marketplace.birbir-uz", "marketplace.domtut-uz"]);
-        records.SetUps.Single(call => call.Key == "marketplace.birbir-uz").PostSources.Should().HaveCount(2);
+        records.SetUps.Select(call => call.Key).Should().BeEquivalentTo(["marketplace.joymee_uz", "marketplace.birbir_uz", "marketplace.domtut_uz"]);
+        records.SetUps.Single(call => call.Key == "marketplace.birbir_uz").PostSources.Should().HaveCount(2);
         records.SetUps.Should().OnlyContain(call => !call.OverrideOff);
 
         records.SetUps.Clear();
-        var site = Value(await provisioner.EnsureAsync(MarketplaceProfiles.Haven, siteKey: "olx-uz"));
+        var site = Value(await provisioner.EnsureAsync(MarketplaceProfiles.Haven, siteKey: "olx_uz"));
 
         site.Skipped.Should().BeEmpty();
         site.Searches.Select(search => search.Key).Should().Equal("apartments-rent", "houses-rent", "daily-rent");
         var call = records.SetUps.Should().ContainSingle().Subject;
-        (call.Key, call.OverrideOff, call.PostSources.Count).Should().Be(("marketplace.olx-uz", true, 1));
+        (call.Key, call.OverrideOff, call.PostSources.Count).Should().Be(("marketplace.olx_uz", true, 1));
     }
 
     [Fact]

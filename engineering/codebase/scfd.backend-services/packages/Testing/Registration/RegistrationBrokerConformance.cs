@@ -571,11 +571,11 @@ public abstract class RegistrationBrokerConformance
         var longest = Value(await Broker.DeclarePostPublisherAsync(new PostPublisherDeclaration { Name = unique + new string('a', 80) }));
         var numbered = Value(await Broker.DeclarePostPublisherAsync(new PostPublisherDeclaration { Name = unique + new string('a', 81) }));
 
-        first.Key.Should().Be($"art-times-cafe-{unique}");
+        first.Key.Should().Be($"art_times_cafe_{unique}");
         second.Id.Should().NotBe(first.Id);
-        second.Key.Should().Be($"art-times-cafe-{unique}-2");
+        second.Key.Should().Be($"art_times_cafe_{unique}_2");
         longest.Key.Should().Be((unique + new string('a', 80))[..PostSourceConstants.MaxPostPublisherKeyLength]);
-        numbered.Key.Should().Be(longest.Key[..(PostSourceConstants.MaxPostPublisherKeyLength - 2)] + "-2");
+        numbered.Key.Should().Be(longest.Key[..(PostSourceConstants.MaxPostPublisherKeyLength - 2)] + "_2");
     }
 
     /// <summary>A stated key identifies the publisher: declaring it again returns its holder under any name, and a taken
@@ -584,18 +584,18 @@ public abstract class RegistrationBrokerConformance
     public async Task DeclarePostPublisher_ShouldReturnTheHolder_WhenTheKeyOrTheNameIsTaken()
     {
         var unique = Unique();
-        var publisher = Value(await Broker.DeclarePostPublisherAsync(new PostPublisherDeclaration { Key = $" KEYED-{unique} ", Name = $"Keyed {unique}x" }));
+        var publisher = Value(await Broker.DeclarePostPublisherAsync(new PostPublisherDeclaration { Key = $" KEYED_{unique} ", Name = $"Keyed {unique}x" }));
 
         var byKey = Value(await Broker.DeclarePostPublisherAsync(new PostPublisherDeclaration { Key = publisher.Key, Name = $"Renamed {unique}" }));
-        var byName = Value(await Broker.DeclarePostPublisherAsync(new PostPublisherDeclaration { Key = $"free-{unique}", Name = publisher.Name }));
+        var byName = Value(await Broker.DeclarePostPublisherAsync(new PostPublisherDeclaration { Key = $"free_{unique}", Name = publisher.Name }));
 
-        publisher.Key.Should().Be($"keyed-{unique}");
+        publisher.Key.Should().Be($"keyed_{unique}");
         byKey.Should().BeEquivalentTo(publisher);
         byName.Should().BeEquivalentTo(publisher);
         Value(await Broker.ListPostPublishersAsync()).Should().ContainSingle(item => item.Key == publisher.Key).Which.Id.Should().Be(publisher.Id);
     }
 
-    /// <summary>A blank name, a key that is no slug or is too long, or a long description is refused.</summary>
+    /// <summary>A blank name, a key that is not lowercase snake_case or is too long, or a long description is refused.</summary>
     [Fact]
     public async Task DeclarePostPublisher_ShouldFail_WhenThePublisherIsMalformed()
     {
@@ -606,7 +606,7 @@ public abstract class RegistrationBrokerConformance
         {
             Name = "Long", Description = new string('d', PostSourceConstants.MaxPostPublisherDescriptionLength + 1),
         })).Type.Should().Be(AppErrorType.Validation);
-        foreach (var key in new[] { "ocharo.afisha", "two words", "-afisha", "afisha-", new string('k', PostSourceConstants.MaxPostPublisherKeyLength + 1) })
+        foreach (var key in new[] { "ocharo.afisha", "two words", "afisha-uz", "ocharo/afisha", "_afisha", "afisha_", "afisha__uz", new string('k', PostSourceConstants.MaxPostPublisherKeyLength + 1) })
             Error(await Broker.DeclarePostPublisherAsync(new PostPublisherDeclaration { Name = "Keyless " + Unique(), Key = key }))
                 .Type.Should().Be(AppErrorType.Validation, key);
     }
@@ -630,8 +630,8 @@ public abstract class RegistrationBrokerConformance
         Error(await Broker.UpdatePostSourceAsync(source.Id, new PostSourceUpdate { Name = name + "n" })).Type.Should().Be(AppErrorType.Validation);
     }
 
-    /// <summary>A source that names no publisher takes its site's, one per handle: the handle is the name and its slug the
-    /// key. A named publisher is kept, and an unknown one refused.</summary>
+    /// <summary>A source that names no publisher takes its site's, one per handle: the handle is the name and its snake_case form
+    /// the key. A named publisher is kept, and an unknown one refused.</summary>
     [Fact]
     public async Task RegisterPostSource_ShouldFileItUnderTheNamedPublisher_ElseItsSite()
     {
@@ -647,7 +647,7 @@ public abstract class RegistrationBrokerConformance
 
         feed.PostPublisherId.Should().Be(site.PostPublisherId, "one site is one publisher");
         Value(await Broker.ListPostPublishersAsync()).Single(publisher => publisher.Id == site.PostPublisherId)
-            .Should().Match<PostPublisherModel>(publisher => publisher.Name == host && publisher.Key == host.Replace('.', '-'));
+            .Should().Match<PostPublisherModel>(publisher => publisher.Name == host && publisher.Key == host.Replace('.', '_').Replace('-', '_'));
 
         var channel = "t" + Guid.NewGuid().ToString("N")[..12];
         var telegram = Value(await Broker.RegisterPostSourceAsync(new PostSourceRegistration
@@ -655,7 +655,7 @@ public abstract class RegistrationBrokerConformance
             Family = PostSourceFamily.Telegram, Handle = channel, Posture = PostSourcePosture.OwnFetch,
         }));
         Value(await Broker.ListPostPublishersAsync()).Single(publisher => publisher.Id == telegram.PostPublisherId)
-            .Should().Match<PostPublisherModel>(publisher => publisher.Name == "tg:" + channel && publisher.Key == "tg-" + channel);
+            .Should().Match<PostPublisherModel>(publisher => publisher.Name == "tg:" + channel && publisher.Key == "tg_" + channel);
 
         var named = Value(await Broker.DeclarePostPublisherAsync(new PostPublisherDeclaration { Name = "Named " + Guid.NewGuid().ToString("N") }));
         var filed = Value(await Broker.RegisterPostSourceAsync(new PostSourceRegistration

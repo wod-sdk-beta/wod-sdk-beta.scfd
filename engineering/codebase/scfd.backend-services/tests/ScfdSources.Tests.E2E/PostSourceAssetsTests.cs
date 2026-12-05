@@ -572,7 +572,7 @@ public sealed partial class PostSourceAssetsTests
             }));
         }
 
-        public const string OffKey = "ocharo.assets-off";
+        public const string OffKey = "ocharo.assets_off";
 
         /// <summary>Stamps the source with a catalog entry and records the entry as turned off.</summary>
         public async Task TurnOffAsync(Lane lane) => await ExecuteAsync("""
