@@ -13,7 +13,8 @@ package.
 | `Challenges` | `IChallengeDetector` — a challenge, block or rate limit seen in place of content |
 | `Rendering` | `IBrowserRenderer`, `RenderRequest` / `RenderResult`, `RenderNeed` |
 | `Categories` | `SourceCategoryNode`, `SourceCategoryTree` — a registry's category tree |
-| `PostPublishers` | `PostPublisherSpec` — the publisher a caller declares; `PostPublisherConstants` — its bounds and key pattern |
+| `Common` | `KeyConstants` — the one pattern of a stored key, lowercase snake_case; moves to the SDK kernel later |
+| `PostPublishers` | `Models/PostPublisherSpec` — a publisher declared in code, its description stated or null; `PostPublisherConstants` — its bounds and key pattern |
 
 ```bash
 dotnet add package WoW2.Sdk.Beta.Be.Sources.Abstractions --prerelease

@@ -1,6 +1,6 @@
 # Source categories
 
-*Last updated: 2026-11-29*
+*Last updated: 2026-12-06*
 
 How SCFD names a registry's categories in code. The data rules — a data file, English kebab-case keys, the registry's
 codes only in `nativeId` and `route`, labels, stable keys, generated constants — are the w2 convention
@@ -9,6 +9,8 @@ names (developer, 2026-11-29).
 
 ## Three layers
 
+- deferred (developer, 2026-12-06): the SCFD category layer — consumers filter by topic words for now; Internal
+  categories stay as configuration, and External exists to apply that configuration.
 - must keep three category layers, each with its own generated constants (developer, 2026-11-29):
   - `{Registry}ExternalCategories` — the registry's own tree, one constant per native node:
     `OlxExternalCategories.RealEstate.Apartments.Sale` → key `real-estate/apartments/sale`, route

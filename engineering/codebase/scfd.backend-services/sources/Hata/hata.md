@@ -4,4 +4,4 @@ The HATA adapter reads [long-term apartment rentals in Tashkent](https://hata.uz
 
 The reader uses the listing's structured facts, full displayed description, characteristics and image URLs. It verifies the rental category and city before saving a detail page. HATA's displayed update date stays out of the post publication timestamp. The detail reader leaves account roles unknown when the publisher provides no role evidence.
 
-HATA is registered by hand, so declare its group first (`POST api/post-publishers`), then set it on the source (`PUT api/post-sources/{id}` with `postPublisherId`), because every source has a group ([source catalog](../../../../development/source-catalog.md)).
+HATA is registered by hand and takes its site's publisher, named by the handle, because every source has a publisher ([source catalog](../../../../development/source-catalog.md)). No route declares one; `PUT api/post-sources/{id}` with `postPublisherId` files the source under another declared publisher.

@@ -1,6 +1,6 @@
 # wow-two-sdk-beta.scfd — Contract
 
-*Last updated: 2026-11-30*
+*Last updated: 2026-12-06*
 
 > Everything in `packages/Abstractions`: the registry broker every form implements, and the seams the engine lanes and
 > source readers build against. Interfaces and models only — no DI, options or I/O. Rules:
@@ -22,7 +22,6 @@
 | `RegisterPostSourceAsync(PostSourceRegistration)` | `PostSourceModel`; handle normalized per family, permissive posture defaults; filed under `postPublisherId`, else under its site's publisher, declared from the handle | `Validation` handle, authority, retention class, check policy, capability policy, no `postPublisherId` for a handle with no a–z or 0–9 · `NotFound` publisher · `Conflict` handle |
 | `GetPostSourceAsync(id)` · `ListPostSourcesAsync()` | one · by family and handle | `NotFound` |
 | `UpdatePostSourceAsync(id, PostSourceUpdate)` | `PostSourceModel` with its display `name`, `postPublisherId`, optional master `paused` state and `modelProcessing` mode (`off` · `manual` · `auto`; the older `aiAllowed` sets `auto` or `off`); an omitted value keeps what is stored, a blank name clears it | `NotFound` source, publisher · `Validation` name over 200, `aiAllowed` disagreeing with `modelProcessing` · `Conflict` master-pause change on an unavailable or retired source |
-| `DeclarePostPublisherAsync(PostPublisherSpec)` | `PostPublisherModel` with its unique `key`, `isDeclared`, `createdAt` and `updatedAt`; a taken `key`, or a name taken in any case, returns that publisher unchanged, the key's holder first; the `key` is required | `Validation` blank or long name, a missing or blank `key`, a `key` that is not lowercase snake_case of 64 or less, description over 1000 |
 | `ListPostPublishersAsync()` | the pool's publishers, by name, each with its `key` | |
 | `DeclarePipelineAsync(PipelineDeclaration)` | `PipelineModel` with its schedule rows; `active` over an open or granted source, else `pendingApproval` | `NotFound` source · `Validation` denied source, schedules, step overrides, limits · `Conflict` same `(source, scope key)` |
 | `GetPipelineAsync(id)` · `ListPipelinesAsync()` | one · oldest first | `NotFound` |
@@ -80,7 +79,7 @@
 | `PUT api/pipelines/{id}` · `PUT api/pipelines/{id}/stages` | `pipelines:manage` | edits its own private pipelines and their stages; the pool is 403 (404 on `/stages`) and foreign pipelines are 404 |
 | `GET api/pipelines` | `pipelines:read` | the pool and its own tenant's; another tenant's is 404 |
 | `PUT api/pipelines/{id}` with `limits` | `pipelines:manage`, operator | nothing (403); the same edit without `limits` follows the row above |
-| `POST api/post-publishers` · `PUT api/post-sources/{id}` · `PUT api/post-sources/{id}/reading` | `harvest:manage-sources`: `sources:manage` held by the operator | nothing (403), a browser session's `sources:manage` included |
+| `PUT api/post-sources/{id}` · `PUT api/post-sources/{id}/reading` | `harvest:manage-sources`: `sources:manage` held by the operator | nothing (403), a browser session's `sources:manage` included |
 | `GET api/post-sources/overview` · `GET api/post-publishers` · `GET api/post-sources/{id}/summary` | `pipelines:read` (no `sources:read` exists) | the pool and its own tenant's; another tenant's is 404 |
 | `GET api/post-sources/{id}/posts` · `POST api/post-sources/{id}/processed/query` · `GET api/post-sources/{id}/processed/{postId}` · `GET api/posts/{id}/revisions` | `posts:read` | sources and posts of the pool and its own tenant's; another tenant's is 404 |
 | `GET api/subjects` · `api/subjects/{id}` · `api/subjects/{id}/posts` · `api/subjects/calendar` · `api/subjects/events` | `posts:read` (no `subjects:read` exists) | every subject of the pool|
@@ -592,7 +591,9 @@ stores. Publishers and display names are `IRegistrationBroker`'s; the reading pa
   `POST api/post-sources/{id}/processed/query` (the Posts query's body, `PostSourceProcessedQuery`),
   `GET api/post-sources/{id}/processed/{postId}`,
   `GET api/posts/{id}/revisions`,
-  and the registry's `GET`/`POST api/post-publishers`, `PUT api/post-sources/{id}`.
+  and the registry's `GET api/post-publishers`, `PUT api/post-sources/{id}`.
+  No route or broker member declares a publisher: only the Module's code does, for a source that names none and for the
+  source provisioners.
 
 | Form | Implementation | Registration |
 |---|---|---|

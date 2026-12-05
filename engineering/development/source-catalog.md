@@ -1,6 +1,6 @@
 # Source catalog
 
-*Last updated: 2026-11-25*
+*Last updated: 2026-12-06*
 
 Each SCFD instance chooses which registered sources it ever uses. The image ships every registered source (the Ocharo
 registry, the marketplace sites); the instance's own database records which of them are turned on. The console's
@@ -48,15 +48,16 @@ Developer, 2026-11-25: every source has a publisher, a lone source included.
   characters, with no product prefix. Every declaration states it, and one without a key is refused. Setup declares the
   Ocharo publisher id or the marketplace site key. Setup and selectors match publishers by key, never by name.
 - **`name`.** The only name a publisher shows, unique in any case; it never changes once declared. A declaration whose key
-  or name is taken returns that publisher unchanged, the key's holder first, so a publisher declared by hand under a
-  registry publisher's name keeps its own key and the Ocharo selector does not bind it.
+  or name is taken returns that publisher unchanged, the key's holder first, so a publisher already holding a registry
+  publisher's name (from a site's handle, or declared by hand before 2026-12-06) keeps its own key and the Ocharo
+  selector does not bind it.
 - **Enforced** by `OcharoPostPublisherRuleTests` and `MarketplacePostPublisherRuleTests` in `ScfdAdapters.Tests.Unit`: they
   load every registry route, preset seed and marketplace profile, run setup against the fake registry and fail naming a
   source filed under no known publisher.
 - **By hand.** A source added at runtime, such as a user's feed or a site registered through `POST api/post-sources`,
-  stays under the publisher it registered with until moved: `POST api/post-publishers` declares the publisher, then
-  `PUT api/post-sources/{id}` with `{ "postPublisherId": "…" }` moves the source under it (both operator,
-  `ManagePostSources`). Setup never moves it, so a source of a registry site registered by hand under another publisher
+  stays under the publisher it registered with until moved: `PUT api/post-sources/{id}` with
+  `{ "postPublisherId": "…" }` moves the source under a declared publisher (operator, `ManagePostSources`); no route
+  declares one. Setup never moves it, so a source of a registry site registered by hand under another publisher
   stays outside the Ocharo selector until moved.
 - **`Other`.** The console's `Other` bucket is only a safety net for a source whose publisher the list does not return.
 
