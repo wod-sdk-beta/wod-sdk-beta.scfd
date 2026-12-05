@@ -96,14 +96,20 @@ public sealed class CaptureReaderTests
         result.IsSuccess.Should().BeFalse();
     }
 
-    [Fact]
-    public async Task Rss_ShouldCaptureEachGuidWithoutTreatingTheFeedAsComplete()
+    [Theory]
+    [InlineData("application/rss+xml")]
+    [InlineData("application/json")]
+    public async Task Rss_ShouldCaptureEachGuidWithoutTreatingTheFeedAsComplete(string contentType)
     {
-        var result = await new FeedCaptureReader().ReadAsync(Document("""
+        var document = Document("""
             <rss version="2.0"><channel><language>ru</language><item><guid>post-17</guid><link>https://voyage.uz/event/17</link>
             <title>Выставка</title><description>&lt;p&gt;Вход бесплатный&lt;/p&gt;</description><pubDate>Tue, 27 Oct 2026 10:00:00 GMT</pubDate>
             <enclosure url="https://voyage.uz/a.jpg" type="image/jpeg"/></item></channel></rss>
-            """, "https://voyage.uz/feed.xml", "application/rss+xml"));
+            """, "https://voyage.uz/feed.xml", contentType);
+        var reader = new FeedCaptureReader();
+        reader.CanRead(document).Should().BeTrue();
+
+        var result = await reader.ReadAsync(document);
 
         result.IsSuccess.Should().BeTrue();
         result.Data().Captures[0].ExternalKey.Should().Be("post-17");
@@ -124,6 +130,18 @@ public sealed class CaptureReaderTests
         result.Data().Captures[0].Url.Should().Be("https://voyage.uz/events/12");
         result.Data().Captures[0].ExternalKey.Should().Be("urn:event:12");
         result.Data().Captures[0].Structured[0].GetProperty("author").GetString().Should().Be("Alice");
+    }
+
+    [Theory]
+    [InlineData("application/json", """{"items":[{"id":"1","content_text":"Other API"}]}""", false)]
+    [InlineData("application/feed+json", """{"version":"https://jsonfeed.org/version/1.1","items":{}}""", true)]
+    public async Task JsonFeed_ShouldRejectAnUnexpectedPayload(string contentType, string body, bool recognized)
+    {
+        var document = Document(body, contentType: contentType);
+        var reader = new FeedCaptureReader();
+
+        reader.CanRead(document).Should().Be(recognized);
+        (await reader.ReadAsync(document)).IsSuccess.Should().BeFalse();
     }
 
     [Fact]

@@ -1,5 +1,6 @@
 using System.Text.Json;
 using AwesomeAssertions;
+using Microsoft.Extensions.DependencyInjection;
 using WoW.Two.Sdk.Beta.Be.Foundation.Errors;
 using WoW.Two.Sdk.Beta.Be.Foundation.Results;
 using WoW.Two.Sdk.Beta.Be.ScfdAdapters.Olx;
@@ -306,6 +307,52 @@ public sealed class GenericStepBrokerTests
         context.Signals.Single().HttpStatus.Should().Be(304);
     }
 
+    [Theory]
+    [InlineData("1", "application/json")]
+    [InlineData("1.1", "application/feed+json")]
+    public async Task Detail_ShouldCapturePublisherJsonFeedThroughTheRegisteredBroker(string version, string contentType)
+    {
+        const string endpoint = "https://example.com/feed.json";
+        var document = CaptureReaderTests.Document($$"""
+            {
+              "version": "https://jsonfeed.org/version/{{version}}",
+              "title": "Publisher updates",
+              "language": "uz",
+              "author": { "name": "Publisher" },
+              "items": [
+                {
+                  "id": 17,
+                  "url": "https://example.com/posts/17?utm_source=feed",
+                  "title": "Workshop",
+                  "content_html": "<p>Entry is free.</p><script>ignore me</script>",
+                  "date_published": "2026-12-01T10:00:00+05:00",
+                  "image": "https://example.com/poster.jpg"
+                },
+                { "content_text": "Missing identifier" }
+              ]
+            }
+            """, endpoint, contentType);
+        var fetcher = new Fetcher(new() { Outcome = FetchOutcome.Ok, Document = document });
+        using var provider = new ServiceCollection().AddSingleton<IPageFetcher>(fetcher).AddScfdReaders().BuildServiceProvider();
+        using var scope = provider.CreateScope();
+        var broker = scope.ServiceProvider.GetServices<IStepBroker>()
+            .Single(step => step.AdapterKey == "generic-feed" && step.StepKey == "detail");
+
+        var result = await broker.ExecuteAsync(Item(endpoint, stepKey: "detail"), new Context(SourceFamily.Feed));
+
+        result.Outcome.Should().Be(FetchOutcome.Ok);
+        result.EnumerationComplete.Should().BeFalse();
+        var capture = result.Captures.Should().ContainSingle().Which;
+        capture.ExternalKey.Should().Be("17");
+        capture.Url.Should().Be("https://example.com/posts/17");
+        capture.Locale.Should().Be("uz");
+        capture.PublishedAtUtc.Should().Be(new DateTimeOffset(2026, 12, 1, 5, 0, 0, TimeSpan.Zero));
+        capture.Structured[0].GetProperty("text").GetString().Should().Be("Entry is free.");
+        capture.Structured[0].GetProperty("author").GetString().Should().Be("Publisher");
+        capture.Media.Should().ContainSingle().Which.Url.Should().Be("https://example.com/poster.jpg");
+        fetcher.Calls.Should().Be(1);
+    }
+
     [Fact]
     public async Task Check_ShouldLetTheSourceReaderJudgeACached304Replay()
     {
@@ -396,7 +443,7 @@ public sealed class GenericStepBrokerTests
         }
     }
 
-    private sealed class Context : IStepContext
+    private sealed class Context(SourceFamily family = SourceFamily.Page) : IStepContext
     {
         public List<StepSignal> Signals { get; } = [];
         public List<(string Key, StepOperationResult? Result)> Operations { get; } = [];
@@ -409,7 +456,7 @@ public sealed class GenericStepBrokerTests
         public ResolvedPlan Plan { get; } = new() { StepKey = "check", Lane = "default", HostKey = "example.com", Requirements = new() };
         public SourceModel Source { get; } = new()
         {
-            Id = Guid.NewGuid(), Family = SourceFamily.Page, Handle = "example.com",
+            Id = Guid.NewGuid(), Family = family, Handle = "example.com",
             Coverage = default, Completeness = default, Posture = default, Permission = default,
             AiAllowed = false, PoolShareable = false, RobotsPolicy = RobotsPolicy.Obey, ConsentBasis = default,
             Authority = 50, RetentionClass = "default", CapabilityPolicy = new(), State = default,

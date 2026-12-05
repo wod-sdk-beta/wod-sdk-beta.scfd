@@ -4,7 +4,7 @@ Generic family readers parse fetched bytes without I/O. Named-source brokers reu
 
 | Implements (Abstractions) | Readers |
 |---|---|
-| `Readers.ICaptureReader` → `CaptureReadResult` (`Capture`, `DiscoveredUrl`) | JSON-LD `Event`, RSS, Atom, ICS, sitemap/index, OpenGraph metadata, plain pages with links and media |
+| `Readers.ICaptureReader` → `CaptureReadResult` (`Capture`, `DiscoveredUrl`) | JSON-LD `Event`, RSS, Atom, JSON Feed, ICS, sitemap/index, OpenGraph metadata, plain pages with links and media |
 
 - A reader parses a `FetchedDocument`; it fetches nothing.
 - `Capture.ContentProjection` excludes metrics, ads, session and CDN tokens, so the content hash moves only on content.
@@ -33,7 +33,9 @@ unpaced `HttpClient`.
 ## Format boundaries
 
 - XML disables external entities and DTDs and bounds the parsed document size
-- RSS/Atom are moving windows and never claim enumeration completeness
+- RSS, Atom and JSON Feed are moving windows. Missing items supply no deletion evidence
+- to poll a site-approved JSON Feed 1 or 1.1 endpoint, register a `Feed` source and set the pipeline's `scope.url` to
+  the feed URL. The reader accepts `application/feed+json` and versioned feeds served as `application/json`
 - ICS captures each master or explicitly supplied recurrence instance; recurrence rules remain data with a warning,
   rather than synthesized occurrences. Floating times retain `TZID`; all-day `DTEND` keeps its exclusive calendar boundary
 - sitemap `lastmod` is retained as source evidence and never used here to skip a fetch

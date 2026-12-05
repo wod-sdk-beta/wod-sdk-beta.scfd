@@ -6,16 +6,31 @@ using WoW.Two.Sdk.Beta.Be.Sources.Readers;
 
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Readers;
 
-/// <summary>Reads RSS 2.0 and Atom feeds, retaining each item's own identity and content projection.</summary>
+/// <summary>Reads RSS, Atom and JSON Feed, retaining each item's own identity and content projection.</summary>
 public sealed class FeedCaptureReader : ICaptureReader
 {
+    private const string JsonFeedMediaType = "application/feed+json";
+
     /// <inheritdoc />
     public string Key => "feed";
 
     /// <inheritdoc />
     public bool CanRead(FetchedDocument document)
     {
-        try { return ReaderSupport.Xml(ReaderSupport.Decode(document)).Root?.Name.LocalName is "rss" or "feed" or "RDF"; }
+        if (AdvertisesJsonFeed(document)) return true;
+
+        string body = ReaderSupport.Decode(document);
+        if (IsGenericJsonObject(document, body))
+        {
+            try
+            {
+                using var json = JsonDocument.Parse(body);
+                return HasJsonFeedVersion(json.RootElement);
+            }
+            catch (JsonException) { return false; }
+        }
+
+        try { return ReaderSupport.Xml(body).Root?.Name.LocalName is "rss" or "feed" or "RDF"; }
         catch (XmlException) { return false; }
     }
 
@@ -24,9 +39,13 @@ public sealed class FeedCaptureReader : ICaptureReader
     {
         cancellationToken.ThrowIfCancellationRequested();
 
+        string body = ReaderSupport.Decode(document);
+        if (AdvertisesJsonFeed(document) || IsGenericJsonObject(document, body))
+            return Task.FromResult(ReadJsonFeed(document, body, cancellationToken));
+
         try
         {
-            var xml = ReaderSupport.Xml(ReaderSupport.Decode(document));
+            var xml = ReaderSupport.Xml(body);
 
             if (xml.Root?.Name.LocalName is not ("rss" or "feed" or "RDF")) return Task.FromResult(ReaderSupport.Invalid("RSS or Atom"));
 
@@ -75,5 +94,71 @@ public sealed class FeedCaptureReader : ICaptureReader
             return Task.FromResult(Result<CaptureReadResult>.Ok(new() { Captures = captures, Complete = false }));
         }
         catch (XmlException) { return Task.FromResult(ReaderSupport.Invalid("RSS or Atom")); }
+    }
+
+    private static bool AdvertisesJsonFeed(FetchedDocument document) =>
+        string.Equals(document.ContentType, JsonFeedMediaType, StringComparison.OrdinalIgnoreCase);
+
+    private static bool IsGenericJsonObject(FetchedDocument document, string body) =>
+        string.Equals(document.ContentType, "application/json", StringComparison.OrdinalIgnoreCase)
+        && body.AsSpan().TrimStart().StartsWith("{", StringComparison.Ordinal);
+
+    private static bool HasJsonFeedVersion(JsonElement root) =>
+        ReaderSupport.String(root, "version") is "https://jsonfeed.org/version/1" or "https://jsonfeed.org/version/1.1";
+
+    private static Result<CaptureReadResult> ReadJsonFeed(FetchedDocument document, string body, CancellationToken cancellationToken)
+    {
+        try
+        {
+            using var json = JsonDocument.Parse(body);
+            var root = json.RootElement;
+            if (!HasJsonFeedVersion(root) || !root.TryGetProperty("items", out var items) || items.ValueKind != JsonValueKind.Array)
+                return ReaderSupport.Invalid("JSON Feed");
+
+            string? feedLanguage = ReaderSupport.String(root, "language");
+            string? feedAuthor = JsonAuthor(root);
+            var captures = new List<Capture>();
+
+            foreach (var item in items.EnumerateArray())
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+
+                string? identity = ReaderSupport.String(item, "id");
+                if (string.IsNullOrWhiteSpace(identity)) continue;
+
+                string? origin = ReaderSupport.Url(document.FinalUrl, ReaderSupport.String(item, "url"))
+                    ?? ReaderSupport.Url(document.FinalUrl, ReaderSupport.String(item, "external_url"));
+                string url = origin ?? document.FinalUrl.AbsoluteUri + "#item-" + Uri.EscapeDataString(identity);
+                string title = ReaderSupport.Text(ReaderSupport.String(item, "title"));
+                string? plainText = ReaderSupport.String(item, "content_text");
+                string? html = ReaderSupport.String(item, "content_html");
+                string text = plainText is null && html is not null
+                    ? ReaderSupport.HtmlText(html) : ReaderSupport.Text(plainText ?? ReaderSupport.String(item, "summary"));
+                string? author = JsonAuthor(item) ?? feedAuthor;
+                string? locale = ReaderSupport.String(item, "language") ?? feedLanguage;
+                string? published = ReaderSupport.String(item, "date_published");
+                string? image = ReaderSupport.Url(document.FinalUrl, ReaderSupport.String(item, "image"));
+                IReadOnlyList<CaptureMedia> media = image is null ? [] : [new() { Url = image, Kind = MediaKind.Image }];
+
+                var node = JsonSerializer.SerializeToElement(new { reader = "feed", title, text, author, published, id = identity });
+                var projection = JsonSerializer.Serialize(new { title, text, published, author, locale, url, image });
+                captures.Add(ReaderSupport.Capture(document, identity, url, projection, [node], origin, locale,
+                    ReaderSupport.Timestamp(published), media, [new CaptureLink { Url = url }]));
+            }
+
+            // Like RSS and Atom, this page is a window. Absence supplies no deletion evidence.
+            return Result<CaptureReadResult>.Ok(new() { Captures = captures, Complete = false });
+        }
+        catch (JsonException) { return ReaderSupport.Invalid("JSON Feed"); }
+    }
+
+    private static string? JsonAuthor(JsonElement node)
+    {
+        if (node.TryGetProperty("authors", out var authors) && authors.ValueKind == JsonValueKind.Array)
+            foreach (var author in authors.EnumerateArray())
+                if (ReaderSupport.String(author, "name") is { Length: > 0 } name)
+                    return name;
+
+        return node.TryGetProperty("author", out var legacyAuthor) ? ReaderSupport.String(legacyAuthor, "name") : null;
     }
 }
