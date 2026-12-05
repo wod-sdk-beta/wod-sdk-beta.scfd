@@ -9,6 +9,7 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Module;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module.Delivery;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module.Posts;
 using WoW.Two.Sdk.Beta.Be.Scfd.Posts;
+using WoW.Two.Sdk.Beta.Be.Scfd.Subjects.Enums;
 
 namespace Scfd.Tests.Integration.Catalog;
 
@@ -20,7 +21,7 @@ public sealed class PostSourceCatalogExtractedAndAdoptTests
 {
     private static readonly string[] FashionTags = ["type:event", "domain:style-fashion", "topic:fashion-week"];
     private static readonly string[] SportsTags = ["type:event", "domain:sports", "topic:marathon"];
-    private static readonly SubscriptionSelector Fashion = new() { SubjectTypes = ["event"], Domains = [new SelectorDomain { Key = "style-fashion" }] };
+    private static readonly SubscriptionSelector Fashion = new() { SubjectTypes = [SubjectType.Event], Domains = [new SelectorDomain { Key = "style-fashion" }] };
 
     [Fact]
     public async Task Extracted_ShouldWriteNoEventForAnOffPostSource_ToAChannelOrASelectorSubscription_AndWriteAgainWhenItsEntryIsOn()

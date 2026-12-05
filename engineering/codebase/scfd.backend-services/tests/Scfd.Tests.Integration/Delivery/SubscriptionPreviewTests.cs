@@ -16,7 +16,9 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Module.Persistence;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module.Posts;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module.Tagging;
 using WoW.Two.Sdk.Beta.Be.Scfd.Pipelines;
+using WoW.Two.Sdk.Beta.Be.Scfd.Posts.Enums;
 using WoW.Two.Sdk.Beta.Be.Scfd.Posts;
+using WoW.Two.Sdk.Beta.Be.Scfd.Subjects.Enums;
 using WoW.Two.Sdk.Beta.Be.Sources.Readers;
 using WoW.Two.Sdk.Beta.Be.Scfd.Registration;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
@@ -122,8 +124,8 @@ public sealed class SubscriptionPreviewTests
         await host.SeedAsync(host.PostSourceId, "upcoming-show", "An upcoming show", PostKind.Event, [.. TagsFor("event", "style-fashion/high-fashion"), "timeframe:upcoming"]);
         var selector = new SubscriptionSelector
         {
-            SubjectTypes = ["event"], Domains = [new SelectorDomain { Key = "style-fashion" }],
-            ExcludeDomains = [Beauty], ExcludeTopics = ["marathon"], ExcludeTimeframes = ["past"],
+            SubjectTypes = [SubjectType.Event], Domains = [new SelectorDomain { Key = "style-fashion" }],
+            ExcludeDomains = [Beauty], ExcludeTopics = ["marathon"], ExcludeTimeframes = [PostTimeframe.Past],
         };
 
         var preview = PostHost.Value(await host.Preview.PreviewAsync(host.Request(selector)));
@@ -189,7 +191,7 @@ public sealed class SubscriptionPreviewTests
         Refused(await host.Preview.PreviewAsync(host.Request(Fashion()) with { SinceUtc = now.AddMinutes(1) }), AppErrorType.Validation);
         Refused(await host.Preview.PreviewAsync(host.Request(Fashion()) with { Samples = 51 }), AppErrorType.Validation);
         Refused(await host.Preview.PreviewAsync(host.Request(Fashion()) with { Samples = -1 }), AppErrorType.Validation);
-        Refused(await host.Preview.PreviewAsync(host.Request(new SubscriptionSelector { SubjectTypes = ["concert"] })), AppErrorType.Validation);
+        Refused(await host.Preview.PreviewAsync(host.Request(new SubscriptionSelector { SubjectTypes = [(SubjectType)99] })), AppErrorType.Validation);
 
         PostHost.Value(await host.Preview.PreviewAsync(host.Request(Fashion()) with { SinceUtc = now.AddDays(-SelectorRules.MaxWindowDays) }))
             .Considered.Should().Be(0);
@@ -263,7 +265,7 @@ public sealed class SubscriptionPreviewTests
 
     private static SubscriptionSelector Fashion() => new()
     {
-        SubjectTypes = ["event"],
+        SubjectTypes = [SubjectType.Event],
         Domains = [new SelectorDomain { Key = "style-fashion", Except = [Beauty] }],
         Topics = ["fashion-show"],
     };

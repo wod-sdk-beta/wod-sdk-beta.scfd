@@ -16,6 +16,7 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Module.Sources;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module.Tagging;
 using WoW.Two.Sdk.Beta.Be.Scfd.Pipelines;
 using WoW.Two.Sdk.Beta.Be.Scfd.Posts;
+using WoW.Two.Sdk.Beta.Be.Scfd.Subjects.Enums;
 using WoW.Two.Sdk.Beta.Be.Sources.Readers;
 using WoW.Two.Sdk.Beta.Be.Scfd.Registration;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
@@ -255,12 +256,12 @@ public sealed class SectionImpliedTagsTests
         var listings = PostHost.Value(await host.Delivery.SubscribeAsync(new SubscriptionDeclaration
         {
             TenantId = host.TenantId, Name = "haven-listings",
-            Selector = new SubscriptionSelector { SubjectTypes = ["listing"] },
+            Selector = new SubscriptionSelector { SubjectTypes = [SubjectType.Listing] },
         }));
         var events = PostHost.Value(await host.Delivery.SubscribeAsync(new SubscriptionDeclaration
         {
             TenantId = host.TenantId, Name = "events-only",
-            Selector = new SubscriptionSelector { SubjectTypes = ["event"] },
+            Selector = new SubscriptionSelector { SubjectTypes = [SubjectType.Event] },
         }));
 
         var saved = await olx.SaveAsync(pipeline, "IDslct", Title, Text);

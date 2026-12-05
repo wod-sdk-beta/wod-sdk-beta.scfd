@@ -179,7 +179,7 @@ internal sealed class ModuleSubscriptionPreviewBroker(
         names.AddRange(selector.Domains.SelectMany(domain => domain.Except).Select(except => ExceptPrefix + except));
         names.AddRange(selector.ExcludeDomains.Select(key => ExcludeDomainPrefix + key));
         names.AddRange(selector.ExcludeTopics.Select(term => ExcludeTopicPrefix + term));
-        names.AddRange(selector.ExcludeTimeframes.Select(value => ExcludeTimeframePrefix + value));
+        names.AddRange(selector.ExcludeTimeframes.Select(value => ExcludeTimeframePrefix + JsonNamingPolicy.CamelCase.ConvertName(value.ToString())));
         return [.. names.Distinct(StringComparer.Ordinal)];
     }
 
@@ -198,8 +198,9 @@ internal sealed class ModuleSubscriptionPreviewBroker(
             relaxations[ExcludeDomainPrefix + key] = selector with { ExcludeDomains = [.. selector.ExcludeDomains.Where(other => other != key)] };
         foreach (string term in selector.ExcludeTopics)
             relaxations[ExcludeTopicPrefix + term] = selector with { ExcludeTopics = [.. selector.ExcludeTopics.Where(other => other != term)] };
-        foreach (string value in selector.ExcludeTimeframes)
-            relaxations[ExcludeTimeframePrefix + value] = selector with { ExcludeTimeframes = [.. selector.ExcludeTimeframes.Where(other => other != value)] };
+        foreach (var value in selector.ExcludeTimeframes)
+            relaxations[ExcludeTimeframePrefix + JsonNamingPolicy.CamelCase.ConvertName(value.ToString())] =
+                selector with { ExcludeTimeframes = [.. selector.ExcludeTimeframes.Where(other => other != value)] };
 
         return relaxations;
     }

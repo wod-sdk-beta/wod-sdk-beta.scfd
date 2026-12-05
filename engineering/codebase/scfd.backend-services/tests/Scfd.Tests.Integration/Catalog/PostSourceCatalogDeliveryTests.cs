@@ -5,6 +5,7 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Delivery;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module.Delivery;
 using WoW.Two.Sdk.Beta.Be.Scfd.Extraction;
 using WoW.Two.Sdk.Beta.Be.Scfd.Posts;
+using WoW.Two.Sdk.Beta.Be.Scfd.Subjects.Enums;
 
 namespace Scfd.Tests.Integration.Catalog;
 
@@ -15,8 +16,8 @@ namespace Scfd.Tests.Integration.Catalog;
 public sealed class PostSourceCatalogDeliveryTests
 {
     private static readonly string[] FashionTags = ["type:event", "domain:style-fashion", "topic:fashion-week"];
-    private static readonly SubscriptionSelector Fashion = new() { SubjectTypes = ["event"], Domains = [new SelectorDomain { Key = "style-fashion" }] };
-    private static readonly SubscriptionSelector Sports = new() { SubjectTypes = ["event"], Domains = [new SelectorDomain { Key = "sports" }] };
+    private static readonly SubscriptionSelector Fashion = new() { SubjectTypes = [SubjectType.Event], Domains = [new SelectorDomain { Key = "style-fashion" }] };
+    private static readonly SubscriptionSelector Sports = new() { SubjectTypes = [SubjectType.Event], Domains = [new SelectorDomain { Key = "sports" }] };
 
     [Fact]
     public async Task ChannelSubscription_ShouldReceiveNoEventForAnOffPostSource_NeitherFromIngestNorFromBackfill()

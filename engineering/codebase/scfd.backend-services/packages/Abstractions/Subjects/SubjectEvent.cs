@@ -21,7 +21,7 @@ public sealed record SubjectEvent
     /// <summary>Gets the subject that changed.</summary>
     public required Guid SubjectId { get; init; }
 
-    /// <summary>Gets its type, one of <see cref="SubjectTypes"/>.</summary>
+    /// <summary>Gets its type.</summary>
     public required SubjectType SubjectType { get; init; }
 
     /// <summary>Gets its canonical name at the time.</summary>

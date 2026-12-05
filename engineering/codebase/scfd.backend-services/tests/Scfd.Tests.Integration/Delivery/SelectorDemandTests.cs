@@ -14,6 +14,7 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Module.Delivery;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module.PostExtraction;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module.Posts;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
+using WoW.Two.Sdk.Beta.Be.Scfd.Subjects.Enums;
 using WoW.Two.Sdk.Beta.Be.Scfd.Tenants;
 using WoW.Two.Sdk.Beta.Be.Sources.Readers;
 
@@ -30,9 +31,9 @@ public sealed class SelectorDemandTests
     private const string FlatText = "Ijaraga 2 xonali kvartira. Narxi 500 USD oyiga.";
     private const string Work = "SELECT count(*) FROM scfd.post_work WHERE post_id=@post AND kind=@kind";
 
-    private static readonly SubscriptionSelector Fashion = new() { SubjectTypes = ["event"], Domains = [new SelectorDomain { Key = "style-fashion" }] };
-    private static readonly SubscriptionSelector Sports = new() { SubjectTypes = ["event"], Domains = [new SelectorDomain { Key = "sports" }] };
-    private static readonly SubscriptionSelector Flats = new() { SubjectTypes = ["listing"], Domains = [new SelectorDomain { Key = "real-estate" }] };
+    private static readonly SubscriptionSelector Fashion = new() { SubjectTypes = [SubjectType.Event], Domains = [new SelectorDomain { Key = "style-fashion" }] };
+    private static readonly SubscriptionSelector Sports = new() { SubjectTypes = [SubjectType.Event], Domains = [new SelectorDomain { Key = "sports" }] };
+    private static readonly SubscriptionSelector Flats = new() { SubjectTypes = [SubjectType.Listing], Domains = [new SelectorDomain { Key = "real-estate" }] };
 
     [Fact]
     public async Task Demand_ShouldUniteTheConfigListWithActiveSelectors()
@@ -43,7 +44,7 @@ public sealed class SelectorDemandTests
 
         await SubscribeAsync(host, "beauty-less", new SubscriptionSelector
         {
-            SubjectTypes = ["event"], Domains = [new SelectorDomain { Key = "style-fashion", Except = ["style-fashion/beauty"] }],
+            SubjectTypes = [SubjectType.Event], Domains = [new SelectorDomain { Key = "style-fashion", Except = ["style-fashion/beauty"] }],
             Topics = ["textile"], ExcludeDomains = ["sports"],
         });
         host.Clock.Advance(TimeSpan.FromSeconds(1));

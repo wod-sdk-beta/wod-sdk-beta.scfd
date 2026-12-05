@@ -3,6 +3,8 @@ using System.Text.Json.Nodes;
 using AwesomeAssertions;
 using WoW.Two.Sdk.Beta.Be.Foundation.Serialization;
 using WoW.Two.Sdk.Beta.Be.Scfd.Delivery;
+using WoW.Two.Sdk.Beta.Be.Scfd.Posts.Enums;
+using WoW.Two.Sdk.Beta.Be.Scfd.Subjects.Enums;
 
 namespace Scfd.Tests.Unit.Delivery;
 
@@ -13,7 +15,7 @@ public sealed class SelectorRulesTests
 
     public static TheoryData<string, SubscriptionSelector, string> Refusals => new()
     {
-        { "unknown subject type", new() { SubjectTypes = ["article"] }, "Subject type" },
+        { "unknown subject type", new() { SubjectTypes = [(SubjectType)99] }, "Subject type" },
         { "uppercase domain key", new() { Domains = [new() { Key = "Style-Fashion" }] }, "taxonomy key" },
         { "domain key with a space", new() { Domains = [new() { Key = "style fashion" }] }, "taxonomy key" },
         { "domain key with a trailing slash", new() { Domains = [new() { Key = "style-fashion/" }] }, "taxonomy key" },
@@ -29,8 +31,7 @@ public sealed class SelectorRulesTests
         { "topic with a leading hyphen", new() { Topics = ["-runway"] }, "Topic" },
         { "topic over 40 characters", new() { Topics = [new string('a', 41)] }, "Topic" },
         { "bad excluded topic", new() { ExcludeTopics = ["city/marathon"] }, "Topic" },
-        { "unknown timeframe", new() { ExcludeTimeframes = ["soon"] }, "Timeframe" },
-        { "uppercase timeframe", new() { ExcludeTimeframes = ["Past"] }, "Timeframe" },
+        { "unknown timeframe", new() { ExcludeTimeframes = [(PostTimeframe)99] }, "Timeframe" },
         { "ref without an id", new() { PostSources = new() { Include = [new()] } }, "exactly one" },
         { "ref with two ids", new() { PostSources = new() { Include = [new() { PostPublisherId = PostPublisherId, PostSourceId = PostSourceId }] } }, "exactly one" },
         { "ref with three ids", new() { PostSources = new() { Exclude = [new() { PostPublisherId = PostPublisherId, PostSourceId = PostSourceId, PipelineId = Guid.NewGuid() }] } }, "exactly one" },
@@ -40,7 +41,7 @@ public sealed class SelectorRulesTests
         { "topics over the limit", new() { Topics = Enumerable.Range(0, SelectorRules.MaxTopics + 1).Select(index => "topic-" + index).ToArray() }, "at most 100 topics" },
         { "excluded topics over the limit", new() { ExcludeTopics = Enumerable.Range(0, SelectorRules.MaxTopics + 1).Select(index => "topic-" + index).ToArray() }, "excludes at most 100 topics" },
         { "excluded domains over the limit", new() { ExcludeDomains = Enumerable.Range(0, SelectorRules.MaxExcludeDomains + 1).Select(index => "domain-" + index).ToArray() }, "excludes at most 50 domains" },
-        { "excluded timeframes over the limit", new() { ExcludeTimeframes = ["upcoming", "ongoing", "past", "evergreen", "unsure", "upcoming"] }, "excludes at most 5 timeframes" },
+        { "excluded timeframes over the limit", new() { ExcludeTimeframes = [PostTimeframe.Upcoming, PostTimeframe.Ongoing, PostTimeframe.Past, PostTimeframe.Evergreen, PostTimeframe.Unsure, PostTimeframe.Upcoming] }, "excludes at most 5 timeframes" },
         { "includes over the limit", new() { PostSources = new() { Include = Refs(SelectorRules.MaxRefs + 1) } }, "include list" },
         { "excludes over the limit", new() { PostSources = new() { Exclude = Refs(SelectorRules.MaxRefs + 1) } }, "exclude list" },
         { "context pairs over the limit", new() { PostSources = new() { Include = [new() { PostSourceId = PostSourceId, Context = Pairs(SelectorRules.MaxRefContext + 1) }] } }, "at most 32 pairs" },
@@ -66,7 +67,7 @@ public sealed class SelectorRulesTests
 
         var atTheLimits = new SubscriptionSelector
         {
-            SubjectTypes = ["event", "listing"],
+            SubjectTypes = [SubjectType.Event, SubjectType.Listing],
             Domains = Enumerable.Range(0, SelectorRules.MaxDomains).Select(index => new SelectorDomain
             {
                 Key = "domain-" + index, Except = Enumerable.Range(0, SelectorRules.MaxExcept).Select(node => $"domain-{index}/node-{node}").ToArray(),
@@ -74,7 +75,7 @@ public sealed class SelectorRulesTests
             Topics = Enumerable.Range(0, SelectorRules.MaxTopics).Select(index => "topic-" + index).ToArray(),
             ExcludeDomains = Enumerable.Range(0, SelectorRules.MaxExcludeDomains).Select(index => "excluded/domain-" + index).ToArray(),
             ExcludeTopics = [new string('a', SelectorRules.MaxTopicLength)],
-            ExcludeTimeframes = [.. SelectorRules.Timeframes],
+            ExcludeTimeframes = [.. Enum.GetValues<PostTimeframe>()],
             PostSources = new SelectorPostSources
             {
                 Include = [.. Refs(SelectorRules.MaxRefs - 1), new() { PostSourceId = PostSourceId, Context = Pairs(SelectorRules.MaxRefContext) }],
@@ -86,12 +87,12 @@ public sealed class SelectorRulesTests
     }
 
     [Theory]
-    [InlineData("upcoming")]
-    [InlineData("ongoing")]
-    [InlineData("past")]
-    [InlineData("evergreen")]
-    [InlineData("unsure")]
-    public void Validate_ShouldAcceptEachTimeframe(string timeframe)
+    [InlineData(PostTimeframe.Upcoming)]
+    [InlineData(PostTimeframe.Ongoing)]
+    [InlineData(PostTimeframe.Past)]
+    [InlineData(PostTimeframe.Evergreen)]
+    [InlineData(PostTimeframe.Unsure)]
+    public void Validate_ShouldAcceptEachTimeframe(PostTimeframe timeframe)
     {
         SelectorRules.Validate(new SubscriptionSelector { ExcludeTimeframes = [timeframe] }).Should().BeNull();
     }
@@ -101,14 +102,14 @@ public sealed class SelectorRulesTests
     {
         var selector = new SubscriptionSelector
         {
-            SubjectTypes = ["event"],
+            SubjectTypes = [SubjectType.Event],
             Domains =
             [
                 new SelectorDomain { Key = "style-fashion", Except = ["style-fashion/beauty", "style-fashion/personal-care", "style-fashion/body-art"] },
                 new SelectorDomain { Key = "business-and-finance/industries/apparel-industry" },
             ],
             Topics = ["textile", "textiles", "ikat", "fashion-show", "fashion-week", "runway"],
-            ExcludeTimeframes = ["past"],
+            ExcludeTimeframes = [PostTimeframe.Past],
             PostSources = new SelectorPostSources { Include = [new() { PostPublisherId = PostPublisherId, Context = new Dictionary<string, string> { ["defaultKind"] = "trade-fair" } }] },
         };
 
@@ -120,7 +121,7 @@ public sealed class SelectorRulesTests
     {
         var raw = new SubscriptionSelector
         {
-            SubjectTypes = [" Event ", "EVENT", "listing"],
+            SubjectTypes = [SubjectType.Event, SubjectType.Event, SubjectType.Listing],
             Domains =
             [
                 new SelectorDomain { Key = " Style-Fashion ", Except = [" Style-Fashion/Beauty", "style-fashion/beauty", "style-fashion/body-art"] },
@@ -130,7 +131,7 @@ public sealed class SelectorRulesTests
             Topics = [" Textile ", "textile", "Runway", "ikat"],
             ExcludeDomains = [" Sports ", "sports"],
             ExcludeTopics = ["Marathon", " marathon"],
-            ExcludeTimeframes = [" Past ", "PAST", "upcoming", "Past"],
+            ExcludeTimeframes = [PostTimeframe.Past, PostTimeframe.Past, PostTimeframe.Upcoming, PostTimeframe.Past],
             PostSources = new SelectorPostSources
             {
                 Include =
@@ -146,13 +147,13 @@ public sealed class SelectorRulesTests
         SelectorRules.Validate(raw).Should().NotBeNull();
         var normalized = SelectorRules.Normalize(raw);
 
-        normalized.SubjectTypes.Should().Equal("event", "listing");
+        normalized.SubjectTypes.Should().Equal(SubjectType.Event, SubjectType.Listing);
         normalized.Domains.Select(domain => domain.Key).Should().Equal("style-fashion", "business-and-finance/industries/apparel-industry");
         normalized.Domains[0].Except.Should().Equal("style-fashion/beauty", "style-fashion/body-art");
         normalized.Topics.Should().Equal("textile", "runway", "ikat");
         normalized.ExcludeDomains.Should().Equal("sports");
         normalized.ExcludeTopics.Should().Equal("marathon");
-        normalized.ExcludeTimeframes.Should().Equal("past", "upcoming");
+        normalized.ExcludeTimeframes.Should().Equal(PostTimeframe.Past, PostTimeframe.Upcoming);
         normalized.PostSources.Include.Should().HaveCount(2);
         normalized.PostSources.Include[0].Context.Should().BeEquivalentTo(Pairs(2));
         normalized.PostSources.Include[1].Context.Should().BeEquivalentTo(Pairs(3));
@@ -185,8 +186,8 @@ public sealed class SelectorRulesTests
 
         SelectorRules.Pairs(new SubscriptionSelector { Domains = domains }).Should().Equal(
             ("event", "style-fashion"), ("event", "sports"), ("listing", "style-fashion"), ("listing", "sports"));
-        SelectorRules.Pairs(new SubscriptionSelector { SubjectTypes = ["listing"], Domains = domains }).Should().Equal(("listing", "style-fashion"), ("listing", "sports"));
-        SelectorRules.Pairs(new SubscriptionSelector { SubjectTypes = ["event"], Topics = ["textile"], ExcludeDomains = ["sports"], ExcludeTopics = ["marathon"], ExcludeTimeframes = ["past"] })
+        SelectorRules.Pairs(new SubscriptionSelector { SubjectTypes = [SubjectType.Listing], Domains = domains }).Should().Equal(("listing", "style-fashion"), ("listing", "sports"));
+        SelectorRules.Pairs(new SubscriptionSelector { SubjectTypes = [SubjectType.Event], Topics = ["textile"], ExcludeDomains = ["sports"], ExcludeTopics = ["marathon"], ExcludeTimeframes = [PostTimeframe.Past] })
             .Should().BeEmpty();
     }
 
@@ -237,12 +238,12 @@ public sealed class SelectorRulesTests
     {
         SelectorRules.HasTagClause(new SubscriptionSelector()).Should().BeFalse();
         SelectorRules.HasTagClause(new SubscriptionSelector { PostSources = new SelectorPostSources { Include = [new() { PostPublisherId = PostPublisherId }] } }).Should().BeFalse();
-        SelectorRules.HasTagClause(new SubscriptionSelector { SubjectTypes = ["event"] }).Should().BeTrue();
+        SelectorRules.HasTagClause(new SubscriptionSelector { SubjectTypes = [SubjectType.Event] }).Should().BeTrue();
         SelectorRules.HasTagClause(new SubscriptionSelector { Domains = [new() { Key = "sports" }] }).Should().BeTrue();
         SelectorRules.HasTagClause(new SubscriptionSelector { Topics = ["runway"] }).Should().BeTrue();
         SelectorRules.HasTagClause(new SubscriptionSelector { ExcludeDomains = ["sports"] }).Should().BeTrue();
         SelectorRules.HasTagClause(new SubscriptionSelector { ExcludeTopics = ["marathon"] }).Should().BeTrue();
-        SelectorRules.HasTagClause(new SubscriptionSelector { ExcludeTimeframes = ["past"] }).Should().BeTrue();
+        SelectorRules.HasTagClause(new SubscriptionSelector { ExcludeTimeframes = [PostTimeframe.Past] }).Should().BeTrue();
     }
 
     [Fact]
@@ -250,12 +251,12 @@ public sealed class SelectorRulesTests
     {
         var selector = new SubscriptionSelector
         {
-            SubjectTypes = ["event"],
+            SubjectTypes = [SubjectType.Event],
             Domains = [new SelectorDomain { Key = "style-fashion", Except = ["style-fashion/beauty"] }, new SelectorDomain { Key = "business-and-finance/industries/apparel-industry" }],
             Topics = ["textile", "ikat"],
             ExcludeDomains = ["sports"],
             ExcludeTopics = ["marathon"],
-            ExcludeTimeframes = ["past", "evergreen"],
+            ExcludeTimeframes = [PostTimeframe.Past, PostTimeframe.Evergreen],
             PostSources = new SelectorPostSources
             {
                 Include = [new() { PostPublisherId = PostPublisherId, Context = new Dictionary<string, string> { ["defaultKind"] = "trade-fair" } }],
@@ -274,7 +275,7 @@ public sealed class SelectorRulesTests
         wire["postSources"]!["include"]![0]!.AsObject().ContainsKey("postSourceId").Should().BeFalse("nulls are omitted");
         var back = JsonSerializer.Deserialize<SubscriptionSelector>(json, JsonOptionsConstants.Default)!;
         back.Should().BeEquivalentTo(selector);
-        back.ExcludeTimeframes.Should().Equal("past", "evergreen");
+        back.ExcludeTimeframes.Should().Equal(PostTimeframe.Past, PostTimeframe.Evergreen);
         SelectorRules.Validate(back).Should().BeNull();
     }
 
@@ -293,7 +294,7 @@ public sealed class SelectorRulesTests
             }
             """, JsonOptionsConstants.Default)!;
 
-        selector.ExcludeTimeframes.Should().Equal("past");
+        selector.ExcludeTimeframes.Should().Equal(PostTimeframe.Past);
         selector.Domains.Should().ContainSingle().Which.Except.Should().Equal("style-fashion/beauty");
         selector.PostSources.Include[0].PostPublisherId.Should().Be(PostPublisherId);
         selector.PostSources.Exclude[0].PostSourceId.Should().Be(PostSourceId);
@@ -305,10 +306,34 @@ public sealed class SelectorRulesTests
         SelectorRules.HasTagClause(empty).Should().BeFalse();
     }
 
+    [Theory]
+    [InlineData("""{ "excludeTimeframes": [" Past "] }""")]
+    [InlineData("""{ "excludeTimeframes": ["PAST"] }""")]
+    public void Selector_ShouldReadAName_InAnyCaseAndSpacing(string json)
+    {
+        JsonSerializer.Deserialize<SubscriptionSelector>(json, JsonOptionsConstants.Default)!.ExcludeTimeframes.Should().Equal(PostTimeframe.Past);
+    }
+
+    [Theory]
+    [InlineData("""{ "subjectTypes": ["movie"] }""")]
+    [InlineData("""{ "subjectTypes": [""] }""")]
+    [InlineData("""{ "subjectTypes": [1] }""")]
+    [InlineData("""{ "subjectTypes": [null] }""")]
+    [InlineData("""{ "subjectTypes": "event" }""")]
+    [InlineData("""{ "excludeTimeframes": ["1"] }""")]
+    [InlineData("""{ "excludeTimeframes": ["past,upcoming"] }""")]
+    [InlineData("""{ "excludeTimeframes": ["ongoing, past"] }""")]
+    public void Selector_ShouldRefuseWhatNamesNoSingleValue(string json)
+    {
+        var read = () => JsonSerializer.Deserialize<SubscriptionSelector>(json, JsonOptionsConstants.Default);
+
+        read.Should().Throw<JsonException>();
+    }
+
     [Fact]
     public void Contract_ShouldRoundTripTheTypesAroundTheSelector()
     {
-        var selector = new SubscriptionSelector { SubjectTypes = ["event"], ExcludeTimeframes = ["past"] };
+        var selector = new SubscriptionSelector { SubjectTypes = [SubjectType.Event], ExcludeTimeframes = [PostTimeframe.Past] };
         var declaration = new SubscriptionDeclaration
         {
             TenantId = Guid.NewGuid(), Name = "ocharo-events", Selector = selector, Schema = "wow2.event.v1",

@@ -9,7 +9,7 @@ public sealed record SubjectPostModel
     /// <summary>Gets the post's id; <c>GET api/posts/{id}</c> reads the post.</summary>
     public required Guid PostId { get; init; }
 
-    /// <summary>Gets the relation's role, one of <see cref="SubjectRoles"/>.</summary>
+    /// <summary>Gets the relation's role.</summary>
     public required SubjectRole Role { get; init; }
 
     /// <summary>Gets what an <c>update</c> changed: <c>dates</c>, <c>place</c>, <c>price</c>, <c>status</c> and the like.</summary>

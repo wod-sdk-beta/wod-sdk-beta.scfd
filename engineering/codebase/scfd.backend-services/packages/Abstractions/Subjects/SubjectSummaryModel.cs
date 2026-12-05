@@ -9,7 +9,7 @@ public sealed record SubjectSummaryModel
     public required Guid Id { get; init; }
 
 
-    /// <summary>Gets its type, one of <see cref="SubjectTypes"/>.</summary>
+    /// <summary>Gets its type.</summary>
     public required SubjectType SubjectType { get; init; }
 
     /// <summary>Gets its canonical English name.</summary>

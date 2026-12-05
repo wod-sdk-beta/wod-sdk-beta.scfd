@@ -12,7 +12,7 @@ public sealed record SubjectSeed
     public Guid Id { get; init; } = Guid.NewGuid();
 
 
-    /// <summary>Gets its type, one of <see cref="SubjectTypes"/>.</summary>
+    /// <summary>Gets its type.</summary>
     public SubjectType SubjectType { get; init; } = SubjectType.Event;
 
     /// <summary>Gets its canonical English name.</summary>
@@ -46,7 +46,7 @@ public sealed record SubjectRelationSeed
     /// <summary>Gets the post, which the store already holds in the subject's container.</summary>
     public required Guid PostId { get; init; }
 
-    /// <summary>Gets the role, one of <see cref="SubjectRoles"/>.</summary>
+    /// <summary>Gets the role.</summary>
     public SubjectRole Role { get; init; } = SubjectRole.Announcement;
 
     /// <summary>Gets what an <c>update</c> changed.</summary>

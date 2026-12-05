@@ -1,3 +1,4 @@
+using System.Text.Json;
 using WoW.Two.Sdk.Beta.Be.Scfd.Extraction;
 
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Delivery;
@@ -56,7 +57,7 @@ public static class SubscriptionSelectorMatcher
         {
             if (type is null)
                 return new(SelectorVerdict.Pending, ["unsure-type"], context);
-            if (!selector.SubjectTypes.Contains(type))
+            if (!Holds(selector.SubjectTypes, type))
                 return new(SelectorVerdict.NoMatch, [$"no-type:{type}"], context);
         }
 
@@ -67,7 +68,7 @@ public static class SubscriptionSelectorMatcher
             return new(SelectorVerdict.NoMatch, [$"exclude-domain:{excludedDomain}"], context);
         if (selector.ExcludeTopics.FirstOrDefault(term => topics.Any(topic => SelectorRules.TokenMatch(topic, term))) is { } excludedTopic)
             return new(SelectorVerdict.NoMatch, [$"exclude-topic:{excludedTopic}"], context);
-        if (Values(small, TimeframePrefix).FirstOrDefault() is { } timeframe && selector.ExcludeTimeframes.Contains(timeframe))
+        if (Values(small, TimeframePrefix).FirstOrDefault() is { } timeframe && Holds(selector.ExcludeTimeframes, timeframe))
             return new(SelectorVerdict.NoMatch, [$"exclude-timeframe:{timeframe}"], context);
 
         string[] typeClause = selector.SubjectTypes.Count > 0 ? [TypePrefix + type] : [];
@@ -114,6 +115,10 @@ public static class SubscriptionSelectorMatcher
 
         return verdict == SelectorVerdict.NoMatch ? DeliveryEventTypes.PostUnmatched : stateChanged ? type : null;
     }
+
+    /// <summary>Tells whether the tag value names one of the selector's values.</summary>
+    private static bool Holds<TEnum>(IReadOnlyList<TEnum> values, string tag) where TEnum : struct, Enum =>
+        values.Any(value => JsonNamingPolicy.CamelCase.ConvertName(value.ToString()) == tag);
 
     private static SelectorEvaluation Verdict(SelectorVerdict verdict, string clause) =>
         new(verdict, [clause], new Dictionary<string, string>());

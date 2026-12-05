@@ -207,6 +207,22 @@ public sealed class RegistrationEndpointTests(ScfdApiFixture fixture)
         metadata.GetProperty("configuration").GetProperty("readiness").GetString().Should().Be("unavailable");
     }
 
+    [Theory]
+    [InlineData("/api/subscriptions", """{"selector":{"subjectTypes":["movie"]}}""")]
+    [InlineData("/api/subscriptions", """{"selector":{"excludeTimeframes":["past,upcoming"]}}""")]
+    [InlineData("/api/subscriptions/preview", """{"selector":{"excludeTimeframes":[1]}}""")]
+    public async Task PostSubscription_ShouldAnswer400Problem_WhenTheSelectorNamesNoValue(string path, string json)
+    {
+        using var client = fixture.CreateClient(ScfdApiFixture.OperatorKey);
+
+        using var response = await PostAsync(client, path, json);
+
+        var body = await response.Content.ReadAsStringAsync();
+        response.StatusCode.Should().Be(HttpStatusCode.BadRequest, body);
+        response.Content.Headers.ContentType?.MediaType.Should().Be("application/problem+json");
+        body.Should().Contain("selector");
+    }
+
     private static string Pipeline(string source) => $$"""
         {"postSourceId":"{{source}}",
          "schedules":[{"kind":"postPreviewCapture","mode":"interval","every":"PT1H"}]}

@@ -11,8 +11,10 @@ using WoW.Two.Sdk.Beta.Be.Foundation.Results;
 using WoW.Two.Sdk.Beta.Be.Scfd.Delivery;
 using WoW.Two.Sdk.Beta.Be.Scfd.Pipelines;
 using WoW.Two.Sdk.Beta.Be.Scfd.PostPublishers;
+using WoW.Two.Sdk.Beta.Be.Scfd.Posts.Enums;
 using WoW.Two.Sdk.Beta.Be.Scfd.Registration;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
+using WoW.Two.Sdk.Beta.Be.Scfd.Subjects.Enums;
 using WoW.Two.Sdk.Beta.Be.Scfd.Tenants;
 using WoW.Two.Sdk.Beta.Be.Meta;
 
@@ -328,8 +330,8 @@ public sealed class OcharoSetupVerbTests
         stored.FilterKey.Should().BeNull();
         stored.SelectorVersion.Should().Be(1);
         stored.Context.Should().Equal(new Dictionary<string, string> { ["catalog"] = "ocharo-fashion" });
-        stored.Selector!.SubjectTypes.Should().Equal("event");
-        stored.Selector.ExcludeTimeframes.Should().Equal("past");
+        stored.Selector!.SubjectTypes.Should().Equal(SubjectType.Event);
+        stored.Selector.ExcludeTimeframes.Should().Equal(PostTimeframe.Past);
         var include = stored.Selector.PostSources.Include;
         include.Select(reference => reference.Context["postPublisher"]).Should().Equal(SelectorPublishers);
         include.Single(reference => reference.Context["postPublisher"] == "caex").Context["defaultKind"].Should().Be("exhibition");

@@ -1,3 +1,8 @@
+using System.Text.Json.Serialization;
+using WoW.Two.Sdk.Beta.Be.Scfd.Posts.Enums;
+using WoW.Two.Sdk.Beta.Be.Scfd.Serialization;
+using WoW.Two.Sdk.Beta.Be.Scfd.Subjects.Enums;
+
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Delivery;
 
 /// <summary>Represents what a selector subscription follows: Layer 1 tags and sources over one container, as one fixed
@@ -8,7 +13,8 @@ namespace WoW.Two.Sdk.Beta.Be.Scfd.Delivery;
 public sealed record SubscriptionSelector
 {
     /// <summary>Gets the subject types a post must carry (<c>event</c>, <c>listing</c>); empty means no type clause.</summary>
-    public IReadOnlyList<string> SubjectTypes { get; init; } = [];
+    [JsonConverter(typeof(EnumNameListConverter<SubjectType>))]
+    public IReadOnlyList<SubjectType> SubjectTypes { get; init; } = [];
 
     /// <summary>Gets the domain includes, any of which admits a post (OR with <see cref="Topics"/>).</summary>
     public IReadOnlyList<SelectorDomain> Domains { get; init; } = [];
@@ -25,7 +31,8 @@ public sealed record SubscriptionSelector
 
     /// <summary>Gets the timeframes (<c>upcoming</c>, <c>ongoing</c>, <c>past</c>, <c>evergreen</c>, <c>unsure</c>) that
     /// veto a post whose <c>timeframe:</c> tag names one. A post without that tag is not vetoed, and never pending.</summary>
-    public IReadOnlyList<string> ExcludeTimeframes { get; init; } = [];
+    [JsonConverter(typeof(EnumNameListConverter<PostTimeframe>))]
+    public IReadOnlyList<PostTimeframe> ExcludeTimeframes { get; init; } = [];
 
     /// <summary>Gets the sources the post must come from; empty includes mean the whole container.</summary>
     public SelectorPostSources PostSources { get; init; } = new();

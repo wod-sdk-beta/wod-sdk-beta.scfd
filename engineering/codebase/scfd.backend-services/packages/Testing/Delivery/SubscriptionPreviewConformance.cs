@@ -6,6 +6,7 @@ using WoW.Two.Sdk.Beta.Be.Foundation.Results;
 using WoW.Two.Sdk.Beta.Be.Scfd.Delivery;
 using WoW.Two.Sdk.Beta.Be.Scfd.Extraction;
 using WoW.Two.Sdk.Beta.Be.Scfd.Posts;
+using WoW.Two.Sdk.Beta.Be.Scfd.Subjects.Enums;
 using WoW.Two.Sdk.Beta.Be.Sources.Readers;
 using WoW.Two.Sdk.Beta.Be.Scfd.Registration;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
@@ -22,7 +23,7 @@ public abstract class SubscriptionPreviewConformance
 
     private static readonly SubscriptionSelector Fashion = new()
     {
-        SubjectTypes = ["event"],
+        SubjectTypes = [SubjectType.Event],
         Domains = [new SelectorDomain { Key = "style-fashion", Except = [Beauty] }],
         Topics = ["fashion-show"],
     };
@@ -107,7 +108,7 @@ public abstract class SubscriptionPreviewConformance
         Error(await Preview.PreviewAsync(Request(context, Fashion) with { SinceUtc = now.AddMinutes(10) })).Type.Should().Be(AppErrorType.Validation);
         Error(await Preview.PreviewAsync(Request(context, Fashion) with { Samples = 51 })).Type.Should().Be(AppErrorType.Validation);
         Error(await Preview.PreviewAsync(Request(context, Fashion) with { Samples = -1 })).Type.Should().Be(AppErrorType.Validation);
-        Error(await Preview.PreviewAsync(Request(context, new SubscriptionSelector { SubjectTypes = ["concert"] }))).Type.Should().Be(AppErrorType.Validation);
+        Error(await Preview.PreviewAsync(Request(context, new SubscriptionSelector { SubjectTypes = [(SubjectType)99] }))).Type.Should().Be(AppErrorType.Validation);
         Error(await Preview.PreviewAsync(Request(context, Fashion with
         {
             PostSources = new SelectorPostSources { Include = [new SelectorPostSourceRef { PostSourceId = Guid.NewGuid() }] },

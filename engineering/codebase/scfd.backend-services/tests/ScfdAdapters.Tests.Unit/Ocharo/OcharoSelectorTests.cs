@@ -4,7 +4,9 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Delivery;
 using WoW.Two.Sdk.Beta.Be.Scfd.Extraction;
 using WoW.Two.Sdk.Beta.Be.Scfd.Pipelines;
 using WoW.Two.Sdk.Beta.Be.Scfd.PostPublishers;
+using WoW.Two.Sdk.Beta.Be.Scfd.Posts.Enums;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
+using WoW.Two.Sdk.Beta.Be.Scfd.Subjects.Enums;
 using WoW.Two.Sdk.Beta.Be.ScfdAdapters.Ocharo;
 
 namespace ScfdAdapters.Tests.Unit.Ocharo;
@@ -184,10 +186,10 @@ public sealed class OcharoSelectorTests
     {
         SelectorRules.Validate(Resolved).Should().BeNull();
         SelectorRules.Normalize(Resolved).Should().BeEquivalentTo(Resolved, options => options.WithStrictOrdering());
-        Resolved.SubjectTypes.Should().Equal("event");
+        Resolved.SubjectTypes.Should().Equal(SubjectType.Event);
         Resolved.Domains.Select(domain => domain.Key).Should().Equal("style-fashion", "business-and-finance/industries/apparel-industry");
         Resolved.Domains[0].Except.Should().Equal("style-fashion/beauty", "style-fashion/personal-care", "style-fashion/body-art");
-        Resolved.ExcludeTimeframes.Should().Equal("past");
+        Resolved.ExcludeTimeframes.Should().Equal(PostTimeframe.Past);
         Resolved.Topics.Should().Contain(["clothing", "footwear", "fashion-show", "fashion-week", "runway", "textile"])
             .And.NotContain(["jewelry", "cosmetics"]);
     }

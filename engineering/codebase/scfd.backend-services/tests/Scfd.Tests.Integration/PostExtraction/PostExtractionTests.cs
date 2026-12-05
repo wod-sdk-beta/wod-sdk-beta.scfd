@@ -15,6 +15,7 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Extraction;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module.PostExtraction;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module.Sources;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
+using WoW.Two.Sdk.Beta.Be.Scfd.Subjects.Enums;
 
 namespace Scfd.Tests.Integration.PostExtraction;
 
@@ -37,7 +38,7 @@ public sealed class PostExtractionTests
         {
             TenantId = host.TenantId, Name = "fashion-events",
             Schema = PostEnvelopeConstants.EventSchema,
-            Selector = new SubscriptionSelector { SubjectTypes = ["event"], Topics = ["textile"] },
+            Selector = new SubscriptionSelector { SubjectTypes = [SubjectType.Event], Topics = ["textile"] },
         }));
         var capture = PostStoreTests.Envelope(Title, Text) with { Kind = null };
         var saved = await host.SaveAsync("fw", Title, Text, envelope: capture);

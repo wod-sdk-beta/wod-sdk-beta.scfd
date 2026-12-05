@@ -7,6 +7,7 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Delivery;
 using WoW.Two.Sdk.Beta.Be.Scfd.Extraction;
 using WoW.Two.Sdk.Beta.Be.Scfd.Pipelines;
 using WoW.Two.Sdk.Beta.Be.Scfd.Posts;
+using WoW.Two.Sdk.Beta.Be.Scfd.Subjects.Enums;
 using WoW.Two.Sdk.Beta.Be.Sources.Readers;
 using WoW.Two.Sdk.Beta.Be.Scfd.Registration;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
@@ -32,8 +33,8 @@ public abstract class SelectorDeliveryConformance
     private static readonly string[] BeautyTags = ["type:event", "domain:" + Beauty, "domain:style-fashion", "topic:cosmetics"];
     private static readonly string[] BeautyShowTags = [.. BeautyTags, "topic:fashion-show"];
 
-    private static readonly SubscriptionSelector EveryFashion = new() { SubjectTypes = ["event"], Domains = [new SelectorDomain { Key = "style-fashion" }] };
-    private static readonly SubscriptionSelector EverySports = new() { SubjectTypes = ["event"], Domains = [new SelectorDomain { Key = "sports" }] };
+    private static readonly SubscriptionSelector EveryFashion = new() { SubjectTypes = [SubjectType.Event], Domains = [new SelectorDomain { Key = "style-fashion" }] };
+    private static readonly SubscriptionSelector EverySports = new() { SubjectTypes = [SubjectType.Event], Domains = [new SelectorDomain { Key = "sports" }] };
 
     private readonly List<Guid> ownPostSources = [];
 
@@ -290,7 +291,7 @@ public abstract class SelectorDeliveryConformance
 
         var same = Value(await Delivery.SetSelectorAsync(subscription.Id, new SelectorChange
         {
-            Selector = new SubscriptionSelector { SubjectTypes = [" Event "], Domains = [new SelectorDomain { Key = "STYLE-FASHION" }], PostSources = Fashion.PostSources },
+            Selector = new SubscriptionSelector { SubjectTypes = [SubjectType.Event, SubjectType.Event], Domains = [new SelectorDomain { Key = "STYLE-FASHION" }], PostSources = Fashion.PostSources },
         }));
 
         same.Changed.Should().BeFalse();
@@ -316,7 +317,7 @@ public abstract class SelectorDeliveryConformance
         await RefusedAsync(Declaration(context, Fashion, name: "with-pipeline") with { PipelineId = context.Pipeline }, AppErrorType.Validation);
         await RefusedAsync(Declaration(context, Fashion, name: "with-filter") with { FilterKey = "tag:concert" }, AppErrorType.Validation);
         await RefusedAsync(Declaration(context, Fashion, name: "bad-since") with { Backfill = BackfillMode.Since }, AppErrorType.Validation);
-        await RefusedAsync(Declaration(context, Fashion with { SubjectTypes = ["movie"] }, name: "bad-type"), AppErrorType.Validation);
+        await RefusedAsync(Declaration(context, Fashion with { SubjectTypes = [(SubjectType)99] }, name: "bad-type"), AppErrorType.Validation);
         await RefusedAsync(Declaration(context, Fashion with { Domains = [new SelectorDomain { Key = "Not A Key" }] }, name: "bad-key"), AppErrorType.Validation);
         await RefusedAsync(Declaration(context, Fashion with { Domains = [new SelectorDomain { Key = "style-fashion", Except = ["sports"] }] }, name: "bad-except"), AppErrorType.Validation);
         await RefusedAsync(Declaration(context, Fashion with { Topics = ["Not A Topic"] }, name: "bad-topic"), AppErrorType.Validation);
@@ -354,7 +355,7 @@ public abstract class SelectorDeliveryConformance
 
         await ChangeRefusedAsync(subscription.Id, new SelectorChange { Selector = Sports, WindowSinceUtc = now.AddDays(-SelectorRules.MaxWindowDays - 1) }, AppErrorType.Validation);
         await ChangeRefusedAsync(subscription.Id, new SelectorChange { Selector = Sports, WindowSinceUtc = now.AddHours(1) }, AppErrorType.Validation);
-        await ChangeRefusedAsync(subscription.Id, new SelectorChange { Selector = Sports with { SubjectTypes = ["movie"] } }, AppErrorType.Validation);
+        await ChangeRefusedAsync(subscription.Id, new SelectorChange { Selector = Sports with { SubjectTypes = [(SubjectType)99] } }, AppErrorType.Validation);
         await ChangeRefusedAsync(Guid.NewGuid(), new SelectorChange { Selector = Sports }, AppErrorType.NotFound);
         await ChangeRefusedAsync(channel.Id, new SelectorChange { Selector = Sports }, AppErrorType.Validation);
 

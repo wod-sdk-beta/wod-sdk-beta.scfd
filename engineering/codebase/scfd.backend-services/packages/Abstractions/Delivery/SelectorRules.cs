@@ -1,5 +1,8 @@
+using System.Text.Json;
 using System.Text.RegularExpressions;
 using WoW.Two.Sdk.Beta.Be.Scfd.Extraction;
+using WoW.Two.Sdk.Beta.Be.Scfd.Posts.Enums;
+using WoW.Two.Sdk.Beta.Be.Scfd.Subjects.Enums;
 
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Delivery;
 
@@ -21,7 +24,7 @@ public static partial class SelectorRules
     /// <summary>Holds the most excluded domain keys a selector names.</summary>
     public const int MaxExcludeDomains = 50;
 
-    /// <summary>Holds the most excluded timeframes a selector names; the values are <see cref="Timeframes"/>.</summary>
+    /// <summary>Holds the most excluded timeframes a selector names; one per <see cref="PostTimeframe"/>.</summary>
     public const int MaxExcludeTimeframes = 5;
 
     /// <summary>Holds the most refs in a selector's include list, and in its exclude list.</summary>
@@ -48,12 +51,6 @@ public static partial class SelectorRules
     /// <summary>Holds the most posts a change window may judge; a larger window is refused.</summary>
     public const int MaxWindowPosts = 10_000;
 
-    /// <summary>Gets the subject types a selector can require, as Layer 1 tags them.</summary>
-    public static IReadOnlyList<string> SubjectTypes { get; } = ["event", "listing"];
-
-    /// <summary>Gets the timeframes a selector can exclude, as Layer 1 tags them.</summary>
-    public static IReadOnlyList<string> Timeframes { get; } = ["upcoming", "ongoing", "past", "evergreen", "unsure"];
-
     /// <summary>Returns the first problem in the selector in plain English, or null when it is valid.</summary>
     /// <remarks>Judges the selector as given: <see cref="Normalize"/> first, so case and duplicates do not refuse it.</remarks>
     public static string? Validate(SubscriptionSelector selector)
@@ -61,9 +58,9 @@ public static partial class SelectorRules
         if (selector is null)
             return "A selector is required.";
 
-        foreach (string type in Items(selector.SubjectTypes))
-            if (!SubjectTypes.Contains(type))
-                return $"Subject type '{type}' is not one of {string.Join(", ", SubjectTypes)}.";
+        foreach (var type in Items(selector.SubjectTypes))
+            if (!Enum.IsDefined(type))
+                return $"Subject type '{type}' is not one of {Names<SubjectType>()}.";
 
         var domains = Items(selector.Domains);
 
@@ -112,9 +109,9 @@ public static partial class SelectorRules
         if (excludeTimeframes.Count > MaxExcludeTimeframes)
             return $"A selector excludes at most {MaxExcludeTimeframes} timeframes.";
 
-        foreach (string timeframe in excludeTimeframes)
-            if (!Timeframes.Contains(timeframe))
-                return $"Timeframe '{timeframe}' is not one of {string.Join(", ", Timeframes)}.";
+        foreach (var timeframe in excludeTimeframes)
+            if (!Enum.IsDefined(timeframe))
+                return $"Timeframe '{timeframe}' is not one of {Names<PostTimeframe>()}.";
 
         var sources = selector.PostSources;
 
@@ -134,14 +131,14 @@ public static partial class SelectorRules
 
         return new SubscriptionSelector
         {
-            SubjectTypes = Clean(selector.SubjectTypes),
+            SubjectTypes = [.. Items(selector.SubjectTypes).Distinct()],
             Domains = [.. Items(selector.Domains).Where(domain => domain is not null)
                 .Select(domain => new SelectorDomain { Key = CleanOne(domain.Key), Except = Clean(domain.Except) })
                 .DistinctBy(domain => domain.Key, StringComparer.Ordinal)],
             Topics = Clean(selector.Topics),
             ExcludeDomains = Clean(selector.ExcludeDomains),
             ExcludeTopics = Clean(selector.ExcludeTopics),
-            ExcludeTimeframes = Clean(selector.ExcludeTimeframes),
+            ExcludeTimeframes = [.. Items(selector.ExcludeTimeframes).Distinct()],
             PostSources = new SelectorPostSources { Include = Refs(selector.PostSources?.Include), Exclude = Refs(selector.PostSources?.Exclude) },
         };
     }
@@ -183,14 +180,14 @@ public static partial class SelectorRules
         return [.. set.Where(node => !set.Any(other => other.StartsWith(node + "/", StringComparison.Ordinal)))];
     }
 
-    /// <summary>Returns the (subject type, domain key) pairs the selector wants extracted: each required type, or both
-    /// <see cref="SubjectTypes"/> when none is required, crossed with each domain include's key. Exceptions, topics and
+    /// <summary>Returns the (subject type, domain key) pairs the selector wants extracted: each required type, or every
+    /// <see cref="SubjectType"/> when none is required, crossed with each domain include's key. Exceptions, topics and
     /// exclusions add none.</summary>
     public static IReadOnlyList<(string SubjectType, string Domain)> Pairs(SubscriptionSelector selector)
     {
-        IReadOnlyList<string> types = selector.SubjectTypes.Count == 0 ? SubjectTypes : [.. selector.SubjectTypes.Distinct(StringComparer.Ordinal)];
+        IReadOnlyList<SubjectType> types = selector.SubjectTypes.Count == 0 ? Enum.GetValues<SubjectType>() : [.. selector.SubjectTypes.Distinct()];
         var keys = selector.Domains.Select(domain => domain.Key).Distinct(StringComparer.Ordinal).ToList();
-        return [.. types.SelectMany(type => keys.Select(key => (type, key)))];
+        return [.. types.SelectMany(type => keys.Select(key => (Wire(type), key)))];
     }
 
     /// <summary>Tells whether the selector judges Layer 1 tags at all: any subject type, domain, topic or exclusion is
@@ -236,6 +233,10 @@ public static partial class SelectorRules
     }
 
     private static IReadOnlyList<T> Items<T>(IReadOnlyList<T>? list) => list ?? [];
+
+    private static string Wire<TEnum>(TEnum value) where TEnum : struct, Enum => JsonNamingPolicy.CamelCase.ConvertName(value.ToString());
+
+    private static string Names<TEnum>() where TEnum : struct, Enum => string.Join(", ", Enum.GetValues<TEnum>().Select(Wire));
 
     private static string CleanOne(string? value) => (value ?? string.Empty).Trim().ToLowerInvariant();
 

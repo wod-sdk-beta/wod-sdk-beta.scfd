@@ -14,6 +14,7 @@ using WoW.Two.Sdk.Beta.Be.Foundation.Results;
 using WoW.Two.Sdk.Beta.Be.Scfd.Delivery;
 using WoW.Two.Sdk.Beta.Be.Scfd.Extraction;
 using WoW.Two.Sdk.Beta.Be.Scfd.Posts;
+using WoW.Two.Sdk.Beta.Be.Scfd.Subjects.Enums;
 using WoW.Two.Sdk.Beta.Be.Sources.Readers;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
 using WoW.Two.Sdk.Beta.Be.Identity.ApiKeys;
@@ -156,7 +157,7 @@ public sealed class SelectorContractPagesTests
         {
             Selector = new SubscriptionSelector
             {
-                SubjectTypes = ["event"],
+                SubjectTypes = [SubjectType.Event],
                 Domains = [new SelectorDomain { Key = "style-fashion" }],
                 ExcludeDomains = ["style-fashion/high-fashion"],
                 PostSources = new SelectorPostSources

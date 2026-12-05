@@ -13,6 +13,7 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Module.Posts;
 using WoW.Two.Sdk.Beta.Be.Scfd.Posts;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
 using WoW.Two.Sdk.Beta.Be.Scfd.Steps;
+using WoW.Two.Sdk.Beta.Be.Scfd.Subjects.Enums;
 using WoW.Two.Sdk.Beta.Be.Scfd.Tenants;
 using WoW.Two.Sdk.Beta.Be.Sources.PostPublishers.Models;
 
@@ -29,14 +30,14 @@ public sealed class SubscriptionOperationsTests
     private static readonly string[] FashionTags = ["type:event", "domain:style-fashion/high-fashion", "domain:style-fashion", "topic:fashion-week"];
     private static readonly string[] SportsTags = ["type:event", "domain:sports", "topic:marathon"];
 
-    private static readonly SubscriptionSelector Fashion = new() { SubjectTypes = ["event"], Domains = [new SelectorDomain { Key = "style-fashion" }] };
-    private static readonly SubscriptionSelector Sports = new() { SubjectTypes = ["event"], Domains = [new SelectorDomain { Key = "sports" }] };
+    private static readonly SubscriptionSelector Fashion = new() { SubjectTypes = [SubjectType.Event], Domains = [new SelectorDomain { Key = "style-fashion" }] };
+    private static readonly SubscriptionSelector Sports = new() { SubjectTypes = [SubjectType.Event], Domains = [new SelectorDomain { Key = "sports" }] };
 
     /// <summary>Ocharo's selector in miniature: events under style-fashion except beauty, or under the apparel industry, or on a
     /// clothing topic.</summary>
     private static SubscriptionSelector OcharoLike(Guid postSourceId) => new()
     {
-        SubjectTypes = ["event"],
+        SubjectTypes = [SubjectType.Event],
         Domains =
         [
             new SelectorDomain { Key = "style-fashion", Except = ["style-fashion/beauty"] },

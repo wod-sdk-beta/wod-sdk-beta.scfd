@@ -15,6 +15,7 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Delivery;
 using WoW.Two.Sdk.Beta.Be.Scfd.Extraction;
 using WoW.Two.Sdk.Beta.Be.Scfd.Pipelines;
 using WoW.Two.Sdk.Beta.Be.Scfd.Posts;
+using WoW.Two.Sdk.Beta.Be.Scfd.Subjects.Enums;
 using WoW.Two.Sdk.Beta.Be.Sources.Readers;
 using WoW.Two.Sdk.Beta.Be.Scfd.Registration;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
@@ -515,7 +516,7 @@ public sealed class SubscriptionsVerbTests
         /// <summary>Ocharo's selector in miniature, over the Afisha publisher with the context its events carry.</summary>
         internal SubscriptionSelector OcharoLike() => new()
         {
-            SubjectTypes = ["event"],
+            SubjectTypes = [SubjectType.Event],
             Domains =
             [
                 new SelectorDomain { Key = "style-fashion", Except = ["style-fashion/beauty"] },
@@ -561,7 +562,7 @@ public sealed class SubscriptionsVerbTests
             return (await scope.ServiceProvider.GetRequiredService<IDeliveryBroker>().SubscribeAsync(new SubscriptionDeclaration
             {
                 TenantId = other.Id, Name = "ocharo-events",
-                Selector = new SubscriptionSelector { SubjectTypes = ["event"], Domains = [new SelectorDomain { Key = "style-fashion" }] },
+                Selector = new SubscriptionSelector { SubjectTypes = [SubjectType.Event], Domains = [new SelectorDomain { Key = "style-fashion" }] },
             })).ValueOrThrow();
         }
 
