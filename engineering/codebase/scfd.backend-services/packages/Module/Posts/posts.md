@@ -30,6 +30,8 @@ container-scoped reads, merge and unmerge; `AddScfdPosts()` registers the Postgr
 - a host with the engine worker enabled scrubs expired bodies at start and then hourly: `body_inline` is cleared,
   `scrubbed_at` and `scrub_reason` (`expired`) are set, and the row, both hashes and `body_bytes` stay. No code reads a
   stored body: re-parses, previews and the read APIs work from readings and capture metadata
+- a batch takes only captures that still hold a body, through `ix_captures_body_expiry`: a capture that kept none is
+  neither read nor marked scrubbed, however many there are
 - dedup accepts exact canonical URLs and declared origins, or substantial equal content/text with matching dates,
   prices and contacts; different declared origins and ambiguous candidates remain separate
 - field precedence favours live links, then source authority and capture recency; `PostModel.FieldSources` names the

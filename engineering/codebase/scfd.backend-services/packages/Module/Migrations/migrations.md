@@ -134,6 +134,10 @@ pair; a change takes the next free number. Source readers add no schema.
   (`standard`, `telegram`, `x`, `intake`), takes 60 days; `meta` stays at 30, since the shorter limit wins, and `youtube`
   keeps no body. Stored captures of those four expire 60 days after capture, and the engine worker scrubs a body past its
   expiry (`Posts/posts.md`). Its Rollback restores the limits and expiry times; a scrubbed body stays cleared.
+- The scrub has its own index (`064-capture-scrub-index`): `scfd.ix_captures_body_expiry` on `expires_at` holds only
+  captures with a body and no scrub. Under `ix_captures_expiry` every batch read each bodyless capture again, since one
+  that kept no body is never marked scrubbed. `scfd.captures` is partitioned, so the build cannot be concurrent and
+  holds capture writes while it runs. `ix_captures_expiry` stays; its Rollback drops the new index only.
 - A new table is created as `scfd.<plain name>`. The unified listings table will be `scfd.residential`; it does not
   exist yet.
 - No plain name is a Postgres reserved word, so every object kept its old name minus `harvest_`.

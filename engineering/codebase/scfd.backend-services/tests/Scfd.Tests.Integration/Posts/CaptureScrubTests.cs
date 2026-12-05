@@ -35,6 +35,22 @@ public sealed class CaptureScrubTests
     }
 
     [Fact]
+    public async Task Run_ShouldLeaveACaptureThatHoldsNoBody_HoweverLongExpired()
+    {
+        await using var host = await PostHost.StartAsync();
+        var capture = PostStoreTests.Capture(host, "bodyless", "A source post whose policy keeps no body of it.");
+        PostHost.Value(await host.Posts.SaveCaptureAsync(host.PostSourceId, null, capture,
+            PostStoreTests.Envelope("Bodyless", capture.ContentProjection)));
+        await using var dataSource = NpgsqlDataSource.Create(host.ConnectionString);
+        await using (var clear = dataSource.CreateCommand("UPDATE scfd.captures SET body_inline = NULL"))
+            await clear.ExecuteNonQueryAsync();
+
+        (await CaptureScrub.RunAsync(dataSource, capture.CapturedAtUtc.AddDays(400), 10, CancellationToken.None)).Should().Be(0);
+
+        (await host.ScalarAsync<bool>("SELECT scrubbed_at IS NULL AND scrub_reason IS NULL FROM scfd.captures")).Should().BeTrue();
+    }
+
+    [Fact]
     public async Task Run_ShouldSkipACaptureAnotherHostHolds_AndTakeNoMoreThanItsBatch()
     {
         await using var host = await PostHost.StartAsync();
