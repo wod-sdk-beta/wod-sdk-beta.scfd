@@ -71,6 +71,9 @@ requires durable data-protection keys. The image serves the console at `/` besid
   every 6 h until day 3, every 3 days until day 10, then weekly until day 60, since sale ads and early event
   announcements stay live for months; an event is also checked daily in its last 14 days. After the last step the link
   keeps its last known state and check date.
+- 2026-12-05 — subjects: one base `subjects` table holds kind, name, state, revision and field sources; one typed detail
+  table per kind (listing, event), keyed by the subject's id, replaces `facts jsonb`. Occurrences hang off the event
+  table; post relations, keep-apart pairs and review flags stay on the base.
 
 ## Acceptance
 
