@@ -9,8 +9,8 @@
   </Folder>
   <Folder Name="/Sources/">
     <Project Path="sources/Abstractions/WoW.Two.Sdk.Beta.Be.Sources.Abstractions.csproj" />
+    <Project Path="sources/Aggregates/WoW.Two.Sdk.Beta.Be.Sources.Aggregates.csproj" />
     <Project Path="sources/Collection/WoW.Two.Sdk.Beta.Be.Sources.Collection.csproj" />
-    <Project Path="sources/Domain/WoW.Two.Sdk.Beta.Be.Sources.Domain.csproj" />
     <Project Path="sources/Testing/WoW.Two.Sdk.Beta.Be.Sources.Testing.csproj" />
   </Folder>
   <Folder Name="/Registries/">

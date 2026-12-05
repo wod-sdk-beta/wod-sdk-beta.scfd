@@ -89,6 +89,17 @@ accepts 'the Sources contract on the kernel alone is accepted'
 pack "WoW2.Sdk.Beta.Be.Abstractions=$core" "Microsoft.Extensions.Options=10.0.0"
 rejects 'the contract depends on more than its allowed contracts' 'the Sources contract on a third-party package is rejected'
 
+pack "WoW2.Sdk.Beta.Be.Abstractions=$core" "WoW2.Sdk.Beta.Be.Sources.Aggregates=$version"
+rejects 'the contract depends on more than its allowed contracts' 'the Sources contract on the Sources aggregates is rejected'
+
+setup sources/Aggregates WoW.Two.Sdk.Beta.Be.Sources.Aggregates
+pack "WoW2.Sdk.Beta.Be.Abstractions=$core" "WoW2.Sdk.Beta.Be.Data.Abstractions=$core" \
+  "WoW2.Sdk.Beta.Be.Sources.Abstractions=$version"
+accepts 'the Sources aggregates on the contract, the kernel and the data abstractions are accepted'
+
+pack "WoW2.Sdk.Beta.Be.Abstractions=$core" "WoW2.Sdk.Beta.Be.Sources.Collection=$version"
+rejects 'the Sources aggregates depend on more than their allowed packages' 'the Sources aggregates on a Sources implementation are rejected'
+
 setup packages/Abstractions WoW.Two.Sdk.Beta.Be.Scfd.Abstractions
 pack "WoW2.Sdk.Beta.Be.Abstractions=$core" "WoW2.Sdk.Beta.Be.Scfd.Domain=$version" \
   "WoW2.Sdk.Beta.Be.Sources.Abstractions=$version"

@@ -7,15 +7,15 @@ namespace Sources.Tests.Unit;
 
 /// <summary>
 /// Checks the Sources family's layer rules on the built assemblies (engineering/development/sources-family.md): no
-/// Sources assembly references SCFD, the domain takes the kernel and the be data abstractions, the contract takes the
-/// kernel and the domain, and internals open to Sources.Tests.* only.
+/// Sources assembly references SCFD, the contract takes the kernel alone, the aggregates take the contract, the kernel
+/// and the be data abstractions, and internals open to Sources.Tests.* only.
 /// Every WoW.Two.Sdk.Beta.Be.Sources.* assembly this tier references is checked, so a new library joins by reference.
 /// </summary>
 public sealed class SourcesSeparationTests
 {
     private const string FamilyPrefix = "WoW.Two.Sdk.Beta.Be.Sources.";
     private const string ContractName = "WoW.Two.Sdk.Beta.Be.Sources.Abstractions";
-    private const string DomainName = "WoW.Two.Sdk.Beta.Be.Sources.Domain";
+    private const string AggregatesName = "WoW.Two.Sdk.Beta.Be.Sources.Aggregates";
     private const string KernelName = "WoW.Two.Sdk.Beta.Be.Abstractions";
     private const string DataAbstractionsName = "WoW.Two.Sdk.Beta.Be.Data.Abstractions";
     // The SCFD names: its packages and adapters (WoW.Two.Sdk.Beta.Be.Scfd*), its test tiers (Scfd.Tests.*,
@@ -23,9 +23,9 @@ public sealed class SourcesSeparationTests
     private static readonly string[] ScfdPrefixes = ["WoW.Two.Sdk.Beta.Be.Scfd", "Scfd"];
 
     [Fact]
-    public void Family_ShouldIncludeTheDomainAndTheContract()
+    public void Family_ShouldIncludeTheAggregatesAndTheContract()
     {
-        FamilyAssemblies().Select(assembly => assembly.GetName().Name).Should().Contain([DomainName, ContractName]);
+        FamilyAssemblies().Select(assembly => assembly.GetName().Name).Should().Contain([AggregatesName, ContractName]);
         typeof(Capture).Assembly.GetName().Name.Should().Be(ContractName);
     }
 
@@ -43,20 +43,20 @@ public sealed class SourcesSeparationTests
     }
 
     [Fact]
-    public void Domain_ShouldReferenceTheKernelTheDataAbstractionsAndTheRuntimeAlone() =>
-        OtherReferences(DomainName, KernelName, DataAbstractionsName)
-            .Should().BeEmpty("the Sources domain takes no framework reference, third-party package, DI or ORM");
+    public void Aggregates_ShouldReferenceTheContractTheKernelTheDataAbstractionsAndTheRuntimeAlone() =>
+        OtherReferences(AggregatesName, ContractName, KernelName, DataAbstractionsName)
+            .Should().BeEmpty("the Sources aggregates take no framework reference, third-party package, DI or ORM");
 
     [Fact]
-    public void Contract_ShouldReferenceTheKernelTheDomainAndTheRuntimeAlone() =>
-        OtherReferences(ContractName, KernelName, DomainName)
-            .Should().BeEmpty("the Sources contract takes no framework reference, third-party package, DI or options");
+    public void Contract_ShouldReferenceTheKernelAndTheRuntimeAlone() =>
+        OtherReferences(ContractName, KernelName)
+            .Should().BeEmpty("the Sources contract takes no aggregates, framework reference, third-party package, DI or options");
 
     [Fact]
-    public void DomainAndContract_ShouldKeepEveryPublicTypeUnderTheSourcesNamespace()
+    public void AggregatesAndContract_ShouldKeepEveryPublicTypeUnderTheSourcesNamespace()
     {
         FamilyAssemblies()
-            .Where(assembly => assembly.GetName().Name is DomainName or ContractName)
+            .Where(assembly => assembly.GetName().Name is AggregatesName or ContractName)
             .SelectMany(assembly => assembly.GetExportedTypes())
             .Where(type => type.Namespace is null || !type.Namespace.StartsWith(FamilyPrefix, StringComparison.Ordinal))
             .Select(type => type.FullName)

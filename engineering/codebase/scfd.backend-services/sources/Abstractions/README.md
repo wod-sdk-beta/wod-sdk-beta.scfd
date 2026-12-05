@@ -2,7 +2,8 @@
 
 The registry-neutral Sources contract. A registry library and its readers reference this package; SCFD
 (`WoW2.Sdk.Beta.Be.Scfd.*`) builds on it, and it references no SCFD package. It takes the kernel
-`WoW2.Sdk.Beta.Be.Abstractions` and `WoW2.Sdk.Beta.Be.Sources.Domain` alone.
+`WoW2.Sdk.Beta.Be.Abstractions` alone; the entities live in `WoW2.Sdk.Beta.Be.Sources.Aggregates`, which references this
+package.
 
 | Namespace | Holds |
 |---|---|

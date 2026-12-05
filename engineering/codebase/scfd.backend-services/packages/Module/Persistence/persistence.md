@@ -7,7 +7,7 @@ consumers reach the store through the contract's brokers. Lanes that need other 
 | Maps (`Rows/`) | Table |
 |---|---|
 | `TenantRow` · `ApiKeyRow` · `ContainerRow` · `CheckPolicyRow` · `PostSourceRow` · `PipelineRow` · `ScheduleRow` | `scfd.tenants` · `api_keys` · `containers` · `check_policies` · `post_sources` · `pipelines` · `schedules` (`001-baseline`) |
-| `PostPublisher` (the `Sources.Domain` entity, not a row type here) | `scfd.post_publishers` (`006-source-groups`) |
+| `PostPublisher` (the `Sources.Aggregates` entity, not a row type here) | `scfd.post_publishers` (`006-source-groups`) |
 | `CatalogRecordRow` | `scfd.catalog_sources` (`019-source-catalog`) |
 
 - `StoreJson` writes and reads the jsonb columns in the SDK's wire shape; `SnakeCaseEnum` maps an enum to the
