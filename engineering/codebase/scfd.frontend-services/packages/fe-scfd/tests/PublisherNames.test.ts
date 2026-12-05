@@ -17,9 +17,10 @@ describe('admin export', () => {
 });
 
 describe('publisher names on the Sources page', () => {
+  const declared = { isDeclared: true, createdAt: '2026-11-10T08:00:00Z' };
   const publishers: PostPublisherModel[] = [
-    { id: 'afisha', key: 'afisha', name: 'Afisha Media Group' },
-    { id: 'teplo', key: 'teplo', name: 'Teplo Home Bakery' },
+    { id: 'afisha', key: 'afisha', name: 'Afisha Media Group', ...declared },
+    { id: 'teplo', key: 'teplo', name: 'Teplo Home Bakery', ...declared },
   ];
   const [afisha, teplo] = galleryPublishersOf(publishers, []);
 

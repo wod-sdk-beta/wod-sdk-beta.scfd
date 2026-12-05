@@ -4,6 +4,7 @@ export {
   useScfdConsole,
   type ConsoleNavigation,
   type ConsolePlace,
+  type DeclaredPostPublisher,
   type ScfdConsole,
   type ScfdConsoleOptions,
   type PipelineDraft,

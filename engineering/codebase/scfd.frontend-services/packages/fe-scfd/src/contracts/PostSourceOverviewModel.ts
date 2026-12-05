@@ -152,6 +152,12 @@ export interface PostSourceOverviewModel {
   readonly health: PostSourceHealthModel;
 }
 
+/** The longest publisher key, as `PostSourceConstants.MaxPostPublisherKeyLength` of the be contract (characters). */
+export const PostPublisherKeyMaxLength = 64;
+
+/** A publisher key: lowercase snake_case, as the service checks a declared one. */
+export const PostPublisherKeyPattern = /^[a-z0-9]+(?:_[a-z0-9]+)*$/;
+
 /** Mirrors `PostPublisherModel`: a publisher whose channels or branches are its sources. */
 export interface PostPublisherModel {
   readonly id: string;
@@ -159,12 +165,18 @@ export interface PostPublisherModel {
   readonly key: string;
   readonly name: string;
   readonly description?: string;
+  /** Whether the publisher was declared. */
+  readonly isDeclared: boolean;
+  /** When the publisher was declared. */
+  readonly createdAt: string;
+  /** When the publisher was last saved; omitted for one nothing saved since the store began keeping the time. */
+  readonly updatedAt?: string;
 }
 
-/** Declares a post publisher, idempotent by key or name. */
+/** Declares a post publisher; a taken key or name returns that publisher unchanged, the key's holder first. */
 export interface PostPublisherDraft {
-  /** A slug of at most 64 lowercase letters, digits and inner hyphens; derived from the name when omitted. */
-  readonly key?: string;
+  /** Matches `PostPublisherKeyPattern` within `PostPublisherKeyMaxLength`; a missing or blank one is refused. */
+  readonly key: string;
   readonly name: string;
   readonly description?: string;
 }

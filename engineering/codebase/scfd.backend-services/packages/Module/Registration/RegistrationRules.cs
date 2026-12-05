@@ -257,14 +257,14 @@ internal static partial class RegistrationRules
         return ValidateLimits(merged) is { } error ? (stored, error) : (merged, null);
     }
 
-    /// <summary>Normalizes a stated post publisher key: trimmed, lowercased, snake_case within
-    /// <see cref="PostSourceConstants.MaxPostPublisherKeyLength"/>; null when the request states none.</summary>
+    /// <summary>Normalizes a post publisher's key: trimmed, lowercased, snake_case within
+    /// <see cref="PostSourceConstants.MaxPostPublisherKeyLength"/>; a missing or blank one is refused.</summary>
     public static (string? Key, AppError? Error) NormalizePostPublisherKey(string? key)
     {
         var value = key?.Trim().ToLowerInvariant();
 
         if (string.IsNullOrEmpty(value))
-            return (null, null);
+            return (null, RegistrationErrors.Invalid("A publisher needs a key."));
 
         return value.Length <= PostSourceConstants.MaxPostPublisherKeyLength && PostPublisherKeyPattern().IsMatch(value)
             ? (value, null)
@@ -272,44 +272,33 @@ internal static partial class RegistrationRules
                 $"The key must be 1–{PostSourceConstants.MaxPostPublisherKeyLength} lowercase letters, digits and single inner underscores."));
     }
 
-    /// <summary>Derives a post publisher's key from its name: accents and apostrophes dropped, every other run outside
-    /// a–z and 0–9 one underscore, cut to <see cref="PostSourceConstants.MaxPostPublisherKeyLength"/>; <c>publisher</c> when
-    /// nothing is left.</summary>
-    public static string DerivePostPublisherKey(string name)
+    /// <summary>Declares the publisher of a source that names none: its site, named by the handle (cut to the name limit) and
+    /// keyed by the handle's snake_case form. A handle with no a–z or 0–9 gives no key and is refused.</summary>
+    public static (PostPublisherDeclaration? Declaration, AppError? Error) SitePublisher(string handle)
     {
-        var folded = ApostrophePattern().Replace(name.Normalize(NormalizationForm.FormKD).ToLowerInvariant(), string.Empty);
+        var key = SitePublisherKey(handle);
+
+        if (key.Length == 0)
+            return (null, RegistrationErrors.Invalid(
+                "The handle holds no a–z or 0–9 to key a publisher: an operator must name the publisher."));
+
+        return (new PostPublisherDeclaration
+        {
+            Key = key,
+            Name = handle.Length <= RegistrationConstants.MaxNameLength ? handle : handle[..RegistrationConstants.MaxNameLength],
+        }, null);
+    }
+
+    /// <summary>Writes a handle in snake_case: accents and apostrophes dropped, every other run outside a–z and 0–9 one
+    /// underscore, cut to <see cref="PostSourceConstants.MaxPostPublisherKeyLength"/>; empty when nothing is left.</summary>
+    private static string SitePublisherKey(string handle)
+    {
+        var folded = ApostrophePattern().Replace(handle.Normalize(NormalizationForm.FormKD).ToLowerInvariant(), string.Empty);
         var slug = NonSlugPattern().Replace(folded, "_").Trim('_');
 
-        if (slug.Length > PostSourceConstants.MaxPostPublisherKeyLength)
-            slug = slug[..PostSourceConstants.MaxPostPublisherKeyLength].TrimEnd('_');
-
-        return slug.Length == 0 ? "publisher" : slug;
-    }
-
-    /// <summary>Declares the publisher of a source that names none: its site, named by the handle (cut to the name limit) and
-    /// keyed by the handle's snake_case form. A handle with no a–z or 0–9 states no key, so it takes a free <c>publisher</c> one.</summary>
-    public static PostPublisherDeclaration SitePublisher(string handle)
-    {
-        var key = DerivePostPublisherKey(handle);
-
-        return new PostPublisherDeclaration
-        {
-            Name = handle.Length <= RegistrationConstants.MaxNameLength ? handle : handle[..RegistrationConstants.MaxNameLength],
-            Key = key == "publisher" ? null : key,
-        };
-    }
-
-    /// <summary>Numbers a derived key another publisher holds, <c>{key}_{ordinal}</c> within
-    /// <see cref="PostSourceConstants.MaxPostPublisherKeyLength"/>; the first ordinal is the key itself.</summary>
-    public static string NumberPostPublisherKey(string key, int ordinal)
-    {
-        if (ordinal < 2)
-            return key;
-
-        var suffix = "_" + ordinal.ToString(CultureInfo.InvariantCulture);
-        var room = PostSourceConstants.MaxPostPublisherKeyLength - suffix.Length;
-
-        return (key.Length <= room ? key : key[..room].TrimEnd('_')) + suffix;
+        return slug.Length <= PostSourceConstants.MaxPostPublisherKeyLength
+            ? slug
+            : slug[..PostSourceConstants.MaxPostPublisherKeyLength].TrimEnd('_');
     }
 
     /// <summary>Normalizes a post publisher's description: trimmed, null when blank, within

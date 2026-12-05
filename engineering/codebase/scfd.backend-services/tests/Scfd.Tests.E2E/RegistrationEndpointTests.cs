@@ -54,6 +54,17 @@ public sealed class RegistrationEndpointTests(ScfdApiFixture fixture)
     }
 
     [Fact]
+    public async Task PostPublisher_ShouldAnswer400Problem_WhenTheKeyIsMissing()
+    {
+        using var client = fixture.CreateClient(ScfdApiFixture.OperatorKey);
+
+        using var missing = await PostAsync(client, "/api/post-publishers", """{"name":"Keyless"}""");
+
+        missing.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        missing.Content.Headers.ContentType?.MediaType.Should().Be("application/problem+json");
+    }
+
+    [Fact]
     public async Task PostSource_ShouldReadAndWriteCamelCaseEnums_WhenTheOperatorRegistersIt()
     {
         using var client = fixture.CreateClient(ScfdApiFixture.OperatorKey);

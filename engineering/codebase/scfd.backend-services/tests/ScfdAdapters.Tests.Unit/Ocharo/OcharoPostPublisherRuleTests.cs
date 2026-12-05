@@ -76,7 +76,7 @@ public sealed class OcharoPostPublisherRuleTests
         var setup = Value(await provisioner.EnsureAsync(postPublisherIds: ["afisha"]));
         Guid postSourceId = setup.PostSources[0].PostSourceId;
 
-        var operatorPublisher = Value(await registry.DeclarePostPublisherAsync(new() { Name = "Operator's own publisher" }));
+        var operatorPublisher = Value(await registry.DeclarePostPublisherAsync(new() { Key = "operators_own_publisher", Name = "Operator's own publisher" }));
         Value(await registry.UpdatePostSourceAsync(postSourceId, new() { PostPublisherId = operatorPublisher.Id }));
         Value(await provisioner.EnsureAsync(postPublisherIds: ["afisha"]));
 

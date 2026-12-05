@@ -92,7 +92,7 @@ public abstract class PostSourceOverviewBrokerConformance
     {
         var context = await ContextAsync();
         var second = await PostSourceAsync("b-" + Unique() + ".example");
-        var publisher = Value(await Registry.DeclarePostPublisherAsync(new PostPublisherDeclaration { Name = "Publisher " + Unique() }));
+        var publisher = Value(await Registry.DeclarePostPublisherAsync(new PostPublisherDeclaration { Key = "publisher_" + Unique(), Name = "Publisher " + Unique() }));
         Value(await Registry.UpdatePostSourceAsync(second.Id, new PostSourceUpdate { Name = " A Second ", PostPublisherId = publisher.Id }));
 
         var overviews = Own(await Overview.ListOverviewAsync());

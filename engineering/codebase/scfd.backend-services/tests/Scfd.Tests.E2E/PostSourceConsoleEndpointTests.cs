@@ -42,18 +42,18 @@ public sealed class PostSourceConsoleEndpointTests(ScfdApiFixture fixture)
         using var admin = fixture.CreateClient(ScfdApiFixture.OperatorKey);
         var lane = await LaneAsync(admin);
 
-        var publisher = await DataAsync(await admin.PostAsync("/api/post-publishers", Json(new { name = "Afisha", description = "Listings" })));
-        var again = await DataAsync(await admin.PostAsync("/api/post-publishers", Json(new { name = "AFISHA" })));
+        var publisher = await DataAsync(await admin.PostAsync("/api/post-publishers", Json(new { key = "afisha", name = "Afisha", description = "Listings" })));
+        var again = await DataAsync(await admin.PostAsync("/api/post-publishers", Json(new { key = "afisha_again", name = "AFISHA" })));
         var postPublisherId = publisher.GetProperty("id").GetString();
         again.GetProperty("id").GetString().Should().Be(postPublisherId);
         again.GetProperty("name").GetString().Should().Be("Afisha", "a declaration never renames a publisher");
-        publisher.GetProperty("key").GetString().Should().Be("afisha", "a request without a key derives it from the name");
-        Keys(publisher).Should().BeEquivalentTo("id", "key", "name", "description");
+        publisher.GetProperty("key").GetString().Should().Be("afisha");
+        Keys(publisher).Should().BeEquivalentTo("id", "key", "name", "description", "isDeclared", "createdAt", "updatedAt");
 
         var listed = (await DataAsync(await admin.GetAsync($"/api/post-publishers"))).EnumerateArray().ToList();
 
         listed.Select(value => value.GetProperty("id").GetString()).Should().Contain(postPublisherId);
-        Keys(listed.Single(value => value.GetProperty("id").GetString() == postPublisherId)).Should().BeEquivalentTo("id", "key", "name", "description");
+        Keys(listed.Single(value => value.GetProperty("id").GetString() == postPublisherId)).Should().BeEquivalentTo("id", "key", "name", "description", "isDeclared", "createdAt", "updatedAt");
 
         var named = await DataAsync(await admin.PutAsJsonAsync($"/api/post-sources/{lane.PostSourceId}", new { name = "Afisha.uz", postPublisherId }));
 

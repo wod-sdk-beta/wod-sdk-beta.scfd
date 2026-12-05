@@ -20,6 +20,7 @@ public sealed class OcharoSelectorTests
         {
             Id = Guid.Parse($"00000000-0000-7000-8000-0000000001{index:D2}"), Key = id,
             Name = OcharoPostSourceRegistry.Current.PostPublishers.Single(publisher => publisher.Id == id).Name,
+            IsDeclared = true, CreatedAt = DateTimeOffset.UnixEpoch,
         }))
         .ToDictionary(row => row.Id, row => row.PostPublisher);
 
@@ -94,7 +95,7 @@ public sealed class OcharoSelectorTests
     public void Resolve_WithFollowRegistry_ShouldBindEveryProvisionedPublisher_InRegistryRankOrder_KeepingTheOverrides()
     {
         // Out of rank order, with Teplo (rank 2) that the file does not list and a publisher the registry does not know.
-        var stranger = new PostPublisherModel { Id = Guid.Parse("00000000-0000-7000-8000-000000000999"), Key = "not_a_publisher", Name = "Not a publisher" };
+        var stranger = new PostPublisherModel { Id = Guid.Parse("00000000-0000-7000-8000-000000000999"), Key = "not_a_publisher", Name = "Not a publisher", IsDeclared = true, CreatedAt = DateTimeOffset.UnixEpoch };
         var container = new[] { "uzexpocentre", "teplo", "caex", "afisha", "hunarmand" }.Select(GroupOf).Append(stranger).ToList();
 
         var resolved = OcharoSelector.Current.Resolve(container).ValueOrThrow();
@@ -154,7 +155,7 @@ public sealed class OcharoSelectorTests
     [Fact]
     public void Resolve_WithFollowRegistry_ShouldRefuseAContainerWithNoRegistryPublisher()
     {
-        var stranger = new PostPublisherModel { Id = Guid.Parse("00000000-0000-7000-8000-000000000999"), Key = "not_a_publisher", Name = "Not a publisher" };
+        var stranger = new PostPublisherModel { Id = Guid.Parse("00000000-0000-7000-8000-000000000999"), Key = "not_a_publisher", Name = "Not a publisher", IsDeclared = true, CreatedAt = DateTimeOffset.UnixEpoch };
 
         foreach (IReadOnlyList<PostPublisherModel> container in new IReadOnlyList<PostPublisherModel>[] { [], [stranger] })
         {
@@ -362,7 +363,7 @@ public sealed class OcharoSelectorTests
     private static PostPublisherModel GroupOf(string id)
     {
         var publisher = OcharoPostSourceRegistry.Current.PostPublishers.Single(publisher => publisher.Id == id);
-        return new PostPublisherModel { Id = Guid.Parse($"00000000-0000-7000-8000-000000000{publisher.Rank:D3}"), Key = id, Name = publisher.Name };
+        return new PostPublisherModel { Id = Guid.Parse($"00000000-0000-7000-8000-000000000{publisher.Rank:D3}"), Key = id, Name = publisher.Name, IsDeclared = true, CreatedAt = DateTimeOffset.UnixEpoch };
     }
 
     private static SelectorPostFacts Post(string publisher, PostKind kind, IReadOnlyList<PostTag> tags)

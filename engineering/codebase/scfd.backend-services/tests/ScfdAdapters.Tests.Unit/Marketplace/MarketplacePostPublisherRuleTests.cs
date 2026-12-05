@@ -63,7 +63,7 @@ public sealed class MarketplacePostPublisherRuleTests
         Value(await provisioner.EnsureAsync(MarketplaceProfiles.Haven));
         var olx = Value(await registry.ListPostSourcesAsync()).Single(source => source.Handle == MarketplaceSite.Olx.Handle);
 
-        var operatorPublisher = Value(await registry.DeclarePostPublisherAsync(new() { Name = "Operator's own publisher" }));
+        var operatorPublisher = Value(await registry.DeclarePostPublisherAsync(new() { Key = "operators_own_publisher", Name = "Operator's own publisher" }));
         Value(await registry.UpdatePostSourceAsync(olx.Id, new() { PostPublisherId = operatorPublisher.Id }));
         Value(await provisioner.EnsureAsync(MarketplaceProfiles.Haven));
 

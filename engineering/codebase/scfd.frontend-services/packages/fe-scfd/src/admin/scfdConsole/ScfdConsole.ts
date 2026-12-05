@@ -29,6 +29,7 @@ import {
   type RunModel,
   type ScheduleModel,
   type PostSourceCapabilitiesModel,
+  type PostPublisherDraft,
   type PostPublisherModel,
   type PostSourceModel,
   type PostSourceOverviewModel,
@@ -78,6 +79,13 @@ export type { PipelineTab, PostSourceTab };
 export interface ActionOptions {
   /** No success or failure notice: the caller shows the outcome inline. */
   readonly quiet?: boolean;
+}
+
+/** What declaring a publisher answered. */
+export interface DeclaredPostPublisher {
+  readonly publisher: PostPublisherModel;
+  /** The pool already held it, for its key or its name, so nothing was created. */
+  readonly isExisting: boolean;
 }
 
 /** Names a place in the console, so a panel can link to it without knowing the host app's routes. */
@@ -796,11 +804,12 @@ export function createScfdConsole(options: ScfdConsoleOptions) {
 
   /**
    * Runs one explicit mutation; repeat clicks cannot issue duplicate requests. Resolves `true` on success. `quiet`
-   * sends no success or failure notice, so the caller shows the outcome inline.
+   * sends no success or failure notice, so the caller shows the outcome inline. A `success` function words the notice
+   * from the answer, and sends none when it returns nothing.
    */
   async function mutate<T>(
     operation: (api: ScfdClient, signal: AbortSignal) => Promise<Result<T, ApiFailure>>,
-    success: string,
+    success: string | (() => string | undefined),
     { quiet = false }: ActionOptions = {},
   ): Promise<boolean> {
     if (!client.value || pending.value) return false;
@@ -826,10 +835,11 @@ export function createScfdConsole(options: ScfdConsoleOptions) {
         await refresh();
         return false;
       }
-      if (quiet) {
+      const said = typeof success === 'function' ? success() : success;
+      if (quiet || !said) {
         // The caller shows the change inline.
-      } else if (options.feedback) options.feedback.notify({ tone: NoticeTone.Success, title: success });
-      else notice.value = success;
+      } else if (options.feedback) options.feedback.notify({ tone: NoticeTone.Success, title: said });
+      else notice.value = said;
       await refresh();
       return true;
     } finally {
@@ -1144,19 +1154,33 @@ export function createScfdConsole(options: ScfdConsoleOptions) {
     );
   }
 
-  /** Declares a publisher in the pool; resolves the publisher, or nothing on failure. */
-  async function createPublisher(name: string, description?: string): Promise<PostPublisherModel | undefined> {
-    let created: PostPublisherModel | undefined;
-    const trimmed = description?.trim();
-    await mutate(async (api, signal) => {
-      const result = await api.createPostPublisher(
-        { name: name.trim(), ...(trimmed ? { description: trimmed } : {}) },
-        signal,
-      );
-      if (result.ok && !signal.aborted) created = result.value;
-      return result;
-    }, `Publisher ${name.trim()} created.`);
-    return created;
+  /**
+   * Declares a publisher in the pool; resolves what the service answered, or nothing on failure. The answer does not
+   * say whether it created the publisher, so the list is read first: a publisher already in it is an existing one,
+   * which gets no "created" notice.
+   */
+  async function createPublisher(draft: PostPublisherDraft): Promise<DeclaredPostPublisher | undefined> {
+    let declared: DeclaredPostPublisher | undefined;
+    const name = draft.name.trim();
+    const description = draft.description?.trim();
+    await mutate(
+      async (api, signal) => {
+        const held = await api.listPostPublishers(signal);
+        if (!held.ok) return ResultExtensions.fail(held.failure);
+        const result = await api.createPostPublisher(
+          { key: draft.key.trim(), name, ...(description ? { description } : {}) },
+          signal,
+        );
+        if (result.ok && !signal.aborted)
+          declared = {
+            publisher: result.value,
+            isExisting: held.value.some((publisher) => publisher.id === result.value.id),
+          };
+        return result;
+      },
+      () => (declared && !declared.isExisting ? `Publisher ${name} created.` : undefined),
+    );
+    return declared;
   }
 
   /** Reads a source's posts, newest first; the caller holds them. */

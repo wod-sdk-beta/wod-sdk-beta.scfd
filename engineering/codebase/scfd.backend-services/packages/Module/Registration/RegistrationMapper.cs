@@ -66,6 +66,9 @@ internal static class RegistrationMapper
         Key = row.Key,
         Name = row.Name,
         Description = row.Description,
+        IsDeclared = row.IsDeclared,
+        CreatedAt = row.CreatedAt,
+        UpdatedAt = row.UpdatedAt,
     };
 
     public static PipelineModel ToModel(this PipelineRow row, IEnumerable<ScheduleRow> schedules) => new()

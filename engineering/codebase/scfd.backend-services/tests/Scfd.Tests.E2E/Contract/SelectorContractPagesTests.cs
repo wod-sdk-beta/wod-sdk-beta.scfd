@@ -58,7 +58,7 @@ public sealed class SelectorContractPagesTests
 
         // One container, one publisher, one source in it: the selector follows the publisher, and the source belongs to it.
         string tenantId = await CreateAsync(client, "/api/tenants", new { slug = "selector-contract", name = "Selector contract" });
-        string postPublisherId = await PostAsync(client, "/api/post-publishers", new { name = "Example publisher" }, HttpStatusCode.OK);
+        string postPublisherId = await PostAsync(client, "/api/post-publishers", new { key = "example_publisher", name = "Example publisher" }, HttpStatusCode.OK);
         string postSourceId = await CreateAsync(client, "/api/post-sources", new
         {
             family = "site", handle = PostSourceHost, posture = "ownFetch",

@@ -1,6 +1,8 @@
 using AwesomeAssertions;
+using WoW.Two.Sdk.Beta.Be.Foundation.Errors;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module.Registration;
 using WoW.Two.Sdk.Beta.Be.Scfd.Pipelines;
+using WoW.Two.Sdk.Beta.Be.Scfd.Registration;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
 using WoW.Two.Sdk.Beta.Be.Scfd.Tenants;
 
@@ -440,25 +442,53 @@ public sealed class RegistrationRulesTests
     }
 
     [Theory]
-    [InlineData("Afisha Uzbekistan", "afisha_uzbekistan")]
-    [InlineData("  Tashkent Women's International Publisher ", "tashkent_womens_international_publisher")]
-    [InlineData("Yangi O‘zbekiston", "yangi_ozbekiston")]
-    [InlineData("Café & Co. (24/7)", "cafe_co_24_7")]
-    [InlineData("Афиша", "publisher")]
-    public void DerivePostPublisherKey_ShouldWriteTheNameInSnakeCase(string name, string expected)
+    [InlineData("mstar.uz", "mstar_uz")]
+    [InlineData("tg:anons", "tg_anons")]
+    [InlineData("yangi-o‘zbekiston", "yangi_ozbekiston")]
+    [InlineData("café_&_co.(24/7)", "cafe_co_24_7")]
+    [InlineData("афиша24", "24")]
+    public void SitePublisher_ShouldKeyTheHandleInSnakeCase(string handle, string key)
     {
-        RegistrationRules.DerivePostPublisherKey(name).Should().Be(expected);
-        RegistrationRules.NormalizePostPublisherKey(expected).Should().Be((expected, null));
+        var (declaration, error) = RegistrationRules.SitePublisher(handle);
+
+        error.Should().BeNull();
+        declaration.Should().Be(new PostPublisherDeclaration { Key = key, Name = handle });
+        RegistrationRules.NormalizePostPublisherKey(key).Should().Be((key, null));
     }
 
     [Fact]
-    public void NumberPostPublisherKey_ShouldStayWithinTheLongestKey_WithoutADoubledUnderscore()
+    public void SitePublisher_ShouldCutTheKeyAndTheName_WhenTheHandleIsLong()
     {
-        var key = new string('a', PostSourceConstants.MaxPostPublisherKeyLength - 3) + "_bb";
+        var head = new string('a', PostSourceConstants.MaxPostPublisherKeyLength - 1);
+        var handle = head + "." + new string('b', RegistrationConstants.MaxNameLength);
 
-        RegistrationRules.NumberPostPublisherKey("afisha", 1).Should().Be("afisha");
-        RegistrationRules.NumberPostPublisherKey("afisha", 2).Should().Be("afisha_2");
-        RegistrationRules.NumberPostPublisherKey(key, 2).Should().Be(key[..^3] + "_2");
+        var (declaration, _) = RegistrationRules.SitePublisher(handle);
+
+        declaration.Should().Be(new PostPublisherDeclaration { Key = head, Name = handle[..RegistrationConstants.MaxNameLength] });
+    }
+
+    [Theory]
+    [InlineData("афиша")]
+    [InlineData("_._")]
+    public void SitePublisher_ShouldFail_WhenTheHandleHoldsNothingToKeyBy(string handle)
+    {
+        var (declaration, error) = RegistrationRules.SitePublisher(handle);
+
+        declaration.Should().BeNull();
+        error!.Type.Should().Be(AppErrorType.Validation);
+        error.Message.Should().Contain("an operator must name the publisher");
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("  ")]
+    public void NormalizePostPublisherKey_ShouldFail_WhenTheKeyIsMissingOrBlank(string? key)
+    {
+        var (value, error) = RegistrationRules.NormalizePostPublisherKey(key);
+
+        value.Should().BeNull();
+        error!.Type.Should().Be(AppErrorType.Validation);
     }
 
     [Theory]

@@ -177,7 +177,10 @@ public sealed partial class FakeRegistrationBroker(TimeProvider? time = null) : 
             if (registration.PostPublisherId is { } named && !publishers.Exists(publisher => publisher.Id == named))
                 return Fail<PostSourceModel>(RegistrationErrors.PostPublisherNotFound(named));
 
-            var postPublisherId = registration.PostPublisherId ?? SitePublisherId(handle);
+            if ((registration.PostPublisherId ?? SitePublisherId(handle)) is not { } postPublisherId)
+                return Fail<PostSourceModel>(RegistrationErrors.Invalid(
+                    "The handle holds no a–z or 0–9 to key a publisher: an operator must name the publisher."));
+
             var now = Clock.GetUtcNow();
             var source = new PostSourceModel
             {
@@ -272,9 +275,9 @@ public sealed partial class FakeRegistrationBroker(TimeProvider? time = null) : 
         if (Name(declaration.Name, RegistrationConstants.MaxNameLength) is not { } name)
             return Fail<PostPublisherModel>(RegistrationErrors.Invalid("The name is malformed."));
 
-        var key = Optional(declaration.Key)?.ToLowerInvariant();
-
-        if (key is not null && (key.Length > PostSourceConstants.MaxPostPublisherKeyLength || !PostPublisherKeyPattern().IsMatch(key)))
+        if (Optional(declaration.Key)?.ToLowerInvariant() is not { } key)
+            return Fail<PostPublisherModel>(RegistrationErrors.Invalid("A publisher needs a key."));
+        if (key.Length > PostSourceConstants.MaxPostPublisherKeyLength || !PostPublisherKeyPattern().IsMatch(key))
             return Fail<PostPublisherModel>(RegistrationErrors.Invalid("The key is malformed."));
 
         var description = Optional(declaration.Description);
@@ -284,18 +287,22 @@ public sealed partial class FakeRegistrationBroker(TimeProvider? time = null) : 
 
         lock (gate)
         {
-            var existing = (key is null ? null : publishers.Find(publisher => publisher.Key == key))
+            var existing = publishers.Find(publisher => publisher.Key == key)
                 ?? publishers.Find(publisher => string.Equals(publisher.Name, name, StringComparison.OrdinalIgnoreCase));
 
             if (existing is not null)
                 return Ok(existing);
 
+            var now = Clock.GetUtcNow();
             var publisher = new PostPublisherModel
             {
-                Id = Guid.CreateVersion7(Clock.GetUtcNow()),
-                Key = key ?? FreePublisherKey(name),
+                Id = Guid.CreateVersion7(now),
+                Key = key,
                 Name = name,
                 Description = description,
+                IsDeclared = true,
+                CreatedAt = now,
+                UpdatedAt = now,
             };
             publishers.Add(publisher);
             return Ok(publisher);
@@ -494,45 +501,32 @@ public sealed partial class FakeRegistrationBroker(TimeProvider? time = null) : 
     private static string? Optional(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
 
     /// <summary>Returns the publisher of a source that names none, as the module declares it: its site, named by the handle and
-    /// keyed by the handle's snake_case form.</summary>
-    private Guid SitePublisherId(string handle)
+    /// keyed by the handle's snake_case form; null when the handle holds no a–z or 0–9.</summary>
+    private Guid? SitePublisherId(string handle)
     {
-        var key = Slug(handle);
+        var key = SiteKey(handle);
+
+        if (key.Length == 0)
+            return null;
+
         var declared = DeclarePostPublisherAsync(new PostPublisherDeclaration
         {
+            Key = key,
             Name = handle.Length <= RegistrationConstants.MaxNameLength ? handle : handle[..RegistrationConstants.MaxNameLength],
-            Key = key == "publisher" ? null : key,
         }).GetAwaiter().GetResult();
 
         return ((Result<PostPublisherModel>.Success)declared).Value.Id;
     }
 
-    /// <summary>Slugs a name as the module does; <c>publisher</c> when nothing is left.</summary>
-    private static string Slug(string name)
+    /// <summary>Writes a handle in snake_case as the module does; empty when nothing is left.</summary>
+    private static string SiteKey(string handle)
     {
-        var folded = ApostrophePattern().Replace(name.Normalize(NormalizationForm.FormKD).ToLowerInvariant(), string.Empty);
+        var folded = ApostrophePattern().Replace(handle.Normalize(NormalizationForm.FormKD).ToLowerInvariant(), string.Empty);
         var slug = NonSlugPattern().Replace(folded, "_").Trim('_');
 
-        if (slug.Length > PostSourceConstants.MaxPostPublisherKeyLength)
-            slug = slug[..PostSourceConstants.MaxPostPublisherKeyLength].TrimEnd('_');
-        return slug.Length == 0 ? "publisher" : slug;
-    }
-
-    /// <summary>Derives a publisher's key from its name as the module does, numbered past the ones held; the caller holds
-    /// the gate.</summary>
-    private string FreePublisherKey(string name)
-    {
-        var slug = Slug(name);
-        var candidate = slug;
-
-        for (var ordinal = 2; publishers.Exists(publisher => publisher.Key == candidate); ordinal++)
-        {
-            var suffix = "_" + ordinal.ToString(CultureInfo.InvariantCulture);
-            var room = PostSourceConstants.MaxPostPublisherKeyLength - suffix.Length;
-            candidate = (slug.Length <= room ? slug : slug[..room].TrimEnd('_')) + suffix;
-        }
-
-        return candidate;
+        return slug.Length <= PostSourceConstants.MaxPostPublisherKeyLength
+            ? slug
+            : slug[..PostSourceConstants.MaxPostPublisherKeyLength].TrimEnd('_');
     }
 
     private static string? Handle(PostSourceFamily family, string? raw)

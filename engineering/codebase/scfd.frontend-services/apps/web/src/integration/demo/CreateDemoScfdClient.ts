@@ -39,7 +39,12 @@ import {
   RunStatus,
   PostSourceReadiness,
 } from '@wow-two-beta/fe-scfd/contracts';
-import { PostSourceRunLimits, PostSourceScopeSchemaId } from '@wow-two-beta/fe-scfd/contracts';
+import {
+  PostPublisherKeyMaxLength,
+  PostPublisherKeyPattern,
+  PostSourceRunLimits,
+  PostSourceScopeSchemaId,
+} from '@wow-two-beta/fe-scfd/contracts';
 import { demoSubjects, demoProcessedCount, demoProcessedPage, demoProcessedPost } from './DemoAiData';
 import { DemoResource, DemoItem, DemoSegment, DemoHttpMethod } from './DemoRoute';
 
@@ -244,8 +249,7 @@ const DemoNewEntries: readonly {
   },
 ];
 
-/** Each publisher's line on its tile. */
-/** The key the server derives from a publisher's name. */
+/** A seed publisher's key, its name in snake_case; the declare route takes only a stated key. */
 const demoKeyOf = (name: string): string =>
   name
     .normalize('NFKD')
@@ -253,10 +257,10 @@ const demoKeyOf = (name: string): string =>
     .replace(/[\u0300-\u036f\u02bb\u02bc\u2018\u2019'`]/g, '')
     .replace(/[^a-z0-9]+/g, '_')
     .replace(/^_+|_+$/g, '')
-    .slice(0, 64)
-    .replace(/_+$/, '') || 'publisher';
+    .slice(0, PostPublisherKeyMaxLength)
+    .replace(/_+$/, '');
 
-/** Numbers a derived key past the ones other publishers hold. */
+/** Numbers a seed publisher's key past the ones other publishers hold. */
 const freeDemoKey = (key: string, taken: readonly string[]): string => {
   let candidate = key;
   for (let ordinal = 2; taken.includes(candidate); ordinal++)
@@ -264,6 +268,7 @@ const freeDemoKey = (key: string, taken: readonly string[]): string => {
   return candidate;
 };
 
+/** Each publisher's line on its tile. */
 const DemoPublishers: readonly { readonly name: string; readonly description: string }[] = [
   { name: 'Afisha', description: 'Event listings across Uzbekistan.' },
   { name: 'Anons', description: 'Event announcements.' },
@@ -310,10 +315,13 @@ export function createDemoScfdClient(): ScfdClient {
   const tenantId = fixed(1);
   const ago = (minutes: number) => new Date(Date.now() - minutes * 60_000).toISOString();
   const tenants = [{ id: tenantId, slug: 'ocharo', name: 'Ocharo', state: 'active', createdAtUtc: ago(60 * 24 * 30) }];
+  /** A publisher declared at `at` and not saved since. */
+  const declaredAt = (at: string) => ({ isDeclared: true, createdAt: at, updatedAt: at });
   const publishers: PostPublisherModel[] = DemoPublishers.map((publisher, index) => ({
     id: fixed(100 + index),
     key: demoKeyOf(publisher.name),
     ...publisher,
+    ...declaredAt(ago(60 * 24 * 30)),
   }));
   /** The id of the publisher of this name, declared on first use, as the service files a set-up source under its site's. */
   const postPublisherId = (name: string) => {
@@ -326,6 +334,7 @@ export function createDemoScfdClient(): ScfdClient {
         publishers.map((publisher) => publisher.key),
       ),
       name,
+      ...declaredAt(now()),
     };
     publishers.push(row);
     return row.id;
@@ -1461,6 +1470,12 @@ export function createDemoScfdClient(): ScfdClient {
 
   const reply = (data: unknown) => Response.json({ data });
   const missing = () => Response.json({ title: 'Not found in this demo workspace' }, { status: 404 });
+  /** The service's 400 for a request it refuses, as its problem details word it. */
+  const invalid = (detail: string) =>
+    Response.json(
+      { status: 400, detail, code: 'Validation' },
+      { status: 400, headers: { 'content-type': 'application/problem+json' } },
+    );
   const transport: typeof globalThis.fetch = async (input, init) => {
     const request = input instanceof Request ? input : null;
     const url = new URL(request?.url ?? String(input), 'https://demo.scfd.example.test');
@@ -1637,20 +1652,22 @@ export function createDemoScfdClient(): ScfdClient {
       const key = String(body.key ?? '')
         .trim()
         .toLowerCase();
+      if (!key) return invalid('A publisher needs a key.');
+      if (key.length > PostPublisherKeyMaxLength || !PostPublisherKeyPattern.test(key))
+        return invalid(
+          `The key must be 1–${PostPublisherKeyMaxLength} lowercase letters, digits and single inner underscores.`,
+        );
+      // A taken key or name answers its holder unchanged, the key's holder first.
       const existing =
         publishers.find((publisher) => publisher.key === key) ??
         publishers.find((publisher) => publisher.name.toLowerCase() === name.toLowerCase());
       if (existing) return reply(existing);
       const row: PostPublisherModel = {
         id: id(),
-        key:
-          key ||
-          freeDemoKey(
-            demoKeyOf(name),
-            publishers.map((publisher) => publisher.key),
-          ),
+        key,
         name,
         ...(body.description ? { description: String(body.description) } : {}),
+        ...declaredAt(now()),
       };
       publishers.push(row);
       return reply(row);

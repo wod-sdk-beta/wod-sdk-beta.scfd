@@ -208,8 +208,13 @@ internal sealed class ModuleRegistrationBroker(ScfdDbContext db, TimeProvider ti
         }
         else
         {
+            var (declaration, siteError) = RegistrationRules.SitePublisher(handle!);
+
+            if (siteError is not null)
+                return Result<PostSourceModel>.Fail(siteError);
+
             // Declared before the source is tracked: a declaration that races another clears the change tracker.
-            var declared = await DeclarePostPublisherAsync(RegistrationRules.SitePublisher(handle!), cancellationToken);
+            var declared = await DeclarePostPublisherAsync(declaration!, cancellationToken);
 
             if (declared is not Result<PostPublisherModel>.Success { Value: var site })
                 return Result<PostSourceModel>.Fail(((Result<PostPublisherModel>.Failure)declared).Error);
@@ -362,18 +367,20 @@ internal sealed class ModuleRegistrationBroker(ScfdDbContext db, TimeProvider ti
 
         for (var attempt = 1; ; attempt++)
         {
-            if (await FindPublisherAsync(key, name!, cancellationToken) is { } existing)
+            if (await FindPublisherAsync(key!, name!, cancellationToken) is { } existing)
                 return Result<PostPublisherModel>.Ok(existing.ToModel());
 
             var now = Now();
             var publisher = new PostPublisherRow
             {
                 Id = Guid.CreateVersion7(now),
-                Key = key ?? await FreePublisherKeyAsync(name!, cancellationToken),
+                Key = key!,
                 Name = name!,
                 Description = description,
                 IsDeclared = true,
                 CreatedAt = now,
+                // Stated: the interceptor's finer clock reading would make the returned model differ from the stored row.
+                UpdatedAt = now,
             };
             db.PostPublishers.Add(publisher);
 
@@ -385,7 +392,7 @@ internal sealed class ModuleRegistrationBroker(ScfdDbContext db, TimeProvider ti
             }
             catch (DbUpdateException exception) when (attempt < 3 && exception.InnerException is PostgresException { SqlState: UniqueViolation })
             {
-                // A concurrent declaration took the name or the key: the next pass finds its publisher or another free key.
+                // A concurrent declaration took the name or the key: the next pass finds its publisher.
                 db.ChangeTracker.Clear();
             }
         }
@@ -623,31 +630,16 @@ internal sealed class ModuleRegistrationBroker(ScfdDbContext db, TimeProvider ti
     /// <summary>Drops the ticks below a microsecond, which timestamptz does not keep.</summary>
     private static DateTimeOffset ToMicroseconds(DateTimeOffset value) => value.AddTicks(-(value.Ticks % 10));
 
-    /// <summary>Finds the publisher holding the stated key, else the one holding the name, whatever its case, with the
+    /// <summary>Finds the publisher holding the key, else the one holding the name, whatever its case, with the
     /// unique index's own <c>lower</c>.</summary>
-    private async Task<PostPublisherRow?> FindPublisherAsync(string? key, string name, CancellationToken cancellationToken)
+    private async Task<PostPublisherRow?> FindPublisherAsync(string key, string name, CancellationToken cancellationToken)
     {
-        if (key is not null
-            && await db.PostPublishers.AsNoTracking().SingleOrDefaultAsync(row => row.Key == key, cancellationToken) is { } keyed)
+        if (await db.PostPublishers.AsNoTracking().SingleOrDefaultAsync(row => row.Key == key, cancellationToken) is { } keyed)
             return keyed;
 
         return await RelationalQueryableExtensions.FromSql(db.PostPublishers,
                 $"SELECT * FROM scfd.post_publishers WHERE lower(name) = lower({name})")
             .AsNoTracking().SingleOrDefaultAsync(cancellationToken);
-    }
-
-    /// <summary>Returns the key derived from the name, numbered past the ones other publishers hold.</summary>
-    private async Task<string> FreePublisherKeyAsync(string name, CancellationToken cancellationToken)
-    {
-        var derived = RegistrationRules.DerivePostPublisherKey(name);
-
-        for (var ordinal = 1; ; ordinal++)
-        {
-            var candidate = RegistrationRules.NumberPostPublisherKey(derived, ordinal);
-
-            if (!await db.PostPublishers.AsNoTracking().AnyAsync(row => row.Key == candidate, cancellationToken))
-                return candidate;
-        }
     }
 
     /// <summary>Reads the seeded check policies' keys by identifier.</summary>

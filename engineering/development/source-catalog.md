@@ -42,11 +42,11 @@ Developer, 2026-11-25: every source has a publisher, a lone source included.
   existing source keeps its publisher, as it keeps its name.
 - **A registration that names none.** The source takes its site's publisher: name the handle (cut to 200), key the
   handle in snake_case (`mstar.uz` → `mstar_uz`, `tg:anons` → `tg_anons`). The key's holder is reused, else the name's, else
-  one is declared; a handle with no a–z or 0–9 takes `publisher`, `publisher_2` and on.
+  one is declared. A handle with no a–z or 0–9 gives no key, so the registration is refused with a validation error: an
+  operator must name the publisher.
 - **`key`.** A publisher's identity: lowercase snake_case (no hyphen, no `/`), unique among publishers, at most 64
-  characters, with no product prefix. Setup
-  declares the Ocharo publisher id or the marketplace site key; a request without a key derives it from the name, numbered
-  when taken. Setup and selectors match publishers by key, never by name.
+  characters, with no product prefix. Every declaration states it, and one without a key is refused. Setup declares the
+  Ocharo publisher id or the marketplace site key. Setup and selectors match publishers by key, never by name.
 - **`name`.** The only name a publisher shows, unique in any case; it never changes once declared. A declaration whose key
   or name is taken returns that publisher unchanged, the key's holder first, so a publisher declared by hand under a
   registry publisher's name keeps its own key and the Ocharo selector does not bind it.

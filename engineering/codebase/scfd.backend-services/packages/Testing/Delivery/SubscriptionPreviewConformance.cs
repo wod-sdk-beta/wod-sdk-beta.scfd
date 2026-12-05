@@ -44,7 +44,7 @@ public abstract class SubscriptionPreviewConformance
         var context = await ContextAsync();
         var otherPostSource = await PostSourceAsync(context, "other");
         var sitePublisherId = Value(await Registry.GetPostSourceAsync(otherPostSource)).PostPublisherId;
-        var publisher = Value(await Registry.DeclarePostPublisherAsync(new PostPublisherDeclaration { Name = "Publisher A" }));
+        var publisher = Value(await Registry.DeclarePostPublisherAsync(new PostPublisherDeclaration { Key = "publisher_a", Name = "Publisher A" }));
         Value(await Registry.UpdatePostSourceAsync(context.PostSource, new PostSourceUpdate { Name = "Source A", PostPublisherId = publisher.Id }));
         var fashion = await SaveAsync(context, context.PostSource, "high-fashion", "High fashion event", ["type:event", "domain:style-fashion/high-fashion", "domain:style-fashion"], "Tashkent Fashion Week");
         await SaveAsync(context, context.PostSource, "beauty-expo", "Beauty expo", ["type:event", "domain:" + Beauty, "domain:style-fashion", "topic:cosmetics"]);
