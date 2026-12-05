@@ -122,7 +122,7 @@ async function create() {
             <TextInput v-model="description" placeholder="Event listings across Uzbekistan." maxlength="240" />
           </label>
           <p v-if="existing" class="text-sm font-medium wrap-anywhere" role="status">{{ existing }}</p>
-          <Button :type="ButtonType.Submit" :is-loading="pending" :is-disabled="!canCreate">Create publisher</Button>
+          <Button :type="ButtonType.Submit" :is-loading="pending">Create publisher</Button>
         </form>
       </ModalBody>
     </ModalContent>

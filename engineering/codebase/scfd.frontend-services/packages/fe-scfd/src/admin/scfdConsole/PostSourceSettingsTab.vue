@@ -573,6 +573,7 @@ function saveName() {
                 <TextInput
                   v-model="newPublisher"
                   placeholder="Name a new publisher"
+                  :is-required="true"
                   maxlength="120"
                   class="min-w-0 basis-full"
                   v-bind="{ 'aria-label': 'New publisher name' }"
@@ -592,11 +593,7 @@ function saveName() {
                     'aria-describedby': keyError ? keyErrorId : undefined,
                   }"
                 />
-                <Button
-                  :type="ButtonType.Submit"
-                  :variant="ButtonVariant.Outline"
-                  :is-disabled="pending || !canCreatePublisher"
-                >
+                <Button :type="ButtonType.Submit" :variant="ButtonVariant.Outline" :is-disabled="pending">
                   Create
                 </Button>
                 <p v-if="keyError" :id="keyErrorId" class="basis-full text-destructive" role="alert">{{ keyError }}</p>

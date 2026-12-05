@@ -117,9 +117,26 @@ describe('New publisher forms', () => {
       await form.name.setValue('Afisha Media');
       expect(valueOf(form.key)).toBe('');
       expect(form.key.attributes('required')).toBeDefined();
-      expect(isBlocked(form)).toBe(true);
+      expect(isBlocked(form)).toBe(false);
+
+      // A click runs the browser's own check, which reports the empty field instead of submitting.
+      let asked = 0;
+      form.key.element.addEventListener('invalid', () => (asked += 1));
+      (form.form.get('button[type="submit"]').element as HTMLButtonElement).click();
+      expect(asked).toBe(1);
+
+      // A submit that skips that check creates nothing either.
       await form.form.trigger('submit');
       await flushPromises();
+    }
+    expect(declarations).toEqual([]);
+  });
+
+  it('require a typed name on both forms', async () => {
+    const { forms, declarations } = await mountForms();
+    for (const form of forms) {
+      expect(form.name.attributes('required')).toBeDefined();
+      await submit(form, '', 'afisha_media');
     }
     expect(declarations).toEqual([]);
   });
@@ -136,7 +153,7 @@ describe('New publisher forms', () => {
       await submit(form, 'Afisha Media', typed);
       expect(form.form.element.textContent).toContain(reason);
       expect(form.key.attributes('aria-invalid')).toBe('true');
-      expect(isBlocked(form)).toBe(true);
+      expect(isBlocked(form)).toBe(false);
     }
     expect(declarations).toEqual([]);
   });
