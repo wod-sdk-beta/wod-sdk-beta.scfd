@@ -46,9 +46,12 @@ public sealed class StrictEnumConverterTests
     [Theory]
     [InlineData("""{"property":{"kind":"apartment,house"}}""", true)]
     [InlineData("""{"offers":[{"transaction":"sale"},{"Period":"month,year"}]}""", true)]
+    [InlineData("""{"property":{"kind":1}}""", true)]
+    [InlineData("""{"offers":[{"transaction":"sale"},{"Period":0}]}""", true)]
     [InlineData("""{"qualityFlags":["one,two"],"offers":[{"price":{"amount":1}}]}""", false)]
-    public void HasCombinedEnumValue_ShouldLookOnlyAtEnumFields(string json, bool combined) =>
-        ListingProjection.HasCombinedEnumValue(JsonSerializer.Deserialize<JsonElement>(json)).Should().Be(combined);
+    [InlineData("""{"property":{"kind":"apartment"},"unit":{"rooms":2},"place":{"latitude":41.3}}""", false)]
+    public void HasCombinedOrNumericEnumValue_ShouldLookOnlyAtEnumFields(string json, bool refused) =>
+        ListingProjection.HasCombinedOrNumericEnumValue(JsonSerializer.Deserialize<JsonElement>(json)).Should().Be(refused);
 
     private static JsonSerializerOptions Options(string converter) => converter switch
     {

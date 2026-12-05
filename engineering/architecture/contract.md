@@ -881,6 +881,7 @@ since changed raise nothing.
 ## Wire
 
 - Enums travel as camelCase labels (`ownFetch`, `pendingApproval`); durations as ISO 8601 (`PT1H`); nulls are omitted.
-- A capture whose `extras.listing` holds comma-separated labels in an enum field answers 400 and stores nothing.
+- A capture whose `extras.listing` holds a number or comma-separated labels in an enum field answers 400 and stores
+  nothing.
 - Dictionary keys are camelCased on write (`JsonOptionsConstants.Default`): step keys are lowercase by rule, but any
   consumer-supplied dictionary (a subscription's `context`) loses a leading capital.

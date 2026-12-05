@@ -72,29 +72,32 @@ public sealed record ListingProjection
         }
     }
 
-    /// <summary>Reports whether an enum field of a listing value holds comma-separated names, which name no member.</summary>
-    /// <remarks><see cref="Read"/> returns no projection for such a value, so a writer asks this to reject the listing rather
-    /// than store one nothing reads.</remarks>
+    /// <summary>Reports whether an enum field of a listing value holds a number or comma-separated names, neither of which
+    /// names a member.</summary>
+    /// <remarks><see cref="Read"/> returns no projection for such a value, and the console's post page fails on a number, so
+    /// a writer asks this to reject the listing rather than store it.</remarks>
     /// <param name="value">The contents of a post's listing extra.</param>
-    internal static bool HasCombinedEnumValue(JsonElement value) => HasCombinedEnumValue(value, typeof(ListingProjection));
+    internal static bool HasCombinedOrNumericEnumValue(JsonElement value) =>
+        HasCombinedOrNumericEnumValue(value, typeof(ListingProjection));
 
-    private static bool HasCombinedEnumValue(JsonElement value, Type type)
+    private static bool HasCombinedOrNumericEnumValue(JsonElement value, Type type)
     {
         type = Nullable.GetUnderlyingType(type) ?? type;
         if (type.IsEnum)
-            return value.ValueKind == JsonValueKind.String && value.GetString()!.Contains(',');
+            return value.ValueKind == JsonValueKind.Number
+                || (value.ValueKind == JsonValueKind.String && value.GetString()!.Contains(','));
 
         var info = Wire.GetTypeInfo(type);
 
         return (info.Kind, value.ValueKind) switch
         {
             (JsonTypeInfoKind.Enumerable, JsonValueKind.Array) =>
-                value.EnumerateArray().Any(item => HasCombinedEnumValue(item, info.ElementType!)),
+                value.EnumerateArray().Any(item => HasCombinedOrNumericEnumValue(item, info.ElementType!)),
             (JsonTypeInfoKind.Dictionary, JsonValueKind.Object) =>
-                value.EnumerateObject().Any(entry => HasCombinedEnumValue(entry.Value, info.ElementType!)),
+                value.EnumerateObject().Any(entry => HasCombinedOrNumericEnumValue(entry.Value, info.ElementType!)),
             (JsonTypeInfoKind.Object, JsonValueKind.Object) => value.EnumerateObject().Any(field =>
                 info.Properties.FirstOrDefault(property => string.Equals(property.Name, field.Name, StringComparison.OrdinalIgnoreCase))
-                    is { } known && HasCombinedEnumValue(field.Value, known.PropertyType)),
+                    is { } known && HasCombinedOrNumericEnumValue(field.Value, known.PropertyType)),
             _ => false,
         };
     }
