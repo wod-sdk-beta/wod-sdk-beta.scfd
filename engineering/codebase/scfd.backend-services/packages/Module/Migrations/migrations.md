@@ -103,6 +103,9 @@ pair; a change takes the next free number. Source readers add no schema.
   handle's slug (`mstar.uz` → `mstar-uz`, `tg:anons` → `tg-anons`): the key's holder, else the name's, else a new one; a
   handle with no a–z or 0–9 takes `publisher`, `publisher-2` and on. It writes the publisher into the runs' frozen
   settings too. Its Rollback drops NOT NULL and keeps the publishers.
+- A writer of a post source states every value (`056-drop-post-source-defaults`): `scfd.post_sources` has no default on
+  `permission`, `robots_policy`, `authority`, `retention_class`, `capability_policy`, `state` or `model_processing`, and
+  no `created_by`, which no code wrote. Its Rollback restores the defaults and adds the column empty.
 - A new table is created as `scfd.<plain name>`. The unified listings table will be `scfd.residential`; it does not
   exist yet.
 - No plain name is a Postgres reserved word, so every object kept its old name minus `harvest_`.

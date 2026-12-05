@@ -45,7 +45,5 @@ internal sealed class PostSourceRow
 
     public required DateTimeOffset StateSince { get; set; }
 
-    public string? CreatedBy { get; set; }
-
     public required DateTimeOffset CreatedAt { get; set; }
 }
