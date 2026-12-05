@@ -52,6 +52,7 @@ public sealed class MigrationTests : IAsyncLifetime
         "scfd.processing_results", "scfd.step_attempts", "scfd.taxonomy_nodes", "scfd.post_tags", "scfd.post_work",
         "scfd.post_extractions", "scfd.subjects", "scfd.subject_occurrences", "scfd.subject_relations",
         "scfd.subject_keep_apart", "scfd.subject_flags", "scfd.subject_events", "scfd.processing_runs", "scfd.subscription_selectors", "scfd.catalog_sources", "scfd.source_image_policy",
+        "scfd.stage_kind_rewrites",
     ];
 
     /// <summary>The last ordinal applied before the lint ran in this tier.</summary>
@@ -778,7 +779,7 @@ public sealed class MigrationTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task ApplyPending_ShouldReadTheOldStageKindsInDeliveredLinksAsWorkKinds_AndRollbackShouldRestoreThem()
+    public async Task ApplyPending_ShouldReadTheOldStageKindsInDeliveredLinksAsWorkKinds_AndRollbackShouldRestoreOnlyThose()
     {
         const string migration = "066-payload-stage-kinds";
         Unwrap(await Runner.ApplyPendingAsync("test", CancellationToken.None));
@@ -793,21 +794,33 @@ public sealed class MigrationTests : IAsyncLifetime
         var old = Payload("discover", "harvest", "process", "capture", null);
         var renamed = Payload("post_preview_capture", "post_follow_up_capture", "post_content_processing", "capture", null);
         var settled = Payload("capture", null);
+        // One link was written before 035 and one after it.
+        var mixed = Payload("post_preview_capture", "harvest");
         Guid tenant = Guid.NewGuid(), subscription = Guid.NewGuid();
+        string Event(string item, string payload) =>
+            $"INSERT INTO scfd.subscription_event(subscription_id,event_id,item_id,type,occurred_at,payload) VALUES('{subscription}',gen_random_uuid(),'{item}','post.new',now(),'{payload}');";
         await ExecuteAsync($$"""
             INSERT INTO scfd.tenants(id,slug,name,created_at) VALUES('{{tenant}}','events','Events',now());
             INSERT INTO scfd.subscriptions(id,tenant_id,kind,mode,name,selector,context,selector_version,created_at)
             VALUES('{{subscription}}','{{tenant}}','selector','pull','ocharo-events','{}','{}',1,now());
+            {{Event("old", old)}}
+            {{Event("mixed", mixed)}}
+            {{Event("purged", old)}}
+            {{Event("renamed", renamed)}}
+            {{Event("settled", settled)}}
+            {{Event("unlinked", """{"links":null}""")}}
             INSERT INTO scfd.subscription_event(subscription_id,event_id,item_id,type,occurred_at,payload)
-            VALUES('{{subscription}}',gen_random_uuid(),'old','post.new',now(),'{{old}}'),
-                  ('{{subscription}}',gen_random_uuid(),'renamed','post.new',now(),'{{renamed}}'),
-                  ('{{subscription}}',gen_random_uuid(),'settled','post.new',now(),'{{settled}}'),
-                  ('{{subscription}}',gen_random_uuid(),'unlinked','post.new',now(),'{"links":null}'),
-                  ('{{subscription}}',gen_random_uuid(),'empty','link.state',now(),NULL);
+            VALUES('{{subscription}}',gen_random_uuid(),'empty','link.state',now(),NULL);
             """);
         const string Stored = "SELECT payload::text FROM scfd.subscription_event WHERE item_id = 'old'";
-        const string Untouched = "SELECT string_agg(item_id || ':' || xmin::text, ',' ORDER BY item_id) FROM scfd.subscription_event WHERE item_id <> 'old'";
-        const string Version = "SELECT xmin::text FROM scfd.subscription_event WHERE item_id = 'old'";
+        const string Untouched = "SELECT string_agg(item_id || ':' || xmin::text, ',' ORDER BY item_id) FROM scfd.subscription_event WHERE item_id NOT IN ('old', 'mixed', 'purged')";
+        const string Versions = "SELECT string_agg(item_id || ':' || xmin::text, ',' ORDER BY item_id) FROM scfd.subscription_event";
+        const string Records = """
+            SELECT string_agg(e.item_id || ' ' || array_to_string(r.path, '.') || '=' || r.old_value, ', ' ORDER BY e.item_id COLLATE "C", r.path)
+            FROM scfd.stage_kind_rewrites r JOIN scfd.subscription_event e USING (event_id)
+            """;
+        const string RecordVersions = "SELECT string_agg(event_id::text || array_to_string(path, '.') || ':' || xmin::text, ',' ORDER BY event_id, path) FROM scfd.stage_kind_rewrites";
+        const string TableGone = "SELECT to_regclass('scfd.stage_kind_rewrites') IS NULL";
         Task<bool> Holds(string item, string payload) =>
             ScalarAsync<bool>($"SELECT payload = '{payload}'::jsonb FROM scfd.subscription_event WHERE item_id = '{item}'");
         var before = await ScalarAsync<string>(Stored);
@@ -822,15 +835,34 @@ public sealed class MigrationTests : IAsyncLifetime
         links.Select(link => link.ExternalKey).Should().Equal("0", "1", "2", "3", "4");
         (await Holds("old", renamed)).Should().BeTrue("only the links' run kinds change");
         (await ScalarAsync<string>(Untouched)).Should().Be(untouched, "an event without an old value is not rewritten");
-        var version = await ScalarAsync<string>(Version);
+        (await ScalarAsync<string>(Records)).Should().Be(
+            "mixed links.1.lastCheckRunKind=harvest, "
+            + "old links.0.lastCheckRunKind=discover, old links.1.lastCheckRunKind=harvest, old links.2.lastCheckRunKind=process, "
+            + "purged links.0.lastCheckRunKind=discover, purged links.1.lastCheckRunKind=harvest, purged links.2.lastCheckRunKind=process");
+
+        // An event written since 035 arrives, and a recorded one goes.
+        await ExecuteAsync(Event("later", renamed) + "DELETE FROM scfd.subscription_event WHERE item_id = 'purged';");
+        var versions = await ScalarAsync<string>(Versions);
+        var records = await ScalarAsync<string>(RecordVersions);
         await ExecuteAsync(MigrationSql(migration, "Apply"));
-        (await ScalarAsync<string>(Version)).Should().Be(version, "a rerun finds nothing left to do");
+        (await ScalarAsync<string>(Versions)).Should().Be(versions, "a rerun finds nothing left to do");
+        (await ScalarAsync<string>(RecordVersions)).Should().Be(records, "a rerun records nothing new and loses no record");
 
         Unwrap(await Runner.RollbackAsync(targetOrdinal: 65, CancellationToken.None)).Should().Equal(migration);
 
         (await Holds("old", old)).Should().BeTrue();
-        (await Holds("renamed", old)).Should().BeTrue("the older code reads the old names only");
+        (await Holds("mixed", mixed)).Should().BeTrue("only the recorded path takes its old name");
+        (await Holds("renamed", renamed)).Should().BeTrue("Apply did not change it");
+        (await Holds("later", renamed)).Should().BeTrue("Apply did not change it");
+        Links(await ScalarAsync<string>("SELECT payload::text FROM scfd.subscription_event WHERE item_id = 'later'"))
+            .Select(link => link.LastCheckRunKind).Should().Equal(
+                WorkKind.PostPreviewCapture, WorkKind.PostFollowUpCapture, WorkKind.PostContentProcessing, WorkKind.Capture, null);
         (await Holds("settled", settled)).Should().BeTrue();
+        (await ScalarAsync<long>("SELECT count(*) FROM scfd.subscription_event WHERE item_id = 'purged'")).Should().Be(0);
+        (await ScalarAsync<bool>(TableGone)).Should().BeTrue();
+        var restored = await ScalarAsync<string>(Versions);
+        await ExecuteAsync(MigrationSql(migration, "Rollback"));
+        (await ScalarAsync<string>(Versions)).Should().Be(restored, "a second rollback changes nothing");
     }
 
     /// <summary>Inserts the publisher the fixture sources are filed under, once.</summary>

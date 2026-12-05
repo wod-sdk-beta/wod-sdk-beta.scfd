@@ -144,8 +144,11 @@ pair; a change takes the next free number. Source readers add no schema.
 - A delivered event keeps its links as written, so one from before 035 named a `links[].lastCheckRunKind` `discover`,
   `harvest` or `process`, which no consumer reads into `WorkKind?`. `066-payload-stage-kinds` gives those values in
   `scfd.subscription_event.payload` 035's new names in the snake_case the payload writes (`post_preview_capture`,
-  `post_follow_up_capture`, `post_content_processing`) and changes nothing else. Its Rollback gives every new value in a
-  payload its old name, in events written since 035 too. Decided 2026-12-06.
+  `post_follow_up_capture`, `post_content_processing`) and changes nothing else in a payload. It first records each value
+  in `scfd.stage_kind_rewrites`: the event's `event_id`, the value's `path` inside the payload and its `old_value`. A
+  rerun finds no old value, so it adds no record and keeps those there. Its Rollback restores only the recorded paths of
+  the recorded events, skips an event that is gone and drops the table; every other event keeps its names. Decided
+  2026-12-06.
 - A new table is created as `scfd.<plain name>`. The unified listings table will be `scfd.residential`; it does not
   exist yet.
 - No plain name is a Postgres reserved word, so every object kept its old name minus `harvest_`.

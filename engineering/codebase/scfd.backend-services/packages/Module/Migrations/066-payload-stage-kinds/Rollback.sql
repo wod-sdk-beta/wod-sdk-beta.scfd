@@ -1,15 +1,22 @@
--- Gives the delivered events' links the stage kinds 035 replaced: discover, harvest and process in
--- links[].lastCheckRunKind. As 035's rollback does for the stored rows, it renames every new value, those written since
--- 035 included.
+-- Restores only what 066 changed: each value scfd.stage_kind_rewrites recorded takes its old name again, at its path in
+-- its event's payload, and the table is dropped. Every other value stays, those of events written since 066 included. A
+-- recorded event that is gone is skipped. A rerun finds no table and changes nothing.
 
-UPDATE scfd.subscription_event
-SET payload = jsonb_set(payload, '{links}', (
-    SELECT jsonb_agg(CASE link ->> 'lastCheckRunKind'
-            WHEN 'post_preview_capture' THEN jsonb_set(link, '{lastCheckRunKind}', '"discover"')
-            WHEN 'post_follow_up_capture' THEN jsonb_set(link, '{lastCheckRunKind}', '"harvest"')
-            WHEN 'post_content_processing' THEN jsonb_set(link, '{lastCheckRunKind}', '"process"')
-            ELSE link END ORDER BY position)
-    FROM jsonb_array_elements(payload -> 'links') WITH ORDINALITY AS entry(link, position)))
-WHERE jsonb_typeof(payload -> 'links') = 'array'
-    AND EXISTS (SELECT 1 FROM jsonb_array_elements(payload -> 'links') link
-        WHERE link ->> 'lastCheckRunKind' IN ('post_preview_capture', 'post_follow_up_capture', 'post_content_processing'));
+DO $$
+DECLARE
+    item record;
+BEGIN
+    IF to_regclass('scfd.stage_kind_rewrites') IS NULL THEN
+        RETURN;
+    END IF;
+
+    -- one value at a time, since an event can hold several
+    FOR item IN SELECT event_id, path, old_value FROM scfd.stage_kind_rewrites LOOP
+        UPDATE scfd.subscription_event
+        SET payload = jsonb_set(payload, item.path, to_jsonb(item.old_value::text), false)
+        WHERE event_id = item.event_id;
+    END LOOP;
+END
+$$;
+
+DROP TABLE IF EXISTS scfd.stage_kind_rewrites;

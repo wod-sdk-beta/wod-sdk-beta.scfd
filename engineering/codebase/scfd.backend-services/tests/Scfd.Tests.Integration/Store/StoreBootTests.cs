@@ -73,7 +73,7 @@ public sealed class StoreBootTests
         (await host.ScalarAsync<long>("SELECT count(*) FROM pg_tables WHERE schemaname = 'public' AND tablename NOT LIKE 'scfd\\_migration\\_history%'"))
             .Should().Be(0, "public keeps only the migrator's history");
         (await host.ScalarAsync<long>("SELECT count(*) FROM pg_tables WHERE schemaname = 'scfd' AND tablename NOT LIKE 'captures\\_%'"))
-            .Should().Be(52, "every SCFD table sits in the scfd schema beside a consumer's own");
+            .Should().Be(53, "every SCFD table sits in the scfd schema beside a consumer's own");
     }
 
     [Fact]
