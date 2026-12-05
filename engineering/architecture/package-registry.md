@@ -8,7 +8,7 @@
 | Package | Layer | References | Heavy deps | Forms | Consumers |
 |---|---|---|---|---|---|
 | `WoW2.Sdk.Beta.Be.Scfd.Domain` | domain | BCL | none | all | SCFD Abstractions and its consumers |
-| `WoW2.Sdk.Beta.Be.Scfd.Abstractions` | contract | SCFD Domain, `Sources.Abstractions` and the kernel `WoW2.Sdk.Beta.Be.Abstractions` | none | all | product Domain/Application projects and `sources/*` |
+| `WoW2.Sdk.Beta.Be.Scfd.Abstractions` | contract | SCFD Domain, `Sources.Abstractions`, the AI contract `WoW2.Sdk.Beta.Be.Ai.Abstractions` and the kernel `WoW2.Sdk.Beta.Be.Abstractions` | none | all | product Domain/Application projects and `sources/*` |
 | `WoW2.Sdk.Beta.Be.Scfd.Module` | forms | Abstractions, `Sources.Collection`, core (Npgsql, EF Core, SQL migrator), Identity.Auth, the AI contract `WoW2.Sdk.Beta.Be.Ai.Abstractions` (post-tags, extraction), AngleSharp, Cronos | HTML parser; no browser engine | 1 | products (Form 1), `sources/Module`, both hosts |
 | `WoW2.Sdk.Beta.Be.Scfd.Client` | forms | Abstractions, core, Identity.Auth | none | 2, 3 | Events, Haven, the ListingShelf view |
 | `WoW2.Sdk.Beta.Be.Scfd.Hosting` | hosting | Module, core, Identity.Client, ASP.NET shared framework | optional durable BFF session cache; no source or provider dependency | 2, 3 | `service/Scfd.Api` |

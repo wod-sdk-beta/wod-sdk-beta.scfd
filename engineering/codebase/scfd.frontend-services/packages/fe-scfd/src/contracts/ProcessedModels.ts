@@ -3,7 +3,7 @@ import type { PostState } from './EngineModels';
 import type { ListingSpaceSummary } from './ListingModels';
 import type { PostSourceFilteredPage, PostSourcePostQuery } from './PostSourcePostQuery';
 import type { PostKind } from './WireVocabularies';
-import { type CallOutcome, DateCertainty, DatePrecision, ExtractionUseCase } from './WireVocabularies';
+import { type CallErrorKind, type CallOutcome, DateCertainty, DatePrecision, ExtractionUseCase } from './WireVocabularies';
 
 /** Defines the subject types a `post-tags` answer names. */
 export const ProcessedSubjectType = {
@@ -209,10 +209,10 @@ export interface ProcessedAttemptModel {
   readonly promptVersion: number;
   /** The call's number within its run, from 1, when the AI module retried it. */
   readonly attempt: number;
-  /** `succeeded`, `failed`, `refused` or `schemaInvalid`. */
+  /** How the call ended. */
   readonly outcome: CallOutcome;
-  /** The error's kind for a call that did not succeed, such as `rateLimited` or `timeout`. */
-  readonly errorKind?: string;
+  /** The error's kind for a call that did not succeed. */
+  readonly errorKind?: CallErrorKind;
   readonly error?: string;
   readonly costMicroUsd: number;
   /** Whether the route had a price, so `costMicroUsd` is a real cost rather than zero. */

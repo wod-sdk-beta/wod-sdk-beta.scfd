@@ -1,3 +1,5 @@
+using WoW.Two.Sdk.Beta.Be.Ai.Runs;
+
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Sources;
 
 /// <summary>Represents one processed post opened in full: the post as the processed list shows it, beside what the list
@@ -73,11 +75,11 @@ public sealed record ProcessedAttemptModel
     /// <summary>Gets the call's number within its run, from 1, when the AI module retried it.</summary>
     public int Attempt { get; init; }
 
-    /// <summary>Gets how the call ended: <c>succeeded</c>, <c>failed</c>, <c>refused</c> or <c>schemaInvalid</c>.</summary>
-    public required string Outcome { get; init; }
+    /// <summary>Gets how the call ended.</summary>
+    public required AiOutcome Outcome { get; init; }
 
-    /// <summary>Gets the error's kind for a call that did not succeed, such as <c>rateLimited</c> or <c>timeout</c>.</summary>
-    public string? ErrorKind { get; init; }
+    /// <summary>Gets the error's kind for a call that did not succeed.</summary>
+    public AiErrorKind? ErrorKind { get; init; }
 
     /// <summary>Gets the provider's or the checks' error message for a call that did not succeed.</summary>
     public string? Error { get; init; }

@@ -4,7 +4,7 @@
 # its assembly; family dependencies (SCFD and Sources, one be line) at the same version; every dependency on the be
 # sdk at the core pin; the pure Scfd.Domain package on the BCL; Sources.Domain on the kernel and the be data
 # abstractions, Sources.Abstractions on the kernel and Sources.Domain, and Scfd.Abstractions on the kernel,
-# Scfd.Domain and Sources.Abstractions, none with a framework reference; no Sources package on any SCFD package; test
+# Scfd.Domain, Sources.Abstractions and the AI contract, none with a framework reference; no Sources package on any SCFD package; test
 # frameworks only in the Testing packages.
 #
 #   verify-release-packages.sh <artifact-dir> <version> <commit>
@@ -76,7 +76,7 @@ for project in "${projects[@]}"; do
     if [[ "$id" == WoW2.Sdk.Beta.Be.Sources.* ]]; then
       allowed='^dependency id="WoW2\.Sdk\.Beta\.Be\.(Abstractions|Sources\.Domain)"$'
     else
-      allowed='^dependency id="WoW2\.Sdk\.Beta\.Be\.(Abstractions|Scfd\.Domain|Sources\.Abstractions)"$'
+      allowed='^dependency id="WoW2\.Sdk\.Beta\.Be\.(Abstractions|Ai\.Abstractions|Scfd\.Domain|Sources\.Abstractions)"$'
     fi
     others=$(grep -oE 'dependency id="[^"]+"' <<< "$nuspec" | grep -vE "$allowed" || true)
     [ -z "$others" ] || fail "$id: the contract depends on more than its allowed contracts: $others"

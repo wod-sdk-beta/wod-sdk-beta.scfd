@@ -343,8 +343,7 @@ internal sealed partial class ModulePostSourceOverviewBroker
                 {
                     Id = attempt.Id, AtUtc = attempt.AtUtc, Provider = attempt.Provider, Model = attempt.Model,
                     PromptVersion = attempt.PromptVersion, Attempt = attempt.Attempt,
-                    Outcome = JsonNamingPolicy.CamelCase.ConvertName(attempt.Outcome.ToString()),
-                    ErrorKind = attempt.ErrorKind is { } kind ? JsonNamingPolicy.CamelCase.ConvertName(kind.ToString()) : null,
+                    Outcome = attempt.Outcome, ErrorKind = attempt.ErrorKind,
                     Error = attempt.Error, CostMicroUsd = attempt.CostMicroUsd, Priced = attempt.Priced,
                     LatencyMs = attempt.LatencyMs, InputTokens = attempt.InputTokens, OutputTokens = attempt.OutputTokens,
                 })]

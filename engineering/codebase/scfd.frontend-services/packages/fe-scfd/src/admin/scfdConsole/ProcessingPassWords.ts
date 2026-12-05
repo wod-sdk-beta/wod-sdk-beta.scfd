@@ -3,6 +3,7 @@ import {
   type ProcessedAttemptModel,
   type ProcessedPassModel,
   CallOutcome,
+  type CallErrorKind,
 } from '../../contracts';
 import { costText } from './ProcessedWords';
 
@@ -58,7 +59,7 @@ export const OutcomeWords: Record<CallOutcome, string> = {
 };
 
 /** The words of a failed call's error kind: `rateLimited` reads `rate limited`. */
-export function errorKindWords(kind?: string) {
+export function errorKindWords(kind?: CallErrorKind) {
   return kind ? kind.replace(CamelCaseBoundary, '$1 $2').toLowerCase() : undefined;
 }
 

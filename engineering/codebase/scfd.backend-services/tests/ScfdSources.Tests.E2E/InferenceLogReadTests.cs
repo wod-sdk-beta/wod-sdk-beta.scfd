@@ -115,7 +115,7 @@ public sealed class InferenceLogReadTests
         pass.Answer.LatencyMs.Should().Be(LatencyMs);
         pass.Attempts.Should().ContainSingle().Which.Should().Match<ProcessedAttemptModel>(attempt => attempt.Id == tagged.InferenceId
             && attempt.AtUtc == row.AtUtc && attempt.CostMicroUsd == row.CostMicroUsd && attempt.LatencyMs == LatencyMs
-            && attempt.Outcome == "succeeded");
+            && attempt.Outcome == AiOutcome.Succeeded);
     }
 
     [Fact]

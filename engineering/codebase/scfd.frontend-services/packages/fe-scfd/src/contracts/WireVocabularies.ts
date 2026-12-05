@@ -388,6 +388,34 @@ export const CallOutcome = {
 
 export type CallOutcome = (typeof CallOutcome)[keyof typeof CallOutcome];
 
+/** Defines what kind of error ended a model call, as the AI contract's `AiErrorKind` names it. */
+export const CallErrorKind = {
+  /** Refers to an error of no known kind. */
+  Unknown: 'unknown',
+  /** Refers to a connection that failed. */
+  Network: 'network',
+  /** Refers to a call that timed out. */
+  Timeout: 'timeout',
+  /** Refers to a call the provider throttled. */
+  RateLimited: 'rateLimited',
+  /** Refers to a credential the provider rejected. */
+  Unauthorized: 'unauthorized',
+  /** Refers to a provider that was unavailable. */
+  Unavailable: 'unavailable',
+  /** Refers to a request the provider rejected. */
+  BadRequest: 'badRequest',
+  /** Refers to content the provider's filter stopped. */
+  ContentFiltered: 'contentFiltered',
+  /** Refers to a response that could not be read. */
+  InvalidResponse: 'invalidResponse',
+  /** Refers to an answer that broke the output schema. */
+  SchemaMismatch: 'schemaMismatch',
+  /** Refers to a provider that is not configured. */
+  NotConfigured: 'notConfigured',
+} as const;
+
+export type CallErrorKind = (typeof CallErrorKind)[keyof typeof CallErrorKind];
+
 /** Defines where a post link stands at its source. */
 export const LinkState = {
   /** Refers to the live state. */

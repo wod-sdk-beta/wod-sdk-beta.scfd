@@ -92,7 +92,7 @@ public sealed class PostSourceProcessedTests
         pass.Should().Match<ProcessedPassModel>(value => value.Pass == "post-tags" && value.Status == "done" && value.InferenceId != null
             && value.Answer.LatencyMs == 50 && value.Answer.InputTokens == 100 && value.Answer.OutputTokens == 20);
         pass.Attempts.Should().ContainSingle().Which.Should().Match<ProcessedAttemptModel>(attempt => attempt.Id == pass.InferenceId
-            && attempt.Outcome == "succeeded" && attempt.LatencyMs == 50 && attempt.Provider == "anthropic");
+            && attempt.Outcome == AiOutcome.Succeeded && attempt.LatencyMs == 50 && attempt.Provider == "anthropic");
         (await overview.GetPostSourceProcessedPostAsync(host.PostSourceId, untagged.Post.Id)).Should().BeOfType<Result<PostSourceProcessedPostDetailsModel>.Failure>();
     }
 
@@ -110,8 +110,8 @@ public sealed class PostSourceProcessedTests
         var overview = host.Scoped.GetRequiredService<IPostSourceOverviewBroker>();
         var pass = PostHost.Value(await overview.GetPostSourceProcessedPostAsync(host.PostSourceId, saved.Post.Id)).Passes.Single();
 
-        pass.Attempts.Select(attempt => attempt.Outcome).Should().Equal("failed", "succeeded");
-        pass.Attempts[0].ErrorKind.Should().Be("rateLimited");
+        pass.Attempts.Select(attempt => attempt.Outcome).Should().Equal(AiOutcome.Failed, AiOutcome.Succeeded);
+        pass.Attempts[0].ErrorKind.Should().Be(AiErrorKind.RateLimited);
         pass.Attempts[^1].Id.Should().Be(pass.InferenceId!.Value);
         pass.Attempts[0].AtUtc.Should().BeBefore(pass.Attempts[^1].AtUtc);
     }
