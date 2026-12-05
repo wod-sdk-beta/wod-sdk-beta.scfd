@@ -20,8 +20,8 @@ headings and sentences.
 - Migration `035-stage-names` converted the stored `discover`, `harvest` and `process` values to the new names.
 
 - A preview is partial or full, by source (developer, 2026-11-30):
-  - partial on paginated sources (OLX, Uybor, Afisha): a list card's title, price, image and the link to the post's
-    own page; the second stage completes it;
+  - partial on paginated sources (OLX, Uybor, Afisha): the preview captures only the post link, and the follow-up
+    capture reads the post's own page;
   - full on feed sources (Instagram, Telegram): the feed item is the whole post, so the second stage has nothing to do.
 - FollowUp runs only for previews that are partial, and in a later run than the preview; it is one word, so its
   initial is F (developer, 2026-11-30: "Full" would claim a post is incomplete without it).

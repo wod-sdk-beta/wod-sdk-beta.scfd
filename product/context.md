@@ -74,6 +74,26 @@ requires durable data-protection keys. The image serves the console at `/` besid
 - 2026-12-05 — subjects: one base `subjects` table holds kind, name, state, revision and field sources; one typed detail
   table per kind (listing, event), keyed by the subject's id, replaces `facts jsonb`. Occurrences hang off the event
   table; post relations, keep-apart pairs and review flags stay on the base.
+- 2026-12-05 — post table chain: `post_sources` → `post_links` → `post_captures` → `post_revisions`. A link is the post,
+  one link per post, and the `posts` table goes. A revision points at its link directly, and its capture reference is
+  optional so removing a capture never breaks it. `post_revisions` holds the parsed post with no AI. `processed_posts`
+  is the generic processed row per revision.
+- 2026-12-05 — paginated sources' previews capture only the post link; the follow-up capture reads the post's own page.
+  `discoveries` folds into `post_links`. Feed sources (Telegram, Instagram) keep full previews.
+- 2026-12-05 — merging happens only on subjects: `post_merges`, `post_keep_apart` and `post_duplicates` go.
+- 2026-12-05 — subjects take one table per category level, each keyed by the subject id: `subject_listings` →
+  `subject_real_estate` → `subject_apartments`. A category with no table of its own stops at the level above. A post
+  whose category has no extractor gets status `unsupported` and no subject; a re-run picks it up once the extractor
+  ships.
+- 2026-12-05 — authors: `subject_authors` holds one row per platform account (source + external user id, name, phones,
+  profile link). AI processing writes it and fixes casing and role. Each processed post points at its author, so one
+  subject reaches every author who posted it.
+- 2026-12-05 — one global SCFD config table comes first; the check schedule, retention, host policies and subject
+  algorithms move into it in later v0.4 iterations, and link checks run under it.
+- 2026-12-05 — `usage` becomes `resource_usage`, with `meter` renamed to `resource`.
+- 2026-12-05 — embeddings are off until search and RAG work: `post_embeddings` goes and its code is turned off.
+  `post_texts` stays as it is until then.
+- 2026-12-05 — source categories are kept in sync with each registry by a runtime sync.
 
 ## Acceptance
 
