@@ -10,6 +10,7 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
 using WoW.Two.Sdk.Beta.Be.Scfd.Steps;
 using WoW.Two.Sdk.Beta.Be.Scfd.Tenants;
 using WoW.Two.Sdk.Beta.Be.Sources.PostPublishers.Models;
+using WoW.Two.Sdk.Beta.Be.Sources.Common;
 
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Registration;
 
@@ -489,7 +490,7 @@ internal static partial class RegistrationRules
     private static partial Regex SlugPattern();
 
     /// <summary>Matches a post publisher key, the pattern <c>ck_post_publishers_key</c> holds.</summary>
-    [GeneratedRegex(PostPublisherConstants.KeyPattern)]
+    [GeneratedRegex(KeyConstants.Pattern)]
     private static partial Regex PostPublisherKeyPattern();
 
     /// <summary>Matches the combining accents a decomposed name carries, and the apostrophes a slug drops.</summary>

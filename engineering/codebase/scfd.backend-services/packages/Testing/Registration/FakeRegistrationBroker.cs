@@ -11,6 +11,7 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
 using WoW.Two.Sdk.Beta.Be.Scfd.Steps;
 using WoW.Two.Sdk.Beta.Be.Scfd.Tenants;
 using WoW.Two.Sdk.Beta.Be.Sources.PostPublishers.Models;
+using WoW.Two.Sdk.Beta.Be.Sources.Common;
 
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Testing.Registration;
 
@@ -650,7 +651,7 @@ public sealed partial class FakeRegistrationBroker(TimeProvider? time = null) : 
     [GeneratedRegex("^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?$")]
     private static partial Regex SlugPattern();
 
-    [GeneratedRegex(PostPublisherConstants.KeyPattern)]
+    [GeneratedRegex(KeyConstants.Pattern)]
     private static partial Regex PostPublisherKeyPattern();
 
     [GeneratedRegex("[\\u0300-\\u036f\\u02bb\\u02bc\\u2018\\u2019'`]")]

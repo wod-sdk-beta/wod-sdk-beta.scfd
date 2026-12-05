@@ -6,6 +6,7 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
 using WoW.Two.Sdk.Beta.Be.ScfdAdapters.Caex;
 using WoW.Two.Sdk.Beta.Be.ScfdAdapters.Instagram;
 using WoW.Two.Sdk.Beta.Be.ScfdAdapters.Telegram;
+using WoW.Two.Sdk.Beta.Be.Sources.Common;
 
 namespace WoW.Two.Sdk.Beta.Be.ScfdAdapters.Ocharo;
 
@@ -161,7 +162,7 @@ public sealed partial record OcharoPostSourceRegistry
         && (url.Scheme == Uri.UriSchemeHttps || !requireHttps && url.Scheme == Uri.UriSchemeHttp);
 
     /// <summary>Matches a publisher id, which is the post publisher's key: lowercase snake_case.</summary>
-    [GeneratedRegex("^[a-z0-9]+(?:_[a-z0-9]+)*$", RegexOptions.CultureInvariant)]
+    [GeneratedRegex(KeyConstants.Pattern, RegexOptions.CultureInvariant)]
     private static partial Regex PublisherKey();
 
     /// <summary>Matches a channel id.</summary>
