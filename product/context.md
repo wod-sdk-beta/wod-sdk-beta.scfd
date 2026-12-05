@@ -67,6 +67,10 @@ requires durable data-protection keys. The image serves the console at `/` besid
   when its link is deleted.
 - 2026-12-05 — a processed post is one generic classification row plus one domain table (listing or event) for that
   domain's fields.
+- 2026-12-05 — check schedule: one global config table replaces the per-source check policies. Every link is checked
+  every 6 h until day 3, every 3 days until day 10, then weekly until day 60, since sale ads and early event
+  announcements stay live for months; an event is also checked daily in its last 14 days. After the last step the link
+  keeps its last known state and check date.
 
 ## Acceptance
 
