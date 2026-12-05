@@ -3,6 +3,7 @@ using System.Text.Json.Schema;
 using System.Text.Json.Serialization;
 using System.Text.Json.Serialization.Metadata;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module.PostExtraction;
+using WoW.Two.Sdk.Beta.Be.Scfd.Posts.Enums;
 
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Tagging;
 
@@ -57,12 +58,6 @@ public static class PostTagsDefinition
         return Wire.GetJsonSchemaAsNode(typeof(PostTagsAnswer), options).AsObject().ToJsonString();
     }
 }
-
-/// <summary>Refers to what kind of subject a post is about (scfd-entity-model #4).</summary>
-internal enum PostSubjectType { Event, Listing, None, Unsure }
-
-/// <summary>Refers to when the post's subject happens relative to its publication.</summary>
-internal enum PostTimeframe { Upcoming, Ongoing, Past, Evergreen, Unsure }
 
 /// <summary>Represents one model answer as the schema states it.</summary>
 internal sealed record PostTagsAnswer(

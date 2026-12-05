@@ -3,6 +3,7 @@ using AwesomeAssertions;
 using WoW.Two.Sdk.Beta.Be.Scfd.Extraction;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module.PostExtraction;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module.Tagging;
+using WoW.Two.Sdk.Beta.Be.Scfd.Subjects.Enums;
 
 namespace Scfd.Tests.Unit.PostExtraction;
 
@@ -149,11 +150,11 @@ public sealed class PostExtractionValidationTests
     {
         var mention = PostExtractionValidation.ValidateEvent(Event() with
         {
-            Relation = new(RelationRole.Mention, [RelationChange.Dates], RelationStatus.Cancelled),
+            Relation = new(SubjectRole.Mention, [RelationChange.Dates], RelationStatus.Cancelled),
         }, Corpus(), Fashion).Answer.GetProperty("relation");
         var update = PostExtractionValidation.ValidateEvent(Event() with
         {
-            Relation = new(RelationRole.Update, [RelationChange.Dates], RelationStatus.Postponed),
+            Relation = new(SubjectRole.Update, [RelationChange.Dates], RelationStatus.Postponed),
         }, Corpus(), Fashion);
 
         mention.GetProperty("changes").GetArrayLength().Should().Be(0);
@@ -879,7 +880,7 @@ public sealed class PostExtractionValidationTests
     private static ExtractEventAnswer Event() => new(new EventName("Tashkent Fashion Week", "Toshkent moda haftaligi"), "2026", [],
         new EventPlace(null, "Tashkent", "Uzbekistan"), null, EventFormat.Runway, EventAccess.Ticketed, [],
         new EventRegistration(null, null, null), [EventParticipation.Visitor], EventStatus.Scheduled,
-        new SubjectRelation(RelationRole.Announcement, [], null), null, []);
+        new SubjectRelation(SubjectRole.Announcement, [], null), null, []);
 
     private static ListingAsk Ask(decimal amount, string quote, ListingCurrency currency = ListingCurrency.Usd) =>
         new(amount, currency, ListingAskPeriod.Month, false, quote);
@@ -899,5 +900,5 @@ public sealed class PostExtractionValidationTests
     private static ExtractListingAnswer Listing() => new("2-room flat", ["Недвижимость", "Аренда"], ListingKind.Apartment, null, ListingOfferType.Rent,
         null, new ListingItem(null, null, null, 2, null, new ListingAreas(54m, null, null), 3, 9, null, new ListingBathrooms(null, null), null, null),
         ListingFurnished.Unknown, [], [], new ListingLocation("Chilanzar", "Tashkent", null), [], new ListingAuthor(ListingAuthorKind.Owner), false,
-        new SubjectRelation(RelationRole.Announcement, [], null), null, [], [], false, []);
+        new SubjectRelation(SubjectRole.Announcement, [], null), null, [], [], false, []);
 }

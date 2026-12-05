@@ -1,3 +1,4 @@
+import { ProcessingPass } from '../../contracts/WireVocabularies';
 import { InertPillVariant } from '@wow-two-beta/fe/presentation/display';
 import { AiBrandNames, aiModelLabel, resolveAiBrand } from '@wow-two-beta/fe/domain/aiBrands';
 import {
@@ -246,10 +247,10 @@ export function eventLines(event: ProcessedEventSummary, now = new Date()): Even
 }
 
 /** What each pass is called on the processed post's page. */
-export const PassWords: Record<string, string> = {
-  'post-tags': 'Tags',
-  'extract-event': 'Event extraction',
-  'extract-listing': 'Listing extraction',
+export const PassWords: Record<ProcessingPass, string> = {
+  [ProcessingPass.PostTags]: 'Tags',
+  [ProcessingPass.ExtractEvent]: 'Event extraction',
+  [ProcessingPass.ExtractListing]: 'Listing extraction',
 };
 
 /** The words of each rental term an answer's evidence carries. @internal */

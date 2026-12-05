@@ -179,7 +179,7 @@ const showroom: PostSourceProcessedPostModel = {
   extraction: {
     useCase: 'extract-event',
     status: 'failed',
-    error: 'no date found',
+    error: 'answerInvalid',
     flags: [],
     answer: { provider: 'openai', model: 'gpt-5-mini', promptVersion: 3, answeredAt: '2026-11-19T10:00:00Z' },
   },
@@ -192,7 +192,7 @@ const mystery: PostSourceProcessedPostModel = {
   state: 'gone',
   tags: {
     status: 'failed',
-    error: 'model unavailable',
+    error: 'providerUnavailable',
     current: true,
     domains: [],
     topics: [],
@@ -870,7 +870,7 @@ describe('processed card', () => {
     expect(listing.get('[data-post-age="available"] time').attributes('datetime')).toBe('2026-12-01');
     const failed = card(showroom).get('[aria-label="Event extraction"] p');
     expect(failed.get(`[data-variant="${InertPillVariant.Warning}"]`).text()).toBe('failed');
-    expect(failed.text()).toContain('no date found');
+    expect(failed.text()).toContain('answerInvalid');
     expect(failed.text()).not.toMatch(/Event|done/);
     const bare = card({
       ...runway,
@@ -1017,13 +1017,13 @@ describe('processed card', () => {
     expect(pill.text()).toBe('tagging failed');
     await pill.trigger('focus');
     await vi.waitFor(() => {
-      expect(document.body.textContent).toContain('Tagging failed · model unavailable');
+      expect(document.body.textContent).toContain('Tagging failed · providerUnavailable');
     });
     expect(failed.element.children).toHaveLength(1);
     const wrapper = card(showroom);
     const panel = wrapper.get('[aria-label="Event extraction"]');
     expect(panel.get(`[data-variant="${InertPillVariant.Warning}"]`).text()).toBe('failed');
-    expect(panel.text()).toContain('no date found');
+    expect(panel.text()).toContain('answerInvalid');
     expect(panel.find('[data-line]').exists()).toBe(false);
   });
 

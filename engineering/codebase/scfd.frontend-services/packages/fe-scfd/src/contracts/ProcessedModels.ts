@@ -3,7 +3,7 @@ import type { PostState } from './EngineModels';
 import type { ListingSpaceSummary } from './ListingModels';
 import type { PostSourceFilteredPage, PostSourcePostQuery } from './PostSourcePostQuery';
 import type { PostKind } from './WireVocabularies';
-import { type CallErrorKind, type CallOutcome, DateCertainty, DatePrecision, ExtractionUseCase } from './WireVocabularies';
+import { type AiFailureReason, type CallErrorKind, type CallOutcome, DateCertainty, DatePrecision, type ExtractionStatus, ExtractionUseCase, type PostTimeframe, type ProcessingPass } from './WireVocabularies';
 
 /** Defines the subject types a `post-tags` answer names. */
 export const ProcessedSubjectType = {
@@ -58,8 +58,8 @@ export interface ProcessedFlagModel {
 /** Mirrors `ProcessedTagsModel`: a post's `post-tags` answer. */
 export interface ProcessedTagsModel {
   /** `done`, `failed` or `unavailable`. */
-  readonly status: string;
-  readonly error?: string;
+  readonly status: ExtractionStatus;
+  readonly error?: AiFailureReason;
   /** Whether the answer is about the post's current title and text. */
   readonly current: boolean;
   readonly subjectType?: ProcessedSubjectType;
@@ -68,7 +68,7 @@ export interface ProcessedTagsModel {
   readonly topics: readonly string[];
   readonly about?: string;
   /** `upcoming`, `ongoing`, `past`, `evergreen` or `unsure`. */
-  readonly timeframe?: string;
+  readonly timeframe?: PostTimeframe;
   readonly titleEn?: string;
   readonly confidence?: number;
   readonly flags: readonly ProcessedFlagModel[];
@@ -132,8 +132,8 @@ export interface ProcessedListingSummary {
 export interface ProcessedExtractionModel {
   /** `extract-event` or `extract-listing`. */
   readonly useCase: ExtractionUseCase;
-  readonly status: string;
-  readonly error?: string;
+  readonly status: ExtractionStatus;
+  readonly error?: AiFailureReason;
   /** `announcement`, `update`, `report`, `mention` or `unsure`. */
   readonly role?: SubjectRole;
   readonly event?: ProcessedEventSummary;
@@ -183,10 +183,10 @@ export interface ProcessedEvidenceModel {
 /** Mirrors `ProcessedPassModel`: one AI pass over a post, with the inference it ran as. */
 export interface ProcessedPassModel {
   /** `post-tags`, `extract-event` or `extract-listing`. */
-  readonly pass: string;
+  readonly pass: ProcessingPass;
   /** `done`, `failed` or `unavailable`. */
-  readonly status: string;
-  readonly error?: string;
+  readonly status: ExtractionStatus;
+  readonly error?: AiFailureReason;
   /** The AI module's inference id the answer ran as — its run in the inference log. */
   readonly inferenceId?: string;
   readonly answer: ProcessedAnswerModel;

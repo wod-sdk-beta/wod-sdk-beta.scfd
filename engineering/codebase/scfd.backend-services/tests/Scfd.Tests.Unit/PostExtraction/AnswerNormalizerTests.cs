@@ -4,6 +4,8 @@ using AwesomeAssertions;
 using WoW.Two.Sdk.Beta.Be.Scfd.Extraction;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module.PostExtraction;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module.Tagging;
+using WoW.Two.Sdk.Beta.Be.Scfd.Subjects.Enums;
+using WoW.Two.Sdk.Beta.Be.Scfd.Posts.Enums;
 
 namespace Scfd.Tests.Unit.PostExtraction;
 
@@ -49,7 +51,7 @@ public sealed class AnswerNormalizerTests
         var parsed = PostExtractionDefinitions.Parse<ExtractEventAnswer>(json)!;
         var validated = PostExtractionValidation.ValidateEvent(parsed, Corpus(), Fashion);
 
-        parsed.Relation.Role.Should().Be(RelationRole.Unsure);
+        parsed.Relation.Role.Should().Be(SubjectRole.Unsure);
         parsed.Fashion!.Audience.Should().Be(FashionAudience.Unsure);
         validated.Flags.Should().BeEquivalentTo(
         [
@@ -213,7 +215,7 @@ public sealed class AnswerNormalizerTests
         }))!;
 
         parsed.Participation.Should().Equal(EventParticipation.Exhibitor, EventParticipation.Visitor);
-        parsed.Relation.Role.Should().Be(RelationRole.Update);
+        parsed.Relation.Role.Should().Be(SubjectRole.Update);
         parsed.Relation.Changes.Should().Equal(RelationChange.Dates);
         parsed.Relation.Status.Should().Be(RelationStatus.SoldOut);
         parsed.Flags.Should().BeEmpty();

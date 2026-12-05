@@ -1,5 +1,6 @@
 using System.Text;
 using System.Text.RegularExpressions;
+using WoW.Two.Sdk.Beta.Be.Scfd.Posts.Enums;
 
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Tagging;
 

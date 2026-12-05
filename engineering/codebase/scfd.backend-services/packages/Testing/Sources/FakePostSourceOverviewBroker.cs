@@ -11,6 +11,8 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
 using WoW.Two.Sdk.Beta.Be.Scfd.Testing.Posts;
 using WoW.Two.Sdk.Beta.Be.Scfd.Testing.Registration;
 using WoW.Two.Sdk.Beta.Be.Scfd.Testing.Runs;
+using WoW.Two.Sdk.Beta.Be.Scfd.Posts.Enums;
+using WoW.Two.Sdk.Beta.Be.Scfd.Sources.Enums;
 
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Testing.Sources;
 
@@ -55,7 +57,7 @@ public sealed class FakePostSourceOverviewBroker(
         {
             links = posts.Links();
             firstPipelines = FirstPipelines(links.Where(link => posts.Find(link.PostId) is { MergedInto: null }));
-            processed = links.Where(link => answers.GetValueOrDefault(link.PostId) is { Status: "done" }
+            processed = links.Where(link => answers.GetValueOrDefault(link.PostId) is { Status: ExtractionStatus.Done }
                 && posts.Find(link.PostId) is { MergedInto: null })
                 .GroupBy(link => link.PostSourceId).ToDictionary(group => group.Key, group => group.Select(link => link.PostId).Distinct().Count());
         }
@@ -219,7 +221,7 @@ public sealed class FakePostSourceOverviewBroker(
             lock (posts.Gate)
                 seed = answers.GetValueOrDefault(listed.PostId);
 
-            if (seed is not { Status: "done" })
+            if (seed is not { Status: ExtractionStatus.Done })
                 continue;
 
             selection.Add(Processed(listed, seed));
@@ -241,21 +243,21 @@ public sealed class FakePostSourceOverviewBroker(
         lock (posts.Gate)
             seed = answers.GetValueOrDefault(postId);
 
-        if (listed is null || seed is not { Status: "done" })
+        if (listed is null || seed is not { Status: ExtractionStatus.Done })
             return Result<PostSourceProcessedPostDetailsModel>.Fail(PostSourceProcessedQueryRules.PostNotFound(postSourceId, postId));
 
         var post = Processed(listed, seed);
         var passes = new List<ProcessedPassModel>
         {
-            new() { Pass = "post-tags", Status = post.Tags.Status, Error = post.Tags.Error, Answer = post.Tags.Answer },
+            new() { Pass = ProcessingPass.PostTags, Status = post.Tags.Status, Error = post.Tags.Error, Answer = post.Tags.Answer },
         };
         if (post.Extraction is { } extraction)
-            passes.Add(new ProcessedPassModel { Pass = extraction.UseCase, Status = extraction.Status, Error = extraction.Error, Answer = extraction.Answer });
+            passes.Add(new ProcessedPassModel { Pass = extraction.UseCase == ExtractionUseCase.ExtractEvent ? ProcessingPass.ExtractEvent : ProcessingPass.ExtractListing, Status = extraction.Status, Error = extraction.Error, Answer = extraction.Answer });
 
         return Result<PostSourceProcessedPostDetailsModel>.Ok(new PostSourceProcessedPostDetailsModel
         {
             Post = post,
-            Evidence = post.Extraction is { Status: "done" } ? seed.Extraction?.Evidence ?? [] : [],
+            Evidence = post.Extraction is { Status: ExtractionStatus.Done } ? seed.Extraction?.Evidence ?? [] : [],
             Passes = passes,
         });
     }
@@ -413,12 +415,13 @@ public sealed class FakePostSourceOverviewBroker(
             Confidence = seed.Confidence, Flags = seed.Flags, Answer = Answer(seed.Model, seed.PromptVersion, seed.AnsweredAtUtc),
         },
         Extraction = seed.Extraction is { } extraction
-            && extraction.UseCase == (seed.SubjectType == "event" ? "extract-event" : seed.SubjectType == "listing" ? "extract-listing" : null)
+            && extraction.UseCase == (seed.SubjectType == PostSubjectType.Event ? ExtractionUseCase.ExtractEvent
+                : seed.SubjectType == PostSubjectType.Listing ? ExtractionUseCase.ExtractListing : (ExtractionUseCase?)null)
             ? new ProcessedExtractionModel
             {
                 UseCase = extraction.UseCase, Status = extraction.Status, Role = extraction.Role,
-                Event = extraction.Status == "done" ? extraction.Event : null,
-                Listing = extraction.Status == "done" ? extraction.Listing : null,
+                Event = extraction.Status == ExtractionStatus.Done ? extraction.Event : null,
+                Listing = extraction.Status == ExtractionStatus.Done ? extraction.Listing : null,
                 Flags = extraction.Flags, Answer = Answer(extraction.Model, extraction.PromptVersion, seed.AnsweredAtUtc),
             }
             : null,

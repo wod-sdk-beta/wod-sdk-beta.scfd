@@ -4,6 +4,8 @@ export const ExtractionStatus = {
   Done: 'done',
   /** Refers to the failed status. */
   Failed: 'failed',
+  /** Refers to a pass that could not be made. */
+  Unavailable: 'unavailable',
 } as const;
 
 export type ExtractionStatus = (typeof ExtractionStatus)[keyof typeof ExtractionStatus];
@@ -17,6 +19,74 @@ export const ExtractionUseCase = {
 } as const;
 
 export type ExtractionUseCase = (typeof ExtractionUseCase)[keyof typeof ExtractionUseCase];
+
+/** Defines the model pass over a post. */
+export const ProcessingPass = {
+  /** Refers to the tagging pass. */
+  PostTags: 'post-tags',
+  /** Refers to the event extraction. */
+  ExtractEvent: 'extract-event',
+  /** Refers to the listing extraction. */
+  ExtractListing: 'extract-listing',
+} as const;
+
+export type ProcessingPass = (typeof ProcessingPass)[keyof typeof ProcessingPass];
+
+/** Defines when a post's subject happens relative to its publication. */
+export const PostTimeframe = {
+  /** Refers to a subject still to come. */
+  Upcoming: 'upcoming',
+  /** Refers to a subject under way. */
+  Ongoing: 'ongoing',
+  /** Refers to a subject that is over. */
+  Past: 'past',
+  /** Refers to a subject with no date. */
+  Evergreen: 'evergreen',
+  /** Refers to a timeframe the model could not tell. */
+  Unsure: 'unsure',
+} as const;
+
+export type PostTimeframe = (typeof PostTimeframe)[keyof typeof PostTimeframe];
+
+/** Defines why a model pass has no answer. */
+export const AiFailureReason = {
+  /** Refers to the schema invalid reason. */
+  SchemaInvalid: 'schemaInvalid',
+  /** Refers to the refused reason. */
+  Refused: 'refused',
+  /** Refers to the not configured reason. */
+  NotConfigured: 'notConfigured',
+  /** Refers to the unauthorized reason. */
+  Unauthorized: 'unauthorized',
+  /** Refers to the rate limited reason. */
+  RateLimited: 'rateLimited',
+  /** Refers to the timeout reason. */
+  Timeout: 'timeout',
+  /** Refers to the network reason. */
+  Network: 'network',
+  /** Refers to the provider unavailable reason. */
+  ProviderUnavailable: 'providerUnavailable',
+  /** Refers to the bad request reason. */
+  BadRequest: 'badRequest',
+  /** Refers to the provider failed reason. */
+  ProviderFailed: 'providerFailed',
+  /** Refers to the ai unavailable reason. */
+  AiUnavailable: 'aiUnavailable',
+  /** Refers to the no model reason. */
+  NoModel: 'noModel',
+  /** Refers to the budget exhausted reason. */
+  BudgetExhausted: 'budgetExhausted',
+  /** Refers to the use case missing reason. */
+  UseCaseMissing: 'useCaseMissing',
+  /** Refers to the use case incompatible reason. */
+  UseCaseIncompatible: 'useCaseIncompatible',
+  /** Refers to the prompt unavailable reason. */
+  PromptUnavailable: 'promptUnavailable',
+  /** Refers to the answer invalid reason. */
+  AnswerInvalid: 'answerInvalid',
+} as const;
+
+export type AiFailureReason = (typeof AiFailureReason)[keyof typeof AiFailureReason];
 
 /** Defines how sure a stated fact is. */
 export const Certainty = {

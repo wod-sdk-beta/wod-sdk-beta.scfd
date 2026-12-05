@@ -1,63 +1,8 @@
 using System.Text.Json;
 using WoW.Two.Sdk.Beta.Be.Ai.Runs;
+using WoW.Two.Sdk.Beta.Be.Scfd.Sources.Enums;
 
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Tagging;
-
-/// <summary>Names why an AI pass has no answer: a model call failed, or the pass could not make one. The post-tags and the
-/// extraction pass store and report these, so the reason reads one way on every wire field and stored row.</summary>
-internal enum AiFailureReason
-{
-    /// <summary>The answer broke the output schema.</summary>
-    SchemaInvalid,
-
-    /// <summary>The model refused.</summary>
-    Refused,
-
-    /// <summary>The provider is not configured.</summary>
-    NotConfigured,
-
-    /// <summary>The provider rejected the credential.</summary>
-    Unauthorized,
-
-    /// <summary>The provider throttled the call.</summary>
-    RateLimited,
-
-    /// <summary>The call timed out.</summary>
-    Timeout,
-
-    /// <summary>The connection failed.</summary>
-    Network,
-
-    /// <summary>The provider was unavailable.</summary>
-    ProviderUnavailable,
-
-    /// <summary>The provider rejected the request.</summary>
-    BadRequest,
-
-    /// <summary>The provider failed in another way.</summary>
-    ProviderFailed,
-
-    /// <summary>The host registered no AI module.</summary>
-    AiUnavailable,
-
-    /// <summary>No model is chosen for the pass.</summary>
-    NoModel,
-
-    /// <summary>The spend guard is at its hard limit.</summary>
-    BudgetExhausted,
-
-    /// <summary>The pass's use case is not registered.</summary>
-    UseCaseMissing,
-
-    /// <summary>The registered use case does not fit the pass.</summary>
-    UseCaseIncompatible,
-
-    /// <summary>The use case has no prompt to run.</summary>
-    PromptUnavailable,
-
-    /// <summary>The answer parsed but failed the pass's checks.</summary>
-    AnswerInvalid,
-}
 
 /// <summary>Maps an AI run to its failure reason and a reason to its one camelCase text.</summary>
 internal static class AiFailureReasons

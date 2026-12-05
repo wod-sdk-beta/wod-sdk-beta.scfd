@@ -13,6 +13,9 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
 using WoW.Two.Sdk.Beta.Be.Scfd.Steps;
 using WoW.Two.Sdk.Beta.Be.Scfd.Tenants;
 using Xunit;
+using WoW.Two.Sdk.Beta.Be.Scfd.Posts.Enums;
+using WoW.Two.Sdk.Beta.Be.Scfd.Sources.Enums;
+using WoW.Two.Sdk.Beta.Be.Scfd.Subjects.Enums;
 
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Testing.Sources;
 
@@ -461,7 +464,7 @@ public abstract class PostSourceOverviewBrokerConformance
         await SavePostAsync(context, "untagged", "Not tagged yet");
         await SeedAnswersAsync(new ProcessedAnswerSeed
         {
-            PostId = runway, SubjectType = "event", Domains = ["style-fashion/womens-fashion", "style-fashion"],
+            PostId = runway, SubjectType = PostSubjectType.Event, Domains = ["style-fashion/womens-fashion", "style-fashion"],
             Topics = ["fashion-week"], About = "a fashion week", TitleEn = "Tashkent Fashion Week", Confidence = 0.9m,
             Flags = [new ProcessedFlagModel("timeframe", "unsure", "upcoming")], AnsweredAtUtc = at,
             Extraction = new ProcessedExtractionSeed
@@ -477,11 +480,11 @@ public abstract class PostSourceOverviewBrokerConformance
         });
         await SeedAnswersAsync(new ProcessedAnswerSeed
         {
-            PostId = flat, SubjectType = "listing", Domains = ["real-estate"], Model = "openai/gpt-5-mini", PromptVersion = 4,
+            PostId = flat, SubjectType = PostSubjectType.Listing, Domains = ["real-estate"], Model = "openai/gpt-5-mini", PromptVersion = 4,
             AnsweredAtUtc = at,
             Extraction = new ProcessedExtractionSeed
             {
-                UseCase = "extract-listing", Model = "openai/gpt-5-mini", PromptVersion = 3,
+                UseCase = ExtractionUseCase.ExtractListing, Model = "openai/gpt-5-mini", PromptVersion = 3,
                 Listing = new ProcessedListingSummary
                 {
                     OfferType = "rent", Price = new ProcessedPriceModel(500m, "USD", "month"), Rooms = 2, AreaM2 = 54m,
@@ -489,7 +492,7 @@ public abstract class PostSourceOverviewBrokerConformance
                 },
             },
         });
-        await SeedAnswersAsync(new ProcessedAnswerSeed { PostId = essay, SubjectType = "none", Timeframe = "evergreen", AnsweredAtUtc = at });
+        await SeedAnswersAsync(new ProcessedAnswerSeed { PostId = essay, SubjectType = PostSubjectType.None, Timeframe = PostTimeframe.Evergreen, AnsweredAtUtc = at });
 
         var all = Value(await Overview.QueryPostSourceProcessedAsync(context.PostSource.Id, new()));
 
@@ -505,9 +508,9 @@ public abstract class PostSourceOverviewBrokerConformance
         all.Items.Single(post => post.PostId == flat).Should().Match<PostSourceProcessedPostModel>(post => post.Kind == PostKind.Event
             && post.State == PostState.Live && post.PostedAt == null && post.Language == null && post.PipelineId == null && post.ImageUrl == null);
         all.Items.Single(post => post.PostId == essay).Kind.Should().Be(PostKind.News);
-        shown.Tags.Should().Match<ProcessedTagsModel>(tags => tags.Status == "done" && tags.Current && tags.SubjectType == "event"
+        shown.Tags.Should().Match<ProcessedTagsModel>(tags => tags.Status == ExtractionStatus.Done && tags.Current && tags.SubjectType == PostSubjectType.Event
             && tags.About == "a fashion week" && tags.TitleEn == "Tashkent Fashion Week" && tags.Confidence == 0.9m
-            && tags.Timeframe == "upcoming" && tags.Topics.SequenceEqual(new[] { "fashion-week" }));
+            && tags.Timeframe == PostTimeframe.Upcoming && tags.Topics.SequenceEqual(new[] { "fashion-week" }));
         shown.Tags.Domains.Select(domain => (domain.Key, domain.Primary)).Should()
             .Equal(("style-fashion/womens-fashion", true), ("style-fashion", false));
         shown.Tags.Domains.Should().OnlyContain(domain => domain.Label.Length > 0);
@@ -515,8 +518,8 @@ public abstract class PostSourceOverviewBrokerConformance
         shown.Tags.Answer.Should().Match<ProcessedAnswerModel>(answer => answer.Provider == "anthropic"
             && answer.Model == "claude-haiku-5-5" && answer.PromptVersion == 1);
         var extraction = shown.Extraction!;
-        extraction.Should().Match<ProcessedExtractionModel>(value => value.UseCase == "extract-event" && value.Status == "done"
-            && value.Role == "announcement" && value.Answer.PromptVersion == 2 && value.Listing == null);
+        extraction.Should().Match<ProcessedExtractionModel>(value => value.UseCase == ExtractionUseCase.ExtractEvent && value.Status == ExtractionStatus.Done
+            && value.Role == SubjectRole.Announcement && value.Answer.PromptVersion == 2 && value.Listing == null);
         extraction.Event.Should().BeEquivalentTo(new ProcessedEventSummary
         {
             Name = "Tashkent Fashion Week", OriginalName = "Ташкентская неделя моды", EditionLabel = "2026",
@@ -566,7 +569,7 @@ public abstract class PostSourceOverviewBrokerConformance
         await SavePostAsync(context, "untagged", "Not tagged yet");
         var foreign = Value(await Posts.SaveCaptureAsync(other.Id, null, Capture(context, "foreign"), Envelope("Foreign exhibition"))).Post.Id;
         await SeedAnswersAsync(new ProcessedAnswerSeed { PostId = tagged, Domains = ["style-fashion"], AnsweredAtUtc = at });
-        await SeedAnswersAsync(new ProcessedAnswerSeed { PostId = failed, Status = "failed", Error = "rateLimited", SubjectType = null, AnsweredAtUtc = at });
+        await SeedAnswersAsync(new ProcessedAnswerSeed { PostId = failed, Status = ExtractionStatus.Failed, Error = AiFailureReason.RateLimited, SubjectType = null, AnsweredAtUtc = at });
         await SeedAnswersAsync(new ProcessedAnswerSeed { PostId = foreign, Domains = ["style-fashion"], AnsweredAtUtc = at });
 
         var overviews = Own(await Overview.ListOverviewAsync());
@@ -663,10 +666,10 @@ public abstract class PostSourceOverviewBrokerConformance
         });
         await SeedAnswersAsync(new ProcessedAnswerSeed
         {
-            PostId = flat, SubjectType = "listing", Domains = ["real-estate"], Model = "openai/gpt-5-mini", AnsweredAtUtc = at,
+            PostId = flat, SubjectType = PostSubjectType.Listing, Domains = ["real-estate"], Model = "openai/gpt-5-mini", AnsweredAtUtc = at,
             Extraction = new ProcessedExtractionSeed
             {
-                UseCase = "extract-listing", Model = "openai/gpt-5-mini", PromptVersion = 3,
+                UseCase = ExtractionUseCase.ExtractListing, Model = "openai/gpt-5-mini", PromptVersion = 3,
                 Listing = new ProcessedListingSummary { OfferType = "rent", Price = new ProcessedPriceModel(500m, "USD", "month"), Rooms = 2 },
                 Evidence =
                 [
@@ -675,7 +678,7 @@ public abstract class PostSourceOverviewBrokerConformance
                 ],
             },
         });
-        await SeedAnswersAsync(new ProcessedAnswerSeed { PostId = essay, SubjectType = "none", Timeframe = "evergreen", AnsweredAtUtc = at });
+        await SeedAnswersAsync(new ProcessedAnswerSeed { PostId = essay, SubjectType = PostSubjectType.None, Timeframe = PostTimeframe.Evergreen, AnsweredAtUtc = at });
         await SeedAnswersAsync(new ProcessedAnswerSeed { PostId = foreign, Domains = ["style-fashion"], AnsweredAtUtc = at });
 
         var listed = Value(await Overview.QueryPostSourceProcessedAsync(context.PostSource.Id, new())).Items;
@@ -691,14 +694,14 @@ public abstract class PostSourceOverviewBrokerConformance
             new ProcessedEvidenceModel("prices[0]", null, null, ["Tickets 150 000 so'm"]),
             new ProcessedEvidenceModel("registration.deadline", "2026-11-10", null, ["register by 10 November"]),
         ], options => options.WithStrictOrdering());
-        details.Passes.Select(pass => (pass.Pass, pass.Status)).Should().Equal(("post-tags", "done"), ("extract-event", "done"));
+        details.Passes.Select(pass => (pass.Pass, pass.Status)).Should().Equal((ProcessingPass.PostTags, ExtractionStatus.Done), (ProcessingPass.ExtractEvent, ExtractionStatus.Done));
         details.Passes[0].Answer.Should().Match<ProcessedAnswerModel>(answer => answer.Provider == "anthropic"
             && answer.Model == "claude-haiku-5-5" && answer.PromptVersion == 1 && answer.AnsweredAt == details.Post.Tags.Answer.AnsweredAt);
         details.Passes[1].Answer.PromptVersion.Should().Be(2);
 
         var rental = Value(await Overview.GetPostSourceProcessedPostAsync(context.PostSource.Id, flat));
 
-        rental.Passes.Select(pass => pass.Pass).Should().Equal("post-tags", "extract-listing");
+        rental.Passes.Select(pass => pass.Pass).Should().Equal(ProcessingPass.PostTags, ProcessingPass.ExtractListing);
         rental.Evidence.Should().BeEquivalentTo(
         [
             new ProcessedEvidenceModel("price", null, null, ["500 USD per month"]),
@@ -708,7 +711,7 @@ public abstract class PostSourceOverviewBrokerConformance
         var bare = Value(await Overview.GetPostSourceProcessedPostAsync(context.PostSource.Id, essay));
 
         bare.Evidence.Should().BeEmpty();
-        bare.Passes.Should().ContainSingle().Which.Pass.Should().Be("post-tags");
+        bare.Passes.Should().ContainSingle().Which.Pass.Should().Be(ProcessingPass.PostTags);
 
         foreach (var missing in new[] { foreign, untagged, Guid.NewGuid() })
             Error(await Overview.GetPostSourceProcessedPostAsync(context.PostSource.Id, missing)).Type.Should().Be(AppErrorType.NotFound);

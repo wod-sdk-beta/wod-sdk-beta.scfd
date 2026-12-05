@@ -13,6 +13,9 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Pipelines;
 using WoW.Two.Sdk.Beta.Be.Scfd.Posts;
 using WoW.Two.Sdk.Beta.Be.Scfd.Registration;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
+using WoW.Two.Sdk.Beta.Be.Scfd.Posts.Enums;
+using WoW.Two.Sdk.Beta.Be.Scfd.Sources.Enums;
+using WoW.Two.Sdk.Beta.Be.Scfd.Subjects.Enums;
 
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Sources;
 
@@ -90,7 +93,7 @@ internal sealed partial class ModulePostSourceOverviewBroker
         {
             new()
             {
-                Pass = PostTagsConstants.UseCase, Status = post.Tags.Status, Error = post.Tags.Error,
+                Pass = ProcessingPass.PostTags, Status = post.Tags.Status, Error = post.Tags.Error,
                 InferenceId = row.TagsInference?.InferenceId, Answer = post.Tags.Answer,
                 Attempts = post.Tags.Answer.Rule is null ? AttemptsOf(PostTagsConstants.UseCase, row.TagsInference, logged) : [],
             },
@@ -98,9 +101,9 @@ internal sealed partial class ModulePostSourceOverviewBroker
         if (post.Extraction is { } extraction)
             passes.Add(new ProcessedPassModel
             {
-                Pass = extraction.UseCase, Status = extraction.Status, Error = extraction.Error,
+                Pass = Stored<ProcessingPass>(UseCaseText(extraction.UseCase)), Status = extraction.Status, Error = extraction.Error,
                 InferenceId = row.ExtractionInference?.InferenceId, Answer = extraction.Answer,
-                Attempts = AttemptsOf(extraction.UseCase, row.ExtractionInference, logged),
+                Attempts = AttemptsOf(UseCaseText(extraction.UseCase), row.ExtractionInference, logged),
             });
 
         return Result<PostSourceProcessedPostDetailsModel>.Ok(new PostSourceProcessedPostDetailsModel
@@ -124,6 +127,14 @@ internal sealed partial class ModulePostSourceOverviewBroker
 
         return rows;
     }
+
+    /// <summary>Returns the member a stored value names; a kebab-case value loses its hyphens first.</summary>
+    private static TEnum Stored<TEnum>(string text) where TEnum : struct, Enum =>
+        Enum.Parse<TEnum>(text.Replace("-", string.Empty, StringComparison.Ordinal), ignoreCase: true);
+
+    private static TEnum? StoredOrNone<TEnum>(string? text) where TEnum : struct, Enum => text is null ? null : Stored<TEnum>(text);
+
+    private static string UseCaseText(ExtractionUseCase useCase) => JsonNamingPolicy.KebabCaseLower.ConvertName(useCase.ToString());
 
     /// <summary>Selects the fields the general filter set reads for every processed post of the source, the same posts
     /// <see cref="ProcessedSql"/> selects, each with the subject type of the tags answer it picks: the done answer about the
@@ -174,8 +185,8 @@ internal sealed partial class ModulePostSourceOverviewBroker
         GoneAt = reader.IsDBNull(10) ? null : reader.GetFieldValue<DateTimeOffset>(10),
         Tags = new ProcessedTagsModel
         {
-            Status = "done",
-            SubjectType = reader.IsDBNull(11) ? null : reader.GetString(11),
+            Status = ExtractionStatus.Done,
+            SubjectType = StoredOrNone<PostSubjectType>(reader.IsDBNull(11) ? null : reader.GetString(11)),
             Answer = new ProcessedAnswerModel { AnsweredAt = DateTimeOffset.MinValue },
         },
     };
@@ -260,14 +271,14 @@ internal sealed partial class ModulePostSourceOverviewBroker
             ? hash[PostTagsConstants.RuleHashPrefix.Length..] : null;
         var tags = new ProcessedTagsModel
         {
-            Status = reader.GetString(5),
-            Error = Text(6),
+            Status = Stored<ExtractionStatus>(reader.GetString(5)),
+            Error = StoredOrNone<AiFailureReason>(Text(6)),
             Current = reader.GetBoolean(7),
-            SubjectType = Text(8),
+            SubjectType = StoredOrNone<PostSubjectType>(Text(8)),
             Domains = JsonSerializer.Deserialize<ProcessedDomainModel[]>(reader.GetString(9), JsonOptionsConstants.Default) ?? [],
             Topics = reader.GetFieldValue<string[]>(10),
             About = Text(11),
-            Timeframe = Text(12),
+            Timeframe = StoredOrNone<PostTimeframe>(Text(12)),
             TitleEn = Text(13),
             Confidence = reader.IsDBNull(14) ? null : reader.GetDecimal(14),
             Flags = Flags(reader.GetString(15)),
@@ -279,10 +290,10 @@ internal sealed partial class ModulePostSourceOverviewBroker
             var answer = Text(25);
             extraction = new ProcessedExtractionModel
             {
-                UseCase = useCase,
-                Status = reader.GetString(22),
-                Error = Text(23),
-                Role = Text(24),
+                UseCase = Stored<ExtractionUseCase>(useCase),
+                Status = Stored<ExtractionStatus>(reader.GetString(22)),
+                Error = StoredOrNone<AiFailureReason>(Text(23)),
+                Role = StoredOrNone<SubjectRole>(Text(24)),
                 Event = answer is not null && useCase == "extract-event" ? EventSummary(answer) : null,
                 Listing = answer is not null && useCase == "extract-listing" ? ListingSummary(answer) : null,
                 Flags = Flags(reader.GetString(26)),

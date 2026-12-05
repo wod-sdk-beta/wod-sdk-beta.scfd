@@ -6,6 +6,7 @@ using System.Text.Json.Serialization;
 using WoW.Two.Sdk.Beta.Be.Scfd.Posts;
 using WoW.Two.Sdk.Beta.Be.Scfd.Posts.Enums;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources.Enums;
+using WoW.Two.Sdk.Beta.Be.Scfd.Subjects.Enums;
 
 namespace Scfd.Tests.Unit.Client;
 
@@ -17,6 +18,11 @@ public sealed class WireEnumTests
     [InlineData(typeof(AiErrorKind), "rateLimited")]
     [InlineData(typeof(EventTiming), "endUnknown")]
     [InlineData(typeof(PostDuplicateMatch), "similar")]
+    [InlineData(typeof(ExtractionStatus), "unavailable")]
+    [InlineData(typeof(AiFailureReason), "useCaseMissing")]
+    [InlineData(typeof(PostSubjectType), "unsure")]
+    [InlineData(typeof(PostTimeframe), "evergreen")]
+    [InlineData(typeof(SubjectRole), "announcement")]
     public void Read_ShouldRoundTripTheWireValue(Type type, string wire)
     {
         var value = JsonSerializer.Deserialize($"\"{wire}\"", type, JsonOptionsConstants.Default);
@@ -29,6 +35,11 @@ public sealed class WireEnumTests
     [InlineData(typeof(AiErrorKind))]
     [InlineData(typeof(EventTiming))]
     [InlineData(typeof(PostDuplicateMatch))]
+    [InlineData(typeof(ExtractionStatus))]
+    [InlineData(typeof(AiFailureReason))]
+    [InlineData(typeof(PostSubjectType))]
+    [InlineData(typeof(PostTimeframe))]
+    [InlineData(typeof(SubjectRole))]
     public void Read_ShouldRejectAnUnknownValue(Type type)
     {
         var read = () => JsonSerializer.Deserialize("\"nope\"", type, JsonOptionsConstants.Default);

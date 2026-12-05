@@ -1,4 +1,7 @@
 using WoW.Two.Sdk.Beta.Be.Ai.Runs;
+using System.Text.Json.Serialization;
+using WoW.Two.Sdk.Beta.Be.Scfd.Serialization;
+using WoW.Two.Sdk.Beta.Be.Scfd.Sources.Enums;
 
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Sources;
 
@@ -32,13 +35,14 @@ public sealed record ProcessedEvidenceModel(string Field, string? Value, string?
 public sealed record ProcessedPassModel
 {
     /// <summary>Gets the pass: <c>post-tags</c>, <c>extract-event</c> or <c>extract-listing</c>.</summary>
-    public required string Pass { get; init; }
+    [JsonConverter(typeof(KebabCaseEnumConverter<ProcessingPass>))]
+    public required ProcessingPass Pass { get; init; }
 
     /// <summary>Gets the pass's status: <c>done</c>, <c>failed</c> or <c>unavailable</c>.</summary>
-    public required string Status { get; init; }
+    public required ExtractionStatus Status { get; init; }
 
     /// <summary>Gets why a failed or unavailable pass has no answer.</summary>
-    public string? Error { get; init; }
+    public AiFailureReason? Error { get; init; }
 
     /// <summary>Gets the AI module's inference id the answer ran as, its run in the inference log; none for a form that
     /// keeps no inference log.</summary>

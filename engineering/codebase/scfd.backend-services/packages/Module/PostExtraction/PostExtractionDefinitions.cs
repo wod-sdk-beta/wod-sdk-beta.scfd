@@ -3,6 +3,7 @@ using System.Text.Json.Schema;
 using System.Text.Json.Serialization;
 using WoW.Two.Sdk.Beta.Be.Scfd.Extraction;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module.Tagging;
+using WoW.Two.Sdk.Beta.Be.Scfd.Subjects.Enums;
 
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.PostExtraction;
 
@@ -207,10 +208,7 @@ internal enum EventParticipation { Exhibitor, Visitor, Contestant, Speaker, Unsu
 internal enum EventStatus { Scheduled, Cancelled, Postponed, Held, Unsure }
 
 /// <summary>Represents the post-to-subject relation (scfd-entity-model #3.1): its role and, for an update, what changed.</summary>
-internal sealed record SubjectRelation(RelationRole Role, IReadOnlyList<RelationChange> Changes, RelationStatus? Status);
-
-/// <summary>Refers to what the post does for its subject.</summary>
-internal enum RelationRole { Announcement, Update, Report, Mention, Unsure }
+internal sealed record SubjectRelation(SubjectRole Role, IReadOnlyList<RelationChange> Changes, RelationStatus? Status);
 
 /// <summary>Refers to one fact an update changes; <c>status</c> carries its new value in <see cref="SubjectRelation.Status"/>.</summary>
 internal enum RelationChange { Dates, Place, Price, Program, Registration, Deadline, Results, Status, Unsure }

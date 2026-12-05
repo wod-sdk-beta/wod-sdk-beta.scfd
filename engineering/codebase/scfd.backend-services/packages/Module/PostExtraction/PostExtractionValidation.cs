@@ -3,6 +3,7 @@ using System.Text.Json;
 using System.Text.RegularExpressions;
 using WoW.Two.Sdk.Beta.Be.Scfd.Extraction;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module.Tagging;
+using WoW.Two.Sdk.Beta.Be.Scfd.Subjects.Enums;
 
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.PostExtraction;
 
@@ -471,10 +472,10 @@ internal static partial class PostExtractionValidation
 
     private static SubjectRelation Relation(SubjectRelation? relation, List<PostTagsFlag> flags)
     {
-        relation ??= new(RelationRole.Unsure, [], null);
-        Unsure(relation.Role == RelationRole.Unsure, "relation.role", flags);
+        relation ??= new(SubjectRole.Unsure, [], null);
+        Unsure(relation.Role == SubjectRole.Unsure, "relation.role", flags);
 
-        if (relation.Role != RelationRole.Update)
+        if (relation.Role != SubjectRole.Update)
             return relation with { Changes = [], Status = null };
 
         var changes = (relation.Changes ?? []).Distinct().ToList();
@@ -528,7 +529,7 @@ internal static partial class PostExtractionValidation
 
     private static bool Under(string? node, string key) => node is not null && PostExtractionDemand.AtOrUnder(node, key);
 
-    private static string Name(RelationRole role) => role.ToString().ToLowerInvariant();
+    private static string Name(SubjectRole role) => role.ToString().ToLowerInvariant();
 
     private static string? Clip(string? value, int max) =>
         string.IsNullOrEmpty(value) ? value : value.Length <= max ? value : value[..(char.IsHighSurrogate(value[max - 1]) ? max - 1 : max)];

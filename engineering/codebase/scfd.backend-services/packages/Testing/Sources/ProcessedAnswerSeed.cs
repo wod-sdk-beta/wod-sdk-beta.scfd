@@ -1,4 +1,7 @@
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
+using WoW.Two.Sdk.Beta.Be.Scfd.Posts.Enums;
+using WoW.Two.Sdk.Beta.Be.Scfd.Sources.Enums;
+using WoW.Two.Sdk.Beta.Be.Scfd.Subjects.Enums;
 
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Testing.Sources;
 
@@ -10,14 +13,14 @@ public sealed record ProcessedAnswerSeed
     public required Guid PostId { get; init; }
 
     /// <summary>Gets the tags answer's status: <c>done</c>, <c>failed</c> or <c>unavailable</c>.</summary>
-    public string Status { get; init; } = "done";
+    public ExtractionStatus Status { get; init; } = ExtractionStatus.Done;
 
     /// <summary>Gets why a failed or unavailable answer has no tags.</summary>
-    public string? Error { get; init; }
+    public AiFailureReason? Error { get; init; }
 
     /// <summary>Gets the subject type: <c>event</c>, <c>listing</c>, <c>none</c> or <c>unsure</c>; none for an answer
     /// that is not done.</summary>
-    public string? SubjectType { get; init; } = "event";
+    public PostSubjectType? SubjectType { get; init; } = PostSubjectType.Event;
 
     /// <summary>Gets the taxonomy keys the answer kept, the primary one first.</summary>
     public IReadOnlyList<string> Domains { get; init; } = [];
@@ -29,7 +32,7 @@ public sealed record ProcessedAnswerSeed
     public string? About { get; init; }
 
     /// <summary>Gets the timeframe; <c>upcoming</c> unless stated.</summary>
-    public string? Timeframe { get; init; } = "upcoming";
+    public PostTimeframe? Timeframe { get; init; } = PostTimeframe.Upcoming;
 
     /// <summary>Gets the English title.</summary>
     public string? TitleEn { get; init; }
@@ -57,13 +60,13 @@ public sealed record ProcessedAnswerSeed
 public sealed record ProcessedExtractionSeed
 {
     /// <summary>Gets the use case: <c>extract-event</c> or <c>extract-listing</c>.</summary>
-    public string UseCase { get; init; } = "extract-event";
+    public ExtractionUseCase UseCase { get; init; } = ExtractionUseCase.ExtractEvent;
 
     /// <summary>Gets the status: <c>done</c>, <c>failed</c> or <c>unavailable</c>.</summary>
-    public string Status { get; init; } = "done";
+    public ExtractionStatus Status { get; init; } = ExtractionStatus.Done;
 
     /// <summary>Gets the role.</summary>
-    public string? Role { get; init; } = "announcement";
+    public SubjectRole? Role { get; init; } = SubjectRole.Announcement;
 
     /// <summary>Gets the event an <c>extract-event</c> answer states; a store writes it in the answer's own shape.</summary>
     public ProcessedEventSummary? Event { get; init; }

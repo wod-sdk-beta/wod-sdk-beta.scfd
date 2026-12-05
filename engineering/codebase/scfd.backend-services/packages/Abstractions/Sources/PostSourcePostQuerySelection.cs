@@ -125,7 +125,7 @@ public sealed class PostSourceProcessedQuerySelection
             FirstSeenAt = post.FirstSeenAt, LastChangedAt = post.FirstSeenAt, PipelineId = post.PipelineId, Url = post.Url,
         };
         core.Add(post, new(post.PostId, post.Title, post.FirstSeenAt, PostSourcePostDates.Boundary(post.PostedAt, timeZone), post.GoneAt,
-            post.Tags.SubjectType, post.Language ?? sections.Locale(post.PipelineId), sections.Value(summary, core.AsOf),
+            post.Tags.SubjectType?.ToString().ToLowerInvariant(), post.Language ?? sections.Locale(post.PipelineId), sections.Value(summary, core.AsOf),
             post.State == PostState.Gone, searchHit));
     }
 

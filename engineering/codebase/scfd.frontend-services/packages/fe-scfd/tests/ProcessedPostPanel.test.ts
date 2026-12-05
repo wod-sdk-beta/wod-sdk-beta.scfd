@@ -423,7 +423,7 @@ describe('processed post page', () => {
         extraction: {
           ...runway.extraction!,
           status: 'failed',
-          error: 'no date found',
+          error: 'answerInvalid',
           event: undefined,
           role: undefined,
         },
@@ -431,25 +431,25 @@ describe('processed post page', () => {
       evidence: [],
       passes: [
         runwayDetails.passes[0]!,
-        { pass: 'extract-event', status: 'failed', error: 'no date found', answer: runway.extraction!.answer },
+        { pass: 'extract-event', status: 'failed', error: 'answerInvalid', answer: runway.extraction!.answer },
       ],
     } as PostSourceProcessedPostDetailsModel;
     const { wrapper } = open(failedExtraction);
     await flushPromises();
     const section = wrapper.get('[aria-label="Event extraction"]');
     expect(section.get('[data-status]').text()).toBe('failed');
-    expect(section.text()).toContain('no date found');
+    expect(section.text()).toContain('answerInvalid');
     expect(section.find('li[data-field]').exists()).toBe(false);
     expect(section.get('ul[aria-label="Other unsure fields"]').text()).toContain('occurrences[0].ends');
     expect(wrapper.get('li[data-pass="extract-event"]').text()).toContain('failed');
 
     const tagsFailed = open({
       ...bare,
-      post: { ...bare.post, tags: { ...bare.post.tags, status: 'failed', error: 'model unavailable' } },
+      post: { ...bare.post, tags: { ...bare.post.tags, status: 'failed', error: 'providerUnavailable' } },
     });
     await flushPromises();
     expect(tagsFailed.wrapper.get('[aria-label="Tags"] [role="status"]').text()).toBe(
-      'Tagging failed · model unavailable',
+      'Tagging failed · providerUnavailable',
     );
   });
 

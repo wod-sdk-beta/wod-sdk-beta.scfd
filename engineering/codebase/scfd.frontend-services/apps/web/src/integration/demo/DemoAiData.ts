@@ -20,6 +20,12 @@ import {
   type PostSourceProcessedPostDetailsModel,
   type PostSourceProcessedPostModel,
   ExtractionStatus,
+  AiFailureReason,
+  ExtractionUseCase,
+  PostTimeframe,
+  ProcessedSubjectType,
+  ProcessingPass,
+  SubjectRole,
 } from '@wow-two-beta/fe-scfd/contracts';
 
 /** The demo page size when a query names none (items). @internal */
@@ -103,7 +109,7 @@ const Flash = 'google/gemini-2.5-flash';
 function readingOf(post: DemoPost): Pick<PostSourceProcessedPostModel, 'tags' | 'extraction'> | undefined {
   const at = post.firstSeenAt;
   const tags = (value: Partial<ProcessedTagsModel> & Pick<ProcessedTagsModel, 'answer'>): ProcessedTagsModel => ({
-    status: 'done',
+    status: ExtractionStatus.Done,
     current: true,
     domains: [],
     topics: [],
@@ -115,19 +121,19 @@ function readingOf(post: DemoPost): Pick<PostSourceProcessedPostModel, 'tags' | 
     case DemoPostTitle.FashionShowLine:
       return {
         tags: tags({
-          subjectType: 'event',
+          subjectType: ProcessedSubjectType.Event,
           domains: [{ key: 'style-fashion/womens-fashion', label: "Women's Fashion", primary: true }, fashion],
           topics: ['fashion-show', 'runway', 'autumn-collections'],
           about: 'a runway show of Tashkent designers’ autumn collections',
-          timeframe: 'upcoming',
+          timeframe: PostTimeframe.Upcoming,
           titleEn: 'Fashion show: The Fashion Show Line 2026',
           confidence: 0.94,
           answer: answer(Haiku, 310, 1840, 2, at, [1240, 186]),
         }),
         extraction: {
-          useCase: 'extract-event',
-          status: 'done',
-          role: 'announcement',
+          useCase: ExtractionUseCase.ExtractEvent,
+          status: ExtractionStatus.Done,
+          role: SubjectRole.Announcement,
           event: {
             name: 'The Fashion Show Line',
             originalName: 'The Fashion Show Line',
@@ -148,19 +154,19 @@ function readingOf(post: DemoPost): Pick<PostSourceProcessedPostModel, 'tags' | 
     case DemoPostTitle.AutumnShowroom:
       return {
         tags: tags({
-          subjectType: 'event',
+          subjectType: ProcessedSubjectType.Event,
           domains: [{ key: 'style-fashion/designer-clothing', label: 'Designer Clothing', primary: true }, fashion],
           topics: ['showroom', 'autumn-collections'],
           about: 'a showroom presents autumn collections',
-          timeframe: 'upcoming',
+          timeframe: PostTimeframe.Upcoming,
           confidence: 0.71,
           flags: [{ field: 'timeframe', reason: 'the post states no date', proposed: 'upcoming' }],
           answer: answer(Mini, 540, 3120, 2, at, [1190, 224]),
         }),
         extraction: {
-          useCase: 'extract-event',
-          status: 'done',
-          role: 'mention',
+          useCase: ExtractionUseCase.ExtractEvent,
+          status: ExtractionStatus.Done,
+          role: SubjectRole.Mention,
           event: {
             name: 'Autumn collections showroom',
             occurrences: [{ starts: day(10).slice(0, 7), precision: 'month', certainty: 'estimated' }],
@@ -178,14 +184,14 @@ function readingOf(post: DemoPost): Pick<PostSourceProcessedPostModel, 'tags' | 
     case DemoPostTitle.SeasonFabrics:
       return {
         tags: tags({
-          subjectType: 'none',
+          subjectType: ProcessedSubjectType.None,
           domains: [fashion],
           topics: post.title === DemoPostTitle.FiveDesigners ? ['designers', 'local-brands'] : ['fabrics', 'textiles'],
           about:
             post.title === DemoPostTitle.FiveDesigners
               ? 'profiles of local fashion designers'
               : 'a guide to seasonal fabrics',
-          timeframe: 'evergreen',
+          timeframe: PostTimeframe.Evergreen,
           confidence: 0.88,
           answer: answer(Haiku, 270, 1290, 2, at, [1020, 142]),
         }),
@@ -193,11 +199,11 @@ function readingOf(post: DemoPost): Pick<PostSourceProcessedPostModel, 'tags' | 
     case DemoPostTitle.RishtanCeramics:
       return {
         tags: tags({
-          subjectType: 'event',
+          subjectType: ProcessedSubjectType.Event,
           domains: [{ key: 'hobbies-interests/arts-and-crafts', label: 'Arts and Crafts', primary: true }],
           topics: ['ceramics', 'rishtan', 'retrospective'],
           about: 'a retrospective of Rishtan ceramics',
-          timeframe: 'ongoing',
+          timeframe: PostTimeframe.Ongoing,
           titleEn: 'Ceramics of Rishtan: a retrospective',
           confidence: 0.9,
           answer: answer(Flash, 180, 1380, 2, at, [1110, 171]),
@@ -206,11 +212,11 @@ function readingOf(post: DemoPost): Pick<PostSourceProcessedPostModel, 'tags' | 
     case DemoPostTitle.TwoYearExhibition:
       return {
         tags: tags({
-          subjectType: 'unsure',
+          subjectType: ProcessedSubjectType.Unsure,
           domains: [],
           topics: ['exhibition'],
           about: 'an exhibition across two years',
-          timeframe: 'unsure',
+          timeframe: PostTimeframe.Unsure,
           confidence: 0.42,
           flags: [
             { field: 'subjectType', reason: 'unsure', proposed: 'event' },
@@ -221,17 +227,17 @@ function readingOf(post: DemoPost): Pick<PostSourceProcessedPostModel, 'tags' | 
       };
     case DemoPostTitle.LastYearExhibition:
       return {
-        tags: tags({ status: 'failed', error: 'rate-limited', answer: answer(Haiku, 0, 30000, 2, at) }),
+        tags: tags({ status: ExtractionStatus.Failed, error: AiFailureReason.RateLimited, answer: answer(Haiku, 0, 30000, 2, at) }),
       };
     case DemoPostTitle.PhotographyHall:
     case DemoPostTitle.MuseumThisMonth:
       return {
         tags: tags({
-          subjectType: 'none',
+          subjectType: ProcessedSubjectType.None,
           domains: [{ key: 'fine-art/photography', label: 'Photography', primary: true }],
           topics: ['museum', 'photography'],
           about: 'a guide to museum exhibitions',
-          timeframe: 'ongoing',
+          timeframe: PostTimeframe.Ongoing,
           confidence: 0.83,
           answer: answer(Haiku, 250, 1180, 2, at, [960, 131]),
         }),
@@ -383,7 +389,7 @@ export function demoProcessedPost(
   const extractionId = runIdOf(post.postId, 2);
   const passes: ProcessedPassModel[] = [
     {
-      pass: 'post-tags',
+      pass: ProcessingPass.PostTags,
       status: post.tags.status,
       ...(post.tags.error ? { error: post.tags.error } : {}),
       inferenceId: tagsId,

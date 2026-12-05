@@ -9,6 +9,8 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Extraction;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module.Sources;
 using WoW.Two.Sdk.Beta.Be.Scfd.Posts;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
+using WoW.Two.Sdk.Beta.Be.Scfd.Posts.Enums;
+using WoW.Two.Sdk.Beta.Be.Scfd.Sources.Enums;
 
 namespace Scfd.Tests.Integration.Sources;
 
@@ -32,7 +34,7 @@ public sealed class PostSourceProcessedTests
 
         page.Items.Select(post => post.PostId).Should().Contain(saved.Post.Id).And.NotContain(untagged.Post.Id);
         var tags = page.Items.Single(post => post.PostId == saved.Post.Id).Tags;
-        tags.Should().Match<ProcessedTagsModel>(value => value.Status == "done" && value.Current && value.SubjectType == "event"
+        tags.Should().Match<ProcessedTagsModel>(value => value.Status == ExtractionStatus.Done && value.Current && value.SubjectType == PostSubjectType.Event
             && value.TitleEn == "Tashkent Fashion Week");
         tags.Domains.Should().ContainSingle().Which.Should().Be(new ProcessedDomainModel("style-fashion/womens-fashion", "Women's Fashion", true));
         tags.Answer.Should().Match<ProcessedAnswerModel>(answer => answer.Provider == "anthropic" && answer.Model == "claude-haiku-5-5"
@@ -89,7 +91,7 @@ public sealed class PostSourceProcessedTests
         details.Post.PostId.Should().Be(saved.Post.Id);
         details.Evidence.Should().BeEmpty("no extraction ran");
         var pass = details.Passes.Should().ContainSingle().Subject;
-        pass.Should().Match<ProcessedPassModel>(value => value.Pass == "post-tags" && value.Status == "done" && value.InferenceId != null
+        pass.Should().Match<ProcessedPassModel>(value => value.Pass == ProcessingPass.PostTags && value.Status == ExtractionStatus.Done && value.InferenceId != null
             && value.Answer.LatencyMs == 50 && value.Answer.InputTokens == 100 && value.Answer.OutputTokens == 20);
         pass.Attempts.Should().ContainSingle().Which.Should().Match<ProcessedAttemptModel>(attempt => attempt.Id == pass.InferenceId
             && attempt.Outcome == AiOutcome.Succeeded && attempt.LatencyMs == 50 && attempt.Provider == "anthropic");

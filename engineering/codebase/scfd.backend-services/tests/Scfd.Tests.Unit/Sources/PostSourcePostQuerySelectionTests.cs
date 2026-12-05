@@ -3,6 +3,8 @@ using WoW.Two.Sdk.Beta.Be.Foundation.Results;
 using WoW.Two.Sdk.Beta.Be.Scfd.Extraction;
 using WoW.Two.Sdk.Beta.Be.Scfd.Posts;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
+using WoW.Two.Sdk.Beta.Be.Scfd.Posts.Enums;
+using WoW.Two.Sdk.Beta.Be.Scfd.Sources.Enums;
 
 namespace Scfd.Tests.Unit.Sources;
 
@@ -130,6 +132,6 @@ public sealed class PostSourcePostQuerySelectionTests
     {
         PostId = post.PostId, Title = post.Title, Revision = 1, FirstSeenAt = post.FirstSeenAt, State = post.State,
         Kind = post.Kind, PostedAt = post.PostedAt, Language = post.Language, GoneAt = post.GoneAt,
-        Tags = new() { Status = "done", SubjectType = type, Answer = new() { AnsweredAt = Now } },
+        Tags = new() { Status = ExtractionStatus.Done, SubjectType = Enum.Parse<PostSubjectType>(type, ignoreCase: true), Answer = new() { AnsweredAt = Now } },
     };
 }

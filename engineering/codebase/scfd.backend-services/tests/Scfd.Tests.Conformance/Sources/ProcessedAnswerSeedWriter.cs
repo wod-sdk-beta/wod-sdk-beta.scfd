@@ -2,6 +2,7 @@ using System.Text.Json;
 using Npgsql;
 using NpgsqlTypes;
 using WoW.Two.Sdk.Beta.Be.Scfd.Testing.Sources;
+using WoW.Two.Sdk.Beta.Be.Scfd.Sources.Enums;
 
 namespace Scfd.Tests.Conformance.Sources;
 
@@ -29,17 +30,17 @@ internal static class ProcessedAnswerSeedWriter
             tags.Parameters.AddWithValue("post", seed.PostId);
             tags.Parameters.AddWithValue("prompt", NpgsqlDbType.Integer, (object?)seed.PromptVersion ?? DBNull.Value);
             tags.Parameters.AddWithValue("model", NpgsqlDbType.Text, (object?)seed.Model ?? DBNull.Value);
-            tags.Parameters.AddWithValue("type", NpgsqlDbType.Text, (object?)seed.SubjectType ?? DBNull.Value);
+            tags.Parameters.AddWithValue("type", NpgsqlDbType.Text, (object?)seed.SubjectType?.ToString().ToLowerInvariant() ?? DBNull.Value);
             tags.Parameters.AddWithValue("domains", NpgsqlDbType.Jsonb,
                 JsonSerializer.Serialize(seed.Domains.Select((key, index) => new { node = key, primary = index == 0 })));
             tags.Parameters.AddWithValue("topics", seed.Topics.ToArray());
             tags.Parameters.AddWithValue("about", NpgsqlDbType.Text, (object?)seed.About ?? DBNull.Value);
-            tags.Parameters.AddWithValue("timeframe", NpgsqlDbType.Text, (object?)seed.Timeframe ?? DBNull.Value);
+            tags.Parameters.AddWithValue("timeframe", NpgsqlDbType.Text, (object?)seed.Timeframe?.ToString().ToLowerInvariant() ?? DBNull.Value);
             tags.Parameters.AddWithValue("confidence", NpgsqlDbType.Numeric, (object?)seed.Confidence ?? DBNull.Value);
             tags.Parameters.AddWithValue("titleEn", NpgsqlDbType.Text, (object?)seed.TitleEn ?? DBNull.Value);
             tags.Parameters.AddWithValue("flags", NpgsqlDbType.Jsonb, Flags(seed.Flags));
-            tags.Parameters.AddWithValue("status", seed.Status);
-            tags.Parameters.AddWithValue("error", NpgsqlDbType.Text, (object?)seed.Error ?? DBNull.Value);
+            tags.Parameters.AddWithValue("status", seed.Status.ToString().ToLowerInvariant());
+            tags.Parameters.AddWithValue("error", NpgsqlDbType.Text, (object?)(seed.Error is { } error ? JsonNamingPolicy.CamelCase.ConvertName(error.ToString()) : null) ?? DBNull.Value);
             tags.Parameters.AddWithValue("at", seed.AnsweredAtUtc);
 
             if (await tags.ExecuteNonQueryAsync() != 1)
@@ -55,13 +56,13 @@ internal static class ProcessedAnswerSeedWriter
                 FROM scfd.posts p WHERE p.id=@post
                 """, connection, transaction);
             extract.Parameters.AddWithValue("post", seed.PostId);
-            extract.Parameters.AddWithValue("useCase", extraction.UseCase);
+            extract.Parameters.AddWithValue("useCase", JsonNamingPolicy.KebabCaseLower.ConvertName(extraction.UseCase.ToString()));
             extract.Parameters.AddWithValue("prompt", NpgsqlDbType.Integer, (object?)extraction.PromptVersion ?? DBNull.Value);
             extract.Parameters.AddWithValue("model", NpgsqlDbType.Text, (object?)extraction.Model ?? DBNull.Value);
-            extract.Parameters.AddWithValue("role", NpgsqlDbType.Text, (object?)extraction.Role ?? DBNull.Value);
-            extract.Parameters.AddWithValue("answer", NpgsqlDbType.Jsonb, extraction.Status == "done" ? Answer(extraction) : DBNull.Value);
+            extract.Parameters.AddWithValue("role", NpgsqlDbType.Text, (object?)extraction.Role?.ToString().ToLowerInvariant() ?? DBNull.Value);
+            extract.Parameters.AddWithValue("answer", NpgsqlDbType.Jsonb, extraction.Status == ExtractionStatus.Done ? Answer(extraction) : DBNull.Value);
             extract.Parameters.AddWithValue("flags", NpgsqlDbType.Jsonb, Flags(extraction.Flags));
-            extract.Parameters.AddWithValue("status", extraction.Status);
+            extract.Parameters.AddWithValue("status", extraction.Status.ToString().ToLowerInvariant());
             extract.Parameters.AddWithValue("at", seed.AnsweredAtUtc);
             await extract.ExecuteNonQueryAsync();
         }
@@ -75,7 +76,7 @@ internal static class ProcessedAnswerSeedWriter
     /// the rest left out.</summary>
     private static string Answer(ProcessedExtractionSeed extraction)
     {
-        var relation = new { role = extraction.Role, changes = Array.Empty<string>(), status = (string?)null };
+        var relation = new { role = extraction.Role?.ToString().ToLowerInvariant(), changes = Array.Empty<string>(), status = (string?)null };
 
         string Quote(string field) => extraction.Evidence.FirstOrDefault(item => item.Field == field)?.Quotes.FirstOrDefault() ?? "";
         object? Dated(string field) => extraction.Evidence.FirstOrDefault(item => item.Field == field) is { } item

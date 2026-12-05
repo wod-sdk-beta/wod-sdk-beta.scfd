@@ -1,5 +1,10 @@
 using WoW.Two.Sdk.Beta.Be.Scfd.Extraction;
 using WoW.Two.Sdk.Beta.Be.Scfd.Posts;
+using System.Text.Json.Serialization;
+using WoW.Two.Sdk.Beta.Be.Scfd.Posts.Enums;
+using WoW.Two.Sdk.Beta.Be.Scfd.Serialization;
+using WoW.Two.Sdk.Beta.Be.Scfd.Sources.Enums;
+using WoW.Two.Sdk.Beta.Be.Scfd.Subjects.Enums;
 
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Sources;
 
@@ -58,16 +63,16 @@ public sealed record PostSourceProcessedPostModel
 public sealed record ProcessedTagsModel
 {
     /// <summary>Gets the answer's status: <c>done</c>, <c>failed</c> or <c>unavailable</c>.</summary>
-    public required string Status { get; init; }
+    public required ExtractionStatus Status { get; init; }
 
     /// <summary>Gets why a failed or unavailable answer has no tags.</summary>
-    public string? Error { get; init; }
+    public AiFailureReason? Error { get; init; }
 
     /// <summary>Gets whether the answer is about the post's current title and text.</summary>
     public bool Current { get; init; }
 
     /// <summary>Gets the subject type: <c>event</c>, <c>listing</c>, <c>none</c> or <c>unsure</c>.</summary>
-    public string? SubjectType { get; init; }
+    public PostSubjectType? SubjectType { get; init; }
 
     /// <summary>Gets the taxonomy nodes the answer kept, the primary one first.</summary>
     public IReadOnlyList<ProcessedDomainModel> Domains { get; init; } = [];
@@ -80,7 +85,7 @@ public sealed record ProcessedTagsModel
 
     /// <summary>Gets when the post's subject happens: <c>upcoming</c>, <c>ongoing</c>, <c>past</c>, <c>evergreen</c> or
     /// <c>unsure</c>.</summary>
-    public string? Timeframe { get; init; }
+    public PostTimeframe? Timeframe { get; init; }
 
     /// <summary>Gets the title in English.</summary>
     public string? TitleEn { get; init; }
@@ -143,17 +148,18 @@ public sealed record ProcessedAnswerModel
 public sealed record ProcessedExtractionModel
 {
     /// <summary>Gets the use case: <c>extract-event</c> or <c>extract-listing</c>.</summary>
-    public required string UseCase { get; init; }
+    [JsonConverter(typeof(KebabCaseEnumConverter<ExtractionUseCase>))]
+    public required ExtractionUseCase UseCase { get; init; }
 
     /// <summary>Gets the answer's status: <c>done</c>, <c>failed</c> or <c>unavailable</c>.</summary>
-    public required string Status { get; init; }
+    public required ExtractionStatus Status { get; init; }
 
     /// <summary>Gets why a failed or unavailable answer has no summary.</summary>
-    public string? Error { get; init; }
+    public AiFailureReason? Error { get; init; }
 
     /// <summary>Gets what the post does for its subject: <c>announcement</c>, <c>update</c>, <c>report</c>,
     /// <c>mention</c> or <c>unsure</c>.</summary>
-    public string? Role { get; init; }
+    public SubjectRole? Role { get; init; }
 
     /// <summary>Gets the event summary of a done <c>extract-event</c> answer.</summary>
     public ProcessedEventSummary? Event { get; init; }

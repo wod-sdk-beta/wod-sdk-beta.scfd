@@ -1,20 +1,19 @@
 using System.Globalization;
 using System.Text.Json;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
+using WoW.Two.Sdk.Beta.Be.Scfd.Sources.Enums;
 
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Sources;
 
 /// <summary>Reads the quotes an extraction answer keeps behind its fields, for the processed post's own page.</summary>
 internal sealed partial class ModulePostSourceOverviewBroker
 {
-    private const string EventUseCase = "extract-event";
-    private const string ListingUseCase = "extract-listing";
 
     /// <summary>Lists the quotes of a stored extraction answer, in the order its fields read; a field whose quote is empty
     /// (a repaired or dropped one) is left out.</summary>
     /// <param name="useCase">The answer's use case; none without an extraction.</param>
     /// <param name="json">The stored answer; none for an answer that is not done.</param>
-    private static IReadOnlyList<ProcessedEvidenceModel> EvidenceOf(string? useCase, string? json)
+    private static IReadOnlyList<ProcessedEvidenceModel> EvidenceOf(ExtractionUseCase? useCase, string? json)
     {
         if (json is null)
             return [];
@@ -22,7 +21,7 @@ internal sealed partial class ModulePostSourceOverviewBroker
         using var document = JsonDocument.Parse(json);
         var answer = document.RootElement;
         var found = new List<ProcessedEvidenceModel>();
-        if (useCase == EventUseCase)
+        if (useCase == ExtractionUseCase.ExtractEvent)
         {
             var fields = Child(answer, "fieldEvidence");
             foreach (var field in new[] { "name", "place", "format", "access", "status" })
@@ -42,7 +41,7 @@ internal sealed partial class ModulePostSourceOverviewBroker
             if (languageQuotes.Count > 0)
                 found.Add(new ProcessedEvidenceModel("languages", null, "stated", languageQuotes));
         }
-        else if (useCase == ListingUseCase)
+        else if (useCase == ExtractionUseCase.ExtractListing)
         {
             if (Child(answer, "price") is { ValueKind: JsonValueKind.Object } price)
                 Add(found, "price", null, null, Str(price, "evidence"));

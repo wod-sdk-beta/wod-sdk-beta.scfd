@@ -4,6 +4,7 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Posts;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
 using WoW.Two.Sdk.Beta.Be.Sources.Readers;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources.Enums;
+using WoW.Two.Sdk.Beta.Be.Scfd.Posts.Enums;
 
 namespace Scfd.Tests.Integration.Sources;
 
@@ -87,7 +88,7 @@ public sealed class PostSourceQueryPagingTests
         foreach (var post in shown)
             post.Should().BeEquivalentTo(PostSourceHost.Value(await host.Overview.GetPostSourceProcessedPostAsync(source, post.PostId)).Post,
                 "a list item is the post the one-post read returns");
-        shown.Single(post => post.PostId == f).Tags.Should().Match<ProcessedTagsModel>(tags => tags.SubjectType == "listing" && tags.Current);
+        shown.Single(post => post.PostId == f).Tags.Should().Match<ProcessedTagsModel>(tags => tags.SubjectType == PostSubjectType.Listing && tags.Current);
         shown.Single(post => post.PostId == g).Url.Should().Be($"https://{Handle}/g-kept", "a merged post shows its first link");
         shown.Single(post => post.PostId == e).Should().Match<PostSourceProcessedPostModel>(post => post.State == PostState.Gone && post.GoneAt != null);
         shown.Single(post => post.PostId == a).Tags.Domains.Should().Equal(
