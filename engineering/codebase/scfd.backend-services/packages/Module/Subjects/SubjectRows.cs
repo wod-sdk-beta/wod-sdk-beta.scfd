@@ -1,7 +1,7 @@
 using System.Globalization;
 using System.Text.Json;
 using System.Text.Json.Nodes;
-using System.Text.Json.Serialization;
+using WoW.Two.Sdk.Beta.Be.Scfd.Serialization;
 
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Subjects;
 
@@ -163,7 +163,7 @@ internal static class SubjectJson
     /// <summary>Gets the web options rows are written with.</summary>
     internal static JsonSerializerOptions Options { get; } = new(JsonSerializerDefaults.Web)
     {
-        Converters = { new JsonStringEnumConverter(JsonNamingPolicy.CamelCase, allowIntegerValues: false) },
+        Converters = { new StrictEnumConverter(JsonNamingPolicy.CamelCase) },
     };
 
     /// <summary>Reads a stored wire string as its enum member; an unknown value throws.</summary>

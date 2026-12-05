@@ -68,6 +68,34 @@ public sealed record ListingProjection
         }
     }
 
+    /// <summary>Reports whether an enum field of a listing value holds comma-separated names, which <see cref="Read"/> would
+    /// combine into another member.</summary>
+    /// <remarks>The projection's options keep the framework's enum converter, as <see cref="JsonSchema"/> takes each value list
+    /// from it, so a writer asks this before it stores a listing.</remarks>
+    /// <param name="value">The contents of a post's listing extra.</param>
+    internal static bool HasCombinedEnumValue(JsonElement value) => HasCombinedEnumValue(value, typeof(ListingProjection));
+
+    private static bool HasCombinedEnumValue(JsonElement value, Type type)
+    {
+        type = Nullable.GetUnderlyingType(type) ?? type;
+        if (type.IsEnum)
+            return value.ValueKind == JsonValueKind.String && value.GetString()!.Contains(',');
+
+        var info = Wire.GetTypeInfo(type);
+
+        return (info.Kind, value.ValueKind) switch
+        {
+            (JsonTypeInfoKind.Enumerable, JsonValueKind.Array) =>
+                value.EnumerateArray().Any(item => HasCombinedEnumValue(item, info.ElementType!)),
+            (JsonTypeInfoKind.Dictionary, JsonValueKind.Object) =>
+                value.EnumerateObject().Any(entry => HasCombinedEnumValue(entry.Value, info.ElementType!)),
+            (JsonTypeInfoKind.Object, JsonValueKind.Object) => value.EnumerateObject().Any(field =>
+                info.Properties.FirstOrDefault(property => string.Equals(property.Name, field.Name, StringComparison.OrdinalIgnoreCase))
+                    is { } known && HasCombinedEnumValue(field.Value, known.PropertyType)),
+            _ => false,
+        };
+    }
+
     private static JsonElement BuildSchema()
     {
         var node = Wire.GetJsonSchemaAsNode(typeof(ListingProjection)).AsObject();

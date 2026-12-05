@@ -319,6 +319,43 @@ public sealed class EngineAccessTests(ScfdApiFixture fixture)
         return result.GetProperty("post").GetProperty("id").GetString()!;
     }
 
+    [Fact]
+    public async Task Capture_ShouldRefuseACommaCombinedListingValue_AndStoreNothing()
+    {
+        using var client = fixture.CreateClient(ScfdApiFixture.OperatorKey);
+        var lane = await LaneAsync(client);
+        var url = "https://" + lane.Host + "/listing";
+
+        object Request(string period) => new
+        {
+            postSourceId = lane.PostSourceId,
+            capture = new
+            {
+                externalKey = url, url, requestUrl = url, finalUrl = url, httpStatus = 200, capturedAtUtc = DateTimeOffset.UtcNow,
+                body = Convert.ToBase64String("flat"u8), contentProjection = "flat", contentType = "text/plain",
+            },
+            envelope = new
+            {
+                schema = "wow2.post.v1", kind = "event", title = "Flat", text = "Flat",
+                extraction = new { normVersion = "norm@1", rulesVersion = "rules@1", tiersRun = new[] { "deterministic", "rules" } },
+                extras = new { listing = new { offers = new[] { new { period } } } },
+            },
+        };
+
+        await ExpectAsync(PostAsync(client, "/api/posts/captures", Request("month,year")), HttpStatusCode.BadRequest);
+
+        var database = fixture.Host.Services.GetRequiredService<IConfiguration>()["DatabaseSettings:ConnectionString"];
+        await using var connection = new NpgsqlConnection(database);
+        await connection.OpenAsync();
+        await using var count = new NpgsqlCommand("SELECT count(*) FROM scfd.captures WHERE request_url=@url", connection);
+        count.Parameters.AddWithValue("url", url);
+        (await count.ExecuteScalarAsync()).Should().Be(0L);
+
+        // The same capture with one value is stored, so the refusal above was the comma.
+        await DataAsync(await PostAsync(client, "/api/posts/captures", Request("month")));
+        (await count.ExecuteScalarAsync()).Should().Be(1L);
+    }
+
     private static object Subscription(Lane lane) => new
     { tenantId = lane.TenantId, pipelineId = lane.PipelineId, backfill = "none" };
 

@@ -42,6 +42,8 @@ internal sealed partial class ModulePostBroker(
             return Invalid<CaptureSaveResult>("A capture requires a source-local key and absolute HTTP(S) URLs.");
         if (capture.CapturedAtUtc.Offset != TimeSpan.Zero)
             return Invalid<CaptureSaveResult>("CapturedAtUtc must use UTC.");
+        if (envelope.Extras?.TryGetValue("listing", out var listing) == true && ListingProjection.HasCombinedEnumValue(listing))
+            return Invalid<CaptureSaveResult>("A listing field with a fixed set of values takes one value, not a comma-separated list.");
 
         await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
         await using var transaction = await connection.BeginTransactionAsync(cancellationToken);

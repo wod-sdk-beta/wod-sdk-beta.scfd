@@ -20,4 +20,11 @@
     <ProjectReference Include="../../sources/Abstractions/WoW.Two.Sdk.Beta.Be.Sources.Abstractions.csproj" />
   </ItemGroup>
 
+  <!-- The strict enum converter and the listing's write check are shared with the engine and the fakes, not published. -->
+  <ItemGroup>
+    <InternalsVisibleTo Include="WoW.Two.Sdk.Beta.Be.Scfd.Module" />
+    <InternalsVisibleTo Include="WoW.Two.Sdk.Beta.Be.Scfd.Testing" />
+    <InternalsVisibleTo Include="Scfd.Tests.Unit" />
+  </ItemGroup>
+
 </Project>

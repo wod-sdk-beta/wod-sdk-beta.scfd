@@ -83,6 +83,8 @@ public sealed class WireEnumTests
     [InlineData("""{"lastCheckOutcome":"nope"}""")]
     [InlineData("""{"lastCheckOutcome":0}""")]
     [InlineData("""{"lastCheckRunKind":"post-preview-capture"}""")]
+    [InlineData("""{"lastCheckRunKind":"post_preview_capture,post_follow_up_capture"}""")]
+    [InlineData("""{"lastCheckOutcome":"WeakNegative,WeakNegative"}""")]
     public void Read_ShouldRejectAnUnknownPerFieldValue(string json)
     {
         var read = () => JsonSerializer.Deserialize<PostLinkModel>(Link(json), JsonOptionsConstants.Default);
