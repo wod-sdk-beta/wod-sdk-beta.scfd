@@ -112,7 +112,7 @@ public sealed class OcharoSourceProvisioner(IRegistrationBroker registry, IDeliv
                 {
                     source = Value(await registry.RegisterSourceAsync(new()
                     {
-                        Family = profile.Family, Handle = handle, ExternalRef = instagram || telegram ? null : profile.Key,
+                        Family = profile.Family, Handle = handle,
                         Coverage = SourceCoverage.Filtered, Completeness = SourceCompleteness.Window,
                         Posture = instagram ? SourcePosture.Official : SourcePosture.OwnFetch,
                         ModelProcessing = modelProcessing ?? ModelProcessingMode.Off, PoolShareable = false,

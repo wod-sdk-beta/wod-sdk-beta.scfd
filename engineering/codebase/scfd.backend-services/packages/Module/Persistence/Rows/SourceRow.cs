@@ -14,8 +14,6 @@ internal sealed class SourceRow
 
     public required string Handle { get; set; }
 
-    public string? ExternalRef { get; set; }
-
     /// <summary>Gets or sets the display name; null shows the handle.</summary>
     public string? DisplayName { get; set; }
 

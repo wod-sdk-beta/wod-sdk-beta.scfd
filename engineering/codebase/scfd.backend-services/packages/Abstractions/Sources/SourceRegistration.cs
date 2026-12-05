@@ -12,9 +12,6 @@ public sealed record SourceRegistration
     /// for Telegram, an account username for Instagram; normalized on save and unique per container and family.</summary>
     public required string Handle { get; init; }
 
-    /// <summary>Gets the platform's own identifier, such as a Telegram peer id; it wins over the handle.</summary>
-    public string? ExternalRef { get; init; }
-
     /// <summary>Gets how much of the source its pipelines see.</summary>
     public required SourceCoverage Coverage { get; init; }
 

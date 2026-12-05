@@ -54,7 +54,7 @@ public sealed record MarketplaceProfile
 public sealed record MarketplaceSearch(string Key, string Name, string Url, MarketplaceSite Site);
 
 /// <summary>A marketplace whose reader ships in the image: the source row setup registers for it.</summary>
-/// <param name="Key">The reader's key, stored as the source's external reference.</param>
+/// <param name="Key">The reader's key.</param>
 /// <param name="Handle">The host the source reads, as its URLs name it.</param>
 /// <param name="Name">The source's display name in the console.</param>
 /// <param name="Group">The source group the console lists it under.</param>

@@ -199,7 +199,7 @@ public sealed class MarketplaceProvisioner(IRegistrationBroker registry, IDelive
 
         source ??= Value(await registry.RegisterSourceAsync(new()
             {
-                Family = family, Handle = site.Handle, ExternalRef = site.Key,
+                Family = family, Handle = site.Handle,
                 Coverage = SourceCoverage.Filtered, Completeness = SourceCompleteness.Window,
                 Posture = site.ImportOnly ? SourcePosture.ConsentedIntake : SourcePosture.OwnFetch,
                 Permission = site.ImportOnly ? SourcePermission.Restricted : SourcePermission.Open,

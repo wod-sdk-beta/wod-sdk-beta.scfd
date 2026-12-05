@@ -19,9 +19,6 @@ public sealed record SourceModel
     /// <summary>Gets the source's group in its container; null when ungrouped.</summary>
     public Guid? GroupId { get; init; }
 
-    /// <summary>Gets the platform's own identifier.</summary>
-    public string? ExternalRef { get; init; }
-
     /// <summary>Gets how much of the source its pipelines see.</summary>
     public required SourceCoverage Coverage { get; init; }
 

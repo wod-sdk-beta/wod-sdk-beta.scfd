@@ -183,10 +183,6 @@ internal sealed class ModuleRegistrationBroker(ScfdDbContext db, TimeProvider ti
         if (handleError is not null)
             return Result<SourceModel>.Fail(handleError);
 
-        var (externalRef, refError) = RegistrationRules.NormalizeOptional(registration.ExternalRef, "external reference");
-
-        if (refError is not null)
-            return Result<SourceModel>.Fail(refError);
         if (RegistrationRules.ValidateSource(registration) is { } sourceError)
             return Result<SourceModel>.Fail(sourceError);
         if (await db.Sources.AnyAsync(
@@ -208,7 +204,6 @@ internal sealed class ModuleRegistrationBroker(ScfdDbContext db, TimeProvider ti
             
             Family = registration.Family,
             Handle = handle!,
-            ExternalRef = externalRef,
             Coverage = registration.Coverage,
             Completeness = registration.Completeness,
             Posture = registration.Posture,

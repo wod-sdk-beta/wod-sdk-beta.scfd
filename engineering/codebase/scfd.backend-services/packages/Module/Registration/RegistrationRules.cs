@@ -46,19 +46,6 @@ internal static partial class RegistrationRules
             : (null, RegistrationErrors.Invalid($"The name must be 1–{maxLength} characters."));
     }
 
-    /// <summary>Normalizes an optional reference: trimmed, null when blank, within the reference limit.</summary>
-    public static (string? Value, AppError? Error) NormalizeOptional(string? value, string field)
-    {
-        var trimmed = value?.Trim();
-
-        if (string.IsNullOrEmpty(trimmed))
-            return (null, null);
-
-        return trimmed.Length <= RegistrationConstants.MaxExternalRefLength
-            ? (trimmed, null)
-            : (null, RegistrationErrors.Invalid($"The {field} must be at most {RegistrationConstants.MaxExternalRefLength} characters."));
-    }
-
     /// <summary>Validates an API key request against the clock: a name, tenant scopes only, a future expiry.</summary>
     public static AppError? ValidateApiKeyIssue(ApiKeyIssue issue, DateTimeOffset now)
     {

@@ -45,7 +45,6 @@ internal static class RegistrationMapper
         Handle = row.Handle,
         Name = row.DisplayName,
         GroupId = row.GroupId,
-        ExternalRef = row.ExternalRef,
         Coverage = row.Coverage,
         Completeness = row.Completeness,
         Posture = row.Posture,

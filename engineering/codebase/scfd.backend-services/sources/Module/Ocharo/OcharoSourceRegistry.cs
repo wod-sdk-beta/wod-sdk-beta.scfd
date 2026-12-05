@@ -13,9 +13,9 @@ namespace WoW.Two.Sdk.Beta.Be.ScfdAdapters.Ocharo;
 public sealed partial record OcharoSourceRegistry
 {
     // A generic-* key is the key of that family's generic adapter from AddScfdReaders(). A source reaches its adapter
-    // by family, never by ExternalRef (which only carries the profile key): the generic adapter of the profile's family
-    // serves it, unless a named adapter serves its host, and the named one wins. A generic-site channel on a host a
-    // named reader owns therefore runs that reader.
+    // by family, never by the profile key: the generic adapter of the profile's family serves it, unless a named
+    // adapter serves its host, and the named one wins. A generic-site channel on a host a named reader owns therefore
+    // runs that reader.
     private static readonly CollectionProfile[] Profiles =
     [
         new("afisha-uz", "Afisha", 50, SourceFamily.Site, "web-direct"),

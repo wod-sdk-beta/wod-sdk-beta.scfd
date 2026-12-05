@@ -70,7 +70,8 @@ public sealed class OcharoSourcesTests
 
         sources.Should().OnlyContain(source => !source.AiAllowed && !source.PoolShareable
             && source.RobotsPolicy == RobotsPolicy.Obey && source.Completeness == SourceCompleteness.Window);
-        sources.Single(source => source.ExternalRef == "uzexpocentre-uz").CheckPolicy.Should().Be("none");
+        var uzexpocentre = first.Sources.Where(route => route.SourceKey == "uzexpocentre-uz").Select(route => route.SourceId).Distinct().Single();
+        sources.Single(source => source.Id == uzexpocentre).CheckPolicy.Should().Be("none");
 
         var pipelines = Value(await registry.ListPipelinesAsync());
 

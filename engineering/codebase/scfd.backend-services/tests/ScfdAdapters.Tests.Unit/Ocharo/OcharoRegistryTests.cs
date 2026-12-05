@@ -239,7 +239,7 @@ public sealed class OcharoRegistryTests
         route.GroupId.Should().Be("caex");
         route.Seed.Should().Be("https://caexuzbekistan.com/events-calendar/");
 
-        var source = Value(await registry.ListSourcesAsync()).Single(item => item.ExternalRef == "caex-uz");
+        var source = Value(await registry.ListSourcesAsync()).Single(item => item.Id == route.SourceId);
 
         source.Completeness.Should().Be(SourceCompleteness.Window);
         source.CheckPolicy.Should().Be("none");
@@ -498,7 +498,7 @@ public sealed class OcharoRegistryTests
             && Wave2.Any(row => source.Handle == "tg:" + row.Username)).ToArray();
 
         sources.Select(source => source.Handle).Should().BeEquivalentTo(Wave2.Select(row => "tg:" + row.Username));
-        sources.Should().OnlyContain(source => source.ExternalRef == null && source.Posture == SourcePosture.OwnFetch
+        sources.Should().OnlyContain(source => source.Posture == SourcePosture.OwnFetch
             && source.Completeness == SourceCompleteness.Window && source.Coverage == SourceCoverage.Filtered
             && source.RobotsPolicy == RobotsPolicy.Obey && !source.PoolShareable && source.Authority == 80 && source.CheckPolicy == "none");
         sources.Select(source => source.Name).Should().BeEquivalentTo(Wave2.Select(row => "@" + row.Username));

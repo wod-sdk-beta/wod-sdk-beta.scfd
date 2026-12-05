@@ -180,7 +180,6 @@ public sealed partial class FakeRegistrationBroker(TimeProvider? time = null) : 
                 
                 Family = registration.Family,
                 Handle = handle,
-                ExternalRef = Optional(registration.ExternalRef),
                 Coverage = registration.Coverage,
                 Completeness = registration.Completeness,
                 Posture = registration.Posture,

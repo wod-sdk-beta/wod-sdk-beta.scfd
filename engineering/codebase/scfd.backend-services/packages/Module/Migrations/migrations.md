@@ -60,6 +60,8 @@ pair; a change takes the next free number. Source readers add no schema.
   its Rollback re-creates one container for the oldest tenant and refills every column (Residency and ExternalRef as NULL, `embeddings_enabled` false).
 - `043-drop-source-scopes` drops `scfd.source_scopes`, which no code read or wrote. Its Rollback re-creates the table
   empty, with its keys and route index.
+- A source is named by its family and handle alone: `044-drop-source-external-ref` drops `scfd.sources.external_ref`,
+  which no code read back. Its Rollback adds the column empty; the reader and profile keys it held are gone.
 - A new table is created as `scfd.<plain name>`. The unified listings table will be `scfd.residential`; it does not
   exist yet.
 - No plain name is a Postgres reserved word, so every object kept its old name minus `harvest_`.
