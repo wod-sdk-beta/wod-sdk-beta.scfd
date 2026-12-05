@@ -633,3 +633,19 @@ export const SubjectEventType = {
 } as const;
 
 export type SubjectEventType = (typeof SubjectEventType)[keyof typeof SubjectEventType];
+
+/** Defines the kind of extraction step that produced a value. */
+export const ExtractionTier = {
+  /** Refers to a value read directly from the source. */
+  Deterministic: 'deterministic',
+  /** Refers to a value derived by rules. */
+  Rules: 'rules',
+  /** Refers to a value matched by embeddings. */
+  Embeddings: 'embeddings',
+  /** Refers to a value from a small model. */
+  SmallModel: 'smallModel',
+  /** Refers to a value from a large model. */
+  LargeModel: 'largeModel',
+} as const;
+
+export type ExtractionTier = (typeof ExtractionTier)[keyof typeof ExtractionTier];

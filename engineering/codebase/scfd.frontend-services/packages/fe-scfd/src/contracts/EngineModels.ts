@@ -12,6 +12,7 @@ import type {
   ContactKind,
   DateRole,
   DeliveryEventType,
+  ExtractionTier,
   LinkRole,
   LinkState,
   MediaKind,
@@ -182,7 +183,7 @@ export interface PostModel {
     readonly media?: readonly { readonly kind: MediaKind; readonly url: string; readonly role?: string }[];
     readonly links?: readonly { readonly kind: PostLinkKind; readonly url: string; readonly text?: string }[];
     readonly sourceTags?: readonly string[];
-    readonly tags?: readonly { readonly tag: string; readonly tier: string; readonly version?: string }[];
+    readonly tags?: readonly { readonly tag: string; readonly tier: ExtractionTier; readonly version?: string }[];
     readonly flags?: readonly string[];
     readonly extraction?: {
       readonly normVersion: string;
