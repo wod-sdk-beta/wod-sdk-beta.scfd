@@ -141,6 +141,11 @@ pair; a change takes the next free number. Source readers add no schema.
 - The first expiry index is gone (`065-drop-capture-expiry-index`): drops `scfd.ix_captures_expiry`, which only the scrub
   read and no query has used since 064. The drop of a partitioned index cannot be concurrent. Its Rollback builds the
   index again on `expires_at` where `scrubbed_at IS NULL`, holding capture writes while it runs.
+- A delivered event keeps its links as written, so one from before 035 named a `links[].lastCheckRunKind` `discover`,
+  `harvest` or `process`, which no consumer reads into `WorkKind?`. `066-payload-stage-kinds` gives those values in
+  `scfd.subscription_event.payload` 035's new names in the snake_case the payload writes (`post_preview_capture`,
+  `post_follow_up_capture`, `post_content_processing`) and changes nothing else. Its Rollback gives every new value in a
+  payload its old name, in events written since 035 too. Decided 2026-12-06.
 - A new table is created as `scfd.<plain name>`. The unified listings table will be `scfd.residential`; it does not
   exist yet.
 - No plain name is a Postgres reserved word, so every object kept its old name minus `harvest_`.
