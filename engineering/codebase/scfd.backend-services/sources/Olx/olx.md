@@ -41,6 +41,9 @@ tree that the ad's path names decides: a city, region, `/oz/` or `/ru/` segment 
 such as `kvartiry_arenda` or `komnaty_arenda` stays unchecked. Other categories name none, since job, giveaway and
 unmeasured ads may publish neither.
 
+Where a page links several categories, the ad's path is the one naming the deepest tree category, however many city or
+district segments another carries.
+
 Measured 2026-12-05.
 
 | Category path | Evidence |

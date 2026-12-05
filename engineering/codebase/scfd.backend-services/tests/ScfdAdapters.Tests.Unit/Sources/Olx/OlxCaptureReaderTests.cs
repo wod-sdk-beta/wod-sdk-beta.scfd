@@ -330,6 +330,24 @@ public sealed class OlxCaptureReaderTests
     }
 
     [Theory]
+    [InlineData("/nedvizhimost/kvartiry/arenda-dolgosrochnaya/komnaty_arenda/",
+        "/nedvizhimost/kvartiry/arenda-dolgosrochnaya/tashkent/yunusabad/")]
+    [InlineData("/nedvizhimost/kvartiry/arenda-dolgosrochnaya/tashkent/",
+        "/nedvizhimost/kvartiry/arenda-dolgosrochnaya/komnaty_arenda/")]
+    public async Task MissingFields_ShouldNameNothing_ForARoomsAdThatAlsoLinksItsParentWithALocation(string first, string second)
+    {
+        var reader = new OlxCaptureReader();
+        string markup = "<div data-testid='offer_title'><h4>Room</h4></div><div data-testid='ad_description'><div>One room</div></div>"
+            + $"<nav data-testid='breadcrumbs'><a href='{first}'>First</a><a href='{second}'>Second</a></nav>";
+
+        Capture capture = Value(await reader.ReadAsync(Document(markup))).Captures.Single();
+
+        capture.Structured[1].GetProperty("sourceFields").GetProperty("fields").GetProperty("categoryPath").GetString()
+            .Should().Be("/nedvizhimost/kvartiry/arenda-dolgosrochnaya/komnaty_arenda");
+        reader.MissingFields(capture).Should().BeEmpty();
+    }
+
+    [Theory]
     [InlineData("<div data-testid='ad-unavailable'>No longer available</div>")]
     [InlineData("<h1>Объявление неактивно</h1>")]
     [InlineData("<h2>E’lon mavjud emas</h2>")]
