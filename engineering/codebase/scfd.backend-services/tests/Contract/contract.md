@@ -75,6 +75,9 @@ The rule for `wow2.post.v1` and `wow2.event.v1`, the schemas these pages pin:
   `sourceChannel` is `postSourceChannel`; the route `api/sources` is `api/post-sources`. `sourceName`, `fieldSources` and
   `sourceTags` stay. Breaking. Move: the Events golden copy and every reader of `links[].sourceId`; the `fe-scfd`
   `./contracts` mirror moved with it.
+- 2026-12-06: `PostPublisherModel` moved from `Sources.Abstractions` to `Scfd.Abstractions`, namespace
+  `WoW.Two.Sdk.Beta.Be.Scfd.PostPublishers`; fields and wire are unchanged. Breaking for C#. The pages did not change.
+  Move: a consumer that names the type adds that `using`.
 - 2026-12-05: every post publisher has a unique `key` (`PostPublisherModel.key`; optional on a declaration), and the
   Ocharo selector binds publishers by it. The pages did not change. Move: the `fe-scfd` `./contracts` mirror moved with
   it; a host's own `IRegistrationBroker` or `PostPublisherModel` construction states the key.

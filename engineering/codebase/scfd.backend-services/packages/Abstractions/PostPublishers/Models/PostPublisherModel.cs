@@ -1,4 +1,4 @@
-namespace WoW.Two.Sdk.Beta.Be.Sources.PostPublishers;
+namespace WoW.Two.Sdk.Beta.Be.Scfd.PostPublishers;
 
 /// <summary>Represents a publisher of post sources, such as a company whose channels or branches are its sources.</summary>
 public sealed record PostPublisherModel

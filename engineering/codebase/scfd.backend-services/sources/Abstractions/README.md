@@ -12,7 +12,7 @@ The registry-neutral Sources contract. A registry library and its readers refere
 | `Challenges` | `IChallengeDetector` — a challenge, block or rate limit seen in place of content |
 | `Rendering` | `IBrowserRenderer`, `RenderRequest` / `RenderResult`, `RenderNeed` |
 | `Categories` | `SourceCategoryNode`, `SourceCategoryTree` — a registry's category tree |
-| `PostPublishers` | `PostPublisherSpec` — the publisher a caller declares; `PostPublisherModel` — a stored one; `PostPublisherConstants` — its bounds and key pattern |
+| `PostPublishers` | `PostPublisherSpec` — the publisher a caller declares; `PostPublisherConstants` — its bounds and key pattern |
 
 ```bash
 dotnet add package WoW2.Sdk.Beta.Be.Sources.Abstractions --prerelease
