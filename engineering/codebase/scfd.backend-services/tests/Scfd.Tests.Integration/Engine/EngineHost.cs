@@ -161,7 +161,7 @@ internal sealed class EngineHost : IAsyncDisposable
         internal FetchResponse Response(string url, string body, string contentType = "text/html", int status = 200) => new()
         {
             Outcome = status is 404 or 410 ? FetchOutcome.Gone : FetchOutcome.Ok,
-            Usage = new() { Requests = 1, Bytes = Encoding.UTF8.GetByteCount(body) },
+            ResourceUsage = new() { Requests = 1, Bytes = Encoding.UTF8.GetByteCount(body) },
             Document = new FetchedDocument
             {
                 RequestUrl = new(url), FinalUrl = new(url), StatusCode = status, ContentType = contentType,

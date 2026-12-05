@@ -238,7 +238,7 @@ internal sealed class RentalTermsV2Processor(IServiceProvider services, IOptions
         if (run?.Attempts.LastOrDefault()?.Id is { } inferenceId && inferenceId != Guid.Empty)
             message += $" AI inference {inferenceId:D}.";
 
-        return new(new StepResult { Outcome = outcome, Message = message, Usage = Usage(run) }, Retryable: retryable);
+        return new(new StepResult { Outcome = outcome, Message = message, ResourceUsage = ResourceUsage(run) }, Retryable: retryable);
     }
 
     private CaptureProcessResult Complete(CaptureProcessInput input, RentalTermsAnswer answer, bool truncated, AiRunModel? run)
@@ -266,7 +266,7 @@ internal sealed class RentalTermsV2Processor(IServiceProvider services, IOptions
                 attempt.Outcome, attempt.ErrorKind,
             }).ToArray() ?? [],
         };
-        return new(new StepResult { Outcome = FetchOutcome.Ok, Usage = Usage(run) },
+        return new(new StepResult { Outcome = FetchOutcome.Ok, ResourceUsage = ResourceUsage(run) },
             JsonSerializer.SerializeToElement(payload, RentalTermsDefinition.Wire));
     }
 
@@ -281,10 +281,10 @@ internal sealed class RentalTermsV2Processor(IServiceProvider services, IOptions
         var payload = JsonNode.Parse(stored.GetRawText())!.AsObject();
         payload["fromCache"] = true;
 
-        return new(new StepResult { Outcome = FetchOutcome.Ok, Usage = Usage(null) }, JsonSerializer.SerializeToElement(payload));
+        return new(new StepResult { Outcome = FetchOutcome.Ok, ResourceUsage = ResourceUsage(null) }, JsonSerializer.SerializeToElement(payload));
     }
 
-    private static FetchUsage Usage(AiRunModel? run) => new()
+    private static FetchResourceUsage ResourceUsage(AiRunModel? run) => new()
     {
         EstimatedUsd = run is { FromCache: false } ? run.CostMicroUsd / 1_000_000m : 0,
     };

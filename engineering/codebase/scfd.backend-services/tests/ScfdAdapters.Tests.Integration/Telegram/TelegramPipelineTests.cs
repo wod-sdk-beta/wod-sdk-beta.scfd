@@ -220,14 +220,14 @@ public sealed class TelegramPipelineTests
             if (Challenge)
                 return Task.FromResult(new FetchResponse
                 {
-                    Outcome = FetchOutcome.Challenge, Usage = new() { Requests = 1 }, Message = "A challenge stood in the way.",
+                    Outcome = FetchOutcome.Challenge, ResourceUsage = new() { Requests = 1 }, Message = "A challenge stood in the way.",
                 });
 
             string body = Pages.TryGetValue(request.Uri.AbsoluteUri, out string? page) ? page
                 : throw new InvalidOperationException("Unexpected fixture URL: " + request.Uri.AbsoluteUri);
             return Task.FromResult(new FetchResponse
             {
-                Outcome = FetchOutcome.Ok, Usage = new() { Requests = 1, Bytes = Encoding.UTF8.GetByteCount(body) },
+                Outcome = FetchOutcome.Ok, ResourceUsage = new() { Requests = 1, Bytes = Encoding.UTF8.GetByteCount(body) },
                 Document = new FetchedDocument
                 {
                     RequestUrl = request.Uri, FinalUrl = request.Uri, ContentType = "text/html; charset=utf-8", StatusCode = 200,

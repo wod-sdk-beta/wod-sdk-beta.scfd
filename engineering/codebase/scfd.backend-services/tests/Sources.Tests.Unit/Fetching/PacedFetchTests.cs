@@ -25,7 +25,7 @@ public sealed class PacedFetchTests
         var result = await host.Fetcher.FetchAsync(Request(Gap) with { MinDelay = TimeSpan.FromSeconds(3) });
 
         result.Outcome.Should().Be(FetchOutcome.Ok);
-        result.Usage.Requests.Should().Be(1);
+        result.ResourceUsage.Requests.Should().Be(1);
         (host.Hosts.State.NextAllowedAt - host.Clock.Now).Should().Be(Gap);
     }
 
@@ -248,7 +248,7 @@ public sealed class PacedFetchTests
 
         result.Outcome.Should().Be(Enum.Parse<FetchOutcome>(reason));
         result.RetryAfter.Should().Be(TimeSpan.FromMinutes(5));
-        result.Usage.Requests.Should().Be(0, "a request the pause stopped sends nothing");
+        result.ResourceUsage.Requests.Should().Be(0, "a request the pause stopped sends nothing");
         host.Transport.Requests.Should().BeEmpty("the pause is checked again before the request goes out");
         host.Hosts.Disposals.Should().Be(host.Hosts.Acquisitions);
     }

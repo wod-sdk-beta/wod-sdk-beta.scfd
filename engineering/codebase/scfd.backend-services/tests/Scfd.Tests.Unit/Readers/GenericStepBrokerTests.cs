@@ -121,18 +121,18 @@ public sealed class GenericStepBrokerTests
     }
 
     [Fact]
-    public async Task Detail_ShouldMeterTransportUsageRatherThanTheReplayedBodySize()
+    public async Task Detail_ShouldMeterTransportResourceUsageRatherThanTheReplayedBodySize()
     {
         var fetcher = new Fetcher(new()
         {
-            Outcome = FetchOutcome.Ok, NotModified = true, Usage = new() { Requests = 2, Bytes = 17 },
+            Outcome = FetchOutcome.Ok, NotModified = true, ResourceUsage = new() { Requests = 2, Bytes = 17 },
             Document = CaptureReaderTests.Document("<h1>Cached content is longer than the new bytes</h1>") with { StatusCode = 304 },
         });
         var context = new Context();
         var result = await new GenericStepBroker("generic-page", "detail", fetcher, [new PageCaptureReader()]).ExecuteAsync(Item(), context);
 
-        result.Usage.Requests.Should().Be(2);
-        result.Usage.Bytes.Should().Be(17);
+        result.ResourceUsage.Requests.Should().Be(2);
+        result.ResourceUsage.Bytes.Should().Be(17);
         context.Signals.Single().Bytes.Should().Be(17);
     }
 

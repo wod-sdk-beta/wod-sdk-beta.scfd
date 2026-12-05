@@ -50,7 +50,7 @@ public abstract partial class SourceCollectionBrokerConformance
         page.Items.Should().NotBeEmpty();
         page.Items.Should().OnlyContain(item => Uri.IsWellFormedUriString(item.Url, UriKind.Absolute) && !item.IsListing);
         page.Complete.Should().Be(page.Next is null);
-        page.Usage.Should().NotBeNull();
+        page.ResourceUsage.Should().NotBeNull();
     }
 
     /// <summary>A catalog request without a category or URL fails validation.</summary>
@@ -96,7 +96,7 @@ public abstract partial class SourceCollectionBrokerConformance
 
         item.Capture.ExternalKey.Should().NotBeNullOrWhiteSpace();
         Uri.IsWellFormedUriString(item.Capture.Url, UriKind.Absolute).Should().BeTrue();
-        item.Usage.Should().NotBeNull();
+        item.ResourceUsage.Should().NotBeNull();
     }
 
     /// <summary>An ad request without an id or URL, or with both, fails validation.</summary>

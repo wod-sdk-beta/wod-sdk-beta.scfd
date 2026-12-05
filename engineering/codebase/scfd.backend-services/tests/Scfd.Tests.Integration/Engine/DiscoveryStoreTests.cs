@@ -220,7 +220,7 @@ public sealed class DiscoveryStoreTests
 
     private static FetchResponse TimedOut() => new()
     {
-        Outcome = FetchOutcome.FetchTimeout, Message = "Fixture timeout.", Usage = new() { Requests = 1 },
+        Outcome = FetchOutcome.FetchTimeout, Message = "Fixture timeout.", ResourceUsage = new() { Requests = 1 },
     };
 
     private const string EventPage = """

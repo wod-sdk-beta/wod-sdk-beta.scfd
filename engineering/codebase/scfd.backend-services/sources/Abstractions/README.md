@@ -8,7 +8,7 @@ The registry-neutral Sources contract. A registry library and its readers refere
 |---|---|
 | `Collection` | `ISourceCollectionBroker` — one registry read on demand; `ISourceCollectionBroker<TRequest>` — what a product injects for one registry, by that registry's request; their requests, pages and errors. A failed read carries a `SourceFailure` (`SourceCollectionErrors.Failure`): `SourceFailureGroup`, outcome, challenge kind, wait and evidence. Brokers never save |
 | `Readers` | `ICaptureReader`, `ILinkAvailabilityReader` and their output: `Capture`, links, media, `DiscoveredUrl`, `FetchedDocument`, link observations; `SourceLabels` and `SourceCurrencies`, which normalize a stated label and read a stated currency |
-| `Fetching` | `IPageFetcher`, `IFetchClientFactory`, transport and destination seams, `FetchRequest` / `FetchResponse`, `FetchOutcome`, `FetchUsage`, `RobotsPolicy`, `RequestPace` |
+| `Fetching` | `IPageFetcher`, `IFetchClientFactory`, transport and destination seams, `FetchRequest` / `FetchResponse`, `FetchOutcome`, `FetchResourceUsage`, `RobotsPolicy`, `RequestPace` |
 | `Challenges` | `IChallengeDetector` — a challenge, block or rate limit seen in place of content |
 | `Rendering` | `IBrowserRenderer`, `RenderRequest` / `RenderResult`, `RenderNeed` |
 | `Categories` | `SourceCategoryNode`, `SourceCategoryTree` — a registry's category tree |

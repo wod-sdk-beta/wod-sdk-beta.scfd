@@ -95,7 +95,7 @@ public sealed class FakePageFetcher(TimeProvider? clock = null) : IPageFetcher
             return Task.FromResult(new FetchResponse
             {
                 Outcome = outcome, Document = document, NotModified = page.Status == 304,
-                Usage = new FetchUsage { Requests = 1, Bytes = document.Body.Length },
+                ResourceUsage = new FetchResourceUsage { Requests = 1, Bytes = document.Body.Length },
             });
         }
     }
@@ -104,7 +104,7 @@ public sealed class FakePageFetcher(TimeProvider? clock = null) : IPageFetcher
     {
         Outcome = outcome, RetryAfter = retryAfter, Message = $"The fake answered {outcome}.",
         Document = outcome == FetchOutcome.Gone ? Document(url, 404, string.Empty, "text/html") : null,
-        Usage = new FetchUsage { Requests = 1 },
+        ResourceUsage = new FetchResourceUsage { Requests = 1 },
     };
 
     private FetchedDocument Document(Uri url, int status, string body, string contentType) => new()

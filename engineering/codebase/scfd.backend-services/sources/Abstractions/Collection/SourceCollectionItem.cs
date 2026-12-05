@@ -9,6 +9,6 @@ namespace WoW.Two.Sdk.Beta.Be.Sources.Collection;
 /// <param name="ExternalCategory">The registry's own category, when the registry has a category tree.</param>
 /// <param name="InternalCategory">The curated internal category, when the registry maps one.</param>
 /// <param name="Deal">The deal, when the category has deals.</param>
-/// <param name="Usage">What the read spent.</param>
+/// <param name="ResourceUsage">What the read spent.</param>
 public sealed record SourceCollectionItem(Capture Capture, SourceCategoryRef? ExternalCategory,
-    SourceCategoryRef? InternalCategory, SourceDeal? Deal, FetchUsage Usage);
+    SourceCategoryRef? InternalCategory, SourceDeal? Deal, FetchResourceUsage ResourceUsage);

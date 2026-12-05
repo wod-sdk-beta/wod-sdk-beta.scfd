@@ -27,7 +27,7 @@ internal sealed class PageFetcher(IFetchClientFactory factory, TimeProvider cloc
                 RetryAfter = metadata?.RetryAfter,
                 Message = metadata?.Message,
                 NotModified = response.StatusCode == System.Net.HttpStatusCode.NotModified,
-                Usage = FetchUsageCounters.Read(message),
+                ResourceUsage = FetchResourceUsageCounters.Read(message),
                 Document = new FetchedDocument
                 {
                     RequestUrl = request.Uri,
@@ -45,11 +45,11 @@ internal sealed class PageFetcher(IFetchClientFactory factory, TimeProvider cloc
         }
         catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
         {
-            return new FetchResponse { Outcome = FetchOutcome.FetchTimeout, Message = "Direct fetch deadline expired.", Usage = FetchUsageCounters.Read(message) };
+            return new FetchResponse { Outcome = FetchOutcome.FetchTimeout, Message = "Direct fetch deadline expired.", ResourceUsage = FetchResourceUsageCounters.Read(message) };
         }
         catch (HttpRequestException)
         {
-            return new FetchResponse { Outcome = FetchOutcome.NetworkError, Message = "Direct connection failed.", Usage = FetchUsageCounters.Read(message) };
+            return new FetchResponse { Outcome = FetchOutcome.NetworkError, Message = "Direct connection failed.", ResourceUsage = FetchResourceUsageCounters.Read(message) };
         }
     }
 }

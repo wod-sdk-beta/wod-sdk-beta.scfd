@@ -73,11 +73,11 @@ public sealed class InstagramStepBroker(IInstagramMediaBroker broker, IOptions<I
         context.Observe(new()
         {
             Outcome = result.Outcome, HttpStatus = result.HttpStatus,
-            Bytes = result.Usage.Bytes, RetryAfter = result.RetryAfter,
+            Bytes = result.ResourceUsage.Bytes, RetryAfter = result.RetryAfter,
         });
 
         if (result.Outcome != FetchOutcome.Ok)
-            return new() { Outcome = result.Outcome, Usage = result.Usage, RetryAfter = result.RetryAfter, Message = result.Message };
+            return new() { Outcome = result.Outcome, ResourceUsage = result.ResourceUsage, RetryAfter = result.RetryAfter, Message = result.Message };
 
         JsonElement[] media = [.. result.Media.Take(remaining)];
         scanned += media.Length;
@@ -112,7 +112,7 @@ public sealed class InstagramStepBroker(IInstagramMediaBroker broker, IOptions<I
         {
             Outcome = next.Length == 0 && captures.Length == 0 && (media.Length > 0 || scanned > 0 && recognized == 0)
                 ? FetchOutcome.Unrecognized : FetchOutcome.Ok,
-            Captures = captures, Next = next, Usage = result.Usage, RetryAfter = result.RetryAfter, EnumerationComplete = false,
+            Captures = captures, Next = next, ResourceUsage = result.ResourceUsage, RetryAfter = result.RetryAfter, EnumerationComplete = false,
             CompletionReason = postLimit ? RunReason.ItemLimit : pageLimit ? RunReason.PageLimit : null,
             Message = limitMessage ?? (captures.Length != result.Media.Count
                 ? "Some malformed media records were skipped; review the source response." : null),

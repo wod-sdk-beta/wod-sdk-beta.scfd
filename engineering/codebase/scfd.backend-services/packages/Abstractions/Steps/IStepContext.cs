@@ -59,7 +59,7 @@ public interface IStepContext
     Task<T> RunOperationAsync<T>(string key, Func<Task<T>> execute, Func<T, StepOperationResult>? describe = null)
         => execute();
 
-    /// <summary>Reports an observation to the host gate and the usage meters.</summary>
+    /// <summary>Reports an observation to the host gate and the resource usage records.</summary>
     /// <param name="signal">What the host answered.</param>
     void Observe(StepSignal signal);
 }

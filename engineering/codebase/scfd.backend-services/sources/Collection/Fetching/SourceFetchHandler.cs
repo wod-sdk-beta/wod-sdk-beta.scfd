@@ -12,7 +12,7 @@ namespace WoW.Two.Sdk.Beta.Be.Sources.Fetching;
 /// fetches) takes the paced path: it holds the lock only to check, read robots when they are due and reserve its start time
 /// (<c>NextAllowedAt</c> + its gap), sends and reads outside the lock, and takes the lock again, briefly, to record the result.
 /// A <c>Crawl-delay</c>, a <c>Retry-After</c>, a pause and a delay a refusal raised bind both paths. Every request asks for <c>gzip</c>
-/// and <c>br</c> and reads the raw stream: the usage counts the bytes on the wire, the size limit applies to the decoded bytes, and
+/// and <c>br</c> and reads the raw stream: the resource usage counts the bytes on the wire, the size limit applies to the decoded bytes, and
 /// everything after the read sees the decoded body.</remarks>
 internal sealed class SourceFetchHandler(
     IFetchTransportFactory transports,
@@ -28,8 +28,8 @@ internal sealed class SourceFetchHandler(
 
     protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
     {
-        var usage = new FetchUsageCounters();
-        request.Options.Set(FetchUsageCounters.Key, usage);
+        var resourceUsage = new FetchResourceUsageCounters();
+        request.Options.Set(FetchResourceUsageCounters.Key, resourceUsage);
         Uri? uri = request.RequestUri;
 
         if (!IsWebUri(uri) || request.Method != HttpMethod.Get && request.Method != HttpMethod.Head)
@@ -42,7 +42,7 @@ internal sealed class SourceFetchHandler(
         if (policy.DestinationPolicy is not null && !policy.DestinationPolicy.Allows(uri!))
             return Synthetic(request, FetchOutcome.NotApproved, HttpStatusCode.BadRequest, "The source does not permit this page route.");
         if (policy.Pace is { } pace)
-            return await SendPacedAsync(request, policy, pace, uri!, usage, cancellationToken);
+            return await SendPacedAsync(request, policy, pace, uri!, resourceUsage, cancellationToken);
 
         await using var lease = await hosts.AcquireAsync(uri!.IdnHost.TrimEnd('.').ToLowerInvariant(), cancellationToken);
 
@@ -83,7 +83,7 @@ internal sealed class SourceFetchHandler(
             {
                 if (policy.RobotsPolicy == RobotsPolicy.Obey)
                 {
-                    var robots = await EnsureRobotsAsync(uri, route, lease, robotsState, gap, request, usage, cancellationToken);
+                    var robots = await EnsureRobotsAsync(uri, route, lease, robotsState, gap, request, resourceUsage, cancellationToken);
 
                     if (robots.Failure is { } failure)
                         return failure;
@@ -98,7 +98,7 @@ internal sealed class SourceFetchHandler(
                 }
 
                 var validators = sharedCache && policy.CacheResponse ? await lease.GetValidatorsAsync(uri.AbsoluteUri, cancellationToken) : null;
-                HttpResponseMessage response = await ReadNetworkAsync(uri, route, request.Method, request, validators, lease, gap, usage, cancellationToken);
+                HttpResponseMessage response = await ReadNetworkAsync(uri, route, request.Method, request, validators, lease, gap, resourceUsage, cancellationToken);
                 int status = (int)response.StatusCode;
 
                 if (ShouldFollowRedirect(response))
@@ -204,7 +204,7 @@ internal sealed class SourceFetchHandler(
     /// reserves its start time; outside the lock it waits for that time, sends and reads; under a fresh, short lock it records
     /// the result. Each redirect hop repeats the three.</summary>
     private async Task<HttpResponseMessage> SendPacedAsync(HttpRequestMessage request, FetchRequest policy, RequestPace pace, Uri uri,
-        FetchUsageCounters usage, CancellationToken cancellationToken)
+        FetchResourceUsageCounters resourceUsage, CancellationToken cancellationToken)
     {
         string host = uri.IdnHost.TrimEnd('.').ToLowerInvariant();
         var held = new HeldRoute();
@@ -213,7 +213,7 @@ internal sealed class SourceFetchHandler(
         {
             for (int redirects = 0; ; redirects++)
             {
-                var reserved = await ReserveAsync(request, policy, pace, uri, host, held, usage, cancellationToken);
+                var reserved = await ReserveAsync(request, policy, pace, uri, host, held, resourceUsage, cancellationToken);
 
                 if (reserved.Failure is { } failure)
                     return failure;
@@ -228,7 +228,7 @@ internal sealed class SourceFetchHandler(
                     if (await PausedWhileWaitingAsync(request, host, cancellationToken) is { } paused)
                         return paused;
                 }
-                HttpResponseMessage response = await ReadUnlockedAsync(uri, route, request.Method, request, reserved.Validators, usage, cancellationToken);
+                HttpResponseMessage response = await ReadUnlockedAsync(uri, route, request.Method, request, reserved.Validators, resourceUsage, cancellationToken);
                 int status = (int)response.StatusCode;
 
                 if (ShouldFollowRedirect(response))
@@ -319,7 +319,7 @@ internal sealed class SourceFetchHandler(
     /// request's start: the later of now and the host's next allowed time, which moves on by the request's gap. The lock is
     /// released before it returns.</summary>
     private async Task<Reservation> ReserveAsync(HttpRequestMessage request, FetchRequest policy, RequestPace pace, Uri uri, string host,
-        HeldRoute held, FetchUsageCounters usage, CancellationToken cancellationToken)
+        HeldRoute held, FetchResourceUsageCounters resourceUsage, CancellationToken cancellationToken)
     {
         await using var lease = await hosts.AcquireAsync(host, cancellationToken);
 
@@ -369,7 +369,7 @@ internal sealed class SourceFetchHandler(
 
             if (policy.RobotsPolicy == RobotsPolicy.Obey)
             {
-                var robots = await EnsureRobotsAsync(uri, route, lease, robotsState, gap, request, usage, cancellationToken);
+                var robots = await EnsureRobotsAsync(uri, route, lease, robotsState, gap, request, resourceUsage, cancellationToken);
 
                 if (robots.Failure is { } failure)
                     return new(failure);
@@ -426,11 +426,11 @@ internal sealed class SourceFetchHandler(
     }
 
     private async Task<HttpResponseMessage> ReadUnlockedAsync(Uri uri, IFetchTransportLease route, HttpMethod method, HttpRequestMessage original,
-        ResponseValidators? validators, FetchUsageCounters usage, CancellationToken cancellationToken)
+        ResponseValidators? validators, FetchResourceUsageCounters resourceUsage, CancellationToken cancellationToken)
     {
         using var message = CreateMessage(uri, route, method, original, validators);
 
-        return await SendAndReadAsync(message, uri, route, method, PrefixPolicy(original, uri), usage, cancellationToken);
+        return await SendAndReadAsync(message, uri, route, method, PrefixPolicy(original, uri), resourceUsage, cancellationToken);
     }
 
     /// <summary>Takes the host lock briefly to pause the host after a refusal, an HTTP error, a network error or an oversize reply.</summary>
@@ -514,7 +514,7 @@ internal sealed class SourceFetchHandler(
     }
 
     private async Task<(HttpResponseMessage? Failure, bool Loaded)> EnsureRobotsAsync(
-        Uri uri, IFetchTransportLease route, IFetchHostLease lease, FetchHostState robotsState, TimeSpan gap, HttpRequestMessage original, FetchUsageCounters usage, CancellationToken cancellationToken)
+        Uri uri, IFetchTransportLease route, IFetchHostLease lease, FetchHostState robotsState, TimeSpan gap, HttpRequestMessage original, FetchResourceUsageCounters resourceUsage, CancellationToken cancellationToken)
     {
         string origin = uri.GetLeftPart(UriPartial.Authority);
         TimeSpan lifetime = robotsState.RobotsStatus >= 500 ? TimeSpan.FromMinutes(5) : options.RobotsCacheDuration;
@@ -524,7 +524,7 @@ internal sealed class SourceFetchHandler(
             Uri target = new(origin + "/robots.txt");
             for (int redirects = 0; ; redirects++)
             {
-                using var response = await ReadNetworkAsync(target, route, HttpMethod.Get, null, null, lease, gap, usage, cancellationToken);
+                using var response = await ReadNetworkAsync(target, route, HttpMethod.Get, null, null, lease, gap, resourceUsage, cancellationToken);
                 int status = (int)response.StatusCode;
 
                 if (ShouldFollowRedirect(response))
@@ -567,7 +567,7 @@ internal sealed class SourceFetchHandler(
     }
 
     private async Task<HttpResponseMessage> ReadNetworkAsync(Uri uri, IFetchTransportLease route, HttpMethod method, HttpRequestMessage? original,
-        ResponseValidators? validators, IFetchHostLease lease, TimeSpan gap, FetchUsageCounters usage, CancellationToken cancellationToken)
+        ResponseValidators? validators, IFetchHostLease lease, TimeSpan gap, FetchResourceUsageCounters resourceUsage, CancellationToken cancellationToken)
     {
         if (!route.Allows(uri))
             throw new FetchTransportUnavailableException("The configured route does not allow this origin.");
@@ -580,7 +580,7 @@ internal sealed class SourceFetchHandler(
         // Advance before connecting so a timed-out or interrupted request also leaves a durable gap.
         lease.State.NextAllowedAt = clock.GetUtcNow() + gap;
         await lease.SaveAsync(cancellationToken);
-        HttpResponseMessage response = await SendAndReadAsync(message, uri, route, method, PrefixPolicy(original, uri), usage, cancellationToken);
+        HttpResponseMessage response = await SendAndReadAsync(message, uri, route, method, PrefixPolicy(original, uri), resourceUsage, cancellationToken);
         lease.State.NextAllowedAt = clock.GetUtcNow() + gap;
         return response;
     }
@@ -616,9 +616,9 @@ internal sealed class SourceFetchHandler(
         && policy.HtmlPrefixPolicy is { } prefix && prefix.AllowsPrefix(uri) ? prefix : null;
 
     private async Task<HttpResponseMessage> SendAndReadAsync(HttpRequestMessage message, Uri uri, IFetchTransportLease route, HttpMethod method,
-        IFetchHtmlPrefixPolicy? prefixPolicy, FetchUsageCounters usage, CancellationToken cancellationToken)
+        IFetchHtmlPrefixPolicy? prefixPolicy, FetchResourceUsageCounters resourceUsage, CancellationToken cancellationToken)
     {
-        usage.Requests++;
+        resourceUsage.Requests++;
         HttpResponseMessage response = await route.Client.SendAsync(message, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
 
         try
@@ -640,7 +640,7 @@ internal sealed class SourceFetchHandler(
                 && (charset is null || charset.Equals("utf-8", StringComparison.OrdinalIgnoreCase)) ? prefixPolicy : null;
 
             using var buffer = new MemoryStream();
-            await using var wire = new MeteredStream(await response.Content.ReadAsStreamAsync(cancellationToken), usage);
+            await using var wire = new MeteredStream(await response.Content.ReadAsStreamAsync(cancellationToken), resourceUsage);
             // A reply without a body (HEAD, 204, 205, 304) can name an encoding it does not use.
             bool hasBody = method != HttpMethod.Head
                 && response.StatusCode is not (HttpStatusCode.NoContent or HttpStatusCode.ResetContent or HttpStatusCode.NotModified);

@@ -80,8 +80,8 @@ public sealed class InstagramClientTests
         http.Calls.Should().HaveCount(2).And.OnlyContain(call => call.Uri.Host == "graph.facebook.com" && call.Uri.Scheme == "https"
             && call.Headers["Authorization"] == "Bearer secret-test-token" && !call.Uri.AbsoluteUri.Contains("secret-test-token"));
         Uri.UnescapeDataString(http.Calls[1].Uri.Query).Should().Contain("business_discovery.username(teplofest)").And.Contain(".after(opaqueCursor)");
-        first.Usage.Requests.Should().Be(1);
-        first.Usage.Bytes.Should().BePositive();
+        first.ResourceUsage.Requests.Should().Be(1);
+        first.ResourceUsage.Bytes.Should().BePositive();
         first.RequestUrl.Should().Be("https://graph.facebook.com/v1.0/123456789").And.NotContain("secret-test-token");
         first.HttpStatus.Should().Be(200);
     }

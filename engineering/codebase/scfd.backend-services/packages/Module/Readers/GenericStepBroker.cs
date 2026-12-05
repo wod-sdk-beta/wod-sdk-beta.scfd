@@ -65,7 +65,7 @@ public sealed class GenericStepBroker : IStepBroker
             Message: answer.Outcome is FetchOutcome.Ok ? null : answer.Outcome.ToString(),
             HttpStatus: answer.Document?.StatusCode));
         var document = response.Document;
-        var bytes = response.Usage.Bytes;
+        var bytes = response.ResourceUsage.Bytes;
         context.Observe(new StepSignal
         {
             Outcome = response.Outcome, HttpStatus = document?.StatusCode, Bytes = bytes,
@@ -76,7 +76,7 @@ public sealed class GenericStepBroker : IStepBroker
         // accepts only 200 still reads an unchanged page. The fetch trace and the signal above keep the 304.
         if (response.NotModified && document is { Body.IsEmpty: false })
             document = document with { StatusCode = 200 };
-        var usage = response.Usage;
+        var resourceUsage = response.ResourceUsage;
         var externalKey = item.Payload is { ValueKind: System.Text.Json.JsonValueKind.Object } payload
             && payload.TryGetProperty("externalKey", out var key) && key.ValueKind == System.Text.Json.JsonValueKind.String
             ? key.GetString()! : item.Target;
@@ -90,7 +90,7 @@ public sealed class GenericStepBroker : IStepBroker
             return new()
             {
                 Outcome = missing is null ? FetchOutcome.Unrecognized : FetchOutcome.Gone,
-                Usage = usage, Links = missing is null ? [] : [missing],
+                ResourceUsage = resourceUsage, Links = missing is null ? [] : [missing],
                 Message = missing is null ? "The missing response did not establish the requested source identity." : response.Message,
             };
         }
@@ -98,7 +98,7 @@ public sealed class GenericStepBroker : IStepBroker
             return new()
             {
                 Outcome = response.Outcome, Challenge = response.Challenge, RetryAfter = response.RetryAfter,
-                Message = response.Message, Usage = usage,
+                Message = response.Message, ResourceUsage = resourceUsage,
                 Links = response.Outcome == FetchOutcome.Gone && document?.StatusCode is 404 or 410
                     ? [new() { ExternalKey = externalKey, Signal = LinkSignal.StrongNegative, Reason = $"direct_{document.StatusCode}", HttpStatus = document.StatusCode }] : [],
             };
@@ -106,15 +106,15 @@ public sealed class GenericStepBroker : IStepBroker
         bool landedElsewhere = document is not null && !SamePage(uri, document.FinalUrl);
         if (response.NotModified && (document is null || document.Body.IsEmpty))
         {
-            if (StepKey == "check" && landedElsewhere) return Redirected(usage);
+            if (StepKey == "check" && landedElsewhere) return Redirected(resourceUsage);
 
             return new()
             {
-                Outcome = FetchOutcome.Ok, Usage = usage,
+                Outcome = FetchOutcome.Ok, ResourceUsage = resourceUsage,
                 Links = StepKey == "check" ? [new() { ExternalKey = externalKey, Signal = LinkSignal.Present, Reason = "seen_again", HttpStatus = 304 }] : [],
             };
         }
-        if (document is null) return new() { Outcome = FetchOutcome.UnexpectedContent, Usage = usage };
+        if (document is null) return new() { Outcome = FetchOutcome.UnexpectedContent, ResourceUsage = resourceUsage };
         if (StepKey == "check" && availability is not null)
         {
             LinkObservation? observation = await InspectLinkAsync(availability, document, externalKey, context, cancellationToken);
@@ -122,17 +122,17 @@ public sealed class GenericStepBroker : IStepBroker
             return new()
             {
                 Outcome = observation is null ? FetchOutcome.Unrecognized : FetchOutcome.Ok,
-                Usage = usage, Links = observation is null ? [] : [observation],
+                ResourceUsage = resourceUsage, Links = observation is null ? [] : [observation],
                 Message = observation is null ? "The source response did not establish the known link's availability." : null,
             };
         }
         if (StepKey == "check")
         {
-            if (landedElsewhere) return Redirected(usage);
+            if (landedElsewhere) return Redirected(resourceUsage);
 
             return new()
             {
-                Outcome = FetchOutcome.Ok, Usage = usage,
+                Outcome = FetchOutcome.Ok, ResourceUsage = resourceUsage,
                 Links = [new() { ExternalKey = externalKey, Signal = LinkSignal.Present, Reason = "seen_again", HttpStatus = document.StatusCode }],
             };
         }
@@ -150,17 +150,17 @@ public sealed class GenericStepBroker : IStepBroker
             _ => new("failed", Input: 1, Message: ParseFailure((result as Result<CaptureReadResult>.Failure)?.Error.Message)),
         });
 
-        if (parsed is null) return new() { Outcome = FetchOutcome.Unrecognized, Usage = usage, Message = NoReader };
+        if (parsed is null) return new() { Outcome = FetchOutcome.Unrecognized, ResourceUsage = resourceUsage, Message = NoReader };
         if (parsed is not Result<CaptureReadResult>.Success success)
         {
             // A source that marks the item removed answers 200 with a page its reader refuses; that page retires the link.
             if (StepKey == "detail" && availability is not null
                 && await availability.ReadAvailabilityAsync(document, externalKey, cancellationToken) is { Signal: LinkSignal.StrongNegative } removed)
-                return new() { Outcome = FetchOutcome.Gone, Usage = usage, Links = [removed] };
+                return new() { Outcome = FetchOutcome.Gone, ResourceUsage = resourceUsage, Links = [removed] };
 
             return new()
             {
-                Outcome = FetchOutcome.UnexpectedContent, Usage = usage,
+                Outcome = FetchOutcome.UnexpectedContent, ResourceUsage = resourceUsage,
                 Message = ParseFailure((parsed as Result<CaptureReadResult>.Failure)?.Error.Message),
             };
         }
@@ -168,7 +168,7 @@ public sealed class GenericStepBroker : IStepBroker
         var read = success.Value;
 
         if (read.Captures.Any(capture => capture.Warnings.Contains("render_required")))
-            return new() { Outcome = FetchOutcome.RenderRequired, Usage = usage, Message = "The page exposes only a JavaScript shell; no renderer is bound." };
+            return new() { Outcome = FetchOutcome.RenderRequired, ResourceUsage = resourceUsage, Message = "The page exposes only a JavaScript shell; no renderer is bound." };
 
         List<StepTarget> FollowUps() => read.Discovered.Where(target => Uri.TryCreate(target.Url, UriKind.Absolute, out var found)
                     && found.IdnHost.Equals(uri.IdnHost, StringComparison.OrdinalIgnoreCase))
@@ -190,7 +190,7 @@ public sealed class GenericStepBroker : IStepBroker
 
         return new()
         {
-            Outcome = FetchOutcome.Ok, Usage = usage, Captures = read.Captures,
+            Outcome = FetchOutcome.Ok, ResourceUsage = resourceUsage, Captures = read.Captures,
             EnumerationComplete = StepKey == "enumerate" && read.Complete,
             Next = next,
             Links = read.Captures.Select(capture => new LinkObservation
@@ -206,9 +206,9 @@ public sealed class GenericStepBroker : IStepBroker
             evidence => new(evidence is null ? "failed" : "completed", Input: 1, Output: evidence is null ? 0 : 1,
                 Message: evidence is null ? "No availability evidence was found." : null));
 
-    private static StepResult Redirected(FetchUsage usage) => new()
+    private static StepResult Redirected(FetchResourceUsage resourceUsage) => new()
     {
-        Outcome = FetchOutcome.Unrecognized, Usage = usage,
+        Outcome = FetchOutcome.Unrecognized, ResourceUsage = resourceUsage,
         Message = "The known link redirected to another page; its availability is unknown.",
     };
 

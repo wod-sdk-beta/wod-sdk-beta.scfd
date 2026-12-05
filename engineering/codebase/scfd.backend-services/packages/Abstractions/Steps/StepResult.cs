@@ -5,7 +5,7 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Runs;
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Steps;
 
 /// <summary>Represents what one step execution produced: its outcome, captures, follow-up targets, link evidence and
-/// usage.</summary>
+/// resource usage.</summary>
 public sealed record StepResult
 {
     /// <summary>Gets what the host answered; <see cref="FetchOutcome.Ok"/> when the step did its work.</summary>
@@ -32,7 +32,7 @@ public sealed record StepResult
     public RunReason? CompletionReason { get; init; }
 
     /// <summary>Gets what the step spent.</summary>
-    public FetchUsage Usage { get; init; } = new();
+    public FetchResourceUsage ResourceUsage { get; init; } = new();
 
     /// <summary>Gets how long the host asked to wait.</summary>
     public TimeSpan? RetryAfter { get; init; }

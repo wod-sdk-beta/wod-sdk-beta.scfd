@@ -30,7 +30,7 @@ this folder keeps SCFD's part: `PostgresHostFetchStore` (the durable `IFetchHost
   and never moves `NextAllowedAt` back.
 - Provider SDK steps acquire a request lease, send only on `Ok`, complete it with the provider outcome, and dispose
   it after the response. The lease checks host permissions and pauses, saves the pacing reservation before I/O, and
-  clears expired host failure state on success. The engine still records usage and applies lane refusal backoff.
+  clears expired host failure state on success. The engine still records resource usage and applies lane refusal backoff.
   SCFD's HTTP client already applies this policy; it must not acquire a second lease around the same request.
 - Rules: a challenge, block or rate limit is an outcome the run records; the lane pauses and its delay widens on each
   repeat, and a rate limit waits at least its `Retry-After`. Nothing retries past one through another route: no proxies
@@ -38,7 +38,7 @@ this folder keeps SCFD's part: `PostgresHostFetchStore` (the durable `IFetchHost
 - Every fetch obeys the source's robots policy and sends conditional requests (`ETag`, `Last-Modified`); no generic HTTP
   resilience on fetch clients.
 - Every request, `robots.txt` and redirect hops included, sends `Accept-Encoding: gzip, br` on both routes and reads the raw
-  stream: no handler sets `AutomaticDecompression`, so the meter sees the wire. `Content-Encoding` `gzip` and `br` decode in the
+  stream: no handler sets `AutomaticDecompression`, so the byte counter sees the wire. `Content-Encoding` `gzip` and `br` decode in the
   read loop (`ContentDecoder`); absent or `identity` is read as it is. Any other value, a stacked list, a corrupt stream and a
   stream cut short (a Brotli stream that never reaches its last block, a gzip trailer that disagrees with the decoded length) fail
   as `FetchOutcome.DecodeError`: a failed fetch, neither a refusal nor a block, so the host is not paused. The returned content
@@ -60,6 +60,6 @@ this folder keeps SCFD's part: `PostgresHostFetchStore` (the durable `IFetchHost
 - A cached 304 carries its bounded prior body so a worker can replay content after a crash before ingest. Readers
   process that body and normal content hashes suppress unchanged revisions. A cookie jar, authentication, private or
   no-store responses, and varying request headers prevent shared conditional caching.
-- `FetchResponse.Usage` counts transport attempts and bytes actually read from the wire, including robots and redirects: a
-  `gzip` or `br` body counts its compressed length, which is what `scfd.runs.bytes`, `MaxBytes` and `scfd.usage` meter
+- `FetchResponse.ResourceUsage` counts transport attempts and bytes actually read from the wire, including robots and redirects: a
+  `gzip` or `br` body counts its compressed length, which is what `scfd.runs.bytes`, `MaxBytes` and `scfd.resource_usage` count
   and what a proxy bills. Replaying a cached 304 adds no network bytes. A paused or disallowed request sends no transport attempt.

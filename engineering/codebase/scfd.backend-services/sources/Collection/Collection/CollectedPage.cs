@@ -29,5 +29,5 @@ public sealed record CollectedPage
     public string? Message { get; init; }
 
     /// <summary>Gets what the read spent.</summary>
-    public FetchUsage Usage { get; init; } = new();
+    public FetchResourceUsage ResourceUsage { get; init; } = new();
 }

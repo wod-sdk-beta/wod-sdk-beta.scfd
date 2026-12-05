@@ -43,7 +43,7 @@ public sealed class RentalTermsV2Tests
         var result = await Process(model, input, prompts);
 
         result.StepResult.Outcome.Should().Be(FetchOutcome.Ok);
-        result.StepResult.Usage.EstimatedUsd.Should().Be(0.000123m);
+        result.StepResult.ResourceUsage.EstimatedUsd.Should().Be(0.000123m);
         var output = result.Output!.Value;
         output.GetProperty("schema").GetString().Should().Be("rental-terms@2");
         output.GetProperty("promptVersion").GetInt32().Should().Be(PromptVersion);
@@ -95,7 +95,7 @@ public sealed class RentalTermsV2Tests
         result.StepResult.Outcome.Should().Be(FetchOutcome.UnexpectedContent);
         result.Output.Should().BeNull();
         result.Retryable.Should().BeFalse();
-        result.StepResult.Usage.EstimatedUsd.Should().Be(0.000123m);
+        result.StepResult.ResourceUsage.EstimatedUsd.Should().Be(0.000123m);
         result.StepResult.Message.Should().Contain(model.InferenceId.ToString("D")).And.NotContain("not exposed");
     }
 

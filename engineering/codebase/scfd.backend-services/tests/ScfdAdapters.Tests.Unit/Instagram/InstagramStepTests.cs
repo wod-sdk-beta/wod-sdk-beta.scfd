@@ -133,7 +133,7 @@ public sealed class InstagramStepTests
 
         result.Outcome.Should().Be(outcome);
         result.RetryAfter.Should().Be(context.RequestRetryAfter);
-        result.Usage.Requests.Should().Be(0);
+        result.ResourceUsage.Requests.Should().Be(0);
         client.Calls.Should().BeEmpty();
         var lease = context.RequestLeases.Should().ContainSingle().Subject;
         lease.Completed.Should().BeEmpty();
@@ -267,7 +267,7 @@ public sealed class InstagramStepTests
                 Media = [.. Enumerable.Range(0, RecordCount ?? (FillRequestedPage ? pageSize : 1)).Select(index =>
                     IncludeMalformed && index == 0 && (!MalformedOnlyOnFirstPage || after is null)
                     ? JsonSerializer.SerializeToElement(new { id = "invalid" }) : InstagramCaptureTests.Media("Join us at the fashion market", 1))],
-                Usage = new() { Requests = 1, Bytes = 100 },
+                ResourceUsage = new() { Requests = 1, Bytes = 100 },
             });
         }
     }

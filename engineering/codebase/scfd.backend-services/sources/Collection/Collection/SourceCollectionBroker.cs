@@ -76,7 +76,7 @@ public abstract class SourceCollectionBroker : ISourceCollectionBroker
         string? next = NextPage(read, page) is { } following && IsOnHost(following) ? Cursor(route, following)
             : route + 1 < routes.Count ? Cursor(route + 1, routes[route + 1]) : null;
 
-        return Result<SourceCollectionPage>.Ok(new SourceCollectionPage(page, items, next, next is null, collected.Usage));
+        return Result<SourceCollectionPage>.Ok(new SourceCollectionPage(page, items, next, next is null, collected.ResourceUsage));
     }
 
     /// <inheritdoc />
@@ -106,7 +106,7 @@ public abstract class SourceCollectionBroker : ISourceCollectionBroker
         var capture = captures.FirstOrDefault(candidate => candidate.Role == LinkRole.Primary) ?? captures.FirstOrDefault();
         return capture is null
             ? Result<SourceCollectionItem>.Fail(ReadError(collected, FetchOutcome.Unrecognized, "The page holds no ad the reader recognized."))
-            : Result<SourceCollectionItem>.Ok(Describe(capture, collected.Usage));
+            : Result<SourceCollectionItem>.Ok(Describe(capture, collected.ResourceUsage));
     }
 
     /// <summary>Gets the catalog routes a request walks, in order; by default the request's <see cref="SourceGetAllRequest.Url"/>
@@ -158,9 +158,9 @@ public abstract class SourceCollectionBroker : ISourceCollectionBroker
 
     /// <summary>Places a captured ad in the registry's categories; by default in none.</summary>
     /// <param name="capture">The ad's capture.</param>
-    /// <param name="usage">What the read spent.</param>
+    /// <param name="resourceUsage">What the read spent.</param>
     /// <returns>The item a <see cref="GetByIdAsync"/> call returns.</returns>
-    protected virtual SourceCollectionItem Describe(Capture capture, FetchUsage usage) => new(capture, null, null, null, usage);
+    protected virtual SourceCollectionItem Describe(Capture capture, FetchResourceUsage resourceUsage) => new(capture, null, null, null, resourceUsage);
 
     /// <summary>Reads one page in the broker's mode.</summary>
     private protected abstract Task<CollectedPage> CollectAsync(PageCollectionRequest request, CancellationToken cancellationToken);

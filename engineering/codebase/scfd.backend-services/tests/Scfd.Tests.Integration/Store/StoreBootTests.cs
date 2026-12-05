@@ -31,7 +31,7 @@ public sealed class StoreBootTests
             "038-processing-results-link", "039-discovery-attempts", "040-wire-casing", "041-subjects", "042-drop-containers", "043-drop-source-scopes", "044-drop-source-external-ref", "045-drop-source-ai-allowed", "046-drop-group-short-name", "047-drop-source-coverage-completeness-consent", "048-drop-source-pool-shareable", "049-post-publishers", "050-post-publisher-key", "051-post-sources", "052-post-source-json", "053-source-string-bounds", "054-source-native-enums",
             "055-post-source-publisher-required", "056-drop-post-source-defaults", "057-update-times", "058-declared-flag",
             "059-publisher-snake-keys",
-            "060-publisher-update-time-required", "061-drop-post-embeddings");
+            "060-publisher-update-time-required", "061-drop-post-embeddings", "062-resource-usage");
         second.Should().BeEmpty();
         (await host.ScalarAsync<long>("SELECT count(*) FROM scfd_migration_history")).Should().Be(first.Count);
         (await host.ScalarAsync<bool>("SELECT EXISTS (SELECT 1 FROM pg_extension WHERE extname = 'pg_trgm')")).Should().BeTrue();

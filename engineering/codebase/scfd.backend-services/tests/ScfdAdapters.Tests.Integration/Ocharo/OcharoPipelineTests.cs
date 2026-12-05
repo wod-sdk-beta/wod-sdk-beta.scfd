@@ -156,7 +156,7 @@ public sealed class OcharoPipelineTests
         public Task<InstagramMediaPage> ReadAsync(string username, int pageSize = 25, string? after = null, CancellationToken cancellationToken = default) =>
             Task.FromResult(new InstagramMediaPage
             {
-                Outcome = FetchOutcome.Ok, Usage = new() { Requests = 1, Bytes = 200 },
+                Outcome = FetchOutcome.Ok, ResourceUsage = new() { Requests = 1, Bytes = 200 },
                 Media = [JsonSerializer.SerializeToElement(new
                 {
                     id = "17890000000000001", caption = "Open call for designers: Fashion Week Tashkent. Applications open.",
@@ -183,7 +183,7 @@ public sealed class OcharoPipelineTests
             };
             return Task.FromResult(new FetchResponse
             {
-                Outcome = FetchOutcome.Ok, Usage = new() { Requests = 1, Bytes = Encoding.UTF8.GetByteCount(body) },
+                Outcome = FetchOutcome.Ok, ResourceUsage = new() { Requests = 1, Bytes = Encoding.UTF8.GetByteCount(body) },
                 Document = new FetchedDocument
                 {
                     RequestUrl = request.Uri, FinalUrl = request.Uri, ContentType = "text/html", StatusCode = 200,

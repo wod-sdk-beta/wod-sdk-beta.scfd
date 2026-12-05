@@ -377,7 +377,7 @@ public sealed class PipelineAutoOffTests
     private static void Block(EngineHost host, FetchOutcome outcome = FetchOutcome.Blocked) =>
         host.Fetcher.Set(Root, (_, _) => Task.FromResult(new FetchResponse
         {
-            Outcome = outcome, Usage = new() { Requests = 1 },
+            Outcome = outcome, ResourceUsage = new() { Requests = 1 },
             Challenge = outcome == FetchOutcome.Challenge ? ChallengeKind.CaptchaTurnstile : null,
         }));
 

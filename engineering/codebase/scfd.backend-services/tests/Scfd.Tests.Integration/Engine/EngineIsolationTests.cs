@@ -257,13 +257,13 @@ public sealed class EngineIsolationTests
             {
                 Answer.Requested429 => new StepResult
                 {
-                    Outcome = FetchOutcome.RateLimited, RetryAfter = TimeSpan.FromMinutes(1), Usage = new() { Requests = 1 },
+                    Outcome = FetchOutcome.RateLimited, RetryAfter = TimeSpan.FromMinutes(1), ResourceUsage = new() { Requests = 1 },
                 },
                 Answer.Gated => new StepResult
                 {
                     Outcome = FetchOutcome.RateLimited, RetryAfter = TimeSpan.FromMinutes(1), Message = "The host's cooldown holds the request.",
                 },
-                _ => new StepResult { Outcome = FetchOutcome.Ok, Usage = new() { Requests = 1 } },
+                _ => new StepResult { Outcome = FetchOutcome.Ok, ResourceUsage = new() { Requests = 1 } },
             });
         }
     }

@@ -237,7 +237,7 @@ public sealed class PostSourceAddressRoutingTests
 
             return new StepResult
             {
-                Outcome = FetchOutcome.Ok, Usage = new() { Requests = 1 },
+                Outcome = FetchOutcome.Ok, ResourceUsage = new() { Requests = 1 },
                 Next = Continue && item.Target.EndsWith('/')
                     ? [new() { StepKey = StepKey, Target = item.Target + "page2" },
                        new() { StepKey = StepKey, Target = "https://evil.example/teplofest/page2" },

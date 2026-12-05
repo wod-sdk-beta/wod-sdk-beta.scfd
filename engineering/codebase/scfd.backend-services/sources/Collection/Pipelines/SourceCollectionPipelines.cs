@@ -69,7 +69,7 @@ internal sealed class SourceCollectionPipelines(
         var request = settings.Request! with { Cursor = null };
         int pages = 0, items = 0, handled = 0, skipped = 0, failed = 0;
         bool complete = false;
-        var usage = new FetchUsage();
+        var resourceUsage = new FetchResourceUsage();
 
         while (pages < settings.MaxPages)
         {
@@ -79,7 +79,7 @@ internal sealed class SourceCollectionPipelines(
 
             var page = ((Result<SourceCollectionPage>.Success)read).Value;
             pages++;
-            usage = Add(usage, page.Usage);
+            resourceUsage = Add(resourceUsage, page.ResourceUsage);
             foreach (var summary in page.Items)
             {
                 items++;
@@ -101,7 +101,7 @@ internal sealed class SourceCollectionPipelines(
                     }
 
                     detail = found.Value;
-                    usage = Add(usage, detail.Usage);
+                    resourceUsage = Add(resourceUsage, detail.ResourceUsage);
                 }
 
                 await handler.HandleAsync(new SourceCollectionPipelineItem(name, broker.SourceKey, summary, detail), cancellationToken);
@@ -117,7 +117,7 @@ internal sealed class SourceCollectionPipelines(
             request = request with { Cursor = page.Next };
         }
 
-        return Result<SourceCollectionPipelineRun>.Ok(new SourceCollectionPipelineRun(name, pages, items, handled, skipped, failed, complete, usage));
+        return Result<SourceCollectionPipelineRun>.Ok(new SourceCollectionPipelineRun(name, pages, items, handled, skipped, failed, complete, resourceUsage));
     }
 
     /// <summary>Hashes what the catalog shows of an ad, so a changed price or title reads the ad again.</summary>
@@ -130,7 +130,7 @@ internal sealed class SourceCollectionPipelines(
         return Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(text)));
     }
 
-    private static FetchUsage Add(FetchUsage left, FetchUsage right) => new()
+    private static FetchResourceUsage Add(FetchResourceUsage left, FetchResourceUsage right) => new()
     {
         Requests = left.Requests + right.Requests, Bytes = left.Bytes + right.Bytes, EstimatedUsd = left.EstimatedUsd + right.EstimatedUsd,
     };

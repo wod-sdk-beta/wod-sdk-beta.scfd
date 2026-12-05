@@ -29,7 +29,7 @@ internal static class PageReading
         CancellationToken cancellationToken)
     {
         var document = response.Document;
-        var usage = response.Usage;
+        var resourceUsage = response.ResourceUsage;
         string externalKey = request.ExternalKey ?? request.Url.AbsoluteUri;
         var availability = document is null ? null : request.Readers.OfType<ILinkAvailabilityReader>().FirstOrDefault(candidate => candidate.CanCheck(document));
         bool missing = response.Outcome == FetchOutcome.Gone && document?.StatusCode is 404 or 410;
@@ -38,44 +38,44 @@ internal static class PageReading
         {
             var evidence = await availability.ReadAvailabilityAsync(document!, externalKey, cancellationToken);
             return evidence is null
-                ? new() { Outcome = FetchOutcome.Unrecognized, Document = document, Usage = usage, Message = "The missing response did not establish the requested source identity." }
-                : new() { Outcome = FetchOutcome.Gone, Document = document, Usage = usage, Link = evidence, Message = response.Message };
+                ? new() { Outcome = FetchOutcome.Unrecognized, Document = document, ResourceUsage = resourceUsage, Message = "The missing response did not establish the requested source identity." }
+                : new() { Outcome = FetchOutcome.Gone, Document = document, ResourceUsage = resourceUsage, Link = evidence, Message = response.Message };
         }
         if (response.Outcome != FetchOutcome.Ok)
             return new()
             {
                 Outcome = response.Outcome, Document = document, Challenge = response.Challenge, RetryAfter = response.RetryAfter,
-                Message = response.Message, Usage = usage,
+                Message = response.Message, ResourceUsage = resourceUsage,
                 Link = missing ? new() { ExternalKey = externalKey, Signal = LinkSignal.StrongNegative, Reason = $"direct_{document!.StatusCode}", HttpStatus = document.StatusCode } : null,
             };
         if (response.NotModified && (document is null || document.Body.IsEmpty))
-            return new() { Outcome = FetchOutcome.Ok, Document = document, Read = new(), Usage = usage };
+            return new() { Outcome = FetchOutcome.Ok, Document = document, Read = new(), ResourceUsage = resourceUsage };
         if (document is null)
-            return new() { Outcome = FetchOutcome.UnexpectedContent, Usage = usage, Message = "The source answered without a document." };
+            return new() { Outcome = FetchOutcome.UnexpectedContent, ResourceUsage = resourceUsage, Message = "The source answered without a document." };
 
         var reader = request.Readers.FirstOrDefault(candidate => candidate.CanRead(document));
         if (reader is null)
-            return new() { Outcome = FetchOutcome.Unrecognized, Document = document, Usage = usage, Message = "No reader understood the response." };
+            return new() { Outcome = FetchOutcome.Unrecognized, Document = document, ResourceUsage = resourceUsage, Message = "No reader understood the response." };
         var read = await reader.ReadAsync(document, cancellationToken);
         if (read is not Result<CaptureReadResult>.Success parsed)
         {
             // A source that marks the item removed answers 200 with a page its reader refuses; that ad is gone.
             if (!request.Listing && availability is not null
                 && await availability.ReadAvailabilityAsync(document, externalKey, cancellationToken) is { Signal: LinkSignal.StrongNegative } removed)
-                return new() { Outcome = FetchOutcome.Gone, Document = document, Usage = usage, Link = removed };
+                return new() { Outcome = FetchOutcome.Gone, Document = document, ResourceUsage = resourceUsage, Link = removed };
 
             return new()
             {
-                Outcome = FetchOutcome.UnexpectedContent, Document = document, Usage = usage,
+                Outcome = FetchOutcome.UnexpectedContent, Document = document, ResourceUsage = resourceUsage,
                 Message = ParseFailure((read as Result<CaptureReadResult>.Failure)?.Error.Message),
             };
         }
         if (parsed.Value.Captures.Any(capture => capture.Warnings.Contains(RenderRequiredWarning)))
             return rendered
-                ? new() { Outcome = FetchOutcome.UnexpectedContent, Document = document, Usage = usage, Message = "The rendered page still shows only a JavaScript shell." }
-                : new() { Outcome = FetchOutcome.RenderRequired, Document = document, Usage = usage, Message = "The page exposes only a JavaScript shell; read it with a browser-rendered broker." };
+                ? new() { Outcome = FetchOutcome.UnexpectedContent, Document = document, ResourceUsage = resourceUsage, Message = "The rendered page still shows only a JavaScript shell." }
+                : new() { Outcome = FetchOutcome.RenderRequired, Document = document, ResourceUsage = resourceUsage, Message = "The page exposes only a JavaScript shell; read it with a browser-rendered broker." };
 
-        return new() { Outcome = FetchOutcome.Ok, Document = document, Read = parsed.Value, Usage = usage };
+        return new() { Outcome = FetchOutcome.Ok, Document = document, Read = parsed.Value, ResourceUsage = resourceUsage };
     }
 
     /// <summary>Keeps the reader's own reason behind a fixed prefix, on one line and at most 300 characters; the text matches

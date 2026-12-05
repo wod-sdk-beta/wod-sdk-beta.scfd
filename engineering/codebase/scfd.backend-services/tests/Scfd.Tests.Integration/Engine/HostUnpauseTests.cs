@@ -23,7 +23,7 @@ public sealed class HostUnpauseTests
         await host.ProcessAsync();
         host.Fetcher.Set("https://mstar.uz/events/1", (_, _) => Task.FromResult(new FetchResponse
         {
-            Outcome = FetchOutcome.Challenge, Challenge = ChallengeKind.CaptchaTurnstile, Usage = new() { Requests = 1 },
+            Outcome = FetchOutcome.Challenge, Challenge = ChallengeKind.CaptchaTurnstile, ResourceUsage = new() { Requests = 1 },
         }));
         await host.ExecuteAsync("UPDATE scfd.work_item SET priority=4 WHERE run_id=@run AND target='https://mstar.uz/events/1'", ("run", refused.Id));
         (await host.ProcessAsync()).Should().BeTrue();

@@ -12,7 +12,7 @@ using WoW.Two.Sdk.Beta.Be.Sources.Readers;
 
 namespace Sources.Tests.Unit.Fetching;
 
-/// <summary>Runs the fetch handler over real sockets against a local HTTP/1.1 server, so the encodings, the wire meter and the
+/// <summary>Runs the fetch handler over real sockets against a local HTTP/1.1 server, so the encodings, the wire byte counter and the
 /// connection pool are the runtime's own, not a script's.</summary>
 public sealed class FetchWireTests
 {
@@ -52,11 +52,11 @@ public sealed class FetchWireTests
             result.Document.Headers.Select(header => header.Key).Should().NotContain("Content-Encoding");
         }
 
-        first.Usage.Requests.Should().Be(2);
-        first.Usage.Bytes.Should().Be(robots.Length + gzip.Length, "the meter counts the compressed bytes of robots and the page");
-        second.Usage.Bytes.Should().Be(brotli.Length);
-        third.Usage.Bytes.Should().Be(Page.Length);
-        fourth.Usage.Bytes.Should().Be(gzip.Length);
+        first.ResourceUsage.Requests.Should().Be(2);
+        first.ResourceUsage.Bytes.Should().Be(robots.Length + gzip.Length, "the counter takes the compressed bytes of robots and the page");
+        second.ResourceUsage.Bytes.Should().Be(brotli.Length);
+        third.ResourceUsage.Bytes.Should().Be(Page.Length);
+        fourth.ResourceUsage.Bytes.Should().Be(gzip.Length);
         server.Requests.Should().HaveCount(5).And.OnlyContain(request => request.AcceptEncoding == "gzip, br");
         server.Connections.Should().Be(1, "each body is read to its end, so the pooled connection is reused");
     }
@@ -117,7 +117,7 @@ public sealed class FetchWireTests
         catalog.Outcome.Should().Be(FetchOutcome.Ok);
         catalog.Document!.IsBodyPrefix.Should().BeTrue();
         catalog.Document.Body.ToArray().Should().Equal(prefix);
-        catalog.Usage.Bytes.Should().Be(prefixWireBytes).And.BeLessThan(gzipBody.Length);
+        catalog.ResourceUsage.Bytes.Should().Be(prefixWireBytes).And.BeLessThan(gzipBody.Length);
 
         await server.Disconnected.WaitAsync(TimeSpan.FromSeconds(1.5));
 
@@ -126,7 +126,7 @@ public sealed class FetchWireTests
         detail.Outcome.Should().Be(FetchOutcome.Ok);
         detail.Document!.IsBodyPrefix.Should().BeFalse();
         detail.Document.Body.ToArray().Should().Equal([.. prefix, .. Page]);
-        detail.Usage.Bytes.Should().Be(gzipBody.Length);
+        detail.ResourceUsage.Bytes.Should().Be(gzipBody.Length);
         server.Requests.Select(request => request.Path).Should().Equal("/catalog", "/detail");
     }
 

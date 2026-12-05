@@ -60,7 +60,7 @@ public sealed class ScfdEngineTests
             host.Fetcher.Set($"https://mstar.uz/events/{index}", (_, _) => Task.FromResult(new FetchResponse
             {
                 Outcome = FetchOutcome.NetworkError, Message = "Fixture DNS failure.",
-                RetryAfter = TimeSpan.FromMinutes(5), Usage = new() { Requests = 1 },
+                RetryAfter = TimeSpan.FromMinutes(5), ResourceUsage = new() { Requests = 1 },
             }));
 
         var run = EngineHost.Data(await runs.StartAsync(registration.PipelineId, WorkKind.PostFollowUpCapture));
@@ -185,7 +185,7 @@ public sealed class ScfdEngineTests
             entered.TrySetResult();
             await release.Task.WaitAsync(ct);
 
-            return new FetchResponse { Outcome = FetchOutcome.NetworkError, Usage = new() { Requests = 1 } };
+            return new FetchResponse { Outcome = FetchOutcome.NetworkError, ResourceUsage = new() { Requests = 1 } };
         });
         using var scope = host.Services.CreateScope();
         var runs = scope.ServiceProvider.GetRequiredService<IRunBroker>();
@@ -416,7 +416,7 @@ public sealed class ScfdEngineTests
             await host.ProcessAsync();
             host.Fetcher.Set("https://mstar.uz/events/1", (_, _) => Task.FromResult(new FetchResponse
             {
-                Outcome = FetchOutcome.Challenge, Challenge = ChallengeKind.CaptchaTurnstile, Usage = new() { Requests = 1 },
+                Outcome = FetchOutcome.Challenge, Challenge = ChallengeKind.CaptchaTurnstile, ResourceUsage = new() { Requests = 1 },
             }));
             await host.ExecuteAsync("UPDATE scfd.work_item SET priority=4 WHERE run_id=@run AND target='https://mstar.uz/events/1'", ("run", run.Id));
 

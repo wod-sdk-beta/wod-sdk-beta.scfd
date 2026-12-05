@@ -59,7 +59,7 @@ public sealed class FetchTransportTests
 
         var result = await host.Fetcher.FetchAsync(Request());
 
-        result.Outcome.Should().Be(FetchOutcome.CapabilityUnavailable); result.Usage.Requests.Should().Be(0);
+        result.Outcome.Should().Be(FetchOutcome.CapabilityUnavailable); result.ResourceUsage.Requests.Should().Be(0);
         result.Message.Should().NotContain("provider-secret");
         factory.Acquisitions.Should().Be(1); factory.Leases.Should().BeEmpty();
         host.Transport.Requests.Should().BeEmpty(); host.Hosts.Disposals.Should().Be(1);
@@ -151,9 +151,9 @@ public sealed class FetchTransportTests
         factory.IsPrivate = false; factory.CachesRobots = false;
         var publicResponse = await host.Fetcher.FetchAsync(request with { Uri = new Uri("https://example.com/public-only") });
 
-        privateResponse.Outcome.Should().Be(FetchOutcome.Ok); privateResponse.Usage.Requests.Should().Be(2, "the route's first fetch reads its own robots");
+        privateResponse.Outcome.Should().Be(FetchOutcome.Ok); privateResponse.ResourceUsage.Requests.Should().Be(2, "the route's first fetch reads its own robots");
         host.Hosts.State.RobotsBody.Should().Be(publicRobots);
-        publicResponse.Outcome.Should().Be(FetchOutcome.RobotsDisallowed); publicResponse.Usage.Requests.Should().Be(0);
+        publicResponse.Outcome.Should().Be(FetchOutcome.RobotsDisallowed); publicResponse.ResourceUsage.Requests.Should().Be(0);
         host.Transport.Requests.Should().HaveCount(4);
     }
 
@@ -175,10 +175,10 @@ public sealed class FetchTransportTests
         factory.RouteKey = "olx-ip-server";
         var fourth = await host.Fetcher.FetchAsync(request with { Uri = new Uri("https://example.com/secret") });
 
-        first.Usage.Requests.Should().Be(2); first.Outcome.Should().Be(FetchOutcome.Ok);
-        second.Usage.Requests.Should().Be(1, "the same host on the same route reads robots from the cache"); second.Outcome.Should().Be(FetchOutcome.Ok);
-        third.Usage.Requests.Should().Be(2, "another route key reads its own robots"); third.Outcome.Should().Be(FetchOutcome.Ok);
-        fourth.Outcome.Should().Be(FetchOutcome.RobotsDisallowed, "the cached rules still bind"); fourth.Usage.Requests.Should().Be(0);
+        first.ResourceUsage.Requests.Should().Be(2); first.Outcome.Should().Be(FetchOutcome.Ok);
+        second.ResourceUsage.Requests.Should().Be(1, "the same host on the same route reads robots from the cache"); second.Outcome.Should().Be(FetchOutcome.Ok);
+        third.ResourceUsage.Requests.Should().Be(2, "another route key reads its own robots"); third.Outcome.Should().Be(FetchOutcome.Ok);
+        fourth.Outcome.Should().Be(FetchOutcome.RobotsDisallowed, "the cached rules still bind"); fourth.ResourceUsage.Requests.Should().Be(0);
         host.Transport.Requests.Select(item => item.Uri.AbsolutePath).Should().Equal("/robots.txt", "/event", "/other", "/robots.txt", "/secret");
         host.Hosts.State.RobotsBody.Should().BeNull("a route's robots never reach the host's own state");
         factory.Leases.Should().OnlyContain(lease => lease.Disposed);
@@ -200,8 +200,8 @@ public sealed class FetchTransportTests
         host.Transport.Responses.Enqueue(FetchTestHost.Response(body: "User-agent: *\nDisallow: /event", type: "text/plain"));
         var expired = await host.Fetcher.FetchAsync(request);
 
-        cached.Usage.Requests.Should().Be(1);
-        expired.Usage.Requests.Should().Be(1, "the expired rules were read again, and they disallow the page");
+        cached.ResourceUsage.Requests.Should().Be(1);
+        expired.ResourceUsage.Requests.Should().Be(1, "the expired rules were read again, and they disallow the page");
         expired.Outcome.Should().Be(FetchOutcome.RobotsDisallowed);
         host.Transport.Requests.Count(item => item.Uri.AbsolutePath == "/robots.txt").Should().Be(2);
     }
@@ -218,7 +218,7 @@ public sealed class FetchTransportTests
 
         var result = await host.Fetcher.FetchAsync(Request() with { RobotsPolicy = RobotsPolicy.Obey, Pace = new RequestPace { Gap = TimeSpan.Zero } });
 
-        result.Outcome.Should().Be(FetchOutcome.Ok); result.Usage.Requests.Should().Be(1);
+        result.Outcome.Should().Be(FetchOutcome.Ok); result.ResourceUsage.Requests.Should().Be(1);
         (host.Hosts.State.NextAllowedAt - host.Clock.Now).Should().Be(TimeSpan.FromSeconds(5));
         host.Transport.Requests.Select(item => item.Uri.AbsolutePath).Should().Equal("/event");
     }
@@ -233,7 +233,7 @@ public sealed class FetchTransportTests
         {
             host.Transport.Responses.Enqueue(FetchTestHost.Response(body: "User-agent: *\nAllow: /", type: "text/plain"));
             host.Transport.Responses.Enqueue(FetchTestHost.Response(body: "page"));
-            (await host.Fetcher.FetchAsync(request)).Usage.Requests.Should().Be(2);
+            (await host.Fetcher.FetchAsync(request)).ResourceUsage.Requests.Should().Be(2);
         }
 
         host.Transport.Requests.Count(item => item.Uri.AbsolutePath == "/robots.txt").Should().Be(2);

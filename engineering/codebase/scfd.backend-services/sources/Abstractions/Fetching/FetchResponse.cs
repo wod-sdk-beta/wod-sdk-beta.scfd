@@ -22,7 +22,7 @@ public sealed record FetchResponse
     public bool NotModified { get; init; }
 
     /// <summary>Gets actual transport attempts and bytes read, including robots and redirect hops; cached body replay costs no bytes.</summary>
-    public FetchUsage Usage { get; init; } = new();
+    public FetchResourceUsage ResourceUsage { get; init; } = new();
 
     /// <summary>Gets a short outcome description without URL query data or cookies.</summary>
     public string? Message { get; init; }

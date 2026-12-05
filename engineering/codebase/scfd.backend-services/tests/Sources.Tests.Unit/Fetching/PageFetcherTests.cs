@@ -72,7 +72,7 @@ public sealed class PageFetcherTests
 
         prefix.Outcome.Should().Be(FetchOutcome.Ok);
         prefix.Document!.IsBodyPrefix.Should().BeTrue();
-        prefix.Usage.Bytes.Should().BeLessThan(160011);
+        prefix.ResourceUsage.Bytes.Should().BeLessThan(160011);
         prefix.Document.Headers.Should().NotContain(header => header.Key.Equals("Content-Length", StringComparison.OrdinalIgnoreCase)
             && header.Value != prefix.Document.Body.Length.ToString());
 
@@ -80,7 +80,7 @@ public sealed class PageFetcherTests
 
         whole.Outcome.Should().Be(FetchOutcome.Ok);
         whole.Document!.IsBodyPrefix.Should().BeFalse();
-        whole.Usage.Bytes.Should().Be(tail.Length);
+        whole.ResourceUsage.Bytes.Should().Be(tail.Length);
         host.Transport.Requests[1].Headers.Should().NotContainKey("If-None-Match");
 
         var unchanged = await host.Fetcher.FetchAsync(request);
@@ -110,7 +110,7 @@ public sealed class PageFetcherTests
 
         result.Outcome.Should().Be(FetchOutcome.NotApproved);
         host.Transport.Requests.Should().BeEmpty();
-        result.Usage.Requests.Should().Be(0);
+        result.ResourceUsage.Requests.Should().Be(0);
     }
 
     [Fact]
@@ -174,15 +174,15 @@ public sealed class PageFetcherTests
         var original = await host.Fetcher.FetchAsync(request);
 
         original.Outcome.Should().Be(FetchOutcome.Ok);
-        original.Usage.Requests.Should().Be(2, "robots and content are separate transport attempts");
-        original.Usage.Bytes.Should().Be(5);
+        original.ResourceUsage.Requests.Should().Be(2, "robots and content are separate transport attempts");
+        original.ResourceUsage.Bytes.Should().Be(5);
 
         var again = await host.Fetcher.FetchAsync(request);
 
         again.Outcome.Should().Be(FetchOutcome.Ok);
         again.NotModified.Should().BeTrue();
-        again.Usage.Requests.Should().Be(1);
-        again.Usage.Bytes.Should().Be(0, "replaying a cached body reads no network bytes");
+        again.ResourceUsage.Requests.Should().Be(1);
+        again.ResourceUsage.Bytes.Should().Be(0, "replaying a cached body reads no network bytes");
         again.Document!.StatusCode.Should().Be(304);
         System.Text.Encoding.UTF8.GetString(again.Document.Body.Span).Should().Be("event", "304 replays content even if the first worker died before ingesting it");
         host.Transport.Requests.Should().HaveCount(3);
@@ -203,7 +203,7 @@ public sealed class PageFetcherTests
         first.Outcome.Should().Be(FetchOutcome.Challenge);
         second.Outcome.Should().Be(FetchOutcome.Challenge);
         second.RetryAfter.Should().Be(TimeSpan.FromMinutes(5));
-        second.Usage.Requests.Should().Be(0);
+        second.ResourceUsage.Requests.Should().Be(0);
         host.Transport.Requests.Should().ContainSingle();
     }
 
@@ -235,7 +235,7 @@ public sealed class PageFetcherTests
         first.Message.Should().Be("cloudflare_challenge");
         second.Outcome.Should().Be(FetchOutcome.Challenge);
         second.RetryAfter.Should().Be(TimeSpan.FromMinutes(12));
-        second.Usage.Requests.Should().Be(0);
+        second.ResourceUsage.Requests.Should().Be(0);
         host.Transport.Requests.Should().ContainSingle();
     }
 
@@ -278,8 +278,8 @@ public sealed class PageFetcherTests
 
         result.Outcome.Should().Be(FetchOutcome.Ok);
         result.Document!.FinalUrl.AbsolutePath.Should().Be("/final");
-        result.Usage.Requests.Should().Be(2);
-        result.Usage.Bytes.Should().Be(13);
+        result.ResourceUsage.Requests.Should().Be(2);
+        result.ResourceUsage.Bytes.Should().Be(13);
     }
 
     [Fact]
@@ -325,7 +325,7 @@ public sealed class PageFetcherTests
         var response = await host.Fetcher.FetchAsync(new FetchRequest { Uri = new Uri("https://example.com/a") });
 
         response.Outcome.Should().Be(FetchOutcome.HttpError);
-        response.Usage.Requests.Should().Be(1);
+        response.ResourceUsage.Requests.Should().Be(1);
         host.Transport.Requests.Should().ContainSingle().Which.Uri.AbsolutePath.Should().Be("/robots.txt");
     }
 

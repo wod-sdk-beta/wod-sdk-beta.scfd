@@ -80,9 +80,9 @@ public sealed partial class OlxSourceCollectionBroker : StaticSourceCollectionBr
     protected override string? ExternalKeyForUrl(Uri url) => OlxUrls.AdKey(url);
 
     /// <inheritdoc />
-    protected override SourceCollectionItem Describe(Capture capture, FetchUsage usage)
+    protected override SourceCollectionItem Describe(Capture capture, FetchResourceUsage resourceUsage)
     {
-        var item = base.Describe(capture, usage);
+        var item = base.Describe(capture, resourceUsage);
 
         return Place(capture) is { } category ? item with { ExternalCategory = category } : item;
     }

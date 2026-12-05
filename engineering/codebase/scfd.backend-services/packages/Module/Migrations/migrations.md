@@ -126,6 +126,9 @@ pair; a change takes the next free number. Source readers add no schema.
 - No post embeddings until search and RAG are designed (`061-drop-post-embeddings`): drops `scfd.post_embeddings`;
   `scfd.post_texts` and the function `scfd.search_text` stay. Its Rollback re-creates the table empty, with its keys and
   checks; the vectors it held are gone.
+- The metering table is resource usage (`062-resource-usage`): renames `scfd.usage` to `scfd.resource_usage`, its column
+  `meter` to `resource`, and the constraints and indexes named after them; the rows stand. Its Rollback restores the old
+  names.
 - A new table is created as `scfd.<plain name>`. The unified listings table will be `scfd.residential`; it does not
   exist yet.
 - No plain name is a Postgres reserved word, so every object kept its old name minus `harvest_`.

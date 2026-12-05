@@ -31,8 +31,8 @@ public sealed class FetchEncodingTests
         wire.Length.Should().BeLessThan(page.Length / 4);
         result.Outcome.Should().Be(FetchOutcome.Ok);
         result.Document!.Body.ToArray().Should().Equal(page);
-        result.Usage.Requests.Should().Be(1);
-        result.Usage.Bytes.Should().Be(wire.Length);
+        result.ResourceUsage.Requests.Should().Be(1);
+        result.ResourceUsage.Bytes.Should().Be(wire.Length);
         result.Document.Headers.Select(header => header.Key).Should().NotContain("Content-Encoding");
         result.Document.Headers.Where(header => header.Key == "Content-Length").Select(header => header.Value)
             .Should().OnlyContain(value => value == page.Length.ToString());
@@ -58,10 +58,10 @@ public sealed class FetchEncodingTests
 
         allowed.Outcome.Should().Be(FetchOutcome.Ok);
         allowed.Document!.Body.ToArray().Should().Equal(page);
-        allowed.Usage.Requests.Should().Be(2);
-        allowed.Usage.Bytes.Should().Be(robotsWire.Length + pageWire.Length);
+        allowed.ResourceUsage.Requests.Should().Be(2);
+        allowed.ResourceUsage.Bytes.Should().Be(robotsWire.Length + pageWire.Length);
         refused.Outcome.Should().Be(FetchOutcome.RobotsDisallowed, "the rules were decoded before they were parsed");
-        refused.Usage.Bytes.Should().Be(proxy ? robotsWire.Length : 0);
+        refused.ResourceUsage.Bytes.Should().Be(proxy ? robotsWire.Length : 0);
     }
 
     [Theory]
@@ -99,7 +99,7 @@ public sealed class FetchEncodingTests
 
         result.Outcome.Should().Be(FetchOutcome.Ok);
         result.Document!.Body.ToArray().Should().Equal(page);
-        result.Usage.Bytes.Should().Be(page.Length);
+        result.ResourceUsage.Bytes.Should().Be(page.Length);
     }
 
     [Theory]
@@ -164,7 +164,7 @@ public sealed class FetchEncodingTests
 
         bomb.Length.Should().BeLessThan(64 * 1024, "the wire length passes the Content-Length check");
         result.Outcome.Should().Be(FetchOutcome.ResponseTooLarge);
-        result.Usage.Bytes.Should().BeGreaterThan(0).And.BeLessThanOrEqualTo(bomb.Length);
+        result.ResourceUsage.Bytes.Should().BeGreaterThan(0).And.BeLessThanOrEqualTo(bomb.Length);
         host.Hosts.State.PauseReason.Should().Be(nameof(FetchOutcome.ResponseTooLarge));
     }
 
@@ -194,7 +194,7 @@ public sealed class FetchEncodingTests
         var result = await host.Fetcher.FetchAsync(Request());
 
         result.Outcome.Should().Be(FetchOutcome.ResponseTooLarge);
-        result.Usage.Bytes.Should().Be(0, "nothing was read past the Content-Length check");
+        result.ResourceUsage.Bytes.Should().Be(0, "nothing was read past the Content-Length check");
     }
 
     [Theory]
@@ -225,7 +225,7 @@ public sealed class FetchEncodingTests
 
         result.Outcome.Should().Be(FetchOutcome.Ok);
         result.Document!.Body.ToArray().Should().Equal(page);
-        result.Usage.Bytes.Should().Be(wire.Length);
+        result.ResourceUsage.Bytes.Should().Be(wire.Length);
     }
 
     [Theory]
@@ -240,7 +240,7 @@ public sealed class FetchEncodingTests
 
         result.Outcome.Should().Be(FetchOutcome.Ok);
         result.Document!.Body.Length.Should().Be(0);
-        result.Usage.Bytes.Should().Be(0);
+        result.ResourceUsage.Bytes.Should().Be(0);
     }
 
     private static FetchTestHost Create(bool proxy)

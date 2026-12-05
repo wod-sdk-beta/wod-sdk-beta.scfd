@@ -154,7 +154,7 @@ public sealed class OlxPipelineTests
 
             return Task.FromResult(new FetchResponse
             {
-                Outcome = FetchOutcome.Ok, Usage = new() { Requests = 1, Bytes = Encoding.UTF8.GetByteCount(html) },
+                Outcome = FetchOutcome.Ok, ResourceUsage = new() { Requests = 1, Bytes = Encoding.UTF8.GetByteCount(html) },
                 Document = new() { RequestUrl = request.Uri, FinalUrl = request.Uri, StatusCode = 200, ContentType = "text/html", Body = Encoding.UTF8.GetBytes(html), FetchedAtUtc = clock.GetUtcNow() },
             });
         }

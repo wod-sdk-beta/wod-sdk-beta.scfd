@@ -72,7 +72,7 @@ public sealed class InstagramMediaBroker(IInstagramClient client, IOptions<Insta
     private static InstagramMediaPage FromDiagnostics(InstagramRequestDiagnostics diagnostics) => new()
     {
         Outcome = FetchOutcome.Ok, RequestUrl = diagnostics.RequestUrl, HttpStatus = diagnostics.HttpStatus,
-        Usage = new() { Requests = diagnostics.Requests, Bytes = diagnostics.Bytes }, RetryAfter = diagnostics.RetryAfter,
+        ResourceUsage = new() { Requests = diagnostics.Requests, Bytes = diagnostics.Bytes }, RetryAfter = diagnostics.RetryAfter,
     };
 
     private static FetchOutcome Map(InstagramFailureKind kind) => kind switch

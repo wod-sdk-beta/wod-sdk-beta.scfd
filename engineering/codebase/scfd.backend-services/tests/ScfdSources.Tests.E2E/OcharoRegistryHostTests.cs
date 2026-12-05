@@ -154,7 +154,7 @@ public sealed class OcharoRegistryHostTests
             return Task.FromResult(new FetchResponse
             {
                 Outcome = FetchOutcome.Ok,
-                Usage = new() { Requests = 1, Bytes = bytes.Length },
+                ResourceUsage = new() { Requests = 1, Bytes = bytes.Length },
                 Document = new()
                 {
                     RequestUrl = request.Uri, FinalUrl = request.Uri, StatusCode = 200,

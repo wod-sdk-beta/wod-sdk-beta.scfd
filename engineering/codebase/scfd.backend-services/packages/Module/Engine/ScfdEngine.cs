@@ -697,7 +697,7 @@ public sealed class ScfdEngine(
         if (resumableCapture)
             now = clock.GetUtcNow();
         bool rateLimitedCapture = resumableCapture && result.Outcome == FetchOutcome.RateLimited;
-        bool gatedByExistingCooldown = rateLimitedCapture && result.Usage.Requests == 0 && result.RetryAfter is not null;
+        bool gatedByExistingCooldown = rateLimitedCapture && result.ResourceUsage.Requests == 0 && result.RetryAfter is not null;
         if (refused && !gatedByExistingCooldown)
             await BackoffAsync(connection, transaction, claim, result, now, ct);
         else if (ok && claim.Frozen.Kind != WorkKind.PostContentProcessing)
@@ -743,20 +743,20 @@ public sealed class ScfdEngine(
             ("retry", result.RetryAfter is { } retry ? now + retry : null), ("http", httpStatus is { } status ? (short)status : null),
             ("host", claim.Item.HostKey), ("lane", claim.Item.Lane), ("network", claim.Frozen.Kind != WorkKind.PostContentProcessing),
             ("attempt", claim.Item.Attempt+1), ("operations", trace.Snapshot()),
-            ("failed", ok || deferred ? 0 : 1), ("requests", checked((int)Math.Min(result.Usage.Requests, int.MaxValue))),
-            ("bytes", result.Usage.Bytes), ("cost", result.Usage.EstimatedUsd), ("complete", result.EnumerationComplete && limit is null), ("ok", ok));
-        foreach ((string meter, long units) in new[] { ("requests", result.Usage.Requests), ("bytes", result.Usage.Bytes) })
+            ("failed", ok || deferred ? 0 : 1), ("requests", checked((int)Math.Min(result.ResourceUsage.Requests, int.MaxValue))),
+            ("bytes", result.ResourceUsage.Bytes), ("cost", result.ResourceUsage.EstimatedUsd), ("complete", result.EnumerationComplete && limit is null), ("ok", ok));
+        foreach ((string resource, long units) in new[] { ("requests", result.ResourceUsage.Requests), ("bytes", result.ResourceUsage.Bytes) })
         {
             if (units <= 0)
                 continue;
 
             await EngineSql.ExecuteAsync(connection, transaction,
                 """
-                INSERT INTO scfd.usage(id,at,run_id,work_item_id,pipeline_id,tenant_id,host_key,lane,meter,units,source)
-                VALUES (@id,@now,@run,@item,@pipeline,NULL,@host,@lane,@meter,@units,'estimate')
+                INSERT INTO scfd.resource_usage(id,at,run_id,work_item_id,pipeline_id,tenant_id,host_key,lane,resource,units,source)
+                VALUES (@id,@now,@run,@item,@pipeline,NULL,@host,@lane,@resource,@units,'estimate')
                 """, ct, ("id", Guid.CreateVersion7(now)), ("now", now), ("run", claim.Item.RunId),
                 ("item", claim.Item.WorkItemId), ("pipeline", claim.Item.PipelineId), ("host", claim.Item.HostKey),
-                ("lane", claim.Item.Lane), ("meter", meter), ("units", units));
+                ("lane", claim.Item.Lane), ("resource", resource), ("units", units));
         }
 
         await using (NpgsqlCommand pending = EngineSql.Command(connection, transaction,

@@ -22,6 +22,6 @@ public interface IStepBroker
     /// <param name="item">The claimed item.</param>
     /// <param name="context">The client, renderer and detectors for the claim.</param>
     /// <param name="cancellationToken">The token that cancels the call.</param>
-    /// <returns>The step's outcome, captures, follow-up targets, link evidence and usage.</returns>
+    /// <returns>The step's outcome, captures, follow-up targets, link evidence and resource usage.</returns>
     Task<StepResult> ExecuteAsync(StepItem item, IStepContext context, CancellationToken cancellationToken = default);
 }

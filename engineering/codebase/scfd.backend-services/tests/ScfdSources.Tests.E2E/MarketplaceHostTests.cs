@@ -388,7 +388,7 @@ public sealed class MarketplaceHostTests
                     RequestUrl = request.Uri, FinalUrl = request.Uri, StatusCode = 200, ContentType = "text/html",
                     Body = bytes, FetchedAtUtc = DateTimeOffset.UtcNow,
                 },
-                Usage = new() { Requests = 1, Bytes = bytes.Length },
+                ResourceUsage = new() { Requests = 1, Bytes = bytes.Length },
             });
         }
     }
@@ -434,7 +434,7 @@ public sealed class MarketplaceHostTests
                     RequestUrl = request.Uri, FinalUrl = request.Uri, StatusCode = 200, ContentType = "text/html",
                     Body = bytes, FetchedAtUtc = DateTimeOffset.UtcNow,
                 },
-                Usage = new() { Requests = 1, Bytes = bytes.Length },
+                ResourceUsage = new() { Requests = 1, Bytes = bytes.Length },
             });
         }
     }
@@ -462,7 +462,7 @@ public sealed class MarketplaceHostTests
             return Task.FromResult(new FetchResponse
             {
                 Outcome = FetchOutcome.Ok,
-                Usage = new() { Requests = 1, Bytes = bytes.Length },
+                ResourceUsage = new() { Requests = 1, Bytes = bytes.Length },
                 Document = new()
                 {
                     RequestUrl = request.Uri, FinalUrl = request.Uri, StatusCode = 200,
@@ -503,7 +503,7 @@ public sealed class MarketplaceHostTests
             return Task.FromResult(new FetchResponse
             {
                 Outcome = FetchOutcome.Ok,
-                Usage = new() { Requests = 1, Bytes = bytes.Length },
+                ResourceUsage = new() { Requests = 1, Bytes = bytes.Length },
                 Document = new()
                 {
                     RequestUrl = request.Uri, FinalUrl = request.Uri, StatusCode = 200,
