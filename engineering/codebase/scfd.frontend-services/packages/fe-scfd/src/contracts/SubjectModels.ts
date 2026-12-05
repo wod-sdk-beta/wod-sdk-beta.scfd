@@ -1,5 +1,6 @@
 import type { SubjectEventType } from './WireVocabularies';
 import { Cadence, DateCertainty, DatePrecision } from './WireVocabularies';
+import type { OccurrenceStatus, SubjectEventChange, SubjectPostChange, SubjectStatus } from './WireVocabularies';
 
 /** Defines the subject types, mirroring `SubjectTypes`. */
 export const SubjectType = {
@@ -49,7 +50,7 @@ export interface OccurrenceModel {
   /** The cadence predicted it and no source has announced it yet. */
   readonly predicted?: boolean;
   /** `scheduled`, `cancelled`, `postponed`, `held` or `unknown`. */
-  readonly status: string;
+  readonly status: OccurrenceStatus;
   readonly place?: OccurrencePlaceModel;
 }
 
@@ -68,7 +69,7 @@ export interface SubjectSummaryModel {
   readonly name: string;
   readonly aliases: readonly string[];
   readonly primaryDomain?: string;
-  readonly status: string;
+  readonly status: SubjectStatus;
   /** `annual`, `semiannual`, `quarterly`, `monthly`, `irregular` or `unknown`. */
   readonly cadence: Cadence;
   readonly score?: number;
@@ -97,7 +98,7 @@ export interface SubjectTimelineModel {
   readonly name: string;
   readonly aliases: readonly string[];
   readonly primaryDomain?: string;
-  readonly status: string;
+  readonly status: SubjectStatus;
   readonly cadence: Cadence;
   readonly cadenceConfidence: number;
   readonly firstSeenAtUtc: string;
@@ -111,7 +112,7 @@ export interface SubjectTimelineModel {
 export interface SubjectPostModel {
   readonly postId: string;
   readonly role: SubjectRole;
-  readonly changes: readonly string[];
+  readonly changes: readonly SubjectPostChange[];
   readonly occurrenceId?: string;
   readonly year: number;
   readonly title?: string;
@@ -137,19 +138,19 @@ export interface SubjectCalendarEntryModel {
 /** Mirrors `SubjectEvent`: one change of the subject change feed. */
 export interface SubjectEventModel {
   readonly eventId: string;
-  /** `subject.created`, `occurrence.added` and the other `SubjectEventTypes`. */
+  /** `subject.created`, `occurrence.added` and the other `SubjectEventType` values. */
   readonly type: SubjectEventType;
   readonly occurredAtUtc: string;
   readonly subjectId: string;
   readonly subjectType: SubjectType;
   readonly name: string;
   readonly primaryDomain?: string;
-  readonly status: string;
+  readonly status: SubjectStatus;
   readonly cadence: Cadence;
   readonly occurrenceId?: string;
   readonly occurrence?: OccurrenceModel;
   readonly previous?: OccurrenceModel;
-  readonly changes: readonly string[];
+  readonly changes: readonly SubjectEventChange[];
   readonly relatedSubjectId?: string;
   readonly replacesOccurrenceId?: string;
   readonly postId?: string;

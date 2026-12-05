@@ -3,6 +3,8 @@ using System.Text.Json;
 using Npgsql;
 using WoW.Two.Sdk.Beta.Be.Scfd.Subjects;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module.Posts;
+using WoW.Two.Sdk.Beta.Be.Scfd.Extraction;
+using WoW.Two.Sdk.Beta.Be.Scfd.Subjects.Enums;
 
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Subjects;
 
@@ -155,7 +157,8 @@ internal static class SubjectReadStore
         while (await reader.ReadAsync(ct))
             posts.Add((new SubjectPostModel
             {
-                PostId = reader.GetGuid(0), Role = reader.GetString(1), Changes = reader.GetFieldValue<string[]>(2),
+                PostId = reader.GetGuid(0), Role = SubjectJson.Read<SubjectRole>(reader.GetString(1)),
+                Changes = [.. reader.GetFieldValue<string[]>(2).Select(SubjectJson.Read<SubjectPostChange>)],
                 OccurrenceId = reader.IsDBNull(3) ? null : reader.GetGuid(3), Year = reader.GetInt32(4), Title = Text(reader, 5),
                 Link = Text(reader, 6), PostSourceId = reader.IsDBNull(7) ? null : reader.GetGuid(7), PostSource = Text(reader, 8),
                 PostedAt = Text(reader, 9), FirstSeenAtUtc = reader.GetFieldValue<DateTimeOffset>(10), BoundAtUtc = reader.GetFieldValue<DateTimeOffset>(11),
@@ -186,8 +189,8 @@ internal static class SubjectReadStore
         while (await reader.ReadAsync(ct))
             entries.Add(new SubjectCalendarEntryModel
             {
-                Occurrence = Occurrence(reader), SubjectId = reader.GetGuid(9), SubjectType = reader.GetString(10), Name = reader.GetString(11),
-                PrimaryDomain = Text(reader, 12), Cadence = reader.GetString(13), Posts = reader.GetInt64(14),
+                Occurrence = Occurrence(reader), SubjectId = reader.GetGuid(9), SubjectType = SubjectJson.Read<SubjectType>(reader.GetString(10)), Name = reader.GetString(11),
+                PrimaryDomain = Text(reader, 12), Cadence = SubjectJson.Read<Cadence>(reader.GetString(13)), Posts = reader.GetInt64(14),
             });
 
         return entries;
@@ -214,10 +217,10 @@ internal static class SubjectReadStore
             var payload = JsonSerializer.Deserialize<EventPayload>(reader.GetString(10), SubjectJson.Options) ?? new EventPayload();
             events.Add((ulong.Parse(reader.GetString(0), CultureInfo.InvariantCulture), reader.GetInt64(1), new SubjectEvent
             {
-                EventId = reader.GetGuid(2), Type = reader.GetString(3), OccurredAtUtc = reader.GetFieldValue<DateTimeOffset>(4), 
-                SubjectId = reader.GetGuid(5), SubjectType = reader.GetString(6), PrimaryDomain = Text(reader, 7),
+                EventId = reader.GetGuid(2), Type = SubjectJson.Read<SubjectEventType>(reader.GetString(3)), OccurredAtUtc = reader.GetFieldValue<DateTimeOffset>(4), 
+                SubjectId = reader.GetGuid(5), SubjectType = SubjectJson.Read<SubjectType>(reader.GetString(6)), PrimaryDomain = Text(reader, 7),
                 OccurrenceId = reader.IsDBNull(8) ? null : reader.GetGuid(8), PostId = reader.IsDBNull(9) ? null : reader.GetGuid(9),
-                Name = payload.Name ?? "", Status = payload.Status ?? "active", Cadence = payload.Cadence ?? "unknown", Occurrence = payload.Occurrence,
+                Name = payload.Name ?? "", Status = payload.Status ?? SubjectStatus.Active, Cadence = payload.Cadence ?? Cadence.Unknown, Occurrence = payload.Occurrence,
                 Previous = payload.Previous, Changes = payload.Changes ?? [], RelatedSubjectId = payload.RelatedSubjectId,
                 ReplacesOccurrenceId = payload.ReplacesOccurrenceId,
             }));
@@ -230,8 +233,8 @@ internal static class SubjectReadStore
     private static OccurrenceModel Occurrence(NpgsqlDataReader reader) => new()
     {
         Id = reader.GetGuid(0), Label = reader.GetString(1), Starts = reader.GetFieldValue<DateOnly>(2),
-        Ends = reader.IsDBNull(3) ? null : reader.GetFieldValue<DateOnly>(3), Precision = reader.GetString(4), Certainty = reader.GetString(5),
-        Predicted = reader.GetBoolean(6), Status = reader.GetString(7), Place = reader.IsDBNull(8) ? null : SubjectEventLog.Place(SubjectJson.Object(reader.GetString(8))),
+        Ends = reader.IsDBNull(3) ? null : reader.GetFieldValue<DateOnly>(3), Precision = SubjectJson.Read<DatePrecision>(reader.GetString(4)), Certainty = SubjectJson.Read<DateCertainty>(reader.GetString(5)),
+        Predicted = reader.GetBoolean(6), Status = SubjectJson.Read<OccurrenceStatus>(reader.GetString(7)), Place = reader.IsDBNull(8) ? null : SubjectEventLog.Place(SubjectJson.Object(reader.GetString(8))),
     };
 
     private static string? Text(NpgsqlDataReader reader, int ordinal) => reader.IsDBNull(ordinal) ? null : reader.GetString(ordinal);
@@ -240,11 +243,11 @@ internal static class SubjectReadStore
     private sealed record EventPayload
     {
         public string? Name { get; init; }
-        public string? Status { get; init; }
-        public string? Cadence { get; init; }
+        public SubjectStatus? Status { get; init; }
+        public Cadence? Cadence { get; init; }
         public OccurrenceModel? Occurrence { get; init; }
         public OccurrenceModel? Previous { get; init; }
-        public string[]? Changes { get; init; }
+        public SubjectEventChange[]? Changes { get; init; }
         public Guid? RelatedSubjectId { get; init; }
         public Guid? ReplacesOccurrenceId { get; init; }
     }

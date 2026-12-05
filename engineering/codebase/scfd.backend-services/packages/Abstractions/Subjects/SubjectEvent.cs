@@ -1,3 +1,5 @@
+using WoW.Two.Sdk.Beta.Be.Scfd.Subjects.Enums;
+
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Subjects;
 
 /// <summary>Represents one change to a subject in its container's change feed: what changed, the subject as it then was
@@ -9,8 +11,8 @@ public sealed record SubjectEvent
     /// <summary>Gets the event's id, stable across replays.</summary>
     public required Guid EventId { get; init; }
 
-    /// <summary>Gets the event's type, one of <see cref="SubjectEventTypes"/>.</summary>
-    public required string Type { get; init; }
+    /// <summary>Gets the event's type, one of <see cref="SubjectEventType"/>.</summary>
+    public required SubjectEventType Type { get; init; }
 
     /// <summary>Gets when the change happened (UTC).</summary>
     public required DateTimeOffset OccurredAtUtc { get; init; }
@@ -20,7 +22,7 @@ public sealed record SubjectEvent
     public required Guid SubjectId { get; init; }
 
     /// <summary>Gets its type, one of <see cref="SubjectTypes"/>.</summary>
-    public required string SubjectType { get; init; }
+    public required SubjectType SubjectType { get; init; }
 
     /// <summary>Gets its canonical name at the time.</summary>
     public required string Name { get; init; }
@@ -29,10 +31,10 @@ public sealed record SubjectEvent
     public string? PrimaryDomain { get; init; }
 
     /// <summary>Gets its status at the time.</summary>
-    public required string Status { get; init; }
+    public required SubjectStatus Status { get; init; }
 
     /// <summary>Gets its cadence at the time.</summary>
-    public required string Cadence { get; init; }
+    public required Cadence Cadence { get; init; }
 
     /// <summary>Gets the occurrence an <c>occurrence.*</c> event is about.</summary>
     public Guid? OccurrenceId { get; init; }
@@ -45,7 +47,7 @@ public sealed record SubjectEvent
 
     /// <summary>Gets what changed: <c>dates</c>, <c>status</c> or <c>place</c> of an occurrence; <c>status</c>,
     /// <c>cadence</c> or <c>price</c> of a subject.</summary>
-    public IReadOnlyList<string> Changes { get; init; } = [];
+    public IReadOnlyList<SubjectEventChange> Changes { get; init; } = [];
 
     /// <summary>Gets the subject a merge folded this one into, or the one a split keeps it apart from.</summary>
     public Guid? RelatedSubjectId { get; init; }

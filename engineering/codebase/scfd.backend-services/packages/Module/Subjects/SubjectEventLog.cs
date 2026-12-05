@@ -3,6 +3,8 @@ using System.Text.Json.Nodes;
 using Npgsql;
 using WoW.Two.Sdk.Beta.Be.Scfd.Subjects;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module.Posts;
+using WoW.Two.Sdk.Beta.Be.Scfd.Extraction;
+using WoW.Two.Sdk.Beta.Be.Scfd.Subjects.Enums;
 
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Subjects;
 
@@ -16,7 +18,7 @@ internal sealed record SubjectSnapshot(string Status, string Cadence, JsonObject
 /// <summary>Represents one row of <c>scfd.subject_events</c> before it is written.</summary>
 internal sealed record SubjectEventRow(
     Guid EventId,
-    string Type,
+    SubjectEventType Type,
     Guid SubjectId,
     string SubjectType,
     string? Domain,
@@ -53,7 +55,7 @@ internal static class SubjectEventLog
     {
         var events = new List<SubjectEventRow>();
         if (before is null)
-            events.Add(Event(SubjectEventTypes.SubjectCreated, subject, postId, at));
+            events.Add(Event(SubjectEventType.SubjectCreated, subject, postId, at));
 
         var known = before?.Occurrences ?? new Dictionary<Guid, OccurrenceModel>();
         var live = rows.Where(row => !row.Deleted && row.SubjectId == subject.Id).OrderBy(row => row.Starts).ThenBy(row => row.Id).ToList();
@@ -67,33 +69,33 @@ internal static class SubjectEventLog
             if (!known.TryGetValue(row.Id, out var old))
             {
                 if (!now.Predicted)
-                    events.Add(Event(SubjectEventTypes.OccurrenceAdded, subject, postId, at, now));
+                    events.Add(Event(SubjectEventType.OccurrenceAdded, subject, postId, at, now));
                 else
-                    events.Add(Event(SubjectEventTypes.OccurrencePredicted, subject, postId, at, now,
+                    events.Add(Event(SubjectEventType.OccurrencePredicted, subject, postId, at, now,
                         replaces: withdrawn.TryDequeue(out var replaced) ? replaced.Id : null));
                 continue;
             }
 
             var changes = Changes(old, now);
             if (old.Predicted && !now.Predicted)
-                events.Add(Event(SubjectEventTypes.OccurrenceConfirmed, subject, postId, at, now, old, changes));
+                events.Add(Event(SubjectEventType.OccurrenceConfirmed, subject, postId, at, now, old, changes));
             else if (!now.Predicted && changes.Count > 0)
-                events.Add(Event(SubjectEventTypes.OccurrenceChanged, subject, postId, at, now, old, changes));
+                events.Add(Event(SubjectEventType.OccurrenceChanged, subject, postId, at, now, old, changes));
         }
         foreach (var gone in withdrawn.Concat(known.Values.Where(old => !old.Predicted && !liveIds.Contains(old.Id))))
-            events.Add(Event(SubjectEventTypes.OccurrenceRemoved, subject, postId, at, gone));
+            events.Add(Event(SubjectEventType.OccurrenceRemoved, subject, postId, at, gone));
 
         if (before is not null)
         {
-            var changed = new List<string>();
+            var changed = new List<SubjectEventChange>();
             if (before.Status != subject.Status)
-                changed.Add("status");
+                changed.Add(SubjectEventChange.Status);
             if (before.Cadence != subject.Cadence)
-                changed.Add("cadence");
+                changed.Add(SubjectEventChange.Cadence);
             if (!JsonNode.DeepEquals(before.Price, Price(subject)))
-                changed.Add("price");
+                changed.Add(SubjectEventChange.Price);
             if (changed.Count > 0)
-                events.Add(Event(SubjectEventTypes.SubjectChanged, subject, postId, at, changes: changed));
+                events.Add(Event(SubjectEventType.SubjectChanged, subject, postId, at, changes: changed));
         }
 
         return events;
@@ -101,11 +103,11 @@ internal static class SubjectEventLog
 
     /// <summary>Builds the event of a subject merged into another.</summary>
     internal static SubjectEventRow Merged(SubjectRow from, Guid into, DateTimeOffset at) =>
-        Event(SubjectEventTypes.SubjectMerged, from, null, at, related: into);
+        Event(SubjectEventType.SubjectMerged, from, null, at, related: into);
 
     /// <summary>Builds the event of a subject an operator keeps apart from another.</summary>
     internal static SubjectEventRow Split(SubjectRow subject, Guid other, DateTimeOffset at) =>
-        Event(SubjectEventTypes.SubjectSplit, subject, null, at, related: other);
+        Event(SubjectEventType.SubjectSplit, subject, null, at, related: other);
 
     /// <summary>Appends events inside the changing transaction.</summary>
     internal static async Task AppendAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, IEnumerable<SubjectEventRow> events,
@@ -116,15 +118,15 @@ internal static class SubjectEventLog
                 INSERT INTO scfd.subject_events(event_id,subject_id,subject_type,domain,type,occurrence_id,post_id,occurred_at,payload)
                 VALUES(@event,@subject,@subjectType,@domain,@type,@occurrence,@post,@at,CAST(@payload AS jsonb))
                 """, ct, ("event", row.EventId), ("subject", row.SubjectId), ("subjectType", row.SubjectType),
-                ("domain", row.Domain), ("type", row.Type), ("occurrence", row.OccurrenceId), ("post", row.PostId), ("at", row.At),
+                ("domain", row.Domain), ("type", SubjectJson.Wire(row.Type)), ("occurrence", row.OccurrenceId), ("post", row.PostId), ("at", row.At),
                 ("payload", row.Payload.ToJsonString()));
     }
 
     /// <summary>Returns an occurrence row as the contract shows it.</summary>
     internal static OccurrenceModel Model(OccurrenceRow row) => new()
     {
-        Id = row.Id, Label = row.Label, Starts = row.Starts, Ends = row.Ends, Precision = row.Precision, Certainty = row.Certainty,
-        Predicted = row.Predicted, Status = row.Status, Place = Place(row.Place),
+        Id = row.Id, Label = row.Label, Starts = row.Starts, Ends = row.Ends, Precision = SubjectJson.Read<DatePrecision>(row.Precision), Certainty = SubjectJson.Read<DateCertainty>(row.Certainty),
+        Predicted = row.Predicted, Status = SubjectJson.Read<OccurrenceStatus>(row.Status), Place = Place(row.Place),
     };
 
     /// <summary>Returns a stored place as the contract shows it; null when it names nothing.</summary>
@@ -141,15 +143,15 @@ internal static class SubjectEventLog
     }
 
     /// <summary>Names what moved between two states of one occurrence: <c>dates</c>, <c>status</c>, <c>place</c>.</summary>
-    internal static List<string> Changes(OccurrenceModel old, OccurrenceModel now)
+    internal static List<SubjectEventChange> Changes(OccurrenceModel old, OccurrenceModel now)
     {
-        var changes = new List<string>();
+        var changes = new List<SubjectEventChange>();
         if (old.Starts != now.Starts || old.Ends != now.Ends || old.Precision != now.Precision || old.Certainty != now.Certainty)
-            changes.Add("dates");
+            changes.Add(SubjectEventChange.Dates);
         if (old.Status != now.Status)
-            changes.Add("status");
+            changes.Add(SubjectEventChange.Status);
         if (old.Place != now.Place)
-            changes.Add("place");
+            changes.Add(SubjectEventChange.Place);
 
         return changes;
     }
@@ -159,8 +161,8 @@ internal static class SubjectEventLog
         ["priceSpread"] = subject.Facts["priceSpread"]?.DeepClone(), ["prices"] = subject.Facts["prices"]?.DeepClone(),
     };
 
-    private static SubjectEventRow Event(string type, SubjectRow subject, Guid? postId, DateTimeOffset at, OccurrenceModel? occurrence = null,
-        OccurrenceModel? previous = null, IReadOnlyList<string>? changes = null, Guid? related = null, Guid? replaces = null)
+    private static SubjectEventRow Event(SubjectEventType type, SubjectRow subject, Guid? postId, DateTimeOffset at, OccurrenceModel? occurrence = null,
+        OccurrenceModel? previous = null, IReadOnlyList<SubjectEventChange>? changes = null, Guid? related = null, Guid? replaces = null)
     {
         var payload = new JsonObject { ["name"] = subject.Name, ["status"] = subject.Status, ["cadence"] = subject.Cadence };
         if (occurrence is not null)
@@ -168,7 +170,7 @@ internal static class SubjectEventLog
         if (previous is not null)
             payload["previous"] = JsonSerializer.SerializeToNode(previous, SubjectJson.Options);
         if (changes is { Count: > 0 })
-            payload["changes"] = new JsonArray([.. changes.Select(change => (JsonNode?)JsonValue.Create(change))]);
+            payload["changes"] = new JsonArray([.. changes.Select(change => (JsonNode?)JsonValue.Create(SubjectJson.Wire(change)))]);
         if (related is { } relatedId)
             payload["relatedSubjectId"] = relatedId.ToString("D");
         if (replaces is { } replacedId)

@@ -1,4 +1,5 @@
 using WoW.Two.Sdk.Beta.Be.Scfd.Subjects;
+using WoW.Two.Sdk.Beta.Be.Scfd.Subjects.Enums;
 
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Testing.Subjects;
 
@@ -12,7 +13,7 @@ public sealed record SubjectSeed
 
 
     /// <summary>Gets its type, one of <see cref="SubjectTypes"/>.</summary>
-    public string SubjectType { get; init; } = SubjectTypes.Event;
+    public SubjectType SubjectType { get; init; } = SubjectType.Event;
 
     /// <summary>Gets its canonical English name.</summary>
     public required string Name { get; init; }
@@ -24,10 +25,10 @@ public sealed record SubjectSeed
     public string? PrimaryDomain { get; init; }
 
     /// <summary>Gets its status.</summary>
-    public string Status { get; init; } = "active";
+    public SubjectStatus Status { get; init; } = SubjectStatus.Active;
 
     /// <summary>Gets its cadence.</summary>
-    public string Cadence { get; init; } = "unknown";
+    public Cadence Cadence { get; init; } = Cadence.Unknown;
 
     /// <summary>Gets its occurrences; a predicted one is <c>estimated</c>.</summary>
     public IReadOnlyList<OccurrenceModel> Occurrences { get; init; } = [];
@@ -46,10 +47,10 @@ public sealed record SubjectRelationSeed
     public required Guid PostId { get; init; }
 
     /// <summary>Gets the role, one of <see cref="SubjectRoles"/>.</summary>
-    public string Role { get; init; } = SubjectRoles.Announcement;
+    public SubjectRole Role { get; init; } = SubjectRole.Announcement;
 
     /// <summary>Gets what an <c>update</c> changed.</summary>
-    public IReadOnlyList<string> Changes { get; init; } = [];
+    public IReadOnlyList<SubjectPostChange> Changes { get; init; } = [];
 
     /// <summary>Gets the occurrence the post is about.</summary>
     public Guid? OccurrenceId { get; init; }

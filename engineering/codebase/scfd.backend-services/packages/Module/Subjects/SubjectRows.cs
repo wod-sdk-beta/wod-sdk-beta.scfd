@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using System.Text.Json.Serialization;
 
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Subjects;
 
@@ -160,7 +161,17 @@ internal static class SubjectDates
 internal static class SubjectJson
 {
     /// <summary>Gets the web options rows are written with.</summary>
-    internal static JsonSerializerOptions Options { get; } = new(JsonSerializerDefaults.Web);
+    internal static JsonSerializerOptions Options { get; } = new(JsonSerializerDefaults.Web)
+    {
+        Converters = { new JsonStringEnumConverter(JsonNamingPolicy.CamelCase, allowIntegerValues: false) },
+    };
+
+    /// <summary>Reads a stored wire string as its enum member; an unknown value throws.</summary>
+    internal static TEnum Read<TEnum>(string value) where TEnum : struct, Enum =>
+        JsonSerializer.SerializeToElement(value).Deserialize<TEnum>(Options);
+
+    /// <summary>Writes an enum member as its wire string.</summary>
+    internal static string Wire<TEnum>(TEnum value) where TEnum : struct, Enum => JsonSerializer.SerializeToElement(value, Options).GetString()!;
 
     /// <summary>Parses a jsonb object column, or returns an empty object.</summary>
     internal static JsonObject Object(string? json) =>

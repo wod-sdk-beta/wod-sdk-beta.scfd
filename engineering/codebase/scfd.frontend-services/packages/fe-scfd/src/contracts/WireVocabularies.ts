@@ -236,10 +236,16 @@ export type AccessKind = (typeof AccessKind)[keyof typeof AccessKind];
 
 /** Defines where an event occurrence stands. */
 export const OccurrenceStatus = {
+  /** Refers to the scheduled status. */
+  Scheduled: 'scheduled',
+  /** Refers to the cancelled status. */
+  Cancelled: 'cancelled',
   /** Refers to the postponed status. */
   Postponed: 'postponed',
   /** Refers to the held status. */
   Held: 'held',
+  /** Refers to the unknown status. */
+  Unknown: 'unknown',
 } as const;
 
 export type OccurrenceStatus = (typeof OccurrenceStatus)[keyof typeof OccurrenceStatus];
@@ -248,6 +254,10 @@ export type OccurrenceStatus = (typeof OccurrenceStatus)[keyof typeof Occurrence
 export const SubjectStatus = {
   /** Refers to the active status. */
   Active: 'active',
+  /** Refers to the sold status. */
+  Sold: 'sold',
+  /** Refers to the withdrawn status. */
+  Withdrawn: 'withdrawn',
 } as const;
 
 export type SubjectStatus = (typeof SubjectStatus)[keyof typeof SubjectStatus];
@@ -680,7 +690,7 @@ export const DeliveryEventType = {
 
 export type DeliveryEventType = (typeof DeliveryEventType)[keyof typeof DeliveryEventType];
 
-/** Defines the type of a subject change feed event, mirroring `SubjectEventTypes`. */
+/** Defines the type of a subject change feed event, mirroring `SubjectEventType`. */
 export const SubjectEventType = {
   /** Refers to a new subject. */
   SubjectCreated: 'subject.created',
@@ -719,3 +729,43 @@ export const ExtractionTier = {
 } as const;
 
 export type ExtractionTier = (typeof ExtractionTier)[keyof typeof ExtractionTier];
+
+/** Defines one fact a post changes about its subject. */
+export const SubjectPostChange = {
+  /** Refers to a change of dates. */
+  Dates: 'dates',
+  /** Refers to a change of place. */
+  Place: 'place',
+  /** Refers to a change of price. */
+  Price: 'price',
+  /** Refers to a change of program. */
+  Program: 'program',
+  /** Refers to a change of registration. */
+  Registration: 'registration',
+  /** Refers to a change of deadline. */
+  Deadline: 'deadline',
+  /** Refers to a change of results. */
+  Results: 'results',
+  /** Refers to a change of status. */
+  Status: 'status',
+  /** Refers to a change of unsure. */
+  Unsure: 'unsure',
+} as const;
+
+export type SubjectPostChange = (typeof SubjectPostChange)[keyof typeof SubjectPostChange];
+
+/** Defines one part a feed event changes. */
+export const SubjectEventChange = {
+  /** Refers to a change of dates. */
+  Dates: 'dates',
+  /** Refers to a change of status. */
+  Status: 'status',
+  /** Refers to a change of place. */
+  Place: 'place',
+  /** Refers to a change of cadence. */
+  Cadence: 'cadence',
+  /** Refers to a change of price. */
+  Price: 'price',
+} as const;
+
+export type SubjectEventChange = (typeof SubjectEventChange)[keyof typeof SubjectEventChange];

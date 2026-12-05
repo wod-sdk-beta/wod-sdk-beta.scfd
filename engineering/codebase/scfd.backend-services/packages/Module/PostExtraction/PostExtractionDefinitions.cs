@@ -208,10 +208,7 @@ internal enum EventParticipation { Exhibitor, Visitor, Contestant, Speaker, Unsu
 internal enum EventStatus { Scheduled, Cancelled, Postponed, Held, Unsure }
 
 /// <summary>Represents the post-to-subject relation (scfd-entity-model #3.1): its role and, for an update, what changed.</summary>
-internal sealed record SubjectRelation(SubjectRole Role, IReadOnlyList<RelationChange> Changes, RelationStatus? Status);
-
-/// <summary>Refers to one fact an update changes; <c>status</c> carries its new value in <see cref="SubjectRelation.Status"/>.</summary>
-internal enum RelationChange { Dates, Place, Price, Program, Registration, Deadline, Results, Status, Unsure }
+internal sealed record SubjectRelation(SubjectRole Role, IReadOnlyList<SubjectPostChange> Changes, RelationStatus? Status);
 
 /// <summary>Refers to the new status an update announces.</summary>
 internal enum RelationStatus

@@ -1,3 +1,5 @@
+using WoW.Two.Sdk.Beta.Be.Scfd.Subjects.Enums;
+
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Subjects;
 
 /// <summary>Represents one post bound to a subject: what it did for the subject and where it was published. It carries
@@ -8,10 +10,10 @@ public sealed record SubjectPostModel
     public required Guid PostId { get; init; }
 
     /// <summary>Gets the relation's role, one of <see cref="SubjectRoles"/>.</summary>
-    public required string Role { get; init; }
+    public required SubjectRole Role { get; init; }
 
     /// <summary>Gets what an <c>update</c> changed: <c>dates</c>, <c>place</c>, <c>price</c>, <c>status</c> and the like.</summary>
-    public IReadOnlyList<string> Changes { get; init; } = [];
+    public IReadOnlyList<SubjectPostChange> Changes { get; init; } = [];
 
     /// <summary>Gets the occurrence the post is about, when it names one.</summary>
     public Guid? OccurrenceId { get; init; }

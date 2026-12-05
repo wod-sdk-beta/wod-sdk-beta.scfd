@@ -150,11 +150,11 @@ public sealed class PostExtractionValidationTests
     {
         var mention = PostExtractionValidation.ValidateEvent(Event() with
         {
-            Relation = new(SubjectRole.Mention, [RelationChange.Dates], RelationStatus.Cancelled),
+            Relation = new(SubjectRole.Mention, [SubjectPostChange.Dates], RelationStatus.Cancelled),
         }, Corpus(), Fashion).Answer.GetProperty("relation");
         var update = PostExtractionValidation.ValidateEvent(Event() with
         {
-            Relation = new(SubjectRole.Update, [RelationChange.Dates], RelationStatus.Postponed),
+            Relation = new(SubjectRole.Update, [SubjectPostChange.Dates], RelationStatus.Postponed),
         }, Corpus(), Fashion);
 
         mention.GetProperty("changes").GetArrayLength().Should().Be(0);

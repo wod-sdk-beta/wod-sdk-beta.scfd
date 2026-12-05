@@ -5,7 +5,6 @@ import {
   type OccurrenceModel,
   type Cadence,
   SubjectRole,
-  RunStatus,
   DatePrecision,
   OccurrenceStatus,
   SubjectType,
@@ -63,7 +62,7 @@ export function occurrenceDates(occurrence: Pick<OccurrenceModel, 'starts' | 'en
 /** The tone of an occurrence's status. */
 export function occurrenceTone(occurrence: Pick<OccurrenceModel, 'status' | 'predicted'>): InertPillVariant {
   if (occurrence.predicted) return InertPillVariant.Dashed;
-  if (occurrence.status === RunStatus.Cancelled) return InertPillVariant.Danger;
+  if (occurrence.status === OccurrenceStatus.Cancelled) return InertPillVariant.Danger;
   if (occurrence.status === OccurrenceStatus.Postponed) return InertPillVariant.Warning;
   if (occurrence.status === OccurrenceStatus.Held) return InertPillVariant.Neutral;
   return InertPillVariant.Success;

@@ -434,7 +434,7 @@ export function demoSubjects(afishaId: string, posts: readonly DemoPost[], fixed
   const occurrence = (
     n: number,
     starts: string,
-    status: string,
+    status: OccurrenceModel['status'],
     more: Partial<OccurrenceModel> = {},
   ): OccurrenceModel => ({
     id: fixed(n),

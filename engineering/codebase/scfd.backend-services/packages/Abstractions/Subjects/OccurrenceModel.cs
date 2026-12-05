@@ -1,3 +1,6 @@
+using WoW.Two.Sdk.Beta.Be.Scfd.Extraction;
+using WoW.Two.Sdk.Beta.Be.Scfd.Subjects.Enums;
+
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Subjects;
 
 /// <summary>Represents one run of an event: an edition with its dates, status and place.</summary>
@@ -16,16 +19,16 @@ public sealed record OccurrenceModel
     public DateOnly? Ends { get; init; }
 
     /// <summary>Gets the finest unit its dates state: <c>year</c>, <c>month</c>, <c>day</c> or finer.</summary>
-    public required string Precision { get; init; }
+    public required DatePrecision Precision { get; init; }
 
     /// <summary>Gets whether a source <c>stated</c> its dates or they are <c>estimated</c>.</summary>
-    public required string Certainty { get; init; }
+    public required DateCertainty Certainty { get; init; }
 
     /// <summary>Gets whether the cadence predicted it and no source has announced it yet.</summary>
     public bool Predicted { get; init; }
 
     /// <summary>Gets its status: <c>scheduled</c>, <c>cancelled</c>, <c>postponed</c>, <c>held</c> or <c>unknown</c>.</summary>
-    public required string Status { get; init; }
+    public required OccurrenceStatus Status { get; init; }
 
     /// <summary>Gets where it takes place, when known.</summary>
     public OccurrencePlaceModel? Place { get; init; }

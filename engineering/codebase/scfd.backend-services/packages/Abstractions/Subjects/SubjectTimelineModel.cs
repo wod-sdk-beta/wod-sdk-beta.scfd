@@ -1,3 +1,5 @@
+using WoW.Two.Sdk.Beta.Be.Scfd.Subjects.Enums;
+
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Subjects;
 
 /// <summary>Represents a subject with its occurrences by year: the history of an event and its predicted next run.</summary>
@@ -11,7 +13,7 @@ public sealed record SubjectTimelineModel
 
 
     /// <summary>Gets its type, one of <see cref="SubjectTypes"/>.</summary>
-    public required string SubjectType { get; init; }
+    public required SubjectType SubjectType { get; init; }
 
     /// <summary>Gets its canonical English name.</summary>
     public required string Name { get; init; }
@@ -23,10 +25,10 @@ public sealed record SubjectTimelineModel
     public string? PrimaryDomain { get; init; }
 
     /// <summary>Gets its status: <c>active</c>, or <c>sold</c> or <c>withdrawn</c> for a listing.</summary>
-    public required string Status { get; init; }
+    public required SubjectStatus Status { get; init; }
 
     /// <summary>Gets how often an event runs.</summary>
-    public required string Cadence { get; init; }
+    public required Cadence Cadence { get; init; }
 
     /// <summary>Gets how sure the cadence is, 0 to 1.</summary>
     public decimal CadenceConfidence { get; init; }

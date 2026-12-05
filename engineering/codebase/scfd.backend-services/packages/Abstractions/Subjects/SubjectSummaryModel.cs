@@ -1,3 +1,5 @@
+using WoW.Two.Sdk.Beta.Be.Scfd.Subjects.Enums;
+
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Subjects;
 
 /// <summary>Represents one subject a search finds: who it is, the years it has something for and its counts.</summary>
@@ -8,7 +10,7 @@ public sealed record SubjectSummaryModel
 
 
     /// <summary>Gets its type, one of <see cref="SubjectTypes"/>.</summary>
-    public required string SubjectType { get; init; }
+    public required SubjectType SubjectType { get; init; }
 
     /// <summary>Gets its canonical English name.</summary>
     public required string Name { get; init; }
@@ -20,11 +22,11 @@ public sealed record SubjectSummaryModel
     public string? PrimaryDomain { get; init; }
 
     /// <summary>Gets its status: <c>active</c>, or <c>sold</c> or <c>withdrawn</c> for a listing.</summary>
-    public required string Status { get; init; }
+    public required SubjectStatus Status { get; init; }
 
     /// <summary>Gets how often an event runs: <c>annual</c>, <c>semiannual</c>, <c>quarterly</c>, <c>monthly</c>,
     /// <c>irregular</c> or <c>unknown</c>.</summary>
-    public required string Cadence { get; init; }
+    public required Cadence Cadence { get; init; }
 
     /// <summary>Gets how similar its name or an alias is to the query, 0 to 1; null when the search had no query.</summary>
     public decimal? Score { get; init; }

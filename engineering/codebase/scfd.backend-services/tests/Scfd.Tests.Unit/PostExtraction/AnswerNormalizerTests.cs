@@ -216,7 +216,7 @@ public sealed class AnswerNormalizerTests
 
         parsed.Participation.Should().Equal(EventParticipation.Exhibitor, EventParticipation.Visitor);
         parsed.Relation.Role.Should().Be(SubjectRole.Update);
-        parsed.Relation.Changes.Should().Equal(RelationChange.Dates);
+        parsed.Relation.Changes.Should().Equal(SubjectPostChange.Dates);
         parsed.Relation.Status.Should().Be(RelationStatus.SoldOut);
         parsed.Flags.Should().BeEmpty();
     }

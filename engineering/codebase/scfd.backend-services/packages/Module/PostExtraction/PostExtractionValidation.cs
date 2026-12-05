@@ -479,11 +479,11 @@ internal static partial class PostExtractionValidation
             return relation with { Changes = [], Status = null };
 
         var changes = (relation.Changes ?? []).Distinct().ToList();
-        if (relation.Status is not null && !changes.Contains(RelationChange.Status))
-            changes.Add(RelationChange.Status);
-        if (changes.Contains(RelationChange.Status) && relation.Status is null)
+        if (relation.Status is not null && !changes.Contains(SubjectPostChange.Status))
+            changes.Add(SubjectPostChange.Status);
+        if (changes.Contains(SubjectPostChange.Status) && relation.Status is null)
             flags.Add(new("relation.status", "a status change without its status", null));
-        Unsure(changes.Contains(RelationChange.Unsure), "relation.changes", flags);
+        Unsure(changes.Contains(SubjectPostChange.Unsure), "relation.changes", flags);
         return relation with { Changes = changes };
     }
 

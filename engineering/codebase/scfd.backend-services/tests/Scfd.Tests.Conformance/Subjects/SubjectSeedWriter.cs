@@ -4,6 +4,7 @@ using Npgsql;
 using WoW.Two.Sdk.Beta.Be.Scfd.Subjects;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module.Subjects;
 using WoW.Two.Sdk.Beta.Be.Scfd.Testing.Subjects;
+using WoW.Two.Sdk.Beta.Be.Scfd.Subjects.Enums;
 
 namespace Scfd.Tests.Conformance.Subjects;
 
@@ -18,8 +19,8 @@ internal static class SubjectSeedWriter
         await using var transaction = await connection.BeginTransactionAsync();
         var subject = new SubjectRow
         {
-            Id = seed.Id, SubjectType = seed.SubjectType, Name = seed.Name, NameKey = SubjectNames.Key(seed.Name),
-            PrimaryDomain = seed.PrimaryDomain, Status = seed.Status, Cadence = seed.Cadence, CadenceConfidence = seed.Cadence == "unknown" ? 0 : 0.8m,
+            Id = seed.Id, SubjectType = SubjectJson.Wire(seed.SubjectType), Name = seed.Name, NameKey = SubjectNames.Key(seed.Name),
+            PrimaryDomain = seed.PrimaryDomain, Status = SubjectJson.Wire(seed.Status), Cadence = SubjectJson.Wire(seed.Cadence), CadenceConfidence = seed.Cadence == Cadence.Unknown ? 0 : 0.8m,
             FirstSeenAt = seed.SeenAtUtc, LastSeenAt = seed.SeenAtUtc, IsNew = true,
         };
         foreach (var alias in seed.Aliases)
@@ -27,7 +28,7 @@ internal static class SubjectSeedWriter
         var rows = seed.Occurrences.Select(occurrence => new OccurrenceRow
         {
             Id = occurrence.Id, SubjectId = seed.Id, Label = occurrence.Label, Starts = occurrence.Starts, Ends = occurrence.Ends,
-            Precision = occurrence.Precision, Certainty = occurrence.Certainty, Predicted = occurrence.Predicted, Status = occurrence.Status,
+            Precision = SubjectJson.Wire(occurrence.Precision), Certainty = SubjectJson.Wire(occurrence.Certainty), Predicted = occurrence.Predicted, Status = SubjectJson.Wire(occurrence.Status),
             Place = occurrence.Place is { } place
                 ? new JsonObject { ["venue"] = place.Venue, ["city"] = place.City, ["country"] = place.Country } : null,
             IsNew = true,
@@ -44,10 +45,10 @@ internal static class SubjectSeedWriter
             command.Parameters.AddWithValue("post", relation.PostId);
             command.Parameters.AddWithValue("subject", seed.Id);
             command.Parameters.AddWithValue("hash", RandomNumberGenerator.GetBytes(32));
-            command.Parameters.AddWithValue("useCase", seed.SubjectType == SubjectTypes.Event ? "extract-event" : "extract-listing");
+            command.Parameters.AddWithValue("useCase", seed.SubjectType == SubjectType.Event ? "extract-event" : "extract-listing");
             command.Parameters.AddWithValue("occurrence", relation.OccurrenceId is { } id ? id : DBNull.Value);
-            command.Parameters.AddWithValue("role", relation.Role);
-            command.Parameters.AddWithValue("changes", relation.Changes.ToArray());
+            command.Parameters.AddWithValue("role", SubjectJson.Wire(relation.Role));
+            command.Parameters.AddWithValue("changes", relation.Changes.Select(SubjectJson.Wire).ToArray());
             command.Parameters.AddWithValue("at", relation.BoundAtUtc);
             await command.ExecuteNonQueryAsync();
         }

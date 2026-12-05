@@ -2,6 +2,7 @@ using System.Text.Json.Nodes;
 using AwesomeAssertions;
 using WoW.Two.Sdk.Beta.Be.Scfd.Subjects;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module.Subjects;
+using WoW.Two.Sdk.Beta.Be.Scfd.Subjects.Enums;
 
 namespace Scfd.Tests.Unit.Subjects;
 
@@ -22,8 +23,8 @@ public sealed class SubjectEventLogTests
 
         var events = SubjectEventLog.Diff(null, subject, [later, predicted, earlier], Post, At);
 
-        events.Select(row => (row.Type, row.OccurrenceId)).Should().Equal((SubjectEventTypes.SubjectCreated, (Guid?)null),
-            (SubjectEventTypes.OccurrenceAdded, earlier.Id), (SubjectEventTypes.OccurrenceAdded, later.Id), (SubjectEventTypes.OccurrencePredicted, predicted.Id));
+        events.Select(row => (row.Type, row.OccurrenceId)).Should().Equal((SubjectEventType.SubjectCreated, (Guid?)null),
+            (SubjectEventType.OccurrenceAdded, earlier.Id), (SubjectEventType.OccurrenceAdded, later.Id), (SubjectEventType.OccurrencePredicted, predicted.Id));
         events.Should().OnlyContain(row => row.SubjectId == subject.Id && row.PostId == Post && row.At == At
             && row.Domain == "style-fashion" && row.SubjectType == "event");
         events.Select(row => row.EventId).Should().OnlyHaveUniqueItems();
@@ -47,8 +48,8 @@ public sealed class SubjectEventLogTests
 
         var events = SubjectEventLog.Diff(before, subject, [held, predicted, next], Post, At);
 
-        events.Select(row => (row.Type, row.OccurrenceId)).Should().Equal((SubjectEventTypes.OccurrenceConfirmed, predicted.Id),
-            (SubjectEventTypes.OccurrencePredicted, next.Id));
+        events.Select(row => (row.Type, row.OccurrenceId)).Should().Equal((SubjectEventType.OccurrenceConfirmed, predicted.Id),
+            (SubjectEventType.OccurrencePredicted, next.Id));
         events[0].Payload["previous"]!["predicted"]!.GetValue<bool>().Should().BeTrue();
         events[0].Payload["occurrence"]!["predicted"]!.GetValue<bool>().Should().BeFalse();
         events[0].Payload["changes"]!.AsArray().Select(change => change!.GetValue<string>()).Should().Equal("dates");
@@ -67,9 +68,9 @@ public sealed class SubjectEventLogTests
         var replaced = SubjectEventLog.Diff(before, subject, [old, moved], Post, At);
         var removed = SubjectEventLog.Diff(before, subject, [old], Post, At);
 
-        replaced.Should().ContainSingle().Which.Type.Should().Be(SubjectEventTypes.OccurrencePredicted);
+        replaced.Should().ContainSingle().Which.Type.Should().Be(SubjectEventType.OccurrencePredicted);
         replaced[0].Payload["replacesOccurrenceId"]!.GetValue<string>().Should().Be(old.Id.ToString("D"));
-        removed.Should().ContainSingle().Which.Type.Should().Be(SubjectEventTypes.OccurrenceRemoved);
+        removed.Should().ContainSingle().Which.Type.Should().Be(SubjectEventType.OccurrenceRemoved);
         removed[0].OccurrenceId.Should().Be(old.Id);
         removed[0].Payload["occurrence"]!["predicted"]!.GetValue<bool>().Should().BeTrue("the removed run's last state");
     }
@@ -88,7 +89,7 @@ public sealed class SubjectEventLogTests
         var events = SubjectEventLog.Diff(before, subject, [run], Post, At);
 
         var changed = events.Should().ContainSingle().Which;
-        changed.Type.Should().Be(SubjectEventTypes.OccurrenceChanged);
+        changed.Type.Should().Be(SubjectEventType.OccurrenceChanged);
         changed.Payload["changes"]!.AsArray().Select(change => change!.GetValue<string>()).Should().Equal("dates", "status", "place");
         changed.Payload["previous"]!["status"]!.GetValue<string>().Should().Be("scheduled");
         changed.Payload["occurrence"]!["status"]!.GetValue<string>().Should().Be("postponed");
@@ -107,7 +108,7 @@ public sealed class SubjectEventLogTests
         listing.Status = "sold";
         listing.Facts["priceSpread"] = new JsonArray(new JsonObject { ["currency"] = "USD", ["min"] = 450, ["max"] = 500 });
         var changed = SubjectEventLog.Diff(before, listing, [], Post, At).Should().ContainSingle().Which;
-        changed.Type.Should().Be(SubjectEventTypes.SubjectChanged);
+        changed.Type.Should().Be(SubjectEventType.SubjectChanged);
         changed.Payload["changes"]!.AsArray().Select(change => change!.GetValue<string>()).Should().Equal("status", "price");
         changed.Payload["status"]!.GetValue<string>().Should().Be("sold");
 
@@ -126,8 +127,8 @@ public sealed class SubjectEventLogTests
         var merged = SubjectEventLog.Merged(from, into, At);
         var split = SubjectEventLog.Split(from, into, At);
 
-        (merged.Type, merged.PostId, merged.Payload["relatedSubjectId"]!.GetValue<string>()).Should().Be((SubjectEventTypes.SubjectMerged, (Guid?)null, into.ToString("D")));
-        (split.Type, split.Payload["relatedSubjectId"]!.GetValue<string>()).Should().Be((SubjectEventTypes.SubjectSplit, into.ToString("D")));
+        (merged.Type, merged.PostId, merged.Payload["relatedSubjectId"]!.GetValue<string>()).Should().Be((SubjectEventType.SubjectMerged, (Guid?)null, into.ToString("D")));
+        (split.Type, split.Payload["relatedSubjectId"]!.GetValue<string>()).Should().Be((SubjectEventType.SubjectSplit, into.ToString("D")));
     }
 
     [Fact]

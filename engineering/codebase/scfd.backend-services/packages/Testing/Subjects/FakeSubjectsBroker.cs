@@ -6,6 +6,8 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Subjects;
 using WoW.Two.Sdk.Beta.Be.Scfd.Posts;
 using WoW.Two.Sdk.Beta.Be.Scfd.Registration;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
+using WoW.Two.Sdk.Beta.Be.Scfd.Extraction;
+using WoW.Two.Sdk.Beta.Be.Scfd.Subjects.Enums;
 
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Testing.Subjects;
 
@@ -30,9 +32,9 @@ public sealed class FakeSubjectsBroker(IRegistrationBroker registry, IPostBroker
         lock (gate)
         {
             subjects[seed.Id] = seed;
-            Append(Event(seed, SubjectEventTypes.SubjectCreated, null));
+            Append(Event(seed, SubjectEventType.SubjectCreated, null));
             foreach (var occurrence in seed.Occurrences.OrderBy(occurrence => occurrence.Starts).ThenBy(occurrence => occurrence.Id))
-                Append(Event(seed, occurrence.Predicted ? SubjectEventTypes.OccurrencePredicted : SubjectEventTypes.OccurrenceAdded, occurrence));
+                Append(Event(seed, occurrence.Predicted ? SubjectEventType.OccurrencePredicted : SubjectEventType.OccurrenceAdded, occurrence));
         }
     }
 
@@ -56,7 +58,7 @@ public sealed class FakeSubjectsBroker(IRegistrationBroker registry, IPostBroker
             return Result<IReadOnlyList<SubjectSummaryModel>>.Fail(invalid);
 
         var hits = Snapshot()
-            .Where(subject => (type is null || subject.SubjectType == type) && SubjectQueryRules.AtOrUnder(subject.PrimaryDomain, key))
+            .Where(subject => Matches(type, subject.SubjectType) && SubjectQueryRules.AtOrUnder(subject.PrimaryDomain, key))
             .Select(subject => (Subject: subject, Score: Score(text, subject)))
             .Where(hit => hit.Score is null or >= MinScore)
             .OrderByDescending(hit => hit.Score ?? -1).ThenByDescending(hit => hit.Subject.SeenAtUtc).ThenBy(hit => hit.Subject.Id.ToString("N"), StringComparer.Ordinal)
@@ -119,7 +121,7 @@ public sealed class FakeSubjectsBroker(IRegistrationBroker registry, IPostBroker
             return Result<CursorPage<SubjectPostModel>>.Fail(SubjectErrors.InvalidCursor());
 
         var ordered = (await PostsAsync(subject, cancellationToken))
-            .Where(post => (year is null || post.Model.Year == year) && (kept is null || post.Model.Role == kept))
+            .Where(post => (year is null || post.Model.Year == year) && Matches(kept, post.Model.Role))
             .OrderByDescending(post => post.SortKey, StringComparer.Ordinal).ThenByDescending(post => post.Model.PostId.ToString("N"), StringComparer.Ordinal)
             .Where(post => afterKey is null || Before(post, afterKey, afterPost))
             .ToList();
@@ -141,7 +143,7 @@ public sealed class FakeSubjectsBroker(IRegistrationBroker registry, IPostBroker
             return Result<IReadOnlyList<SubjectCalendarEntryModel>>.Fail(invalid);
 
         var entries = new List<SubjectCalendarEntryModel>();
-        foreach (var subject in Snapshot().Where(subject => (type is null || subject.SubjectType == type) && SubjectQueryRules.AtOrUnder(subject.PrimaryDomain, key)))
+        foreach (var subject in Snapshot().Where(subject => Matches(type, subject.SubjectType) && SubjectQueryRules.AtOrUnder(subject.PrimaryDomain, key)))
         {
             var bound = await PostsAsync(subject, cancellationToken);
             foreach (var occurrence in subject.Occurrences.Where(occurrence => occurrence.Starts <= to && Last(occurrence) >= from))
@@ -170,7 +172,7 @@ public sealed class FakeSubjectsBroker(IRegistrationBroker registry, IPostBroker
         List<(long Sequence, SubjectEvent Event)> rows;
 
         lock (gate)
-            rows = [.. log.Where(row => row.Sequence > after && (type is null || row.Event.SubjectType == type)
+            rows = [.. log.Where(row => row.Sequence > after && Matches(type, row.Event.SubjectType)
                 && SubjectQueryRules.AtOrUnder(row.Event.PrimaryDomain, key))];
 
         var page = rows.Take(limit).ToList();
@@ -274,10 +276,13 @@ public sealed class FakeSubjectsBroker(IRegistrationBroker registry, IPostBroker
 
     private static DateOnly Last(OccurrenceModel occurrence) => occurrence.Ends ?? occurrence.Precision switch
     {
-        "year" => new DateOnly(occurrence.Starts.Year, 12, 31),
-        "month" => new DateOnly(occurrence.Starts.Year, occurrence.Starts.Month, DateTime.DaysInMonth(occurrence.Starts.Year, occurrence.Starts.Month)),
+        DatePrecision.Year => new DateOnly(occurrence.Starts.Year, 12, 31),
+        DatePrecision.Month => new DateOnly(occurrence.Starts.Year, occurrence.Starts.Month, DateTime.DaysInMonth(occurrence.Starts.Year, occurrence.Starts.Month)),
         _ => occurrence.Starts,
     };
+
+    private static bool Matches<TEnum>(string? wanted, TEnum value) where TEnum : struct, Enum =>
+        wanted is null || string.Equals(wanted, value.ToString(), StringComparison.OrdinalIgnoreCase);
 
     private static bool Before(BoundPost post, string key, Guid postId)
     {
@@ -285,7 +290,7 @@ public sealed class FakeSubjectsBroker(IRegistrationBroker registry, IPostBroker
         return order < 0 || order == 0 && string.CompareOrdinal(post.Model.PostId.ToString("N"), postId.ToString("N")) < 0;
     }
 
-    private static SubjectEvent Event(SubjectSeed subject, string type, OccurrenceModel? occurrence) => new()
+    private static SubjectEvent Event(SubjectSeed subject, SubjectEventType type, OccurrenceModel? occurrence) => new()
     {
         EventId = Guid.CreateVersion7(subject.SeenAtUtc), Type = type, OccurredAtUtc = subject.SeenAtUtc, 
         SubjectId = subject.Id, SubjectType = subject.SubjectType, Name = subject.Name, PrimaryDomain = subject.PrimaryDomain, Status = subject.Status,

@@ -5,6 +5,7 @@ using WoW.Two.Sdk.Beta.Be.Foundation.Results;
 using WoW.Two.Sdk.Beta.Be.Scfd.Delivery;
 using WoW.Two.Sdk.Beta.Be.Scfd.Subjects;
 using WoW.Two.Sdk.Beta.Be.Scfd.Registration;
+using WoW.Two.Sdk.Beta.Be.Scfd.Subjects.Enums;
 
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Subjects;
 
@@ -31,8 +32,8 @@ internal sealed class ModuleSubjectsBroker([FromKeyedServices(ScfdModuleConstant
 
         return Result<IReadOnlyList<SubjectSummaryModel>>.Ok([.. hits.Select(hit => new SubjectSummaryModel
         {
-            Id = hit.Id, SubjectType = hit.SubjectType, Name = hit.Name, Aliases = hit.Aliases, PrimaryDomain = hit.PrimaryDomain,
-            Status = hit.Status, Cadence = hit.Cadence, Score = hit.Score, Years = years[hit.Id], Predicted = counts[hit.Id].Predicted,
+            Id = hit.Id, SubjectType = SubjectJson.Read<SubjectType>(hit.SubjectType), Name = hit.Name, Aliases = hit.Aliases, PrimaryDomain = hit.PrimaryDomain,
+            Status = SubjectJson.Read<SubjectStatus>(hit.Status), Cadence = SubjectJson.Read<Cadence>(hit.Cadence), Score = hit.Score, Years = years[hit.Id], Predicted = counts[hit.Id].Predicted,
             Occurrences = counts[hit.Id].Occurrences, Posts = counts[hit.Id].Posts, PostSources = counts[hit.Id].PostSources, LastSeenAtUtc = hit.LastSeenAt,
         })]);
     }
@@ -51,8 +52,8 @@ internal sealed class ModuleSubjectsBroker([FromKeyedServices(ScfdModuleConstant
 
         return Result<SubjectTimelineModel>.Ok(new SubjectTimelineModel
         {
-            Id = subject.Id, RequestedId = subject.Id == subjectId ? null : subjectId, SubjectType = subject.SubjectType,
-            Name = subject.Name, Aliases = subject.Aliases, PrimaryDomain = subject.PrimaryDomain, Status = subject.Status, Cadence = subject.Cadence,
+            Id = subject.Id, RequestedId = subject.Id == subjectId ? null : subjectId, SubjectType = SubjectJson.Read<SubjectType>(subject.SubjectType),
+            Name = subject.Name, Aliases = subject.Aliases, PrimaryDomain = subject.PrimaryDomain, Status = SubjectJson.Read<SubjectStatus>(subject.Status), Cadence = SubjectJson.Read<Cadence>(subject.Cadence),
             CadenceConfidence = subject.CadenceConfidence, FirstSeenAtUtc = subject.FirstSeenAt, LastSeenAtUtc = subject.LastSeenAt, Posts = counts.Posts,
             PostSources = counts.PostSources,
             Years = [.. years.Select(year => new SubjectTimelineYearModel
