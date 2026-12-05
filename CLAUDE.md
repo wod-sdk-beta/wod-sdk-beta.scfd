@@ -21,7 +21,7 @@ engineering/             ← the HOW
 ├── deployment/          ← deploy.yml · Dockerfile · docker-compose.yml · .env.example · deployment.md
 ├── research/ · scripts/ ← source and provider reviews · release helpers publish-packages.yml calls
 └── codebase/            ← THE CODE — only place code lives
-    ├── scfd.backend-services/       ← Scfd.BackendServices.slnx: packages/{Domain,Abstractions,Module,Client,Testing,Hosting} (NuGet) · sources/{Abstractions,Collection,Testing} (NuGet, Sources family) · sources/{Source} readers, Instagram, Integrations, Module (image only; the reader list: package-registry § Source readers) · service/{Scfd.Api,Scfd.RealEstate.Api,…} · tests/ · tools/
+    ├── scfd.backend-services/       ← Scfd.BackendServices.slnx: packages/{Domain,Abstractions,Module,Client,Testing,Hosting} (NuGet) · sources/{Domain,Abstractions,Collection,Olx,Testing} (NuGet, Sources family) · sources/{Source} readers (`OlxAdapter` among them), Instagram, Integrations, Module (image only; the reader list: package-registry § Source readers) · service/{Scfd.Api,Scfd.RealEstate.Api,…} · tests/ · tools/
     └── scfd.frontend-services/      ← pnpm workspace: packages/fe-scfd (npm: contracts · kit · admin) · standalone demo
 ```
 
@@ -39,8 +39,10 @@ engineering/             ← the HOW
   host verb; it serves the console from `wwwroot` on the same origin as `/api`, and the E2E and Conformance tiers boot
   it too. `service/Scfd.RealEstate.Api` runs listing search as a separate host that is not deployed yet.
 - The `ScfdAdapters.*` projects under `sources/` are not packable and ship only inside the image;
-  `sources/{Abstractions,Collection,Testing}` are the packable Sources family (`engineering/development/sources-family.md`). Each reader references `packages/Abstractions` and its
-  parser and performs no network I/O; `sources/Module` composes them over `packages/Module`.
+  `sources/{Domain,Abstractions,Collection,Olx,Testing}` are the packable Sources family (`engineering/development/sources-family.md`):
+  `sources/Domain` (`WoW.Two.Sdk.Beta.Be.Sources.Domain`) holds the publisher entities, `sources/Abstractions` the declaration models, specs and constants.
+  Each reader (`OlxAdapter` among them) references `packages/Abstractions` and its parser and only parses; brokers fetch,
+  through `IPageFetcher`, `IFetchHostGate` or collectors. `sources/Module` composes them over `packages/Module`.
 - Source posture: read directly, identified, inside `robots.txt` and paced; a challenge, block or rate limit pauses
   the source. Proxy/IP, CAPTCHA, account-session and Instagram integrations stay disabled until explicitly configured.
 - Management screens ship in `fe-scfd`'s `./admin` export; `apps/web`'s console composes them and builds none itself.

@@ -61,8 +61,10 @@
 | `packages/Client` | Forms 2/3: the broker over the service's HTTP API, `AddScfdClient()` |
 | `packages/Testing` | the fakes (`FakeRegistrationBroker`, `FakeSubjectsBroker`, …) and the conformance suites |
 | `packages/Hosting` | shared startup, access policies and HTTP controllers both hosts compose |
-| `sources/{Abstractions,Collection,Testing}` | the packable Sources family: the registry-neutral source contract, the fetching (robots, pacing, safety) and its test kit (`engineering/development/sources-family.md`) |
-| `sources/{Source}` | the 17 named source readers (events, Telegram and the marketplace sites): adapter, capture reader, no network I/O; the list: `engineering/architecture/package-registry.md` § Source readers |
+| `sources/Domain` | the packable Sources.Domain (`WoW.Two.Sdk.Beta.Be.Sources.Domain`): the publisher entities |
+| `sources/Abstractions` | the packable Sources.Abstractions: the declaration models, specs and constants |
+| `sources/{Collection,Olx,Testing}` | the packable Sources family: the registry-neutral source contract, the fetching (robots, pacing, safety), the OLX source and the test kit (`engineering/development/sources-family.md`) |
+| `sources/{Source}` | the 17 named source readers (events, Telegram and the marketplace sites): adapter (`OlxAdapter` among them) and capture reader; readers only parse, brokers fetch via `IPageFetcher`, `IFetchHostGate` or collectors; the list: `engineering/architecture/package-registry.md` § Source readers |
 | `sources/Instagram` | opt-in Business Discovery client and source broker, disabled by default |
 | `sources/Integrations` | opt-in proxy/IP lease, supplied-session and CAPTCHA clients, disabled by default |
 | `sources/Module` | source composition: the Ocharo registry, preset, provisioner and `ocharo-fashion-v1` and `ocharo-relevance-v1` filters; the marketplace sites, its profiles and provisioner |
