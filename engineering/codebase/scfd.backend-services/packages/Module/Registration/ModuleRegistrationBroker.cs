@@ -208,7 +208,6 @@ internal sealed class ModuleRegistrationBroker(ScfdDbContext db, TimeProvider ti
             Completeness = registration.Completeness,
             Posture = registration.Posture,
             Permission = registration.Permission,
-            AiAllowed = registration.ModelProcessing == ModelProcessingMode.Auto,
             ModelProcessing = registration.ModelProcessing,
             PoolShareable = registration.PoolShareable,
             RobotsPolicy = registration.RobotsPolicy,
@@ -321,7 +320,7 @@ internal sealed class ModuleRegistrationBroker(ScfdDbContext db, TimeProvider ti
             row.StateSince = Now();
         }
         if (mode is { } processing)
-            row.SetModelProcessing(processing);
+            row.ModelProcessing = processing;
         await db.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
 

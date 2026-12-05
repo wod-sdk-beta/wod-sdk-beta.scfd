@@ -62,6 +62,8 @@ pair; a change takes the next free number. Source readers add no schema.
   empty, with its keys and route index.
 - A source is named by its family and handle alone: `044-drop-source-external-ref` drops `scfd.sources.external_ref`,
   which no code read back. Its Rollback adds the column empty; the reader and profile keys it held are gone.
+- A source stores its model processing as a mode only: `045-drop-source-ai-allowed` drops `scfd.sources.ai_allowed`,
+  unread since `016`; `aiAllowed` on the wire is the mode not being `off`. Its Rollback refills the column, true for `auto`.
 - A new table is created as `scfd.<plain name>`. The unified listings table will be `scfd.residential`; it does not
   exist yet.
 - No plain name is a Postgres reserved word, so every object kept its old name minus `harvest_`.

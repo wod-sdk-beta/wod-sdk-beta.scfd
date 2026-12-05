@@ -29,8 +29,7 @@ or with `PUT api/sources/{id}` `{ "modelProcessing": "manual" }`:
 - Migration `016` maps the old switch: `aiAllowed` `true` became `auto`, `false` became `off`; the column then
   defaults to `off`, so a raw insert never starts sending posts to a model (the code always writes the mode). The wire keeps
   `aiAllowed` (true unless `off`); a client that sends only `aiAllowed` sets `auto` or `off`, and `modelProcessing`
-  wins when both are sent — an update whose two switches disagree is refused. The stored `ai_allowed` column stays true
-  only for `auto`, so code before `016` never queues a manual source.
+  wins when both are sent — an update whose two switches disagree is refused. Only the mode is stored.
 
 ### Setting the mode from the host
 

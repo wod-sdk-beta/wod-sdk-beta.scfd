@@ -4,7 +4,7 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Extraction;
 
 /// <summary>Represents what an extractor needs beside the capture: the source family and the AI gates.</summary>
-/// <remarks>The model ceiling is the lowest gate: the pipeline switch, the source's <c>ai_allowed</c>, the host signal
+/// <remarks>The model ceiling is the lowest gate: the pipeline switch, the source's <c>aiAllowed</c>, the host signal
 /// and the budget. Deterministic and rule tiers are never gated.</remarks>
 public sealed record ExtractionRequest
 {
