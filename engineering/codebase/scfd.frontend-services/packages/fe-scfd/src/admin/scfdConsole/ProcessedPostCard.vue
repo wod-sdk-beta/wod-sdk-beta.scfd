@@ -6,7 +6,7 @@ import { Icon } from '@wow-two-beta/fe/foundation/icons';
 import { InertPill, InertPillVariant } from '@wow-two-beta/fe/presentation/display';
 import { Tooltip } from '@wow-two-beta/fe/presentation/overlays';
 import {
-  type PostSourceListingSummary,
+  type ListingCardSummary,
   type PostSourceOverviewModel,
   type PostSourceProcessedPostModel,
   SubjectType,
@@ -38,7 +38,7 @@ const extraction = computed(() => props.post.extraction);
 const formatIcon = computed(() => eventKindIconOf(extraction.value?.event?.format));
 const flags = computed(() => unsureFlags(tags.value, extraction.value));
 const flagNames = computed(() => flags.value.map((flag) => flag.field).join(', '));
-const listing = computed<PostSourceListingSummary | undefined>(() => {
+const listing = computed<ListingCardSummary | undefined>(() => {
   const value = extraction.value?.status === ExtractionStatus.Done ? extraction.value.listing : undefined;
   if (!value && tags.value.subjectType !== SubjectType.Listing && props.post.kind !== SubjectType.Listing)
     return undefined;

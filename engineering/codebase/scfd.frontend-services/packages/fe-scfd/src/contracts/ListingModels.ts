@@ -1,8 +1,9 @@
+import type { ListingPeriod, ListingTransaction } from './WireVocabularies';
 import type { BuildYearRole, PropertyKind } from './WireVocabularies';
 
 /** Housing fields shipped with a source's post list. */
 export interface PostSourceListingSummary {
-  readonly propertyKind?: string;
+  readonly propertyKind?: PropertyKind;
   readonly space?: ListingSpaceSummary;
   readonly rooms?: number;
   readonly totalAreaM2?: number;
@@ -10,12 +11,19 @@ export interface PostSourceListingSummary {
   readonly buildingFloors?: number;
   readonly city?: string;
   readonly district?: string;
-  readonly transaction?: string;
-  readonly period?: string;
+  readonly transaction?: ListingTransaction;
+  readonly period?: ListingPeriod;
   readonly price?: ListingMoney;
   /** The stated move-in day for an apartment rental, as a calendar date. */
   readonly availableFrom?: string;
 }
+
+/** Represents the listing facts a card draws: the wire summary, or the wider text of a processed answer. */
+export type ListingCardSummary = Omit<PostSourceListingSummary, 'propertyKind' | 'transaction' | 'period'> & {
+  readonly propertyKind?: string;
+  readonly transaction?: string;
+  readonly period?: string;
+};
 
 /** Advertised use, physical level and commercial subtype of the offered space. */
 export interface ListingSpaceSummary {

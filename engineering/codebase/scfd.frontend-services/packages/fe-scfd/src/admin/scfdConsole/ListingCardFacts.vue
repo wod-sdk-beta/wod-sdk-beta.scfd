@@ -4,7 +4,7 @@ import { DollarSign, Euro, House, MapPin, RussianRuble } from 'lucide-vue-next';
 import { MapLinks } from '@wow-two-beta/fe/domain/maps';
 import { Icon, type IconAdapter } from '@wow-two-beta/fe/foundation/icons';
 import { InertPill, type InertPillVariant } from '@wow-two-beta/fe/presentation/display';
-import type { PostSourceListingSummary } from '../../contracts';
+import type { ListingCardSummary } from '../../contracts';
 import { CardPriceKind } from './CardPriceKind';
 import ListingOfferPill from './ListingOfferPill.vue';
 import {
@@ -31,7 +31,7 @@ import { Size } from '@wow-two-beta/fe/foundation/styles';
  */
 defineOptions({ name: 'ListingCardFacts' });
 const props = defineProps<{
-  listing: PostSourceListingSummary;
+  listing: ListingCardSummary;
   variant: InertPillVariant;
   onImage?: boolean;
   processed?: boolean;

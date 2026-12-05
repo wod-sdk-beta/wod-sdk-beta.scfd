@@ -769,3 +769,35 @@ export const SubjectEventChange = {
 } as const;
 
 export type SubjectEventChange = (typeof SubjectEventChange)[keyof typeof SubjectEventChange];
+
+/** Defines how a listed property changes hands. */
+export const ListingTransaction = {
+  /** Refers to the rent transaction. */
+  Rent: 'rent',
+  /** Refers to the sale transaction. */
+  Sale: 'sale',
+  /** Refers to the exchange transaction. */
+  Exchange: 'exchange',
+  /** Refers to the other transaction. */
+  Other: 'other',
+} as const;
+
+export type ListingTransaction = (typeof ListingTransaction)[keyof typeof ListingTransaction];
+
+/** Defines the period a listing price covers. */
+export const ListingPeriod = {
+  /** Refers to the hour period. */
+  Hour: 'hour',
+  /** Refers to the night period. */
+  Night: 'night',
+  /** Refers to the day period. */
+  Day: 'day',
+  /** Refers to the week period. */
+  Week: 'week',
+  /** Refers to the month period. */
+  Month: 'month',
+  /** Refers to the year period. */
+  Year: 'year',
+} as const;
+
+export type ListingPeriod = (typeof ListingPeriod)[keyof typeof ListingPeriod];

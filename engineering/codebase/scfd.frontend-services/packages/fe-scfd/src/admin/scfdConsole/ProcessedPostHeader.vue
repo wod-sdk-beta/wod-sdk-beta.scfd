@@ -4,7 +4,7 @@ import { StringExtensions } from '@wow-two-beta/fe/foundation/formatters';
 import { InertPill, InertPillVariant } from '@wow-two-beta/fe/presentation/display';
 import { Tooltip } from '@wow-two-beta/fe/presentation/overlays';
 import {
-  type PostSourceListingSummary,
+  type ListingCardSummary,
   type PostSourceOverviewModel,
   type PostSourceProcessedPostModel,
   PostState,
@@ -46,7 +46,7 @@ const props = withDefaults(
     /** Where the title links, stretched over the card; omitted, the header is the page's photo frame and has no title. */
     to?: ConsolePlace;
     /** The facts to show on a listing's card. */
-    listing?: PostSourceListingSummary;
+    listing?: ListingCardSummary;
   }>(),
   { imageUrls: undefined, to: undefined, listing: undefined },
 );

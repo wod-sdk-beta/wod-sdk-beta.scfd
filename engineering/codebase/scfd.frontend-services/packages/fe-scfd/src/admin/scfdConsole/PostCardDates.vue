@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 import type { InertPillVariant } from '@wow-two-beta/fe/presentation/display';
-import { OfferType, PropertyKind, type PostSourceListingSummary } from '../../contracts';
+import { OfferType, PropertyKind, type ListingCardSummary } from '../../contracts';
 import PostAgePill from './PostAgePill.vue';
 import { updatedAtOf } from './PostSourceWords';
 import { PostDateKind } from './PostDateKind';
@@ -11,7 +11,7 @@ const props = defineProps<{
   collectedAt: string;
   /** When SCFD last updated its stored copy; the updated pill shows only past a minute after `collectedAt`. */
   changedAt?: string;
-  listing?: PostSourceListingSummary;
+  listing?: ListingCardSummary;
   variant: InertPillVariant;
 }>();
 
