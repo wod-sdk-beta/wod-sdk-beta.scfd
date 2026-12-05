@@ -54,6 +54,7 @@ public sealed class SnakeCaseEnumTests
     [InlineData("failed")]
     [InlineData("captcha")]
     [InlineData("3")]
+    [InlineData("Challenge,RateLimited")]
     public void ReadStored_ShouldReadNoValue_WhenTheTextNamesNone(string? stored) =>
         SnakeCaseEnum<FetchOutcome>.ReadStored(stored).Should().BeNull();
 }

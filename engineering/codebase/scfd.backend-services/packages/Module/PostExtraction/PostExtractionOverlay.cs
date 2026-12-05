@@ -21,7 +21,7 @@ internal sealed record StoredEventExtraction(string? Format, EventOccurrence? Fi
         {
             try
             {
-                occurrence = JsonSerializer.Deserialize<EventOccurrence>(first, EvidenceWire.Options);
+                occurrence = JsonSerializer.Deserialize<EventOccurrence>(first, EvidenceWire.ReadOptions);
             }
             catch (JsonException)
             {

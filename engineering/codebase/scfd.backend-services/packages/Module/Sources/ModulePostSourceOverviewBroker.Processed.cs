@@ -128,6 +128,10 @@ internal sealed partial class ModulePostSourceOverviewBroker
         return rows;
     }
 
+    /// <summary>Returns the kind a post row names; text naming none, comma-separated names included, reads as other.</summary>
+    internal static PostKind StoredKind(string text) =>
+        !text.Contains(',') && Enum.TryParse<PostKind>(text, ignoreCase: true, out var kind) ? kind : PostKind.Other;
+
     /// <summary>Returns the member a stored value names; a kebab-case value loses its hyphens first.</summary>
     private static TEnum Stored<TEnum>(string text) where TEnum : struct, Enum =>
         Enum.Parse<TEnum>(text.Replace("-", string.Empty, StringComparison.Ordinal), ignoreCase: true);
@@ -177,7 +181,7 @@ internal sealed partial class ModulePostSourceOverviewBroker
         FirstSeenAt = reader.GetFieldValue<DateTimeOffset>(2),
         Title = reader.GetString(3),
         Url = reader.GetString(4),
-        Kind = Enum.TryParse<PostKind>(reader.GetString(5), true, out var kind) ? kind : PostKind.Other,
+        Kind = StoredKind(reader.GetString(5)),
         State = Enum.Parse<PostState>(reader.GetString(6), true),
         PostedAt = reader.IsDBNull(7) ? null : reader.GetString(7),
         Language = reader.IsDBNull(8) ? null : reader.GetString(8),
@@ -307,7 +311,7 @@ internal sealed partial class ModulePostSourceOverviewBroker
             FirstSeenAt = reader.GetFieldValue<DateTimeOffset>(2),
             Title = reader.GetString(3),
             Url = reader.GetString(4),
-            Kind = Enum.TryParse<PostKind>(reader.GetString(32), true, out var kind) ? kind : PostKind.Other,
+            Kind = StoredKind(reader.GetString(32)),
             State = Enum.Parse<PostState>(reader.GetString(33), true),
             PostedAt = Text(34),
             Language = Text(35),

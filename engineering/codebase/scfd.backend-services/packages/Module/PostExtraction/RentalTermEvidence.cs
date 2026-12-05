@@ -35,7 +35,7 @@ internal static partial class RentalTermEvidence
 
         try
         {
-            answer = JsonSerializer.Deserialize<RentalTermsAnswer>(output, EvidenceWire.Options);
+            answer = JsonSerializer.Deserialize<RentalTermsAnswer>(output, EvidenceWire.ReadOptions);
         }
         catch (JsonException)
         {

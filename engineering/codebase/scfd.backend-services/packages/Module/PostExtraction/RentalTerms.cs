@@ -1,6 +1,7 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using System.Text.Json.Serialization.Metadata;
+using WoW.Two.Sdk.Beta.Be.Scfd.Serialization;
 
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.PostExtraction;
 
@@ -19,6 +20,9 @@ internal static class EvidenceWire
         TypeInfoResolver = new DefaultJsonTypeInfoResolver(),
         Converters = { new JsonStringEnumConverter(JsonNamingPolicy.CamelCase, allowIntegerValues: false) },
     };
+
+    /// <summary>Gets <see cref="Options"/> for reading an answer, new or stored: a comma-separated enum value is rejected.</summary>
+    internal static JsonSerializerOptions ReadOptions { get; } = StrictEnumConverter.ReadCopy(Options);
 }
 
 /// <summary>Refers to what the post says about one rental term.</summary>

@@ -3,6 +3,7 @@ using System.Text.Json.Nodes;
 using System.Text.Json.Schema;
 using System.Text.Json.Serialization;
 using System.Text.Json.Serialization.Metadata;
+using WoW.Two.Sdk.Beta.Be.Scfd.Serialization;
 
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Extraction;
 
@@ -15,6 +16,9 @@ public sealed record ListingProjection
         Converters = { new JsonStringEnumConverter(JsonNamingPolicy.CamelCase, allowIntegerValues: false) },
         TypeInfoResolver = new DefaultJsonTypeInfoResolver(),
     };
+
+    // Declared after Wire: static initializers run in text order.
+    private static readonly JsonSerializerOptions Stored = StrictEnumConverter.ReadCopy(Wire);
 
     private static readonly JsonElement Contract = BuildSchema();
 
@@ -59,7 +63,7 @@ public sealed record ListingProjection
 
         try
         {
-            var projection = value.Deserialize<ListingProjection>(Wire);
+            var projection = value.Deserialize<ListingProjection>(Stored);
             return projection is { Property: not null, Unit: not null, Mapping: not null, Offers: not null } ? projection : null;
         }
         catch (JsonException)
@@ -68,10 +72,9 @@ public sealed record ListingProjection
         }
     }
 
-    /// <summary>Reports whether an enum field of a listing value holds comma-separated names, which <see cref="Read"/> would
-    /// combine into another member.</summary>
-    /// <remarks>The projection's options keep the framework's enum converter, as <see cref="JsonSchema"/> takes each value list
-    /// from it, so a writer asks this before it stores a listing.</remarks>
+    /// <summary>Reports whether an enum field of a listing value holds comma-separated names, which name no member.</summary>
+    /// <remarks><see cref="Read"/> returns no projection for such a value, so a writer asks this to reject the listing rather
+    /// than store one nothing reads.</remarks>
     /// <param name="value">The contents of a post's listing extra.</param>
     internal static bool HasCombinedEnumValue(JsonElement value) => HasCombinedEnumValue(value, typeof(ListingProjection));
 

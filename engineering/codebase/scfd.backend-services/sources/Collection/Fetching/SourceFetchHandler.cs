@@ -56,7 +56,7 @@ internal sealed class SourceFetchHandler(
 
             if (pausedUntil > now)
             {
-                var outcome = Enum.TryParse<FetchOutcome>(lease.State.PauseReason, out var previous) ? previous : FetchOutcome.RateLimited;
+                var outcome = PauseOutcome(lease.State.PauseReason);
                 return Synthetic(request, outcome, outcome == FetchOutcome.RateLimited ? HttpStatusCode.TooManyRequests : HttpStatusCode.Forbidden,
                     "Host remains paused after its previous response.", pausedUntil - now);
             }
@@ -420,7 +420,7 @@ internal sealed class SourceFetchHandler(
         if (pausedUntil is not { } until || until <= now)
             return null;
 
-        var outcome = Enum.TryParse<FetchOutcome>(state.PauseReason, out var previous) ? previous : FetchOutcome.RateLimited;
+        var outcome = PauseOutcome(state.PauseReason);
         return Synthetic(request, outcome, outcome == FetchOutcome.RateLimited ? HttpStatusCode.TooManyRequests : HttpStatusCode.Forbidden,
             "Host remains paused after its previous response.", until - now);
     }
@@ -810,6 +810,10 @@ internal sealed class SourceFetchHandler(
 
         return response;
     }
+
+    /// <summary>Reads the outcome a stored pause records; an unreadable reason, comma-separated names included, reads as rate limited.</summary>
+    private static FetchOutcome PauseOutcome(string? reason) =>
+        reason?.Contains(',') != true && Enum.TryParse<FetchOutcome>(reason, out var previous) ? previous : FetchOutcome.RateLimited;
 
     private const string DecodeMessage = "The response used a content encoding the fetcher cannot decode, or its encoded body was corrupt.";
 

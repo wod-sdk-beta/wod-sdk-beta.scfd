@@ -314,7 +314,7 @@ internal sealed partial class ModulePostSourceOverviewBroker(
         {
             PostId = reader.GetGuid(0),
             Title = reader.IsDBNull(1) || string.IsNullOrWhiteSpace(reader.GetString(1)) ? url : reader.GetString(1),
-            Kind = Enum.TryParse<PostKind>(reader.GetString(2), true, out var kind) ? kind : PostKind.Other,
+            Kind = StoredKind(reader.GetString(2)),
             State = Enum.Parse<PostState>(reader.GetString(3), true),
             Revision = reader.GetInt32(4),
             FirstSeenAt = reader.GetFieldValue<DateTimeOffset>(5),

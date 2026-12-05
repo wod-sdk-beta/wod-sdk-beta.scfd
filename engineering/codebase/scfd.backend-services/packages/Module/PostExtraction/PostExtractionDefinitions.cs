@@ -75,7 +75,7 @@ public static class PostExtractionDefinitions
 
         try
         {
-            return JsonSerializer.Deserialize<T>(Normalizer.Normalize(output, typeof(T)), EvidenceWire.Options);
+            return JsonSerializer.Deserialize<T>(Normalizer.Normalize(output, typeof(T)), EvidenceWire.ReadOptions);
         }
         catch (JsonException)
         {

@@ -4,6 +4,7 @@ using System.Text.Json.Serialization;
 using System.Text.Json.Serialization.Metadata;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module.PostExtraction;
 using WoW.Two.Sdk.Beta.Be.Scfd.Posts.Enums;
+using WoW.Two.Sdk.Beta.Be.Scfd.Serialization;
 
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Tagging;
 
@@ -32,6 +33,8 @@ public static class PostTagsDefinition
     // Declared after Wire: static initializers run in text order.
     private static readonly AnswerNormalizer Normalizer = new(Wire);
 
+    private static readonly JsonSerializerOptions Answers = StrictEnumConverter.ReadCopy(Wire);
+
     /// <summary>The JSON schema every answer must match, as the use case registry stores it.</summary>
     public static string OutputSchema { get; } = BuildSchema();
 
@@ -44,7 +47,7 @@ public static class PostTagsDefinition
 
         try
         {
-            return JsonSerializer.Deserialize<PostTagsAnswer>(Normalizer.Normalize(output, typeof(PostTagsAnswer)), Wire);
+            return JsonSerializer.Deserialize<PostTagsAnswer>(Normalizer.Normalize(output, typeof(PostTagsAnswer)), Answers);
         }
         catch (JsonException)
         {

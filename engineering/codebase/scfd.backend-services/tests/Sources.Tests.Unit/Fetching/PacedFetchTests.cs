@@ -158,6 +158,18 @@ public sealed class PacedFetchTests
     }
 
     [Fact]
+    public async Task Paced_ShouldReadARateLimit_WhenTheStoredPauseReasonCombinesNames()
+    {
+        var host = Create();
+        host.Hosts.State.PauseReason = "HttpError,Challenge";
+        host.Hosts.State.PausedUntil = host.Clock.Now.AddMinutes(5);
+
+        var result = await host.Fetcher.FetchAsync(Request(Gap));
+
+        result.Outcome.Should().Be(FetchOutcome.RateLimited);
+    }
+
+    [Fact]
     public async Task Paced_ShouldClearAPauseThatEndedBeforeItsStart_AndSetRetryAfter()
     {
         var host = Create();
