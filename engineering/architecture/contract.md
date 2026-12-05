@@ -619,7 +619,7 @@ the standard `data` envelope.
 | `PUT /api/pipelines/{id}/stages` | `pipelines:manage`, as `PUT /api/pipelines/{id}` | A `ScheduleDeclaration` with stage options for Post Preview Capture, Post FollowUp Capture or Post Content Processing. Returns whether settings were saved |
 | `GET /api/pipelines/{id}/discoveries` | `pipelines:read` | Optional `state` (`pending`, `captured`, `failed`, `gone`), `offset` and `limit` (default 50, maximum 200). Returns `PipelineDiscoveryModel[]` |
 | `GET /api/post-sources/{id}/runs` | `pipelines:read` | Optional `pipelineId`, `needsAttention`, `pageToken` and `pageSize` (default 30, maximum 100). `PostSourceRunPage` returns runs newest queued first, `nextPageToken`, `totalCount` and the source's whole-history `counts` |
-| `GET /api/runs/{id}/audit` | `pipelines:read` | Optional `offset`, `limit` (default 100, maximum 200) and `newestFirst`. Returns `RunAttemptModel[]` with outcomes, retry times, HTTP statuses and recorded operations |
+| `GET /api/runs/{id}/audit` | `pipelines:read` | Optional `offset`, `limit` (default 100, maximum 200) and `newestFirst`. Returns `RunAttemptModel[]` with camelCase outcomes (`rateLimited`), retry times, HTTP statuses and recorded operations |
 | `POST /api/post-sources/{id}/posts/query` | `posts:read` | `PostSourcePostQuery` `{search, filters: {key: [values]}, sort, limit, cursor}` plus an optional post ID; limit default 30, maximum 90. `PostSourcePostPage` returns `items`, `nextCursor`, `matched`, `total`, `ignored`, `facets` and page size bounds |
 | `POST /api/post-sources/{id}/processed/query` | `posts:read` | `PostSourceProcessedQuery`, the same body without the post ID. `PostSourceProcessedPage` returns `items`, `nextCursor`, `matched`, `total`, `ignored`, `facets` |
 

@@ -802,54 +802,54 @@ export const ListingPeriod = {
 
 export type ListingPeriod = (typeof ListingPeriod)[keyof typeof ListingPeriod];
 
-/** Defines how an attempt of a run step ended, mirroring `RunAttemptOutcome`: snake_case on the wire. */
+/** Defines how an attempt of a run step ended, mirroring `RunAttemptOutcome`. */
 export const RunAttemptOutcome = {
   /** Refers to the ok outcome. */
   Ok: 'ok',
   /** Refers to the gone outcome. */
   Gone: 'gone',
   /** Refers to the robots disallowed outcome. */
-  RobotsDisallowed: 'robots_disallowed',
+  RobotsDisallowed: 'robotsDisallowed',
   /** Refers to the restricted outcome. */
   Restricted: 'restricted',
   /** Refers to the challenge outcome. */
   Challenge: 'challenge',
   /** Refers to the waiting room outcome. */
-  WaitingRoom: 'waiting_room',
+  WaitingRoom: 'waitingRoom',
   /** Refers to the blocked outcome. */
   Blocked: 'blocked',
   /** Refers to the rate limited outcome. */
-  RateLimited: 'rate_limited',
+  RateLimited: 'rateLimited',
   /** Refers to the render required outcome. */
-  RenderRequired: 'render_required',
+  RenderRequired: 'renderRequired',
   /** Refers to the network error outcome. */
-  NetworkError: 'network_error',
+  NetworkError: 'networkError',
   /** Refers to the fetch timeout outcome. */
-  FetchTimeout: 'fetch_timeout',
+  FetchTimeout: 'fetchTimeout',
   /** Refers to the http error outcome. */
-  HttpError: 'http_error',
+  HttpError: 'httpError',
   /** Refers to the unexpected content outcome. */
-  UnexpectedContent: 'unexpected_content',
+  UnexpectedContent: 'unexpectedContent',
   /** Refers to the response too large outcome. */
-  ResponseTooLarge: 'response_too_large',
+  ResponseTooLarge: 'responseTooLarge',
   /** Refers to the invalid redirect outcome. */
-  InvalidRedirect: 'invalid_redirect',
+  InvalidRedirect: 'invalidRedirect',
   /** Refers to the unrecognized outcome. */
   Unrecognized: 'unrecognized',
   /** Refers to the not approved outcome. */
-  NotApproved: 'not_approved',
+  NotApproved: 'notApproved',
   /** Refers to the provider failed outcome. */
-  ProviderFailed: 'provider_failed',
+  ProviderFailed: 'providerFailed',
   /** Refers to the quota exhausted outcome. */
-  QuotaExhausted: 'quota_exhausted',
+  QuotaExhausted: 'quotaExhausted',
   /** Refers to the budget exceeded outcome. */
-  BudgetExceeded: 'budget_exceeded',
+  BudgetExceeded: 'budgetExceeded',
   /** Refers to the capability unavailable outcome. */
-  CapabilityUnavailable: 'capability_unavailable',
+  CapabilityUnavailable: 'capabilityUnavailable',
   /** Refers to the login required outcome. */
-  LoginRequired: 'login_required',
+  LoginRequired: 'loginRequired',
   /** Refers to the decode error outcome. */
-  DecodeError: 'decode_error',
+  DecodeError: 'decodeError',
   /** Refers to the interrupted outcome. */
   Interrupted: 'interrupted',
   /** Refers to the cancelled outcome. */

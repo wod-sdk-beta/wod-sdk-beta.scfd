@@ -37,6 +37,7 @@ public sealed class WireEnumTests
     [InlineData(typeof(DiscoveryState), "captured")]
     [InlineData(typeof(StepOperationStatus), "interrupted")]
     [InlineData(typeof(PostSearchHitKind), "unknown")]
+    [InlineData(typeof(RunAttemptOutcome), "rateLimited")]
     public void Read_ShouldRoundTripTheWireValue(Type type, string wire)
     {
         var value = JsonSerializer.Deserialize($"\"{wire}\"", type, JsonOptionsConstants.Default);
@@ -58,6 +59,7 @@ public sealed class WireEnumTests
     [InlineData(typeof(DiscoveryState))]
     [InlineData(typeof(StepOperationStatus))]
     [InlineData(typeof(PostSearchHitKind))]
+    [InlineData(typeof(RunAttemptOutcome))]
     public void Read_ShouldRejectAnUnknownValue(Type type)
     {
         var read = () => JsonSerializer.Deserialize("\"nope\"", type, JsonOptionsConstants.Default);
@@ -89,7 +91,7 @@ public sealed class WireEnumTests
     }
 
     [Fact]
-    public void RunAttemptOutcome_ShouldKeepTheStoredTextOnTheWire()
+    public void RunAttemptOutcome_ShouldWriteCamelCaseOnTheWire_ForEveryStoredLabel()
     {
         var names = Enum.GetNames<FetchOutcome>().Append("Interrupted").Append("Cancelled");
 
@@ -97,11 +99,13 @@ public sealed class WireEnumTests
         foreach (var outcome in Enum.GetValues<RunAttemptOutcome>())
         {
             string stored = SnakeCaseEnum<RunAttemptOutcome>.ToText(outcome);
+            string wire = JsonNamingPolicy.CamelCase.ConvertName(outcome.ToString());
             var attempt = new RunAttemptModel(Guid.Empty, "detail", "a", 1, DateTimeOffset.UnixEpoch, null, outcome, null, null, null, 0);
 
             string json = JsonSerializer.Serialize(attempt, JsonOptionsConstants.Default);
 
-            json.Should().Contain($"\"outcome\":\"{stored}\"");
+            stored.Should().Be(JsonNamingPolicy.SnakeCaseLower.ConvertName(outcome.ToString()));
+            json.Should().Contain($"\"outcome\":\"{wire}\"");
             JsonSerializer.Deserialize<RunAttemptModel>(json, JsonOptionsConstants.Default)!.Outcome.Should().Be(outcome);
         }
     }
@@ -109,6 +113,7 @@ public sealed class WireEnumTests
     [Theory]
     [InlineData("\"nope\"")]
     [InlineData("0")]
+    [InlineData("\"rate_limited\"")]
     public void Read_ShouldRejectAnUnknownAttemptOutcome(string outcome)
     {
         var attempt = new RunAttemptModel(Guid.Empty, "detail", "a", 1, DateTimeOffset.UnixEpoch, null, null, null, null, null, 0);

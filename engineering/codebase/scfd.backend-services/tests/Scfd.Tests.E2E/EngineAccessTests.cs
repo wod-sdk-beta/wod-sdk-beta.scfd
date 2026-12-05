@@ -186,6 +186,7 @@ public sealed class EngineAccessTests(ScfdApiFixture fixture)
 
         rows.Select(row => row.GetProperty("attempt").GetInt32()).Should().Equal(1, 2);
         rows.Select(row => row.GetProperty("httpStatus").GetInt32()).Should().Equal(429, 200);
+        rows.Select(row => row.GetProperty("outcome").GetString()).Should().Equal("rateLimited", "ok");
         rows[0].GetProperty("retryAtUtc").GetDateTimeOffset().Should().Be(retryAt);
         rows[0].GetProperty("workItemId").GetGuid().Should().Be(rows[1].GetProperty("workItemId").GetGuid());
     }

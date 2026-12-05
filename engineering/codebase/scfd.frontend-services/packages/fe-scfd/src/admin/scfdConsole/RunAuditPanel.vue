@@ -27,9 +27,6 @@ import { PostSourceTab } from './PostSourceTab';
 /** The query key of a fetched page's URL that carries its page number. @internal */
 const PageQueryKey = 'page';
 
-/** Every underscore. @internal */
-const Underscores = /_/g;
-
 /** The boundary between a lower-case and an upper-case letter. @internal */
 const CamelCaseBoundary = /([a-z])([A-Z])/g;
 
@@ -184,7 +181,7 @@ watch(
 
 function outcome(value?: string) {
   if (!value) return 'Running';
-  return value.replace(Underscores, ' ').replace(CamelCaseBoundary, '$1 $2');
+  return value.replace(CamelCaseBoundary, '$1 $2').toLowerCase();
 }
 
 /** An attempt's outcome as a pill reads it: lowercase, `running` until it ends. */
