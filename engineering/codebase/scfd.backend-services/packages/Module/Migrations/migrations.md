@@ -89,6 +89,10 @@ pair; a change takes the next free number. Source readers add no schema.
   `no-source` to `postSources` and `no-post-source`, the links of a delivered event, `source` and
   `pipeline.sourceId` in `scfd.runs.frozen`, a search snapshot's source filters and a subject relation's offer. The context
   key `sourceName`, `fieldSources`, `sourceTags` and the adapter's `sourceUrl` stay. Its Rollback restores the old names.
+- The source layer bounds its strings (`053-source-string-bounds`): `scfd.post_sources.handle` `varchar(255)`,
+  `display_name` and `catalog_key` `varchar(200)`; `scfd.post_publishers.name` `varchar(200)` and `description`
+  `varchar(1000)`; `key` was `varchar(64)` already. Both tables are small, so the rewrite is lint-allowed. Its Rollback
+  makes them `text` again.
 - A new table is created as `scfd.<plain name>`. The unified listings table will be `scfd.residential`; it does not
   exist yet.
 - No plain name is a Postgres reserved word, so every object kept its old name minus `harvest_`.

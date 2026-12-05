@@ -611,6 +611,25 @@ public abstract class RegistrationBrokerConformance
                 .Type.Should().Be(AppErrorType.Validation, key);
     }
 
+    /// <summary>Every source-layer string takes a value as long as its column and refuses a longer one.</summary>
+    [Fact]
+    public async Task RegisterAndDeclare_ShouldHoldEveryStringToItsColumnBound()
+    {
+        var handle = Unique().PadRight(PostSourceConstants.MaxHandleLength, 'h');
+        var source = Value(await Broker.RegisterPostSourceAsync(PostSource(PostSourceFamily.X, handle)));
+        source.Handle.Should().Be(handle);
+        Error(await Broker.RegisterPostSourceAsync(PostSource(PostSourceFamily.X, handle + "h"))).Type.Should().Be(AppErrorType.Validation);
+
+        var name = Unique().PadRight(RegistrationConstants.MaxNameLength, 'n');
+        var description = new string('d', PostSourceConstants.MaxPostPublisherDescriptionLength);
+        var publisher = Value(await Broker.DeclarePostPublisherAsync(new PostPublisherDeclaration { Name = name, Description = description }));
+        (publisher.Name, publisher.Description).Should().Be((name, description));
+        Error(await Broker.DeclarePostPublisherAsync(new PostPublisherDeclaration { Name = name + "n" })).Type.Should().Be(AppErrorType.Validation);
+
+        Value(await Broker.UpdatePostSourceAsync(source.Id, new PostSourceUpdate { Name = name })).Name.Should().Be(name);
+        Error(await Broker.UpdatePostSourceAsync(source.Id, new PostSourceUpdate { Name = name + "n" })).Type.Should().Be(AppErrorType.Validation);
+    }
+
     /// <summary>A source takes a display name and a publisher, keeps them when the update omits them, and loses them when
     /// cleared.</summary>
     [Fact]
