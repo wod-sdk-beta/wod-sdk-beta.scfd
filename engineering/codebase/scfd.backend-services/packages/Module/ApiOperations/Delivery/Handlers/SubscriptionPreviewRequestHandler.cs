@@ -12,6 +12,7 @@ namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.ApiOperations.Delivery.Handlers;
 internal sealed class SubscriptionPreviewRequestHandler(ISubscriptionPreviewBroker preview)
     : IQueryHandler<PreviewSubscriptionQuery, AppResult<SubscriptionPreviewModel>>
 {
+    /// <inheritdoc />
     public async ValueTask<AppResult<SubscriptionPreviewModel>> HandleAsync(PreviewSubscriptionQuery message, CancellationToken ct)
     {
         var (request, resolvedCaller) = message;

@@ -10,6 +10,7 @@ namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.ApiOperations.Posts.Handlers;
 internal sealed class PostProcessingRequestHandler(IPostProcessingBroker results)
     : IQueryHandler<ListPostProcessingQuery, AppResult<IReadOnlyList<PostProcessingModel>>>
 {
+    /// <inheritdoc />
     public async ValueTask<AppResult<IReadOnlyList<PostProcessingModel>>> HandleAsync(ListPostProcessingQuery message, CancellationToken ct)
     {
         var (postId, limit, postSourceId, resolvedCaller) = message;

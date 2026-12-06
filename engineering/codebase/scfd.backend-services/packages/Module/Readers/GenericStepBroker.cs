@@ -237,6 +237,7 @@ public sealed class GenericStepBroker : IStepBroker
 
     private sealed record StepDestinationPolicy(IStepContext Context, IFetchDestinationPolicy? Adapter) : IFetchDestinationPolicy
     {
+        /// <inheritdoc />
         public bool IsAllowed(Uri destination) => Context.IsDestinationAllowed(destination) && (Adapter?.IsAllowed(destination) ?? true);
     }
 }

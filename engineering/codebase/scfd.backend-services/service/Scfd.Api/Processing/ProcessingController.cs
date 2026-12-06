@@ -19,8 +19,8 @@ namespace Scfd.Api.Processing;
 [Authorize(Policy = AccessPolicies.ManageStorage)]
 public sealed class ProcessingController(ISender sender) : ControllerBase
 {
-    /// <summary>Queues a re-run, or with <c>dryRun</c> counts it and estimates its cost without queueing anything.</summary>
-    /// <param name="request">The scope (<c>postIds</c>, <c>postSourceIds</c> or <c>allPostSources</c>), the filters and the use cases.</param>
+    /// <summary>Queues a re-run, or with <c>isDryRun</c> counts it and estimates its cost without queueing anything.</summary>
+    /// <param name="request">The scope (<c>postIds</c>, <c>postSourceIds</c> or <c>shouldIncludeAllPostSources</c>), the filters and the use cases.</param>
     /// <param name="ct">The token that cancels the request.</param>
     /// <returns><c>202</c> with the run and its status route; <c>200</c> with the counts of a dry run.</returns>
     [HttpPost(ProcessingRouteConstants.Reruns)]

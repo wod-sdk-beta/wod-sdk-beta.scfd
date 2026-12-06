@@ -5,6 +5,7 @@ namespace WoW.Two.Sdk.Beta.Be.Sources.Fetching;
 /// <summary>Turns guarded HTTP responses into the engine's fetch outcomes.</summary>
 internal sealed class PageFetcher(IFetchClientFactory factory, TimeProvider clock) : IPageFetcher
 {
+    /// <inheritdoc />
     public async Task<FetchResponse> FetchAsync(FetchRequest request, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(request);

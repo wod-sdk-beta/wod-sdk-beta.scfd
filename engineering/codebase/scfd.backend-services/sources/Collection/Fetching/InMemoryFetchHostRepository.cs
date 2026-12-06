@@ -57,19 +57,24 @@ public sealed class InMemoryFetchHostRepository : IFetchHostRepository
     {
         private int _disposed;
 
+        /// <inheritdoc />
         public FetchHostState State => host.State;
 
+        /// <inheritdoc />
         public Task SaveAsync(CancellationToken cancellationToken) => Task.CompletedTask;
 
+        /// <inheritdoc />
         public Task<ResponseValidators?> GetValidatorsAsync(string url, CancellationToken cancellationToken) =>
             Task.FromResult(repository.GetValidators(url));
 
+        /// <inheritdoc />
         public Task SaveValidatorsAsync(string url, ResponseValidators validators, CancellationToken cancellationToken)
         {
             repository.SaveValidators(url, validators);
             return Task.CompletedTask;
         }
 
+        /// <inheritdoc />
         public ValueTask DisposeAsync()
         {
             if (Interlocked.Exchange(ref _disposed, 1) == 0)

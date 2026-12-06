@@ -10,6 +10,7 @@ internal sealed class PostgresFetchHostRepository(
     [FromKeyedServices(ScfdModuleConstants.ServiceKey)] NpgsqlDataSource dataSource,
     TimeProvider clock) : IFetchHostRepository
 {
+    /// <inheritdoc />
     public async Task<IFetchHostLease> AcquireAsync(string host, CancellationToken cancellationToken)
     {
         var connection = await dataSource.OpenConnectionAsync(cancellationToken);
@@ -69,8 +70,10 @@ internal sealed class PostgresFetchHostRepository(
 
     private sealed class Lease(NpgsqlConnection connection, string host, FetchHostState state) : IFetchHostLease
     {
+        /// <inheritdoc />
         public FetchHostState State { get; } = state;
 
+        /// <inheritdoc />
         public async Task SaveAsync(CancellationToken cancellationToken)
         {
             await using var command = new NpgsqlCommand(
@@ -94,6 +97,7 @@ internal sealed class PostgresFetchHostRepository(
             await command.ExecuteNonQueryAsync(cancellationToken);
         }
 
+        /// <inheritdoc />
         public async Task<ResponseValidators?> GetValidatorsAsync(string url, CancellationToken cancellationToken)
         {
             await using var command = new NpgsqlCommand("SELECT etag, last_modified, body, content_type FROM scfd.fetch_validators WHERE url=$1", connection);
@@ -107,6 +111,7 @@ internal sealed class PostgresFetchHostRepository(
                 reader.IsDBNull(2) ? null : reader.GetFieldValue<byte[]>(2), reader.IsDBNull(3) ? null : reader.GetString(3));
         }
 
+        /// <inheritdoc />
         public async Task SaveValidatorsAsync(string url, ResponseValidators validators, CancellationToken cancellationToken)
         {
             await using var command = new NpgsqlCommand(
@@ -123,6 +128,7 @@ internal sealed class PostgresFetchHostRepository(
             await command.ExecuteNonQueryAsync(cancellationToken);
         }
 
+        /// <inheritdoc />
         public async ValueTask DisposeAsync()
         {
             try

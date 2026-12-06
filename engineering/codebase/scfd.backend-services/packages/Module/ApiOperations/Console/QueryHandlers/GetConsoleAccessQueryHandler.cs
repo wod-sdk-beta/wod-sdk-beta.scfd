@@ -9,6 +9,7 @@ namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.ApiOperations.Console.QueryHandlers;
 internal sealed class GetConsoleAccessQueryHandler(IOptions<ScfdConsoleOptions> options)
     : IQueryHandler<GetConsoleAccessQuery, AppResult<ConsoleAccessModel>>
 {
+    /// <inheritdoc />
     public ValueTask<AppResult<ConsoleAccessModel>> HandleAsync(GetConsoleAccessQuery query, CancellationToken cancellationToken)
     {
         var session = query.Caller is { IsIdentitySession: true } ? query.Caller : null;

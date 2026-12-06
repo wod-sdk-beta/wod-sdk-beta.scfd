@@ -16,6 +16,7 @@ internal sealed class PostsRequestHandler(IPostBroker posts)
         ICommandHandler<MergePostsCommand, AppResult<PostMergeModel>>,
         ICommandHandler<UnmergePostsCommand, AppResult<PostMergeModel>>
 {
+    /// <inheritdoc />
     public async ValueTask<AppResult<IReadOnlyList<PostModel>>> HandleAsync(ListPostsQuery message, CancellationToken ct)
     {
         var (limit, resolvedCaller) = message;
@@ -26,6 +27,7 @@ internal sealed class PostsRequestHandler(IPostBroker posts)
         return (await posts.ListPostsAsync(limit, ct)).ToAppResult();
     }
 
+    /// <inheritdoc />
     public async ValueTask<AppResult<PostModel>> HandleAsync(GetPostByIdQuery message, CancellationToken ct)
     {
         var (postId, resolvedCaller) = message;
@@ -36,6 +38,7 @@ internal sealed class PostsRequestHandler(IPostBroker posts)
         return (await posts.GetPostAsync(postId, ct)).ToAppResult();
     }
 
+    /// <inheritdoc />
     public async ValueTask<AppResult<CaptureSaveResult>> HandleAsync(SavePostCaptureCommand message, CancellationToken ct)
     {
         var request = message.Request;
@@ -44,6 +47,7 @@ internal sealed class PostsRequestHandler(IPostBroker posts)
             request.Capture, request.Envelope, ct)).ToAppResult();
     }
 
+    /// <inheritdoc />
     public async ValueTask<AppResult<PostModel>> HandleAsync(ObservePostLinkCommand message, CancellationToken ct)
     {
         var request = message.Request;
@@ -52,11 +56,13 @@ internal sealed class PostsRequestHandler(IPostBroker posts)
             request.RunId, ct)).ToAppResult();
     }
 
+    /// <inheritdoc />
     public async ValueTask<AppResult<PostMergeModel>> HandleAsync(MergePostsCommand message, CancellationToken ct)
     {
         return (await posts.MergeAsync(message.SurvivorId, message.LoserId, ct)).ToAppResult();
     }
 
+    /// <inheritdoc />
     public async ValueTask<AppResult<PostMergeModel>> HandleAsync(UnmergePostsCommand message, CancellationToken ct)
     {
         var mergeId = message.MergeId;

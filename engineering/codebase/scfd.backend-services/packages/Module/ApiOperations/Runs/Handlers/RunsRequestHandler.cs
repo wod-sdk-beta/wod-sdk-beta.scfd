@@ -25,6 +25,7 @@ internal sealed class RunsRequestHandler(IRunBroker runs, IRegistrationBroker re
         ICommandHandler<StartPipelineRunCommand, AppResult<RunModel>>,
         IQueryHandler<ListPostSourceRunsQuery, AppResult<PostSourceRunPage>>
 {
+    /// <inheritdoc />
     public async ValueTask<AppResult<IReadOnlyList<RunModel>>> HandleAsync(ListRunsQuery message, CancellationToken ct)
     {
         var (pipelineId, limit, resolvedCaller) = message;
@@ -35,6 +36,7 @@ internal sealed class RunsRequestHandler(IRunBroker runs, IRegistrationBroker re
         return (await runs.ListAsync(pipelineId, limit, ct)).ToAppResult();
     }
 
+    /// <inheritdoc />
     public async ValueTask<AppResult<PostSourceRunPage>> HandleAsync(ListPostSourceRunsQuery message, CancellationToken ct)
     {
         var (postSourceId, query, resolvedCaller) = message;
@@ -46,6 +48,7 @@ internal sealed class RunsRequestHandler(IRunBroker runs, IRegistrationBroker re
         return (await runs.ListByPostSourceAsync(postSourceId, query, ct)).ToAppResult();
     }
 
+    /// <inheritdoc />
     public async ValueTask<AppResult<RunModel>> HandleAsync(GetRunQuery message, CancellationToken ct)
     {
         var (runId, resolvedCaller) = message;
@@ -57,6 +60,7 @@ internal sealed class RunsRequestHandler(IRunBroker runs, IRegistrationBroker re
         return AppResult<RunModel>.Ok(run);
     }
 
+    /// <inheritdoc />
     public async ValueTask<AppResult<IReadOnlyList<RunAttemptModel>>> HandleAsync(ListRunAttemptsQuery message, CancellationToken ct)
     {
         var (runId, offset, limit, isNewestFirst, resolvedCaller) = message;
@@ -71,6 +75,7 @@ internal sealed class RunsRequestHandler(IRunBroker runs, IRegistrationBroker re
         return AppResult<IReadOnlyList<RunAttemptModel>>.Ok(await stages.AuditAsync(runId, offset, limit, ct, isNewestFirst));
     }
 
+    /// <inheritdoc />
     public async ValueTask<AppResult<RunModel>> HandleAsync(CancelRunCommand message, CancellationToken ct)
     {
         var (runId, resolvedCaller) = message;
@@ -82,6 +87,7 @@ internal sealed class RunsRequestHandler(IRunBroker runs, IRegistrationBroker re
         return (await runs.CancelAsync(runId, ct)).ToAppResult();
     }
 
+    /// <inheritdoc />
     public async ValueTask<AppResult<PipelineModel>> HandleAsync(SetPipelinePausedCommand message, CancellationToken ct)
     {
         var (pipelineId, isPaused, resolvedCaller) = message;
@@ -92,6 +98,7 @@ internal sealed class RunsRequestHandler(IRunBroker runs, IRegistrationBroker re
         return (await runs.SetPausedAsync(pipelineId, isPaused, ct)).ToAppResult();
     }
 
+    /// <inheritdoc />
     public async ValueTask<AppResult<IReadOnlyList<HostHealthModel>>> HandleAsync(ListRunHostsQuery message, CancellationToken ct)
     {
         if (message.Caller is null)
@@ -100,6 +107,7 @@ internal sealed class RunsRequestHandler(IRunBroker runs, IRegistrationBroker re
         return (await runs.HostsAsync(ct)).ToAppResult();
     }
 
+    /// <inheritdoc />
     public async ValueTask<AppResult<PostSourceHealthModel>> HandleAsync(SetPostSourceReadingPaceCommand message, CancellationToken ct)
     {
         return (await runs.SetReadingPaceAsync(message.PostSourceId, message.MinDelayMs, ct)).ToAppResult();
@@ -109,6 +117,7 @@ internal sealed class RunsRequestHandler(IRunBroker runs, IRegistrationBroker re
     private async Task<bool> IsAllowedAsync(Guid pipelineId, CancellationToken ct, Caller? resolvedCaller) =>
         resolvedCaller is not null && await registry.GetPipelineAsync(pipelineId, ct) is Result<PipelineModel>.Success;
 
+    /// <inheritdoc />
     public async ValueTask<AppResult<RunModel>> HandleAsync(StartPipelineRunCommand message, CancellationToken ct)
     {
         var (pipelineId, kind, resolvedCaller) = message;

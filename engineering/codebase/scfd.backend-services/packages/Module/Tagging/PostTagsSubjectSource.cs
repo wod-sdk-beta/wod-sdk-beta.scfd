@@ -27,8 +27,10 @@ internal sealed class PostTagsSubjectSource(
     PostSections sections,
     ListingFieldMaps listingMaps) : IEvalSubjectSource
 {
+    /// <inheritdoc />
     public string Prefix => PostTagsConstants.SubjectPrefix;
 
+    /// <inheritdoc />
     public async Task<IReadOnlyDictionary<string, string?>?> ResolveAsync(string useCase, string subject, CancellationToken cancellationToken = default)
     {
         bool tagging = useCase == PostTagsConstants.UseCase;

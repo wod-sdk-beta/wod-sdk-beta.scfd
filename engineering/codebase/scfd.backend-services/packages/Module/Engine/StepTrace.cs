@@ -29,6 +29,7 @@ internal sealed class StepTrace(
     internal void End(int index, StepOperationResult result)
         => operations[index] = operations[index] with { FinishedAtUtc = clock.GetUtcNow(), Result = result };
 
+    /// <inheritdoc />
     Task<T> ICaptureProcessTrace.RunOperationAsync<T>(string key, Func<Task<T>> execute,
         Func<T, StepOperationResult>? describe) => RunAsync(key, execute, describe);
 

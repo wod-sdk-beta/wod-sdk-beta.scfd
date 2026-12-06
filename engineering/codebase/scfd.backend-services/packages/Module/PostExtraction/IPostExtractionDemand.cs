@@ -90,6 +90,7 @@ internal static partial class PostExtractionDemand
 /// pairs no selector names.</summary>
 internal sealed class ConfiguredPostExtractionDemand(IOptionsMonitor<PostExtractionOptions> options) : IPostExtractionDemand
 {
+    /// <inheritdoc />
     public ValueTask<IReadOnlyList<PostExtractionWant>> WantedAsync(CancellationToken cancellationToken = default) =>
         ValueTask.FromResult(PostExtractionDemand.Normalize(options.CurrentValue.Wanted));
 }

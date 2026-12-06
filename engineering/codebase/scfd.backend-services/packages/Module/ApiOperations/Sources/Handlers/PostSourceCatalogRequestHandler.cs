@@ -14,11 +14,13 @@ internal sealed class PostSourceCatalogRequestHandler(PostSourceCatalogBroker ca
     : IQueryHandler<ListPostSourceCatalogQuery, AppResult<IReadOnlyList<CatalogPostSourceModel>>>,
         ICommandHandler<SwitchCatalogPostSourceCommand, AppResult<CatalogPostSourceModel>>
 {
+    /// <inheritdoc />
     public async ValueTask<AppResult<IReadOnlyList<CatalogPostSourceModel>>> HandleAsync(ListPostSourceCatalogQuery message, CancellationToken ct)
     {
         return AppResult<IReadOnlyList<CatalogPostSourceModel>>.Ok(await catalog.ListAsync(ct));
     }
 
+    /// <inheritdoc />
     public async ValueTask<AppResult<CatalogPostSourceModel>> HandleAsync(SwitchCatalogPostSourceCommand message, CancellationToken ct)
     {
         return (await catalog.SwitchAsync(message.Key, message.IsTurnedOn, message.UpdatedBy, ct)).ToAppResult();

@@ -28,6 +28,7 @@ internal sealed class PipelinesRequestHandler(IRegistrationBroker broker, Pipeli
     private const string OperatorPort =
         "Only an operator names a port other than the scheme's default in a pipeline's scope URL.";
 
+    /// <inheritdoc />
     public async ValueTask<AppResult<PipelineModel>> HandleAsync(UpdatePipelineCommand message, CancellationToken ct)
     {
         var (pipelineId, update, resolvedCaller) = message;
@@ -47,6 +48,7 @@ internal sealed class PipelinesRequestHandler(IRegistrationBroker broker, Pipeli
         return (await broker.UpdatePipelineAsync(pipelineId, update, ct)).ToAppResult();
     }
 
+    /// <inheritdoc />
     public async ValueTask<AppResult<PipelineModel>> HandleAsync(GetPipelineQuery message, CancellationToken ct)
     {
         var (pipelineId, resolvedCaller) = message;
@@ -59,6 +61,7 @@ internal sealed class PipelinesRequestHandler(IRegistrationBroker broker, Pipeli
         return AppResult<PipelineModel>.Ok(pipeline);
     }
 
+    /// <inheritdoc />
     public async ValueTask<AppResult<IReadOnlyList<PipelineModel>>> HandleAsync(ListPipelinesQuery message, CancellationToken ct)
     {
         if (message.Caller is null)
@@ -67,6 +70,7 @@ internal sealed class PipelinesRequestHandler(IRegistrationBroker broker, Pipeli
         return (await broker.ListPipelinesAsync(ct)).ToAppResult();
     }
 
+    /// <inheritdoc />
     public async ValueTask<AppResult<IReadOnlyList<PipelineStageModel>>> HandleAsync(ListPipelineStagesQuery message, CancellationToken ct)
     {
         var (pipelineId, resolvedCaller) = message;
@@ -79,6 +83,7 @@ internal sealed class PipelinesRequestHandler(IRegistrationBroker broker, Pipeli
         return AppResult<IReadOnlyList<PipelineStageModel>>.Ok(values);
     }
 
+    /// <inheritdoc />
     public async ValueTask<AppResult<bool>> HandleAsync(SavePipelineStageCommand message, CancellationToken ct)
     {
         var (pipelineId, schedule, resolvedCaller) = message;
@@ -92,6 +97,7 @@ internal sealed class PipelinesRequestHandler(IRegistrationBroker broker, Pipeli
         return (await stages.SaveAsync(scope.Pipeline, scope.PostSource, schedule, seedOnly: false, ct)).ToAppResult();
     }
 
+    /// <inheritdoc />
     public async ValueTask<AppResult<IReadOnlyList<PipelineDiscoveryModel>>> HandleAsync(ListPipelineDiscoveriesQuery message, CancellationToken ct)
     {
         var (pipelineId, state, offset, limit, resolvedCaller) = message;
@@ -128,6 +134,7 @@ internal sealed class PipelinesRequestHandler(IRegistrationBroker broker, Pipeli
         return (pipeline, source);
     }
 
+    /// <inheritdoc />
     public async ValueTask<AppResult<PipelineModel>> HandleAsync(DeclarePipelineCommand message, CancellationToken ct)
     {
         var (declaration, resolvedCaller) = message;

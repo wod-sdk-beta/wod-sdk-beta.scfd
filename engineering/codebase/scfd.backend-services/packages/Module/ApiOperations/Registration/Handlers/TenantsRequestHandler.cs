@@ -17,6 +17,7 @@ internal sealed class TenantsRequestHandler(IRegistrationBroker broker)
         ICommandHandler<RegisterTenantCommand, AppResult<TenantModel>>,
         ICommandHandler<IssueTenantApiKeyCommand, AppResult<IssuedApiKeyModel>>
 {
+    /// <inheritdoc />
     public async ValueTask<AppResult<IReadOnlyList<TenantModel>>> HandleAsync(ListTenantsQuery message, CancellationToken ct)
     {
         var resolvedCaller = message.Caller;
@@ -30,6 +31,7 @@ internal sealed class TenantsRequestHandler(IRegistrationBroker broker)
             tenant => AppResult<IReadOnlyList<TenantModel>>.Ok([tenant]), appFailure => AppResult<IReadOnlyList<TenantModel>>.Fail(appFailure));
     }
 
+    /// <inheritdoc />
     public async ValueTask<AppResult<TenantModel>> HandleAsync(GetTenantQuery message, CancellationToken ct)
     {
         var (tenantId, resolvedCaller) = message;
@@ -42,6 +44,7 @@ internal sealed class TenantsRequestHandler(IRegistrationBroker broker)
         return (await broker.GetTenantAsync(tenantId, ct)).ToAppResult();
     }
 
+    /// <inheritdoc />
     public async ValueTask<AppResult<IReadOnlyList<ApiKeyModel>>> HandleAsync(ListTenantApiKeysQuery message, CancellationToken ct)
     {
         var tenantId = message.TenantId;
@@ -49,6 +52,7 @@ internal sealed class TenantsRequestHandler(IRegistrationBroker broker)
         return (await broker.ListApiKeysAsync(tenantId, ct)).ToAppResult();
     }
 
+    /// <inheritdoc />
     public async ValueTask<AppResult<ApiKeyModel>> HandleAsync(RevokeTenantApiKeyCommand message, CancellationToken ct)
     {
         var (tenantId, keyId) = message;
@@ -56,6 +60,7 @@ internal sealed class TenantsRequestHandler(IRegistrationBroker broker)
         return (await broker.RevokeApiKeyAsync(tenantId, keyId, ct)).ToAppResult();
     }
 
+    /// <inheritdoc />
     public async ValueTask<AppResult<TenantModel>> HandleAsync(RegisterTenantCommand message, CancellationToken ct)
     {
         var registration = message.Registration;
@@ -63,6 +68,7 @@ internal sealed class TenantsRequestHandler(IRegistrationBroker broker)
         return (await broker.RegisterTenantAsync(registration, ct)).ToAppResult();
     }
 
+    /// <inheritdoc />
     public async ValueTask<AppResult<IssuedApiKeyModel>> HandleAsync(IssueTenantApiKeyCommand message, CancellationToken ct)
     {
         var (tenantId, issue) = message;

@@ -10,6 +10,7 @@ namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.ApiOperations.Registration.Handlers;
 internal sealed class ApiKeysRequestHandler(IRegistrationBroker broker)
     : IQueryHandler<GetApiKeyQuery, AppResult<ApiKeyModel>>
 {
+    /// <inheritdoc />
     public async ValueTask<AppResult<ApiKeyModel>> HandleAsync(GetApiKeyQuery message, CancellationToken ct)
     {
         var keyId = message.KeyId;

@@ -21,6 +21,7 @@ internal sealed class ModuleRunBroker(
     IEnumerable<ISourceAdapter> adapters,
     TimeProvider clock, IServiceProvider services) : IRunBroker
 {
+    /// <inheritdoc />
     public async Task<Result<RunModel>> StartAsync(Guid pipelineId, WorkKind kind = WorkKind.Capture, CancellationToken cancellationToken = default)
     {
         if (!Enum.IsDefined(kind))
@@ -47,6 +48,7 @@ internal sealed class ModuleRunBroker(
         return await GetAsync(((Result<Guid>.Success)queued).Value, cancellationToken);
     }
 
+    /// <inheritdoc />
     public async Task<Result<RunModel>> GetAsync(Guid runId, CancellationToken cancellationToken = default)
     {
         await using NpgsqlConnection connection = await database.OpenConnectionAsync(cancellationToken);
@@ -58,6 +60,7 @@ internal sealed class ModuleRunBroker(
             : Result<RunModel>.Fail(AppErrorFactory.NotFound("The run was not found."));
     }
 
+    /// <inheritdoc />
     public async Task<Result<IReadOnlyList<RunModel>>> ListAsync(Guid pipelineId, int limit = 50,
         CancellationToken cancellationToken = default)
     {
@@ -139,6 +142,7 @@ internal sealed class ModuleRunBroker(
         ORDER BY p.id
         """;
 
+    /// <inheritdoc />
     public async Task<Result<PostSourceRunPage>> ListByPostSourceAsync(Guid postSourceId, PostSourceRunQuery query, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(query);
@@ -203,6 +207,7 @@ internal sealed class ModuleRunBroker(
             rangedTotal ?? counts.Matching(query.PipelineId, query.IsAttentionNeeded), counts));
     }
 
+    /// <inheritdoc />
     public async Task<Result<RunModel>> CancelAsync(Guid runId, CancellationToken cancellationToken = default)
     {
         await using NpgsqlConnection connection = await database.OpenConnectionAsync(cancellationToken);
@@ -221,6 +226,7 @@ internal sealed class ModuleRunBroker(
         return await GetAsync(runId, cancellationToken);
     }
 
+    /// <inheritdoc />
     public async Task<Result<PipelineModel>> SetPausedAsync(Guid pipelineId, bool isPaused, CancellationToken cancellationToken = default)
     {
         if (await registry.GetPipelineAsync(pipelineId, cancellationToken) is not Result<PipelineModel>.Success { Value: var pipeline })
@@ -245,6 +251,7 @@ internal sealed class ModuleRunBroker(
         return await registry.GetPipelineAsync(pipelineId, cancellationToken);
     }
 
+    /// <inheritdoc />
     public async Task<Result<IReadOnlyList<HostHealthModel>>> HostsAsync(CancellationToken cancellationToken = default)
     {
         await using NpgsqlConnection connection = await database.OpenConnectionAsync(cancellationToken);
@@ -269,6 +276,7 @@ internal sealed class ModuleRunBroker(
         return Result<IReadOnlyList<HostHealthModel>>.Ok(hosts);
     }
 
+    /// <inheritdoc />
     public async Task<Result<PostSourceHealthModel>> SetReadingPaceAsync(Guid postSourceId, int minDelayMs, CancellationToken cancellationToken = default)
     {
         if (minDelayMs is < PostSourceConstants.MinReadingDelayMs or > PostSourceConstants.MaxReadingDelayMs)

@@ -1,12 +1,4 @@
-# W2 interface documentation enforcement for the SCFD search and consumer read contracts.
-[packages/Abstractions/Search/*.cs]
-dotnet_diagnostic.W2DOC001.severity = error
-
-[packages/Client/Reads/*.cs]
-dotnet_diagnostic.W2DOC001.severity = error
-
-[packages/Module/Search/*.cs]
-dotnet_diagnostic.W2DOC001.severity = error
-
-[packages/Module/ApiOperations/Search/**/*.cs]
+# W2 interface documentation enforcement: every implementation of an interface member carries a root-level <inheritdoc />.
+# The analyzer is referenced by packages/{Abstractions,Client,Module} and sources/{Abstractions,Collection} (Directory.Build.props).
+[*.cs]
 dotnet_diagnostic.W2DOC001.severity = error

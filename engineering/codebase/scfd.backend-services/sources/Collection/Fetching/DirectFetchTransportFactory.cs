@@ -5,10 +5,12 @@ namespace WoW.Two.Sdk.Beta.Be.Sources.Fetching;
 /// <summary>Provides the default guarded route from the host's own public connection.</summary>
 internal sealed class DirectFetchTransportFactory(IHttpClientFactory clients) : IFetchTransportFactory
 {
+    /// <inheritdoc />
     public ValueTask<IFetchTransportLease> AcquireAsync(
         Uri destination, CookieContainer? runCookies = null, CancellationToken cancellationToken = default) =>
         AcquireAsync(destination, runCookies, allowPrefix: false, cancellationToken);
 
+    /// <inheritdoc />
     public ValueTask<IFetchTransportLease> AcquireAsync(
         Uri destination,
         CookieContainer? runCookies,
@@ -24,12 +26,18 @@ internal sealed class DirectFetchTransportFactory(IHttpClientFactory clients) : 
 
     private sealed class DirectLease(HttpClient client, Uri origin, CookieContainer? cookies, bool allowPrefix) : IFetchTransportLease
     {
+        /// <inheritdoc />
         public HttpClient Client { get; } = client;
+        /// <inheritdoc />
         public CookieContainer? Cookies { get; } = cookies;
+        /// <inheritdoc />
         public bool IsPrivate => Cookies is not null;
+        /// <inheritdoc />
         public string RouteKey => "direct";
+        /// <inheritdoc />
         public bool CanStopBodyEarly => allowPrefix;
 
+        /// <inheritdoc />
         public bool IsAllowed(Uri destination)
         {
             return destination.Scheme is "http" or "https" && destination.UserInfo.Length == 0
@@ -38,6 +46,7 @@ internal sealed class DirectFetchTransportFactory(IHttpClientFactory clients) : 
                     || origin.Scheme == "http" && origin.IsDefaultPort && destination.Scheme == "https" && destination.IsDefaultPort);
         }
 
+        /// <inheritdoc />
         public ValueTask DisposeAsync()
         {
             Client.Dispose();

@@ -22,6 +22,7 @@ internal sealed class PostSourceOverviewRequestHandler(IPostSourceOverviewBroker
         IQueryHandler<GetProcessedPostSourcePostQuery, AppResult<PostSourceProcessedPostDetailsModel>>,
         IQueryHandler<ListPostRevisionsQuery, AppResult<IReadOnlyList<PostRevisionModel>>>
 {
+    /// <inheritdoc />
     public async ValueTask<AppResult<IReadOnlyList<PostSourceOverviewModel>>> HandleAsync(ListPostSourceOverviewsQuery message, CancellationToken ct)
     {
         if (message.Caller is null)
@@ -30,6 +31,7 @@ internal sealed class PostSourceOverviewRequestHandler(IPostSourceOverviewBroker
         return (await overview.ListOverviewAsync(ct)).ToAppResult();
     }
 
+    /// <inheritdoc />
     public async ValueTask<AppResult<PostSourceSummaryModel>> HandleAsync(GetPostSourceSummaryQuery message, CancellationToken ct)
     {
         var (postSourceId, resolvedCaller) = message;
@@ -40,6 +42,7 @@ internal sealed class PostSourceOverviewRequestHandler(IPostSourceOverviewBroker
         return (await overview.GetSummaryAsync(postSourceId, ct)).ToAppResult();
     }
 
+    /// <inheritdoc />
     public async ValueTask<AppResult<IReadOnlyList<PostSourcePostModel>>> HandleAsync(ListPostSourcePostsQuery message, CancellationToken ct)
     {
         var (postSourceId, limit, resolvedCaller) = message;
@@ -50,6 +53,7 @@ internal sealed class PostSourceOverviewRequestHandler(IPostSourceOverviewBroker
         return (await overview.ListPostSourcePostsAsync(postSourceId, limit, ct)).ToAppResult();
     }
 
+    /// <inheritdoc />
     public async ValueTask<AppResult<PostSourcePostPage>> HandleAsync(SearchPostSourcePostsQuery message, CancellationToken ct)
     {
         var (postSourceId, query, resolvedCaller) = message;
@@ -60,6 +64,7 @@ internal sealed class PostSourceOverviewRequestHandler(IPostSourceOverviewBroker
         return (await overview.QueryPostSourcePostsAsync(postSourceId, query, ct)).ToAppResult();
     }
 
+    /// <inheritdoc />
     public async ValueTask<AppResult<PostSourceProcessedPage>> HandleAsync(ListProcessedPostSourcePostsQuery message, CancellationToken ct)
     {
         var (postSourceId, query, resolvedCaller) = message;
@@ -70,6 +75,7 @@ internal sealed class PostSourceOverviewRequestHandler(IPostSourceOverviewBroker
         return (await overview.QueryPostSourceProcessedAsync(postSourceId, query, ct)).ToAppResult();
     }
 
+    /// <inheritdoc />
     public async ValueTask<AppResult<PostSourceProcessedPostDetailsModel>> HandleAsync(GetProcessedPostSourcePostQuery message, CancellationToken ct)
     {
         var (postSourceId, postId, resolvedCaller) = message;
@@ -80,6 +86,7 @@ internal sealed class PostSourceOverviewRequestHandler(IPostSourceOverviewBroker
         return (await overview.GetPostSourceProcessedPostAsync(postSourceId, postId, ct)).ToAppResult();
     }
 
+    /// <inheritdoc />
     public async ValueTask<AppResult<IReadOnlyList<PostRevisionModel>>> HandleAsync(ListPostRevisionsQuery message, CancellationToken ct)
     {
         var (postId, resolvedCaller) = message;

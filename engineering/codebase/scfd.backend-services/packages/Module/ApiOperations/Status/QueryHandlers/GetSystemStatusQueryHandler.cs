@@ -11,6 +11,7 @@ namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.ApiOperations.Status.QueryHandlers;
 internal sealed class GetSystemStatusQueryHandler(IHostEnvironment environment, IOptions<ScfdEngineOptions> worker)
     : IQueryHandler<GetSystemStatusQuery, AppResult<SystemStatusModel>>
 {
+    /// <inheritdoc />
     public ValueTask<AppResult<SystemStatusModel>> HandleAsync(GetSystemStatusQuery query, CancellationToken cancellationToken)
     {
         var version = Assembly.Load(environment.ApplicationName)

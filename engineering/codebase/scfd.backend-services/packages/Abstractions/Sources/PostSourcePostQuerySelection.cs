@@ -355,6 +355,7 @@ internal sealed class PostSourceQuerySelection<TItem>
 
     private readonly record struct SortKey(int Group, long Date, DateTimeOffset At, Guid PostId) : IComparable<SortKey>
     {
+        /// <inheritdoc />
         public int CompareTo(SortKey other)
         {
             var order = Group.CompareTo(other.Group);

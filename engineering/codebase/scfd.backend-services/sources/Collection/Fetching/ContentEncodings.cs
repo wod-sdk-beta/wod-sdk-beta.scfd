@@ -69,6 +69,7 @@ internal sealed class ContentDecoder : IAsyncDisposable
             && BinaryPrimitives.ReadUInt32LittleEndian(wire.Tail[(GzipTrailerBytes - sizeof(uint))..]) == (uint)decodedBytes;
     }
 
+    /// <inheritdoc />
     public ValueTask DisposeAsync() => Stream.DisposeAsync();
 }
 

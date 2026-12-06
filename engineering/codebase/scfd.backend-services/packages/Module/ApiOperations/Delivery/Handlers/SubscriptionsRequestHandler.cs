@@ -18,6 +18,7 @@ internal sealed class SubscriptionsRequestHandler(IDeliveryBroker delivery)
         ICommandHandler<SetSubscriptionStateCommand, AppResult<SubscriptionModel>>,
         ICommandHandler<SubscribeToPostsCommand, AppResult<SubscriptionModel>>
 {
+    /// <inheritdoc />
     public async ValueTask<AppResult<IReadOnlyList<SubscriptionModel>>> HandleAsync(ListSubscriptionsQuery message, CancellationToken ct)
     {
         var (tenantId, resolvedCaller) = message;
@@ -35,6 +36,7 @@ internal sealed class SubscriptionsRequestHandler(IDeliveryBroker delivery)
         return (await delivery.ListSubscriptionsAsync(caller.IsOperator ? tenantId : caller.TenantId, ct)).ToAppResult();
     }
 
+    /// <inheritdoc />
     public async ValueTask<AppResult<SubscriptionModel>> HandleAsync(GetSubscriptionQuery message, CancellationToken ct)
     {
         var (subscriptionId, resolvedCaller) = message;
@@ -45,6 +47,7 @@ internal sealed class SubscriptionsRequestHandler(IDeliveryBroker delivery)
             : AppResult<SubscriptionModel>.Ok(subscription);
     }
 
+    /// <inheritdoc />
     public async ValueTask<AppResult<CursorPage<DeliveryEvent>>> HandleAsync(PullSubscriptionEventsQuery message, CancellationToken ct)
     {
         var (subscriptionId, cursor, limit, resolvedCaller) = message;
@@ -55,6 +58,7 @@ internal sealed class SubscriptionsRequestHandler(IDeliveryBroker delivery)
         return (await delivery.PullAsync(subscriptionId, cursor, limit, ct)).ToAppResult();
     }
 
+    /// <inheritdoc />
     public async ValueTask<AppResult<SelectorUpdateModel>> HandleAsync(SetSubscriptionSelectorCommand message, CancellationToken ct)
     {
         var (subscriptionId, change, resolvedCaller) = message;
@@ -69,6 +73,7 @@ internal sealed class SubscriptionsRequestHandler(IDeliveryBroker delivery)
         return (await delivery.SetSelectorAsync(subscriptionId, named, ct)).ToAppResult();
     }
 
+    /// <inheritdoc />
     public async ValueTask<AppResult<SubscriptionModel>> HandleAsync(SetSubscriptionStateCommand message, CancellationToken ct)
     {
         var (subscriptionId, change, resolvedCaller) = message;
@@ -92,6 +97,7 @@ internal sealed class SubscriptionsRequestHandler(IDeliveryBroker delivery)
         return caller.IsOperator || subscription.TenantId == caller.TenantId ? subscription : null;
     }
 
+    /// <inheritdoc />
     public async ValueTask<AppResult<SubscriptionModel>> HandleAsync(SubscribeToPostsCommand message, CancellationToken ct)
     {
         var (declaration, resolvedCaller) = message;

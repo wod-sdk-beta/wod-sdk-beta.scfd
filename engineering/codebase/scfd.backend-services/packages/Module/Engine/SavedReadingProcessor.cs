@@ -7,10 +7,13 @@ namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Engine;
 /// <summary>Produces a model-free summary of the fields the reader saved.</summary>
 internal sealed class SavedReadingProcessor : ICaptureProcessor
 {
+    /// <inheritdoc />
     public string Key => ICaptureProcessor.DefaultKey;
 
+    /// <inheritdoc />
     public string Label => "Saved reading";
 
+    /// <inheritdoc />
     public Task<CaptureProcessResult> ProcessAsync(CaptureProcessInput input, CancellationToken cancellationToken = default)
     {
         JsonElement? listing = input.Extras.TryGetValue("listing", out var facts) ? facts : null;

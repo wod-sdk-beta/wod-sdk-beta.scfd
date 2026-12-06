@@ -56,12 +56,16 @@ internal static class PostSourceRequestGate
     private sealed class RequestLease(IFetchHostLease lease, TimeProvider clock, TimeSpan gap, FetchOutcome outcome,
         TimeSpan? retryAfter) : IPostSourceRequestLease
     {
+        /// <inheritdoc />
         public FetchOutcome Outcome { get; } = outcome;
+        /// <inheritdoc />
         public TimeSpan? RetryAfter { get; } = retryAfter;
 
+        /// <inheritdoc />
         public Task CompleteAsync(FetchOutcome result, CancellationToken cancellationToken = default)
             => CompleteAsync(result, null, cancellationToken);
 
+        /// <inheritdoc />
         public async Task CompleteAsync(FetchOutcome result, TimeSpan? cooldown, CancellationToken cancellationToken)
         {
             if (Outcome != FetchOutcome.Ok)
@@ -86,6 +90,7 @@ internal static class PostSourceRequestGate
             await lease.SaveAsync(cancellationToken);
         }
 
+        /// <inheritdoc />
         public ValueTask DisposeAsync() => lease.DisposeAsync();
     }
 }

@@ -28,6 +28,7 @@ internal sealed class PostSourcesRequestHandler(IRegistrationBroker broker, Post
     private const string OperatorPublisher =
         "Only an operator names a source's publisher; omit postPublisherId and the source takes its site's.";
 
+    /// <inheritdoc />
     public async ValueTask<AppResult<PostSourceModel>> HandleAsync(UpdatePostSourceCommand message, CancellationToken ct)
     {
         var (postSourceId, update) = message;
@@ -35,6 +36,7 @@ internal sealed class PostSourcesRequestHandler(IRegistrationBroker broker, Post
         return (await broker.UpdatePostSourceAsync(postSourceId, update, ct)).ToAppResult();
     }
 
+    /// <inheritdoc />
     public async ValueTask<AppResult<IReadOnlyList<PostPublisherModel>>> HandleAsync(ListPostPublishersQuery message, CancellationToken ct)
     {
         if (message.Caller is null)
@@ -43,6 +45,7 @@ internal sealed class PostSourcesRequestHandler(IRegistrationBroker broker, Post
         return (await broker.ListPostPublishersAsync(ct)).ToAppResult();
     }
 
+    /// <inheritdoc />
     public async ValueTask<AppResult<PostSourceModel>> HandleAsync(GetPostSourceQuery message, CancellationToken ct)
     {
         var (postSourceId, resolvedCaller) = message;
@@ -53,6 +56,7 @@ internal sealed class PostSourcesRequestHandler(IRegistrationBroker broker, Post
         return (await broker.GetPostSourceAsync(postSourceId, ct)).ToAppResult();
     }
 
+    /// <inheritdoc />
     public async ValueTask<AppResult<PostSourceCapabilitiesModel>> HandleAsync(GetPostSourceCapabilitiesQuery message, CancellationToken ct)
     {
         var (postSourceId, resolvedCaller) = message;
@@ -65,6 +69,7 @@ internal sealed class PostSourcesRequestHandler(IRegistrationBroker broker, Post
         return AppResult<PostSourceCapabilitiesModel>.Ok(capabilities.Describe(source));
     }
 
+    /// <inheritdoc />
     public async ValueTask<AppResult<IReadOnlyList<PostSourceModel>>> HandleAsync(ListPostSourcesQuery message, CancellationToken ct)
     {
         if (message.Caller is null)
@@ -73,6 +78,7 @@ internal sealed class PostSourcesRequestHandler(IRegistrationBroker broker, Post
         return (await broker.ListPostSourcesAsync(ct)).ToAppResult();
     }
 
+    /// <inheritdoc />
     public async ValueTask<AppResult<PostSourceModel>> HandleAsync(RegisterPostSourceCommand message, CancellationToken ct)
     {
         var (registration, resolvedCaller) = message;
