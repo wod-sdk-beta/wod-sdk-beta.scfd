@@ -13,8 +13,8 @@ public static class ScfdPostSourceCatalogServiceCollectionExtensions
     /// <param name="services">The service collection.</param>
     public static IServiceCollection AddScfdPostSourceCatalog(this IServiceCollection services)
     {
-        services.TryAddScoped<PostSourceCatalogStore>();
-        services.TryAddScoped<IPostSourceCatalogRecords>(provider => provider.GetRequiredService<PostSourceCatalogStore>());
+        services.TryAddScoped<PostgresPostSourceCatalogRepository>();
+        services.TryAddScoped<IPostSourceCatalogRecords>(provider => provider.GetRequiredService<PostgresPostSourceCatalogRepository>());
         services.TryAddScoped<PostSourceCatalogBroker>();
         services.TryAddScoped<PostSourceCatalogReconciler>();
         return services;

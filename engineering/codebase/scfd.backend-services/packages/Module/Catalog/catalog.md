@@ -6,7 +6,7 @@ records the choice, and an off source never schedules, captures, is processed by
 
 | Implements (Abstractions) | Over |
 |---|---|
-| `Sources.IPostSourceCatalog` (declared by `sources/Module`) · `IPostSourceCatalogRecords` → `PostSourceCatalogStore` · `CatalogPostSourceModel` | `scfd.catalog_sources`, `scfd.post_sources.catalog_key` (migration `019-source-catalog`) |
+| `Sources.IPostSourceCatalog` (declared by `sources/Module`) · `IPostSourceCatalogRecords` → `PostgresPostSourceCatalogRepository` · `CatalogPostSourceModel` | `scfd.catalog_sources`, `scfd.post_sources.catalog_key` (migration `019-source-catalog`) |
 
 - Table: `scfd.catalog_sources` (`key` pk, `is_turned_on`, `updated_at`, `updated_by`), one record per entry the instance decided
   on. No record and no stamped source is `new`; a stamped source with no record reads `on`.

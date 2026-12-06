@@ -6,7 +6,7 @@ namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Catalog;
 /// <summary>Keeps existing sources on when the catalog arrives: stamps the key of the entry each source belongs to and records the
 /// stamped entries that have no record as <c>on</c>, changed by <c>existing</c>.</summary>
 /// <remarks>It never changes an existing record, and a rerun changes nothing.</remarks>
-internal sealed class PostSourceCatalogReconciler(IEnumerable<IPostSourceCatalog> catalogs, PostSourceCatalogStore store)
+internal sealed class PostSourceCatalogReconciler(IEnumerable<IPostSourceCatalog> catalogs, PostgresPostSourceCatalogRepository repository)
 {
     internal async Task ReconcileAsync(CancellationToken cancellationToken)
     {
@@ -14,9 +14,9 @@ internal sealed class PostSourceCatalogReconciler(IEnumerable<IPostSourceCatalog
         {
             var links = await catalog.FindPostSourcesAsync(cancellationToken);
             foreach (var entry in links.GroupBy(link => link.EntryKey, StringComparer.Ordinal))
-                await store.StampAsync(entry.Key, [.. entry.Select(link => link.PostSourceId).Distinct()], cancellationToken);
+                await repository.StampAsync(entry.Key, [.. entry.Select(link => link.PostSourceId).Distinct()], cancellationToken);
         }
-        await store.RecordExistingAsync(cancellationToken);
+        await repository.RecordExistingAsync(cancellationToken);
     }
 }
 

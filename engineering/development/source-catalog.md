@@ -93,7 +93,7 @@ it, and every gate reads it when it acts, not when the work was queued.
 | Capture | the work claim (`ScfdEngine.ClaimAsync`) | leaves its queued work queued and unclaimed |
 | Capture writes and imports | `ModulePostBroker.SaveCaptureAsync` | refused |
 | AI: tags, extraction, subjects, re-runs, the Post Content Processing stage | the model-processing fragments (`PostTagsStore.AutoSql`, `ModeSql`), re-checked at claim | reads as `off`: queues nothing, and drops queued work at claim as mode `off` does; `processing rerun` restores it |
-| Image copies | the source-asset worker (`PostSourceAssetStore`) | leaves its queued copies queued and unfetched |
+| Image copies | the source-asset worker (`PostgresPostSourceAssetRepository`) | leaves its queued copies queued and unfetched |
 | Delivery | the event writes and the selector scope | writes no event for a post whose every link is an off source |
 | Section staging at boot | `ReconcileScfdPostSourceSectionsAsync` | is skipped |
 

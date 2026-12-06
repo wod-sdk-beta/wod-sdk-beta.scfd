@@ -18,7 +18,7 @@ public sealed record CatalogRecord(string Key, bool IsTurnedOn, DateTimeOffset U
 /// switch cannot race a run being queued.</remarks>
 /// <param name="dataSource">The module's keyed data source.</param>
 /// <param name="clock">The clock the records are stamped with.</param>
-public sealed class PostSourceCatalogStore([FromKeyedServices(ScfdModuleConstants.ServiceKey)] NpgsqlDataSource dataSource, TimeProvider clock)
+public sealed class PostgresPostSourceCatalogRepository([FromKeyedServices(ScfdModuleConstants.ServiceKey)] NpgsqlDataSource dataSource, TimeProvider clock)
     : IPostSourceCatalogRecords
 {
     private const string SchedulerLock = "SELECT pg_advisory_xact_lock(hashtextextended('scfd:scheduler',0))";

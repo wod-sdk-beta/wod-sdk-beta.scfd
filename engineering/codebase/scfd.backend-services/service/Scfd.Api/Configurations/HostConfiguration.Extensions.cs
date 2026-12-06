@@ -63,7 +63,7 @@ public static partial class HostConfiguration
     /// <summary>Enables the private source asset worker when a Files service is configured.</summary>
     private static WebApplicationBuilder AddPostSourceAssets(this WebApplicationBuilder builder)
     {
-        builder.Services.AddSingleton<IPostSourceImagePolicyRepository, PostSourceImagePolicyStore>();
+        builder.Services.AddSingleton<IPostSourceImagePolicyRepository, PostgresPostSourceImagePolicyRepository>();
         var configuration = builder.Configuration.GetSection("Scfd:Assets:Files");
 
         if (string.IsNullOrWhiteSpace(configuration["BaseAddress"]))
@@ -72,7 +72,7 @@ public static partial class HostConfiguration
         builder.Services.AddFilesClient(options => configuration.Bind(options))
             .ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler { AllowAutoRedirect = false });
         builder.Services.AddSingleton<PostSourceMediaRules>();
-        builder.Services.AddSingleton<IPostSourceAssetRepository, PostSourceAssetStore>();
+        builder.Services.AddSingleton<IPostSourceAssetRepository, PostgresPostSourceAssetRepository>();
         builder.Services.AddHostedService<PostSourceAssetWorker>();
         return builder;
     }

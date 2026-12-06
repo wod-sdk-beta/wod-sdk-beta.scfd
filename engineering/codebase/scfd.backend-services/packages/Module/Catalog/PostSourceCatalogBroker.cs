@@ -9,8 +9,8 @@ namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Catalog;
 /// no catalog registered it is empty. An entry is <c>new</c> with no record and no source set up, <c>on</c> with a record that is on, or
 /// with no record and a source set up, and <c>off</c> with a record that is off.</remarks>
 /// <param name="catalogs">The catalogs the host registered.</param>
-/// <param name="store">The instance's records.</param>
-public sealed class PostSourceCatalogBroker(IEnumerable<IPostSourceCatalog> catalogs, PostSourceCatalogStore store)
+/// <param name="repository">The instance's records.</param>
+public sealed class PostSourceCatalogBroker(IEnumerable<IPostSourceCatalog> catalogs, PostgresPostSourceCatalogRepository repository)
 {
     /// <summary>Lists every registered entry with its state, record and the sources it set up.</summary>
     /// <param name="cancellationToken">The token that cancels the call.</param>
@@ -21,8 +21,8 @@ public sealed class PostSourceCatalogBroker(IEnumerable<IPostSourceCatalog> cata
         if (entries.Count == 0)
             return [];
 
-        var records = await store.ListRecordsAsync(cancellationToken);
-        var stamped = await store.StampedPostSourcesAsync(cancellationToken);
+        var records = await repository.ListRecordsAsync(cancellationToken);
+        var stamped = await repository.StampedPostSourcesAsync(cancellationToken);
 
         return [.. entries.Select(entry => Model(entry, records, stamped))];
     }
@@ -58,9 +58,9 @@ public sealed class PostSourceCatalogBroker(IEnumerable<IPostSourceCatalog> cata
             if (setUp is not Result<CatalogSetUp>.Success { Value: var value })
                 return Result<CatalogPostSourceModel>.Fail(AppErrorFactory.Conflict(((Result<CatalogSetUp>.Failure)setUp).Error.Message));
 
-            await store.StampAsync(key, value.PostSourceIds, cancellationToken);
+            await repository.StampAsync(key, value.PostSourceIds, cancellationToken);
         }
-        await store.SetAsync(key, isTurnedOn, updatedBy, cancellationToken);
+        await repository.SetAsync(key, isTurnedOn, updatedBy, cancellationToken);
 
         return Result<CatalogPostSourceModel>.Ok((await ListAsync(cancellationToken)).Single(model => model.Key == key));
     }

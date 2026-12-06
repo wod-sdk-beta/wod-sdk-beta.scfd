@@ -17,7 +17,7 @@ namespace Scfd.Infrastructure.Media.BackgroundServices;
 /// <summary>Copies eligible source images through SCFD's guarded fetcher and the Files upload API, while the host's engine worker
 /// is enabled (<c>Scfd:Worker:Enabled</c>): a host with the worker off reads nothing from source hosts and uploads nothing.</summary>
 internal sealed class PostSourceAssetWorker(
-    IPostSourceAssetRepository store,
+    IPostSourceAssetRepository repository,
     IPostSourceImagePolicyRepository imagePolicy,
     PostSourceMediaRules mediaRules,
     IPageFetcher fetcher,
@@ -44,10 +44,10 @@ internal sealed class PostSourceAssetWorker(
             {
                 if (clock.GetUtcNow() >= scanAt)
                 {
-                    await store.QueueMissingAsync(await mediaRules.ListAsync(stoppingToken), stoppingToken);
+                    await repository.QueueMissingAsync(await mediaRules.ListAsync(stoppingToken), stoppingToken);
                     scanAt = clock.GetUtcNow() + ScanInterval;
                 }
-                if (await store.ClaimAsync(await mediaRules.ListAsync(stoppingToken), stoppingToken) is { } asset)
+                if (await repository.ClaimAsync(await mediaRules.ListAsync(stoppingToken), stoppingToken) is { } asset)
                     await CopyAsync(asset, stoppingToken);
                 else
                     await Task.Delay(TimeSpan.FromSeconds(5), clock, stoppingToken);
@@ -71,7 +71,7 @@ internal sealed class PostSourceAssetWorker(
 
         if (!Uri.TryCreate(asset.Url, UriKind.Absolute, out Uri? origin) || !policy.Allows(origin))
         {
-            await store.FinishAsync(asset.Id, null, TimeSpan.FromDays(7), PostSourceAssetOutcomes.Rejected, null, ct);
+            await repository.FinishAsync(asset.Id, null, TimeSpan.FromDays(7), PostSourceAssetOutcomes.Rejected, null, ct);
             return;
         }
 
@@ -97,7 +97,7 @@ internal sealed class PostSourceAssetWorker(
         {
             var wait = result.Outcome is FetchOutcome.Ok or FetchOutcome.Gone or FetchOutcome.RobotsDisallowed
                 ? TimeSpan.FromDays(1) : result.RetryAfter ?? TimeSpan.FromHours(1);
-            await store.FinishAsync(asset.Id, null, wait, refusal ?? PostSourceAssetOutcomes.Empty, null, ct);
+            await repository.FinishAsync(asset.Id, null, wait, refusal ?? PostSourceAssetOutcomes.Empty, null, ct);
             return;
         }
 
@@ -111,12 +111,12 @@ internal sealed class PostSourceAssetWorker(
             VariantPresets = asset.Favicon ? [] : await imagePolicy.ReadAsync(deadline.Token),
         }, deadline.Token);
         if (saved is Result<FileModel>.Success success)
-            await store.FinishAsync(asset.Id, success.Value.Id.Value, TimeSpan.Zero, PostSourceAssetOutcomes.Copied, document.Body.Length, ct);
+            await repository.FinishAsync(asset.Id, success.Value.Id.Value, TimeSpan.Zero, PostSourceAssetOutcomes.Copied, document.Body.Length, ct);
         else if (saved is Result<FileModel>.Failure failure)
         {
             logger.LogWarning("Files declined source asset {AssetId}: {Reason}", asset.Id, failure.Error.Message);
             // The claim already set this delay; finishing records why the copy is waiting.
-            await store.FinishAsync(asset.Id, null, TimeSpan.FromMinutes(15), PostSourceAssetOutcomes.FilesDeclined, null, ct);
+            await repository.FinishAsync(asset.Id, null, TimeSpan.FromMinutes(15), PostSourceAssetOutcomes.FilesDeclined, null, ct);
         }
     }
 

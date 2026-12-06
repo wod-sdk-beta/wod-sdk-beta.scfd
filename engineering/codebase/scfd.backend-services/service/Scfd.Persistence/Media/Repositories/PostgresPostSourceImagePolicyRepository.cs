@@ -6,7 +6,8 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Module;
 namespace Scfd.Persistence.Media.Repositories;
 
 /// <summary>Stores the instance policy for collected post images in SCFD's database.</summary>
-public sealed class PostSourceImagePolicyStore([FromKeyedServices(ScfdModuleConstants.ServiceKey)] NpgsqlDataSource database) : IPostSourceImagePolicyRepository
+public sealed class PostgresPostSourceImagePolicyRepository([FromKeyedServices(ScfdModuleConstants.ServiceKey)] NpgsqlDataSource database)
+    : IPostSourceImagePolicyRepository
 {
     public async Task<string[]> ReadAsync(CancellationToken ct)
     {

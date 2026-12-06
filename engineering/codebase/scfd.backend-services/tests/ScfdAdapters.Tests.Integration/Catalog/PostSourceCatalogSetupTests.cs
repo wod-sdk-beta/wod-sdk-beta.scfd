@@ -50,7 +50,7 @@ public sealed class PostSourceCatalogSetupTests
     public async Task OcharoSetup_ShouldSkipAnOffPublisherWhenItNamesNone_AndTurnItOnWhenItNamesIt()
     {
         await using var host = await StartAsync();
-        await host.Scoped<PostSourceCatalogStore>().SetAsync("ocharo.afisha", false, "subject-1");
+        await host.Scoped<PostgresPostSourceCatalogRepository>().SetAsync("ocharo.afisha", false, "subject-1");
 
         var bulk = Value(await host.Scoped<OcharoPostSourceProvisioner>().EnsureAsync());
 
@@ -77,7 +77,7 @@ public sealed class PostSourceCatalogSetupTests
 
         (await host.ScalarAsync<long>("SELECT count(*) FROM scfd.post_sources WHERE catalog_key IS NOT NULL")).Should().Be(0, "a source set up before the catalog carries no key");
 
-        await host.Scoped<PostSourceCatalogStore>().SetAsync("ocharo.anons", false, "subject-1");
+        await host.Scoped<PostgresPostSourceCatalogRepository>().SetAsync("ocharo.anons", false, "subject-1");
 
         await host.Provider.ReconcileScfdPostSourceCatalogAsync(CancellationToken.None);
 
@@ -162,7 +162,7 @@ public sealed class PostSourceCatalogSetupTests
     public async Task MarketplaceSetup_ShouldStampAndTurnOnItsSites_AndSkipAnOffSiteForAProfile()
     {
         await using var host = await StartAsync();
-        await host.Scoped<PostSourceCatalogStore>().SetAsync("marketplace.olx_uz", false, "subject-1");
+        await host.Scoped<PostgresPostSourceCatalogRepository>().SetAsync("marketplace.olx_uz", false, "subject-1");
 
         var setup = Value(await host.Scoped<MarketplaceProvisioner>().EnsureAsync(MarketplaceProfiles.Haven));
 

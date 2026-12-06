@@ -10,7 +10,8 @@ namespace Scfd.Persistence.Media.Repositories;
 /// <summary>Maintains durable, source-scoped media jobs and their private Files references.</summary>
 /// <remarks>A web source's images queue from its own host, and from the image domains its adapter declares
 /// (the supplied source rules), up to its declared limit of images per post, else <see cref="PostSourceConstants.MaxPostImages"/>.</remarks>
-public sealed class PostSourceAssetStore([FromKeyedServices(ScfdModuleConstants.ServiceKey)] NpgsqlDataSource database) : IPostSourceAssetRepository
+public sealed class PostgresPostSourceAssetRepository([FromKeyedServices(ScfdModuleConstants.ServiceKey)] NpgsqlDataSource database)
+    : IPostSourceAssetRepository
 {
     public async Task QueueMissingAsync(IReadOnlyCollection<PostSourceMediaRule> rules, CancellationToken ct)
     {

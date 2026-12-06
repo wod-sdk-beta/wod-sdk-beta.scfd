@@ -70,13 +70,14 @@ public sealed class ModuleRegistrationStoreTests
         (await host.ScalarAsync<DateTime>(publisherTime)).Should().BeCloseTo(host.Clock.GetUtcNow().UtcDateTime, TimeSpan.FromMilliseconds(1));
 
         host.Clock.Advance(TimeSpan.FromHours(1));
-        var store = new PostSourceCatalogStore(host.Services.GetRequiredKeyedService<NpgsqlDataSource>(ScfdModuleConstants.ServiceKey), host.Clock);
-        await store.StampAsync("test.afisha", [source.Id]);
+        var repository = new PostgresPostSourceCatalogRepository(
+            host.Services.GetRequiredKeyedService<NpgsqlDataSource>(ScfdModuleConstants.ServiceKey), host.Clock);
+        await repository.StampAsync("test.afisha", [source.Id]);
         (await host.ScalarAsync<DateTime>(sourceTime)).Should().BeCloseTo(host.Clock.GetUtcNow().UtcDateTime, TimeSpan.FromMilliseconds(1));
 
         host.Clock.Advance(TimeSpan.FromHours(1));
         await host.ScalarAsync<object?>($"UPDATE scfd.post_sources SET catalog_key = NULL, updated_at = NULL WHERE id = '{source.Id}'");
-        await store.RecordSetUpAsync("test.afisha", [source.Id], overrideOff: false);
+        await repository.RecordSetUpAsync("test.afisha", [source.Id], overrideOff: false);
         (await host.ScalarAsync<DateTime>(sourceTime)).Should().BeCloseTo(host.Clock.GetUtcNow().UtcDateTime, TimeSpan.FromMilliseconds(1));
     }
 
