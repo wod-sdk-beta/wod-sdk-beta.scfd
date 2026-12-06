@@ -99,9 +99,40 @@ public sealed class PostSourceRequestGateTests
         repository.Lease.State.NextAllowedAt.Should().Be(Now.AddMinutes(1));
     }
 
+    [Theory]
+    [InlineData(null)]
+    [InlineData(30)]
+    public async Task Completion_moves_the_next_allowed_time_to_the_completion_instant_plus_the_reserved_gap(int? cooldownSeconds)
+    {
+        var repository = new RecordingFetchHostRepository();
+        repository.Lease.State.MinimumDelayMilliseconds = 5000;
+        var clock = new MovableClock();
+
+        await using var reservation = await PostSourceRequestGate.AcquireAsync(repository, "shared.example", clock, default);
+
+        repository.Lease.State.NextAllowedAt.Should().Be(Now.AddSeconds(5));
+
+        // The provider call took two seconds, so the pace restarts from the completion, not from the reservation.
+        clock.Advance(TimeSpan.FromSeconds(2));
+        await reservation.CompleteAsync(FetchOutcome.Ok, cooldownSeconds is { } seconds ? TimeSpan.FromSeconds(seconds) : null, default);
+
+        repository.Lease.Saves.Should().Be(2);
+        repository.Lease.State.NextAllowedAt.Should().Be(Now.AddSeconds(7));
+        if (cooldownSeconds is { } cooldown)
+            repository.Lease.State.RetryAfterUntil.Should().Be(Now.AddSeconds(2 + cooldown));
+        else
+            repository.Lease.State.RetryAfterUntil.Should().BeNull();
+    }
+
     private sealed class FixedClock : TimeProvider
     {
         public override DateTimeOffset GetUtcNow() => Now;
+    }
+    private sealed class MovableClock : TimeProvider
+    {
+        private DateTimeOffset _now = Now;
+        public override DateTimeOffset GetUtcNow() => _now;
+        internal void Advance(TimeSpan by) => _now += by;
     }
     private sealed class RecordingFetchHostRepository : IFetchHostRepository
     {
