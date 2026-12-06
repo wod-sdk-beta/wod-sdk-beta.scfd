@@ -20,6 +20,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Time.Testing;
 using Npgsql;
 using WoW.Two.Sdk.Beta.Be.Files.Store;
 using WoW.Two.Sdk.Beta.Be.Files.Uploads;
@@ -475,7 +476,7 @@ public sealed partial class PostSourceAssetsTests
             new MediaAdapter("late.example.test", declared));
         var shadowed = await fixture.PostSourceAsync("site", "shadowed.example.test", "ownFetch");
         var shop = await fixture.PostSourceAsync("site", "shop.example.test", "ownFetch");
-        var clock = new ManualClock(DateTimeOffset.UtcNow);
+        var clock = fixture.Clock;
         var rules = new PostSourceMediaRules(fixture.Host.Services.GetRequiredService<IServiceScopeFactory>(),
             fixture.Host.Services.GetServices<ISourceAdapter>(), clock);
 
@@ -517,6 +518,7 @@ public sealed partial class PostSourceAssetsTests
         public WebApplication Host { get; } = host;
         public FixtureFetcher Fetcher { get; } = fetcher;
         public FixtureFiles Files { get; } = files;
+        public FakeTimeProvider Clock { get; } = new(new DateTimeOffset(2026, 10, 27, 9, 0, 0, TimeSpan.Zero));
         public HttpClient Client { get; } = ClientFor(host, "hv_SourceAssetOperatorFixture000000");
 
         public static async Task<Fixture> CreateAsync(params ISourceAdapter[] adapters)
@@ -565,7 +567,7 @@ public sealed partial class PostSourceAssetsTests
 
         public PostSourceAssetWorker Worker() => new(Host.Services.GetRequiredService<IPostSourceAssetRepository>(),
             Host.Services.GetRequiredService<IPostSourceImagePolicyRepository>(), Host.Services.GetRequiredService<PostSourceMediaRules>(),
-            Fetcher, Files, TimeProvider.System, new PostSourceAssetWorkerOptions(), NullLogger<PostSourceAssetWorker>.Instance);
+            Fetcher, Files, Clock, new PostSourceAssetWorkerOptions(), NullLogger<PostSourceAssetWorker>.Instance);
 
         public async Task<Lane> PostSourceAsync(string family, string handle, string posture)
         {
@@ -643,12 +645,6 @@ public sealed partial class PostSourceAssetsTests
         {
             Media = media, Steps = [], Plans = new Dictionary<WorkKind, IReadOnlyList<string>>(),
         };
-    }
-
-    private sealed class ManualClock(DateTimeOffset now) : TimeProvider
-    {
-        public override DateTimeOffset GetUtcNow() => now;
-        public void Advance(TimeSpan by) => now += by;
     }
 
     private sealed class FixtureFetcher : IPageFetcher

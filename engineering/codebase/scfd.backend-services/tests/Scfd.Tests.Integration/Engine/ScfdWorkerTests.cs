@@ -2,6 +2,7 @@ using AwesomeAssertions;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
+using Microsoft.Extensions.Time.Testing;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module.Engine;
 using WoW.Two.Sdk.Beta.Be.Scfd.Pipelines;
 using WoW.Two.Sdk.Beta.Be.Scfd.Registration;
@@ -9,38 +10,58 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Runs;
 
 namespace Scfd.Tests.Integration.Engine;
 
-/// <summary>Runs the real <see cref="ScfdWorker"/> over the real engine and PostgreSQL, with fixture fetches and the worker's
-/// own clock, and watches how often it ticks and how many claims it runs at once.</summary>
+/// <summary>Runs the real <see cref="ScfdWorker"/> over the real engine and PostgreSQL, with fixture fetches and a fake clock for
+/// its poll interval, and watches how often it ticks and how many claims it runs at once.</summary>
 public sealed class ScfdWorkerTests
 {
     private static readonly TimeSpan Poll = TimeSpan.FromMilliseconds(300);
+    private const int IdleRounds = 5;
 
     [Fact]
     public async Task IdleWorker_ShouldWaitThePollIntervalBetweenTicks_AfterAClaimHasFinished()
     {
         await using var host = await EngineHost.StartAsync();
         var registration = await host.RegisterAsync(schedules: [PostPreviewCaptureSchedule()]);
-        host.Fetcher.Set("https://mstar.uz/sitemap.xml", "<urlset><url><loc>https://mstar.uz/events/1</loc></url></urlset>", "application/xml");
+        const string sitemap = "https://mstar.uz/sitemap.xml";
+        var released = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        host.Fetcher.Set(sitemap, async (_, token) =>
+        {
+            await released.Task.WaitAsync(token);
+
+            return host.Fetcher.Response(sitemap, "<urlset><url><loc>https://mstar.uz/events/1</loc></url></urlset>", "application/xml");
+        });
         using var scope = host.Services.CreateScope();
         var runs = scope.ServiceProvider.GetRequiredService<IRunBroker>();
         var run = EngineHost.Data(await runs.StartAsync(registration.PipelineId, WorkKind.PostPreviewCapture));
         var ticks = new TickCounter(host.Services.GetRequiredService<IServiceScopeFactory>());
-        using var worker = NewWorker(ticks, parallelSlots: 4);
+        var clock = new PollClock();
+        using var worker = NewWorker(ticks, clock, parallelSlots: 4);
 
         await worker.StartAsync(CancellationToken.None);
 
         try
         {
+            // The claim holds its fetch, so the worker waits on its first poll or on the claim, whichever ends first.
+            await WaitForAsync(() => clock.Polls >= 1, "the worker to wait on its first poll while the claim runs");
+            released.SetResult();
             await WaitForAsync(async () => EngineHost.Data(await runs.GetAsync(run.Id)).Status == RunStatus.Completed, "the claim to finish");
-            await Task.Delay(TimeSpan.FromMilliseconds(150));
+            // The claim's end wakes the worker once, and it then waits on a poll alone: its second.
+            await WaitForAsync(() => clock.Polls >= 2, "the worker to wait on a poll after the claim ended");
             int before = ticks.Created;
 
-            await Task.Delay(TimeSpan.FromMilliseconds(1500));
+            // Each tick opens one scope, so a worker that waits the poll interval ticks once for each interval the clock passes; one
+            // that re-queries the queue at once with no wait ticks again and again while the clock stands still.
+            for (int round = 1; round <= IdleRounds; round++)
+            {
+                clock.Advance(Poll);
+                await WaitForAsync(() => clock.Polls >= 2 + round, $"the worker to wait on poll {2 + round}");
+            }
 
-            // Each tick opens one scope, so a worker that waits the poll interval ticks about five times in 1.5 s; one that
-            // re-queries the queue at once with no wait ticks hundreds of times.
-            int idle = ticks.Created - before;
-            idle.Should().BeInRange(1, 12, "an idle worker waits the poll interval between its ticks, finished claims or not");
+            // A spin takes real time to show: the one real wait of this test, a quiet check on a clock that stands still.
+            await Task.Delay(TimeSpan.FromMilliseconds(100));
+
+            (ticks.Created - before).Should().Be(IdleRounds, "an idle worker waits the poll interval between its ticks, finished claims or not");
+            clock.Polls.Should().Be(2 + IdleRounds, "each tick of an idle worker starts exactly one poll");
         }
         finally
         {
@@ -70,14 +91,15 @@ public sealed class ScfdWorkerTests
             started.Add(EngineHost.Data(await runs.StartAsync(registration.PipelineId, WorkKind.PostPreviewCapture)).Id);
         }
         var ticks = new TickCounter(host.Services.GetRequiredService<IServiceScopeFactory>());
-        using var worker = NewWorker(ticks, parallelSlots: 4);
+        var clock = new FakeTimeProvider();
+        using var worker = NewWorker(ticks, clock, parallelSlots: 4);
 
         await worker.StartAsync(CancellationToken.None);
 
         try
         {
             await WaitForAsync(async () => (await Task.WhenAll(started.Select(async id => EngineHost.Data(await runs.GetAsync(id)).Status)))
-                .All(status => status == RunStatus.Completed), "the three runs to finish");
+                .All(status => status == RunStatus.Completed), "the three runs to finish", clock);
         }
         finally
         {
@@ -118,14 +140,15 @@ public sealed class ScfdWorkerTests
         host.Clock.Advance(TimeSpan.FromMinutes(1));
         var postFollowUpCapture = EngineHost.Data(await runs.StartAsync(registration.PipelineId, WorkKind.PostFollowUpCapture));
         var ticks = new TickCounter(host.Services.GetRequiredService<IServiceScopeFactory>());
-        using var worker = NewWorker(ticks, parallelSlots: 4);
+        var clock = new FakeTimeProvider();
+        using var worker = NewWorker(ticks, clock, parallelSlots: 4);
 
         await worker.StartAsync(CancellationToken.None);
 
         try
         {
             await WaitForAsync(async () => EngineHost.Data(await runs.GetAsync(postFollowUpCapture.Id)).Status
-                is not (RunStatus.Queued or RunStatus.Running), "the Post FollowUp Capture run to end");
+                is not (RunStatus.Queued or RunStatus.Running), "the Post FollowUp Capture run to end", clock);
         }
         finally
         {
@@ -152,14 +175,15 @@ public sealed class ScfdWorkerTests
             BEGIN RAISE EXCEPTION 'fixture: schedules cannot be written'; END $$;
             CREATE TRIGGER fixture_refuse_schedule BEFORE UPDATE ON scfd.schedules FOR EACH ROW EXECUTE FUNCTION scfd.fixture_refuse_schedule();
             """);
-        using var worker = NewWorker(host.Services.GetRequiredService<IServiceScopeFactory>(), parallelSlots: 1);
+        var clock = new FakeTimeProvider();
+        using var worker = NewWorker(host.Services.GetRequiredService<IServiceScopeFactory>(), clock, parallelSlots: 1);
 
         await worker.StartAsync(CancellationToken.None);
 
         try
         {
             await WaitForAsync(async () => EngineHost.Data(await runs.GetAsync(run.Id)).Status == RunStatus.Completed,
-                "the queued run to finish while the scheduler fails");
+                "the queued run to finish while the scheduler fails", clock);
         }
         finally
         {
@@ -170,13 +194,17 @@ public sealed class ScfdWorkerTests
             .Should().Be(0, "the failed tick rolled its queueing back");
     }
 
-    private static ScfdWorker NewWorker(IServiceScopeFactory scopes, int parallelSlots) => new(scopes,
+    private static ScfdWorker NewWorker(IServiceScopeFactory scopes, FakeTimeProvider clock, int parallelSlots) => new(scopes,
         Options.Create(new ScfdEngineOptions { Enabled = true, PollInterval = Poll, ParallelSlots = parallelSlots }),
-        TimeProvider.System, NullLogger<ScfdWorker>.Instance);
+        clock, NullLogger<ScfdWorker>.Instance);
 
     private static ScheduleDeclaration PostPreviewCaptureSchedule() => new() { Kind = WorkKind.PostPreviewCapture, Mode = ScheduleMode.Manual, Stage = new() };
 
-    private static async Task WaitForAsync(Func<Task<bool>> done, string what)
+    private static Task WaitForAsync(Func<bool> done, string what) => WaitForAsync(() => Task.FromResult(done()), what);
+
+    /// <summary>Waits for a condition that DB work or the worker's own ticks settle; the wait itself is real time. A worker clock
+    /// passed in lets one poll interval pass for each check that finds the work undone, so no claim waits on a poll that stands still.</summary>
+    private static async Task WaitForAsync(Func<Task<bool>> done, string what, FakeTimeProvider? workerClock = null)
     {
         var deadline = DateTime.UtcNow.AddSeconds(30);
         while (!await done())
@@ -184,7 +212,24 @@ public sealed class ScfdWorkerTests
             if (DateTime.UtcNow > deadline)
                 throw new TimeoutException("Timed out waiting for " + what + ".");
 
+            workerClock?.Advance(Poll);
             await Task.Delay(25);
+        }
+    }
+
+    /// <summary>A fake clock that counts the timers it hands out; the worker starts one for each wait on its poll interval.</summary>
+    private sealed class PollClock() : FakeTimeProvider(new DateTimeOffset(2026, 10, 27, 9, 0, 0, TimeSpan.Zero))
+    {
+        private int polls;
+
+        internal int Polls => Volatile.Read(ref polls);
+
+        public override ITimer CreateTimer(TimerCallback callback, object? state, TimeSpan dueTime, TimeSpan period)
+        {
+            var timer = base.CreateTimer(callback, state, dueTime, period);
+            Interlocked.Increment(ref polls);
+
+            return timer;
         }
     }
 

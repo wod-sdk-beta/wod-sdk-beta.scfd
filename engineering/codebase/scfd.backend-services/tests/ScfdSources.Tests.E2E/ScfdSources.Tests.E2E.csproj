@@ -5,6 +5,7 @@
   <ItemGroup>
     <PackageReference Include="WoW2.Sdk.Beta.Be.Testing" />
     <PackageReference Include="WoW2.Sdk.Beta.Be.Ai.Testing" />
+    <PackageReference Include="Microsoft.Extensions.TimeProvider.Testing" />
     <PackageReference Include="Microsoft.NET.Test.Sdk" />
     <PackageReference Include="xunit.runner.visualstudio" PrivateAssets="all" />
     <ProjectReference Include="../../service/Scfd.Api/Scfd.Api.csproj" />

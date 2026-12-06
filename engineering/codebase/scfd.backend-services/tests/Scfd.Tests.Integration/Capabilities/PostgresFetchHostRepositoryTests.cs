@@ -1,8 +1,8 @@
-using System.Diagnostics;
 using System.Net;
 using System.Text;
 using AwesomeAssertions;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Time.Testing;
 using Npgsql;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module.Capabilities;
@@ -86,10 +86,11 @@ public sealed class PostgresFetchHostRepositoryTests
     {
         await using var host = await ModuleHost.StartAsync();
         var source = host.Services.GetRequiredKeyedService<NpgsqlDataSource>(ScfdModuleConstants.ServiceKey);
-        var repository = new PostgresFetchHostRepository(source, TimeProvider.System);
+        var clock = new WaitClock(host.Clock.GetUtcNow());
+        var repository = new PostgresFetchHostRepository(source, clock);
         var gap = TimeSpan.FromMilliseconds(400);
-        var clock = Stopwatch.StartNew();
-        var starts = new List<long>();
+        var starts = new List<DateTimeOffset>();
+        var firstStarted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var secondStarted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var transport = new ScriptedTransport(async (_, cancellation) =>
         {
@@ -97,20 +98,23 @@ public sealed class PostgresFetchHostRepositoryTests
 
             lock (starts)
             {
-                starts.Add(clock.ElapsedMilliseconds);
+                starts.Add(clock.GetUtcNow());
                 index = starts.Count;
             }
 
             // The first reply waits for the second request to start, so the two overlap in flight; with the lock held through a
             // request the second could never start while the first waits.
             if (index == 1)
+            {
+                firstStarted.TrySetResult();
                 await secondStarted.Task.WaitAsync(TimeSpan.FromSeconds(20), cancellation);
+            }
             else
                 secondStarted.TrySetResult();
 
             return new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent("content") };
         });
-        var services = new ServiceCollection().AddLogging().AddSingleton(TimeProvider.System);
+        var services = new ServiceCollection().AddLogging().AddSingleton<TimeProvider>(clock);
         services.AddSingleton<IFetchHostRepository>(repository);
         services.AddSingleton<IFetchTransportFactory>(new Routes(transport));
         services.AddScfdFetching();
@@ -123,26 +127,25 @@ public sealed class PostgresFetchHostRepositoryTests
         })).Outcome;
 
         var first = SendAsync();
-        while (true)
-        {
-            lock (starts)
-            {
-                if (starts.Count > 0) break;
-            }
-
-            await Task.Delay(5);
-        }
+        await firstStarted.Task.WaitAsync(TimeSpan.FromSeconds(20));
         var second = SendAsync();
+        await clock.Waiting.WaitAsync(TimeSpan.FromSeconds(20));
+
+        lock (starts)
+            starts.Should().ContainSingle("the second request waits for the start it reserved one gap after the first");
+
+        clock.Advance(gap);
+
         (await Task.WhenAll(first, second)).Should().OnlyContain(outcome => outcome == FetchOutcome.Ok);
 
         starts.Should().HaveCount(2);
-        (starts[1] - starts[0]).Should().BeGreaterThanOrEqualTo((long)gap.TotalMilliseconds - 50, "the second start waits for the first reserved gap");
+        (starts[1] - starts[0]).Should().Be(gap, "the second start waits for the first reserved gap");
 
         await using var lease = await repository.AcquireAsync("paced.example", CancellationToken.None);
 
         lease.State.ConsecutiveFailures.Should().Be(0);
         lease.State.PausedUntil.Should().BeNull();
-        (lease.State.NextAllowedAt - DateTimeOffset.UtcNow).Should().BeLessThanOrEqualTo(gap + TimeSpan.FromMilliseconds(100), "the reserved starts are one gap apart, not stacked");
+        (lease.State.NextAllowedAt - clock.GetUtcNow()).Should().Be(gap, "the reserved starts are one gap apart, not stacked");
     }
 
     [Fact]
@@ -150,7 +153,7 @@ public sealed class PostgresFetchHostRepositoryTests
     {
         await using var host = await ModuleHost.StartAsync();
         var source = host.Services.GetRequiredKeyedService<NpgsqlDataSource>(ScfdModuleConstants.ServiceKey);
-        var services = new ServiceCollection().AddLogging().AddSingleton(TimeProvider.System);
+        var services = new ServiceCollection().AddLogging().AddSingleton<TimeProvider>(host.Clock);
         services.AddKeyedSingleton(ScfdModuleConstants.ServiceKey, source);
         services.AddScfdFetching();
         await using var provider = services.BuildServiceProvider(validateScopes: true);
@@ -160,6 +163,22 @@ public sealed class PostgresFetchHostRepositoryTests
         });
 
         response.Outcome.Should().Be(FetchOutcome.InvalidRedirect);
+    }
+
+    /// <summary>A fake clock that tells when a request has started waiting on it for its reserved start.</summary>
+    private sealed class WaitClock(DateTimeOffset start) : FakeTimeProvider(start)
+    {
+        private readonly TaskCompletionSource waiting = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        internal Task Waiting => waiting.Task;
+
+        public override ITimer CreateTimer(TimerCallback callback, object? state, TimeSpan dueTime, TimeSpan period)
+        {
+            var timer = base.CreateTimer(callback, state, dueTime, period);
+            waiting.TrySetResult();
+
+            return timer;
+        }
     }
 
     private sealed class ScriptedTransport(Func<HttpRequestMessage, CancellationToken, Task<HttpResponseMessage>> script) : HttpMessageHandler
