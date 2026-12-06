@@ -110,7 +110,7 @@ internal sealed partial class ModulePostSourceOverviewBroker
         if (services.GetService<IInferencesBroker>() is not { } inferences)
             return found;
 
-        var subjects = rows.SelectMany(row => new[] { row.TagsInference, row.ExtractionInference }).OfType<AttemptKey>()
+        var subjects = rows.SelectMany(row => new[] { row.TagsInference, row.ExtractionInference }).OfType<AttemptKeyModel>()
             .Select(key => key.Subject).Distinct(StringComparer.Ordinal);
         foreach (var subject in subjects)
             if (await inferences.ListAsync(new InferenceQuery { Subject = subject, Limit = InferencesPerSubject }, ct)
@@ -125,7 +125,7 @@ internal sealed partial class ModulePostSourceOverviewBroker
         subjects.Values.SelectMany(attempts => attempts).GroupBy(attempt => attempt.Id).ToDictionary(group => group.Key, group => group.First());
 
     /// <summary>Returns a pass's attempts over the revision its answer is about, oldest first, leaving out eval calls.</summary>
-    private static IReadOnlyList<ProcessedAttemptModel> AttemptsOf(string useCase, AttemptKey? key,
+    private static IReadOnlyList<ProcessedAttemptModel> AttemptsOf(string useCase, AttemptKeyModel? key,
         IReadOnlyDictionary<string, IReadOnlyList<InferenceModel>> subjects) =>
         key is not null && subjects.TryGetValue(key.Subject, out var attempts)
             ? [.. attempts.Where(attempt => attempt.EvalRunId is null && string.Equals(attempt.UseCase, useCase, StringComparison.Ordinal))
@@ -140,7 +140,7 @@ internal sealed partial class ModulePostSourceOverviewBroker
                 })]
             : [];
 
-    private static ProcessedAnswerModel Priced(ProcessedAnswerModel answer, AttemptKey? key, IReadOnlyDictionary<Guid, InferenceModel> attempts) =>
+    private static ProcessedAnswerModel Priced(ProcessedAnswerModel answer, AttemptKeyModel? key, IReadOnlyDictionary<Guid, InferenceModel> attempts) =>
         key is not null && attempts.TryGetValue(key.InferenceId, out var attempt)
             ? answer with
             {

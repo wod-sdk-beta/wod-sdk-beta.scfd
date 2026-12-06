@@ -156,8 +156,10 @@ internal static partial class PostgresPostSourceOverviewReadRepository
         };
     }
 
-    private static AttemptKey? Attempt(Guid postId, int? revision, Guid? inferenceId) =>
-        revision is { } number && inferenceId is { } id ? new($"{PostTagsConstants.SubjectPrefix}{postId:D}@{number}", id) : null;
+    private static AttemptKeyModel? Attempt(Guid postId, int? revision, Guid? inferenceId) =>
+        revision is { } number && inferenceId is { } id
+            ? new AttemptKeyModel { Subject = $"{PostTagsConstants.SubjectPrefix}{postId:D}@{number}", InferenceId = id }
+            : null;
 
     /// <summary>Splits the stored <c>{provider}/{model}</c> route into its provider and model.</summary>
     private static ProcessedAnswerModel Answer(string? route, int? promptVersion, DateTimeOffset at)
