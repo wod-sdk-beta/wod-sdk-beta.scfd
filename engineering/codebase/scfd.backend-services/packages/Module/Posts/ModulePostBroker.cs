@@ -14,7 +14,7 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Module.Engine;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module.Extraction;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module.Persistence;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module.PostExtraction;
-using WoW.Two.Sdk.Beta.Be.Scfd.Module.Posts.ReadProjections;
+using WoW.Two.Sdk.Beta.Be.Scfd.Module.Posts.Models;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module.Tagging;
 using WoW.Two.Sdk.Beta.Be.Scfd.Posts;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources.Readers;
@@ -76,7 +76,7 @@ internal sealed partial class ModulePostBroker(
             var linkId = Guid.CreateVersion7(now);
             await PostgresLinkRepository.InsertAsync(connection, transaction, linkId, postSourceId, postId.Value, capture, UrlKey(capture), now, cancellationToken);
             await PostgresLinkRepository.InsertScheduleAsync(connection, transaction, linkId, capture.CapturedAtUtc, cancellationToken);
-            link = new LinkReadProjection(linkId, postId.Value, null, LinkState.Live, null, now);
+            link = new CapturedLinkModel { Id = linkId, PostId = postId.Value, State = LinkState.Live, StateSinceUtc = now };
         }
 
         if ((link.CapturedAtUtc is { } latest && capture.CapturedAtUtc < latest)

@@ -2,7 +2,7 @@ using System.Security.Cryptography;
 using Npgsql;
 using WoW.Two.Sdk.Beta.Be.Scfd.Extraction;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module.Persistence;
-using WoW.Two.Sdk.Beta.Be.Scfd.Module.Posts.ReadProjections;
+using WoW.Two.Sdk.Beta.Be.Scfd.Module.Posts.Models;
 using WoW.Two.Sdk.Beta.Be.Scfd.Posts;
 using Capture = WoW.Two.Sdk.Beta.Be.Scfd.Sources.Readers.Capture;
 
@@ -109,7 +109,7 @@ internal static class PostgresLinkRepository
             ("has_media", envelope.Media.Count > 0), ("media", StoreJson.Write(envelope.Media)), ("at", capturedAt), ("now", now));
 
     /// <summary>Reads the link of a source by its source-local key, or null when the source has not seen it.</summary>
-    internal static async Task<LinkReadProjection?> FindByExternalKeyAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid postSourceId, string externalKey,
+    internal static async Task<CapturedLinkModel?> FindByExternalKeyAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid postSourceId, string externalKey,
         CancellationToken ct)
     {
         await using var command = connection.Command(transaction,
@@ -118,8 +118,12 @@ internal static class PostgresLinkRepository
         await using var reader = await command.ExecuteReaderAsync(ct);
 
         return await reader.ReadAsync(ct)
-            ? new LinkReadProjection(reader.GetGuid(0), reader.GetGuid(1), reader.IsDBNull(2) ? null : reader.GetFieldValue<byte[]>(2), Enum.Parse<LinkState>(reader.GetString(3), true),
-                reader.IsDBNull(4) ? null : reader.GetFieldValue<DateTimeOffset>(4), reader.GetFieldValue<DateTimeOffset>(5))
+            ? new CapturedLinkModel
+            {
+                Id = reader.GetGuid(0), PostId = reader.GetGuid(1), Hash = reader.IsDBNull(2) ? null : reader.GetFieldValue<byte[]>(2),
+                State = Enum.Parse<LinkState>(reader.GetString(3), true), CapturedAtUtc = reader.IsDBNull(4) ? null : reader.GetFieldValue<DateTimeOffset>(4),
+                StateSinceUtc = reader.GetFieldValue<DateTimeOffset>(5),
+            }
             : null;
     }
 

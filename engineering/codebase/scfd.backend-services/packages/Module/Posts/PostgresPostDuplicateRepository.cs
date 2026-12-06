@@ -1,6 +1,7 @@
 using Npgsql;
+using WoW.Two.Sdk.Beta.Be.Scfd.Extraction;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module.Persistence;
-using WoW.Two.Sdk.Beta.Be.Scfd.Module.Posts.ReadProjections;
+using WoW.Two.Sdk.Beta.Be.Scfd.Module.Posts.Models;
 using WoW.Two.Sdk.Beta.Be.Scfd.Posts;
 using WoW.Two.Sdk.Beta.Be.Scfd.Posts.Enums;
 
@@ -48,10 +49,10 @@ internal static class PostgresPostDuplicateRepository
     }
 
     /// <summary>Reads the links that may be the reference of the link: an equal projection hash or a similar text, best first.</summary>
-    internal static async Task<List<DuplicateCandidateReadProjection>> ReadCandidatesAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid linkId,
+    internal static async Task<List<DuplicateCandidateModel>> ReadCandidatesAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid linkId,
         string textPrefix, bool isRich, float similarityFloor, int limit, CancellationToken ct)
     {
-        var candidates = new List<DuplicateCandidateReadProjection>();
+        var candidates = new List<DuplicateCandidateModel>();
         await using var command = connection.Command(transaction, """
             WITH incoming AS MATERIALIZED (
                 SELECT id,url_key,post_id,latest_content_hash
@@ -85,7 +86,11 @@ internal static class PostgresPostDuplicateRepository
             """, ("link", linkId), ("text", textPrefix), ("rich", isRich), ("floor", similarityFloor), ("limit", limit));
         await using var reader = await command.ExecuteReaderAsync(ct);
         while (await reader.ReadAsync(ct))
-            candidates.Add(new(reader.GetGuid(0), reader.GetString(1), reader.GetBoolean(2)));
+            candidates.Add(new DuplicateCandidateModel
+            {
+                LinkId = reader.GetGuid(0), Envelope = StoreJson.Read(reader.GetString(1), PostgresPostRepository.EmptyEnvelope()),
+                IsExactProjection = reader.GetBoolean(2),
+            });
 
         return candidates;
     }
@@ -109,7 +114,7 @@ internal static class PostgresPostDuplicateRepository
             """, ct, ("merge", mergeId), ("survivor", survivorId), ("loser", loserId), ("now", now));
 
     /// <summary>Reads a merge.</summary>
-    internal static async Task<DuplicateMergeReadProjection?> ReadMergeAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid mergeId, CancellationToken ct)
+    internal static async Task<PostMergeLinksModel?> ReadMergeAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid mergeId, CancellationToken ct)
     {
         await using var command = connection.Command(transaction,
             "SELECT survivor_id,loser_id,link_ids,undone_at IS NOT NULL FROM scfd.post_merges WHERE id=@id",
@@ -117,7 +122,10 @@ internal static class PostgresPostDuplicateRepository
         await using var reader = await command.ExecuteReaderAsync(ct);
 
         return await reader.ReadAsync(ct)
-            ? new DuplicateMergeReadProjection(reader.GetGuid(0), reader.GetGuid(1), reader.GetFieldValue<Guid[]>(2), reader.GetBoolean(3))
+            ? new PostMergeLinksModel
+            {
+                SurvivorId = reader.GetGuid(0), LoserId = reader.GetGuid(1), LinkIds = reader.GetFieldValue<Guid[]>(2), IsUndone = reader.GetBoolean(3),
+            }
             : null;
     }
 

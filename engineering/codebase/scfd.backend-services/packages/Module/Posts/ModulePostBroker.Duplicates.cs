@@ -50,9 +50,8 @@ internal sealed partial class ModulePostBroker
         if (chars < normalized.Length && char.IsHighSurrogate(normalized[chars - 1]))
             chars--;
         string prefix = normalized[..chars];
-        var candidates = (await PostgresPostDuplicateRepository.ReadCandidatesAsync(connection, transaction, linkId, prefix,
-                prefix.Length >= MinimumDuplicateText, SimilarityFloor, CandidateLimit, ct))
-            .Select(row => (row.LinkId, Envelope: StoreJson.Read(row.Fields, PostgresPostRepository.EmptyEnvelope()), row.IsExactProjection)).ToList();
+        var candidates = await PostgresPostDuplicateRepository.ReadCandidatesAsync(connection, transaction, linkId, prefix,
+            prefix.Length >= MinimumDuplicateText, SimilarityFloor, CandidateLimit, ct);
 
         (Guid LinkId, float Score)? best = null;
         foreach (var candidate in candidates)
