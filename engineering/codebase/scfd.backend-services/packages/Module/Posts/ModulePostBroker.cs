@@ -10,6 +10,7 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Delivery.Enums;
 using WoW.Two.Sdk.Beta.Be.Scfd.Extraction;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module.Catalog;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module.Delivery;
+using WoW.Two.Sdk.Beta.Be.Scfd.Module.Engine;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module.Extraction;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module.Persistence;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module.PostExtraction;
@@ -56,9 +57,7 @@ internal sealed partial class ModulePostBroker(
             return Missing<CaptureSaveResult>("Source not found in the container.");
         if (available is false)
             return Result<CaptureSaveResult>.Fail(PostSourceCatalogConstants.TurnedOff());
-        if (runId is not null && await connection.ScalarAsync(transaction,
-                "SELECT 1 FROM scfd.runs r JOIN scfd.pipelines p ON p.id=r.pipeline_id WHERE r.id=@run AND p.post_source_id=@source", cancellationToken,
-                ("run", runId), ("source", postSourceId)) is null)
+        if (runId is { } run && !await PostgresRunRepository.IsRunOfPostSourceAsync(connection, transaction, run, postSourceId, cancellationToken))
             return Invalid<CaptureSaveResult>("The capture's run must belong to its source and container.");
 
         var now = Now();
@@ -144,7 +143,7 @@ internal sealed partial class ModulePostBroker(
                 consecutive_missing=0,fail_count=0,next_check_at=GREATEST(next_check_at,@next),is_due=true WHERE link_id=@id
             """, cancellationToken, ("at", capture.CapturedAtUtc), ("next", capture.CapturedAtUtc.AddHours(6)), ("id", link.Id));
         if (restored)
-            await SetLinkStateAsync(connection, transaction, link, LinkState.Relisted, "seen_again", runId, now, cancellationToken);
+            await PostgresLinkRepository.SetStateAsync(connection, transaction, link.Id, link.State, LinkState.Relisted, "seen_again", runId, now, cancellationToken);
 
         if (changed || restored || newLink)
         {

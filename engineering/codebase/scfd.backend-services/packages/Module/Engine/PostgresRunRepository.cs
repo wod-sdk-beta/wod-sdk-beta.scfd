@@ -131,6 +131,13 @@ internal static class PostgresRunRepository
         return (int)(await command.ExecuteScalarAsync(ct))!;
     }
 
+    /// <summary>Reads whether the run belongs to a pipeline of the source.</summary>
+    internal static async Task<bool> IsRunOfPostSourceAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid runId, Guid postSourceId,
+        CancellationToken ct) =>
+        await connection.ScalarAsync(transaction,
+            "SELECT 1 FROM scfd.runs r JOIN scfd.pipelines p ON p.id=r.pipeline_id WHERE r.id=@run AND p.post_source_id=@source", ct,
+            ("run", runId), ("source", postSourceId)) is not null;
+
     /// <summary>Cancels a run that has not finished, blocks its queued and running work and closes its open attempts.</summary>
     internal static async Task CancelAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid runId, DateTimeOffset now,
         CancellationToken ct) =>
