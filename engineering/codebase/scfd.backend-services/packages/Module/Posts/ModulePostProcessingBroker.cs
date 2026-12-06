@@ -1,12 +1,10 @@
 using System.Data;
-using System.Text.Json;
 using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
 using WoW.Two.Sdk.Beta.Be.Foundation.Errors;
 using WoW.Two.Sdk.Beta.Be.Foundation.Results;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module.Persistence;
 using WoW.Two.Sdk.Beta.Be.Scfd.Posts;
-using WoW.Two.Sdk.Beta.Be.Scfd.Runs;
 
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Posts;
 
@@ -27,44 +25,10 @@ internal sealed class ModulePostProcessingBroker(
         await using var transaction = await connection.BeginTransactionAsync(IsolationLevel.RepeatableRead, cancellationToken);
         await connection.ExecuteAsync(transaction, "SET TRANSACTION READ ONLY", cancellationToken);
 
-        if (await connection.ScalarAsync(transaction,
-                "SELECT 1 FROM scfd.posts WHERE id=@post AND purged_at IS NULL",
-                cancellationToken, ("post", postId)) is null)
+        if (!await PostgresPostProcessingReadRepository.IsPostPresentAsync(connection, transaction, postId, cancellationToken))
             return Result<IReadOnlyList<PostProcessingModel>>.Fail(AppErrorFactory.NotFound("The post was not found."));
 
-        await using var command = connection.Command(transaction, """
-            SELECT result.capture_id,link.post_source_id,result.link_id,result.run_id,result.processor,
-                   COALESCE(reading.capture_id=result.capture_id,false),result.processed_at,run.status,result.result::text,
-                   result.result IS NULL AND result.next_ready_at='infinity'::timestamptz
-            FROM scfd.processing_results result
-            JOIN scfd.post_links link ON link.id=result.link_id
-            JOIN scfd.runs run ON run.id=result.run_id
-            LEFT JOIN scfd.link_readings reading ON reading.link_id=link.id
-            WHERE link.post_id=@post AND link.retired_at IS NULL
-              AND (@source::uuid IS NULL OR link.post_source_id=@source)
-            ORDER BY COALESCE(result.processed_at,run.queued_at) DESC,result.capture_id,result.processor
-            LIMIT @limit
-            """, ("post", postId), ("limit", limit), ("source", postSourceId));
-        var results = new List<PostProcessingModel>();
-        await using (var reader = await command.ExecuteReaderAsync(cancellationToken))
-        {
-            while (await reader.ReadAsync(cancellationToken))
-            {
-                JsonElement? output = null;
-                if (!reader.IsDBNull(8))
-                {
-                    using var document = JsonDocument.Parse(reader.GetString(8));
-                    output = document.RootElement.Clone();
-                }
-                results.Add(new()
-                {
-                    CaptureId = reader.GetGuid(0), PostSourceId = reader.GetGuid(1), LinkId = reader.GetGuid(2),
-                    RunId = reader.GetGuid(3), Processor = reader.GetString(4), IsCurrent = reader.GetBoolean(5),
-                    ProcessedAtUtc = reader.IsDBNull(6) ? null : reader.GetFieldValue<DateTimeOffset>(6),
-                    RunStatus = SnakeCaseEnum<RunStatus>.Parse(reader.GetString(7)), Output = output, IsReviewRequired = reader.GetBoolean(9),
-                });
-            }
-        }
+        var results = await PostgresPostProcessingReadRepository.ReadAsync(connection, transaction, postId, limit, postSourceId, cancellationToken);
 
         await transaction.CommitAsync(cancellationToken);
 
