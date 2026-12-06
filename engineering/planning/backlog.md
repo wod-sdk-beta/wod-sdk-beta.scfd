@@ -305,7 +305,7 @@ Picks for `system/sessions/events-integration` in wow-two-ws (P1 = this goal, P2
 | First NuGet and npm publish | engineering | events-integration #15, P2: Events keeps its own wire reader (#43), so no consumer waits; needs `PUBLISH_PACKAGES` and the nuget.org trusted-publishing policy |
 | Afisha intake | policy | events-integration #32, #50: public category and article pages inside `robots.txt`, paced; internal use only; each item credits Afisha by its external link |
 | Afisha participation readings | feature | events-integration #18, P2: participation routes instead of `schemaOrg.afisha` evidence |
-| Events' recorded copies hold `wantsAi` | engineering | `wow-two-sdk-beta.events` holds recorded copies of the golden pages with the old `wantsAi`, now `isAiWanted`; they refresh on its next contract sync (`tests/Contract/contract.md` § Copying the pages) |
+| Events' recorded copies hold `wantsAi` | engineering | `wow-two-sdk-beta.events` holds recorded copies of the golden pages with the old `wantsAi`; the wire carries no such flag now, so the next contract sync drops it (`tests/Contract/contract.md` § Copying the pages) |
 
 ## Features
 

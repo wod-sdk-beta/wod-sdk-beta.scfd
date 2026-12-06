@@ -70,6 +70,9 @@ The rule for `wow2.post.v1` and `wow2.event.v1`, the schemas these pages pin:
 
 `wow2.event.v1` (the pages' git history before 2026-11-30 lives under `harvest.backend-services/tests/Contract`):
 
+- 2026-12-06: `isAiWanted` is gone from the subscription: nothing ever stored or read it, so every answer held `false`.
+  `subscription.json` and `selector/subscription.json` drop it. Breaking. Move: the Events golden copy. No other consumer
+  code reads the key, and the `fe-scfd` `./contracts` mirror never had it.
 - 2026-12-05: a source is a post source. A link's `sourceId` is `postSourceId`; in `selector/` the selector's `sources`
   is `postSources`, the match clause `sources` is `postSources` (`no-source` is `no-post-source`), and the context key
   `sourceChannel` is `postSourceChannel`; the route `api/sources` is `api/post-sources`. `sourceName`, `fieldSources` and
