@@ -73,7 +73,7 @@ const timeline: SubjectTimelineModel = {
 const post = (postId: string, year: number, title: string): SubjectPostModel => ({
   postId,
   role: 'report',
-  changes: [],
+  updates: [],
   year,
   title,
   postSourceId: 'afisha',

@@ -67,7 +67,7 @@ describe('subject words', () => {
     ).toBe('21–23 Nov');
     expect(cadenceWords('annual')).toBe('Every year');
     expect(domainWords('style-fashion/womens-fashion')).toBe('Womens fashion');
-    expect(roleWords({ role: 'update', changes: ['dates', 'place'] })).toBe('update: dates, place');
+    expect(roleWords({ role: 'update', updates: ['dates', 'place'] })).toBe('update: dates, place');
   });
 });
 
@@ -222,7 +222,7 @@ describe('subject page', () => {
     {
       postId: 'p1',
       role: 'update',
-      changes: ['place'],
+      updates: ['place'],
       year: 2026,
       title: 'Fashion week moves to the Youth Palace',
       postSourceId: 'telegram',
@@ -234,7 +234,7 @@ describe('subject page', () => {
     {
       postId: 'p2',
       role: 'report',
-      changes: [],
+      updates: [],
       year: 2025,
       title: 'Fashion week: the collections',
       postSourceId: 'afisha',

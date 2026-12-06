@@ -730,29 +730,29 @@ export const ExtractionTier = {
 
 export type ExtractionTier = (typeof ExtractionTier)[keyof typeof ExtractionTier];
 
-/** Defines one fact a post changes about its subject. */
-export const SubjectPostChange = {
-  /** Refers to a change of dates. */
+/** Defines one fact a post updates about its subject. */
+export const SubjectPostUpdate = {
+  /** Refers to an update of dates. */
   Dates: 'dates',
-  /** Refers to a change of place. */
+  /** Refers to an update of place. */
   Place: 'place',
-  /** Refers to a change of price. */
+  /** Refers to an update of price. */
   Price: 'price',
-  /** Refers to a change of program. */
+  /** Refers to an update of program. */
   Program: 'program',
-  /** Refers to a change of registration. */
+  /** Refers to an update of registration. */
   Registration: 'registration',
-  /** Refers to a change of deadline. */
+  /** Refers to an update of deadline. */
   Deadline: 'deadline',
-  /** Refers to a change of results. */
+  /** Refers to an update of results. */
   Results: 'results',
-  /** Refers to a change of status. */
+  /** Refers to an update of status. */
   Status: 'status',
-  /** Refers to a change of unsure. */
+  /** Refers to an update of unsure. */
   Unsure: 'unsure',
 } as const;
 
-export type SubjectPostChange = (typeof SubjectPostChange)[keyof typeof SubjectPostChange];
+export type SubjectPostUpdate = (typeof SubjectPostUpdate)[keyof typeof SubjectPostUpdate];
 
 /** Defines one part a feed event updates. */
 export const SubjectEventUpdate = {

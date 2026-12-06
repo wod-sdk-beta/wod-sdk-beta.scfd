@@ -19,7 +19,7 @@ namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Subjects;
 ///     <see cref="SubjectOptions.AmbiguityMargin"/>; a weak or ambiguous best binds nothing and leaves a flag; no candidate
 ///     at <see cref="SubjectOptions.CandidateFloor"/> creates the subject
 ///   - a candidate kept apart from a subject the post is bound to is no candidate, and the bound subject wins a near tie
-///   - roles (#3.1): <c>announcement</c> creates or confirms an occurrence; <c>update</c> applies its changes with history;
+///   - roles (#3.1): <c>announcement</c> creates or confirms an occurrence; <c>update</c> applies its updates with history;
 ///     <c>report</c> marks the occurrence held; <c>mention</c> and <c>unsure</c> only attach. An estimated date never
 ///     overrides a stated one. A listing's role follows its author: the same author's ad is an <c>update</c>, another
 ///     author's an <c>announcement</c> with its own offer
@@ -109,7 +109,7 @@ internal sealed class SubjectResolver(NpgsqlConnection connection, NpgsqlTransac
         subject.PrimaryDomain ??= Primary(domains);
 
         Guid? boundOccurrence = bindings.FirstOrDefault(binding => binding.SubjectId == subject.Id)?.OccurrenceId;
-        var (target, changes) = ApplyEvent(post, subject, rows, answer, role, spans, editionYear, boundOccurrence);
+        var (target, updates) = ApplyEvent(post, subject, rows, answer, role, spans, editionYear, boundOccurrence);
         Recompute(subject, rows);
         if (target is { IsDeleted: true })
             target = null;
@@ -118,14 +118,14 @@ internal sealed class SubjectResolver(NpgsqlConnection connection, NpgsqlTransac
         await PostgresSubjectRepository.SaveSubjectAsync(connection, transaction, subject, now, ct);
         await PostgresSubjectRepository.SaveOccurrencesAsync(connection, transaction, rows, now, ct);
         decimal confidence = created ? 1m : Confidence(decision.Candidate!.Score);
-        await PostgresSubjectRepository.BindAsync(connection, transaction, post, EventUseCase, subject.Id, target?.Id, role, changes, null,
+        await PostgresSubjectRepository.BindAsync(connection, transaction, post, EventUseCase, subject.Id, target?.Id, role, updates, null,
             confidence, now, ct);
         await SubjectEventLog.AppendAsync(connection, transaction, SubjectEventLog.Diff(before, subject, rows, post.PostId, now), ct);
 
         return new SubjectResolveOutcome
         {
             UseCase = EventUseCase, Outcome = created ? "created" : "bound", SubjectId = subject.Id, OccurrenceId = target?.Id, Role = role,
-            Changes = changes, Confidence = confidence,
+            Updates = updates, Confidence = confidence,
         };
     }
 
@@ -142,12 +142,12 @@ internal sealed class SubjectResolver(NpgsqlConnection connection, NpgsqlTransac
         return new(subject, await PostgresSubjectRepository.ReadOccurrencesAsync(connection, transaction, candidateId, ct), options.MinMatchConfidence);
     }
 
-    private (OccurrenceRow? Target, List<string> Changes) ApplyEvent(SubjectPost post, SubjectRow subject, List<OccurrenceRow> rows,
+    private (OccurrenceRow? Target, List<string> Updates) ApplyEvent(SubjectPost post, SubjectRow subject, List<OccurrenceRow> rows,
         ExtractEventAnswer answer, string role, List<EventSpan> spans, int? editionYear, Guid? boundOccurrence)
     {
         var facts = EventFacts(answer);
         var place = PlaceOf(answer.Place);
-        var changes = new List<string>();
+        var updates = new List<string>();
         OccurrenceRow? target = null;
         switch (role)
         {
@@ -166,7 +166,7 @@ internal sealed class SubjectResolver(NpgsqlConnection connection, NpgsqlTransac
                 break;
 
             case "update":
-                changes = [.. (answer.Relation?.Changes ?? []).Select(change => change.ToString().ToLowerInvariant()).Distinct()];
+                updates = [.. (answer.Relation?.Updates ?? []).Select(update => update.ToString().ToLowerInvariant()).Distinct()];
                 target = Target(rows, spans, editionYear, boundOccurrence, post, report: false);
                 string? moved = answer.Relation?.Status switch
                 {
@@ -178,18 +178,18 @@ internal sealed class SubjectResolver(NpgsqlConnection connection, NpgsqlTransac
                     rows.Add(target = NewOccurrence(subject, spans[0], moved ?? Status(answer.Status), answer.EditionLabel, place));
                 else if (target is not null)
                 {
-                    if ((changes.Contains("dates") || moved == "postponed") && NewDates(target, spans) is { } span)
+                    if ((updates.Contains("dates") || moved == "postponed") && NewDates(target, spans) is { } span)
                         MoveDates(target, span, post.PostId);
                     if (moved is not null)
                         SetStatus(target, moved, post.PostId);
-                    if (changes.Contains("place") && place is not null && !SubjectJson.IsSame(target.Place, place))
+                    if (updates.Contains("place") && place is not null && !SubjectJson.IsSame(target.Place, place))
                     {
                         target.Record("place", target.Place, place, post.PostId, now);
                         target.Place = place;
                     }
                 }
-                foreach (var (change, key) in new[] { ("price", "prices"), ("registration", "registration"), ("deadline", "registration"), ("place", "place") })
-                    if (changes.Contains(change))
+                foreach (var (update, key) in new[] { ("price", "prices"), ("registration", "registration"), ("deadline", "registration"), ("place", "place") })
+                    if (updates.Contains(update))
                         Overwrite(subject.Facts, facts, key, target, post.PostId);
                 SubjectJson.FillMissing(subject.Facts, facts);
                 break;
@@ -214,7 +214,7 @@ internal sealed class SubjectResolver(NpgsqlConnection connection, NpgsqlTransac
                 break;
         }
 
-        return (target, changes);
+        return (target, updates);
     }
 
     private async Task<SubjectResolveOutcome> ListingAsync(SubjectPost post, ExtractListingAnswer answer, string role,
@@ -270,15 +270,15 @@ internal sealed class SubjectResolver(NpgsqlConnection connection, NpgsqlTransac
         string effective = role is "mention" or "unsure" ? role : !created && sameAuthor ? "update" : "announcement";
         List<(Guid PostId, JsonObject Offer)> offers = created ? [] : await PostgresSubjectRepository.ReadOffersAsync(connection, transaction, subject.Id, ct);
         var offer = effective is "announcement" or "update" ? Offer(post, answer) : null;
-        var changes = new List<string>();
+        var updates = new List<string>();
         if (effective == "update")
         {
             var previous = offers.LastOrDefault(row => row.PostId == post.PostId).Offer
                 ?? offers.LastOrDefault(row => post.AuthorKey is not null && SubjectJson.Text(row.Offer, "authorKey") == post.AuthorKey).Offer;
             if (previous is not null && !SubjectJson.IsSame(previous["price"], offer!["price"]))
-                changes.Add("price");
+                updates.Add("price");
             if (role == "update")
-                changes.AddRange((answer.Relation?.Changes ?? []).Select(change => change.ToString().ToLowerInvariant()));
+                updates.AddRange((answer.Relation?.Updates ?? []).Select(update => update.ToString().ToLowerInvariant()));
             string? status = answer.Relation?.Status switch
             {
                 RelationStatus.SoldOut => "sold",
@@ -288,9 +288,9 @@ internal sealed class SubjectResolver(NpgsqlConnection connection, NpgsqlTransac
             if (status is not null && subject.Status != status)
             {
                 subject.Status = status;
-                changes.Add("status");
+                updates.Add("status");
             }
-            changes = [.. changes.Distinct()];
+            updates = [.. updates.Distinct()];
         }
         SubjectJson.FillMissing(subject.Facts, ListingFactsJson(answer));
         if (offer is not null)
@@ -302,13 +302,13 @@ internal sealed class SubjectResolver(NpgsqlConnection connection, NpgsqlTransac
         subject.Seen(post);
 
         await PostgresSubjectRepository.SaveSubjectAsync(connection, transaction, subject, now, ct);
-        await PostgresSubjectRepository.BindAsync(connection, transaction, post, ListingUseCase, subject.Id, null, effective, changes, offer,
+        await PostgresSubjectRepository.BindAsync(connection, transaction, post, ListingUseCase, subject.Id, null, effective, updates, offer,
             confidence, now, ct);
         await SubjectEventLog.AppendAsync(connection, transaction, SubjectEventLog.Diff(before, subject, [], post.PostId, now), ct);
 
         return new SubjectResolveOutcome
         {
-            UseCase = ListingUseCase, Outcome = created ? "created" : "bound", SubjectId = subject.Id, Role = effective, Changes = changes,
+            UseCase = ListingUseCase, Outcome = created ? "created" : "bound", SubjectId = subject.Id, Role = effective, Updates = updates,
             Confidence = confidence,
         };
     }

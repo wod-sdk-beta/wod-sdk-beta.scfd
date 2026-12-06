@@ -282,19 +282,19 @@ internal static class PostgresSubjectRepository
 
     /// <summary>Binds a post to a subject, or updates its binding, and drops the post's other bindings for the use case.</summary>
     internal static async Task BindAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, SubjectPost post, string useCase, Guid subjectId,
-        Guid? occurrenceId, string role, IReadOnlyList<string> changes, JsonObject? offer, decimal confidence, DateTimeOffset now, CancellationToken ct)
+        Guid? occurrenceId, string role, IReadOnlyList<string> updates, JsonObject? offer, decimal confidence, DateTimeOffset now, CancellationToken ct)
     {
         await PostSql.ExecuteAsync(connection, transaction, """
-            INSERT INTO scfd.subject_relations(post_id,subject_id,content_hash,use_case,occurrence_id,role,changes,offer,confidence,
+            INSERT INTO scfd.subject_relations(post_id,subject_id,content_hash,use_case,occurrence_id,role,updates,offer,confidence,
                 created_at,updated_at)
-            VALUES(@post,@subject,@hash,@useCase,@occurrence,@role,@changes,CAST(@offer AS jsonb),@confidence,@now,@now)
+            VALUES(@post,@subject,@hash,@useCase,@occurrence,@role,@updates,CAST(@offer AS jsonb),@confidence,@now,@now)
             ON CONFLICT (post_id,subject_id) DO UPDATE SET content_hash=EXCLUDED.content_hash,use_case=EXCLUDED.use_case,
-                occurrence_id=EXCLUDED.occurrence_id,role=EXCLUDED.role,changes=EXCLUDED.changes,offer=EXCLUDED.offer,
+                occurrence_id=EXCLUDED.occurrence_id,role=EXCLUDED.role,updates=EXCLUDED.updates,offer=EXCLUDED.offer,
                 confidence=EXCLUDED.confidence,updated_at=EXCLUDED.updated_at;
             DELETE FROM scfd.subject_relations WHERE post_id=@post AND use_case=@useCase AND subject_id<>@subject;
             UPDATE scfd.subject_flags SET resolved_at=@now WHERE post_id=@post AND use_case=@useCase AND resolved_at IS NULL
             """, ct, ("post", post.PostId), ("subject", subjectId), ("hash", post.ContentHash), ("useCase", useCase),
-            ("occurrence", occurrenceId), ("role", role), ("changes", changes.ToArray()), ("offer", offer?.ToJsonString()),
+            ("occurrence", occurrenceId), ("role", role), ("updates", updates.ToArray()), ("offer", offer?.ToJsonString()),
             ("confidence", confidence), ("now", now));
     }
 
@@ -398,7 +398,7 @@ internal static class PostgresSubjectRepository
     {
         var relations = new List<SubjectRelationModel>();
         await using var command = PostSql.Command(connection, null, """
-            SELECT r.post_id,r.role,r.changes,r.occurrence_id,r.confidence,r.offer::text,r.created_at,
+            SELECT r.post_id,r.role,r.updates,r.occurrence_id,r.confidence,r.offer::text,r.created_at,
                 (SELECT COALESCE(s.display_name,s.handle) FROM scfd.post_links l JOIN scfd.post_sources s ON s.id=l.post_source_id
                  WHERE l.post_id=r.post_id ORDER BY l.retired_at IS NULL DESC,l.first_seen_at,l.id LIMIT 1)
             FROM scfd.subject_relations r WHERE r.subject_id=@subject ORDER BY r.created_at,r.post_id
@@ -407,7 +407,7 @@ internal static class PostgresSubjectRepository
         while (await reader.ReadAsync(ct))
             relations.Add(new SubjectRelationModel
             {
-                PostId = reader.GetGuid(0), Role = reader.GetString(1), Changes = reader.GetFieldValue<string[]>(2),
+                PostId = reader.GetGuid(0), Role = reader.GetString(1), Updates = reader.GetFieldValue<string[]>(2),
                 OccurrenceId = reader.IsDBNull(3) ? null : reader.GetGuid(3), Confidence = reader.GetDecimal(4),
                 Offer = reader.IsDBNull(5) ? null : System.Text.Json.JsonDocument.Parse(reader.GetString(5)).RootElement.Clone(),
                 CreatedAtUtc = reader.GetFieldValue<DateTimeOffset>(6), PostSource = reader.IsDBNull(7) ? null : reader.GetString(7),

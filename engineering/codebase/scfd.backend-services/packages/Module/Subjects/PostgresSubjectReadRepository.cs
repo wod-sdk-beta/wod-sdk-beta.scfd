@@ -138,7 +138,7 @@ internal static class PostgresSubjectReadRepository
         var posts = new List<(SubjectPostModel, string)>();
         await using var command = PostSql.Command(connection, null, $"""
             SELECT * FROM (
-                SELECT r.post_id,r.role,r.changes,r.occurrence_id,{PostYear} AS year,p.base->>'title' AS title,l.url,l.post_source_id,
+                SELECT r.post_id,r.role,r.updates,r.occurrence_id,{PostYear} AS year,p.base->>'title' AS title,l.url,l.post_source_id,
                     COALESCE(s.display_name,s.handle) AS source,p.base->'postedAt'->>'value' AS posted,p.first_seen_at,r.created_at,
                     COALESCE(NULLIF(p.base->'postedAt'->>'value',''),to_char(p.first_seen_at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS'))
                         COLLATE "C" AS sort_key
@@ -158,7 +158,7 @@ internal static class PostgresSubjectReadRepository
             posts.Add((new SubjectPostModel
             {
                 PostId = reader.GetGuid(0), Role = SubjectJson.Read<SubjectRole>(reader.GetString(1)),
-                Changes = [.. reader.GetFieldValue<string[]>(2).Select(SubjectJson.Read<SubjectPostChange>)],
+                Updates = [.. reader.GetFieldValue<string[]>(2).Select(SubjectJson.Read<SubjectPostUpdate>)],
                 OccurrenceId = reader.IsDBNull(3) ? null : reader.GetGuid(3), Year = reader.GetInt32(4), Title = Text(reader, 5),
                 Link = Text(reader, 6), PostSourceId = reader.IsDBNull(7) ? null : reader.GetGuid(7), PostSource = Text(reader, 8),
                 PostedAt = Text(reader, 9), FirstSeenAtUtc = reader.GetFieldValue<DateTimeOffset>(10), BoundAtUtc = reader.GetFieldValue<DateTimeOffset>(11),

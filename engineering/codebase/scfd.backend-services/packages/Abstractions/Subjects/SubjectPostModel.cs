@@ -12,8 +12,8 @@ public sealed record SubjectPostModel
     /// <summary>Gets the relation's role.</summary>
     public required SubjectRole Role { get; init; }
 
-    /// <summary>Gets what an <c>update</c> changed: <c>dates</c>, <c>place</c>, <c>price</c>, <c>status</c> and the like.</summary>
-    public IReadOnlyList<SubjectPostChange> Changes { get; init; } = [];
+    /// <summary>Gets what an <c>update</c> updated: <c>dates</c>, <c>place</c>, <c>price</c>, <c>status</c> and the like.</summary>
+    public IReadOnlyList<SubjectPostUpdate> Updates { get; init; } = [];
 
     /// <summary>Gets the occurrence the post is about, when it names one.</summary>
     public Guid? OccurrenceId { get; init; }

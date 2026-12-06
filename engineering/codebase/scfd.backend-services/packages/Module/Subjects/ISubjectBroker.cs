@@ -119,8 +119,8 @@ public sealed record SubjectResolveOutcome
     /// <summary>Gets the relation's role.</summary>
     public string? Role { get; init; }
 
-    /// <summary>Gets what an update changed.</summary>
-    public IReadOnlyList<string> Changes { get; init; } = [];
+    /// <summary>Gets what an update updated.</summary>
+    public IReadOnlyList<string> Updates { get; init; } = [];
 
     /// <summary>Gets the match confidence, 0 to 1; 1 for a created subject.</summary>
     public decimal? Confidence { get; init; }
@@ -217,8 +217,8 @@ public sealed record SubjectRelationModel
     /// <summary>Gets its role.</summary>
     public required string Role { get; init; }
 
-    /// <summary>Gets what an update changed.</summary>
-    public IReadOnlyList<string> Changes { get; init; } = [];
+    /// <summary>Gets what an update updated.</summary>
+    public IReadOnlyList<string> Updates { get; init; } = [];
 
     /// <summary>Gets the occurrence it is about.</summary>
     public Guid? OccurrenceId { get; init; }

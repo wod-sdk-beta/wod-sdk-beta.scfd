@@ -49,8 +49,8 @@ public sealed record SubjectRelationSeed
     /// <summary>Gets the role.</summary>
     public SubjectRole Role { get; init; } = SubjectRole.Announcement;
 
-    /// <summary>Gets what an <c>update</c> changed.</summary>
-    public IReadOnlyList<SubjectPostChange> Changes { get; init; } = [];
+    /// <summary>Gets what an <c>update</c> updated.</summary>
+    public IReadOnlyList<SubjectPostUpdate> Updates { get; init; } = [];
 
     /// <summary>Gets the occurrence the post is about.</summary>
     public Guid? OccurrenceId { get; init; }

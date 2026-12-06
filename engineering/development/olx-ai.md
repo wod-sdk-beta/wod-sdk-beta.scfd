@@ -59,7 +59,7 @@ before a model call.
 4. Inspect the run's resolve, call and validation operations, then each post's processed post page. Compare
    every field and quote with the saved description, including unknowns and conflicts.
 5. Review a labeled Russian/Uzbek sample before enabling unattended processing. Record accuracy, rejected outputs,
-   tokens, priced cost and latency; `priced=false` means no price was configured, not a free call.
+   tokens, priced cost and latency; `isPriced=false` means no price was configured, not a free call.
 
 Changing the source's mode affects queued work when the worker starts processing it: `off` refuses every run, and
 `manual` refuses a scheduled run, enabling an automatic Post Content Processing schedule, and a scheduled run queued before the switch,

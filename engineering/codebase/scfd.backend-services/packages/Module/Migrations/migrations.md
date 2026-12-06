@@ -183,6 +183,16 @@ pair; a change takes the next free number. Source readers add no schema.
   (`requirements.shouldQueueAtHostPace`) and `scfd.subject_events.payload` (`updates`). A model's answer keys stay,
   `scfd.post_tags.domains[].primary` among them. It first records each rename in `scfd.stored_name_rewrites`. Its Rollback
   restores only what is recorded, drops the table and restores the column name. Decided 2026-12-06.
+- What 070 left (`071-post-update-and-result-names`): 070 renamed `language`, `prices[]`, `dates[]` and `extras.listing`
+  in the post envelopes, not `extras.event`, and left `scfd.processing_results` and `scfd.subject_relations`.
+  `scfd.subject_relations.changes` is `updates`, with its check and not-null constraint, and stored documents take the
+  new keys: `extras.event.language.isMixed` and `extras.event.offers[].isNegotiable` in `scfd.posts.base`,
+  `scfd.link_readings.fields` and `scfd.subscription_event.payload.base`, and `isFromCache`, `isInputTruncated` and
+  `inferences[].isPriced` in a `rental-terms@2` result of `scfd.processing_results.result`. A model's answer keys stay,
+  `scfd.post_extractions.answer` `relation.changes` among them. It first records each rename in
+  `scfd.nested_name_rewrites` (`target`, `row_id`, a processing result's processor in `row_part`, `path`, `new_name`).
+  Its Rollback renames only the recorded keys back, skips a row that is gone, drops the table and restores the column and
+  constraint names. Decided 2026-12-06.
 - A new table is created as `scfd.<plain name>`. The unified listings table will be `scfd.residential`; it does not
   exist yet.
 - No plain name is a Postgres reserved word, so every object kept its old name minus `harvest_`.

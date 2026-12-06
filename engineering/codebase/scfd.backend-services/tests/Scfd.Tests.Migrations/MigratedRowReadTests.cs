@@ -1,4 +1,5 @@
 using System.Text;
+using System.Text.Json;
 using System.Text.Json.Nodes;
 using AwesomeAssertions;
 using Microsoft.Extensions.DependencyInjection;
@@ -25,6 +26,7 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Module.Extraction;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module.Posts;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module.Readers;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module.Search;
+using WoW.Two.Sdk.Beta.Be.Scfd.Module.Sources;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module.Subjects;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module.Tagging;
 using WoW.Two.Sdk.Beta.Be.Scfd.Pipelines;
@@ -43,12 +45,12 @@ namespace Scfd.Tests.Migrations;
 /// repositories, so a renamed column or document key the code cannot read fails here; then rolled back to that shape.
 /// Rows are written by the app at the latest schema, and after the rollback to 066 take the old column names, keys and
 /// values, each boolean set away from its default so that a lost one shows. A renamed column the app has no read of is
-/// checked by SQL instead.</summary>
+/// checked by SQL instead. The 070 and 071 test goes back to 069 over rows that hold every name the two rewrite.</summary>
 public sealed class MigratedRowReadTests : IAsyncLifetime
 {
     private const int Before = 66;
-    private static readonly string[] Renames = ["067-flag-and-update-names", "068-subject-type-values", "069-predicate-and-update-keys", "070-stored-predicate-and-update-names"];
-    private static readonly string[] Reverted = ["070-stored-predicate-and-update-names", "069-predicate-and-update-keys", "068-subject-type-values", "067-flag-and-update-names"];
+    private static readonly string[] Renames = ["067-flag-and-update-names", "068-subject-type-values", "069-predicate-and-update-keys", "070-stored-predicate-and-update-names", "071-post-update-and-result-names"];
+    private static readonly string[] Reverted = ["071-post-update-and-result-names", "070-stored-predicate-and-update-names", "069-predicate-and-update-keys", "068-subject-type-values", "067-flag-and-update-names"];
     private static readonly DateTimeOffset Stamp = new(2026, 2, 3, 4, 5, 6, TimeSpan.Zero);
     private const string StampText = "2026-02-03T04:05:06+00:00";
 
@@ -255,6 +257,157 @@ public sealed class MigratedRowReadTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task ApplyPending_ShouldRenameWhat070And071Name_ForTheAppsReads_AndRollbackShouldRevertOnlyTheRecordedNames()
+    {
+        string[] applied = ["070-stored-predicate-and-update-names", "071-post-update-and-result-names"];
+        string[] reverted = ["071-post-update-and-result-names", "070-stored-predicate-and-update-names"];
+        var provider = await StartAsync(collection =>
+        {
+            collection.AddScfdReaders().AddScfdExtraction().AddScfdPosts().AddScfdDelivery().AddScfdPostSources();
+            collection.AddScfdFetching();
+            collection.AddScfdEngine();
+            collection.AddScfdSubjectReads();
+        });
+        var runner = provider.GetRequiredService<IMigrationSetRegistry>().GetRunner(ScfdModuleConstants.MigrationSetName);
+        using var scope = provider.CreateScope();
+        var registry = scope.ServiceProvider.GetRequiredService<IRegistrationBroker>();
+        var delivery = scope.ServiceProvider.GetRequiredService<IDeliveryBroker>();
+        var posts = scope.ServiceProvider.GetRequiredService<IPostBroker>();
+        var runs = scope.ServiceProvider.GetRequiredService<IRunBroker>();
+        var subjects = scope.ServiceProvider.GetRequiredService<ISubjectsBroker>();
+        var overview = scope.ServiceProvider.GetRequiredService<IPostSourceOverviewBroker>();
+        var processing = scope.ServiceProvider.GetRequiredService<IPostProcessingBroker>();
+        var engine = scope.ServiceProvider.GetRequiredService<ScfdEngine>();
+
+        var source = (await registry.RegisterPostSourceAsync(new PostSourceRegistration
+        {
+            Family = PostSourceFamily.Site, Handle = "mstar.uz", Posture = PostSourcePosture.OwnFetch,
+        })).ValueOrThrow();
+        var pipeline = (await registry.DeclarePipelineAsync(new PipelineDeclaration
+        {
+            PostSourceId = source.Id, Scope = new PipelineScope { Url = "https://mstar.uz/sitemap.xml" },
+            Schedules = [new ScheduleDeclaration { Kind = WorkKind.PostPreviewCapture, Mode = ScheduleMode.Manual, Stage = new() { BatchSize = 4 } }],
+        })).ValueOrThrow();
+        var tenant = (await registry.RegisterTenantAsync(new TenantRegistration { Slug = "events", Name = "Events" })).ValueOrThrow();
+        var subscription = (await delivery.SubscribeAsync(new SubscriptionDeclaration
+        {
+            TenantId = tenant.Id, PipelineId = pipeline.Id, Schema = PostEnvelopeConstants.EventSchema, Backfill = BackfillMode.None,
+        })).ValueOrThrow();
+        var run = (await runs.StartAsync(pipeline.Id, WorkKind.PostPreviewCapture)).ValueOrThrow();
+        var post = (await posts.SaveCaptureAsync(source.Id, null, Capture("show"), NamedEnvelope("Fashion week"))).ValueOrThrow().Post;
+        await posts.SaveCaptureAsync(source.Id, null, Capture("show", "Fashion week moved"), NamedEnvelope("Fashion week moved"));
+        var subjectId = await SeedSubjectAsync(post.Id);
+        // The first claim plans the run, which writes the work item and its plan.
+        (await engine.ClaimAsync(ScfdEngine.ClaimPool.Shared, CancellationToken.None)).Should().NotBeNull();
+        await ExecuteAsync("""
+            UPDATE scfd.work_item SET state='queued',lease_owner=NULL,lease_until=NULL,attempts=0,
+                plan_ref=jsonb_set(plan_ref,'{requirements,shouldQueueAtHostPace}','true');
+            DELETE FROM scfd.step_attempts;
+            UPDATE scfd.host_state SET next_allowed_at=now() - interval '1 minute';
+            UPDATE scfd.runs SET frozen=jsonb_set(frozen,'{adapter,steps,0,requires,shouldQueueAtHostPace}','true');
+            UPDATE scfd.subject_relations SET role='update',updates='{dates,place}';
+            UPDATE scfd.subject_events SET type='occurrence.updated',payload=payload || '{"updates":["status"]}'
+            WHERE type='occurrence.confirmed';
+            """);
+        await SeedResultsAsync(post.Links[0].Id, run.Id);
+        var revisions = (await overview.ListPostRevisionsAsync(post.Id)).ValueOrThrow();
+        revisions.SelectMany(revision => revision.UpdatedFields).Should().NotBeEmpty();
+        var latest = await DocumentsAsync();
+
+        // The rows keep their new keys through this rollback, which has recorded none; they take the old ones here.
+        (await runner.RollbackAsync(targetOrdinal: 69, CancellationToken.None)).ValueOrThrow().Should().Equal(reverted);
+        await ExecuteAsync($$$"""
+            UPDATE scfd.posts SET base={{{OldNames("base")}}};
+            UPDATE scfd.link_readings SET fields={{{OldNames("fields")}}};
+            UPDATE scfd.subscription_event SET payload={{{OldNames("payload")}}};
+            UPDATE scfd.runs SET frozen={{{OldNames("frozen")}}};
+            UPDATE scfd.work_item SET plan_ref={{{OldNames("plan_ref")}}};
+            UPDATE scfd.subject_events SET type=replace(type,'.updated','.changed'),payload={{{OldNames("payload")}}};
+            UPDATE scfd.processing_results SET result={{{OldNames("result")}}} WHERE processor='rental-terms@2';
+            """);
+        var old = await DocumentsAsync();
+        old.Should().Contain("\"mixed\":").And.Contain("\"negotiable\":").And.Contain("\"present\":").And.Contain("\"verified\":")
+            .And.Contain("\"yearInferred\":").And.Contain("\"queueAtHostPace\":").And.Contain("occurrence.changed")
+            .And.Contain("\"fromCache\":").And.Contain("\"inputTruncated\":").And.Contain("\"priced\":").And.NotContain("\"isMixed\":");
+        (await ScalarAsync(Names)).Should().Be(
+            "ck_subject_relations_changes,post_revisions.changed,subject_relations.changes,subject_relations_changes_not_null");
+
+        (await runner.ApplyPendingAsync("test", CancellationToken.None)).ValueOrThrow().Should().Equal(applied);
+        (await DocumentsAsync()).Should().Be(latest, "the migrations leave the documents as the app writes them");
+        (await ScalarAsync(Names)).Should().Be(
+            "ck_subject_relations_updates,post_revisions.updated_fields,subject_relations.updates,subject_relations_updates_not_null");
+        const string Records = "SELECT string_agg(target || ':' || path_count, ',' ORDER BY target) FROM (SELECT target," +
+            "count(*) AS path_count FROM scfd.nested_name_rewrites GROUP BY target) AS counted";
+        var records = await ScalarAsync(Records);
+        records.Should().Contain("link_readings.fields:2").And.Contain("posts.base:2").And.Contain("processing_results.result:4")
+            .And.Contain("subscription_event.payload:");
+        await ExecuteAsync(ReapplySql());
+        (await DocumentsAsync()).Should().Be(latest, "a rerun changes nothing");
+        (await ScalarAsync(Records)).Should().Be(records);
+
+        // The post, its listing facts and its revisions.
+        var read = (await posts.GetPostAsync(post.Id)).ValueOrThrow().Base;
+        read.Language!.IsMixed.Should().BeTrue();
+        read.Prices.Single().IsNegotiable.Should().BeTrue();
+        read.Dates.Single().IsYearInferred.Should().BeTrue();
+        var listing = ListingProjection.Read(read.Extras["listing"])!;
+        listing.Offers.Single().IsNegotiable.Should().BeTrue();
+        listing.Features.Single().IsPresent.Should().BeTrue();
+        listing.Publisher!.IsVerified.Should().BeTrue();
+        (await overview.ListPostRevisionsAsync(post.Id)).ValueOrThrow().Should().BeEquivalentTo(revisions);
+
+        // The delivered event projection, which passes the stored extras.event through.
+        // A feed shows an event once no older transaction of the server is open, which another test's may be.
+        var delivered = (await delivery.PullAsync(subscription.Id)).ValueOrThrow().Data;
+        for (var wait = 0; wait < 300 && delivered.Count == 0; wait++)
+        {
+            await Task.Delay(100);
+            delivered = (await delivery.PullAsync(subscription.Id)).ValueOrThrow().Data;
+        }
+
+        delivered.Should().NotBeEmpty();
+        delivered.Should().OnlyContain(item => item.Data!.Value.GetProperty("language").GetProperty("isMixed").GetBoolean()
+            && item.Data!.Value.GetProperty("offers")[0].GetProperty("isNegotiable").GetBoolean());
+
+        // Processor results, as served.
+        var results = (await processing.ListAsync(post.Id)).ValueOrThrow();
+        var rental = results.Single(item => item.Processor == "rental-terms@2").Output!.Value;
+        rental.GetProperty("isFromCache").GetBoolean().Should().BeTrue();
+        rental.GetProperty("isInputTruncated").GetBoolean().Should().BeTrue();
+        rental.GetProperty("inferences").EnumerateArray().Select(item => item.GetProperty("isPriced").GetBoolean()).Should().Equal(true, false);
+        results.Single(item => item.Processor == "other").Output!.Value.GetProperty("fromCache").GetBoolean().Should().BeTrue();
+
+        // Subjects: the bound posts and the change feed.
+        (await subjects.ListPostsAsync(subjectId)).ValueOrThrow().Data.Single().Updates.Should()
+            .Equal(SubjectPostUpdate.Dates, SubjectPostUpdate.Place);
+        var feed = (await subjects.PullEventsAsync()).ValueOrThrow().Data;
+        for (var wait = 0; wait < 300 && feed.All(item => item.Type != SubjectEventType.OccurrenceUpdated); wait++)
+        {
+            await Task.Delay(100);
+            feed = (await subjects.PullEventsAsync()).ValueOrThrow().Data;
+        }
+
+        feed.Single(item => item.Type == SubjectEventType.OccurrenceUpdated).Updates.Should().Equal(SubjectEventUpdate.Status);
+
+        // Rows written since the migrations keep their new names through the rollback.
+        var second = (await posts.SaveCaptureAsync(source.Id, null, Capture("second", "Design days"), NamedEnvelope("Design days")))
+            .ValueOrThrow().Post;
+        await SeedResultsAsync(second.Links[0].Id, run.Id);
+        var added = Lines(await DocumentsAsync()).Except(Lines(latest)).ToList();
+        added.Should().NotBeEmpty();
+
+        (await runner.RollbackAsync(targetOrdinal: 69, CancellationToken.None)).ValueOrThrow().Should().Equal(reverted);
+        var restored = await DocumentsAsync();
+        Lines(restored).Should().BeEquivalentTo(Lines(old).Concat(added), "only the recorded names revert");
+
+        // The claim reads the run's frozen settings and the work item's plan, and writes, so it follows the rollback.
+        (await runner.ApplyPendingAsync("test", CancellationToken.None)).ValueOrThrow().Should().Equal(applied);
+        var claim = await engine.ClaimAsync(ScfdEngine.ClaimPool.Shared, CancellationToken.None);
+        claim!.Frozen.Adapter.Steps[0].Requires.ShouldQueueAtHostPace.Should().BeTrue();
+        claim.Plan.Requirements.ShouldQueueAtHostPace.Should().BeTrue();
+    }
+
+    [Fact]
     public async Task ApplyPending_ShouldLeaveMigratedTaggingEvalsReadableByTheAiModule_AndRollbackShouldRestoreTheOldShape()
     {
         var caller = new ScriptedAiModelCaller(TimeProvider.System);
@@ -398,7 +551,7 @@ public sealed class MigratedRowReadTests : IAsyncLifetime
         await PostgresSubjectRepository.SaveSubjectAsync(connection, transaction, subject, seen, CancellationToken.None);
         await PostgresSubjectRepository.SaveOccurrencesAsync(connection, transaction, rows, seen, CancellationToken.None);
         await using (var relation = new NpgsqlCommand("""
-            INSERT INTO scfd.subject_relations(post_id,subject_id,content_hash,use_case,occurrence_id,role,changes,confidence,created_at,updated_at)
+            INSERT INTO scfd.subject_relations(post_id,subject_id,content_hash,use_case,occurrence_id,role,updates,confidence,created_at,updated_at)
             VALUES(@post,@subject,decode(repeat('ab',32),'hex'),'extract-event',@occurrence,'announcement','{}',1,now(),now())
             """, connection, transaction))
         {
@@ -437,13 +590,97 @@ public sealed class MigratedRowReadTests : IAsyncLifetime
         return sql;
     }
 
+    private const string Names = """
+        SELECT string_agg(name, ',' ORDER BY name COLLATE "C") FROM (
+            SELECT table_name || '.' || column_name AS name FROM information_schema.columns
+            WHERE table_schema='scfd' AND (table_name,column_name) IN (('post_revisions','changed'),('post_revisions','updated_fields'),
+                ('subject_relations','changes'),('subject_relations','updates'))
+            UNION ALL
+            SELECT conname::text FROM pg_constraint
+            WHERE conrelid='scfd.subject_relations'::regclass AND conname ~ '(changes|updates)') AS names
+        """;
+
+    /// <summary>Writes the stored documents 070 and 071 rewrite, one line a row.</summary>
+    private Task<string> DocumentsAsync() => ScalarAsync("""
+        SELECT string_agg(line, E'\n' ORDER BY line COLLATE "C") FROM (
+            SELECT 'posts ' || id || ' ' || base::text AS line FROM scfd.posts
+            UNION ALL SELECT 'readings ' || link_id || ' ' || fields::text FROM scfd.link_readings
+            UNION ALL SELECT 'delivered ' || subscription_id || ' ' || event_id || ' ' || payload::text FROM scfd.subscription_event
+            UNION ALL SELECT 'runs ' || id || ' ' || frozen::text FROM scfd.runs
+            UNION ALL SELECT 'work ' || id || ' ' || plan_ref::text FROM scfd.work_item
+            UNION ALL SELECT 'events ' || event_id || ' ' || type || ' ' || payload::text FROM scfd.subject_events
+            UNION ALL SELECT 'results ' || capture_id || ' ' || processor || ' ' || result::text FROM scfd.processing_results) AS lines
+        """);
+
+    private static string[] Lines(string documents) => documents.Split('\n');
+
+    private static string ReapplySql()
+    {
+        using var stream = typeof(ScfdModuleConstants).Assembly
+            .GetManifestResourceStream("Migrations/071-post-update-and-result-names/Apply.sql")!;
+        using var reader = new StreamReader(stream);
+
+        return reader.ReadToEnd();
+    }
+
+    /// <summary>Builds the SQL that gives a stored document the keys and pointers the code wrote before 070 and 071.</summary>
+    private static string OldNames(string column)
+    {
+        var sql = $"{column}::text";
+        foreach (var (now, before) in new[]
+                 {
+                     ("\"isMixed\":", "\"mixed\":"), ("\"isNegotiable\":", "\"negotiable\":"), ("\"isYearInferred\":", "\"yearInferred\":"),
+                     ("\"isPresent\":", "\"present\":"), ("\"isVerified\":", "\"verified\":"),
+                     ("\"shouldQueueAtHostPace\":", "\"queueAtHostPace\":"), ("\"updates\":", "\"changes\":"),
+                     ("\"isFromCache\":", "\"fromCache\":"), ("\"isInputTruncated\":", "\"inputTruncated\":"),
+                     ("\"isPriced\":", "\"priced\":"), ("/offers/0/isNegotiable", "/offers/0/negotiable"),
+                     ("/publisher/isVerified", "/publisher/verified"),
+                 })
+            sql = $"replace({sql},'{now}','{before}')";
+
+        return $"({sql})::jsonb";
+    }
+
+    /// <summary>Saves a rental-terms result of a link's capture, and beside it another processor's result with the same keys
+    /// under their old names, which no migration renames.</summary>
+    private Task SeedResultsAsync(Guid linkId, Guid runId) => ExecuteAsync($$$"""
+        INSERT INTO scfd.processing_results(capture_id,processor,link_id,run_id,next_ready_at,processed_at,result)
+        SELECT reading.capture_id,item.processor,reading.link_id,'{{{runId}}}',now(),now(),item.result::jsonb
+        FROM scfd.link_readings reading CROSS JOIN (VALUES
+            ('rental-terms@2','{"schema":"rental-terms@2","isInputTruncated":true,"isFromCache":true,"inferences":[{"isPriced":true},{"isPriced":false}]}'),
+            ('other','{"schema":"other","fromCache":true,"inferences":[{"priced":true}]}')) AS item(processor,result)
+        WHERE reading.link_id='{{{linkId}}}'
+        """);
+
+    /// <summary>An envelope that holds a true value under every renamed key of the post envelope and its extras.</summary>
+    private static PostEnvelope NamedEnvelope(string title) => Envelope() with
+    {
+        Title = title,
+        Text = title + " opens in Tashkent.",
+        Language = new PostLanguage { Code = "ru", IsMixed = true },
+        Prices = [new PostPrice { Amount = 100, Currency = "USD", IsNegotiable = true }],
+        Dates = [new PostDate { Role = DateRole.Start, Value = "2026-12-12", Precision = DatePrecision.Day, IsYearInferred = true }],
+        Extras = new Dictionary<string, JsonElement>
+        {
+            ["listing"] = JsonSerializer.Deserialize<JsonElement>("""
+                {"schema":"{{schema}}","property":{},"unit":{},"offers":[{"isNegotiable":true}],
+                "features":[{"code":"lift","scope":"building","isPresent":true}],"publisher":{"isVerified":true},
+                "mapping":{"sourceSchema":"olx@1","version":"1"},
+                "evidence":[{"path":"/offers/0/isNegotiable","sourcePath":"/negotiable","raw":"yes","method":"native"}],
+                "unknownValues":[{"path":"/publisher/isVerified","sourcePath":"/verified","raw":"?","reason":"unknown"}]}
+                """.Replace("{{schema}}", PostEnvelopeConstants.ListingSchema)),
+            ["event"] = JsonSerializer.Deserialize<JsonElement>(
+                """{"language":{"code":"ru","isMixed":true},"offers":[{"isNegotiable":true,"free":false}]}"""),
+        },
+    };
+
     private static Task<IReadOnlyList<SearchMatch>> KeywordSearchAsync(PostgresPostSearchRepository search) =>
         search.SearchKeywordsAsync(new PostSearchCriteria { SearchText = "fashion" }, false, true, null, CancellationToken.None);
 
-    private static Capture Capture(string key) => new()
+    private static Capture Capture(string key, string body = "Fashion week") => new()
     {
         ExternalKey = key, Url = $"https://mstar.uz/{key}", RequestUrl = $"https://mstar.uz/{key}", FinalUrl = $"https://mstar.uz/{key}",
-        CapturedAtUtc = DateTimeOffset.UtcNow, Body = Encoding.UTF8.GetBytes("Fashion week"), ContentProjection = "Fashion week",
+        CapturedAtUtc = DateTimeOffset.UtcNow, Body = Encoding.UTF8.GetBytes(body), ContentProjection = body,
         HttpStatus = 200, ContentType = "text/html",
     };
 

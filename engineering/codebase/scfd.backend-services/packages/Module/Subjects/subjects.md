@@ -31,7 +31,7 @@ never writes the post and never calls a model.
 - Events (`SubjectResolver`): candidates are the container's events whose `name_key` or an alias key reaches the floor in
   pg_trgm similarity; a known different city or tier-1 domain rules one out; the same city and an edition overlap
   (dates within `EventDateWindowDays`, or the edition label's year) add 0.1 each. Roles: `announcement` creates or
-  confirms occurrences (a predicted one turns real), `update` applies `changes` (dates, a `cancelled` or `postponed`
+  confirms occurrences (a predicted one turns real), `update` applies its updates (dates, a `cancelled` or `postponed`
   status, place, prices, registration) with history, `report` marks the occurrence held, `mention` and `unsure` only
   attach. An estimated date never overrides a stated one.
 - Cadence (`SubjectCadence`): from two or more stated starts; one `predicted` occurrence while the cadence's confidence

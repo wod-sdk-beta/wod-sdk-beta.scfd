@@ -260,13 +260,13 @@ internal sealed class RentalTermsV2Processor(IServiceProvider services, IOptions
             modelRoute = input.Model,
             promptVersion = input.PromptVersion,
             descriptionHash = DescriptionHash(input.Text ?? string.Empty),
-            inputTruncated = truncated,
-            fromCache = run?.FromCache ?? false,
+            isInputTruncated = truncated,
+            isFromCache = run?.FromCache ?? false,
             inferences = run?.Attempts.Select(attempt => new
             {
                 attempt.Id, attempt.AtUtc, attempt.PromptVersion, attempt.PromptHash, attempt.Provider, attempt.Model,
                 attempt.InputHash, attempt.Attempt, attempt.InputTokens, attempt.OutputTokens, attempt.CacheReadTokens,
-                attempt.CacheWriteTokens, attempt.ReasoningTokens, attempt.CostMicroUsd, attempt.Priced, attempt.LatencyMs,
+                attempt.CacheWriteTokens, attempt.ReasoningTokens, attempt.CostMicroUsd, IsPriced = attempt.Priced, attempt.LatencyMs,
                 attempt.Outcome, attempt.ErrorKind,
             }).ToArray() ?? [],
         };
@@ -283,7 +283,7 @@ internal sealed class RentalTermsV2Processor(IServiceProvider services, IOptions
     private static CaptureProcessResult Reused(JsonElement stored)
     {
         var payload = JsonNode.Parse(stored.GetRawText())!.AsObject();
-        payload["fromCache"] = true;
+        payload["isFromCache"] = true;
 
         return new(new StepResult { Outcome = FetchOutcome.Ok, ResourceUsage = ResourceUsage(null) }, JsonSerializer.SerializeToElement(payload));
     }

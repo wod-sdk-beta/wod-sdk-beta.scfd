@@ -56,7 +56,7 @@ public sealed class RentalTermsV2Tests
         var inference = output.GetProperty("inferences")[0];
         inference.GetProperty("promptHash").GetString().Should().Be("prompt-hash");
         inference.GetProperty("outputTokens").GetInt64().Should().Be(21);
-        inference.GetProperty("priced").GetBoolean().Should().BeTrue();
+        inference.GetProperty("isPriced").GetBoolean().Should().BeTrue();
         inference.TryGetProperty("output", out _).Should().BeFalse();
         inference.TryGetProperty("error", out _).Should().BeFalse();
         model.Requests.Should().ContainSingle();
@@ -124,7 +124,7 @@ public sealed class RentalTermsV2Tests
         model.Requests.Should().ContainSingle().Which.Variables["description"].Should().Be(description[..DescriptionLimit]);
         result.StepResult.Outcome.Should().Be(FetchOutcome.Ok);
         var output = result.Output!.Value;
-        output.GetProperty("inputTruncated").GetBoolean().Should().BeTrue();
+        output.GetProperty("isInputTruncated").GetBoolean().Should().BeTrue();
         Value(output, "deposit").GetProperty("amount").GetDecimal().Should().Be(1500);
     }
 

@@ -169,7 +169,7 @@ public sealed class SubjectReadTests
         await host.ExtractAsync(dry, "extract-listing", Listing(600m), "real-estate/apartments");
         (await host.Subjects().ResolveAsync(dry, dryRun: true)).ValueOrThrow();
 
-        (await host.Subjects().ResolveAsync(sold)).ValueOrThrow().Outcomes.Single().Changes.Should().Contain("status");
+        (await host.Subjects().ResolveAsync(sold)).ValueOrThrow().Outcomes.Single().Updates.Should().Contain("status");
 
         var listings = (await PollAsync(host, page => page.Data.Count >= 2, SubjectType.Listing)).Data;
 

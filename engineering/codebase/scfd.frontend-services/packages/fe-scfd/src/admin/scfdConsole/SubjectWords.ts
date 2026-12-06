@@ -82,8 +82,8 @@ export function countsText(subject: Pick<SubjectSummaryModel, 'occurrences' | 'p
 }
 
 /** A post's role in words, with what an update changed: `update: dates, place`. */
-export function roleWords(post: Pick<SubjectPostModel, 'role' | 'changes'>) {
-  return post.role === SubjectRole.Update && post.changes.length ? `update: ${post.changes.join(', ')}` : post.role;
+export function roleWords(post: Pick<SubjectPostModel, 'role' | 'updates'>) {
+  return post.role === SubjectRole.Update && post.updates.length ? `update: ${post.updates.join(', ')}` : post.role;
 }
 
 /** A role's pill tone. */

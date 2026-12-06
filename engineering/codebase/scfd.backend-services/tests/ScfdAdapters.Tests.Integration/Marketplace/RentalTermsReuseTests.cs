@@ -75,7 +75,7 @@ public sealed class RentalTermsReuseTests
         using var reused = JsonDocument.Parse((await StoredAsync(host.Connection, second.CaptureId)).Should().BeOfType<string>().Which);
         reused.RootElement.GetProperty("descriptionHash").GetString().Should().Be(Sha256(Description));
         reused.RootElement.GetProperty("schema").GetString().Should().Be(RentalTermsDefinition.ProcessorKey);
-        reused.RootElement.GetProperty("fromCache").GetBoolean().Should().BeTrue();
+        reused.RootElement.GetProperty("isFromCache").GetBoolean().Should().BeTrue();
         reused.RootElement.GetProperty("fields").GetRawText().Should().Be(answered.RootElement.GetProperty("fields").GetRawText());
         reused.RootElement.GetProperty("inferences")[0].GetProperty("id").GetGuid().Should().Be(host.Runner.InferenceId);
 
@@ -94,7 +94,7 @@ public sealed class RentalTermsReuseTests
         host.Runner.Requests[1].Variables["description"].Should().Be(Changed);
         using var fresh = JsonDocument.Parse((await StoredAsync(host.Connection, third.CaptureId)).Should().BeOfType<string>().Which);
         fresh.RootElement.GetProperty("descriptionHash").GetString().Should().Be(Sha256(Changed));
-        fresh.RootElement.GetProperty("fromCache").GetBoolean().Should().BeFalse();
+        fresh.RootElement.GetProperty("isFromCache").GetBoolean().Should().BeFalse();
     }
 
     private static string Sha256(string text) => Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(text)));

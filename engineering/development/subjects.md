@@ -67,7 +67,7 @@ Return one JSON object with decision and subjectId. Use "link" only with the exa
   Model-assisted lookup can also find candidates by venue or organizer with dates, or a specific registration link.
   Disjoint stated date ranges remain separate occurrences even in the same edition year.
 - **Roles**: `announcement` creates the subject or an occurrence, or confirms one (a predicted occurrence turns real);
-  `update` applies its `changes` — a `cancelled` or `postponed` status and new dates move the occurrence, keeping each
+  `update` applies the updates the answer lists in `relation.changes` — a `cancelled` or `postponed` status and new dates move the occurrence, keeping each
   prior value with the post that changed it in `history`; `report` marks the occurrence held; `mention` only attaches.
   An estimated date never overrides a stated one.
 - **Cadence**: from two or more stated starts — ~365 days annual, ~182 semiannual, ~91 quarterly, ~30 monthly, else
@@ -97,7 +97,7 @@ add; `AddScfdSubjectClient()` over HTTP). A browser reads them through `fe-scfd`
 |---|---|
 | `GET api/subjects?q=&type=&domain=&limit=` | subjects by name or alias, best first (newest first without `q`): id, type, name, aliases, primary domain, status, cadence, score, the years with an occurrence or a post (each with its real occurrences, posts and a predicted mark), the predicted next start, counts of occurrences, posts and sources |
 | `GET api/subjects/{id}` | the subject with its occurrences by year — dates, precision, certainty, status, place, predicted — and posts per year; a merged id reads as the subject it went into |
-| `GET api/subjects/{id}/posts?year=&role=&limit=&cursor=` | one page of the bound posts from every source, newest posted first: post id, role, changes, occurrence, year, title, link, source, posted date, first seen, bound at |
+| `GET api/subjects/{id}/posts?year=&role=&limit=&cursor=` | one page of the bound posts from every source, newest posted first: post id, role, updates, occurrence, year, title, link, source, posted date, first seen, bound at |
 | `GET api/subjects/calendar?from=&to=&domain=&type=` | the occurrences overlapping a window of up to 366 days, earliest first, predicted ones marked, each with its event |
 | `GET api/subjects/events?cursor=&limit=&type=&domain=` | one `{ data, next, hasMore }` page of the pool's change feed |
 
@@ -132,7 +132,7 @@ dotnet Scfd.Api.dll subjects calendar --from 2026-01-01 --to 2026-12-31 --domain
 dotnet Scfd.Api.dll subjects report
 ```
 
-- `resolve` prints the outcome per answer: `created`, `bound` or `unsure`, the subject, occurrence, role, changes,
+- `resolve` prints the outcome per answer: `created`, `bound` or `unsure`, the subject, occurrence, role, updates,
   confidence and, when unsure, the reason (`weak-match`, `ambiguous`, `no-name`). A dry run rolls every write back.
 - `show` prints the subject, its occurrences by year (history included) and each relation's post id, role, source and,
   for a listing, its offer; a merged id reads as the subject it was merged into.

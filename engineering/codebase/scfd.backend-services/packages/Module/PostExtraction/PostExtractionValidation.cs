@@ -24,7 +24,7 @@ internal sealed record ValidatedExtraction(JsonElement Answer, string Role, IRea
 ///   - a quote may also come from the listing's rendered <c>attributes</c> (OLX's <c>label: value</c> lines), a source of its
 ///     own like the other renders; a rental term may quote the title and text or the attribute lines
 ///   - a landmark keeps its name and type only with a quote; a listing's numbers are clamped to what a listing can hold
-///   - a relation other than <c>update</c> carries no changes
+///   - a relation other than <c>update</c> carries no updates
 /// </remarks>
 internal static partial class PostExtractionValidation
 {
@@ -476,15 +476,15 @@ internal static partial class PostExtractionValidation
         Unsure(relation.Role == SubjectRole.Unsure, "relation.role", flags);
 
         if (relation.Role != SubjectRole.Update)
-            return relation with { Changes = [], Status = null };
+            return relation with { Updates = [], Status = null };
 
-        var changes = (relation.Changes ?? []).Distinct().ToList();
-        if (relation.Status is not null && !changes.Contains(SubjectPostChange.Status))
-            changes.Add(SubjectPostChange.Status);
-        if (changes.Contains(SubjectPostChange.Status) && relation.Status is null)
+        var updates = (relation.Updates ?? []).Distinct().ToList();
+        if (relation.Status is not null && !updates.Contains(SubjectPostUpdate.Status))
+            updates.Add(SubjectPostUpdate.Status);
+        if (updates.Contains(SubjectPostUpdate.Status) && relation.Status is null)
             flags.Add(new("relation.status", "a status change without its status", null));
-        Unsure(changes.Contains(SubjectPostChange.Unsure), "relation.changes", flags);
-        return relation with { Changes = changes };
+        Unsure(updates.Contains(SubjectPostUpdate.Unsure), "relation.changes", flags);
+        return relation with { Updates = updates };
     }
 
     private static List<string> Slugs(IReadOnlyList<string>? values, string field, List<PostTagsFlag> flags)

@@ -213,7 +213,7 @@ public sealed class FakeSubjectsBroker(IRegistrationBroker registry, IPostBroker
                     : post.FirstSeenAtUtc.UtcDateTime.Year);
             bound.Add(new BoundPost(new SubjectPostModel
             {
-                PostId = post.Id, Role = relation.Role, Changes = relation.Changes, OccurrenceId = relation.OccurrenceId, Year = year, Title = post.Base.Title,
+                PostId = post.Id, Role = relation.Role, Updates = relation.Updates, OccurrenceId = relation.OccurrenceId, Year = year, Title = post.Base.Title,
                 Link = link?.Url, PostSourceId = link?.PostSourceId, PostSource = source, PostedAt = posted, FirstSeenAtUtc = post.FirstSeenAtUtc,
                 BoundAtUtc = relation.BoundAtUtc,
             }, posted ?? post.FirstSeenAtUtc.UtcDateTime.ToString("yyyy-MM-dd'T'HH:mm:ss", CultureInfo.InvariantCulture),

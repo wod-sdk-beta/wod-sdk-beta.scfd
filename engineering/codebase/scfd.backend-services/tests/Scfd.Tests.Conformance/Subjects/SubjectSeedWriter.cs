@@ -38,9 +38,9 @@ internal static class SubjectSeedWriter
         foreach (var relation in seed.Relations)
         {
             await using var command = new NpgsqlCommand("""
-                INSERT INTO scfd.subject_relations(post_id,subject_id,content_hash,use_case,occurrence_id,role,changes,confidence,created_at,
+                INSERT INTO scfd.subject_relations(post_id,subject_id,content_hash,use_case,occurrence_id,role,updates,confidence,created_at,
                     updated_at)
-                VALUES(@post,@subject,@hash,@useCase,@occurrence,@role,@changes,1,@at,@at)
+                VALUES(@post,@subject,@hash,@useCase,@occurrence,@role,@updates,1,@at,@at)
                 """, connection, transaction);
             command.Parameters.AddWithValue("post", relation.PostId);
             command.Parameters.AddWithValue("subject", seed.Id);
@@ -48,7 +48,7 @@ internal static class SubjectSeedWriter
             command.Parameters.AddWithValue("useCase", seed.SubjectType == SubjectType.Event ? "extract-event" : "extract-listing");
             command.Parameters.AddWithValue("occurrence", relation.OccurrenceId is { } id ? id : DBNull.Value);
             command.Parameters.AddWithValue("role", SubjectJson.Wire(relation.Role));
-            command.Parameters.AddWithValue("changes", relation.Changes.Select(SubjectJson.Wire).ToArray());
+            command.Parameters.AddWithValue("updates", relation.Updates.Select(SubjectJson.Wire).ToArray());
             command.Parameters.AddWithValue("at", relation.BoundAtUtc);
             await command.ExecuteNonQueryAsync();
         }

@@ -152,7 +152,7 @@ public sealed class SubjectResolutionTests
         var (_, estimate) = await host.EventAsync("rumour", Event(Tfw, null, [Run("2026-11-02", certainty: "estimated")], role: "update",
             changes: ["dates"]));
 
-        estimate.Changes.Should().Equal("dates");
+        estimate.Updates.Should().Equal("dates");
         estimate.OccurrenceId.Should().Be(occurrenceId);
         (await OccurrenceAsync(host, occurrenceId)).Should().Be("2026-10-19:2026-10-24:stated:scheduled:0", "an estimate never moves a stated date");
 
@@ -174,7 +174,7 @@ public sealed class SubjectResolutionTests
 
         cancelled.OccurrenceId.Should().Be(occurrenceId, "the edition label names the year");
         (await OccurrenceAsync(host, occurrenceId)).Should().Be("2026-11-16:2026-11-20:stated:cancelled:3");
-        (await host.ScalarAsync<string>("SELECT role || ':' || array_to_string(changes, ',') FROM scfd.subject_relations WHERE post_id=@post",
+        (await host.ScalarAsync<string>("SELECT role || ':' || array_to_string(updates, ',') FROM scfd.subject_relations WHERE post_id=@post",
             ("post", canceller))).Should().Be("update:status");
     }
 
@@ -225,17 +225,17 @@ public sealed class SubjectResolutionTests
         update.Outcome.Should().Be("bound");
         update.SubjectId.Should().Be(created.SubjectId!.Value);
         update.Role.Should().Be("update", "the same author's later ad");
-        update.Changes.Should().Equal("price");
+        update.Updates.Should().Equal("price");
         offer.SubjectId.Should().Be(created.SubjectId.Value);
         offer.Role.Should().Be("announcement", "another author's ad for the same flat");
-        offer.Changes.Should().BeEmpty();
+        offer.Updates.Should().BeEmpty();
         (await host.ScalarAsync<long>("SELECT count(*) FROM scfd.subjects")).Should().Be(1);
         (await SpreadAsync(host)).Should().Be("USD/month:450-520:2", "each author's latest offer");
 
         var relisted = await host.ReviseAsync(first, "a1", "extract-listing", Listing(480m), olx, "www.olx.uz", ownerOne, "real-estate/apartments");
 
         relisted.Role.Should().Be("update", "the same source and external key");
-        relisted.Changes.Should().Equal("price");
+        relisted.Updates.Should().Equal("price");
         (await SpreadAsync(host)).Should().Be("USD/month:480-520:2");
 
         var detail = (await host.Subjects().GetAsync(created.SubjectId.Value)).ValueOrThrow();

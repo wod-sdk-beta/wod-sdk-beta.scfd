@@ -461,7 +461,7 @@ export function demoSubjects(afishaId: string, posts: readonly DemoPost[], fixed
   ): SubjectPostModel => ({
     postId: fixed(n),
     role,
-    changes: [],
+    updates: [],
     year,
     title,
     postSourceId,
@@ -530,7 +530,7 @@ export function demoSubjects(afishaId: string, posts: readonly DemoPost[], fixed
           'Afisha Telegram',
           day(-12),
           {
-            changes: ['place'],
+            updates: ['place'],
             occurrenceId: fixed(913),
           },
         ),
@@ -645,7 +645,7 @@ export function demoSubjects(afishaId: string, posts: readonly DemoPost[], fixed
       posts: [
         post(970, 'announcement', year(0), '2 xonali kvartira ijaraga, Chilonzor', fixed(211), 'olx.uz', day(-9)),
         post(971, 'update', year(0), '2 xonali kvartira ijaraga — narx tushdi', fixed(211), 'olx.uz', day(-4), {
-          changes: ['price'],
+          updates: ['price'],
         }),
       ],
     },
