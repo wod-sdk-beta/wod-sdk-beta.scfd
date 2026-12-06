@@ -1,0 +1,108 @@
+using Npgsql;
+using WoW.Two.Sdk.Beta.Be.Scfd.Module.Persistence;
+using WoW.Two.Sdk.Beta.Be.Scfd.Module.PostExtraction;
+using WoW.Two.Sdk.Beta.Be.Scfd.Module.Subjects.Models;
+using WoW.Two.Sdk.Beta.Be.Scfd.Module.Tagging;
+
+namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Subjects;
+
+/// <summary>Holds the read SQL of the event match lookup: the post text its advice cites and the event subjects close to a post's
+/// evidence.</summary>
+internal static class PostgresEventMatchRepository
+{
+    /// <summary>Holds the longest evidence text, in characters, a match carries.</summary>
+    internal const int EvidenceLimit = 450;
+
+    private const int ResultLimit = 3;
+
+    /// <summary>Reads the start of a post's text, the length of two evidence texts.</summary>
+    /// <param name="connection">The open connection.</param>
+    /// <param name="postId">The post.</param>
+    /// <param name="ct">The token that cancels the read.</param>
+    /// <returns>The text's start, or null when the post has none.</returns>
+    internal static async Task<string?> ReadPostTextAsync(NpgsqlConnection connection, Guid postId, CancellationToken ct) =>
+        await connection.ScalarAsync(null, "SELECT left(base->>'text',@limit) FROM scfd.posts WHERE id=@post",
+            ct, ("limit", EvidenceLimit * 2), ("post", postId)) as string;
+
+    /// <summary>Finds the event subjects closest to a post's evidence, best first.</summary>
+    /// <param name="connection">The open connection.</param>
+    /// <param name="postId">The post the evidence came from; subjects the post was kept apart from are skipped.</param>
+    /// <param name="evidence">The post's evidence.</param>
+    /// <param name="alternate">A further name to match, or null.</param>
+    /// <param name="ct">The token that cancels the read.</param>
+    /// <returns>At most three subjects, or none when the evidence names no key.</returns>
+    internal static async Task<EventMatchModel[]> FindAsync(NpgsqlConnection connection, Guid postId, EventMatchEvidence evidence,
+        string? alternate, CancellationToken ct)
+    {
+        string[] keys = [.. new[] { evidence.Name, evidence.OriginalName, alternate }.Select(SubjectNames.Key)
+            .Where(key => key.Length > 0).Distinct(StringComparer.Ordinal)];
+
+        if (keys.Length == 0)
+            return [];
+
+        DateOnly? start = SubjectDates.Parse(evidence.StartsOn, Precision(evidence.StartsOn));
+        DateOnly? end = SubjectDates.Parse(evidence.EndsOn, Precision(evidence.EndsOn)) ?? start;
+        await using var command = connection.Command(null, """
+            WITH ranked AS (
+              SELECT e.*, GREATEST(
+                (SELECT max(similarity(e.name_key,k)) FROM unnest(CAST(@keys AS text[])) k),
+                COALESCE((SELECT max(similarity(a,k)) FROM unnest(e.alias_keys) a,unnest(CAST(@keys AS text[])) k),0)
+              ) AS name_score, o.starts, o.ends, o.exact_dates, o.same_venue,
+              CAST(@organizer AS text) IS NOT NULL AND lower(trim(e.facts->>'organizer'))=lower(trim(@organizer)) AS same_organizer,
+              CAST(@registration AS text) IS NOT NULL AND e.facts->'registration'->>'link'=@registration AS same_registration
+              FROM scfd.subjects e
+              LEFT JOIN LATERAL (
+                SELECT o.starts,o.ends,
+                  CAST(@start AS date) IS NOT NULL AND o.starts<=CAST(@end AS date)
+                    AND COALESCE(o.ends,o.starts)>=CAST(@start AS date) AS exact_dates,
+                  CAST(@venue AS text) IS NOT NULL
+                    AND lower(trim(COALESCE(o.place->>'venue',e.facts->'place'->>'venue','')))=lower(trim(@venue)) AS same_venue
+                FROM scfd.subject_occurrences o WHERE o.subject_id=e.id AND NOT o.is_predicted
+                ORDER BY exact_dates DESC,same_venue DESC,
+                  abs(o.starts-COALESCE(CAST(@start AS date),current_date)),o.id LIMIT 1
+              ) o ON true
+              WHERE e.subject_type='event' AND e.merged_into IS NULL
+                AND NOT EXISTS (
+                  SELECT 1 FROM scfd.subject_relations b
+                  JOIN scfd.subject_keep_apart k ON k.left_subject_id=LEAST(b.subject_id,e.id) AND k.right_subject_id=GREATEST(b.subject_id,e.id)
+                  WHERE b.post_id=@post AND b.use_case='extract-event')
+            )
+            SELECT q.id,q.name,q.aliases,q.facts->>'organizer',q.facts->'place'->>'venue',
+              q.facts->'place'->>'city',q.facts->>'format',q.starts::text,q.ends::text,
+              q.updated_at,q.name_score,(
+                SELECT left(p.base->>'text',@limitText) FROM scfd.subject_relations b JOIN scfd.posts p
+                  ON p.id=b.post_id
+                WHERE b.subject_id=q.id AND b.post_id<>@post
+                  AND p.merged_into IS NULL AND p.purged_at IS NULL
+                ORDER BY (b.role='announcement') DESC,b.created_at DESC,b.post_id LIMIT 1)
+            FROM ranked q WHERE q.name_score>=.45 OR (q.exact_dates AND (q.same_venue OR q.same_organizer)) OR q.same_registration
+            ORDER BY COALESCE(q.same_registration,false) DESC,(q.name_score>=.9) DESC,
+                COALESCE((q.exact_dates AND (q.same_venue OR q.same_organizer)),false) DESC,
+                q.name_score DESC,q.last_seen_at DESC,q.id LIMIT @limit
+            """, ("post", postId), ("keys", keys), ("start", start), ("end", end),
+            ("venue", evidence.Venue), ("organizer", evidence.Organizer), ("registration", evidence.RegistrationUrl),
+            ("limit", ResultLimit), ("limitText", EvidenceLimit * 2));
+        var results = new List<EventMatchModel>();
+        await using var reader = await command.ExecuteReaderAsync(ct);
+        while (await reader.ReadAsync(ct))
+        {
+            var candidate = new EventMatchCandidate(reader.GetGuid(0), Clip(reader.GetString(1))!,
+                [.. reader.GetFieldValue<string[]>(2).Take(2).Select(alias => Clip(alias)!)],
+                Optional(reader, 3), Optional(reader, 4), Optional(reader, 5), Optional(reader, 6),
+                Optional(reader, 7), Optional(reader, 8), PostTagsContent.Cut(PhoneScrub.Apply(Optional(reader, 11)), EvidenceLimit));
+            results.Add(new EventMatchModel { Candidate = candidate, UpdatedAt = reader.GetFieldValue<DateTimeOffset>(9), NameScore = reader.GetFloat(10) });
+        }
+
+        return [.. results];
+    }
+
+    /// <summary>Trims a text and cuts it to the longest a name or alias may be in an advice.</summary>
+    /// <param name="value">The text, or null.</param>
+    /// <returns>The clipped text, or null.</returns>
+    internal static string? Clip(string? value) => SubjectJson.Clip(value?.Trim(), 160);
+
+    private static string? Optional(NpgsqlDataReader reader, int ordinal) =>
+        reader.IsDBNull(ordinal) ? null : reader.GetString(ordinal);
+
+    private static string Precision(string? date) => date?.Length switch { 4 => "year", 7 => "month", _ => "day" };
+}
