@@ -50,7 +50,7 @@ internal sealed partial class ModulePostBroker
 
         if (merge is null) return Missing<PostMergeModel>("Merge not found in the container.");
 
-        var (survivorId, loserId, links, undone) = merge.Value;
+        var (survivorId, loserId, links, undone) = merge;
 
         if (undone)
         {
