@@ -46,7 +46,7 @@ jobs:
           "dotnet": "engineering/codebase/scfd.backend-services/global.json",
           "run": ["dotnet build Scfd.BackendServices.slnx",
                   "failed=0",
-                  "for project in Scfd.Tests.Unit Sources.Tests.Unit ScfdAdapters.Tests.Unit Scfd.Tests.Architecture; do dotnet test \"tests/$project\" --no-build --blame-hang-timeout 5m --logger trx || failed=1; done",
+                  "for project in Scfd.Tests.Unit Scfd.Sources.Tests.Unit Scfd.Collection.Tests.Unit ScfdAdapters.Tests.Unit Scfd.Tests.Architecture Scfd.Sources.Tests.Architecture Scfd.Collection.Tests.Architecture; do dotnet test \"tests/$project\" --no-build --blame-hang-timeout 5m --logger trx || failed=1; done",
                   "exit $failed"],
           "paths": ["engineering/codebase/scfd.backend-services/**",
                     "engineering/deployment/deploy.yml"]},
