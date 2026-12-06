@@ -19,7 +19,6 @@
 | `IssueApiKeyAsync(tenantId, ApiKeyIssue)` | `IssuedApiKeyModel`: the secret once, `hv_` + 32; only its SHA-256 is kept | `NotFound` tenant · `Validation` name, operator or unknown scope, past expiry |
 | `GetApiKeyAsync(keyId)` · `ListApiKeysAsync(tenantId)` | metadata and prefix, never the secret | `NotFound` |
 | `RevokeApiKeyAsync(tenantId, keyId)` | the key, revoked; idempotent | `NotFound` when the tenant holds no such key |
-| `RegisterPostSourceAsync(PostSourceRegistration)` | `PostSourceModel`; handle normalized per family, permissive posture defaults; filed under `postPublisherId`, else under its site's publisher, declared from the handle | `Validation` handle, authority, retention class, check policy, capability policy, no `postPublisherId` for a handle with no a–z or 0–9 · `NotFound` publisher · `Conflict` handle |
 | `GetPostSourceAsync(id)` · `ListPostSourcesAsync()` | one · by family and handle | `NotFound` |
 | `UpdatePostSourceAsync(id, PostSourceUpdate)` | `PostSourceModel` with its display `name`, `postPublisherId`, optional master `isPaused` state and `modelProcessing` mode (`off` · `manual` · `auto`; the older `isAiAllowed` sets `auto` or `off`); an omitted value keeps what is stored, a blank name clears it | `NotFound` source, publisher · `Validation` name over 200, `isAiAllowed` disagreeing with `modelProcessing` · `Conflict` master-pause change on an unavailable or retired source |
 | `ListPostPublishersAsync()` | the pool's publishers, by name, each with its `key` | |
@@ -31,13 +30,22 @@
   for the whole source, else the normalized URL (sorted query, no fragment) and the parameters sorted by name.
 - Posture switches ship permissive (`permission` open, `modelProcessing` `auto`, `robotsPolicy` obey); a
   ban or a takedown is one row's update. `posture` is required and gates nothing.
-- Every source has a publisher: `PostSourceModel.postPublisherId` is always set and no update clears it. A registration
-  may name one, over HTTP an operator only; without one the source takes its site's publisher
+- No contract member, client call, route, verb or console form registers a source (removed 2026-12-06): code declares every
+  source. The Module-internal `IPostSourceDeclarations.DeclarePostSourceAsync(PostSourceRegistration)` (the Ocharo and
+  marketplace provisioners call it) files the source under the code-declared publisher it names (`PostSourceRegistration.PostPublisherId`,
+  required): `Validation` when none is named, `NotFound` when that publisher is not declared, `Conflict` on a taken handle, and
+  the handle, authority, retention class, check policy and capability policy checks of the old registration still apply.
+  Tests seed through the Testing package's `IPostSourceDeclarer` (below).
+- Every source has a publisher: `PostSourceModel.postPublisherId` is always set and no update clears it. There is no placeholder
+  or site publisher derived from a handle: a declaration names its publisher
   (`../development/source-catalog.md` § Every source has a publisher).
+- The gates that ran when an operator registered a source over HTTP (the robots-ignore and capability-policy checks, the
+  operator-only publisher naming, the tenant-bound posture refusal) lived only in the removed handler; nothing replaces them,
+  since declaring is code.
 - `modelProcessing` (`ModelProcessingMode`, migration `016`): `off` sends nothing to a model; `manual` queues nothing on
   its own, but a re-run naming posts or listing sources, an eval item or a Post Content Processing stage started by hand may; `auto` also queues on
   every write and lets scheduled Post Content Processing stages run. `PostSourceModel.isAiAllowed` stays on the wire, true unless the mode is
-  `off`; on a registration or an update `isAiAllowed` `true`/`false` maps to `auto`/`off`, and `modelProcessing` wins.
+  `off`; on a declaration or an update `isAiAllowed` `true`/`false` maps to `auto`/`off`, and `modelProcessing` wins.
   A post takes the strictest mode of the sources supplying its title and text (`../development/ai-operations.md`).
 - `isPaused: true` persists `PostSourceState.Paused`; `false` resumes an active/paused source without changing permission,
   individual pipeline states or schedule rows. The source update shares the scheduler transaction lock. Pausing is
@@ -73,8 +81,7 @@
 | Route | Policy | A tenant key sees |
 |---|---|---|
 | `api/tenants` · `api/tenants/{id}/api-keys` · `api/api-keys/{id}` | `tenants:manage` | nothing (403) |
-| `POST api/post-sources` | `sources:manage` | nothing (403) |
-| `GET api/post-sources` | any live key | the one shared pool |
+| `GET api/post-sources` | any live key | the one shared pool (no route registers a source: `POST api/post-sources` answers 404) |
 | `POST api/pipelines` | operator only | a tenant key is 403 even with `pipelines:manage`; it still reads pipelines and updates one with `PUT` |
 | `PUT api/pipelines/{id}` · `PUT api/pipelines/{id}/stages` | `pipelines:manage` | edits its own private pipelines and their stages; the pool is 403 (404 on `/stages`) and foreign pipelines are 404 |
 | `GET api/pipelines` | `pipelines:read` | the pool and its own tenant's; another tenant's is 404 |
@@ -92,9 +99,8 @@
   it comes from a host file or the vault. Tenant keys hold `ScfdScopeConstants.TenantScopes` only.
 - Optional browser sessions use Identity.Client's BFF and an explicit organization-to-tenant binding. Granted
   `harvest:{scope}` permissions become SCFD scopes, excluding `tenants:manage` even for organization owners.
-- Bound sessions can read their own tenant metadata and create sources when granted
-  `sources:manage`. They cannot issue keys, create tenants, write the shared pool or read a
-  foreign tenant. Existing tenant API-key restrictions in the table remain unchanged.
+- Bound sessions can read their own tenant metadata. They cannot issue keys, create tenants, register or change
+  sources, write the shared pool or read a foreign tenant. Existing tenant API-key restrictions in the table remain unchanged.
 - Cookie writes require the session-bound `X-Csrf-Token`. An explicit service credential selects API-key auth even
   when invalid; a cookie cannot rescue an invalid key. API calls return 401/403 rather than an HTML sign-in redirect.
 - The anonymous `/api/console/access` probe describes mode and authorized visibility without returning credentials.
@@ -592,8 +598,8 @@ stores. Publishers and display names are `IRegistrationBroker`'s; the reading pa
   `GET api/post-sources/{id}/processed/{postId}`,
   `GET api/posts/{id}/revisions`,
   and the registry's `GET api/post-publishers`, `PUT api/post-sources/{id}`.
-  No route or broker member declares a publisher: only the Module's code does, for a source that names none and for the
-  source provisioners.
+  No route or broker member declares a publisher or a source: only the Module's code does, through the source provisioners,
+  and every declared source names its publisher.
 
 | Form | Implementation | Registration |
 |---|---|---|
@@ -758,9 +764,9 @@ each mirrored by a `processing` verb, and mounts the AI module's own API
 | POST | `/api/marketplace/{profile}/searches/{search}/listings` | operator `tenants:manage` | imports one authorized rental into its tenant's subscription |
 
 - Setup takes `{ shouldEnableSchedules: false, shouldIssueKey: false, shouldRotateKey: false, isAiAllowed: false, modelProcessing: null }`;
-  `modelProcessing` `off` · `manual` · `auto` sets that mode on every collected source of the profile (new sources register
+  `modelProcessing` `off` · `manual` · `auto` sets that mode on every collected source of the profile (new sources are declared
   with it, existing ones are updated, import-only sources stay `off`), as `ocharo setup` does, and without it a source keeps
-  its mode, a new one registering `off`. `isAiAllowed` alone is the older form: it opens a closed collected source to `auto` and
+  its mode, a new one being declared `off`. `isAiAllowed` alone is the older form: it opens a closed collected source to `auto` and
   never changes a `manual` or `auto` one; with `modelProcessing` it is refused unless that is `auto`. The mode decides what
   the AI passes do with Haven's ads (§ Listing delivery). One
   pipeline and one `wow2.post.v1` subscription per search, context `catalog` and `search`. The consumer's tenant key holds `events:read` only;
@@ -775,7 +781,7 @@ each mirrored by a `processing` verb, and mounts the AI module's own API
   `/404`, which robots.txt disallows, stays inconclusive. `sources/Domtut/domtut.md`
 - Haven's `birbir-collection` uses a separate site pipeline and private subscription with the BirBir collector.
   Its source capabilities declare `sourceFieldsSchema`, the JSON Schema for the `birbir.ad.v1` listing envelope.
-  Setup registers the public site source with open permission; the BirBir collection profile uses
+  Setup declares the public site source with open permission; the BirBir collection profile uses
   the open source path. [BirBir reader](../codebase/scfd.backend-services/sources/BirBir/birbir.md)
 - Haven's `birbir-apartments-rent` and `domtut-apartments-rent` searches are restricted to imports. Setup reports
   `isImportOnly: true` and creates no schedules for them. Import requests carry `externalId`, `url` and `title`;

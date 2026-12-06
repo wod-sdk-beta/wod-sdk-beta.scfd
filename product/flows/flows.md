@@ -9,7 +9,7 @@ Product flows; a flow that grows past a few steps gets its own `{flow-slug}.md`,
 2. Review the installed sources and their capability metadata: `GET /api/ocharo/post-sources/registry`,
    `GET /api/post-sources/{id}/capabilities`.
 3. Provision Ocharo's channels with `ocharo setup --publisher <id>` or `POST /api/ocharo/post-sources/setup`; schedules stay
-   off until asked. OLX sources are registered through the registry API with a saved category or search URL.
+   off until asked. OLX sources are declared by a marketplace profile (`marketplace setup --profile <key>`), each with a saved category or search URL; no API call creates a source.
 4. Run a pipeline explicitly and inspect its counts, evidence and refusals; confirm bounded runs and tenant isolation
    before enabling schedules.
 

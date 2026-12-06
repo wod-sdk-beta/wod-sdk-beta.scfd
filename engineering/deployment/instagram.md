@@ -17,7 +17,7 @@ Scfd__Instagram__RequestsPerHour=120
 
 `AccessToken` is secret/write-only in Wheelhouse. Account ID and API version describe the connection. Never use a
 Facebook Page ID in place of the professional Instagram account ID. An absent or invalid connection reports
-configuration required; registration itself makes no network requests.
+configuration required; declaring a source itself makes no network requests.
 
 `RequestsPerHour` is an optional SCFD budget from 1 to 720. It applies to all Instagram publishers and workers sharing
 this SCFD database. Business Discovery's provider limit also depends on app usage, token limits and query cost.
@@ -30,8 +30,9 @@ through the normal SCFD registry; fixed provider transport safety bounds are cod
 
 ## Profiles and limits in tables
 
-Register one source per Instagram account with `family=instagram`, `handle=teplofest`,
-`posture=official`, `checkPolicy=none` and `modelProcessing=off`. The registry declares the publisher name and account URL. Teplo Fest (`teplofest`)
+Code declares one source per Instagram account (the Ocharo registry and `ocharo setup`, below; no API call creates a source)
+with `family=instagram`, `handle=teplofest`, `posture=official`, `checkPolicy=none` and `modelProcessing=off`. Each source
+names its code-declared publisher; the registry declares the publisher name and account URL. Teplo Fest (`teplofest`)
 and Teplo Store (`teplostore_2022`) are distinct sources under the Teplo Store publisher, using the same Instagram adapter
 and Meta connection. A source's Pipelines view manages only its declared publisher profile. Its ordinary pipeline
 row uses `POST /api/pipelines`, for example (replace the identifiers):
@@ -57,8 +58,8 @@ counts recent provider records examined, including unchanged or malformed record
 new posts. API pagination is internal: requests shrink to the remaining budget and stop without an extra request.
 Existing page-based settings retain their effective post budget until explicitly saved as `maxItems`.
 
-An operator first provisions each source through `POST /api/post-sources`; its registry assigns the source name and
-publisher through the standard source update API. The console then manages that account's pipeline. The source-level
+A source exists only when code declares it with its publisher, through `ocharo setup` (see Hourly Ocharo collection
+below); the API cannot create one. The console then manages that account's pipeline. The source-level
 grant lets authorized tenant managers save the matching publisher pipeline and run it with the configured
 Meta connection. The stored tenant field `IsPlatformCredentialsAllowed` is not currently enforced by the provider
 runtime and does not restrict this grant. Follow-up: define and enforce a common provider-credential policy before
@@ -163,7 +164,7 @@ The shared Ocharo work precedes further Instagram acceptance:
 3. Verify accepted, rejected and unresolved cases through Events/Desk, including repeat delivery and restart.
 
 After that lane closes, configure the approved test connection privately on `harvest-dev`, register the chosen
-professional publisher profiles and enable their selected database schedules. Verify one scheduled capture,
+professional publisher profiles with `ocharo setup` and enable their selected database schedules. Verify one scheduled capture,
 deduplication and the complete AI-filtered consumer flow. Keep production credentials and activation separate.
 Use the existing expired-token recovery procedure; this collector does not automate Meta account onboarding or
 grant renewal.

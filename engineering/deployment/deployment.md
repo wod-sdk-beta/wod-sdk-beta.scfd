@@ -140,7 +140,7 @@ database, API audience and operator credentials.
 
 - `internal` (default; the dev SCFD): the named sources, provider settings and the Ocharo routes and verb.
 - `public`: the generic engine and API only — no named source, provider setting or Ocharo route.
-- A shared pool: operators register approved publishers and set section, cadence and run budgets; one collection
+- A shared pool: code declares the approved publishers and sources, and operators set section, cadence and run budgets; one collection
   pipeline per section serves any number of subscribing tenants, each with its own tenant holding
   `subscriptions:manage` and `events:read`; `filterKey: "tag:<tag>"` filters a subscription. Confirm bounded
   runs before enabling a pool's schedules.
@@ -165,8 +165,8 @@ runs on the target's own settings through Wheelhouse Run, with no listener and n
   a tuned interval or the old fixed 6 h capture, and adding the ones it lacks. Every profile takes that capture
   cadence, the generic routes (`generic-feed`, `generic-structured`, `generic-site`) and `telegram-preview` included.
 - `--model-processing off|manual|auto` sets that model-processing mode (`engineering/development/ai-operations.md`) on
-  every selected source: a new source registers with it, an existing one is updated. Without the option a new source
-  registers `off` and an existing one keeps whatever mode it has, so setup never refuses a source an operator opened
+  every selected source: a new source is declared with it, an existing one is updated. Without the option a new source
+  is declared `off` and an existing one keeps whatever mode it has, so setup never refuses a source an operator opened
   (a different robots posture still refuses). harvest-dev switches Afisha with
   `ocharo setup --publisher afisha --model-processing auto`; `sources processing --list` reads the result
   (`ai-operations.md` § Setting the mode from the host).
@@ -262,7 +262,7 @@ A profile is data (`sources/Module/Marketplace/MarketplaceProfiles.cs`); another
 - It creates or reuses tenant `haven`, sources by marketplace and intake mode, and
   one pipeline per saved search. OLX reads Tashkent apartments and houses for long-term rent and Tashkent daily rent.
   Joymee reads Tashkent apartments for long-term rent. The BirBir collection pipeline starts with the apartment
-  rental category and setup registers the public site source with open permission. BirBir and Domtut also accept
+  rental category and setup declares the public site source with open permission. BirBir and Domtut also accept
   authorized rental imports.
   Each pipeline gets one `wow2.post.v1` subscription
   with filter `marketplace-listing-v1` (listings only) and context `catalog=haven-rent-res`, `search=<key>`. Repeating
@@ -270,7 +270,7 @@ A profile is data (`sources/Module/Marketplace/MarketplaceProfiles.cs`); another
 - `--schedules` enables capture every 2 h for OLX, Joymee and BirBir, plus OLX's daily link check, keeping tuned intervals.
   A run reads at most 60 ads. The 64-page budget applies to catalog pages.
 - `--model-processing off|manual|auto` sets that mode on the OLX, Joymee and BirBir collection sources, as `ocharo setup`
-  does: new sources register with it and existing ones are updated; without it new sources register `off` and existing
+  does: new sources are declared with it and existing ones are updated; without it new sources are declared `off` and existing
   ones keep their mode. The import sources stay `off`. `auto` lets the AI passes run on every write, `manual` only on a
   named run (`extract run --post`, `processing`), `off` never (`ai-operations.md`). `--allow-ai` still works as the older
   form: it opens a collected source that is `off` to `auto` and never touches a `manual` or `auto` one; it cannot be
@@ -456,7 +456,7 @@ live posts by contact kind, as counts only (§ Private source media).
 ## Integrations
 
 Every provider integration ships in the image and stays inactive until configured. `Scfd:Integrations:Enabled`
-and `Scfd:Integrations:Captcha:Enabled` default to `false`. Instagram requires a valid connection plus registered,
+and `Scfd:Integrations:Captcha:Enabled` default to `false`. Instagram requires a valid connection plus declared,
 unpaused publisher pipelines; collection policy lives in tables. A configured route stays fixed for its source
 origin; rotating proxy pools to get past a site's limits stay out (events-integration #50, #63).
 Provider setup and protocols: [integration-providers.md](../research/integration-providers.md).

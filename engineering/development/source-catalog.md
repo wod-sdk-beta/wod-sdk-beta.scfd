@@ -25,8 +25,9 @@ will be ever turned on - saved in db"; "we can remove afisha etc from this one -
 - A registry wave adds entries by editing the data file; a new entry starts `new` on every instance, so a wave never
   starts collecting anywhere by itself.
 - A publisher with no collectible channel (`planned`, `reference`, `manual`) is no entry, since nothing of it could run.
-- A source row links to its entry through `scfd.post_sources.catalog_key`. A source with no key, registered by hand through
-  `POST api/post-sources`, stays outside the catalog and is listed and run as before.
+- A source row links to its entry through `scfd.post_sources.catalog_key`. A source with no key (one declared outside a
+  catalog entry, or one an earlier release registered over HTTP: no route registers a source any longer) stays outside the
+  catalog and is listed and run as before.
 
 ## Every source has a publisher
 
@@ -38,12 +39,15 @@ Developer, 2026-11-25: every source has a publisher, a lone source included.
 - **How a registry or profile declares it.** The Ocharo registry holds each channel under a publisher
   (`ocharo-event-sources.json`: `name` required); a marketplace profile's search names its
   `MarketplaceSite`, and the site's `PostPublisher` is the publisher of the source it sets up. A new registry channel or
-  site declares its publisher in the same record; setup declares the publisher and registers the source under it. An
+  site declares its publisher in the same record; setup declares the publisher and then the source under it. An
   existing source keeps its publisher, as it keeps its name.
-- **A registration that names none.** The source takes its site's publisher: name the handle (cut to 200), key the
-  handle in snake_case (`mstar.uz` → `mstar_uz`, `tg:anons` → `tg_anons`). The key's holder is reused, else the name's, else
-  one is declared. A handle with no a–z or 0–9 gives no key, so the registration is refused with a validation error: an
-  operator must name the publisher.
+- **No placeholder publisher.** Code declares every source (removed 2026-12-06, developer: "remove the logic to register a
+  source completely, we do it by code now"; "every source must have a publisher so we won't have a logic of placeholder
+  publisher at all"). `PostSourceRegistration.PostPublisherId` is required: the Module-internal declare
+  (`IPostSourceDeclarations.DeclarePostSourceAsync`) fails with a validation error when none is named and with not found
+  when that publisher is not declared, and no publisher is derived from a handle. The old derivation (the handle as name,
+  its snake_case slug as key) and its helper `RegistrationRules.SitePublisher` are gone; migration 055 filed the sources
+  that stood without a publisher under their site's publisher once, and stays applied.
 - **`key`.** A publisher's identity: lowercase snake_case (no hyphen, no `/`), unique among publishers, at most 64
   characters, with no product prefix. Every declaration states it, and one without a key is refused. Setup declares the
   Ocharo publisher id or the marketplace site key. Setup and selectors match publishers by key, never by name.
@@ -54,11 +58,11 @@ Developer, 2026-11-25: every source has a publisher, a lone source included.
 - **Enforced** by `OcharoPostPublisherRuleTests` and `MarketplacePostPublisherRuleTests` in `ScfdAdapters.Tests.Unit`: they
   load every registry route, preset seed and marketplace profile, run setup against the fake registry and fail naming a
   source filed under no known publisher.
-- **By hand.** A source added at runtime, such as a user's feed or a site registered through `POST api/post-sources`,
-  stays under the publisher it registered with until moved: `PUT api/post-sources/{id}` with
-  `{ "postPublisherId": "…" }` moves the source under a declared publisher (operator, `ManagePostSources`); no route
-  declares one. Setup never moves it, so a source of a registry site registered by hand under another publisher
-  stays outside the Ocharo selector until moved.
+- **Rows an earlier release registered over HTTP.** A source added at runtime before 2026-12-06, such as a user's feed or a
+  site registered through `POST api/post-sources` (the route is gone), stays under the publisher it was filed under
+  until moved: `PUT api/post-sources/{id}` with `{ "postPublisherId": "…" }` moves the source under a declared publisher
+  (operator, `ManagePostSources`); no route declares a publisher or a source. Setup never moves it, so a source of a registry
+  site filed under another publisher stays outside the Ocharo selector until moved.
 - **`Other`.** The console's `Other` bucket is only a safety net for a source whose publisher the list does not return.
 
 ## States
