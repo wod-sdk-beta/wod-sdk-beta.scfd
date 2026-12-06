@@ -2,6 +2,7 @@ using Microsoft.Extensions.Logging;
 using Npgsql;
 using WoW.Two.Sdk.Beta.Be.Scfd.Extraction;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module.PostExtraction;
+using WoW.Two.Sdk.Beta.Be.Scfd.Module.Subjects.ReadProjections;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module.Tagging;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module.Persistence;
 
@@ -16,7 +17,7 @@ internal static class SubjectMatchLookup
         ILogger logger, Guid postId, byte[]? expectedHash, CancellationToken ct)
     {
         EventMatchEvidence evidence;
-        EventMatchRow[] initial;
+        EventMatchReadProjection[] initial;
         SubjectPost post;
         SubjectAnswer answer;
         await using (var connection = await dataSource.OpenConnectionAsync(ct))
@@ -51,7 +52,7 @@ internal static class SubjectMatchLookup
 
         logger.LogDebug("Event lookup found {Count} candidates for post {PostId}.", initial.Length, postId);
 
-        EventMatchRow[] returned = [];
+        EventMatchReadProjection[] returned = [];
         bool used = false;
 
         try
@@ -92,7 +93,7 @@ internal static class SubjectMatchLookup
         return null;
     }
 
-    private static async Task<EventMatchRow[]> FindAsync(NpgsqlConnection connection, SubjectPost post, EventMatchEvidence evidence,
+    private static async Task<EventMatchReadProjection[]> FindAsync(NpgsqlConnection connection, SubjectPost post, EventMatchEvidence evidence,
         string? alternate, CancellationToken ct)
     {
         string[] keys = [.. new[] { evidence.Name, evidence.OriginalName, alternate }.Select(SubjectNames.Key)
@@ -143,7 +144,7 @@ internal static class SubjectMatchLookup
             """, ("post", post.PostId), ("keys", keys), ("start", start), ("end", end),
             ("venue", evidence.Venue), ("organizer", evidence.Organizer), ("registration", evidence.RegistrationUrl),
             ("limit", ResultLimit), ("limitText", EvidenceLimit * 2));
-        var results = new List<EventMatchRow>();
+        var results = new List<EventMatchReadProjection>();
         await using var reader = await command.ExecuteReaderAsync(ct);
         while (await reader.ReadAsync(ct))
         {
@@ -166,6 +167,4 @@ internal static class SubjectMatchLookup
 
     private static string? Clip(string? value) => SubjectJson.Clip(value?.Trim(), 160);
     private static string Precision(string? date) => date?.Length switch { 4 => "year", 7 => "month", _ => "day" };
-
-    private sealed record EventMatchRow(EventMatchCandidate Candidate, DateTimeOffset UpdatedAt, double NameScore);
 }
