@@ -1,4 +1,4 @@
-# WoW2.Sdk.Beta.Be.Sources.Testing
+# WoW2.Sdk.Beta.Be.Scfd.Sources.Testing
 
 The test kit of the Sources family: fakes over the fetch and render seams, and the conformance suite every
 `ISourceCollectionBroker` passes. No network, no browser, no store.

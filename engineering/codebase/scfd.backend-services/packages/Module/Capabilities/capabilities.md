@@ -2,7 +2,7 @@
 
 The inline capability layer — iteration 2, the fetch lane: direct fetching, per-host pacing, robots and challenge
 detection. The fetching itself (handler, page fetcher, robots, decoding, metering, the direct route and the generic
-detector) lives in the registry-neutral `sources/Collection` (`WoW2.Sdk.Beta.Be.Sources.Collection`, `AddSourceCollection`);
+detector) lives in the registry-neutral `sources/Collection` (`WoW2.Sdk.Beta.Be.Scfd.Collection`, `AddSourceCollection`);
 this folder keeps SCFD's part: `PostgresFetchHostRepository` (the durable `IFetchHostRepository`), `PostSourceRequestGate` and
 `AddScfdFetching`, which plugs the repository in and requires a user agent that names SCFD.
 

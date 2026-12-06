@@ -5,7 +5,7 @@ wow-two-ws/conventions/development/repo/structure/domain-structure.md. Repo delt
 
 - `packages/*` are the NuGet family: packable, XML docs, warnings as errors, a `README.md` beside each csproj (all set
   by path in `Directory.Build.props`). `sources/{Abstractions,Collection,Olx,Testing}` are the packable Sources family
-  (`WoW2.Sdk.Beta.Be.Sources.*`, [sources-family.md](sources-family.md)); the `ScfdAdapters.*` projects under
+  (`WoW2.Sdk.Beta.Be.Scfd.Sources.*`, [sources-family.md](sources-family.md)); the `ScfdAdapters.*` projects under
   `sources/` get XML docs and warnings as errors but are not packable and ship only inside the image; `service/` and
   `tests/` are not packable.
 - A new package is a `packages/{Layer}/WoW.Two.Sdk.Beta.Be.Scfd.{Layer}.csproj`; its id drops `.Two` (`WoW2.…`), its

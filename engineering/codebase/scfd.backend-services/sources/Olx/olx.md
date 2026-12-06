@@ -1,4 +1,4 @@
-# Sources.Olx
+# Scfd.Sources.Olx
 
 OLX Uzbekistan reader and collection broker of the Sources family (`engineering/development/sources-family.md`), with no
 SCFD type. A reader only parses; a broker does I/O only through `IPageFetcher`, `IFetchHostGate` or a collector, never

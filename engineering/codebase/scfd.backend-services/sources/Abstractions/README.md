@@ -1,8 +1,8 @@
-# WoW2.Sdk.Beta.Be.Sources.Abstractions
+# WoW2.Sdk.Beta.Be.Scfd.Sources.Abstractions
 
 The registry-neutral Sources contract. A registry library and its readers reference this package; SCFD
 (`WoW2.Sdk.Beta.Be.Scfd.*`) builds on it, and it references no SCFD package. It takes the kernel
-`WoW2.Sdk.Beta.Be.Abstractions` alone; the entities live in `WoW2.Sdk.Beta.Be.Sources.Aggregates`, which references this
+`WoW2.Sdk.Beta.Be.Abstractions` alone; the entities live in `WoW2.Sdk.Beta.Be.Scfd.Sources.Aggregates`, which references this
 package.
 
 | Namespace | Holds |
@@ -17,5 +17,5 @@ package.
 | `PostPublishers` | `Models/PostPublisherSpec` — a publisher declared in code, its description stated or null; `PostPublisherConstants` — its bounds and key pattern |
 
 ```bash
-dotnet add package WoW2.Sdk.Beta.Be.Sources.Abstractions --prerelease
+dotnet add package WoW2.Sdk.Beta.Be.Scfd.Sources.Abstractions --prerelease
 ```

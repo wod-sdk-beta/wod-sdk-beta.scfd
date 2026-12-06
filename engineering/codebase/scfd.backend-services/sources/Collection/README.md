@@ -1,4 +1,4 @@
-# WoW2.Sdk.Beta.Be.Sources.Collection
+# WoW2.Sdk.Beta.Be.Scfd.Collection
 
 The registry-neutral, store-less collection edge of the Sources family: direct fetching that obeys `robots.txt`, paces
 each host, decodes `gzip` and `br`, meters the bytes on the wire and reports a challenge, block or rate limit as an
@@ -18,7 +18,7 @@ services.AddSourceCollection(configuration, fetch => fetch.UserAgent = "Haven/1.
   validators. A host that runs several workers or must survive restarts plugs its own `IFetchHostRepository`.
 - Both page collectors fail a read whose capture misses a field its source always has (`ICaptureReader.MissingFields`);
   a caller that parses on its own gets the same check from `ReadWithRequiredFieldsAsync`.
-- References `WoW2.Sdk.Beta.Be.Sources.Abstractions` and core; never an SCFD package.
+- References `WoW2.Sdk.Beta.Be.Scfd.Sources.Abstractions` and core; never an SCFD package.
 
 ## Brokers
 

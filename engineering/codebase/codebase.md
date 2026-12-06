@@ -9,7 +9,7 @@ The code lives in `scfd.backend-services/` (.NET) and `scfd.frontend-services/` 
   `Abstractions` (the contract, by concept:
   `Registration`, `Tenants`, `Containers`, `Sources`, `PostPublishers`, `Pipelines`, `Steps`, `Extraction`, `Posts`, `Runs`, `Delivery`,
   `Subjects`, `Reads`, `Search`; the fetching, challenge, rendering and reader seams live in `sources/Abstractions` as
-  `WoW.Two.Sdk.Beta.Be.Sources.{Fetching,Challenges,Rendering,Readers}`), `Module` (Form 1, with `Migrations/NNN-name/{Apply,Rollback}.sql`), `Client` (Forms
+  `WoW.Two.Sdk.Beta.Be.Scfd.Sources.{Fetching,Challenges,Rendering,Readers}`), `Module` (Form 1, with `Migrations/NNN-name/{Apply,Rollback}.sql`), `Client` (Forms
   2/3), `Hosting` (shared startup and controllers) and `Testing` (fake + conformance suite). `Directory.Build.props`
   makes them packable by path; the core pin in `Directory.Packages.props` is their floor.
 - `Module`: `Persistence/` (the context and the registry rows), `Store/` (the boot self-test), `Registration/` (the
@@ -27,7 +27,7 @@ The code lives in `scfd.backend-services/` (.NET) and `scfd.frontend-services/` 
   entities, which EF does not map). `Client/Subjects/`,
   `Hosting/Subjects/` and `Testing/Subjects/` hold the subject reads' HTTP form, routes, fake and conformance suite.
 - `sources/` holds the packable Sources family `Abstractions`, `Aggregates`, `Collection`, `Olx` and `Testing`
-  (`WoW2.Sdk.Beta.Be.Sources.*`, `engineering/development/sources-family.md`), the 17 named source readers
+  (`WoW2.Sdk.Beta.Be.Scfd.Sources.*`, `engineering/development/sources-family.md`), the 17 named source readers
   `sources/{Source}` (the list: `engineering/architecture/package-registry.md` § Source readers), the opt-in
   `Instagram` and `Integrations` clients, and `Module` (the Ocharo registry `Ocharo/ocharo-event-sources.json`,
   provisioner and filter; `Marketplace/` for the marketplace sites). The readers, the clients and `Module` are not
@@ -41,7 +41,7 @@ The code lives in `scfd.backend-services/` (.NET) and `scfd.frontend-services/` 
 - `service/Scfd.RealEstate.Api` runs listing search as a separate process over the SCFD database (Hosting and AI);
   it is in neither the Dockerfile nor `deploy.yml` (`packages/Module/Search/search.md`).
 - `service/Scfd.Domain` owns the host's source asset and media rule models.
-- Tests: `Scfd.Tests.Unit` (package logic, no I/O), `Architecture` (the entity naming rules over the Module and `Sources.Aggregates` assemblies and the EF model, no I/O), `Integration` (the module over PostgreSQL: rows, self-test, key
+- Tests: `Scfd.Tests.Unit` (package logic, no I/O), `Architecture` (the entity naming rules over the Module assembly and the EF model, no I/O; the family tiers `Scfd.Sources.Tests.Architecture` and `Scfd.Collection.Tests.Architecture` check the Sources aggregates and the Collection rule), `Integration` (the module over PostgreSQL: rows, self-test, key
   store, partitions, the post-tags and extraction passes on the real AI runner with `ScriptedAiModelCaller`, subject
   resolution, reads and the change feed over scripted extraction rows), `E2E` (the generic host in
   process: boot and refusal, access, the wire, the subject routes, `/health`, the descriptor's dev check), `Conformance`

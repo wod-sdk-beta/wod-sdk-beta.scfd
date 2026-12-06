@@ -1,4 +1,4 @@
-# WoW2.Sdk.Beta.Be.Sources.Olx
+# WoW2.Sdk.Beta.Be.Scfd.Sources.Olx
 
 OLX Uzbekistan for the Sources family: the collection broker, the capture reader, the URL rules and the category tree.
 It references no SCFD package. A reader only parses; a broker does I/O only through `IPageFetcher`, `IFetchHostGate` or a
@@ -53,5 +53,5 @@ SourceCategoryRef sale = OlxExternalCategories.RealEstate.Apartments.Sale; // re
   layer external. `tools/olx-categories.py` generates them from the data file.
 
 ```bash
-dotnet add package WoW2.Sdk.Beta.Be.Sources.Olx --prerelease
+dotnet add package WoW2.Sdk.Beta.Be.Scfd.Sources.Olx --prerelease
 ```

@@ -34,7 +34,7 @@
 | Selector subscriptions: the `subscriptions` host verb (list, change, preview, diff, explain, adopt), the shadow procedure, a consumer's switch | `engineering/development/subscription-selectors.md` |
 | OLX rental-terms processing | `engineering/development/olx-ai.md` |
 | Source catalog: which registered sources an instance turns on, the gates, the Available page | `engineering/development/source-catalog.md` |
-| Sources family: packages, layer rules, enforcement | `engineering/development/sources-family.md` |
+| Sources and Collection families: packages, layer rules, enforcement | `engineering/development/sources-family.md` |
 | Source categories: the three layers | `engineering/development/source-categories.md` |
 | Source inventory | `engineering/sources.md` |
 | Repository — how it was created, GitHub settings, rollout state | `engineering/development/development.md` § Repository |
@@ -61,9 +61,10 @@
 | `packages/Client` | Forms 2/3: the broker over the service's HTTP API, `AddScfdClient()` |
 | `packages/Testing` | the fakes (`FakeRegistrationBroker`, `FakeSubjectsBroker`, …) and the conformance suites |
 | `packages/Hosting` | shared startup, access policies and HTTP controllers both hosts compose |
-| `sources/Aggregates` | the packable Sources.Aggregates (`WoW.Two.Sdk.Beta.Be.Sources.Aggregates`): the publisher entities; references Sources.Abstractions |
-| `sources/Abstractions` | the packable Sources.Abstractions: the specs and constants |
-| `sources/{Collection,Olx,Testing}` | the packable Sources family: the registry-neutral source contract, the fetching (robots, pacing, safety), the OLX source and the test kit (`engineering/development/sources-family.md`) |
+| `sources/Aggregates` | the packable Scfd.Sources.Aggregates (`WoW.Two.Sdk.Beta.Be.Scfd.Sources.Aggregates`): the publisher entities; references Scfd.Sources.Abstractions |
+| `sources/Abstractions` | the packable Scfd.Sources.Abstractions: the specs and constants |
+| `sources/Collection` | the packable Scfd.Collection (`WoW2.Sdk.Beta.Be.Scfd.Collection`), its own family after Sources: the fetching (robots, pacing, safety) and the collection brokers; its seams stay in Scfd.Sources.Abstractions for now (`engineering/development/sources-family.md`) |
+| `sources/{Olx,Testing}` | the packable Scfd.Sources family: the OLX source and the test kit (`engineering/development/sources-family.md`) |
 | `sources/{Source}` | the 17 named source readers (events, Telegram and the marketplace sites): adapter (`OlxAdapter` among them) and capture reader; readers only parse, brokers fetch via `IPageFetcher`, `IFetchHostGate` or collectors; the list: `engineering/architecture/package-registry.md` § Source readers |
 | `sources/Instagram` | opt-in Business Discovery client and source broker, disabled by default |
 | `sources/Integrations` | opt-in proxy/IP lease, supplied-session and CAPTCHA clients, disabled by default |
@@ -72,9 +73,10 @@
 | `service/Scfd.{Domain,Application,Infrastructure,Persistence}` | the deployed host's private layers: source asset and media rule models, media messages and ports, handlers and the media worker, the image queue and policy repositories |
 | `service/Scfd.RealEstate.Api` | the listing search host over the SCFD database (Hosting and AI); a separate process, not deployed yet |
 | `tests/Scfd.Tests.{Unit,Integration,E2E,Conformance,Migrations}` | the engine test tiers |
-| `tests/Scfd.Tests.Architecture` | the architecture tier: entity naming rules over the Module and `Sources.Aggregates` assemblies and the EF model; no I/O |
+| `tests/Scfd.Tests.Architecture` | the architecture tier: entity naming rules over the Module assembly and the EF model; no I/O |
 | `tests/ScfdAdapters.Tests.{Unit,Integration}` · `tests/ScfdSources.Tests.E2E` | the source tiers: reader fixtures, pipelines over PostgreSQL, the source host and its verbs |
-| `tests/Sources.Tests.Unit` | the Sources family's unit tier: categories, collection, fetching, pipelines, the separation rule |
+| `tests/Scfd.Sources.Tests.{Unit,Architecture}` | the Sources family's tiers: categories and the OLX source; the separation rules, NetArchTest layer rules and entity naming of the aggregates (no I/O) |
+| `tests/Scfd.Collection.Tests.{Unit,Architecture}` | the Collection family's tiers: collection, fetching and pipelines; the one dependency rule (no I/O) |
 | `tests/Shared` | the Testcontainers PostgreSQL server and database helpers the database tiers share |
 | `tests/Contract` | golden `wow2.event.v1` pull pages Events replays, written and checked by the E2E tier |
 | `tools/InterfaceDocumentation` | the analyzer that checks interface implementations inherit their XML docs |

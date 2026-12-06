@@ -1,6 +1,6 @@
 # ScfdAdapters.Olx
 
-The SCFD adapter over `Sources.Olx` ([olx.md](../Olx/olx.md)): the sections, the source configuration, the listing field
+The SCFD adapter over `Scfd.Sources.Olx` ([olx.md](../Olx/olx.md)): the sections, the source configuration, the listing field
 map and the operations. It ships only inside the image. `AddScfdListingPostSources` in ScfdAdapters.Module composes the
 source from `OlxSourceAdapter` and `OlxCaptureReader`.
 

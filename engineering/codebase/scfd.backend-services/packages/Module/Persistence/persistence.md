@@ -7,7 +7,7 @@ consumers reach the store through the contract's brokers. Lanes that need other 
 | Maps (`Entities/`) | Table |
 |---|---|
 | `TenantEntity` · `ApiKeyEntity` · `CheckPolicyEntity` · `PostSourceEntity` · `PipelineEntity` · `ScheduleEntity` | `scfd.tenants` · `api_keys` · `check_policies` · `post_sources` · `pipelines` · `schedules` (`001-baseline`) |
-| `PostPublisherEntity` (the `Sources.Aggregates` entity, not one of `Entities/`) | `scfd.post_publishers` (`006-source-groups`) |
+| `PostPublisherEntity` (the `Scfd.Sources.Aggregates` entity, not one of `Entities/`) | `scfd.post_publishers` (`006-source-groups`) |
 | `CatalogRecordEntity` | `scfd.catalog_sources` (`019-source-catalog`) |
 
 - `AdvisoryLocks` holds every advisory lock key and statement; a new lock is declared there.
