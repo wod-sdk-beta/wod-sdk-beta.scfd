@@ -455,7 +455,7 @@ public sealed class PostSearchEndpointTests(ScfdApiFixture fixture)
         var second = await DeclarePostSourceAsync(registry, first.TenantId, authority: 50);
         var third = await DeclarePostSourceAsync(registry, first.TenantId, authority: 50);
         var publisher = (await services.GetRequiredService<IPostPublisherDeclarations>().DeclarePostPublisherAsync(new PostPublisherSpec
-            { Key = "arts_publisher", Name = "Arts publisher", Description = null })).ValueOrThrow();
+            { Key = "arts_publisher", Name = "Arts publisher", Description = "Arts events." })).ValueOrThrow();
         (await registry.UpdatePostSourceAsync(first.PostSourceId, new PostSourceUpdate { PostPublisherId = publisher.Id })).ValueOrThrow();
         (await registry.UpdatePostSourceAsync(second.PostSourceId, new PostSourceUpdate { PostPublisherId = publisher.Id })).ValueOrThrow();
         await SaveAsync(services, first, "Art Bazaar", "Meet the woodcarvers from Kokand.");

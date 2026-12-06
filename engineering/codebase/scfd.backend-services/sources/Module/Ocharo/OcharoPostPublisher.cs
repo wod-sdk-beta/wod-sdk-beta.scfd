@@ -9,6 +9,9 @@ public sealed record OcharoPostPublisher
     /// <summary>The reviewed publisher name. It identifies the publisher: setup and selectors match publishers by it.</summary>
     public required string Name { get; init; }
 
+    /// <summary>What the publisher is, in one line: the post publisher's description.</summary>
+    public required string Description { get; init; }
+
     /// <summary>The shortlist order for Ocharo, independent of automation readiness.</summary>
     public required int Rank { get; init; }
 

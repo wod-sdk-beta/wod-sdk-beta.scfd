@@ -285,9 +285,9 @@ public sealed partial class FakeRegistrationBroker(TimeProvider? time = null) : 
         if (key.Length > PostPublisherConstants.MaxKeyLength || !PostPublisherKeyPattern().IsMatch(key))
             return Fail<PostPublisherModel>(RegistrationErrors.Invalid("The key is malformed."));
 
-        var description = Optional(spec.Description);
-
-        if (description is { Length: > PostPublisherConstants.MaxDescriptionLength })
+        if (Optional(spec.Description) is not { } description)
+            return Fail<PostPublisherModel>(RegistrationErrors.Invalid("A publisher needs a description."));
+        if (description.Length > PostPublisherConstants.MaxDescriptionLength)
             return Fail<PostPublisherModel>(RegistrationErrors.Invalid("The description is too long."));
 
         lock (gate)

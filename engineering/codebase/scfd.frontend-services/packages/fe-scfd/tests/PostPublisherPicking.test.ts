@@ -13,7 +13,7 @@ const teplo: PostPublisherModel = {
   id: 'publisher-teplo',
   key: 'teplo',
   name: 'Teplo',
-  description: null,
+  description: 'Markets and festivals of local brands.',
   isDeclared: true,
   createdAt: '2026-11-10T08:00:00Z',
   updatedAt: '2026-11-10T08:00:00Z',

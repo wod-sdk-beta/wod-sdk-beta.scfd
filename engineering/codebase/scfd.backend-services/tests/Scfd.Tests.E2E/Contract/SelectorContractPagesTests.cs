@@ -62,7 +62,7 @@ public sealed class SelectorContractPagesTests
         string tenantId = await CreateAsync(client, "/api/tenants", new { slug = "selector-contract", name = "Selector contract" });
         var declarer = new HostSourceDeclarer(host.Services);
         var postPublisher = (await declarer.DeclarePostPublisherAsync(new PostPublisherSpec
-            { Key = "example_publisher", Name = "Example publisher", Description = null })).ValueOrThrow();
+            { Key = "example_publisher", Name = "Example publisher", Description = "An example publisher." })).ValueOrThrow();
         string postPublisherId = postPublisher.Id.ToString();
         string postSourceId = (await declarer.DeclarePostSourceAsync(new PostSourceRegistration
         {

@@ -14,7 +14,8 @@ export interface GalleryPublisher {
   readonly elementId: string;
   /** The publisher's name, or `Other`. */
   readonly name: string;
-  readonly description?: string;
+  /** What the publisher is. */
+  readonly description: string;
   /** The stored publisher; absent for `Other`. */
   readonly model?: PostPublisherModel;
   /** Every source of the publisher. */
@@ -39,7 +40,7 @@ export function galleryPublishersOf(
     key: publisher.id,
     elementId: publisherElementId(publisher.id),
     name: publisher.name,
-    ...(publisher.description ? { description: publisher.description } : {}),
+    description: publisher.description,
     model: publisher,
     sources: sources.filter((source) => source.postPublisherId === publisher.id),
   }));

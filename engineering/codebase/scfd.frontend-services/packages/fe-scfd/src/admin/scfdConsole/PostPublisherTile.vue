@@ -56,7 +56,7 @@ const trend = computed(() => publisherTrendOf(props.publisher.sources));
       </span>
     </div>
     <p class="line-clamp-2 min-h-[2lh] text-sm text-muted-foreground">
-      {{ props.publisher.description ?? 'No description yet.' }}
+      {{ props.publisher.description }}
     </p>
     <ul class="flex min-h-7 flex-wrap items-center gap-1.5" aria-label="How its sources are read">
       <li

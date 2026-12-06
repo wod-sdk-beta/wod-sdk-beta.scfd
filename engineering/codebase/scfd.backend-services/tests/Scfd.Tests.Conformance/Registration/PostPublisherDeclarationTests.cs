@@ -33,7 +33,7 @@ public abstract class PostPublisherDeclarationRules
         var again = Value(await DeclareAsync(new PostPublisherSpec
         {
             Key = $"other_{unique}", Name = $"AFISHA {unique}".ToUpperInvariant(),
-            Description = null,
+            Description = "Another description.",
         }));
 
         publisher.Should().Match<PostPublisherModel>(value => value.Name == $"Afisha {unique}"
@@ -49,7 +49,7 @@ public abstract class PostPublisherDeclarationRules
         var name = "Keyless " + Unique();
 
         foreach (var key in new[] { null, string.Empty, " " })
-            Error(await DeclareAsync(new PostPublisherSpec { Key = key!, Name = name, Description = null }))
+            Error(await DeclareAsync(new PostPublisherSpec { Key = key!, Name = name, Description = "A test publisher." }))
                 .Type.Should().Be(AppErrorType.Validation);
         Value(await Broker.ListPostPublishersAsync()).Should().NotContain(publisher => publisher.Name == name);
     }
@@ -60,10 +60,10 @@ public abstract class PostPublisherDeclarationRules
     public async Task DeclarePostPublisher_ShouldReturnTheHolder_WhenTheKeyOrTheNameIsTaken()
     {
         var unique = Unique();
-        var publisher = Value(await DeclareAsync(new PostPublisherSpec { Key = $" KEYED_{unique} ", Name = $"Keyed {unique}x", Description = null }));
+        var publisher = Value(await DeclareAsync(new PostPublisherSpec { Key = $" KEYED_{unique} ", Name = $"Keyed {unique}x", Description = "A test publisher." }));
 
-        var byKey = Value(await DeclareAsync(new PostPublisherSpec { Key = publisher.Key, Name = $"Renamed {unique}", Description = null }));
-        var byName = Value(await DeclareAsync(new PostPublisherSpec { Key = $"free_{unique}", Name = publisher.Name, Description = null }));
+        var byKey = Value(await DeclareAsync(new PostPublisherSpec { Key = publisher.Key, Name = $"Renamed {unique}", Description = "A test publisher." }));
+        var byName = Value(await DeclareAsync(new PostPublisherSpec { Key = $"free_{unique}", Name = publisher.Name, Description = "A test publisher." }));
 
         publisher.Key.Should().Be($"keyed_{unique}");
         byKey.Should().BeEquivalentTo(publisher);
@@ -75,15 +75,24 @@ public abstract class PostPublisherDeclarationRules
     [Fact]
     public async Task DeclarePostPublisher_ShouldFail_WhenThePublisherIsMalformed()
     {
-        Error(await DeclareAsync(new PostPublisherSpec { Key = "blank_name", Name = "  ", Description = null }))
+        Error(await DeclareAsync(new PostPublisherSpec { Key = "blank_name", Name = "  ", Description = "A test publisher." }))
             .Type.Should().Be(AppErrorType.Validation);
         Error(await DeclareAsync(new PostPublisherSpec
         {
             Key = "long_description", Name = "Long", Description = new string('d', PostPublisherConstants.MaxDescriptionLength + 1),
         })).Type.Should().Be(AppErrorType.Validation);
         foreach (var key in new[] { "ocharo.afisha", "two words", "afisha-uz", "ocharo/afisha", "_afisha", "afisha_", "afisha__uz", new string('k', PostPublisherConstants.MaxKeyLength + 1) })
-            Error(await DeclareAsync(new PostPublisherSpec { Name = "Malformed " + Unique(), Key = key, Description = null }))
+            Error(await DeclareAsync(new PostPublisherSpec { Name = "Malformed " + Unique(), Key = key, Description = "A test publisher." }))
                 .Type.Should().Be(AppErrorType.Validation, key);
+    }
+
+    /// <summary>A publisher says what it is: a blank description is refused, never stored as none.</summary>
+    [Fact]
+    public async Task DeclarePostPublisher_ShouldFail_WhenTheDescriptionIsBlank()
+    {
+        foreach (var description in new[] { "", "   ", "\t\n" })
+            Error(await DeclareAsync(new PostPublisherSpec { Key = "blank_" + Unique(), Name = "Blank " + Unique(), Description = description }))
+                .Type.Should().Be(AppErrorType.Validation, "the description is {0}", description.Length == 0 ? "empty" : "blank");
     }
 
     /// <summary>A publisher's strings take a value as long as their column and refuse a longer one.</summary>
@@ -97,7 +106,7 @@ public abstract class PostPublisherDeclarationRules
         var publisher = Value(await DeclareAsync(new PostPublisherSpec { Key = key, Name = name, Description = description }));
 
         (publisher.Key, publisher.Name, publisher.Description).Should().Be((key, name, description));
-        Error(await DeclareAsync(new PostPublisherSpec { Key = "over_" + Unique(), Name = name + "n", Description = null }))
+        Error(await DeclareAsync(new PostPublisherSpec { Key = "over_" + Unique(), Name = name + "n", Description = "A test publisher." }))
             .Type.Should().Be(AppErrorType.Validation);
     }
 

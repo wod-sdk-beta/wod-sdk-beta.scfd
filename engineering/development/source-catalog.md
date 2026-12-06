@@ -37,8 +37,8 @@ Developer, 2026-11-25: every source has a publisher, a lone source included.
   lone source still has one, named after the publisher's brand (`OLX`, `BirBir`, `Joymee`, `Domtut`).
 - **Why.** The console's trail, the source header and the Sources list are built on `publisher > source`.
 - **How a registry or profile declares it.** The Ocharo registry holds each channel under a publisher
-  (`ocharo-event-sources.json`: `name` required); a marketplace profile's search names its
-  `MarketplaceSite`, and the site's `PostPublisher` is the publisher of the source it sets up. A new registry channel or
+  (`ocharo-event-sources.json`: `name` and a one-line `description` required); a marketplace profile's search names its
+  `MarketplaceSite`, and the site's `PostPublisher` and `Description` are the publisher of the source it sets up and what it says it is. A new registry channel or
   site declares its publisher in the same record; setup declares the publisher and then the source under it. An
   existing source keeps its publisher, as it keeps its name.
 - **No placeholder publisher.** Code declares every source (removed 2026-12-06, developer: "remove the logic to register a

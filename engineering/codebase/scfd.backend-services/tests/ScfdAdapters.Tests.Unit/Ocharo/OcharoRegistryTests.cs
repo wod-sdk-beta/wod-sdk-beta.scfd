@@ -4,6 +4,7 @@ using WoW.Two.Sdk.Beta.Be.Foundation.Results;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module.Readers;
 using WoW.Two.Sdk.Beta.Be.Scfd.Pipelines;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
+using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostPublishers;
 using WoW.Two.Sdk.Beta.Be.Scfd.Steps;
 using WoW.Two.Sdk.Beta.Be.Scfd.Testing.Delivery;
 using WoW.Two.Sdk.Beta.Be.Scfd.Testing.Posts;
@@ -15,6 +16,15 @@ namespace ScfdAdapters.Tests.Unit.Ocharo;
 
 public sealed class OcharoRegistryTests
 {
+    /// <summary>A post publisher always has a description, so every registry publisher states one the publisher column holds.</summary>
+    [Fact]
+    public void Every_publisher_states_a_description_that_fits_the_publisher_column()
+    {
+        OcharoPostSourceRegistry.Current.PostPublishers.Should().OnlyContain(publisher =>
+            !string.IsNullOrWhiteSpace(publisher.Description) && publisher.Description == publisher.Description.Trim()
+            && publisher.Description.Length <= PostPublisherConstants.MaxDescriptionLength);
+    }
+
     [Fact]
     public void Publisher_roles_and_event_families_are_independent_of_host_and_rank()
     {
@@ -641,7 +651,7 @@ public sealed class OcharoRegistryTests
         [
             new()
             {
-                Id = "synthetic", Name = "Synthetic publisher", Rank = 1, Tier = "P1", SourceType = "Media", Coverage = "Nowhere",
+                Id = "synthetic", Name = "Synthetic publisher", Description = "A synthetic publisher for the test.", Rank = 1, Tier = "P1", SourceType = "Media", Coverage = "Nowhere",
                 Rationale = "A synthetic publisher.", EventFamilies = [], Aggregates = [],
                 Channels =
                 [

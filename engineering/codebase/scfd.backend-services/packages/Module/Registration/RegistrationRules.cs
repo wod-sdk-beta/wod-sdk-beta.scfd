@@ -323,14 +323,14 @@ internal static partial class RegistrationRules
                 $"The key must be 1–{PostPublisherConstants.MaxKeyLength} lowercase letters, digits and single inner underscores."));
     }
 
-    /// <summary>Normalizes a post publisher's description: trimmed, null when blank, within
-    /// <see cref="PostPublisherConstants.MaxDescriptionLength"/>.</summary>
+    /// <summary>Normalizes a post publisher's description: trimmed and within
+    /// <see cref="PostPublisherConstants.MaxDescriptionLength"/>; a missing or blank one is refused.</summary>
     public static (string? Description, AppError? Error) NormalizeDescription(string? description)
     {
         var trimmed = description?.Trim();
 
         if (string.IsNullOrEmpty(trimmed))
-            return (null, null);
+            return (null, RegistrationErrors.Invalid("A publisher needs a description."));
 
         return trimmed.Length <= PostPublisherConstants.MaxDescriptionLength
             ? (trimmed, null)

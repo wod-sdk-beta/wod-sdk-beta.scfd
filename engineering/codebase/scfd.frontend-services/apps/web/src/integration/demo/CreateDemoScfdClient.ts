@@ -333,7 +333,7 @@ export function createDemoScfdClient(): ScfdClient {
         publishers.map((publisher) => publisher.key),
       ),
       name,
-      description: null,
+      description: 'Events and announcements.',
       ...declaredAt(now()),
     };
     publishers.push(row);

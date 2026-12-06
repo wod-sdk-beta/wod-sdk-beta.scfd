@@ -14,8 +14,8 @@ public sealed record PostPublisherEntity : IKeyedEntity<Guid>, ICreatedTimeAudit
     /// <summary>Gets or sets the publisher's name, unique among publishers without regard to case.</summary>
     public required string Name { get; set; }
 
-    /// <summary>Gets or sets what the publisher is.</summary>
-    public required string? Description { get; set; }
+    /// <summary>Gets or sets what the publisher is; never blank.</summary>
+    public required string Description { get; set; }
 
     /// <summary>Gets or sets whether the publisher was declared.</summary>
     public required bool IsDeclared { get; set; }

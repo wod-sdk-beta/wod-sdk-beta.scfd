@@ -358,7 +358,7 @@ internal sealed class ModuleRegistrationBroker(ScfdDbContext db, TimeProvider ti
                 Id = Guid.CreateVersion7(Now()),
                 Key = key!,
                 Name = name!,
-                Description = description,
+                Description = description!,
                 IsDeclared = true,
             };
             db.PostPublishers.Add(publisher);

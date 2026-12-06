@@ -5,6 +5,7 @@
     {
       "id": "hunarmand",
       "name": "Hunarmand and Craftfair",
+      "description": "Uzbek artisan association and festival organizer; publishes national artisan festivals, exhibitions and application calls such as Atlas Bayrami and Gilamlar Jilosi.",
       "rank": 1,
       "tier": "P1",
       "sourceType": "Organizer",
@@ -113,6 +114,7 @@
     {
       "id": "teplo",
       "name": "Teplo Store",
+      "description": "Teplo Store, an organizer of local-brand markets and festivals in Tashkent and Samarqand; its Market and Fest channels announce their own editions.",
       "rank": 2,
       "tier": "P1",
       "sourceType": "Organizer",
@@ -209,6 +211,7 @@
     {
       "id": "uz_tourism",
       "name": "Tourism Committee and national tourism portal",
+      "description": "Uzbekistan's Tourism Committee and national tourism portal; publishes official festival dates, Uzbek Gift announcements and national heritage programmes.",
       "rank": 3,
       "tier": "P1",
       "sourceType": "Authority",
@@ -296,6 +299,7 @@
     {
       "id": "afisha",
       "name": "Afisha Uzbekistan",
+      "description": "Afisha Uzbekistan, a media guide to events in Tashkent and Uzbekistan with dated coverage of runway shows, art markets and ceramics.",
       "rank": 4,
       "tier": "P1",
       "sourceType": "Media",
@@ -363,6 +367,7 @@
     {
       "id": "anons",
       "name": "ANONS Uzbekistan",
+      "description": "ANONS Uzbekistan, an events directory for Tashkent and Uzbekistan listing short-notice fairs, mall markets and workshops.",
       "rank": 5,
       "tier": "P1",
       "sourceType": "Directory",
@@ -402,6 +407,7 @@
     {
       "id": "caex",
       "name": "CAEx Uzbekistan",
+      "description": "CAEx Uzbekistan, a Tashkent exhibition venue and organizer of its own consumer fairs such as Baraka Friday.",
       "rank": 6,
       "tier": "P1",
       "sourceType": "Venue and organizer",
@@ -487,6 +493,7 @@
     {
       "id": "uzexpocentre",
       "name": "Uzexpocentre",
+      "description": "Uzexpocentre, a Tashkent exhibition venue that publishes exhibition dates and pavilions, including runway and apparel trade shows.",
       "rank": 7,
       "tier": "P1",
       "sourceType": "Venue",
@@ -514,6 +521,7 @@
     {
       "id": "iteca_uz",
       "name": "Iteca Uzbekistan",
+      "description": "Iteca Uzbekistan, a trade fair organizer whose calendar covers TITF, TextileExpo and CAITME.",
       "rank": 8,
       "tier": "P1",
       "sourceType": "Organizer",
@@ -629,6 +637,7 @@
     {
       "id": "art_time",
       "name": "Art Time and Art Bazaar",
+      "description": "Art Time, the Tashkent organizer of Art Bazaar and other recurring designer and craft markets.",
       "rank": 9,
       "tier": "P1",
       "sourceType": "Organizer",
@@ -683,6 +692,7 @@
     {
       "id": "vfw_tashkent",
       "name": "Visa Fashion Week Tashkent",
+      "description": "Visa Fashion Week Tashkent, the organizer of the Tashkent runway week; publishes first-hand runway notices.",
       "rank": 10,
       "tier": "P1",
       "sourceType": "Organizer",
@@ -752,6 +762,7 @@
     {
       "id": "human_house",
       "name": "Human House",
+      "description": "Human House, a Tashkent gallery whose programme includes textile shows, workshops and designer calls.",
       "rank": 11,
       "tier": "P1",
       "sourceType": "Organizer",
@@ -820,6 +831,7 @@
     {
       "id": "bmca_uz",
       "name": "BMCA Uzbekistan apparel cluster",
+      "description": "BMCA Uzbekistan apparel cluster, the Tashkent organizer of Texworld and Apparel Sourcing, with separate buyer, exhibitor and competition routes.",
       "rank": 12,
       "tier": "P1",
       "sourceType": "Organizer",
@@ -914,6 +926,7 @@
     {
       "id": "tft_expo",
       "name": "Tashkent Fashion and Textile Expo",
+      "description": "Tashkent Fashion and Textile Expo, a Tashkent apparel trade fair for exhibitors, sourcing and brand participation.",
       "rank": 13,
       "tier": "P1",
       "sourceType": "Organizer",
@@ -967,6 +980,7 @@
     {
       "id": "catexpo",
       "name": "CatExpo and Central Asia Fashion",
+      "description": "CatExpo and Central Asia Fashion, an Almaty garment wholesale exhibition with vendor opportunities across Central Asia.",
       "rank": 14,
       "tier": "P1",
       "sourceType": "Organizer",
@@ -1058,6 +1072,7 @@
     {
       "id": "acdf",
       "name": "ACDF cultural programme network",
+      "description": "The Art and Culture Development Foundation's cultural programme network in Uzbekistan, with the fund's programmes, CCA exhibitions and the Bukhara Biennial.",
       "rank": 15,
       "tier": "P1",
       "sourceType": "Institution",
@@ -1135,6 +1150,7 @@
     {
       "id": "art_station",
       "name": "Art Station",
+      "description": "Art Station, an organizer of regional artisan labs and open calls in Samarqand, Fergana and Bukhara.",
       "rank": 16,
       "tier": "P1",
       "sourceType": "Organizer",
@@ -1177,6 +1193,7 @@
     {
       "id": "arts_academy",
       "name": "Academy of Arts of Uzbekistan",
+      "description": "The Academy of Arts of Uzbekistan, an institution that publishes exhibitions, applied art calls and Art Vernissage.",
       "rank": 17,
       "tier": "P1",
       "sourceType": "Institution",
@@ -1230,6 +1247,7 @@
     {
       "id": "idem",
       "name": "Idem",
+      "description": "Idem, a Tashkent aggregator of public exhibition and festival lists drawn from feeds such as CAEx and iTicket.",
       "rank": 18,
       "tier": "P1",
       "sourceType": "Aggregator",
@@ -1293,6 +1311,7 @@
     {
       "id": "iticket",
       "name": "iTicket Uzbekistan",
+      "description": "iTicket Uzbekistan, a ticketing service for cultural events in Tashkent and Samarqand, with admission and prices.",
       "rank": 19,
       "tier": "P1",
       "sourceType": "Ticketing",
@@ -1339,6 +1358,7 @@
     {
       "id": "showgo",
       "name": "ShowGo",
+      "description": "ShowGo, an Uzbekistan ticketing service with runway ticket coverage such as Fashion Show Line.",
       "rank": 20,
       "tier": "P1",
       "sourceType": "Ticketing",
@@ -1377,6 +1397,7 @@
     {
       "id": "fergana_region",
       "name": "Fergana regional government and tourism",
+      "description": "The Fergana Valley's regional government and tourism office; announces regional festivals, atlas and adras notices, and artisan and textile events.",
       "rank": 21,
       "tier": "P1",
       "sourceType": "Authority",
@@ -1412,6 +1433,7 @@
     {
       "id": "khorezm_region",
       "name": "Khorezm regional government and tourism",
+      "description": "The Khorezm regional government and tourism office for Khiva and Urgench; publishes the official Khiva festival calendar and craft programme announcements.",
       "rank": 22,
       "tier": "P1",
       "sourceType": "Authority",
@@ -1447,6 +1469,7 @@
     {
       "id": "bukhara_region",
       "name": "Bukhara regional government and tourism",
+      "description": "The Bukhara regional government and tourism office; publishes regional gold embroidery, crafts, tourism and trade fair notices.",
       "rank": 23,
       "tier": "P1",
       "sourceType": "Authority",
@@ -1482,6 +1505,7 @@
     {
       "id": "samarkand_region",
       "name": "Samarqand regional government",
+      "description": "The Samarqand regional government; publishes regional cultural plans and embroidery festival leads.",
       "rank": 24,
       "tier": "P1",
       "sourceType": "Authority",
@@ -1506,6 +1530,7 @@
     {
       "id": "namangan_region",
       "name": "Namangan government and festival programme",
+      "description": "The Namangan regional government and festival programme; publishes official regional festival dates and fashion or artisan subprogrammes.",
       "rank": 25,
       "tier": "P1",
       "sourceType": "Authority",
@@ -1556,6 +1581,7 @@
     {
       "id": "andijan_region",
       "name": "Andijan regional government",
+      "description": "The Andijan regional government, covering Andijan and Shahrixon; publishes regional handicraft and skullcap exhibition notices.",
       "rank": 26,
       "tier": "P2",
       "sourceType": "Authority",
@@ -1580,6 +1606,7 @@
     {
       "id": "margilan_city",
       "name": "Margilan city government",
+      "description": "The Margilan city government; publishes city-level updates on atlas, adras and craft initiatives.",
       "rank": 27,
       "tier": "P2",
       "sourceType": "Authority",
@@ -1604,6 +1631,7 @@
     {
       "id": "kokand_city",
       "name": "Kokand city government",
+      "description": "The Kokand city government; publishes host-city notices for the international handicrafts festival and local programme changes.",
       "rank": 28,
       "tier": "P2",
       "sourceType": "Authority",
@@ -1628,6 +1656,7 @@
     {
       "id": "samarkand_city",
       "name": "Samarqand city government",
+      "description": "The Samarqand city government; publishes local city-day and venue programmes, separate from the province feed.",
       "rank": 29,
       "tier": "P2",
       "sourceType": "Authority",
@@ -1652,6 +1681,7 @@
     {
       "id": "bukhara_city",
       "name": "Bukhara city government",
+      "description": "The Bukhara city government; publishes city announcements that complement regional festival and venue notices.",
       "rank": 30,
       "tier": "P2",
       "sourceType": "Authority",
@@ -1676,6 +1706,7 @@
     {
       "id": "qashqadaryo_region",
       "name": "Qashqadaryo government and tourism",
+      "description": "The Qashqadaryo regional government and tourism office; publishes regional tourism posts on Shahrisabz embroidery and festival programmes.",
       "rank": 31,
       "tier": "P2",
       "sourceType": "Authority",
@@ -1704,6 +1735,7 @@
     {
       "id": "shahrisabz_city",
       "name": "Shahrisabz city government",
+      "description": "The Shahrisabz city government; publishes city-level festival announcements, separate from the Shahrisabz district office.",
       "rank": 32,
       "tier": "P2",
       "sourceType": "Authority",
@@ -1728,6 +1760,7 @@
     {
       "id": "nurota_district",
       "name": "Nurota district government",
+      "description": "The Nurota district government, watched for local suzani and embroidery events.",
       "rank": 33,
       "tier": "P2",
       "sourceType": "Authority",
@@ -1752,6 +1785,7 @@
     {
       "id": "navoi_tourism",
       "name": "Navoiy regional tourism",
+      "description": "The Navoiy regional tourism office; publishes original regional tourism announcements and cultural programme notices.",
       "rank": 34,
       "tier": "P2",
       "sourceType": "Authority",
@@ -1795,6 +1829,7 @@
     {
       "id": "chust_district",
       "name": "Chust district government",
+      "description": "The Chust district government, watched for skullcap fairs and craft events.",
       "rank": 35,
       "tier": "P2",
       "sourceType": "Authority",
@@ -1819,6 +1854,7 @@
     {
       "id": "tashkent_city",
       "name": "Tashkent city tourism and municipal notices",
+      "description": "Tashkent city tourism and municipal channels; publish public tourism announcements for the capital, with municipal notices as a separate source.",
       "rank": 36,
       "tier": "P2",
       "sourceType": "Authority",
@@ -1859,6 +1895,7 @@
     {
       "id": "min_culture",
       "name": "Uzbekistan Ministry of Culture",
+      "description": "The Uzbekistan Ministry of Culture; publishes cultural festival and museum announcements.",
       "rank": 37,
       "tier": "P2",
       "sourceType": "Authority",
@@ -1883,6 +1920,7 @@
     {
       "id": "women_family",
       "name": "Committee on Family and Women",
+      "description": "The Committee on Family and Women of Uzbekistan; the primary producer of some national embroidery and women's craft calls.",
       "rank": 38,
       "tier": "P2",
       "sourceType": "Authority",
@@ -1907,6 +1945,7 @@
     {
       "id": "youth_affairs",
       "name": "Youth Affairs Agency",
+      "description": "The Youth Affairs Agency of Uzbekistan; publishes youth designer competitions and programme announcements.",
       "rank": 39,
       "tier": "P2",
       "sourceType": "Authority",
@@ -1931,6 +1970,7 @@
     {
       "id": "light_industry",
       "name": "Light Industry Development Agency",
+      "description": "The Light Industry Development Agency of Uzbekistan; publishes textile industry news and regional apparel manufacturing programmes.",
       "rank": 40,
       "tier": "P2",
       "sourceType": "Authority",
@@ -1955,6 +1995,7 @@
     {
       "id": "uzcharm",
       "name": "Uzcharmsanoat",
+      "description": "Uzcharmsanoat, an Uzbek industry body for leather goods, footwear and apparel; publishes exhibitions relevant to sourcing.",
       "rank": 41,
       "tier": "P2",
       "sourceType": "Industry body",
@@ -1979,6 +2020,7 @@
     {
       "id": "vostock_textile",
       "name": "Vostock textile forum",
+      "description": "Vostock textile forum, a Tashkent and online organizer of a textile forum and webinars.",
       "rank": 42,
       "tier": "P2",
       "sourceType": "Organizer",
@@ -2003,6 +2045,7 @@
     {
       "id": "ttysi",
       "name": "Tashkent Institute of Textile and Light Industry",
+      "description": "The Tashkent Institute of Textile and Light Industry; publishes textile education and designer calls.",
       "rank": 43,
       "tier": "P2",
       "sourceType": "Education",
@@ -2031,6 +2074,7 @@
     {
       "id": "atakent",
       "name": "Atakent Expo",
+      "description": "Atakent Expo, an Almaty exhibition venue whose calendar covers the CAF and other apparel fairs.",
       "rank": 44,
       "tier": "P2",
       "sourceType": "Venue",
@@ -2069,6 +2113,7 @@
     {
       "id": "mrdi",
       "name": "Kamoliddin Behzod National Institute",
+      "description": "The Kamoliddin Behzod National Institute in Tashkent; publishes applied arts and design student calls.",
       "rank": 45,
       "tier": "P2",
       "sourceType": "Education",
@@ -2097,6 +2142,7 @@
     {
       "id": "sdtu",
       "name": "Samarqand State Technical University",
+      "description": "Samarqand State Technical University; hosts the Samarkand Style programme and related local fashion events.",
       "rank": 46,
       "tier": "P2",
       "sourceType": "Education",
@@ -2125,6 +2171,7 @@
     {
       "id": "unesco_tashkent",
       "name": "UNESCO Tashkent",
+      "description": "The UNESCO office in Tashkent; publishes craft safeguarding and artisan initiatives and open calls for skills and heritage.",
       "rank": 47,
       "tier": "P2",
       "sourceType": "Institution",
@@ -2149,6 +2196,7 @@
     {
       "id": "turksoy",
       "name": "TURKSOY",
+      "description": "TURKSOY, an institution for Turkic culture across Central Asia; publishes Turkic cultural programmes and traditional costume events.",
       "rank": 48,
       "tier": "P2",
       "sourceType": "Institution",
@@ -2173,6 +2221,7 @@
     {
       "id": "goethe_uz",
       "name": "Goethe-Institut Uzbekistan",
+      "description": "Goethe-Institut Uzbekistan, the German cultural institute in Tashkent; publishes cultural calls and exhibitions, including craft and design collaborators.",
       "rank": 49,
       "tier": "P2",
       "sourceType": "Institution",
@@ -2227,6 +2276,7 @@
     {
       "id": "tashkent_design_week",
       "name": "Tashkent Design Week",
+      "description": "Tashkent Design Week, the Tashkent organizer of the annual design week programme.",
       "rank": 50,
       "tier": "P2",
       "sourceType": "Organizer",
@@ -2266,6 +2316,7 @@
     {
       "id": "ticketon",
       "name": "Freedom Ticketon",
+      "description": "Freedom Ticketon, a ticketing service for Uzbekistan and Kazakhstan with a separate catalogue for each; covers fashion festival tickets.",
       "rank": 51,
       "tier": "P2",
       "sourceType": "Ticketing",
@@ -2326,6 +2377,7 @@
     {
       "id": "gtickets",
       "name": "Get Tickets",
+      "description": "Get Tickets, an Uzbekistan ticketing service with city listings for Samarqand, Bukhara, Fergana and Andijan.",
       "rank": 52,
       "tier": "P2",
       "sourceType": "Ticketing",
@@ -2350,6 +2402,7 @@
     {
       "id": "visituzbek",
       "name": "Visit Uzbek events",
+      "description": "Visit Uzbek events, a countrywide events and exhibitions listing for Uzbekistan, separate from the official Uzbekistan Travel portal.",
       "rank": 53,
       "tier": "P2",
       "sourceType": "Aggregator",
@@ -2378,6 +2431,7 @@
     {
       "id": "hd_magazine",
       "name": "HD Magazine",
+      "description": "HD Magazine, an Uzbek magazine with dated cultural coverage and designer market guides.",
       "rank": 54,
       "tier": "P2",
       "sourceType": "Media",
@@ -2406,6 +2460,7 @@
     {
       "id": "elle_uz",
       "name": "ELLE Uzbekistan",
+      "description": "ELLE Uzbekistan, the Uzbekistan edition of the fashion magazine; reports on runway shows and designer competitions.",
       "rank": 55,
       "tier": "P2",
       "sourceType": "Media",
@@ -2430,6 +2485,7 @@
     {
       "id": "park_in_mall",
       "name": "Park in Mall venue",
+      "description": "Park in Mall, a Tashkent shopping mall and the venue of Park in Mall Market.",
       "rank": 56,
       "tier": "P2",
       "sourceType": "Venue",
@@ -2468,6 +2524,7 @@
     {
       "id": "eventflow",
       "name": "EVENTFLOW",
+      "description": "EVENTFLOW, a multi-city organizer and registration platform for events in Uzbekistan.",
       "rank": 57,
       "tier": "P2",
       "sourceType": "Directory and registration",
@@ -2496,6 +2553,7 @@
     {
       "id": "twig",
       "name": "Tashkent Women's International Publisher",
+      "description": "Tashkent Women's International Publisher, the Tashkent organizer of the holiday bazaar family, with an official public channel.",
       "rank": 58,
       "tier": "P2",
       "sourceType": "Organizer",
@@ -2539,6 +2597,7 @@
     {
       "id": "compass_mall",
       "name": "Compass Mall",
+      "description": "Compass Mall, a Tashkent shopping mall that announces handmade fairs and venue events.",
       "rank": 59,
       "tier": "P2",
       "sourceType": "Venue",
@@ -2577,6 +2636,7 @@
     {
       "id": "kfw",
       "name": "Kazakhstan Fashion Week network",
+      "description": "Kazakhstan Fashion Week network, the organizer of runway weeks in Almaty and Astana, including the OPEN WAY programme.",
       "rank": 60,
       "tier": "P2",
       "sourceType": "Organizer",
@@ -2615,6 +2675,7 @@
     {
       "id": "vfw_almaty",
       "name": "Visa Fashion Week Almaty",
+      "description": "Visa Fashion Week Almaty, the Almaty fashion week edition, a separate publisher from the other Visa Fashion Week cities.",
       "rank": 61,
       "tier": "P2",
       "sourceType": "Organizer",
@@ -2639,6 +2700,7 @@
     {
       "id": "biexpo",
       "name": "BiExpo",
+      "description": "BiExpo, a Bishkek organizer of the Bishkek Fashion and Textile fair; publishes dates and exhibitor notices.",
       "rank": 62,
       "tier": "P2",
       "sourceType": "Organizer",
@@ -2684,6 +2746,7 @@
     {
       "id": "tfw_dushanbe",
       "name": "Tajikistan Fashion Week and Fashion Publisher TZ",
+      "description": "Tajikistan Fashion Week and Fashion Publisher TZ, the Dushanbe organizer of Tajik runway weeks, with its own regional runway news.",
       "rank": 63,
       "tier": "P2",
       "sourceType": "Organizer",
@@ -2722,6 +2785,7 @@
     {
       "id": "central_asia_textile_expo",
       "name": "Central Asia Textile Expo",
+      "description": "Central Asia Textile Expo, an Astana organizer of a regional B2B textile sourcing fair with a scheduled exhibitor programme.",
       "rank": 64,
       "tier": "P2",
       "sourceType": "Organizer",
@@ -2750,6 +2814,7 @@
     {
       "id": "wcc",
       "name": "World Crafts Council International",
+      "description": "World Crafts Council International, a craft network for Central Asia; a first-party source for the Kokand craft festival.",
       "rank": 65,
       "tier": "P2",
       "sourceType": "Institution",
@@ -2774,6 +2839,7 @@
     {
       "id": "kultura_uz",
       "name": "Kultura Uzbekistan",
+      "description": "Kultura Uzbekistan, an Uzbek media outlet covering craft and gallery announcements, including Keramistan.",
       "rank": 66,
       "tier": "P3",
       "sourceType": "Media",
@@ -2802,6 +2868,7 @@
     {
       "id": "gazeta_uz",
       "name": "Gazeta Uzbekistan",
+      "description": "Gazeta Uzbekistan, an Uzbek news outlet with occasional original cultural reporting.",
       "rank": 67,
       "tier": "P3",
       "sourceType": "Media",
@@ -2826,6 +2893,7 @@
     {
       "id": "uzdaily",
       "name": "UzDaily",
+      "description": "UzDaily, an Uzbek news outlet reporting on the textile industry and expos.",
       "rank": 68,
       "tier": "P3",
       "sourceType": "Media",
@@ -2850,6 +2918,7 @@
     {
       "id": "uza",
       "name": "UzA national news agency",
+      "description": "UzA, the Uzbek national news agency; publishes regional festival recaps and official programme announcements.",
       "rank": 69,
       "tier": "P3",
       "sourceType": "Media",
@@ -2874,6 +2943,7 @@
     {
       "id": "kabar",
       "name": "Kabar Kyrgyz news agency",
+      "description": "Kabar, the Kyrgyz news agency; covers creative industries, clothing and craft events.",
       "rank": 70,
       "tier": "P3",
       "sourceType": "Media",
@@ -2898,6 +2968,7 @@
     {
       "id": "spot",
       "name": "Spot Uzbekistan",
+      "description": "Spot Uzbekistan, an Uzbek media outlet with a dedicated business events page.",
       "rank": 71,
       "tier": "P3",
       "sourceType": "Media",
@@ -2926,6 +2997,7 @@
     {
       "id": "yuz",
       "name": "Yangi O‘zbekiston",
+      "description": "An Uzbek media outlet covering regional festivals and national programmes.",
       "rank": 72,
       "tier": "P3",
       "sourceType": "Media",
@@ -2950,6 +3022,7 @@
     {
       "id": "dunyo",
       "name": "Dunyo news agency",
+      "description": "Dunyo, an Uzbek news agency covering trade exhibitions and cultural programmes with international participation.",
       "rank": 73,
       "tier": "P3",
       "sourceType": "Media",
@@ -2974,6 +3047,7 @@
     {
       "id": "golden_pages",
       "name": "Golden Pages Uzbekistan exhibitions",
+      "description": "Golden Pages Uzbekistan, a directory with an annual list of exhibitions in Uzbekistan.",
       "rank": 74,
       "tier": "P3",
       "sourceType": "Directory",
@@ -2998,6 +3072,7 @@
     {
       "id": "10times",
       "name": "10times exhibitions",
+      "description": "10times, an exhibition directory with long-tail expo listings for Uzbekistan and Central Asia.",
       "rank": 75,
       "tier": "P3",
       "sourceType": "Directory",
@@ -3022,6 +3097,7 @@
     {
       "id": "advantour",
       "name": "Advantour festivals guide",
+      "description": "Advantour, a directory with a festivals guide for Uzbekistan.",
       "rank": 76,
       "tier": "P3",
       "sourceType": "Directory",
@@ -3046,6 +3122,7 @@
     {
       "id": "visit_tashkent_guide",
       "name": "VisitTashkent events guide",
+      "description": "VisitTashkent, a visitor-facing events guide for Tashkent with craft leads.",
       "rank": 77,
       "tier": "P3",
       "sourceType": "Directory",
@@ -3070,6 +3147,7 @@
     {
       "id": "biletim",
       "name": "Biletim",
+      "description": "Biletim, a Tashkent ticketing service and festival ticket partner, including Milliy Festival.",
       "rank": 78,
       "tier": "P3",
       "sourceType": "Ticketing",
@@ -3094,6 +3172,7 @@
     {
       "id": "olbilet",
       "name": "Olbilet",
+      "description": "Olbilet, a Tashkent ticketing service with a public festival category.",
       "rank": 79,
       "tier": "P3",
       "sourceType": "Ticketing",
@@ -3122,6 +3201,7 @@
     {
       "id": "ticketgo",
       "name": "TicketGo",
+      "description": "TicketGo, an Uzbek ticketing service with an event storefront.",
       "rank": 80,
       "tier": "P3",
       "sourceType": "Ticketing",
@@ -3146,6 +3226,7 @@
     {
       "id": "sxodim",
       "name": "Sxodim regional guide",
+      "description": "Sxodim, a regional events guide for Kazakhstan and Kyrgyzstan with Almaty culture and craft market listings.",
       "rank": 81,
       "tier": "P3",
       "sourceType": "Directory",
@@ -3182,6 +3263,7 @@
     {
       "id": "namangan_today",
       "name": "Namangan Today",
+      "description": "Namangan Today, a local Namangan media outlet whose opening reports can reveal craft sections.",
       "rank": 82,
       "tier": "P3",
       "sourceType": "Media",
@@ -3206,6 +3288,7 @@
     {
       "id": "glamour_avenue",
       "name": "Glamour Avenue",
+      "description": "Glamour Avenue, a Tashkent store and organizer of occasional fashion presentations; its store and social accounts are one operator.",
       "rank": 83,
       "tier": "P3",
       "sourceType": "Organizer and retailer",
@@ -3259,6 +3342,7 @@
     {
       "id": "tashkent_city_mall",
       "name": "Tashkent City Mall",
+      "description": "Tashkent City Mall, a Tashkent venue that hosts mall exhibitions and markets.",
       "rank": 84,
       "tier": "P3",
       "sourceType": "Venue",
@@ -3283,6 +3367,7 @@
     {
       "id": "cultural_heritage_agency",
       "name": "Uzbekistan Cultural Heritage Agency",
+      "description": "The Uzbekistan Cultural Heritage Agency; publishes museum and craft notices, including the State Museum of Applied Arts programme.",
       "rank": 85,
       "tier": "P3",
       "sourceType": "Authority",
@@ -3318,6 +3403,7 @@
     {
       "id": "guz_partners",
       "name": "German-Uzbekistan Textile Business Partnership",
+      "description": "German-Uzbekistan Textile Business Partnership, an industry programme in Uzbekistan and Fergana that recorded clothing design seminars.",
       "rank": 86,
       "tier": "P3",
       "sourceType": "Industry programme",
@@ -3342,6 +3428,7 @@
     {
       "id": "ufw",
       "name": "Uzbekistan Fashion Week",
+      "description": "Uzbekistan Fashion Week, the Tashkent organizer of the fashion week, with a link hub and edition coverage.",
       "rank": 87,
       "tier": "P3",
       "sourceType": "Organizer",
@@ -3408,6 +3495,7 @@
     {
       "id": "osiyo_ramzi",
       "name": "Osiyo Ramzi",
+      "description": "Osiyo Ramzi, a Tashkent organizer of the historical Tashkent Fashion Week, National Dress and youth competitions.",
       "rank": 88,
       "tier": "P3",
       "sourceType": "Organizer",
@@ -3446,6 +3534,7 @@
     {
       "id": "lex_uz",
       "name": "LexUZ policy register",
+      "description": "LexUZ, the Uzbek policy and legal register; publishes festival plans and eligibility law.",
       "rank": 89,
       "tier": "P3",
       "sourceType": "Authority",
@@ -3470,6 +3559,7 @@
     {
       "id": "aral_school",
       "name": "Aral School",
+      "description": "Aral School, an education programme in Nukus, Karakalpakstan, with artisan and material research cohort calls.",
       "rank": 90,
       "tier": "P3",
       "sourceType": "Education",
@@ -3498,6 +3588,7 @@
     {
       "id": "ichkari",
       "name": "ICHKARI",
+      "description": "ICHKARI, a Tashkent museum with historical dress exhibitions.",
       "rank": 91,
       "tier": "P3",
       "sourceType": "Museum",
@@ -3540,6 +3631,7 @@
     {
       "id": "history_museum",
       "name": "State Museum of History of Uzbekistan",
+      "description": "The State Museum of History of Uzbekistan in Tashkent; hosts exhibition notices, including fashion-related programming.",
       "rank": 92,
       "tier": "P3",
       "sourceType": "Museum",
@@ -3564,6 +3656,7 @@
     {
       "id": "emkp",
       "name": "Endangered Material Knowledge Programme",
+      "description": "Endangered Material Knowledge Programme, an online research programme with grant and online-session calls for textile craft documentation.",
       "rank": 93,
       "tier": "P3",
       "sourceType": "Research calls",
@@ -3606,6 +3699,7 @@
     {
       "id": "expo_position",
       "name": "Expo Position Uzbekistan",
+      "description": "Expo Position Uzbekistan, a Tashkent organizer of KinderExpo and other mixed trade events.",
       "rank": 94,
       "tier": "P3",
       "sourceType": "Organizer",
@@ -3634,6 +3728,7 @@
     {
       "id": "un_uzbekistan",
       "name": "United Nations in Uzbekistan",
+      "description": "The United Nations in Uzbekistan; publishes institutional programme announcements.",
       "rank": 95,
       "tier": "P3",
       "sourceType": "Institution",
@@ -3658,6 +3753,7 @@
     {
       "id": "bonum_factum",
       "name": "Bonum Factum Gallery",
+      "description": "Bonum Factum Gallery, a Tashkent gallery that publishes independent art calls.",
       "rank": 96,
       "tier": "P3",
       "sourceType": "Organizer",
@@ -3682,6 +3778,7 @@
     {
       "id": "uz_chamber",
       "name": "Uzbekistan Chamber of Commerce and Industry",
+      "description": "The Uzbekistan Chamber of Commerce and Industry, an industry body; publishes delegation and trade fair leads.",
       "rank": 97,
       "tier": "P3",
       "sourceType": "Industry body",
@@ -3706,6 +3803,7 @@
     {
       "id": "eventgo",
       "name": "EventGO",
+      "description": "EventGO, a public multi-organizer events catalogue and registration platform for Uzbekistan.",
       "rank": 98,
       "tier": "P3",
       "sourceType": "Directory and registration",
@@ -3742,6 +3840,7 @@
     {
       "id": "tamyr",
       "name": "Tamyr Art Lab and BulBul residency",
+      "description": "Tamyr Art Lab and BulBul residency, an organizer of a regional textile residency in the Bishkek region.",
       "rank": 99,
       "tier": "P3",
       "sourceType": "Organizer",
@@ -3780,6 +3879,7 @@
     {
       "id": "qaztourism",
       "name": "QazTourism events",
+      "description": "QazTourism, the official Kazakhstan tourism publisher; publishes events and regional craft programme leads.",
       "rank": 100,
       "tier": "P3",
       "sourceType": "Authority",
@@ -3818,6 +3918,7 @@
     {
       "id": "podium_uz",
       "name": "Podium Tashkent",
+      "description": "Podium Tashkent, a shopping mall in Uzbekistan with recurring fashion shows.",
       "rank": 101,
       "tier": "P3",
       "sourceType": "Venue",
@@ -3846,6 +3947,7 @@
     {
       "id": "tashkentdesignweek_uz",
       "name": "Tashkent Design Week (tashkentdesignweek.uz)",
+      "description": "Tashkent Design Week's own site, with the annual design week programme and news.",
       "rank": 102,
       "tier": "P3",
       "sourceType": "Organizer",
@@ -3874,6 +3976,7 @@
     {
       "id": "jewelryfair_uz",
       "name": "Global Jewelry Fair",
+      "description": "Global Jewelry Fair, a recurring jewelry fair in Uzbekistan with edition and exhibitor pages.",
       "rank": 103,
       "tier": "P3",
       "sourceType": "Organizer",
@@ -3917,6 +4020,7 @@
     {
       "id": "anhor_uz",
       "name": "Anhor.uz",
+      "description": "Anhor.uz, an independent Uzbek news site with a culture section.",
       "rank": 104,
       "tier": "P3",
       "sourceType": "Media",
@@ -3945,6 +4049,7 @@
     {
       "id": "art_blog_uz",
       "name": "Art-blog.uz",
+      "description": "Art-blog.uz, an Uzbek art and culture blog with recurring posts.",
       "rank": 105,
       "tier": "P3",
       "sourceType": "Media",
@@ -3973,6 +4078,7 @@
     {
       "id": "myticket_uz",
       "name": "MyTicket.uz",
+      "description": "MyTicket.uz, an Uzbek ticketing site.",
       "rank": 106,
       "tier": "P3",
       "sourceType": "Ticketing",
@@ -4001,6 +4107,7 @@
     {
       "id": "proart_uz",
       "name": "ProART",
+      "description": "ProART, an Uzbek event agency for concerts, festivals and exhibitions, with a news feed.",
       "rank": 107,
       "tier": "P3",
       "sourceType": "Organizer",
@@ -4028,6 +4135,7 @@
     {
       "id": "98mag_kz",
       "name": "98mag",
+      "description": "98mag, a Kazakh culture, style and city magazine.",
       "rank": 108,
       "tier": "P3",
       "sourceType": "Media",
@@ -4056,6 +4164,7 @@
     {
       "id": "elle_com_kz",
       "name": "ELLE Kazakhstan",
+      "description": "ELLE Kazakhstan, the Kazakhstan edition of the fashion magazine.",
       "rank": 109,
       "tier": "P3",
       "sourceType": "Media",
@@ -4084,6 +4193,7 @@
     {
       "id": "esquire_kz",
       "name": "Esquire Kazakhstan",
+      "description": "Esquire Kazakhstan, a Kazakh lifestyle and fashion magazine.",
       "rank": 110,
       "tier": "P3",
       "sourceType": "Media",
@@ -4112,6 +4222,7 @@
     {
       "id": "weproject_media",
       "name": "weproject",
+      "description": "weproject, a Kazakh media outlet with an Almaty events guide and fashion news.",
       "rank": 111,
       "tier": "P3",
       "sourceType": "Media",
@@ -4140,6 +4251,7 @@
     {
       "id": "bishkekft_com",
       "name": "Bishkek Fashion Textile",
+      "description": "Bishkek Fashion Textile, a recurring fashion and textile fair in Bishkek, Kyrgyzstan.",
       "rank": 112,
       "tier": "P3",
       "sourceType": "Organizer",
@@ -4168,6 +4280,7 @@
     {
       "id": "ticketon_tj",
       "name": "Ticketon Tajikistan",
+      "description": "Ticketon Tajikistan, a Tajik ticketing site.",
       "rank": 113,
       "tier": "P3",
       "sourceType": "Ticketing",
@@ -4196,6 +4309,7 @@
     {
       "id": "mffrussia_com",
       "name": "Moscow Fashion Fair",
+      "description": "Moscow Fashion Fair, a Russian fashion festival.",
       "rank": 114,
       "tier": "P3",
       "sourceType": "Organizer",
@@ -4224,6 +4338,7 @@
     {
       "id": "cis_fashion_ru",
       "name": "CIS Fashion",
+      "description": "CIS Fashion, a recurring Russian fashion trade show with news.",
       "rank": 115,
       "tier": "P3",
       "sourceType": "Organizer",
@@ -4252,6 +4367,7 @@
     {
       "id": "designoutlook_ru",
       "name": "Design-Perspective",
+      "description": "Design-Perspective, a Russian annual young-designers contest with news.",
       "rank": 116,
       "tier": "P3",
       "sourceType": "Organizer",
@@ -4280,6 +4396,7 @@
     {
       "id": "riamoda_ru",
       "name": "RIA Moda",
+      "description": "RIA Moda, a Russian fashion news agency.",
       "rank": 117,
       "tier": "P3",
       "sourceType": "Media",
@@ -4308,6 +4425,7 @@
     {
       "id": "exponet_ru",
       "name": "Exponet",
+      "description": "Exponet, a Russian fair directory with fashion and country listings.",
       "rank": 118,
       "tier": "P3",
       "sourceType": "Directory",
@@ -4335,6 +4453,7 @@
     {
       "id": "styleofeurasia_com",
       "name": "Style of Eurasia",
+      "description": "Style of Eurasia, a Kazakh Eurasian style and fashion media outlet.",
       "rank": 119,
       "tier": "P3",
       "sourceType": "Media",
@@ -4362,6 +4481,7 @@
     {
       "id": "aydatuda_tg",
       "name": "Aydatuda Telegram channel",
+      "description": "Aydatuda, a Telegram events channel for Uzbekistan.",
       "rank": 120,
       "tier": "P3",
       "sourceType": "Media",
@@ -4389,6 +4509,7 @@
     {
       "id": "proartworld_tg",
       "name": "ProArt World Telegram channel",
+      "description": "ProArt World, a Telegram art channel for Uzbekistan.",
       "rank": 121,
       "tier": "P3",
       "sourceType": "Media",
@@ -4416,6 +4537,7 @@
     {
       "id": "sandiq_uz",
       "name": "SANDIQ concept store",
+      "description": "SANDIQ concept store, a Tashkent concept store of local clothing and accessory brands.",
       "rank": 122,
       "tier": "P3",
       "sourceType": "Organizer and retailer",
@@ -4443,6 +4565,7 @@
     {
       "id": "zanmakon",
       "name": "ZANMAKON cultural hub",
+      "description": "ZANMAKON cultural hub, a Tashkent hub with a women's museum, gallery, coffee shop and a shop of clothing, ceramics, jewelry, art and gifts.",
       "rank": 123,
       "tier": "P3",
       "sourceType": "Organizer and retailer",
@@ -4470,6 +4593,7 @@
     {
       "id": "cca_tashkent",
       "name": "CCA Tashkent",
+      "description": "CCA Tashkent, the Centre for Contemporary Arts, the first permanent contemporary art centre in Uzbekistan, led by the Art and Culture Development Foundation.",
       "rank": 124,
       "tier": "P3",
       "sourceType": "Institution",
@@ -4509,6 +4633,7 @@
     {
       "id": "gorod24_tashkent",
       "name": "Gorod 24 Tashkent",
+      "description": "Gorod 24 Tashkent, a Tashkent city account whose posts announce new places and facilities.",
       "rank": 125,
       "tier": "P3",
       "sourceType": "Place and facility announcements",

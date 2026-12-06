@@ -1,6 +1,7 @@
 using AwesomeAssertions;
 using WoW.Two.Sdk.Beta.Be.Scfd.Extraction;
 using WoW.Two.Sdk.Beta.Be.Scfd.Pipelines;
+using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostPublishers;
 using WoW.Two.Sdk.Beta.Be.ScfdAdapters.BirBir;
 using WoW.Two.Sdk.Beta.Be.ScfdAdapters.Marketplace;
 using WoW.Two.Sdk.Beta.Be.ScfdAdapters.Joymee;
@@ -10,6 +11,21 @@ namespace ScfdAdapters.Tests.Unit.Marketplace;
 
 public sealed class MarketplaceProfilesTests
 {
+    /// <summary>A post publisher always has a description, so every marketplace site states one the publisher column holds.</summary>
+    [Fact]
+    public void Sites_ShouldStateADescriptionThatFitsThePublisherColumn()
+    {
+        MarketplaceSite[] sites =
+        [
+            MarketplaceSite.Olx, MarketplaceSite.Joymee, MarketplaceSite.Realting, MarketplaceSite.Realt24, MarketplaceSite.SalomUy,
+            MarketplaceSite.Immo, MarketplaceSite.Etagi, MarketplaceSite.Hata, MarketplaceSite.Uybor, MarketplaceSite.BirBir,
+            MarketplaceSite.BirBirCollection, MarketplaceSite.Domtut,
+        ];
+
+        sites.Should().OnlyContain(site => !string.IsNullOrWhiteSpace(site.Description) && site.Description == site.Description.Trim()
+            && site.Description.Length <= PostPublisherConstants.MaxDescriptionLength);
+    }
+
     [Fact]
     public void Profiles_ShouldHaveDistinctKeysTenantsAndSearches()
     {

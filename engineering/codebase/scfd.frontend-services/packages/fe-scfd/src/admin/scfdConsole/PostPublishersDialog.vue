@@ -46,7 +46,7 @@ function countOf(postPublisherId: string) {
           >
             <span class="min-w-0">
               <span class="block truncate text-sm font-semibold">{{ publisher.name }}</span>
-              <span v-if="publisher.description" class="block truncate text-xs text-muted-foreground">
+              <span class="block truncate text-xs text-muted-foreground">
                 {{ publisher.description }}
               </span>
             </span>

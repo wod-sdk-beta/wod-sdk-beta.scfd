@@ -13,7 +13,7 @@ public sealed record PostPublisherSpec
     /// trimming.</summary>
     public required string Name { get; init; }
 
-    /// <summary>Gets what the publisher is, at most <see cref="PostPublisherConstants.MaxDescriptionLength"/> characters,
-    /// or null when nothing is said.</summary>
-    public required string? Description { get; init; }
+    /// <summary>Gets what the publisher is, in one line: 1 to <see cref="PostPublisherConstants.MaxDescriptionLength"/>
+    /// characters after trimming. A missing or blank description is refused.</summary>
+    public required string Description { get; init; }
 }

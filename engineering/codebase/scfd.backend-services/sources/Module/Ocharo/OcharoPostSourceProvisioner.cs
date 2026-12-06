@@ -132,7 +132,7 @@ public sealed class OcharoPostSourceProvisioner
                     publishers ??= Value(await registry.ListPostPublishersAsync(cancellationToken)).ToList();
                     stored = publishers.FirstOrDefault(item => item.Key == publisher.Id);
                     if (stored is null)
-                        publishers.Add(stored = Value(await declarations.DeclarePostPublisherAsync(new() { Key = publisher.Id, Name = publisher.Name, Description = null }, cancellationToken)));
+                        publishers.Add(stored = Value(await declarations.DeclarePostPublisherAsync(new() { Key = publisher.Id, Name = publisher.Name, Description = publisher.Description }, cancellationToken)));
                 }
                 if (source is null)
                 {
