@@ -1,3 +1,4 @@
+using WoW.Two.Sdk.Beta.Be.Scfd.Testing.Registration;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
@@ -89,9 +90,9 @@ public sealed class MigratedRowReadTests : IAsyncLifetime
         var images = new PostgresPostSourceImagePolicyRepository(database);
 
         var tenant = (await registry.RegisterTenantAsync(new TenantRegistration { Slug = "events", Name = "Events" })).ValueOrThrow();
-        var source = (await registry.RegisterPostSourceAsync(new PostSourceRegistration
+        var source = (await registry.Declarer().DeclarePostSourceAsync(new PostSourceRegistration
         {
-            Family = PostSourceFamily.Site, Handle = "mstar.uz", Posture = PostSourcePosture.OwnFetch,
+            Family = PostSourceFamily.Site, PostPublisherId = await registry.Declarer().PublisherIdAsync("mstar.uz"), Handle = "mstar.uz", Posture = PostSourcePosture.OwnFetch,
         })).ValueOrThrow();
         var pipeline = (await registry.DeclarePipelineAsync(new PipelineDeclaration
         {
@@ -279,9 +280,9 @@ public sealed class MigratedRowReadTests : IAsyncLifetime
         var processing = scope.ServiceProvider.GetRequiredService<IPostProcessingBroker>();
         var engine = scope.ServiceProvider.GetRequiredService<ScfdEngine>();
 
-        var source = (await registry.RegisterPostSourceAsync(new PostSourceRegistration
+        var source = (await registry.Declarer().DeclarePostSourceAsync(new PostSourceRegistration
         {
-            Family = PostSourceFamily.Site, Handle = "mstar.uz", Posture = PostSourcePosture.OwnFetch,
+            Family = PostSourceFamily.Site, PostPublisherId = await registry.Declarer().PublisherIdAsync("mstar.uz"), Handle = "mstar.uz", Posture = PostSourcePosture.OwnFetch,
         })).ValueOrThrow();
         var pipeline = (await registry.DeclarePipelineAsync(new PipelineDeclaration
         {
@@ -432,13 +433,13 @@ public sealed class MigratedRowReadTests : IAsyncLifetime
         var delivery = scope.ServiceProvider.GetRequiredService<IDeliveryBroker>();
         var posts = scope.ServiceProvider.GetRequiredService<IPostBroker>();
 
-        var source = (await registry.RegisterPostSourceAsync(new PostSourceRegistration
+        var source = (await registry.Declarer().DeclarePostSourceAsync(new PostSourceRegistration
         {
-            Family = PostSourceFamily.Site, Handle = "mstar.uz", Posture = PostSourcePosture.OwnFetch,
+            Family = PostSourceFamily.Site, PostPublisherId = await registry.Declarer().PublisherIdAsync("mstar.uz"), Handle = "mstar.uz", Posture = PostSourcePosture.OwnFetch,
         })).ValueOrThrow();
-        var other = (await registry.RegisterPostSourceAsync(new PostSourceRegistration
+        var other = (await registry.Declarer().DeclarePostSourceAsync(new PostSourceRegistration
         {
-            Family = PostSourceFamily.Site, Handle = "other.uz", Posture = PostSourcePosture.OwnFetch,
+            Family = PostSourceFamily.Site, PostPublisherId = await registry.Declarer().PublisherIdAsync("other.uz"), Handle = "other.uz", Posture = PostSourcePosture.OwnFetch,
         })).ValueOrThrow();
         var pipeline = (await registry.DeclarePipelineAsync(new PipelineDeclaration
         {

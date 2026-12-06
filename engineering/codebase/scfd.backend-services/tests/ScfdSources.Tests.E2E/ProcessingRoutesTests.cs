@@ -1,3 +1,5 @@
+using WoW.Two.Sdk.Beta.Be.Scfd.Testing.Registration;
+using Scfd.Tests.Shared;
 using System.Net;
 using System.Net.Http.Json;
 using System.Text;
@@ -181,9 +183,9 @@ public sealed class ProcessingRoutesTests
     {
         await using var scope = services.CreateAsyncScope();
         var registry = scope.ServiceProvider.GetRequiredService<IRegistrationBroker>();
-        var source = (await registry.RegisterPostSourceAsync(new PostSourceRegistration
+        var source = (await registry.Declarer().DeclarePostSourceAsync(new PostSourceRegistration
         {
-            Family = PostSourceFamily.Site, Handle = "fashion.example",
+            Family = PostSourceFamily.Site, PostPublisherId = await registry.Declarer().PublisherIdAsync("fashion.example"), Handle = "fashion.example",
             Posture = PostSourcePosture.OwnFetch, ModelProcessing = ModelProcessingMode.Manual,
         })).ValueOrThrow();
         const string text = "Moda haftaligi dekabrda bo'ladi.";

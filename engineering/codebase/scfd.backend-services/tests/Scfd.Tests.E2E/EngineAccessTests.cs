@@ -270,7 +270,7 @@ public sealed class EngineAccessTests(ScfdApiFixture fixture)
         await ExpectAsync(reader.GetAsync($"/api/subscriptions/{Guid.NewGuid()}/events"), HttpStatusCode.Forbidden);
     }
 
-    private static async Task<Lane> LaneAsync(HttpClient client)
+    private async Task<Lane> LaneAsync(HttpClient client)
     {
         var tenant = await DataAsync(await PostAsync(client, "/api/tenants", new { slug = "access-" + Unique(), name = "Fixture tenant" }));
         var tenantId = tenant.GetProperty("id").GetString()!;
@@ -278,14 +278,10 @@ public sealed class EngineAccessTests(ScfdApiFixture fixture)
         return await PipelineAsync(client, tenantId);
     }
 
-    private static async Task<Lane> PipelineAsync(HttpClient client, string tenantId)
+    private async Task<Lane> PipelineAsync(HttpClient client, string tenantId)
     {
         var host = "access-" + Unique() + ".example";
-        var source = await DataAsync(await PostAsync(client, "/api/post-sources", new
-        {
-            family = "site", handle = host, posture = "ownFetch",
-        }));
-        var postSourceId = source.GetProperty("id").GetString()!;
+        var postSourceId = await fixture.DeclarePostSourceAsync(host);
         var pipeline = await DataAsync(await PostAsync(client, "/api/pipelines", new { postSourceId }));
 
         return new(tenantId, postSourceId, pipeline.GetProperty("id").GetString()!, host);

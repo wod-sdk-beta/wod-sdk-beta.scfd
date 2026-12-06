@@ -1,3 +1,5 @@
+using WoW.Two.Sdk.Beta.Be.Scfd.Testing.Registration;
+using Scfd.Tests.Shared;
 using AwesomeAssertions;
 using WoW.Two.Sdk.Beta.Be.Scfd.Extraction;
 using WoW.Two.Sdk.Beta.Be.Scfd.Posts;
@@ -167,9 +169,9 @@ public sealed class PostSourceQueryPagingTests
     }
 
     private static async Task<Guid> RegisterAsync(PostSourceHost host, string handle) =>
-        PostSourceHost.Value(await host.Registry.RegisterPostSourceAsync(new PostSourceRegistration
+        PostSourceHost.Value(await host.Registry.Declarer().DeclarePostSourceAsync(new PostSourceRegistration
         {
-            Family = PostSourceFamily.Site, Handle = handle,
+            Family = PostSourceFamily.Site, PostPublisherId = await host.Registry.Declarer().PublisherIdAsync(handle), Handle = handle,
             Posture = PostSourcePosture.OwnFetch,
         })).Id;
 

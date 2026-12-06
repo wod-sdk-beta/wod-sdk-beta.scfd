@@ -81,7 +81,7 @@ public sealed class MarketplacePostPublisherRuleTests
     private static string Describe(PostSourceModel source) => $"{source.Family}/{source.Handle}";
 
     private static MarketplaceProvisioner Provisioner(FakeRegistrationBroker registry) =>
-        new(registry, new FakePostPublisherDeclarations(registry), new FakeDeliveryBroker(new FakePostBroker(registry), registry, null, [new MarketplaceListingFilter()]));
+        new(registry, new FakePostSourceDeclarations(registry), new FakeDeliveryBroker(new FakePostBroker(registry), registry, null, [new MarketplaceListingFilter()]));
 
     private static T Value<T>(Result<T> result) where T : notnull => result is Result<T>.Success success
         ? success.Value : throw new Xunit.Sdk.XunitException(((Result<T>.Failure)result).Error.Message);

@@ -1,3 +1,4 @@
+using Scfd.Tests.Shared;
 using Microsoft.Extensions.DependencyInjection;
 using WoW.Two.Sdk.Beta.Be.Scfd.Delivery;
 using WoW.Two.Sdk.Beta.Be.Scfd.Posts;
@@ -18,6 +19,7 @@ public sealed class ModulePostDeliveryConformanceTests : PostDeliveryBrokerConfo
         this.fixture = fixture; scope = fixture.Services.CreateAsyncScope();
     }
     protected override IRegistrationBroker Registry => scope.ServiceProvider.GetRequiredService<IRegistrationBroker>();
+    protected override IPostSourceDeclarer Declarer => ModuleSourceDeclarer.From(scope.ServiceProvider);
     protected override IPostBroker Posts => scope.ServiceProvider.GetRequiredService<IPostBroker>();
     protected override IDeliveryBroker Delivery => scope.ServiceProvider.GetRequiredService<IDeliveryBroker>();
     protected override TimeProvider Clock => fixture.Clock;
@@ -28,6 +30,7 @@ public sealed class ModulePostDeliveryConformanceTests : PostDeliveryBrokerConfo
 public sealed class ClientPostDeliveryConformanceTests(PostClientFixture fixture) : PostDeliveryBrokerConformance, IClassFixture<PostClientFixture>
 {
     protected override IRegistrationBroker Registry => fixture.Services.GetRequiredService<IRegistrationBroker>();
+    protected override IPostSourceDeclarer Declarer => fixture.Declarer;
     protected override IPostBroker Posts => fixture.Services.GetRequiredService<IPostBroker>();
     protected override IDeliveryBroker Delivery => fixture.Services.GetRequiredService<IDeliveryBroker>();
     protected override TimeProvider Clock => fixture.Clock;
@@ -40,6 +43,7 @@ public sealed class FakePostDeliveryConformanceTests : PostDeliveryBrokerConform
     private static readonly FakePostBroker PostStore = new(Registration);
     private static readonly FakeDeliveryBroker DeliveryStore = new(PostStore, Registration);
     protected override IRegistrationBroker Registry => Registration;
+    protected override IPostSourceDeclarer Declarer => Registration;
     protected override IPostBroker Posts => PostStore;
     protected override IDeliveryBroker Delivery => DeliveryStore;
     protected override TimeProvider Clock => TimeProvider.System;

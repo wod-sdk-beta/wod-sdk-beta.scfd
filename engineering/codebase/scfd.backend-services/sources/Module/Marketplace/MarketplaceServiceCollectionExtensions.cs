@@ -44,7 +44,7 @@ public static class MarketplaceServiceCollectionExtensions
         services.AddOptions<RentalTermsOptions>();
         services.TryAddKeyedScoped<ICaptureProcessor, RentalTermsV2Processor>(RentalTermsDefinition.ProcessorKey);
         services.TryAddScoped(provider => new MarketplaceProvisioner(provider.GetRequiredService<IRegistrationBroker>(),
-            provider.GetRequiredService<IPostPublisherDeclarations>(), provider.GetRequiredService<IDeliveryBroker>(),
+            provider.GetRequiredService<IPostSourceDeclarations>(), provider.GetRequiredService<IDeliveryBroker>(),
             provider.GetService<IPostSourceCatalogRecords>()));
         services.TryAddEnumerable(ServiceDescriptor.Scoped<IPostSourceCatalog, MarketplacePostSourceCatalog>());
         services.TryAddScoped<MarketplaceListingImporter>();

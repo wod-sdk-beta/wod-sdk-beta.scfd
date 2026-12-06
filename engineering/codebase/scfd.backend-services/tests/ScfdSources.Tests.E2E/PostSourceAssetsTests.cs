@@ -10,6 +10,7 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using AwesomeAssertions;
+using Scfd.Tests.Shared;
 using ScfdAdapters.Tests.Shared;
 using Scfd.Api.Configurations;
 using Scfd.Api.Media;
@@ -291,15 +292,12 @@ public sealed partial class PostSourceAssetsTests
         await using var fixture = await Fixture.CreateAsync();
         var off = await fixture.PostSourceAsync("instagram", "offpublisher", "official");
         await fixture.CaptureAsync(off, CdnImage);
-        var other = await DataAsync(await fixture.Client.PostAsJsonAsync("/api/post-sources", new
-        {
-            family = "instagram", handle = "onpublisher", posture = "official",
-        }));
+        string other = await fixture.DeclarePostSourceAsync("instagram", "onpublisher", "official");
         await fixture.ExecuteAsync("""
             INSERT INTO scfd.post_links(id,post_source_id,post_id,external_key,url,url_key,origin_key,role,state_since,first_seen_at,last_updated_at,check_capability)
             SELECT gen_random_uuid(),@other,post_id,'second-link',url || '/second',url_key,origin_key,role,state_since,first_seen_at,last_updated_at,check_capability
             FROM scfd.post_links WHERE post_source_id=@off
-            """, ("other", Guid.Parse(other.GetProperty("id").GetString()!)), ("off", Guid.Parse(off.PostSource)));
+            """, ("other", Guid.Parse(other)), ("off", Guid.Parse(off.PostSource)));
         await fixture.TurnOffAsync(off);
         await fixture.QueueAssetsAsync();
 
@@ -573,10 +571,14 @@ public sealed partial class PostSourceAssetsTests
         {
             var tenant = await DataAsync(await Client.PostAsJsonAsync("/api/tenants", new { slug = "assets-" + Guid.NewGuid().ToString("N"), name = "Assets" }));
             string tenantId = tenant.GetProperty("id").GetString()!;
-            var source = await DataAsync(await Client.PostAsJsonAsync("/api/post-sources", new { family, handle, posture }));
 
-            return new Lane(tenantId, source.GetProperty("id").GetString()!);
+            return new Lane(tenantId, await DeclarePostSourceAsync(family, handle, posture));
         }
+
+        /// <summary>Declares a source in code, under a publisher named after its handle, and returns its identifier.</summary>
+        public async Task<string> DeclarePostSourceAsync(string family, string handle, string posture) =>
+            (await new HostSourceDeclarer(Host.Services).DeclareAsync(
+                Enum.Parse<PostSourceFamily>(family, ignoreCase: true), handle, Enum.Parse<PostSourcePosture>(posture, ignoreCase: true))).Id.ToString();
 
         public async Task CaptureAsync(Lane lane, params string[] images)
         {

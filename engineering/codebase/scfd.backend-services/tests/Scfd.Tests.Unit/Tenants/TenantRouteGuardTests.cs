@@ -14,37 +14,15 @@ using WoW.Two.Sdk.Beta.Be.Sources.Fetching;
 
 namespace Scfd.Tests.Unit.Tenants;
 
-/// <summary>The registration routes a tenant reaches: the source floor and scope ports.</summary>
+/// <summary>The pipeline routes a tenant reaches: the scope ports.</summary>
 public sealed class TenantRouteGuardTests
 {
-    [Fact]
-    public async Task RegisterPostSource_ShouldRefuseATenantRobotsIgnoreOrACapabilityPolicy_AndLeaveTheOperatorFree()
-    {
-        var world = await WorldAsync();
-        var handler = PostSources(world);
-
-        Error(await handler.HandleAsync(new RegisterPostSourceCommand(
-            PostSource("robots.example") with { RobotsPolicy = RobotsPolicy.Ignore }, world.Tenant), CancellationToken.None))
-            .Should().Be(AppErrorType.Forbidden);
-        Error(await handler.HandleAsync(new RegisterPostSourceCommand(
-            PostSource("policy.example") with { CapabilityPolicy = new() { MonthUsd = 5m } }, world.Tenant), CancellationToken.None))
-            .Should().Be(AppErrorType.Forbidden);
-        Data(await handler.HandleAsync(new RegisterPostSourceCommand(PostSource("plain.example"), world.Tenant), CancellationToken.None))
-            .RobotsPolicy.Should().Be(RobotsPolicy.Obey);
-        Data(await handler.HandleAsync(new RegisterPostSourceCommand(
-            PostSource("operator.example") with { RobotsPolicy = RobotsPolicy.Ignore }, world.Operator), CancellationToken.None))
-            .RobotsPolicy.Should().Be(RobotsPolicy.Ignore);
-
-        // A refused registration writes nothing.
-        Value(await world.Registry.ListPostSourcesAsync(CancellationToken.None)).Should().HaveCount(2);
-    }
-
     [Fact]
     public async Task DeclarePipeline_ShouldRefuseATenantAScopeOnAnotherPort()
     {
         var world = await WorldAsync();
         var handler = Pipelines(world);
-        var source = Value(await world.Registry.RegisterPostSourceAsync(PostSource("ports.example"), CancellationToken.None));
+        var source = Value(await world.Registry.DeclarePostSourceAsync(await PostSource(world, "ports.example"), CancellationToken.None));
 
         PipelineDeclaration At(string url) => new() { PostSourceId = source.Id, Scope = new() { Url = url } };
 
@@ -65,7 +43,7 @@ public sealed class TenantRouteGuardTests
     {
         var world = await WorldAsync();
         var handler = Pipelines(world);
-        var source = Value(await world.Registry.RegisterPostSourceAsync(PostSource("kept.example"), CancellationToken.None));
+        var source = Value(await world.Registry.DeclarePostSourceAsync(await PostSource(world, "kept.example"), CancellationToken.None));
         var operators = Data(await handler.HandleAsync(new DeclarePipelineCommand(
             new() { PostSourceId = source.Id, Scope = new() { Url = "https://kept.example:8443/archive" } },
             world.Operator), CancellationToken.None));
@@ -102,9 +80,9 @@ public sealed class TenantRouteGuardTests
         return new(registry, new Caller(IsOperator: false, tenant.Id), new Caller(IsOperator: true, TenantId: null));
     }
 
-    private static PostSourceRegistration PostSource(string handle) => new()
+    private static async Task<PostSourceRegistration> PostSource(World world, string handle) => new()
     {
-        Family = PostSourceFamily.Site, Handle = handle,
+        Family = PostSourceFamily.Site, Handle = handle, PostPublisherId = await world.Registry.PublisherIdAsync(handle),
         Posture = PostSourcePosture.OwnFetch,
     };
 

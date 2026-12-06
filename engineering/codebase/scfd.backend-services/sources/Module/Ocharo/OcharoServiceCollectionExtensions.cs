@@ -32,7 +32,7 @@ public static class OcharoServiceCollectionExtensions
         services.TryAddEnumerable(ServiceDescriptor.Singleton<IDeliveryPostFilter, OcharoFashionFilter>());
         services.TryAddEnumerable(ServiceDescriptor.Singleton<IDeliveryPostFilter, OcharoRelevanceFilter>());
         services.TryAddScoped(provider => new OcharoPostSourceProvisioner(provider.GetRequiredService<IRegistrationBroker>(),
-            provider.GetRequiredService<IPostPublisherDeclarations>(), provider.GetRequiredService<IDeliveryBroker>(),
+            provider.GetRequiredService<IPostSourceDeclarations>(), provider.GetRequiredService<IDeliveryBroker>(),
             provider.GetService<IPostSourceCatalogRecords>()));
         services.TryAddEnumerable(ServiceDescriptor.Scoped<IPostSourceCatalog, OcharoPostSourceCatalog>());
         return services;

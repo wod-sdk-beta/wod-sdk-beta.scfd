@@ -85,16 +85,12 @@ public sealed class PostSourceSummaryEndpointTests(ScfdApiFixture fixture)
         await ExpectAsync(narrow.GetAsync($"/api/post-sources/{own.PostSourceId}/summary"), HttpStatusCode.Forbidden);
     }
 
-    private static async Task<Lane> LaneAsync(HttpClient client)
+    private async Task<Lane> LaneAsync(HttpClient client)
     {
         var tenant = await DataAsync(await client.PostAsync("/api/tenants", Json(new { slug = "summary-" + Unique(), name = "Summary" })));
         var tenantId = tenant.GetProperty("id").GetString()!;
         var host = "www." + Unique() + ".example";
-        var source = await DataAsync(await client.PostAsync("/api/post-sources", Json(new
-        {
-            family = "site", handle = host, posture = "ownFetch",
-        })));
-        var postSourceId = source.GetProperty("id").GetString()!;
+        var postSourceId = await fixture.DeclarePostSourceAsync(host);
         var pipeline = await DataAsync(await client.PostAsync("/api/pipelines", Json(new
         {
             postSourceId, name = "Whole site",

@@ -443,44 +443,6 @@ public sealed class RegistrationRulesTests
     }
 
     [Theory]
-    [InlineData("mstar.uz", "mstar_uz")]
-    [InlineData("tg:anons", "tg_anons")]
-    [InlineData("yangi-o‘zbekiston", "yangi_ozbekiston")]
-    [InlineData("café_&_co.(24/7)", "cafe_co_24_7")]
-    [InlineData("афиша24", "24")]
-    public void SitePublisher_ShouldKeyTheHandleInSnakeCase(string handle, string key)
-    {
-        var (declaration, error) = RegistrationRules.SitePublisher(handle);
-
-        error.Should().BeNull();
-        declaration.Should().Be(new PostPublisherSpec { Key = key, Name = handle, Description = null });
-        RegistrationRules.NormalizePostPublisherKey(key).Should().Be((key, null));
-    }
-
-    [Fact]
-    public void SitePublisher_ShouldCutTheKeyAndTheName_WhenTheHandleIsLong()
-    {
-        var head = new string('a', PostPublisherConstants.MaxKeyLength - 1);
-        var handle = head + "." + new string('b', PostPublisherConstants.MaxNameLength);
-
-        var (declaration, _) = RegistrationRules.SitePublisher(handle);
-
-        declaration.Should().Be(new PostPublisherSpec { Key = head, Name = handle[..PostPublisherConstants.MaxNameLength], Description = null });
-    }
-
-    [Theory]
-    [InlineData("афиша")]
-    [InlineData("_._")]
-    public void SitePublisher_ShouldFail_WhenTheHandleHoldsNothingToKeyBy(string handle)
-    {
-        var (declaration, error) = RegistrationRules.SitePublisher(handle);
-
-        declaration.Should().BeNull();
-        error!.Type.Should().Be(AppErrorType.Validation);
-        error.Message.Should().Contain("an operator must name the publisher");
-    }
-
-    [Theory]
     [InlineData(null)]
     [InlineData("")]
     [InlineData("  ")]

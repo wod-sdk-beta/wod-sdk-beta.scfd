@@ -59,14 +59,6 @@ public interface IRegistrationBroker
     /// <returns>The revoked key; <c>NotFound</c> when the tenant holds no key with the identifier.</returns>
     Task<Result<ApiKeyModel>> RevokeApiKeyAsync(Guid tenantId, Guid keyId, CancellationToken cancellationToken = default);
 
-    /// <summary>Registers a source in a container under a handle no other source of its family holds there.</summary>
-    /// <param name="registration">The source to register.</param>
-    /// <param name="cancellationToken">The token that cancels the call.</param>
-    /// <returns>The source; <c>NotFound</c> for an unknown container, <c>Validation</c> for a malformed handle, an
-    /// authority outside 0–100, an unknown retention class or check policy, or a malformed capability policy,
-    /// <c>Conflict</c> for a taken handle.</returns>
-    Task<Result<PostSourceModel>> RegisterPostSourceAsync(PostSourceRegistration registration, CancellationToken cancellationToken = default);
-
     /// <summary>Reads a source.</summary>
     /// <param name="postSourceId">The source's identifier.</param>
     /// <param name="cancellationToken">The token that cancels the call.</param>

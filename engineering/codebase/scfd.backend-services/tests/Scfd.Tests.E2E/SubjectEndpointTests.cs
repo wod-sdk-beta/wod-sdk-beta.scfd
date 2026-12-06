@@ -138,26 +138,21 @@ public sealed class SubjectEndpointTests(ScfdApiFixture fixture)
     private static async Task<string> TenantAsync(HttpClient client) =>
         (await DataAsync(PostAsync(client, "/api/tenants", new { slug = "subjects-" + Unique(), name = "Subject reader" }))).GetProperty("id").GetString()!;
 
-    private static async Task<Lane> LaneAsync(HttpClient client, string tenantId)
+    private async Task<Lane> LaneAsync(HttpClient client, string tenantId)
     {
 
         return await PostSourceAsync(client, tenantId);
     }
 
-    private static async Task<Lane> PoolLaneAsync(HttpClient client)
+    private async Task<Lane> PoolLaneAsync(HttpClient client)
     {
         return await PostSourceAsync(client, string.Empty);
     }
 
-    private static async Task<Lane> PostSourceAsync(HttpClient client, string tenantId)
+    private async Task<Lane> PostSourceAsync(HttpClient client, string tenantId)
     {
         var host = "subjects-" + Unique() + ".example";
-        var source = await DataAsync(PostAsync(client, "/api/post-sources", new
-        {
-            family = "site", handle = host, posture = "ownFetch",
-        }));
-
-        return new Lane(tenantId, source.GetProperty("id").GetString()!, host);
+        return new Lane(tenantId, await fixture.DeclarePostSourceAsync(host), host);
     }
 
     private static async Task<string> KeyAsync(HttpClient client, string tenant, params string[] scopes) =>

@@ -1,3 +1,4 @@
+using Scfd.Tests.Shared;
 using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
 using WoW.Two.Sdk.Beta.Be.Foundation.Results;
@@ -29,6 +30,7 @@ public sealed class ModulePostSourceOverviewConformanceTests : PostSourceOvervie
     }
 
     protected override IRegistrationBroker Registry => scope.ServiceProvider.GetRequiredService<IRegistrationBroker>();
+    protected override IPostSourceDeclarer Declarer => ModuleSourceDeclarer.From(scope.ServiceProvider);
     protected override IRunBroker Runs => scope.ServiceProvider.GetRequiredService<IRunBroker>();
     protected override IPostBroker Posts => scope.ServiceProvider.GetRequiredService<IPostBroker>();
     protected override IDeliveryBroker Delivery => scope.ServiceProvider.GetRequiredService<IDeliveryBroker>();
@@ -54,6 +56,7 @@ public sealed class ModulePostSourceOverviewConformanceTests : PostSourceOvervie
 public sealed class ClientPostSourceOverviewConformanceTests(PostSourceClientFixture fixture) : PostSourceOverviewBrokerConformance, IClassFixture<PostSourceClientFixture>
 {
     protected override IRegistrationBroker Registry => fixture.Services.GetRequiredService<IRegistrationBroker>();
+    protected override IPostSourceDeclarer Declarer => fixture.Declarer;
     protected override IRunBroker Runs => fixture.Services.GetRequiredService<IRunBroker>();
     protected override IPostBroker Posts => fixture.Services.GetRequiredService<IPostBroker>();
     protected override IDeliveryBroker Delivery => fixture.Services.GetRequiredService<IDeliveryBroker>();
@@ -92,6 +95,7 @@ public sealed class FakePostSourceOverviewConformanceTests : PostSourceOverviewB
     }
 
     protected override IRegistrationBroker Registry => registry;
+    protected override IPostSourceDeclarer Declarer => registry;
     protected override IRunBroker Runs => runs;
     protected override IPostBroker Posts => posts;
     protected override IDeliveryBroker Delivery => delivery;

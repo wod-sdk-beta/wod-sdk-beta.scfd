@@ -1,3 +1,5 @@
+using WoW.Two.Sdk.Beta.Be.Scfd.Testing.Registration;
+using Scfd.Tests.Shared;
 using AwesomeAssertions;
 using Scfd.Tests.Integration.Sources;
 using Microsoft.Extensions.DependencyInjection;
@@ -56,9 +58,9 @@ public sealed class PostSourceControlTests
     {
         await using var host = await PostSourceHost.StartAsync(new DateTimeOffset(2026, 10, 27, 10, 0, 0, TimeSpan.Zero));
         var registry = host.Registry;
-        var source = EngineHost.Data(await registry.RegisterPostSourceAsync(new()
+        var source = EngineHost.Data(await registry.Declarer().DeclarePostSourceAsync(new()
         {
-            Family = PostSourceFamily.Site, Handle = "stage.example.test",
+            Family = PostSourceFamily.Site, PostPublisherId = await registry.Declarer().PublisherIdAsync("stage.example.test"), Handle = "stage.example.test",
             Posture = PostSourcePosture.OwnFetch,
         })).Id;
         var pipeline = EngineHost.Data(await registry.DeclarePipelineAsync(new()

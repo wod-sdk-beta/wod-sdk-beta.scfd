@@ -54,6 +54,7 @@ public static class ScfdModuleServiceCollectionExtensions
         });
         services.AddScoped<IRegistrationBroker, ModuleRegistrationBroker>();
         services.AddScoped<IPostPublisherDeclarations, ModuleRegistrationBroker>();
+        services.AddScoped<IPostSourceDeclarations, ModuleRegistrationBroker>();
         services.AddScoped<PostSourceSectionRegistration>();
         services.TryAddKeyedSingleton<ICaptureProcessor, SavedReadingProcessor>(ICaptureProcessor.DefaultKey);
         ListingFieldMaps.TryAddTo(services);

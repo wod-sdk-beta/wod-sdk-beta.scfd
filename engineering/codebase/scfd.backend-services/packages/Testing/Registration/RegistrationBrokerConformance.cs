@@ -20,6 +20,9 @@ public abstract class RegistrationBrokerConformance
     /// <summary>Gets the implementation under test.</summary>
     protected abstract IRegistrationBroker Broker { get; }
 
+    /// <summary>Gets the declarations the suite seeds its sources through: no contract call registers one.</summary>
+    protected abstract IPostSourceDeclarer Declarer { get; }
+
     /// <summary>Gets the clock the implementation stamps rows with.</summary>
     protected abstract TimeProvider Clock { get; }
 
@@ -178,14 +181,14 @@ public abstract class RegistrationBrokerConformance
 
     /// <summary>A web source keeps its host as handle and ships with the permissive posture switches.</summary>
     [Fact]
-    public async Task RegisterPostSource_ShouldReduceAUrlToItsHostAndApplyPermissiveDefaults_WhenOnlyTheRequiredFieldsAreGiven()
+    public async Task DeclarePostSource_ShouldReduceAUrlToItsHostAndApplyPermissiveDefaults_WhenOnlyTheRequiredFieldsAreGiven()
     {
 
-        var source = Value(await Broker.RegisterPostSourceAsync(new PostSourceRegistration
+        var source = Value(await Declarer.DeclarePostSourceAsync(new PostSourceRegistration
         {
             
             Family = PostSourceFamily.Structured,
-            Handle = " https://WWW.Mstar.UZ/events?page=2 ",
+            PostPublisherId = await Declarer.PublisherIdAsync("mstar_uz"), Handle = " https://WWW.Mstar.UZ/events?page=2 ",
             Posture = PostSourcePosture.OwnFetch,
         }));
 
@@ -199,11 +202,11 @@ public abstract class RegistrationBrokerConformance
 
     /// <summary>A Telegram handle normalizes to <c>tg:{username}</c>, so two spellings of one channel conflict.</summary>
     [Fact]
-    public async Task RegisterPostSource_ShouldConflict_WhenAnotherSpellingOfTheHandleExists()
+    public async Task DeclarePostSource_ShouldConflict_WhenAnotherSpellingOfTheHandleExists()
     {
 
-        var first = Value(await Broker.RegisterPostSourceAsync(PostSource(PostSourceFamily.Telegram, "@AfishaUz")));
-        var second = await Broker.RegisterPostSourceAsync(PostSource(PostSourceFamily.Telegram, "https://t.me/s/afishauz"));
+        var first = Value(await Declarer.DeclarePostSourceAsync(await PostSource(PostSourceFamily.Telegram, "@AfishaUz")));
+        var second = await Declarer.DeclarePostSourceAsync(await PostSource(PostSourceFamily.Telegram, "https://t.me/s/afishauz"));
 
         first.Handle.Should().Be("tg:afishauz");
         Error(second).Type.Should().Be(AppErrorType.Conflict);
@@ -216,9 +219,9 @@ public abstract class RegistrationBrokerConformance
 
     /// <summary>A malformed handle, authority, retention class, check policy or capability policy fails validation.</summary>
     [Fact]
-    public async Task RegisterPostSource_ShouldFailValidation_WhenAFieldIsMalformed()
+    public async Task DeclarePostSource_ShouldFailValidation_WhenAFieldIsMalformed()
     {
-        var valid = PostSource(PostSourceFamily.Page, "example.com");
+        var valid = await PostSource(PostSourceFamily.Page, "example.com");
 
         PostSourceRegistration[] malformed =
         [
@@ -233,12 +236,12 @@ public abstract class RegistrationBrokerConformance
         ];
 
         foreach (var registration in malformed)
-            Error(await Broker.RegisterPostSourceAsync(registration)).Type.Should().Be(AppErrorType.Validation, registration.ToString());
+            Error(await Declarer.DeclarePostSourceAsync(registration)).Type.Should().Be(AppErrorType.Validation, registration.ToString());
     }
 
     /// <summary>A source's posture switches, check policy and capability policy read back as registered.</summary>
     [Fact]
-    public async Task RegisterPostSource_ShouldKeepThePostureAndCapabilityPolicy_WhenTheyAreGiven()
+    public async Task DeclarePostSource_ShouldKeepThePostureAndCapabilityPolicy_WhenTheyAreGiven()
     {
         var policy = new CapabilityPolicy
         {
@@ -250,7 +253,7 @@ public abstract class RegistrationBrokerConformance
             MonthUsd = 30m,
         };
 
-        var source = Value(await Broker.RegisterPostSourceAsync(PostSource(PostSourceFamily.Listing, "olx.uz") with
+        var source = Value(await Declarer.DeclarePostSourceAsync((await PostSource(PostSourceFamily.Listing, "olx.uz")) with
         {
             Permission = PostSourcePermission.Restricted,
             IsAiAllowed = false,
@@ -547,78 +550,59 @@ public abstract class RegistrationBrokerConformance
 
     /// <summary>Every source-layer string takes a value as long as its column and refuses a longer one.</summary>
     [Fact]
-    public async Task RegisterAndUpdate_ShouldHoldEveryStringToItsColumnBound()
+    public async Task DeclareAndUpdate_ShouldHoldEveryStringToItsColumnBound()
     {
         var handle = Unique().PadRight(PostSourceConstants.MaxHandleLength, 'h');
-        var source = Value(await Broker.RegisterPostSourceAsync(PostSource(PostSourceFamily.X, handle)));
+        var source = Value(await Declarer.DeclarePostSourceAsync(await PostSource(PostSourceFamily.X, handle)));
         source.Handle.Should().Be(handle);
-        Error(await Broker.RegisterPostSourceAsync(PostSource(PostSourceFamily.X, handle + "h"))).Type.Should().Be(AppErrorType.Validation);
+        Error(await Declarer.DeclarePostSourceAsync(await PostSource(PostSourceFamily.X, handle + "h"))).Type.Should().Be(AppErrorType.Validation);
 
         var sourceName = Unique().PadRight(RegistrationConstants.MaxNameLength, 'n');
         Value(await Broker.UpdatePostSourceAsync(source.Id, new PostSourceUpdate { Name = sourceName })).Name.Should().Be(sourceName);
         Error(await Broker.UpdatePostSourceAsync(source.Id, new PostSourceUpdate { Name = sourceName + "n" })).Type.Should().Be(AppErrorType.Validation);
     }
 
-    /// <summary>A source that names no publisher takes its site's, one per handle: the handle is the name and its snake_case form
-    /// the key. A named publisher is kept, and an unknown one refused.</summary>
+    /// <summary>A source files under the publisher it names, whatever its handle; an unknown publisher is refused.</summary>
     [Fact]
-    public async Task RegisterPostSource_ShouldFileItUnderTheNamedPublisher_ElseItsSite()
+    public async Task DeclarePostSource_ShouldFileItUnderTheNamedPublisher()
     {
         var host = $"bare-{Guid.NewGuid():N}.example";
-        var site = Value(await Broker.RegisterPostSourceAsync(new PostSourceRegistration
+        var site = Value(await Declarer.DeclarePostSourceAsync(new PostSourceRegistration
         {
-            Family = PostSourceFamily.Site, Handle = host, Posture = PostSourcePosture.OwnFetch,
+            Family = PostSourceFamily.Site, PostPublisherId = await Declarer.PublisherIdAsync(host), Handle = host, Posture = PostSourcePosture.OwnFetch,
         }));
-        var feed = Value(await Broker.RegisterPostSourceAsync(new PostSourceRegistration
-        {
-            Family = PostSourceFamily.Feed, Handle = $"https://{host}/rss.xml", Posture = PostSourcePosture.OwnFetch,
-        }));
-
-        feed.PostPublisherId.Should().Be(site.PostPublisherId, "one site is one publisher");
         Value(await Broker.ListPostPublishersAsync()).Single(publisher => publisher.Id == site.PostPublisherId)
-            .Should().Match<PostPublisherModel>(publisher => publisher.Name == host && publisher.Key == host.Replace('.', '_').Replace('-', '_'));
+            .Should().Match<PostPublisherModel>(publisher => publisher.Name == host.Replace('.', '_').Replace('-', '_'));
 
         var channel = "t" + Guid.NewGuid().ToString("N")[..12];
-        var telegram = Value(await Broker.RegisterPostSourceAsync(new PostSourceRegistration
+        var telegram = Value(await Declarer.DeclarePostSourceAsync(new PostSourceRegistration
         {
-            Family = PostSourceFamily.Telegram, Handle = channel, Posture = PostSourcePosture.OwnFetch,
+            Family = PostSourceFamily.Telegram, PostPublisherId = site.PostPublisherId, Handle = channel, Posture = PostSourcePosture.OwnFetch,
         }));
-        Value(await Broker.ListPostPublishersAsync()).Single(publisher => publisher.Id == telegram.PostPublisherId)
-            .Should().Match<PostPublisherModel>(publisher => publisher.Name == "tg:" + channel && publisher.Key == "tg_" + channel);
+        telegram.PostPublisherId.Should().Be(site.PostPublisherId, "the publisher a declaration names holds every source filed under it");
+        Value(await Broker.GetPostSourceAsync(telegram.Id)).PostPublisherId.Should().Be(site.PostPublisherId);
 
-        // The channel's publisher, named for a page on the other host, wins over that host's own.
-        var filed = Value(await Broker.RegisterPostSourceAsync(new PostSourceRegistration
-        {
-            Family = PostSourceFamily.Page, Handle = host, Posture = PostSourcePosture.OwnFetch, PostPublisherId = telegram.PostPublisherId,
-        }));
-        filed.PostPublisherId.Should().Be(telegram.PostPublisherId);
-        Value(await Broker.GetPostSourceAsync(filed.Id)).PostPublisherId.Should().Be(telegram.PostPublisherId);
-
-        Error(await Broker.RegisterPostSourceAsync(new PostSourceRegistration
+        Error(await Declarer.DeclarePostSourceAsync(new PostSourceRegistration
         {
             Family = PostSourceFamily.Render, Handle = host, Posture = PostSourcePosture.OwnFetch, PostPublisherId = Guid.NewGuid(),
         })).Type.Should().Be(AppErrorType.NotFound);
         Value(await Broker.ListPostSourcesAsync()).Should().NotContain(source => source.Family == PostSourceFamily.Render && source.Handle == host);
     }
 
-    /// <summary>A handle with no a–z or 0–9 gives its site no key, so the registration is refused until it names a
-    /// publisher.</summary>
+    /// <summary>A source that names no publisher is refused: no publisher is derived from its handle.</summary>
     [Fact]
-    public async Task RegisterPostSource_ShouldFail_WhenTheHandleKeysNoPublisherAndNoneIsNamed()
+    public async Task DeclarePostSource_ShouldFail_WhenNoPublisherIsNamed()
     {
-        // Unique, and Cyrillic throughout: each hex digit becomes one of the first sixteen letters.
-        var handle = string.Concat(Unique().Select(digit => (char)('а' + Convert.ToInt32(digit.ToString(), 16))));
+        var handle = $"unnamed-{Unique()}.example";
 
-        var refused = Error(await Broker.RegisterPostSourceAsync(PostSource(PostSourceFamily.X, handle)));
+        var refused = Error(await Declarer.DeclarePostSourceAsync(new PostSourceRegistration
+        {
+            Family = PostSourceFamily.X, Handle = handle, Posture = PostSourcePosture.OwnFetch, PostPublisherId = Guid.Empty,
+        }));
 
         refused.Type.Should().Be(AppErrorType.Validation);
-        refused.Message.Should().Contain("an operator must name the publisher");
         Value(await Broker.ListPostPublishersAsync()).Should().NotContain(publisher => publisher.Name == handle);
         Value(await Broker.ListPostSourcesAsync()).Should().NotContain(source => source.Handle == handle);
-
-        var named = (await PostSourceAsync()).PostPublisherId;
-        Value(await Broker.RegisterPostSourceAsync(PostSource(PostSourceFamily.X, handle) with { PostPublisherId = named }))
-            .PostPublisherId.Should().Be(named);
     }
 
     /// <summary>A source takes a display name and a publisher and keeps them when the update omits them; a blank name clears
@@ -683,16 +667,16 @@ public abstract class RegistrationBrokerConformance
             .Should().BeOfType<Result<PostSourceModel>.Failure>().Which.Error.Type.Should().Be(AppErrorType.Validation);
         Value(await Broker.GetPostSourceAsync(source.Id)).ModelProcessing.Should().Be(ModelProcessingMode.Manual);
 
-        var registered = Value(await Broker.RegisterPostSourceAsync(new PostSourceRegistration
+        var registered = Value(await Declarer.DeclarePostSourceAsync(new PostSourceRegistration
         {
-            Family = PostSourceFamily.Site, Handle = "manual.example",
+            Family = PostSourceFamily.Site, PostPublisherId = await Declarer.PublisherIdAsync("manual.example"), Handle = "manual.example",
             Posture = PostSourcePosture.OwnFetch, ModelProcessing = ModelProcessingMode.Manual,
         }));
 
         registered.ModelProcessing.Should().Be(ModelProcessingMode.Manual);
-        Value(await Broker.RegisterPostSourceAsync(new PostSourceRegistration
+        Value(await Declarer.DeclarePostSourceAsync(new PostSourceRegistration
         {
-            Family = PostSourceFamily.Site, Handle = "closed.example",
+            Family = PostSourceFamily.Site, PostPublisherId = await Declarer.PublisherIdAsync("closed.example"), Handle = "closed.example",
             Posture = PostSourcePosture.OwnFetch, IsAiAllowed = false,
         })).ModelProcessing.Should().Be(ModelProcessingMode.Off);
     }
@@ -746,21 +730,21 @@ public abstract class RegistrationBrokerConformance
     protected async Task<TenantModel> TenantAsync() =>
         Value(await Broker.RegisterTenantAsync(new TenantRegistration { Slug = $"tenant-{Unique()}", Name = "Tenant" }));
 
-    /// <summary>Builds a minimal source registration.</summary>
+    /// <summary>Builds a minimal source declaration under a publisher the handle names.</summary>
     /// <param name="family">The family.</param>
     /// <param name="handle">The handle.</param>
-    protected static PostSourceRegistration PostSource(PostSourceFamily family, string handle) => new()
+    protected async Task<PostSourceRegistration> PostSource(PostSourceFamily family, string handle) => new()
     {
-        
         Family = family,
         Handle = handle,
+        PostPublisherId = await Declarer.PublisherIdAsync(handle),
         Posture = PostSourcePosture.OwnFetch,
     };
 
-    /// <summary>Registers a fresh web source.</summary>
+    /// <summary>Declares a fresh web source.</summary>
     /// <param name="permission">The source's permission.</param>
     protected async Task<PostSourceModel> PostSourceAsync(PostSourcePermission permission = PostSourcePermission.Open) =>
-        Value(await Broker.RegisterPostSourceAsync(PostSource(PostSourceFamily.Site, $"site-{Unique()}.example") with
+        Value(await Declarer.DeclarePostSourceAsync((await PostSource(PostSourceFamily.Site, $"site-{Unique()}.example")) with
         {
             Permission = permission,
         }));

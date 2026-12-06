@@ -1,3 +1,4 @@
+using WoW.Two.Sdk.Beta.Be.Scfd.Testing.Registration;
 using AwesomeAssertions;
 using Scfd.Tests.Shared;
 using Microsoft.Extensions.DependencyInjection;
@@ -45,9 +46,9 @@ public sealed class PostSourceCatalogSectionsTests
     }
 
     private static async Task<Guid> RegisterAsync(IRegistrationBroker registry, string handle) =>
-        Value(await registry.RegisterPostSourceAsync(new PostSourceRegistration
+        Value(await registry.Declarer().DeclarePostSourceAsync(new PostSourceRegistration
         {
-            Family = PostSourceFamily.Instagram, Handle = handle,
+            Family = PostSourceFamily.Instagram, PostPublisherId = await registry.Declarer().PublisherIdAsync(handle), Handle = handle,
             Posture = PostSourcePosture.Official,
         })).Id;
 

@@ -1,3 +1,5 @@
+using WoW.Two.Sdk.Beta.Be.Scfd.Testing.Registration;
+using Scfd.Tests.Shared;
 using System.Text;
 using System.Text.Json;
 using AwesomeAssertions;
@@ -499,9 +501,9 @@ public sealed class SubscriptionsVerbTests
             var tenant = (await registry.RegisterTenantAsync(new TenantRegistration { Slug = "ocharo", Name = "Ocharo" })).ValueOrThrow();
             var publisher = (await scope.ServiceProvider.GetRequiredService<IPostPublisherDeclarations>().DeclarePostPublisherAsync(new PostPublisherSpec { Key = "afisha", Name = "Afisha", Description = null })).ValueOrThrow();
 
-            async Task<PostSourceModel> PostSourceAsync(string handle) => (await registry.RegisterPostSourceAsync(new PostSourceRegistration
+            async Task<PostSourceModel> PostSourceAsync(string handle) => (await registry.Declarer().DeclarePostSourceAsync(new PostSourceRegistration
             {
-                Family = PostSourceFamily.Site, Handle = handle,
+                Family = PostSourceFamily.Site, PostPublisherId = await registry.Declarer().PublisherIdAsync(handle), Handle = handle,
                 Posture = PostSourcePosture.OwnFetch,
             })).ValueOrThrow();
 

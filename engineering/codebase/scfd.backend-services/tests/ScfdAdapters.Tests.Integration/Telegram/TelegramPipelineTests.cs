@@ -1,3 +1,5 @@
+using WoW.Two.Sdk.Beta.Be.Scfd.Testing.Registration;
+using Scfd.Tests.Shared;
 using System.Text;
 using AwesomeAssertions;
 using ScfdAdapters.Tests.Shared;
@@ -161,9 +163,9 @@ public sealed class TelegramPipelineTests
             var scope = provider.CreateAsyncScope();
             var registry = scope.ServiceProvider.GetRequiredService<IRegistrationBroker>();
             Value(await registry.RegisterTenantAsync(new() { Slug = "telegram-fixture", Name = "Telegram fixture", IsPlatformCredentialsAllowed = false }));
-            var source = Value(await registry.RegisterPostSourceAsync(new()
+            var source = Value(await registry.Declarer().DeclarePostSourceAsync(new()
             {
-                Family = PostSourceFamily.Telegram, Handle = "demo_channel",
+                Family = PostSourceFamily.Telegram, PostPublisherId = await registry.Declarer().PublisherIdAsync("demo_channel"), Handle = "demo_channel",
                 Posture = PostSourcePosture.OwnFetch,
                 ModelProcessing = ModelProcessingMode.Off, RobotsPolicy = RobotsPolicy.Obey, Authority = 80,
                 CheckPolicy = "none",

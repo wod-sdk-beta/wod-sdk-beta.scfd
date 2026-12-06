@@ -7,6 +7,7 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Runs;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
 using WoW.Two.Sdk.Beta.Be.Scfd.Tenants;
 using WoW.Two.Sdk.Beta.Be.Web.Contracts.Paging;
+using WoW.Two.Sdk.Beta.Be.Scfd.Testing.Registration;
 using Xunit;
 
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Testing.Runs;
@@ -19,6 +20,9 @@ public abstract class RunBrokerConformance
 
     /// <summary>Gets the registry that creates isolated resources for each case.</summary>
     protected abstract IRegistrationBroker Registry { get; }
+
+    /// <summary>Gets the declarations the suite seeds its sources through: no contract call registers one.</summary>
+    protected abstract IPostSourceDeclarer Declarer { get; }
     /// <summary>Gets the run implementation under test; no worker may execute queued work.</summary>
     protected abstract IRunBroker Runs { get; }
 
@@ -410,9 +414,9 @@ public abstract class RunBrokerConformance
         string unique = Guid.NewGuid().ToString("N");
         var tenant = Value(await Registry.RegisterTenantAsync(new TenantRegistration { Slug = "runs-" + unique, Name = "Run conformance" }));
         string host = unique + ".example";
-        var source = Value(await Registry.RegisterPostSourceAsync(new PostSourceRegistration
+        var source = Value(await Declarer.DeclarePostSourceAsync(new PostSourceRegistration
         {
-            Handle = host, Family = PostSourceFamily.Site,
+            PostPublisherId = await Declarer.PublisherIdAsync(host), Handle = host, Family = PostSourceFamily.Site,
             Posture = PostSourcePosture.OwnFetch,
         }));
         var pipeline = Value(await Registry.DeclarePipelineAsync(new PipelineDeclaration { PostSourceId = source.Id }));

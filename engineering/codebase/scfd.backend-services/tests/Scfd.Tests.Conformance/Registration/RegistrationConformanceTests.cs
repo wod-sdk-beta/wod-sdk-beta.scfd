@@ -1,3 +1,4 @@
+using Scfd.Tests.Shared;
 using Microsoft.Extensions.DependencyInjection;
 using WoW.Two.Sdk.Beta.Be.Scfd.Registration;
 using WoW.Two.Sdk.Beta.Be.Scfd.Testing.Registration;
@@ -17,6 +18,7 @@ public sealed class ModuleRegistrationConformanceTests : RegistrationBrokerConfo
     }
 
     protected override IRegistrationBroker Broker => scope.ServiceProvider.GetRequiredService<IRegistrationBroker>();
+    protected override IPostSourceDeclarer Declarer => ModuleSourceDeclarer.From(scope.ServiceProvider);
 
     protected override TimeProvider Clock => fixture.Clock;
 
@@ -28,6 +30,7 @@ public sealed class ClientRegistrationConformanceTests(ServiceFixture fixture)
     : RegistrationBrokerConformance, IClassFixture<ServiceFixture>
 {
     protected override IRegistrationBroker Broker => fixture.Services.GetRequiredService<IRegistrationBroker>();
+    protected override IPostSourceDeclarer Declarer => fixture.Declarer;
 
     protected override TimeProvider Clock => fixture.Clock;
 }
@@ -38,6 +41,7 @@ public sealed class FakeRegistrationConformanceTests : RegistrationBrokerConform
     private static readonly FakeRegistrationBroker Shared = new(TimeProvider.System);
 
     protected override IRegistrationBroker Broker => Shared;
+    protected override IPostSourceDeclarer Declarer => Shared;
 
     protected override TimeProvider Clock => TimeProvider.System;
 }

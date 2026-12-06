@@ -10,6 +10,7 @@ using WoW.Two.Sdk.Beta.Be.Sources.Readers;
 using WoW.Two.Sdk.Beta.Be.Scfd.Registration;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
 using WoW.Two.Sdk.Beta.Be.Scfd.Tenants;
+using WoW.Two.Sdk.Beta.Be.Scfd.Testing.Registration;
 using Xunit;
 using WoW.Two.Sdk.Beta.Be.Scfd.Subjects.Enums;
 
@@ -32,6 +33,9 @@ public abstract class SubjectsBrokerConformance
 
     /// <summary>Gets the registry that creates each case's sources.</summary>
     protected abstract IRegistrationBroker Registry { get; }
+
+    /// <summary>Gets the declarations the suite seeds its sources through: no contract call registers one.</summary>
+    protected abstract IPostSourceDeclarer Declarer { get; }
 
     /// <summary>Gets the post store each case saves its posts through.</summary>
     protected abstract IPostBroker Posts { get; }
@@ -272,9 +276,9 @@ public abstract class SubjectsBrokerConformance
     }
 
     private async Task<PostSourceModel> PostSourceAsync(string handle) =>
-        Value(await Registry.RegisterPostSourceAsync(new PostSourceRegistration
+        Value(await Declarer.DeclarePostSourceAsync(new PostSourceRegistration
         {
-            Family = PostSourceFamily.Site, Handle = handle,
+            Family = PostSourceFamily.Site, PostPublisherId = await Declarer.PublisherIdAsync(handle), Handle = handle,
             Posture = PostSourcePosture.OwnFetch,
         }));
 

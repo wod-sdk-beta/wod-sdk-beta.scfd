@@ -54,9 +54,9 @@ public sealed class ModelProcessingModeTests
     [Fact]
     public void Registration_ShouldStartAutomatic_AndMapTheOlderSwitch()
     {
-        new PostSourceRegistration { Family = PostSourceFamily.Site, Handle = "a",
+        new PostSourceRegistration { Family = PostSourceFamily.Site, Handle = "a", PostPublisherId = Guid.NewGuid(),
             Posture = PostSourcePosture.OwnFetch }.ModelProcessing.Should().Be(ModelProcessingMode.Auto);
-        new PostSourceRegistration { Family = PostSourceFamily.Site, Handle = "a",
+        new PostSourceRegistration { Family = PostSourceFamily.Site, Handle = "a", PostPublisherId = Guid.NewGuid(),
             Posture = PostSourcePosture.OwnFetch, IsAiAllowed = false }.ModelProcessing.Should().Be(ModelProcessingMode.Off);
     }
 

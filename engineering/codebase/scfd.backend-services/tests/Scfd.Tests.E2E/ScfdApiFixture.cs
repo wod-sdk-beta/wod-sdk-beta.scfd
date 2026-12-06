@@ -23,6 +23,15 @@ public sealed class ScfdApiFixture : IAsyncLifetime
     /// <summary>Gets the booted API host.</summary>
     public WebApiTestHost<Program> Host { get; private set; } = null!;
 
+    /// <summary>Declares a site source the way a provisioner does, in code, under a publisher named after its handle, and returns its identifier.</summary>
+    /// <param name="handle">The source's host name.</param>
+    public async Task<string> DeclarePostSourceAsync(string handle)
+    {
+        var source = await new HostSourceDeclarer(Host.Services).DeclareSiteAsync(handle);
+
+        return source.Id.ToString();
+    }
+
     /// <summary>Creates a client that sends <paramref name="apiKey"/>, or no key when null.</summary>
     /// <param name="apiKey">The key to send in <c>X-Api-Key</c>.</param>
     public HttpClient CreateClient(string? apiKey = null)

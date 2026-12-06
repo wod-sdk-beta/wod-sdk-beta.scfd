@@ -1,3 +1,5 @@
+using WoW.Two.Sdk.Beta.Be.Scfd.Testing.Registration;
+using Scfd.Tests.Shared;
 using System.Net;
 using System.Net.Http.Json;
 using System.Text;
@@ -143,9 +145,9 @@ public sealed class PostProcessingEndpointTests(ScfdApiFixture fixture)
     private static async Task<Lane> PostSourceLaneAsync(IRegistrationBroker registry, Guid tenantId)
     {
         var host = $"processing-{Guid.NewGuid():N}.example";
-        var source = (await registry.RegisterPostSourceAsync(new PostSourceRegistration
+        var source = (await registry.Declarer().DeclarePostSourceAsync(new PostSourceRegistration
         {
-            Family = PostSourceFamily.Site, Handle = host,
+            Family = PostSourceFamily.Site, PostPublisherId = await registry.Declarer().PublisherIdAsync(host), Handle = host,
             Posture = PostSourcePosture.OwnFetch,
         })).ValueOrThrow();
         var pipeline = (await registry.DeclarePipelineAsync(new PipelineDeclaration { PostSourceId = source.Id })).ValueOrThrow();

@@ -18,7 +18,6 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Subjects.Enums;
 using WoW.Two.Sdk.Beta.Be.Sources.Readers;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
 using WoW.Two.Sdk.Beta.Be.Identity.ApiKeys;
-using WoW.Two.Sdk.Beta.Be.Scfd.Module.Registration;
 using WoW.Two.Sdk.Beta.Be.Sources.PostPublishers.Models;
 using Capture = WoW.Two.Sdk.Beta.Be.Sources.Readers.Capture;
 
@@ -61,20 +60,14 @@ public sealed class SelectorContractPagesTests
 
         // One container, one publisher, one source in it: the selector follows the publisher, and the source belongs to it.
         string tenantId = await CreateAsync(client, "/api/tenants", new { slug = "selector-contract", name = "Selector contract" });
-        string postPublisherId;
-        await using (var declaring = host.Services.CreateAsyncScope())
+        var declarer = new HostSourceDeclarer(host.Services);
+        var postPublisher = (await declarer.DeclarePostPublisherAsync(new PostPublisherSpec
+            { Key = "example_publisher", Name = "Example publisher", Description = null })).ValueOrThrow();
+        string postPublisherId = postPublisher.Id.ToString();
+        string postSourceId = (await declarer.DeclarePostSourceAsync(new PostSourceRegistration
         {
-            var declarations = declaring.ServiceProvider.GetRequiredService<IPostPublisherDeclarations>();
-            postPublisherId = (await declarations.DeclarePostPublisherAsync(new PostPublisherSpec
-                { Key = "example_publisher", Name = "Example publisher", Description = null })).ValueOrThrow().Id.ToString();
-        }
-
-        string postSourceId = await CreateAsync(client, "/api/post-sources", new
-        {
-            family = "site", handle = PostSourceHost, posture = "ownFetch",
-        });
-        using (var response = await client.PutAsync($"/api/post-sources/{postSourceId}", Json(new { postPublisherId })))
-            response.StatusCode.Should().Be(HttpStatusCode.OK, await response.Content.ReadAsStringAsync());
+            Family = PostSourceFamily.Site, PostPublisherId = postPublisher.Id, Handle = PostSourceHost, Posture = PostSourcePosture.OwnFetch,
+        })).ValueOrThrow().Id.ToString();
 
         // The subscription every page comes from: Ocharo's name, schema and catalog, over style-fashion events of that publisher,
         // live from now on, as `ocharo setup --selector` creates it in the clauses that matter to the wire.

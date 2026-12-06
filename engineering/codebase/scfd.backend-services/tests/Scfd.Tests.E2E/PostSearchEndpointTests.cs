@@ -1,3 +1,4 @@
+using WoW.Two.Sdk.Beta.Be.Scfd.Testing.Registration;
 using System.Net;
 using System.Net.Http.Json;
 using System.Text;
@@ -451,8 +452,8 @@ public sealed class PostSearchEndpointTests(ScfdApiFixture fixture)
         var services = scope.ServiceProvider;
         var first = await RegisterAsync(services);
         var registry = services.GetRequiredService<IRegistrationBroker>();
-        var second = await RegisterPostSourceAsync(registry, first.TenantId, authority: 50);
-        var third = await RegisterPostSourceAsync(registry, first.TenantId, authority: 50);
+        var second = await DeclarePostSourceAsync(registry, first.TenantId, authority: 50);
+        var third = await DeclarePostSourceAsync(registry, first.TenantId, authority: 50);
         var publisher = (await services.GetRequiredService<IPostPublisherDeclarations>().DeclarePostPublisherAsync(new PostPublisherSpec
             { Key = "arts_publisher", Name = "Arts publisher", Description = null })).ValueOrThrow();
         (await registry.UpdatePostSourceAsync(first.PostSourceId, new PostSourceUpdate { PostPublisherId = publisher.Id })).ValueOrThrow();
@@ -914,15 +915,15 @@ public sealed class PostSearchEndpointTests(ScfdApiFixture fixture)
         var registry = services.GetRequiredService<IRegistrationBroker>();
         var slug = $"search-{Guid.NewGuid():N}";
         var tenant = (await registry.RegisterTenantAsync(new TenantRegistration { Slug = slug, Name = "Search fixture" })).ValueOrThrow();
-        return await RegisterPostSourceAsync(registry, tenant.Id, authority: 50);
+        return await DeclarePostSourceAsync(registry, tenant.Id, authority: 50);
     }
 
-    private static async Task<SearchPostSource> RegisterPostSourceAsync(IRegistrationBroker registry, Guid tenantId, short authority)
+    private static async Task<SearchPostSource> DeclarePostSourceAsync(IRegistrationBroker registry, Guid tenantId, short authority)
     {
         var host = $"search-{Guid.NewGuid():N}.example";
-        var source = (await registry.RegisterPostSourceAsync(new PostSourceRegistration
+        var source = (await registry.Declarer().DeclarePostSourceAsync(new PostSourceRegistration
         {
-            Family = PostSourceFamily.Site, Handle = host, Authority = authority,
+            Family = PostSourceFamily.Site, PostPublisherId = await registry.Declarer().PublisherIdAsync(host), Handle = host, Authority = authority,
             Posture = PostSourcePosture.OwnFetch,
         })).ValueOrThrow();
 

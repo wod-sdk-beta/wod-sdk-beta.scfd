@@ -20,7 +20,7 @@ namespace WoW.Two.Sdk.Beta.Be.Scfd.Testing.Registration;
 /// <summary>Integrates an in-memory stand-in for SCFD's registry, for a consumer's tests; it passes the conformance
 /// suite, so a test may rely on it as on the module.</summary>
 /// <param name="time">The clock rows are stamped with; the system clock when omitted.</param>
-public sealed partial class FakeRegistrationBroker(TimeProvider? time = null) : IRegistrationBroker
+public sealed partial class FakeRegistrationBroker(TimeProvider? time = null) : IRegistrationBroker, IPostSourceDeclarer
 {
     private const string Alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789";
 
@@ -163,8 +163,10 @@ public sealed partial class FakeRegistrationBroker(TimeProvider? time = null) : 
     }
 
     /// <inheritdoc />
-    public Task<Result<PostSourceModel>> RegisterPostSourceAsync(PostSourceRegistration registration, CancellationToken cancellationToken = default)
+    public Task<Result<PostSourceModel>> DeclarePostSourceAsync(PostSourceRegistration registration, CancellationToken cancellationToken = default)
     {
+        if (registration.PostPublisherId == Guid.Empty)
+            return Fail<PostSourceModel>(RegistrationErrors.Invalid("A source names the publisher code declared for it."));
         if (Handle(registration.Family, registration.Handle) is not { } handle)
             return Fail<PostSourceModel>(RegistrationErrors.Invalid("The handle is malformed."));
         if (registration.Authority is < 0 or > 100
@@ -179,13 +181,8 @@ public sealed partial class FakeRegistrationBroker(TimeProvider? time = null) : 
             if (sources.Any(source => source.Family == registration.Family && source.Handle == handle))
                 return Fail<PostSourceModel>(RegistrationErrors.PostSourceExists(handle));
 
-            // The gate is reentrant, so the site declaration runs inside the duplicate check that holds it.
-            if (registration.PostPublisherId is { } named && !publishers.Exists(publisher => publisher.Id == named))
-                return Fail<PostSourceModel>(RegistrationErrors.PostPublisherNotFound(named));
-
-            if ((registration.PostPublisherId ?? SitePublisherId(handle)) is not { } postPublisherId)
-                return Fail<PostSourceModel>(RegistrationErrors.Invalid(
-                    "The handle holds no a–z or 0–9 to key a publisher: an operator must name the publisher."));
+            if (!publishers.Exists(publisher => publisher.Id == registration.PostPublisherId))
+                return Fail<PostSourceModel>(RegistrationErrors.PostPublisherNotFound(registration.PostPublisherId));
 
             var now = Clock.GetUtcNow();
             var source = new PostSourceModel
@@ -194,7 +191,7 @@ public sealed partial class FakeRegistrationBroker(TimeProvider? time = null) : 
                 
                 Family = registration.Family,
                 Handle = handle,
-                PostPublisherId = postPublisherId,
+                PostPublisherId = registration.PostPublisherId,
                 Posture = registration.Posture,
                 Permission = registration.Permission,
                 ModelProcessing = registration.ModelProcessing,
@@ -275,9 +272,8 @@ public sealed partial class FakeRegistrationBroker(TimeProvider? time = null) : 
         }
     }
 
-    /// <summary>Declares a publisher as the module does inside its host; no contract member, so a consumer's test cannot
-    /// declare one. A taken key, or a name taken in any case, returns that publisher, the key's holder first.</summary>
-    internal Task<Result<PostPublisherModel>> DeclarePostPublisherAsync(PostPublisherSpec spec, CancellationToken cancellationToken = default)
+    /// <inheritdoc />
+    public Task<Result<PostPublisherModel>> DeclarePostPublisherAsync(PostPublisherSpec spec, CancellationToken cancellationToken = default)
     {
         if (Name(spec.Name, PostPublisherConstants.MaxNameLength) is not { } name)
             return Fail<PostPublisherModel>(RegistrationErrors.Invalid("The name is malformed."));
@@ -507,36 +503,6 @@ public sealed partial class FakeRegistrationBroker(TimeProvider? time = null) : 
 
     private static string? Optional(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
 
-    /// <summary>Returns the publisher of a source that names none, as the module declares it: its site, named by the handle and
-    /// keyed by the handle's snake_case form; null when the handle holds no a–z or 0–9.</summary>
-    private Guid? SitePublisherId(string handle)
-    {
-        var key = SiteKey(handle);
-
-        if (key.Length == 0)
-            return null;
-
-        var declared = DeclarePostPublisherAsync(new PostPublisherSpec
-        {
-            Key = key,
-            Name = handle.Length <= PostPublisherConstants.MaxNameLength ? handle : handle[..PostPublisherConstants.MaxNameLength],
-            Description = null,
-        }).GetAwaiter().GetResult();
-
-        return ((Result<PostPublisherModel>.Success)declared).Value.Id;
-    }
-
-    /// <summary>Writes a handle in snake_case as the module does; empty when nothing is left.</summary>
-    private static string SiteKey(string handle)
-    {
-        var folded = ApostrophePattern().Replace(handle.Normalize(NormalizationForm.FormKD).ToLowerInvariant(), string.Empty);
-        var slug = NonSlugPattern().Replace(folded, "_").Trim('_');
-
-        return slug.Length <= PostPublisherConstants.MaxKeyLength
-            ? slug
-            : slug[..PostPublisherConstants.MaxKeyLength].TrimEnd('_');
-    }
-
     private static string? Handle(PostSourceFamily family, string? raw)
     {
         var value = raw?.Trim().ToLowerInvariant() ?? string.Empty;
@@ -657,12 +623,6 @@ public sealed partial class FakeRegistrationBroker(TimeProvider? time = null) : 
 
     [GeneratedRegex(KeyConstants.Pattern)]
     private static partial Regex PostPublisherKeyPattern();
-
-    [GeneratedRegex("[\\u0300-\\u036f\\u02bb\\u02bc\\u2018\\u2019'`]")]
-    private static partial Regex ApostrophePattern();
-
-    [GeneratedRegex("[^a-z0-9]+")]
-    private static partial Regex NonSlugPattern();
 
     [GeneratedRegex(StepConstants.KeyPattern)]
     private static partial Regex KeyPattern();

@@ -1,3 +1,5 @@
+using WoW.Two.Sdk.Beta.Be.Scfd.Testing.Registration;
+using Scfd.Tests.Shared;
 using System.Collections.Concurrent;
 using System.Net;
 using System.Net.Http.Headers;
@@ -478,9 +480,9 @@ public sealed class InstagramPipelineTests
             var scope = provider.CreateAsyncScope();
             var registry = scope.ServiceProvider.GetRequiredService<IRegistrationBroker>();
             var tenant = Value(await registry.RegisterTenantAsync(new TenantRegistration { Slug = "generic-instagram", Name = "Generic Instagram consumer" }));
-            var source = Value(await registry.RegisterPostSourceAsync(new PostSourceRegistration
+            var source = Value(await registry.Declarer().DeclarePostSourceAsync(new PostSourceRegistration
             {
-                Family = PostSourceFamily.Instagram, Handle = "www.instagram.com",
+                Family = PostSourceFamily.Instagram, PostPublisherId = await registry.Declarer().PublisherIdAsync("www.instagram.com"), Handle = "www.instagram.com",
                 Posture = PostSourcePosture.Official,
                 IsAiAllowed = false, CheckPolicy = "none",
             }));
@@ -529,9 +531,9 @@ public sealed class InstagramPipelineTests
         public async Task<Guid> DeclarePublisherAsync(string username)
         {
             var registry = Services.GetRequiredService<IRegistrationBroker>();
-            var source = Value(await registry.RegisterPostSourceAsync(new()
+            var source = Value(await registry.Declarer().DeclarePostSourceAsync(new()
             {
-                Family = PostSourceFamily.Instagram, Handle = username,
+                Family = PostSourceFamily.Instagram, PostPublisherId = await registry.Declarer().PublisherIdAsync(username), Handle = username,
                 Posture = PostSourcePosture.Official,
                 IsAiAllowed = false, CheckPolicy = "none",
             }));

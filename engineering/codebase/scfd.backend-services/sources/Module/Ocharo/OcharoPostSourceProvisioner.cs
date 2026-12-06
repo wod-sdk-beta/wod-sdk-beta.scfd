@@ -17,13 +17,13 @@ public sealed class OcharoPostSourceProvisioner
     private static readonly SemaphoreSlim SetupGate = new(1, 1);
 
     private readonly IRegistrationBroker registry;
-    private readonly IPostPublisherDeclarations declarations;
+    private readonly IPostSourceDeclarations declarations;
     private readonly IDeliveryBroker delivery;
     private readonly IPostSourceCatalogRecords? records;
 
     /// <summary>Composes setup over the registry, the host's publisher declarations, delivery and the instance's catalog
     /// records. Internal: publishers are declared inside the host only, so DI builds the provisioner.</summary>
-    internal OcharoPostSourceProvisioner(IRegistrationBroker registry, IPostPublisherDeclarations declarations, IDeliveryBroker delivery,
+    internal OcharoPostSourceProvisioner(IRegistrationBroker registry, IPostSourceDeclarations declarations, IDeliveryBroker delivery,
         IPostSourceCatalogRecords? records = null)
     {
         this.registry = registry;
@@ -136,7 +136,7 @@ public sealed class OcharoPostSourceProvisioner
                 }
                 if (source is null)
                 {
-                    source = Value(await registry.RegisterPostSourceAsync(new()
+                    source = Value(await declarations.DeclarePostSourceAsync(new()
                     {
                         Family = profile.Family, Handle = handle, PostPublisherId = stored!.Id,
                         Posture = instagram ? PostSourcePosture.Official : PostSourcePosture.OwnFetch,

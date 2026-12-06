@@ -1,3 +1,4 @@
+using WoW.Two.Sdk.Beta.Be.Scfd.Testing.Registration;
 using System.Text;
 using System.Text.Json;
 using Scfd.Tests.Integration.Posts;
@@ -94,9 +95,9 @@ internal sealed class TagsHost(ServiceProvider services, AsyncServiceScope scope
     }
 
     internal async Task<Guid> PostSourceAsync(string handle) =>
-        PostHost.Value(await Registry.RegisterPostSourceAsync(new PostSourceRegistration
+        PostHost.Value(await Registry.Declarer().DeclarePostSourceAsync(new PostSourceRegistration
         {
-            Family = PostSourceFamily.Site, Handle = handle,
+            Family = PostSourceFamily.Site, PostPublisherId = await Registry.Declarer().PublisherIdAsync(handle), Handle = handle,
             Posture = PostSourcePosture.OwnFetch, Authority = 50, CheckPolicy = "web-direct",
         })).Id;
 

@@ -31,8 +31,8 @@ public sealed class ServiceAccessTests
         {
             using var client = seed.CreateClient();
             client.DefaultRequestHeaders.Add("X-Api-Key", ScfdApiFixture.OperatorKey);
-            haven = await SubscriptionAsync(client, "haven");
-            events = await SubscriptionAsync(client, "events");
+            haven = await SubscriptionAsync(client, seed.Services, "haven");
+            events = await SubscriptionAsync(client, seed.Services, "events");
         }
 
         using var rsa = RSA.Create(2048);
@@ -116,13 +116,10 @@ public sealed class ServiceAccessTests
         }
     }
 
-    private static async Task<(string Tenant, string Subscription)> SubscriptionAsync(HttpClient client, string slug)
+    private static async Task<(string Tenant, string Subscription)> SubscriptionAsync(HttpClient client, IServiceProvider services, string slug)
     {
         string tenantId = await RegisterAsync("/api/tenants", new { slug, name = slug });
-        string postSourceId = await RegisterAsync("/api/post-sources", new
-        {
-            family = "site", handle = slug + ".example.test", posture = "ownFetch",
-        });
+        string postSourceId = (await new HostSourceDeclarer(services).DeclareSiteAsync(slug + ".example.test")).Id.ToString();
         string pipelineId = await RegisterAsync("/api/pipelines", new { postSourceId });
 
         return (tenantId, await RegisterAsync("/api/subscriptions", new { tenantId, pipelineId, backfill = "none" }));

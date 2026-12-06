@@ -23,7 +23,7 @@ namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Registration;
 /// <remarks>Duplicates are checked before the insert for a readable error, and the unique indexes catch the race.</remarks>
 internal sealed class ModuleRegistrationBroker(ScfdDbContext db, TimeProvider time, PostSourceSectionRegistration sections,
     IServiceProviderIsKeyedService keyedServices, IServiceProvider services, IEnumerable<ISourceAdapter> adapters)
-    : IRegistrationBroker, IPostPublisherDeclarations
+    : IRegistrationBroker, IPostSourceDeclarations
 {
     /// <summary>Holds PostgreSQL's unique-violation state.</summary>
     private const string UniqueViolation = "23505";
@@ -180,77 +180,57 @@ internal sealed class ModuleRegistrationBroker(ScfdDbContext db, TimeProvider ti
     }
 
     /// <inheritdoc />
-    public async Task<Result<PostSourceModel>> RegisterPostSourceAsync(PostSourceRegistration registration, CancellationToken cancellationToken = default)
+    public async Task<Result<PostSourceModel>> DeclarePostSourceAsync(PostSourceRegistration declaration, CancellationToken cancellationToken = default)
     {
-        var (handle, handleError) = RegistrationRules.NormalizeHandle(registration.Family, registration.Handle);
+        if (declaration.PostPublisherId == Guid.Empty)
+            return Result<PostSourceModel>.Fail(RegistrationErrors.Invalid("A source names the publisher code declared for it."));
+
+        var (handle, handleError) = RegistrationRules.NormalizeHandle(declaration.Family, declaration.Handle);
 
         if (handleError is not null)
             return Result<PostSourceModel>.Fail(handleError);
 
-        if (RegistrationRules.ValidatePostSource(registration) is { } postSourceError)
+        if (RegistrationRules.ValidatePostSource(declaration) is { } postSourceError)
             return Result<PostSourceModel>.Fail(postSourceError);
+        if (!await db.PostPublishers.AnyAsync(publisher => publisher.Id == declaration.PostPublisherId, cancellationToken))
+            return Result<PostSourceModel>.Fail(RegistrationErrors.PostPublisherNotFound(declaration.PostPublisherId));
         if (await db.PostSources.AnyAsync(
-                row => row.Family == registration.Family && row.Handle == handle,
+                row => row.Family == declaration.Family && row.Handle == handle,
                 cancellationToken))
             return Result<PostSourceModel>.Fail(RegistrationErrors.PostSourceExists(handle!));
 
-        Guid? checkPolicyId = registration.CheckPolicy is { } checkPolicy
+        Guid? checkPolicyId = declaration.CheckPolicy is { } checkPolicy
             ? await db.CheckPolicies.Where(row => row.Key == checkPolicy).Select(row => (Guid?)row.Id).SingleOrDefaultAsync(cancellationToken)
             : null;
 
-        if (registration.CheckPolicy is not null && checkPolicyId is null)
-            return Result<PostSourceModel>.Fail(RegistrationErrors.Invalid($"The check policy '{registration.CheckPolicy}' is not seeded."));
-
-        Guid postPublisherId;
-
-        if (registration.PostPublisherId is { } named)
-        {
-            if (!await db.PostPublishers.AnyAsync(publisher => publisher.Id == named, cancellationToken))
-                return Result<PostSourceModel>.Fail(RegistrationErrors.PostPublisherNotFound(named));
-
-            postPublisherId = named;
-        }
-        else
-        {
-            var (spec, siteError) = RegistrationRules.SitePublisher(handle!);
-
-            if (siteError is not null)
-                return Result<PostSourceModel>.Fail(siteError);
-
-            // Declared before the source is tracked: a declaration that races another clears the change tracker.
-            var declared = await DeclarePostPublisherAsync(spec!, cancellationToken);
-
-            if (declared is not Result<PostPublisherModel>.Success { Value: var site })
-                return Result<PostSourceModel>.Fail(((Result<PostPublisherModel>.Failure)declared).Error);
-
-            postPublisherId = site.Id;
-        }
+        if (declaration.CheckPolicy is not null && checkPolicyId is null)
+            return Result<PostSourceModel>.Fail(RegistrationErrors.Invalid($"The check policy '{declaration.CheckPolicy}' is not seeded."));
 
         var now = Now();
         var row = new PostSourceRow
         {
             Id = Guid.CreateVersion7(now),
-            
-            Family = registration.Family,
+
+            Family = declaration.Family,
             Handle = handle!,
-            PostPublisherId = postPublisherId,
-            Posture = registration.Posture,
-            Permission = registration.Permission,
-            ModelProcessing = registration.ModelProcessing,
-            RobotsPolicy = registration.RobotsPolicy,
-            Authority = (short)registration.Authority,
-            RetentionClass = registration.RetentionClass,
+            PostPublisherId = declaration.PostPublisherId,
+            Posture = declaration.Posture,
+            Permission = declaration.Permission,
+            ModelProcessing = declaration.ModelProcessing,
+            RobotsPolicy = declaration.RobotsPolicy,
+            Authority = (short)declaration.Authority,
+            RetentionClass = declaration.RetentionClass,
             CheckPolicyId = checkPolicyId,
-            CapabilityPolicy = StoreJson.Write(registration.CapabilityPolicy ?? new CapabilityPolicy()),
+            CapabilityPolicy = StoreJson.Write(declaration.CapabilityPolicy ?? new CapabilityPolicy()),
             State = PostSourceState.Active,
             StateSince = now,
             IsDeclared = true,
             CreatedAt = now,
         };
         db.PostSources.Add(row);
-        await sections.StageAsync(row.ToModel(registration.CheckPolicy), cancellationToken);
+        await sections.StageAsync(row.ToModel(declaration.CheckPolicy), cancellationToken);
 
-        return await SaveAsync(() => row.ToModel(registration.CheckPolicy), () => RegistrationErrors.PostSourceExists(handle!), cancellationToken);
+        return await SaveAsync(() => row.ToModel(declaration.CheckPolicy), () => RegistrationErrors.PostSourceExists(handle!), cancellationToken);
     }
 
     /// <inheritdoc />

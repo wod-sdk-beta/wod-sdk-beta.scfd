@@ -1,3 +1,5 @@
+using WoW.Two.Sdk.Beta.Be.Scfd.Testing.Registration;
+using Scfd.Tests.Shared;
 using AwesomeAssertions;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
@@ -26,11 +28,11 @@ public sealed class ModuleRegistrationStoreTests
         await using var host = await ModuleHost.StartAsync();
         var broker = Broker(host);
 
-        var source = Value(await broker.RegisterPostSourceAsync(new PostSourceRegistration
+        var source = Value(await broker.Declarer().DeclarePostSourceAsync(new PostSourceRegistration
         {
             
             Family = PostSourceFamily.Youtube,
-            Handle = "@WoWTwo",
+            PostPublisherId = await broker.Declarer().PublisherIdAsync("@WoWTwo"), Handle = "@WoWTwo",
             Posture = PostSourcePosture.LicensedProvider,
             CheckPolicy = "none",
             CapabilityPolicy = new CapabilityPolicy { MonthUsd = 30m },
@@ -47,10 +49,10 @@ public sealed class ModuleRegistrationStoreTests
     public async Task UpdatedAt_ShouldBeSet_WhenARowIsUpdatedThroughEfOrSql()
     {
         await using var host = await ModuleHost.StartAsync();
-        var source = Value(await Broker(host).RegisterPostSourceAsync(new PostSourceRegistration
+        var source = Value(await Broker(host).Declarer().DeclarePostSourceAsync(new PostSourceRegistration
         {
             Family = PostSourceFamily.Site,
-            Handle = "afisha.uz",
+            PostPublisherId = await Broker(host).Declarer().PublisherIdAsync("afisha.uz"), Handle = "afisha.uz",
             Posture = PostSourcePosture.OwnFetch,
         }));
         var sourceTime = $"SELECT updated_at FROM scfd.post_sources WHERE id = '{source.Id}'";
@@ -87,11 +89,11 @@ public sealed class ModuleRegistrationStoreTests
         await using var host = await ModuleHost.StartAsync();
         var broker = Broker(host);
         var tenant = Value(await broker.RegisterTenantAsync(new TenantRegistration { Slug = "events", Name = "Events" }));
-        var source = Value(await broker.RegisterPostSourceAsync(new PostSourceRegistration
+        var source = Value(await broker.Declarer().DeclarePostSourceAsync(new PostSourceRegistration
         {
             
             Family = PostSourceFamily.Site,
-            Handle = "afisha.uz",
+            PostPublisherId = await broker.Declarer().PublisherIdAsync("afisha.uz"), Handle = "afisha.uz",
             Posture = PostSourcePosture.OwnFetch,
             Permission = PostSourcePermission.Restricted,
         }));

@@ -19,15 +19,8 @@ internal sealed class PostSourcesRequestHandler(IRegistrationBroker broker, Post
         IQueryHandler<ListPostPublishersQuery, AppResult<IReadOnlyList<PostPublisherModel>>>,
         IQueryHandler<GetPostSourceQuery, AppResult<PostSourceModel>>,
         IQueryHandler<GetPostSourceCapabilitiesQuery, AppResult<PostSourceCapabilitiesModel>>,
-        IQueryHandler<ListPostSourcesQuery, AppResult<IReadOnlyList<PostSourceModel>>>,
-        ICommandHandler<RegisterPostSourceCommand, AppResult<PostSourceModel>>
+        IQueryHandler<ListPostSourcesQuery, AppResult<IReadOnlyList<PostSourceModel>>>
 {
-    private const string OperatorPosture =
-        "Only an operator registers a source that ignores robots.txt or carries a capability policy.";
-
-    private const string OperatorPublisher =
-        "Only an operator names a source's publisher; omit postPublisherId and the source takes its site's.";
-
     /// <inheritdoc />
     public async ValueTask<AppResult<PostSourceModel>> HandleAsync(UpdatePostSourceCommand message, CancellationToken ct)
     {
@@ -76,20 +69,5 @@ internal sealed class PostSourcesRequestHandler(IRegistrationBroker broker, Post
             return AppResult<IReadOnlyList<PostSourceModel>>.Fail(AppErrorFactory.Unauthorized());
 
         return (await broker.ListPostSourcesAsync(ct)).ToAppResult();
-    }
-
-    /// <inheritdoc />
-    public async ValueTask<AppResult<PostSourceModel>> HandleAsync(RegisterPostSourceCommand message, CancellationToken ct)
-    {
-        var (registration, resolvedCaller) = message;
-
-        if (resolvedCaller is not { } caller)
-            return AppResult<PostSourceModel>.Fail(AppErrorFactory.Unauthorized());
-        if (!caller.IsOperator && (registration.RobotsPolicy != RobotsPolicy.Obey || registration.CapabilityPolicy is not null))
-            return AppResult<PostSourceModel>.Fail(AppErrorFactory.Forbidden(OperatorPosture));
-        if (!caller.IsOperator && registration.PostPublisherId is not null)
-            return AppResult<PostSourceModel>.Fail(AppErrorFactory.Forbidden(OperatorPublisher));
-
-        return (await broker.RegisterPostSourceAsync(registration, ct)).ToAppResult();
     }
 }

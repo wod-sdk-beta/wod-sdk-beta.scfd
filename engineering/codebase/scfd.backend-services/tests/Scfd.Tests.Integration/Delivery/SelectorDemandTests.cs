@@ -1,3 +1,5 @@
+using WoW.Two.Sdk.Beta.Be.Scfd.Testing.Registration;
+using Scfd.Tests.Shared;
 using System.Text;
 using AwesomeAssertions;
 using Scfd.Tests.Integration.Posts;
@@ -302,9 +304,9 @@ public sealed class SelectorDemandTests
     private static async Task<TenantSpace> TenantAsync(TagsHost host, string slug)
     {
         var tenant = PostHost.Value(await host.Registry.RegisterTenantAsync(new TenantRegistration { Slug = slug, Name = slug })).Id;
-        var source = PostHost.Value(await host.Registry.RegisterPostSourceAsync(new PostSourceRegistration
+        var source = PostHost.Value(await host.Registry.Declarer().DeclarePostSourceAsync(new PostSourceRegistration
         {
-            Family = PostSourceFamily.Site, Handle = $"{slug}.uz",
+            Family = PostSourceFamily.Site, PostPublisherId = await host.Registry.Declarer().PublisherIdAsync($"{slug}.uz"), Handle = $"{slug}.uz",
             Posture = PostSourcePosture.OwnFetch, Authority = 50, CheckPolicy = "web-direct",
         })).Id;
 

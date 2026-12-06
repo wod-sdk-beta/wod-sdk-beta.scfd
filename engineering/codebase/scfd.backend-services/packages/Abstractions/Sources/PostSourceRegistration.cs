@@ -1,7 +1,8 @@
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Sources;
 
-/// <summary>Represents a request to register a source in a container.</summary>
-/// <remarks>The posture switches ship permissive; a ban or a takedown later changes one value, never the schema.</remarks>
+/// <summary>Represents a source declared in code: its identity, its publisher and its posture.</summary>
+/// <remarks>No route or contract call takes it: the host's code declares sources, each under a publisher code declared. The
+/// posture switches ship permissive; a ban or a takedown later changes one value, never the schema.</remarks>
 public sealed record PostSourceRegistration
 {
 
@@ -12,9 +13,9 @@ public sealed record PostSourceRegistration
     /// for Telegram, an account username for Instagram; normalized on save and unique per container and family.</summary>
     public required string Handle { get; init; }
 
-    /// <summary>Gets the publisher the source belongs to; only an operator names one. Omitted, the source's site becomes its
-    /// publisher: declared with the handle as its name and the handle's slug as its key.</summary>
-    public Guid? PostPublisherId { get; init; }
+    /// <summary>Gets the code-declared publisher the source belongs to; required, so a source never takes a publisher from its
+    /// handle.</summary>
+    public required Guid PostPublisherId { get; init; }
 
     /// <summary>Gets the route class the source is read through; required.</summary>
     public required PostSourcePosture Posture { get; init; }

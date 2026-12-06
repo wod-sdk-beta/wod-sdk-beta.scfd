@@ -1,3 +1,5 @@
+using WoW.Two.Sdk.Beta.Be.Scfd.Testing.Registration;
+using Scfd.Tests.Shared;
 using System.Text;
 using System.Text.Json;
 using AwesomeAssertions;
@@ -423,9 +425,9 @@ public sealed class SectionImpliedTagsTests
 
     private static async Task<Olx> OlxAsync(TagsHost host, ModelProcessingMode mode = ModelProcessingMode.Auto)
     {
-        var source = PostHost.Value(await host.Registry.RegisterPostSourceAsync(new PostSourceRegistration
+        var source = PostHost.Value(await host.Registry.Declarer().DeclarePostSourceAsync(new PostSourceRegistration
         {
-            Family = PostSourceFamily.Site, Handle = "olx.uz",
+            Family = PostSourceFamily.Site, PostPublisherId = await host.Registry.Declarer().PublisherIdAsync("olx.uz"), Handle = "olx.uz",
             Posture = PostSourcePosture.OwnFetch, Authority = 50, CheckPolicy = "web-direct",
             ModelProcessing = mode,
         }));

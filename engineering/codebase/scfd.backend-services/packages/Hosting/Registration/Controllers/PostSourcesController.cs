@@ -14,28 +14,12 @@ using WoW.Two.Sdk.Beta.Be.Mediator;
 
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Hosting.Registration.Controllers;
 
-/// <summary>Exposes sources over HTTP: the operator registers and names them and sets each one's publisher
-/// (<c>sources:manage</c>); any key reads the sources of the containers it may see.</summary>
+/// <summary>Exposes sources over HTTP: the operator names them and sets each one's publisher (<c>sources:manage</c>);
+/// any key reads the sources of the containers it may see. Code declares the sources; no route registers one.</summary>
 [ApiController]
 [Route(RegistrationRouteConstants.PostSources)]
 public sealed class PostSourcesController(ISender sender, CallerResolver callers) : ControllerBase
 {
-    /// <summary>Registers a source in a container.</summary>
-    /// <param name="registration">The source to register.</param>
-    /// <param name="ct">The token that cancels the request.</param>
-    [HttpPost]
-    [Authorize(Policy = ScfdScopeConstants.PostSourcesManage)]
-    [ProducesResponseType<ApiResponse<PostSourceModel>>(StatusCodes.Status201Created)]
-    public async Task<IActionResult> Register([FromBody] PostSourceRegistration registration, CancellationToken ct)
-    {
-        var resolvedCaller = await callers.ResolveAsync(User, ct);
-        var result = await sender.SendAsync(new RegisterPostSourceCommand(registration, resolvedCaller), ct);
-
-        return result.Match<IActionResult>(
-            success => StatusCode(StatusCodes.Status201Created, ApiResponse<PostSourceModel>.Ok(success.Data)),
-            failure => this.ToProblem(failure.Error));
-    }
-
     /// <summary>Sets a source's display name, publisher, master pause or model access (operator only).</summary>
     /// <param name="postSourceId">The source's identifier.</param>
     /// <param name="update">The name, publisher, pause or <c>isAiAllowed</c> to set.</param>

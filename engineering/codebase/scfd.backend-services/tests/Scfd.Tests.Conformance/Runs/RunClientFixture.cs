@@ -1,3 +1,4 @@
+using WoW.Two.Sdk.Beta.Be.Scfd.Testing.Registration;
 using WoW.Two.Sdk.Beta.Be.Scfd.Hosting.Configurations;
 using Scfd.Tests.Conformance.Registration;
 using Scfd.Tests.Shared;
@@ -14,6 +15,9 @@ namespace Scfd.Tests.Conformance.Runs;
 public sealed class RunClientFixture : IAsyncLifetime
 {
     private WebApiTestHost<Program> host = null!;
+
+    /// <summary>Gets the declarations of the in-process host's code: no route registers a source.</summary>
+    public IPostSourceDeclarer Declarer => new HostSourceDeclarer(host.Services);
     public ServiceProvider Services { get; private set; } = null!;
     /// <summary>Gets the service's database, where the history cases seed runs.</summary>
     public string ConnectionString { get; private set; } = null!;

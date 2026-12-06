@@ -1,3 +1,5 @@
+using WoW.Two.Sdk.Beta.Be.Scfd.Testing.Registration;
+using Scfd.Tests.Shared;
 using System.Text;
 using System.Text.Json;
 using AwesomeAssertions;
@@ -277,9 +279,9 @@ public sealed class SubjectsVerbTests
         var registry = scope.ServiceProvider.GetRequiredService<IRegistrationBroker>();
         var sources = new List<Guid>();
         foreach (var handle in new[] { "fashion.example", "moda.example" })
-            sources.Add((await registry.RegisterPostSourceAsync(new PostSourceRegistration
+            sources.Add((await registry.Declarer().DeclarePostSourceAsync(new PostSourceRegistration
             {
-                Family = PostSourceFamily.Site, Handle = handle,
+                Family = PostSourceFamily.Site, PostPublisherId = await registry.Declarer().PublisherIdAsync(handle), Handle = handle,
                 Posture = PostSourcePosture.OwnFetch,
             })).ValueOrThrow().Id);
 

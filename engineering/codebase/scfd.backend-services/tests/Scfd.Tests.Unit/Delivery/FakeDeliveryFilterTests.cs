@@ -145,9 +145,9 @@ public sealed class FakeDeliveryFilterTests
         var clock = new Clock();
         var registry = new FakeRegistrationBroker(clock);
         var tenant = Value(await registry.RegisterTenantAsync(new TenantRegistration { Slug = "events", Name = "Events" }));
-        var source = Value(await registry.RegisterPostSourceAsync(new PostSourceRegistration
+        var source = Value(await registry.DeclarePostSourceAsync(new PostSourceRegistration
         {
-            Family = PostSourceFamily.Site, Handle = "fixture.example",
+            Family = PostSourceFamily.Site, PostPublisherId = await registry.PublisherIdAsync("fixture.example"), Handle = "fixture.example",
             Posture = PostSourcePosture.OwnFetch,
         }));
         var pipeline = Value(await registry.DeclarePipelineAsync(new PipelineDeclaration

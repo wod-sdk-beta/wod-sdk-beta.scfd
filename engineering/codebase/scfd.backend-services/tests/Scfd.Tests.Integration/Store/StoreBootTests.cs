@@ -1,3 +1,4 @@
+using WoW.Two.Sdk.Beta.Be.Scfd.Testing.Registration;
 using AwesomeAssertions;
 using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
@@ -46,9 +47,9 @@ public sealed class StoreBootTests
 
         await using var scope = host.Services.CreateAsyncScope();
         var broker = scope.ServiceProvider.GetRequiredService<IRegistrationBroker>();
-        var registered = (await broker.RegisterPostSourceAsync(new PostSourceRegistration
+        var registered = (await broker.Declarer().DeclarePostSourceAsync(new PostSourceRegistration
         {
-            Family = PostSourceFamily.Site, Handle = "enums.example", Posture = PostSourcePosture.LicensedProvider,
+            Family = PostSourceFamily.Site, PostPublisherId = await broker.Declarer().PublisherIdAsync("enums.example"), Handle = "enums.example", Posture = PostSourcePosture.LicensedProvider,
         })).ValueOrThrow();
         var read = (await broker.GetPostSourceAsync(registered.Id)).ValueOrThrow();
         (read.Family, read.Posture, read.State).Should().Be((PostSourceFamily.Site, PostSourcePosture.LicensedProvider, PostSourceState.Active));

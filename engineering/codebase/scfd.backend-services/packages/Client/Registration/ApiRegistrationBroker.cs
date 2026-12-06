@@ -47,10 +47,6 @@ internal sealed class ApiRegistrationBroker(HttpClient http) : IRegistrationBrok
         SendAsync<ApiKeyModel>(HttpMethod.Delete, $"{TenantKeys(tenantId)}/{keyId}", null, cancellationToken);
 
     /// <inheritdoc />
-    public Task<Result<PostSourceModel>> RegisterPostSourceAsync(PostSourceRegistration registration, CancellationToken cancellationToken = default) =>
-        SendAsync<PostSourceModel>(HttpMethod.Post, RegistrationRouteConstants.PostSources, registration, cancellationToken);
-
-    /// <inheritdoc />
     public Task<Result<PostSourceModel>> GetPostSourceAsync(Guid postSourceId, CancellationToken cancellationToken = default) =>
         SendAsync<PostSourceModel>(HttpMethod.Get, $"{RegistrationRouteConstants.PostSources}/{postSourceId}", null, cancellationToken);
 

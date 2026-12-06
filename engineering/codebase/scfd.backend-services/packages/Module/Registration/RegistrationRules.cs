@@ -274,36 +274,6 @@ internal static partial class RegistrationRules
                 $"The key must be 1–{PostPublisherConstants.MaxKeyLength} lowercase letters, digits and single inner underscores."));
     }
 
-    /// <summary>Declares the publisher of a source that names none: its site, named by the handle (cut to the name limit) and
-    /// keyed by the handle's snake_case form. A handle with no a–z or 0–9 gives no key and is refused.</summary>
-    public static (PostPublisherSpec? Spec, AppError? Error) SitePublisher(string handle)
-    {
-        var key = SitePublisherKey(handle);
-
-        if (key.Length == 0)
-            return (null, RegistrationErrors.Invalid(
-                "The handle holds no a–z or 0–9 to key a publisher: an operator must name the publisher."));
-
-        return (new PostPublisherSpec
-        {
-            Key = key,
-            Name = handle.Length <= PostPublisherConstants.MaxNameLength ? handle : handle[..PostPublisherConstants.MaxNameLength],
-            Description = null,
-        }, null);
-    }
-
-    /// <summary>Writes a handle in snake_case: accents and apostrophes dropped, every other run outside a–z and 0–9 one
-    /// underscore, cut to <see cref="PostPublisherConstants.MaxKeyLength"/>; empty when nothing is left.</summary>
-    private static string SitePublisherKey(string handle)
-    {
-        var folded = ApostrophePattern().Replace(handle.Normalize(NormalizationForm.FormKD).ToLowerInvariant(), string.Empty);
-        var slug = NonSlugPattern().Replace(folded, "_").Trim('_');
-
-        return slug.Length <= PostPublisherConstants.MaxKeyLength
-            ? slug
-            : slug[..PostPublisherConstants.MaxKeyLength].TrimEnd('_');
-    }
-
     /// <summary>Normalizes a post publisher's description: trimmed, null when blank, within
     /// <see cref="PostPublisherConstants.MaxDescriptionLength"/>.</summary>
     public static (string? Description, AppError? Error) NormalizeDescription(string? description)
@@ -492,13 +462,6 @@ internal static partial class RegistrationRules
     /// <summary>Matches a post publisher key, the pattern <c>ck_post_publishers_key</c> holds.</summary>
     [GeneratedRegex(KeyConstants.Pattern)]
     private static partial Regex PostPublisherKeyPattern();
-
-    /// <summary>Matches the combining accents a decomposed name carries, and the apostrophes a slug drops.</summary>
-    [GeneratedRegex("[\\u0300-\\u036f\\u02bb\\u02bc\\u2018\\u2019'`]")]
-    private static partial Regex ApostrophePattern();
-
-    [GeneratedRegex("[^a-z0-9]+")]
-    private static partial Regex NonSlugPattern();
 
     [GeneratedRegex(StepConstants.KeyPattern)]
     private static partial Regex KeyPattern();

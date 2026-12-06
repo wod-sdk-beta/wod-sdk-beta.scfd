@@ -93,16 +93,11 @@ public sealed class PostSourceRunPagesEndpointTests(ScfdApiFixture fixture)
         }
     }
 
-    private static async Task<Lane> LaneAsync(HttpClient client)
+    private async Task<Lane> LaneAsync(HttpClient client)
     {
         var tenant = await DataAsync(await PostAsync(client, "/api/tenants", new { slug = "runs-" + Unique(), name = "Run pages tenant" }));
         var tenantId = tenant.GetProperty("id").GetString()!;
-        var source = await DataAsync(await PostAsync(client, "/api/post-sources", new
-        {
-            family = "site", handle = "runs-" + Unique() + ".example",
-            posture = "ownFetch",
-        }));
-        var postSourceId = source.GetProperty("id").GetString()!;
+        var postSourceId = await fixture.DeclarePostSourceAsync("runs-" + Unique() + ".example");
         var pipeline = await DataAsync(await PostAsync(client, "/api/pipelines", new { postSourceId }));
 
         return new(tenantId, postSourceId, pipeline.GetProperty("id").GetString()!);

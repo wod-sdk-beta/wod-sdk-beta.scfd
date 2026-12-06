@@ -1,3 +1,5 @@
+using WoW.Two.Sdk.Beta.Be.Scfd.Testing.Registration;
+using Scfd.Tests.Shared;
 using System.Text.Json;
 using AwesomeAssertions;
 using ScfdAdapters.Tests.Shared;
@@ -41,9 +43,9 @@ public sealed class RentalTermsProcessingTests
         await using var scope = host.Provider.CreateAsyncScope();
         var registry = scope.ServiceProvider.GetRequiredService<IRegistrationBroker>();
         var tenant = Value(await registry.RegisterTenantAsync(new TenantRegistration { Slug = "rental-fixture", Name = "Rental fixture" }));
-        var source = Value(await registry.RegisterPostSourceAsync(new PostSourceRegistration
+        var source = Value(await registry.Declarer().DeclarePostSourceAsync(new PostSourceRegistration
         {
-            Family = PostSourceFamily.Site, Handle = "rentals.example",
+            Family = PostSourceFamily.Site, PostPublisherId = await registry.Declarer().PublisherIdAsync("rentals.example"), Handle = "rentals.example",
             Posture = PostSourcePosture.OwnFetch, IsAiAllowed = true,
         }));
         var pipeline = Value(await registry.DeclarePipelineAsync(ProcessPipeline(source.Id, null)));

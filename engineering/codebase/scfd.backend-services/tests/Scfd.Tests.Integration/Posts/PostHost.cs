@@ -1,3 +1,4 @@
+using WoW.Two.Sdk.Beta.Be.Scfd.Testing.Registration;
 using Scfd.Tests.Shared;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Time.Testing;
@@ -50,9 +51,9 @@ internal sealed class PostHost(ServiceProvider services, AsyncServiceScope scope
     }
 
     internal async Task<Guid> PostSourceAsync(string handle, int authority = 50, string checkPolicy = "web-direct") =>
-        Value(await Registry.RegisterPostSourceAsync(new PostSourceRegistration
+        Value(await Registry.Declarer().DeclarePostSourceAsync(new PostSourceRegistration
         {
-            Family = PostSourceFamily.Site, Handle = handle,
+            Family = PostSourceFamily.Site, PostPublisherId = await Registry.Declarer().PublisherIdAsync(handle), Handle = handle,
             Posture = PostSourcePosture.OwnFetch, Authority = authority, CheckPolicy = checkPolicy,
         })).Id;
 

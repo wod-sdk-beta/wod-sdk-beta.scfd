@@ -1,3 +1,5 @@
+using WoW.Two.Sdk.Beta.Be.Scfd.Testing.Registration;
+using Scfd.Tests.Shared;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources.Enums;
 using AwesomeAssertions;
 using WoW.Two.Sdk.Beta.Be.Foundation.Results;
@@ -409,9 +411,9 @@ public sealed class PostSourceOverviewStoreTests
         PostSourceHost.Value(await host.Overview.ListPostRevisionsAsync(post));
 
     private static async Task<Guid> RegisterAsync(PostSourceHost host, string handle = Handle) =>
-        PostSourceHost.Value(await host.Registry.RegisterPostSourceAsync(new PostSourceRegistration
+        PostSourceHost.Value(await host.Registry.Declarer().DeclarePostSourceAsync(new PostSourceRegistration
         {
-            Family = PostSourceFamily.Site, Handle = handle,
+            Family = PostSourceFamily.Site, PostPublisherId = await host.Registry.Declarer().PublisherIdAsync(handle), Handle = handle,
             Posture = PostSourcePosture.OwnFetch,
         })).Id;
 

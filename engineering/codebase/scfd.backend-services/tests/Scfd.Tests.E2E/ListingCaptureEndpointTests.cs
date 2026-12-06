@@ -19,12 +19,7 @@ public sealed class ListingCaptureEndpointTests(ScfdApiFixture fixture)
         const string Named = """{"schema":"wow2.listing.v1","property":{"kind":"apartment"},"unit":{"rooms":2}}""";
         using var client = fixture.CreateClient(ScfdApiFixture.OperatorKey);
         var host = $"listing-{Guid.NewGuid():N}.example";
-        var tenant = await DataAsync(await client.PostAsJsonAsync("/api/tenants", new { slug = host[..40], name = "Listing capture" }));
-        var source = await DataAsync(await client.PostAsJsonAsync("/api/post-sources", new
-        {
-            tenantId = tenant.GetProperty("id").GetString(), family = "site", handle = host, posture = "ownFetch",
-        }));
-        var postSourceId = source.GetProperty("id").GetString()!;
+        var postSourceId = await fixture.DeclarePostSourceAsync(host);
         var url = $"https://{host}/flat";
 
         object Capture(string listing) => new

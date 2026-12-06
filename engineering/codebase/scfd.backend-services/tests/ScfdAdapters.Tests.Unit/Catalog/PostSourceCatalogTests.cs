@@ -116,7 +116,7 @@ public sealed class PostSourceCatalogTests
         var registry = new FakeRegistrationBroker();
         var delivery = new FakeDeliveryBroker(new FakePostBroker(registry), registry, null, [new OcharoFashionFilter()]);
 
-        var setup = Value(await new OcharoPostSourceProvisioner(registry, new FakePostPublisherDeclarations(registry), delivery).EnsureAsync());
+        var setup = Value(await new OcharoPostSourceProvisioner(registry, new FakePostSourceDeclarations(registry), delivery).EnsureAsync());
 
         setup.Skipped.Should().BeEmpty();
         setup.PostSources.Should().HaveCount(61);
@@ -129,13 +129,13 @@ public sealed class PostSourceCatalogTests
     private static OcharoPostSourceProvisioner Provisioner(FakeRecords records)
     {
         var registry = new FakeRegistrationBroker();
-        return new OcharoPostSourceProvisioner(registry, new FakePostPublisherDeclarations(registry), new FakeDeliveryBroker(new FakePostBroker(registry), registry, null, [new OcharoFashionFilter()]), records);
+        return new OcharoPostSourceProvisioner(registry, new FakePostSourceDeclarations(registry), new FakeDeliveryBroker(new FakePostBroker(registry), registry, null, [new OcharoFashionFilter()]), records);
     }
 
     private static MarketplaceProvisioner MarketplaceProvisioner(FakeRecords records)
     {
         var registry = new FakeRegistrationBroker();
-        return new MarketplaceProvisioner(registry, new FakePostPublisherDeclarations(registry), new FakeDeliveryBroker(new FakePostBroker(registry), registry, null, [new MarketplaceListingFilter()]), records);
+        return new MarketplaceProvisioner(registry, new FakePostSourceDeclarations(registry), new FakeDeliveryBroker(new FakePostBroker(registry), registry, null, [new MarketplaceListingFilter()]), records);
     }
 
     private static T Value<T>(Result<T> result) where T : notnull => result is Result<T>.Success success ? success.Value

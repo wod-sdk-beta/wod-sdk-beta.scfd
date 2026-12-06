@@ -54,9 +54,9 @@ public sealed class PipelinePageSizeTests
     {
         var registry = new FakeRegistrationBroker();
         var tenant = Value(await registry.RegisterTenantAsync(new() { Slug = "page-size", Name = "Page size" }));
-        var source = Value(await registry.RegisterPostSourceAsync(new()
+        var source = Value(await registry.DeclarePostSourceAsync(new()
         {
-            Family = PostSourceFamily.Site, Handle = "example.test",
+            Family = PostSourceFamily.Site, PostPublisherId = await registry.PublisherIdAsync("example.test"), Handle = "example.test",
             Posture = PostSourcePosture.OwnFetch,
         }));
         var declaration = new PipelineDeclaration

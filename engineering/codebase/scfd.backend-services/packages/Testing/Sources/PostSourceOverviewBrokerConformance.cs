@@ -12,6 +12,7 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Runs;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
 using WoW.Two.Sdk.Beta.Be.Scfd.Steps;
 using WoW.Two.Sdk.Beta.Be.Scfd.Tenants;
+using WoW.Two.Sdk.Beta.Be.Scfd.Testing.Registration;
 using Xunit;
 using WoW.Two.Sdk.Beta.Be.Scfd.Posts.Enums;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources.Enums;
@@ -25,6 +26,9 @@ public abstract class PostSourceOverviewBrokerConformance
 {
     /// <summary>Gets the registry that creates each case's isolated tenant and sources.</summary>
     protected abstract IRegistrationBroker Registry { get; }
+
+    /// <summary>Gets the declarations the suite seeds its sources through: no contract call registers one.</summary>
+    protected abstract IPostSourceDeclarer Declarer { get; }
     /// <summary>Gets the run implementation; no worker may execute queued work.</summary>
     protected abstract IRunBroker Runs { get; }
     /// <summary>Gets the post implementation that stores the cases' captures.</summary>
@@ -1013,9 +1017,9 @@ public abstract class PostSourceOverviewBrokerConformance
 
     private async Task<PostSourceModel> PostSourceAsync(string handle)
     {
-        var source = Value(await Registry.RegisterPostSourceAsync(new PostSourceRegistration
+        var source = Value(await Declarer.DeclarePostSourceAsync(new PostSourceRegistration
         {
-            Family = PostSourceFamily.Site, Handle = handle,
+            Family = PostSourceFamily.Site, PostPublisherId = await Declarer.PublisherIdAsync(handle), Handle = handle,
             Posture = PostSourcePosture.OwnFetch,
         }));
         ownPostSources.Add(source.Id);

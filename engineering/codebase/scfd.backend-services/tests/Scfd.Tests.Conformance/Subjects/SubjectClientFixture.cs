@@ -1,3 +1,4 @@
+using WoW.Two.Sdk.Beta.Be.Scfd.Testing.Registration;
 using WoW.Two.Sdk.Beta.Be.Scfd.Hosting.Configurations;
 using Scfd.Tests.Conformance.Registration;
 using Scfd.Tests.Shared;
@@ -16,6 +17,9 @@ namespace Scfd.Tests.Conformance.Subjects;
 public sealed class SubjectClientFixture : IAsyncLifetime
 {
     private WebApiTestHost<Program> host = null!;
+
+    /// <summary>Gets the declarations of the in-process host's code: no route registers a source.</summary>
+    public IPostSourceDeclarer Declarer => new HostSourceDeclarer(host.Services);
     public TimeProvider Clock => host.Clock;
     public ServiceProvider Services { get; private set; } = null!;
     public string ConnectionString { get; private set; } = null!;

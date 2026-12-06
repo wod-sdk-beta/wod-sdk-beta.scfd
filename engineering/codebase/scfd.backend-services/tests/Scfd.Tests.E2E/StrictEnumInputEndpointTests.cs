@@ -7,6 +7,11 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Npgsql;
+using Scfd.Tests.Shared;
+using WoW.Two.Sdk.Beta.Be.Foundation.Results;
+using WoW.Two.Sdk.Beta.Be.Scfd.Registration;
+using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
+using WoW.Two.Sdk.Beta.Be.Scfd.Testing.Registration;
 using WoW.Two.Sdk.Beta.Be.Testing;
 using RealEstateProgram = Scfd.RealEstate.Api.Program;
 
@@ -18,28 +23,13 @@ namespace Scfd.Tests.E2E;
 public sealed class StrictEnumInputEndpointTests(ScfdApiFixture fixture)
 {
     [Theory]
-    [InlineData("\"site,page\"")]
-    [InlineData("\"page,structured\"")]
-    [InlineData("1")]
-    public async Task RegisterPostSource_ShouldAnswerBadRequestAndStoreNothing_WhenTheFamilyHoldsNoSingleName(string family)
-    {
-        using var client = fixture.CreateClient(ScfdApiFixture.OperatorKey);
-        var host = "family-" + Unique() + ".example";
-
-        await ExpectAsync(PostRawAsync(client, "/api/post-sources", PostSource(family, host)), HttpStatusCode.BadRequest);
-
-        // The same source with one name is stored, so it was the family the refusal above named and nothing was stored.
-        await ExpectAsync(PostRawAsync(client, "/api/post-sources", PostSource("\"site\"", host)), HttpStatusCode.Created);
-    }
-
-    [Theory]
     [InlineData("\"off,gaps\"")]
     [InlineData("\"gaps,full\"")]
     [InlineData("1")]
     public async Task DeclarePipeline_ShouldAnswerBadRequestAndStoreNothing_WhenTheAiSwitchHoldsNoSingleName(string ai)
     {
         using var client = fixture.CreateClient(ScfdApiFixture.OperatorKey);
-        var postSourceId = await RegisterPostSourceAsync(client);
+        var postSourceId = await DeclarePostSourceAsync();
 
         await ExpectAsync(PostRawAsync(client, "/api/pipelines", Pipeline(postSourceId, ai)), HttpStatusCode.BadRequest);
 
@@ -59,7 +49,7 @@ public sealed class StrictEnumInputEndpointTests(ScfdApiFixture fixture)
     public async Task Capture_ShouldAnswerBadRequestAndStoreNothing_WhenACoreReadEnumFieldHoldsNoSingleName(string path, string refused)
     {
         using var client = fixture.CreateClient(ScfdApiFixture.OperatorKey);
-        var postSourceId = await RegisterPostSourceAsync(client);
+        var postSourceId = await DeclarePostSourceAsync();
         var url = $"https://{postSourceId}.example/post";
 
         await ExpectAsync(PostRawAsync(client, "/api/posts/captures", Capture(postSourceId, url, path, refused)), HttpStatusCode.BadRequest);
@@ -111,9 +101,6 @@ public sealed class StrictEnumInputEndpointTests(ScfdApiFixture fixture)
         await ExpectAsync(reader.GetAsync("/api/apartments/search?transaction=sale"), HttpStatusCode.OK);
     }
 
-    private static string PostSource(string family, string host) =>
-        $$"""{"family":{{family}},"handle":"{{host}}","posture":"ownFetch"}""";
-
     private static string Pipeline(string postSourceId, string ai) => $$"""{"postSourceId":"{{postSourceId}}","ai":{{ai}}}""";
 
     private static string Capture(string postSourceId, string url, string path, string value)
@@ -143,11 +130,18 @@ public sealed class StrictEnumInputEndpointTests(ScfdApiFixture fixture)
 
     private string Database() => fixture.Host.Services.GetRequiredService<IConfiguration>()["DatabaseSettings:ConnectionString"]!;
 
-    private static async Task<string> RegisterPostSourceAsync(HttpClient client)
+    private async Task<string> DeclarePostSourceAsync()
     {
-        var source = await DataAsync(await PostRawAsync(client, "/api/post-sources", PostSource("\"site\"", "strict-" + Unique() + ".example")));
+        using var scope = fixture.Host.Services.CreateScope();
+        var declarer = scope.ServiceProvider.GetRequiredService<IRegistrationBroker>().Declarer();
+        var host = "strict-" + Unique() + ".example";
+        var source = (await declarer.DeclarePostSourceAsync(new PostSourceRegistration
+        {
+            Family = PostSourceFamily.Site, PostPublisherId = await declarer.PublisherIdAsync(host), Handle = host,
+            Posture = PostSourcePosture.OwnFetch,
+        })).ValueOrThrow();
 
-        return source.GetProperty("id").GetString()!;
+        return source.Id.ToString();
     }
 
     private static Task<HttpResponseMessage> PostRawAsync(HttpClient client, string path, string json) =>

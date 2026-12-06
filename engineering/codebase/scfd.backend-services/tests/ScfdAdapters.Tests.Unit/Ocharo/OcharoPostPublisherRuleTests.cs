@@ -149,7 +149,7 @@ public sealed class OcharoPostPublisherRuleTests
     private static string Describe(PostSourceModel source) => $"{source.Family}/{source.Handle}";
 
     private static OcharoPostSourceProvisioner Provisioner(FakeRegistrationBroker registry) =>
-        new(registry, new FakePostPublisherDeclarations(registry), new FakeDeliveryBroker(new FakePostBroker(registry), registry, null, [new OcharoFashionFilter()]));
+        new(registry, new FakePostSourceDeclarations(registry), new FakeDeliveryBroker(new FakePostBroker(registry), registry, null, [new OcharoFashionFilter()]));
 
     private static T Value<T>(Result<T> result) where T : notnull => result is Result<T>.Success success
         ? success.Value : throw new Xunit.Sdk.XunitException(((Result<T>.Failure)result).Error.Message);

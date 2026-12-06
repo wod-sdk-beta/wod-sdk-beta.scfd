@@ -258,16 +258,12 @@ public sealed class PostSourceConsoleEndpointTests(ScfdApiFixture fixture)
         },
     };
 
-    private static async Task<Lane> LaneAsync(HttpClient client)
+    private async Task<Lane> LaneAsync(HttpClient client)
     {
         var tenant = await DataAsync(await client.PostAsync("/api/tenants", Json(new { slug = "sources-" + Unique(), name = "Sources" })));
         var tenantId = tenant.GetProperty("id").GetString()!;
         var host = "www." + Unique() + ".example";
-        var source = await DataAsync(await client.PostAsync("/api/post-sources", Json(new
-        {
-            family = "site", handle = host, posture = "ownFetch",
-        })));
-        var postSourceId = source.GetProperty("id").GetString()!;
+        var postSourceId = await fixture.DeclarePostSourceAsync(host);
         var pipeline = await DataAsync(await client.PostAsync("/api/pipelines", Json(new
         {
             postSourceId, name = "Fashion", scope = new { url = $"https://{host}/ru/fashion" }, limits = new { maxPages = 5 },

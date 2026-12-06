@@ -9,6 +9,7 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Registration;
 using WoW.Two.Sdk.Beta.Be.Scfd.Search;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
 using WoW.Two.Sdk.Beta.Be.Scfd.Tenants;
+using WoW.Two.Sdk.Beta.Be.Scfd.Testing.Registration;
 using Xunit;
 
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Testing.Reads;
@@ -18,6 +19,9 @@ public abstract class ScfdReadBrokerConformance
 {
     /// <summary>Gets the registry used to create isolated search data.</summary>
     protected abstract IRegistrationBroker Registry { get; }
+
+    /// <summary>Gets the declarations the suite seeds its sources through: no contract call registers one.</summary>
+    protected abstract IPostSourceDeclarer Declarer { get; }
 
     /// <summary>Gets the broker used to save the search data.</summary>
     protected abstract IPostBroker Posts { get; }
@@ -56,9 +60,9 @@ public abstract class ScfdReadBrokerConformance
     }
 
     private async Task<PostSourceModel> RegisterPostSourceAsync(string name, PostSourcePermission permission) =>
-        (await Registry.RegisterPostSourceAsync(new PostSourceRegistration
+        (await Declarer.DeclarePostSourceAsync(new PostSourceRegistration
         {
-            Family = PostSourceFamily.Site, Handle = $"{name}.example", Permission = permission,
+            Family = PostSourceFamily.Site, PostPublisherId = await Declarer.PublisherIdAsync($"{name}.example"), Handle = $"{name}.example", Permission = permission,
             Posture = PostSourcePosture.OwnFetch,
         })).ValueOrThrow();
 

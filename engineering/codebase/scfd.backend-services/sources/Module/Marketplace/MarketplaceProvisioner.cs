@@ -18,13 +18,13 @@ public sealed class MarketplaceProvisioner
     private static readonly SemaphoreSlim SetupGate = new(1, 1);
 
     private readonly IRegistrationBroker registry;
-    private readonly IPostPublisherDeclarations declarations;
+    private readonly IPostSourceDeclarations declarations;
     private readonly IDeliveryBroker delivery;
     private readonly IPostSourceCatalogRecords? records;
 
     /// <summary>Composes setup over the registry, the host's publisher declarations, delivery and the instance's catalog
     /// records. Internal: publishers are declared inside the host only, so DI builds the provisioner.</summary>
-    internal MarketplaceProvisioner(IRegistrationBroker registry, IPostPublisherDeclarations declarations, IDeliveryBroker delivery,
+    internal MarketplaceProvisioner(IRegistrationBroker registry, IPostSourceDeclarations declarations, IDeliveryBroker delivery,
         IPostSourceCatalogRecords? records = null)
     {
         this.registry = registry;
@@ -219,7 +219,7 @@ public sealed class MarketplaceProvisioner
             var publishers = Value(await registry.ListPostPublishersAsync(cancellationToken));
             var publisher = publishers.FirstOrDefault(item => item.Key == site.Key)
                 ?? Value(await declarations.DeclarePostPublisherAsync(new() { Key = site.Key, Name = site.PostPublisher, Description = null }, cancellationToken));
-            source = Value(await registry.RegisterPostSourceAsync(new()
+            source = Value(await declarations.DeclarePostSourceAsync(new()
             {
                 Family = family, Handle = site.Handle, PostPublisherId = publisher.Id,
                 Posture = site.IsImportOnly ? PostSourcePosture.ConsentedIntake : PostSourcePosture.OwnFetch,

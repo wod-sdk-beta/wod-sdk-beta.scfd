@@ -1,3 +1,4 @@
+using WoW.Two.Sdk.Beta.Be.Scfd.Testing.Registration;
 using System.Collections.Concurrent;
 using System.Net;
 using System.Text;
@@ -85,9 +86,9 @@ internal sealed class EngineHost : IAsyncDisposable
         // One shared pool holds one source per handle: a second registration of the same site reuses it.
         var source = Data(await registry.ListPostSourcesAsync()).FirstOrDefault(existing => existing.Family == family
                 && string.Equals(existing.Handle, host, StringComparison.OrdinalIgnoreCase))
-            ?? Data(await registry.RegisterPostSourceAsync(new()
+            ?? Data(await registry.Declarer().DeclarePostSourceAsync(new()
             {
-                Family = family, Handle = host,
+                Family = family, PostPublisherId = await registry.Declarer().PublisherIdAsync(host), Handle = host,
                 Posture = PostSourcePosture.OwnFetch,
             }));
         var pipeline = Data(await registry.DeclarePipelineAsync(new()

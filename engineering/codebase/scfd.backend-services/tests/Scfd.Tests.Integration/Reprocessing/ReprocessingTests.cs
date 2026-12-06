@@ -1,3 +1,5 @@
+using WoW.Two.Sdk.Beta.Be.Scfd.Testing.Registration;
+using Scfd.Tests.Shared;
 using System.Text.Json;
 using AwesomeAssertions;
 using Scfd.Tests.Integration.Subjects;
@@ -261,9 +263,9 @@ public sealed class ReprocessingTests
     {
         var demand = new SwitchableDemand();
         await using var host = await StartAsync(demand);
-        var tenantPostSource = PostHost.Value(await host.Registry.RegisterPostSourceAsync(new PostSourceRegistration
+        var tenantPostSource = PostHost.Value(await host.Registry.Declarer().DeclarePostSourceAsync(new PostSourceRegistration
         {
-            Family = PostSourceFamily.Site, Handle = "other.example",
+            Family = PostSourceFamily.Site, PostPublisherId = await host.Registry.Declarer().PublisherIdAsync("other.example"), Handle = "other.example",
             Posture = PostSourcePosture.OwnFetch, Authority = 50, CheckPolicy = "web-direct",
         })).Id;
         var pooled = await host.SaveAsync("a", Title, Text);

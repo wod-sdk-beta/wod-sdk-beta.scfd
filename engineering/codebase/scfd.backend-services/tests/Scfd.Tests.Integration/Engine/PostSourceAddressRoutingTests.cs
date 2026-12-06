@@ -1,3 +1,4 @@
+using WoW.Two.Sdk.Beta.Be.Scfd.Testing.Registration;
 using System.Net;
 using AwesomeAssertions;
 using Scfd.Tests.Shared;
@@ -163,9 +164,9 @@ public sealed class PostSourceAddressRoutingTests
 
         internal async Task<PipelineModel> RegisterAsync(string handle, bool restrict = false, string? url = null)
         {
-            var source = Data(await Registry.RegisterPostSourceAsync(new()
+            var source = Data(await Registry.Declarer().DeclarePostSourceAsync(new()
             {
-                Family = PostSourceFamily.Instagram, Handle = handle,
+                Family = PostSourceFamily.Instagram, PostPublisherId = await Registry.Declarer().PublisherIdAsync(handle), Handle = handle,
                 Posture = PostSourcePosture.Official,
             }));
 

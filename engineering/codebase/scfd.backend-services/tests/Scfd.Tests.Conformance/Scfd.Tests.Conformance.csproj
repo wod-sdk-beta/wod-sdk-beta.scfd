@@ -25,6 +25,7 @@
 
   <ItemGroup>
     <Compile Include="..\Shared\PostgresServer.cs" Link="Shared\PostgresServer.cs" />
+    <Compile Include="..\Shared\ModuleSourceDeclarer.cs" Link="Shared\ModuleSourceDeclarer.cs" />
     <Using Include="Xunit" />
   </ItemGroup>
 

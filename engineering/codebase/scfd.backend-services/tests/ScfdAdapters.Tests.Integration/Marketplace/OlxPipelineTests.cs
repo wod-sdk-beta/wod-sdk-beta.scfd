@@ -1,3 +1,5 @@
+using WoW.Two.Sdk.Beta.Be.Scfd.Testing.Registration;
+using Scfd.Tests.Shared;
 using Npgsql;
 using System.Text;
 using System.Text.Json;
@@ -51,9 +53,9 @@ public sealed class OlxPipelineTests
         await using var scope = provider.CreateAsyncScope();
         var registry = scope.ServiceProvider.GetRequiredService<IRegistrationBroker>();
         Guid tenant = Value(await registry.RegisterTenantAsync(new TenantRegistration { Slug = "olx-test", Name = "OLX test" })).Id;
-        Guid source = Value(await registry.RegisterPostSourceAsync(new PostSourceRegistration
+        Guid source = Value(await registry.Declarer().DeclarePostSourceAsync(new PostSourceRegistration
         {
-            Family = PostSourceFamily.Site, Handle = "www.olx.uz",
+            Family = PostSourceFamily.Site, PostPublisherId = await registry.Declarer().PublisherIdAsync("www.olx.uz"), Handle = "www.olx.uz",
             Posture = PostSourcePosture.OwnFetch, IsAiAllowed = false,
             CheckPolicy = "web-direct",
         })).Id;
@@ -145,9 +147,9 @@ public sealed class OlxPipelineTests
         await using var scope = provider.CreateAsyncScope();
         var registry = scope.ServiceProvider.GetRequiredService<IRegistrationBroker>();
         Value(await registry.RegisterTenantAsync(new TenantRegistration { Slug = "olx-test", Name = "OLX test" }));
-        Guid source = Value(await registry.RegisterPostSourceAsync(new PostSourceRegistration
+        Guid source = Value(await registry.Declarer().DeclarePostSourceAsync(new PostSourceRegistration
         {
-            Family = PostSourceFamily.Site, Handle = "www.olx.uz",
+            Family = PostSourceFamily.Site, PostPublisherId = await registry.Declarer().PublisherIdAsync("www.olx.uz"), Handle = "www.olx.uz",
             Posture = PostSourcePosture.OwnFetch, IsAiAllowed = false,
             CheckPolicy = "web-direct",
         })).Id;

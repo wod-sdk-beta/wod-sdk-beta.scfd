@@ -72,10 +72,7 @@ public sealed class EventContractPagesTests
         // The subscription every page comes from: the event schema under Ocharo's filter and catalog, as `ocharo setup`
         // provisions it, live from now on. Every post below passes the filter unless a case says otherwise.
         string tenantId = await CreateAsync(client, "/api/tenants", new { slug = "events-contract", name = "Events contract" });
-        string postSourceId = await CreateAsync(client, "/api/post-sources", new
-        {
-            family = "site", handle = PostSourceHost, posture = "ownFetch",
-        });
+        string postSourceId = (await new HostSourceDeclarer(host.Services).DeclareSiteAsync(PostSourceHost)).Id.ToString();
         string pipelineId = await CreateAsync(client, "/api/pipelines", new { postSourceId });
         Tick();
         string subscriptionId = await CreateAsync(client, "/api/subscriptions", new

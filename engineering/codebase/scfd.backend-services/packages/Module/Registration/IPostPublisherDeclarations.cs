@@ -4,8 +4,8 @@ using WoW.Two.Sdk.Beta.Be.Sources.PostPublishers.Models;
 
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Registration;
 
-/// <summary>Declares post publishers inside the host; no broker contract or route carries it. The registry files a source
-/// that names no publisher with it, and the source provisioners declare theirs with it until a startup sync does.</summary>
+/// <summary>Declares post publishers inside the host; no broker contract or route carries it. The source provisioners
+/// declare theirs with it until a startup sync does.</summary>
 internal interface IPostPublisherDeclarations
 {
     /// <summary>Declares a publisher of sources; a taken key, or a name taken in any case, returns that publisher

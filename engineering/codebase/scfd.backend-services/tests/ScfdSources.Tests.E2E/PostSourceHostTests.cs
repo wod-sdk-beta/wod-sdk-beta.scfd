@@ -2,11 +2,15 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
 using AwesomeAssertions;
+using Scfd.Tests.Shared;
 using ScfdAdapters.Tests.Shared;
 using Scfd.Api.Configurations;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.Configuration;
+using WoW.Two.Sdk.Beta.Be.Foundation.Results;
+using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
+using WoW.Two.Sdk.Beta.Be.Scfd.Testing.Registration;
 using WoW.Two.Sdk.Beta.Be.ScfdAdapters.Instagram;
 using WoW.Two.Sdk.Beta.Be.ScfdAdapters.Ocharo;
 using WoW.Two.Sdk.Beta.Be.Testing;
@@ -16,7 +20,7 @@ namespace ScfdSources.Tests.E2E;
 public sealed class PostSourceHostTests
 {
     [Fact]
-    public async Task Public_catalog_uses_generic_site_support_and_reserves_pool_registration_for_operators()
+    public async Task Public_catalog_uses_generic_site_support_for_declared_sources_and_reserves_source_changes_for_operators()
     {
         const string operatorKey = "hv_PublicCatalogTestOperator0000000";
         string database = await PostSourcePostgres.NewDatabaseAsync();
@@ -42,20 +46,21 @@ public sealed class PostSourceHostTests
         client.DefaultRequestHeaders.Add("X-Api-Key", operatorKey);
         (await client.GetAsync("/api/ocharo/post-sources/presets")).StatusCode.Should().Be(HttpStatusCode.NotFound);
 
-        var registration = new
+        var declarer = new HostSourceDeclarer(host.Services);
+        var registration = new PostSourceRegistration
         {
-            family = "site", handle = "www.afisha.uz",
-            posture = "ownFetch", checkPolicy = "web-direct", robotsPolicy = "obey",
+            Family = PostSourceFamily.Site, PostPublisherId = await declarer.PublisherIdAsync("afisha.uz"), Handle = "www.afisha.uz",
+            Posture = PostSourcePosture.OwnFetch, CheckPolicy = "web-direct", RobotsPolicy = RobotsPolicy.Obey,
         };
-        string afisha = (await Data(await client.PostAsJsonAsync("/api/post-sources", registration))).GetProperty("id").GetString()!;
+        string afisha = (await declarer.DeclarePostSourceAsync(registration)).ValueOrThrow().Id.ToString();
         JsonElement capabilities = await Data(await client.GetAsync($"/api/post-sources/{afisha}/capabilities"));
 
         capabilities.GetProperty("adapterKey").GetString().Should().Be("generic-site");
         capabilities.GetProperty("configuration").GetProperty("scopeSchema").TryGetProperty("sections", out _)
             .Should().BeFalse();
 
-        string listing = (await Data(await client.PostAsJsonAsync("/api/post-sources",
-            registration with { family = "listing", handle = "olx.uz" }))).GetProperty("id").GetString()!;
+        string listing = (await declarer.DeclarePostSourceAsync(
+            registration with { Family = PostSourceFamily.Listing, Handle = "olx.uz" })).ValueOrThrow().Id.ToString();
 
         (await Data(await client.GetAsync($"/api/post-sources/{listing}/capabilities"))).GetProperty("configuration")
             .GetProperty("readiness").GetString().Should().Be("unavailable");
@@ -67,7 +72,7 @@ public sealed class PostSourceHostTests
         using HttpClient reader = host.GetTestClient();
         reader.DefaultRequestHeaders.Add("X-Api-Key", issued.GetProperty("secret").GetString());
         (await reader.GetAsync($"/api/post-sources")).StatusCode.Should().Be(HttpStatusCode.OK);
-        (await reader.PostAsJsonAsync("/api/post-sources", registration)).StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        (await reader.PutAsJsonAsync($"/api/post-sources/{afisha}", new { name = "Afisha" })).StatusCode.Should().Be(HttpStatusCode.Forbidden);
     }
 
     [Fact]

@@ -71,11 +71,7 @@ public sealed partial class PostSourceAssetsTests
     {
         await using var fixture = await Fixture.CreateAsync();
         var shop = await fixture.PostSourceAsync("site", "shop.example.test", "ownFetch");
-        var other = await DataAsync(await fixture.Client.PostAsJsonAsync("/api/post-sources", new
-        {
-            family = "site", handle = "other.example.test", posture = "ownFetch",
-        }));
-        var otherLane = shop with { PostSource = other.GetProperty("id").GetString()! };
+        var otherLane = shop with { PostSource = await fixture.DeclarePostSourceAsync("site", "other.example.test", "ownFetch") };
         var quiet = await fixture.PostSourceAsync("site", "quiet.example.test", "ownFetch");
         var empty = await fixture.PostSourceAsync("site", "empty.example.test", "ownFetch");
         var paused = await fixture.PostSourceAsync("site", "paused.example.test", "ownFetch");
