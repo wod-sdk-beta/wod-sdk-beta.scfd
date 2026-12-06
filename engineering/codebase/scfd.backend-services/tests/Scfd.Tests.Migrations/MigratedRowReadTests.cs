@@ -29,6 +29,7 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Module.Readers;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module.Search;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module.Sources;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module.Subjects;
+using WoW.Two.Sdk.Beta.Be.Scfd.Module.Subjects.Entities;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module.Tagging;
 using WoW.Two.Sdk.Beta.Be.Scfd.Pipelines;
 using WoW.Two.Sdk.Beta.Be.Scfd.Posts;
@@ -772,25 +773,28 @@ public sealed class MigratedRowReadTests : IAsyncLifetime
         await connection.OpenAsync();
         await using var transaction = await connection.BeginTransactionAsync();
         var seen = DateTimeOffset.UtcNow;
-        var subject = new SubjectRow
+        var subject = new SubjectEntity
         {
             Id = Guid.CreateVersion7(), SubjectType = SubjectJson.Wire(SubjectType.Event), Name = "Tashkent Fashion Week",
             NameKey = SubjectNames.Key("Tashkent Fashion Week"), PrimaryDomain = "style-fashion", Status = SubjectStatus.Active,
-            Cadence = SubjectJson.Wire(Cadence.Unknown), CadenceConfidence = 0, FirstSeenAt = seen, LastSeenAt = seen, IsNew = true,
+            Cadence = SubjectJson.Wire(Cadence.Unknown), CadenceConfidence = 0, FirstSeenAt = seen, LastSeenAt = seen,
         };
-        OccurrenceRow Occurrence(string label, DateOnly starts) => new()
+        OccurrenceEntity Occurrence(string label, DateOnly starts) => new()
         {
             Id = Guid.CreateVersion7(), SubjectId = subject.Id, Label = label, Starts = starts, Precision = "day", Certainty = "estimated",
-            IsPredicted = true, Status = OccurrenceStatus.Scheduled, IsNew = true,
+            IsPredicted = true, Status = OccurrenceStatus.Scheduled,
         };
-        List<OccurrenceRow> rows = [Occurrence("first", new DateOnly(2026, 12, 12)), Occurrence("next", new DateOnly(2027, 12, 12))];
+        List<OccurrenceEntity> rows = [Occurrence("first", new DateOnly(2026, 12, 12)), Occurrence("next", new DateOnly(2027, 12, 12))];
+        var changes = new OccurrenceChanges();
+        foreach (var row in rows)
+            changes.Add(row);
         var events = SubjectEventLog.Diff(null, subject, rows, postId, seen);
         var predicted = SubjectEventLog.Take(subject, rows);
         rows[0].IsPredicted = false;
         rows[0].Certainty = "stated";
         events.AddRange(SubjectEventLog.Diff(predicted, subject, rows, postId, seen));
         await PostgresSubjectRepository.SaveSubjectAsync(connection, transaction, subject, seen, CancellationToken.None);
-        await PostgresSubjectRepository.SaveOccurrencesAsync(connection, transaction, rows, seen, CancellationToken.None);
+        await PostgresSubjectRepository.SaveOccurrencesAsync(connection, transaction, rows, changes, seen, CancellationToken.None);
         await using (var relation = new NpgsqlCommand("""
             INSERT INTO scfd.subject_relations(post_id,subject_id,content_hash,use_case,occurrence_id,role,updates,confidence,created_at,updated_at)
             VALUES(@post,@subject,decode(repeat('ab',32),'hex'),'extract-event',@occurrence,'announcement','{}',1,now(),now())

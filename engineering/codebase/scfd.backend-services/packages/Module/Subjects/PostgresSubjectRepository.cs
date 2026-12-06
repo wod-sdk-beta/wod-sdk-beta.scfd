@@ -5,6 +5,7 @@ using System.Text.Json.Nodes;
 using Npgsql;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module.Tagging;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module.Persistence;
+using WoW.Two.Sdk.Beta.Be.Scfd.Module.Subjects.Entities;
 using WoW.Two.Sdk.Beta.Be.Scfd.Subjects.Enums;
 
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Subjects;
@@ -19,11 +20,12 @@ internal static class PostgresSubjectRepository
 {
     private const string SubjectColumns = """
         e.id,e.subject_type,e.name,e.name_key,e.aliases,e.alias_keys,e.primary_domain,e.facts::text,e.status,e.cadence,
-        e.cadence_confidence,e.first_seen_at,e.last_seen_at,e.merged_into
+        e.cadence_confidence,e.first_seen_at,e.last_seen_at,e.merged_into,e.created_at,e.updated_at
         """;
 
     private const string OccurrenceColumns =
-        "o.id,o.subject_id,o.label,o.starts,o.ends,o.precision,o.certainty,o.is_predicted,o.status,o.place::text,o.history::text";
+        "o.id,o.subject_id,o.label,o.starts,o.ends,o.precision,o.certainty,o.is_predicted,o.status,o.place::text,o.history::text,"
+        + "o.created_at,o.updated_at";
 
     /// <summary>Serializes resolution and operator changes within a container.</summary>
     internal static Task LockAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, CancellationToken ct) =>
@@ -184,10 +186,10 @@ internal static class PostgresSubjectRepository
 
     /// <summary>Reads open event subjects of a container whose name or an alias is similar to one of the keys, with the
     /// best trigram similarity, at least <paramref name="floor"/>, best first.</summary>
-    internal static async Task<List<(SubjectRow Subject, double Score)>> ReadEventCandidatesAsync(NpgsqlConnection connection,
+    internal static async Task<List<(SubjectEntity Subject, double Score)>> ReadEventCandidatesAsync(NpgsqlConnection connection,
         NpgsqlTransaction transaction, IReadOnlyList<string> keys, double floor, CancellationToken ct)
     {
-        var candidates = new List<(SubjectRow, double)>();
+        var candidates = new List<(SubjectEntity, double)>();
         await using var command = connection.Command(transaction, $"""
             SELECT * FROM (
                 SELECT {SubjectColumns},GREATEST(
@@ -199,17 +201,17 @@ internal static class PostgresSubjectRepository
             """, ("keys", keys.ToArray()), ("floor", (float)Math.Max(0, floor - 0.2)));
         await using var reader = await command.ExecuteReaderAsync(ct);
         while (await reader.ReadAsync(ct))
-            candidates.Add((ReadSubject(reader), reader.GetFloat(14)));
+            candidates.Add((ReadSubject(reader), reader.GetFloat(16)));
 
         return candidates;
     }
 
     /// <summary>Reads open listing subjects of a container that could offer the same thing: the same offer type and
     /// city where both are known, most recently seen first.</summary>
-    internal static async Task<List<SubjectRow>> ReadListingCandidatesAsync(NpgsqlConnection connection, NpgsqlTransaction transaction,
+    internal static async Task<List<SubjectEntity>> ReadListingCandidatesAsync(NpgsqlConnection connection, NpgsqlTransaction transaction,
         string? offerType, string? cityKey, CancellationToken ct)
     {
-        var candidates = new List<SubjectRow>();
+        var candidates = new List<SubjectEntity>();
         await using var command = connection.Command(transaction, $"""
             SELECT {SubjectColumns} FROM scfd.subjects e
             WHERE e.subject_type='listing' AND e.merged_into IS NULL
@@ -274,7 +276,7 @@ internal static class PostgresSubjectRepository
     }
 
     /// <summary>Reads a subject, or null.</summary>
-    internal static async Task<SubjectRow?> ReadSubjectAsync(NpgsqlConnection connection, NpgsqlTransaction? transaction, Guid subjectId, CancellationToken ct)
+    internal static async Task<SubjectEntity?> ReadSubjectAsync(NpgsqlConnection connection, NpgsqlTransaction? transaction, Guid subjectId, CancellationToken ct)
     {
         await using var command = connection.Command(transaction, $"SELECT {SubjectColumns} FROM scfd.subjects e WHERE e.id=@id",
             ("id", subjectId));
@@ -284,27 +286,28 @@ internal static class PostgresSubjectRepository
     }
 
     /// <summary>Reads a subject's occurrences, earliest first.</summary>
-    internal static async Task<List<OccurrenceRow>> ReadOccurrencesAsync(NpgsqlConnection connection, NpgsqlTransaction? transaction, Guid subjectId,
+    internal static async Task<List<OccurrenceEntity>> ReadOccurrencesAsync(NpgsqlConnection connection, NpgsqlTransaction? transaction, Guid subjectId,
         CancellationToken ct)
     {
-        var occurrences = new List<OccurrenceRow>();
+        var occurrences = new List<OccurrenceEntity>();
         await using var command = connection.Command(transaction,
             $"SELECT {OccurrenceColumns} FROM scfd.subject_occurrences o WHERE o.subject_id=@subject ORDER BY o.starts,o.id", ("subject", subjectId));
         await using var reader = await command.ExecuteReaderAsync(ct);
         while (await reader.ReadAsync(ct))
-            occurrences.Add(new OccurrenceRow
+            occurrences.Add(new OccurrenceEntity
             {
                 Id = reader.GetGuid(0), SubjectId = reader.GetGuid(1), Label = reader.GetString(2), Starts = reader.GetFieldValue<DateOnly>(3),
                 Ends = reader.IsDBNull(4) ? null : reader.GetFieldValue<DateOnly>(4), Precision = reader.GetString(5),
                 Certainty = reader.GetString(6), IsPredicted = reader.GetBoolean(7), Status = SubjectJson.Read<OccurrenceStatus>(reader.GetString(8)),
                 Place = reader.IsDBNull(9) ? null : SubjectJson.Object(reader.GetString(9)), History = SubjectJson.Array(reader.GetString(10)),
+                CreatedAt = reader.GetFieldValue<DateTimeOffset>(11), UpdatedAt = reader.GetFieldValue<DateTimeOffset>(12),
             });
 
         return occurrences;
     }
 
     /// <summary>Inserts or updates a subject row.</summary>
-    internal static Task SaveSubjectAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, SubjectRow subject, DateTimeOffset now,
+    internal static Task SaveSubjectAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, SubjectEntity subject, DateTimeOffset now,
         CancellationToken ct) =>
         connection.ExecuteAsync(transaction, """
             INSERT INTO scfd.subjects(id,subject_type,name,name_key,aliases,alias_keys,primary_domain,facts,status,cadence,
@@ -321,13 +324,14 @@ internal static class PostgresSubjectRepository
             ("confidence", subject.CadenceConfidence), ("first", subject.FirstSeenAt), ("last", subject.LastSeenAt), ("merged", subject.MergedInto),
             ("now", now));
 
-    /// <summary>Writes the occurrences that changed: inserts new rows, updates dirty ones, deletes removed ones.</summary>
-    internal static async Task SaveOccurrencesAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, IEnumerable<OccurrenceRow> occurrences,
-        DateTimeOffset now, CancellationToken ct)
+    /// <summary>Writes the occurrences that changed: inserts those <paramref name="changes"/> added, updates those it changed,
+    /// deletes those it removed.</summary>
+    internal static async Task SaveOccurrencesAsync(NpgsqlConnection connection, NpgsqlTransaction transaction,
+        IEnumerable<OccurrenceEntity> occurrences, OccurrenceChanges changes, DateTimeOffset now, CancellationToken ct)
     {
-        foreach (var occurrence in occurrences.Where(row => row.IsDeleted && !row.IsNew))
+        foreach (var occurrence in occurrences.Where(changes.IsDeleted))
             await connection.ExecuteAsync(transaction, "DELETE FROM scfd.subject_occurrences WHERE id=@id", ct, ("id", occurrence.Id));
-        foreach (var occurrence in occurrences.Where(row => !row.IsDeleted && (row.IsNew || row.IsDirty)))
+        foreach (var occurrence in occurrences.Where(changes.IsWritten))
             await connection.ExecuteAsync(transaction, """
                 INSERT INTO scfd.subject_occurrences(id,subject_id,label,starts,ends,precision,certainty,is_predicted,status,place,history,
                     created_at,updated_at)
@@ -553,14 +557,15 @@ internal static class PostgresSubjectRepository
         return counts;
     }
 
-    private static SubjectRow ReadSubject(NpgsqlDataReader reader) => new()
+    private static SubjectEntity ReadSubject(NpgsqlDataReader reader) => new()
     {
         Id = reader.GetGuid(0), SubjectType = reader.GetString(1), Name = reader.GetString(2),
         NameKey = reader.GetString(3), Aliases = [.. reader.GetFieldValue<string[]>(4)], AliasKeys = [.. reader.GetFieldValue<string[]>(5)],
         PrimaryDomain = reader.IsDBNull(6) ? null : reader.GetString(6), Facts = SubjectJson.Object(reader.GetString(7)),
         Status = SubjectJson.Read<SubjectStatus>(reader.GetString(8)), Cadence = reader.GetString(9), CadenceConfidence = reader.GetDecimal(10),
         FirstSeenAt = reader.GetFieldValue<DateTimeOffset>(11), LastSeenAt = reader.GetFieldValue<DateTimeOffset>(12),
-        MergedInto = reader.IsDBNull(13) ? null : reader.GetGuid(13),
+        MergedInto = reader.IsDBNull(13) ? null : reader.GetGuid(13), CreatedAt = reader.GetFieldValue<DateTimeOffset>(14),
+        UpdatedAt = reader.GetFieldValue<DateTimeOffset>(15),
     };
 
     private static DateOnly? PostedOn(string? value)

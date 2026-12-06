@@ -9,6 +9,7 @@ using WoW.Two.Sdk.Beta.Be.Foundation.Results;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module.PostExtraction;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module.Tagging;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module.Persistence;
+using WoW.Two.Sdk.Beta.Be.Scfd.Module.Subjects.Entities;
 using WoW.Two.Sdk.Beta.Be.Scfd.Subjects.Enums;
 
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Subjects;
@@ -120,8 +121,8 @@ internal sealed class SubjectBroker(
         await using var transaction = await connection.BeginTransactionAsync(cancellationToken);
         var pair = await PairAsync(connection, transaction, fromId, intoId, cancellationToken);
 
-        if (pair is not Result<(SubjectRow, SubjectRow)>.Success { Value: var (from, into) })
-            return Result<SubjectMergeModel>.Fail(((Result<(SubjectRow, SubjectRow)>.Failure)pair).Error);
+        if (pair is not Result<(SubjectEntity, SubjectEntity)>.Success { Value: var (from, into) })
+            return Result<SubjectMergeModel>.Fail(((Result<(SubjectEntity, SubjectEntity)>.Failure)pair).Error);
         if (from.SubjectType != into.SubjectType)
             return Result<SubjectMergeModel>.Fail(AppErrorFactory.Validation("Only subjects of one type merge."));
         if (await PostgresSubjectRepository.WasKeptApartAsync(connection, transaction, from.Id, into.Id, cancellationToken))
@@ -139,7 +140,7 @@ internal sealed class SubjectBroker(
         {
             if (row.IsPredicted)
             {
-                row.IsDeleted = true;
+                resolver.Changes.Remove(row);
                 continue;
             }
 
@@ -148,19 +149,19 @@ internal sealed class SubjectBroker(
 
             if (match is { IsPredicted: false })
             {
-                Fold(row, match, now);
+                Fold(row, match, resolver.Changes, now);
                 repoint.Add((row.Id, match.Id));
-                row.IsDeleted = true;
+                resolver.Changes.Remove(row);
                 continue;
             }
 
             if (match is { IsPredicted: true })
             {
                 repoint.Add((match.Id, row.Id));
-                match.IsDeleted = true;
+                resolver.Changes.Remove(match);
             }
             row.SubjectId = into.Id;
-            row.IsDirty = true;
+            resolver.Changes.Change(row);
             intoRows.Add(row);
         }
         foreach (var (old, replacement) in repoint)
@@ -169,9 +170,9 @@ internal sealed class SubjectBroker(
         int relations = await PostgresSubjectRepository.MoveRelationsAsync(connection, transaction, from.Id, into.Id, cancellationToken);
         await PostgresSubjectRepository.RedirectMergedAsync(connection, transaction, from.Id, into.Id, now, cancellationToken);
 
-        into.AddAlias(from.Name);
+        SubjectEntityRules.AddAlias(into, from.Name);
         foreach (var alias in from.Aliases)
-            into.AddAlias(alias);
+            SubjectEntityRules.AddAlias(into, alias);
         into.PrimaryDomain ??= from.PrimaryDomain;
         SubjectJson.FillMissing(into.Facts, from.Facts);
         into.FirstSeenAt = from.FirstSeenAt < into.FirstSeenAt ? from.FirstSeenAt : into.FirstSeenAt;
@@ -183,11 +184,13 @@ internal sealed class SubjectBroker(
             resolver.Recompute(into, intoRows);
         from.MergedInto = into.Id;
 
-        await PostgresSubjectRepository.SaveOccurrencesAsync(connection, transaction, intoRows.Concat(fromRows).Distinct(), now, cancellationToken);
+        await PostgresSubjectRepository.SaveOccurrencesAsync(connection, transaction, intoRows.Concat(fromRows).DistinctBy(row => row.Id),
+            resolver.Changes, now, cancellationToken);
         await PostgresSubjectRepository.SaveSubjectAsync(connection, transaction, into, now, cancellationToken);
         await PostgresSubjectRepository.SaveSubjectAsync(connection, transaction, from, now, cancellationToken);
         await SubjectEventLog.AppendAsync(connection, transaction,
-            [SubjectEventLog.Merged(from, into.Id, now), .. SubjectEventLog.Diff(intoBefore, into, intoRows, null, now)], cancellationToken);
+            [SubjectEventLog.Merged(from, into.Id, now), .. SubjectEventLog.Diff(intoBefore, into, intoRows, null, now, resolver.Changes)],
+            cancellationToken);
         await transaction.CommitAsync(cancellationToken);
 
         return Result<SubjectMergeModel>.Ok(new SubjectMergeModel { FromId = from.Id, IntoId = into.Id, Relations = relations, Occurrences = moved });
@@ -203,8 +206,8 @@ internal sealed class SubjectBroker(
         await using var transaction = await connection.BeginTransactionAsync(cancellationToken);
         var pair = await PairAsync(connection, transaction, leftId, rightId, cancellationToken);
 
-        if (pair is not Result<(SubjectRow, SubjectRow)>.Success { Value: var (left, right) })
-            return Result<SubjectKeepApartModel>.Fail(((Result<(SubjectRow, SubjectRow)>.Failure)pair).Error);
+        if (pair is not Result<(SubjectEntity, SubjectEntity)>.Success { Value: var (left, right) })
+            return Result<SubjectKeepApartModel>.Fail(((Result<(SubjectEntity, SubjectEntity)>.Failure)pair).Error);
 
         var now = time.GetUtcNow();
         int created = await PostgresSubjectRepository.KeepApartAsync(connection, transaction, leftId, rightId, now, cancellationToken);
@@ -284,12 +287,13 @@ internal sealed class SubjectBroker(
             var rows = await PostgresSubjectRepository.ReadOccurrencesAsync(connection, transaction, subjectId, ct);
             var before = SubjectEventLog.Take(subject, rows);
             var (cadence, confidence) = (subject.Cadence, subject.CadenceConfidence);
-            new SubjectResolver(connection, transaction, options, now).Recompute(subject, rows);
-            var events = SubjectEventLog.Diff(before, subject, rows, null, now);
+            var resolver = new SubjectResolver(connection, transaction, options, now);
+            resolver.Recompute(subject, rows);
+            var events = SubjectEventLog.Diff(before, subject, rows, null, now, resolver.Changes);
             if (events.Count == 0)
                 continue;
 
-            await PostgresSubjectRepository.SaveOccurrencesAsync(connection, transaction, rows, now, ct);
+            await PostgresSubjectRepository.SaveOccurrencesAsync(connection, transaction, rows, resolver.Changes, now, ct);
             if (subject.Cadence != cadence || subject.CadenceConfidence != confidence)
                 await PostgresSubjectRepository.SaveSubjectAsync(connection, transaction, subject, now, ct);
             await SubjectEventLog.AppendAsync(connection, transaction, events, ct);
@@ -329,28 +333,28 @@ internal sealed class SubjectBroker(
         return Result<SubjectResolveModel>.Ok(new SubjectResolveModel { PostId = postId, Outcomes = outcomes });
     }
 
-    private static async Task<Result<(SubjectRow, SubjectRow)>> PairAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid leftId,
-        Guid rightId, CancellationToken ct)
+    private static async Task<Result<(SubjectEntity, SubjectEntity)>> PairAsync(NpgsqlConnection connection, NpgsqlTransaction transaction,
+        Guid leftId, Guid rightId, CancellationToken ct)
     {
         var left = await PostgresSubjectRepository.ReadSubjectAsync(connection, transaction, leftId, ct);
         var right = await PostgresSubjectRepository.ReadSubjectAsync(connection, transaction, rightId, ct);
 
         if (left is null || right is null)
-            return Result<(SubjectRow, SubjectRow)>.Fail(AppErrorFactory.NotFound("Both subjects must exist."));
+            return Result<(SubjectEntity, SubjectEntity)>.Fail(AppErrorFactory.NotFound("Both subjects must exist."));
 
         await PostgresSubjectRepository.LockAsync(connection, transaction, ct);
         left = (await PostgresSubjectRepository.ReadSubjectAsync(connection, transaction, leftId, ct))!;
         right = (await PostgresSubjectRepository.ReadSubjectAsync(connection, transaction, rightId, ct))!;
 
         if (left.MergedInto is not null || right.MergedInto is not null)
-            return Result<(SubjectRow, SubjectRow)>.Fail(AppErrorFactory.Conflict("A merged subject takes no further merge or split."));
+            return Result<(SubjectEntity, SubjectEntity)>.Fail(AppErrorFactory.Conflict("A merged subject takes no further merge or split."));
 
-        return Result<(SubjectRow, SubjectRow)>.Ok((left, right));
+        return Result<(SubjectEntity, SubjectEntity)>.Ok((left, right));
     }
 
     /// <summary>Folds an occurrence of the merged subject into the same edition of the one that stays: its history joins,
     /// stated dates replace estimated ones, and a status beyond <c>scheduled</c> carries over.</summary>
-    private static void Fold(OccurrenceRow from, OccurrenceRow into, DateTimeOffset now)
+    private static void Fold(OccurrenceEntity from, OccurrenceEntity into, OccurrenceChanges changes, DateTimeOffset now)
     {
         foreach (var entry in from.History)
             into.History.Add(entry?.DeepClone());
@@ -369,10 +373,10 @@ internal sealed class SubjectBroker(
             ["field"] = "merged", ["from"] = from.Id.ToString("D"), ["to"] = into.Id.ToString("D"),
             ["at"] = now.ToUniversalTime().ToString("O", System.Globalization.CultureInfo.InvariantCulture),
         });
-        into.IsDirty = true;
+        changes.Change(into);
     }
 
-    private static SubjectModel Model(SubjectRow subject) => new()
+    private static SubjectModel Model(SubjectEntity subject) => new()
     {
         Id = subject.Id, SubjectType = subject.SubjectType, Name = subject.Name, NameKey = subject.NameKey,
         Aliases = subject.Aliases, PrimaryDomain = subject.PrimaryDomain, Facts = Element(subject.Facts)!.Value, Status = subject.Status,
@@ -380,7 +384,7 @@ internal sealed class SubjectBroker(
         LastSeenAtUtc = subject.LastSeenAt, MergedInto = subject.MergedInto,
     };
 
-    private static SubjectOccurrenceModel Model(OccurrenceRow row) => new()
+    private static SubjectOccurrenceModel Model(OccurrenceEntity row) => new()
     {
         Id = row.Id, Label = row.Label, Starts = row.Starts, Ends = row.Ends, Precision = row.Precision, Certainty = row.Certainty,
         IsPredicted = row.IsPredicted, Status = row.Status, Place = Element(row.Place), History = Element(row.History)!.Value,

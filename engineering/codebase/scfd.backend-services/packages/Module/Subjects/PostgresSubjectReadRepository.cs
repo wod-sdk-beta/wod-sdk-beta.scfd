@@ -5,6 +5,7 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Subjects;
 using WoW.Two.Sdk.Beta.Be.Scfd.Extraction;
 using WoW.Two.Sdk.Beta.Be.Scfd.Subjects.Enums;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module.Persistence;
+using WoW.Two.Sdk.Beta.Be.Scfd.Module.Subjects.Entities;
 
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Subjects;
 
@@ -37,7 +38,7 @@ internal static class PostgresSubjectReadRepository
     private const string OccurrenceColumns = "o.id,o.label,o.starts,o.ends,o.precision,o.certainty,o.is_predicted,o.status,o.place::text";
 
     /// <summary>Reads a subject, following merges to the one that stays; null when there is no such subject.</summary>
-    internal static async Task<SubjectRow?> ResolveAsync(NpgsqlConnection connection, Guid subjectId, CancellationToken ct)
+    internal static async Task<SubjectEntity?> ResolveAsync(NpgsqlConnection connection, Guid subjectId, CancellationToken ct)
     {
         var subject = await PostgresSubjectRepository.ReadSubjectAsync(connection, null, subjectId, ct);
         for (int hop = 0; subject?.MergedInto is { } into && hop < 10; hop++)

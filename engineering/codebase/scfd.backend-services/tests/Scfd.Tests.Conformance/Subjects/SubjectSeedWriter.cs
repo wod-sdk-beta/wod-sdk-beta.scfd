@@ -3,6 +3,7 @@ using System.Text.Json.Nodes;
 using Npgsql;
 using WoW.Two.Sdk.Beta.Be.Scfd.Subjects;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module.Subjects;
+using WoW.Two.Sdk.Beta.Be.Scfd.Module.Subjects.Entities;
 using WoW.Two.Sdk.Beta.Be.Scfd.Testing.Subjects;
 using WoW.Two.Sdk.Beta.Be.Scfd.Subjects.Enums;
 
@@ -17,24 +18,26 @@ internal static class SubjectSeedWriter
         await using var connection = new NpgsqlConnection(connectionString);
         await connection.OpenAsync();
         await using var transaction = await connection.BeginTransactionAsync();
-        var subject = new SubjectRow
+        var subject = new SubjectEntity
         {
             Id = seed.Id, SubjectType = SubjectJson.Wire(seed.SubjectType), Name = seed.Name, NameKey = SubjectNames.Key(seed.Name),
             PrimaryDomain = seed.PrimaryDomain, Status = seed.Status, Cadence = SubjectJson.Wire(seed.Cadence), CadenceConfidence = seed.Cadence == Cadence.Unknown ? 0 : 0.8m,
-            FirstSeenAt = seed.SeenAtUtc, LastSeenAt = seed.SeenAtUtc, IsNew = true,
+            FirstSeenAt = seed.SeenAtUtc, LastSeenAt = seed.SeenAtUtc,
         };
         foreach (var alias in seed.Aliases)
-            subject.AddAlias(alias);
-        var rows = seed.Occurrences.Select(occurrence => new OccurrenceRow
+            SubjectEntityRules.AddAlias(subject, alias);
+        var rows = seed.Occurrences.Select(occurrence => new OccurrenceEntity
         {
             Id = occurrence.Id, SubjectId = seed.Id, Label = occurrence.Label, Starts = occurrence.Starts, Ends = occurrence.Ends,
             Precision = SubjectJson.Wire(occurrence.Precision), Certainty = SubjectJson.Wire(occurrence.Certainty), IsPredicted = occurrence.IsPredicted, Status = occurrence.Status,
             Place = occurrence.Place is { } place
                 ? new JsonObject { ["venue"] = place.Venue, ["city"] = place.City, ["country"] = place.Country } : null,
-            IsNew = true,
         }).ToList();
+        var changes = new OccurrenceChanges();
+        foreach (var row in rows)
+            changes.Add(row);
         await PostgresSubjectRepository.SaveSubjectAsync(connection, transaction, subject, seed.SeenAtUtc, CancellationToken.None);
-        await PostgresSubjectRepository.SaveOccurrencesAsync(connection, transaction, rows, seed.SeenAtUtc, CancellationToken.None);
+        await PostgresSubjectRepository.SaveOccurrencesAsync(connection, transaction, rows, changes, seed.SeenAtUtc, CancellationToken.None);
         foreach (var relation in seed.Relations)
         {
             await using var command = new NpgsqlCommand("""

@@ -2,6 +2,7 @@ using System.Text.Json.Nodes;
 using AwesomeAssertions;
 using WoW.Two.Sdk.Beta.Be.Scfd.Subjects;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module.Subjects;
+using WoW.Two.Sdk.Beta.Be.Scfd.Module.Subjects.Entities;
 using WoW.Two.Sdk.Beta.Be.Scfd.Subjects.Enums;
 
 namespace Scfd.Tests.Unit.Subjects;
@@ -62,11 +63,12 @@ public sealed class SubjectEventLogTests
         var subject = Subject();
         var old = Row(subject, new DateOnly(2026, 10, 19), predicted: true);
         var before = SubjectEventLog.Take(subject, [old]);
-        old.IsDeleted = true;
+        var changes = new OccurrenceChanges();
+        changes.Remove(old);
         var moved = Row(subject, new DateOnly(2026, 11, 2), predicted: true);
 
-        var replaced = SubjectEventLog.Diff(before, subject, [old, moved], Post, At);
-        var removed = SubjectEventLog.Diff(before, subject, [old], Post, At);
+        var replaced = SubjectEventLog.Diff(before, subject, [old, moved], Post, At, changes);
+        var removed = SubjectEventLog.Diff(before, subject, [old], Post, At, changes);
 
         replaced.Should().ContainSingle().Which.Type.Should().Be(SubjectEventType.OccurrencePredicted);
         replaced[0].Payload["replacesOccurrenceId"]!.GetValue<string>().Should().Be(old.Id.ToString("D"));
@@ -141,16 +143,16 @@ public sealed class SubjectEventLogTests
         SubjectEventLog.Model(row).Place.Should().BeNull();
     }
 
-    private static SubjectRow Subject(string type = "event") => new()
+    private static SubjectEntity Subject(string type = "event") => new()
     {
         Id = Guid.NewGuid(), SubjectType = type, Name = "Tashkent Fashion Week", NameKey = "fashion tashkent week",
         PrimaryDomain = "style-fashion", FirstSeenAt = At, LastSeenAt = At,
     };
 
-    private static OccurrenceRow Row(SubjectRow subject, DateOnly starts, bool predicted = false) => new()
+    private static OccurrenceEntity Row(SubjectEntity subject, DateOnly starts, bool predicted = false) => new()
     {
         Id = Guid.NewGuid(), SubjectId = subject.Id, Label = starts.Year.ToString(System.Globalization.CultureInfo.InvariantCulture), Starts = starts,
         Ends = starts.AddDays(5), Precision = "day", Certainty = predicted ? "estimated" : "stated", IsPredicted = predicted, Status = OccurrenceStatus.Scheduled,
-        Place = new JsonObject { ["venue"] = "Uzexpocentre", ["city"] = "Tashkent", ["country"] = "Uzbekistan" }, IsNew = true,
+        Place = new JsonObject { ["venue"] = "Uzexpocentre", ["city"] = "Tashkent", ["country"] = "Uzbekistan" },
     };
 }

@@ -31,23 +31,25 @@ internal sealed record SubjectSnapshot(SubjectStatus Status, string Cadence, Jso
 internal static class SubjectEventLog
 {
     /// <summary>Takes the state the feed compares a change against.</summary>
-    internal static SubjectSnapshot Take(SubjectRow subject, IEnumerable<OccurrenceRow> rows) =>
-        new(subject.Status, subject.Cadence, Price(subject), rows.Where(row => !row.IsDeleted).ToDictionary(row => row.Id, Model));
+    internal static SubjectSnapshot Take(SubjectEntity subject, IEnumerable<OccurrenceEntity> rows) =>
+        new(subject.Status, subject.Cadence, Price(subject), rows.ToDictionary(row => row.Id, Model));
 
     /// <summary>Lists the events a change made, in the order a consumer applies them.</summary>
     /// <param name="before">The state before the change; null for a subject the change created.</param>
     /// <param name="subject">The subject after the change.</param>
-    /// <param name="rows">Its occurrences after the change; deleted rows are skipped.</param>
+    /// <param name="rows">Its occurrences after the change; rows <paramref name="changes"/> removed are skipped.</param>
     /// <param name="postId">The post whose resolution made the change.</param>
     /// <param name="at">When.</param>
-    internal static List<SubjectEventEntity> Diff(SubjectSnapshot? before, SubjectRow subject, IEnumerable<OccurrenceRow> rows, Guid? postId, DateTimeOffset at)
+    /// <param name="changes">The occurrences the change removed; none when null.</param>
+    internal static List<SubjectEventEntity> Diff(SubjectSnapshot? before, SubjectEntity subject, IEnumerable<OccurrenceEntity> rows, Guid? postId,
+        DateTimeOffset at, OccurrenceChanges? changes = null)
     {
         var events = new List<SubjectEventEntity>();
         if (before is null)
             events.Add(Event(SubjectEventType.SubjectCreated, subject, postId, at));
 
         var known = before?.Occurrences ?? new Dictionary<Guid, OccurrenceModel>();
-        var live = rows.Where(row => !row.IsDeleted && row.SubjectId == subject.Id).OrderBy(row => row.Starts).ThenBy(row => row.Id).ToList();
+        var live = rows.Where(row => changes?.IsRemoved(row) != true && row.SubjectId == subject.Id).OrderBy(row => row.Starts).ThenBy(row => row.Id).ToList();
         var liveIds = live.Select(row => row.Id).ToHashSet();
         var withdrawn = new Queue<OccurrenceModel>(known.Values.Where(old => old.IsPredicted && !liveIds.Contains(old.Id))
             .OrderBy(old => old.Starts).ThenBy(old => old.Id));
@@ -65,11 +67,11 @@ internal static class SubjectEventLog
                 continue;
             }
 
-            var changes = Updates(old, now);
+            var updates = Updates(old, now);
             if (old.IsPredicted && !now.IsPredicted)
-                events.Add(Event(SubjectEventType.OccurrenceConfirmed, subject, postId, at, now, old, changes));
-            else if (!now.IsPredicted && changes.Count > 0)
-                events.Add(Event(SubjectEventType.OccurrenceUpdated, subject, postId, at, now, old, changes));
+                events.Add(Event(SubjectEventType.OccurrenceConfirmed, subject, postId, at, now, old, updates));
+            else if (!now.IsPredicted && updates.Count > 0)
+                events.Add(Event(SubjectEventType.OccurrenceUpdated, subject, postId, at, now, old, updates));
         }
         foreach (var gone in withdrawn.Concat(known.Values.Where(old => !old.IsPredicted && !liveIds.Contains(old.Id))))
             events.Add(Event(SubjectEventType.OccurrenceRemoved, subject, postId, at, gone));
@@ -91,11 +93,11 @@ internal static class SubjectEventLog
     }
 
     /// <summary>Builds the event of a subject merged into another.</summary>
-    internal static SubjectEventEntity Merged(SubjectRow from, Guid into, DateTimeOffset at) =>
+    internal static SubjectEventEntity Merged(SubjectEntity from, Guid into, DateTimeOffset at) =>
         Event(SubjectEventType.SubjectMerged, from, null, at, related: into);
 
     /// <summary>Builds the event of a subject an operator keeps apart from another.</summary>
-    internal static SubjectEventEntity Split(SubjectRow subject, Guid other, DateTimeOffset at) =>
+    internal static SubjectEventEntity Split(SubjectEntity subject, Guid other, DateTimeOffset at) =>
         Event(SubjectEventType.SubjectSplit, subject, null, at, related: other);
 
     /// <summary>Appends events inside the changing transaction.</summary>
@@ -111,8 +113,8 @@ internal static class SubjectEventLog
                 ("payload", row.Payload.ToJsonString()));
     }
 
-    /// <summary>Returns an occurrence row as the contract shows it.</summary>
-    internal static OccurrenceModel Model(OccurrenceRow row) => new()
+    /// <summary>Returns an occurrence as the contract shows it.</summary>
+    internal static OccurrenceModel Model(OccurrenceEntity row) => new()
     {
         Id = row.Id, Label = row.Label, Starts = row.Starts, Ends = row.Ends, Precision = SubjectJson.Read<DatePrecision>(row.Precision), Certainty = SubjectJson.Read<DateCertainty>(row.Certainty),
         IsPredicted = row.IsPredicted, Status = row.Status, Place = Place(row.Place),
@@ -145,12 +147,12 @@ internal static class SubjectEventLog
         return changes;
     }
 
-    private static JsonObject Price(SubjectRow subject) => new()
+    private static JsonObject Price(SubjectEntity subject) => new()
     {
         ["priceSpread"] = subject.Facts["priceSpread"]?.DeepClone(), ["prices"] = subject.Facts["prices"]?.DeepClone(),
     };
 
-    private static SubjectEventEntity Event(SubjectEventType type, SubjectRow subject, Guid? postId, DateTimeOffset at, OccurrenceModel? occurrence = null,
+    private static SubjectEventEntity Event(SubjectEventType type, SubjectEntity subject, Guid? postId, DateTimeOffset at, OccurrenceModel? occurrence = null,
         OccurrenceModel? previous = null, IReadOnlyList<SubjectEventUpdate>? changes = null, Guid? related = null, Guid? replaces = null)
     {
         var payload = new JsonObject { ["name"] = subject.Name, ["status"] = SubjectJson.Wire(subject.Status), ["cadence"] = subject.Cadence };
