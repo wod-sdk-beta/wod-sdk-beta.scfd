@@ -53,7 +53,7 @@ pair; a change takes the next free number. Source readers add no schema.
 - A discovery counts its failed detail fetches in a row in `scfd.discoveries.detail_attempts` (`039-discovery-attempts`;
   existing rows start at 0). Each failure waits 5 min × 2^(n-1), capped at 24 h; the 8th parks the discovery: it stays
   `failed` with `next_detail_at` `infinity` (the column is NOT NULL, and the console reads it), so no seed selects it until
-  a catalog shows its listing changed. A capture or a gone finding resets the count (`Engine/DiscoveryStore`). Its rollback
+  a catalog shows its listing changed. A capture or a gone finding resets the count (`Engine/PostgresDiscoveryRepository`). Its rollback
   drops the column and makes a parked discovery due again, since older code never parks.
 - SCFD holds one shared pool and no containers (v0.4): `042-drop-containers` drops `scfd.containers` and every `container_id` column and rebuilds the keys and indexes
   that named it (`ix_link_events_container` is now `ix_link_events_at`, `ix_subscriptions_selectors` is gone). Its Apply stops when `scfd.containers` holds more than one row;

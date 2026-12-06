@@ -64,7 +64,7 @@ internal sealed class RentalTermsV2Processor(IServiceProvider services, IOptions
 
         // A newer capture of the link whose description did not change (a price or photo edit) keeps the answer already checked
         // against that description under the same route and prompt, so the model is not paid again for it.
-        if (await ProcessingStore.FindReusableAsync(services, input, Key, DescriptionHash(input.Text), cancellationToken) is { } stored)
+        if (await PostgresProcessingRepository.FindReusableAsync(services, input, Key, DescriptionHash(input.Text), cancellationToken) is { } stored)
             return await input.Trace.RunOperationAsync("call-model", () => Task.FromResult(Reused(stored)),
                 _ => new(StepOperationStatus.Skipped, Input: 1, Output: 1,
                     Message: "Reused the answer to an earlier capture with the same description."));

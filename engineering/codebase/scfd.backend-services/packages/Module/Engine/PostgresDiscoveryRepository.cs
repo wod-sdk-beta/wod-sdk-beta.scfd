@@ -9,7 +9,7 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Steps;
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Engine;
 
 /// <summary>Stores catalog checkpoints and listing identities beyond the lifetime of a run.</summary>
-internal static class DiscoveryStore
+internal static class PostgresDiscoveryRepository
 {
     /// <summary>The failed detail fetches in a row after which a discovery is parked: it keeps the state <c>failed</c>, its
     /// next detail time becomes <c>infinity</c>, so no seed selects it, until a catalog shows its listing changed.</summary>

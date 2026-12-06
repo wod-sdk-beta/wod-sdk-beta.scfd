@@ -9,21 +9,21 @@ public sealed class DiscoveryBackoffTests
     [Fact]
     public void DetailRetryAfter_ShouldDoubleFromFiveMinutesUntilTheDiscoveryParks()
     {
-        Enumerable.Range(1, DiscoveryStore.DetailAttemptLimit - 1).Select(DiscoveryStore.DetailRetryAfter)
+        Enumerable.Range(1, PostgresDiscoveryRepository.DetailAttemptLimit - 1).Select(PostgresDiscoveryRepository.DetailRetryAfter)
             .Select(wait => wait.TotalMinutes).Should().Equal(5, 10, 20, 40, 80, 160, 320);
-        DiscoveryStore.DetailAttemptLimit.Should().Be(8, "the 8th failure in a row parks the discovery");
+        PostgresDiscoveryRepository.DetailAttemptLimit.Should().Be(8, "the 8th failure in a row parks the discovery");
     }
 
     [Fact]
     public void DetailRetryAfter_ShouldCapTheWaitAt24Hours()
     {
-        DiscoveryStore.DetailRetryAfter(9).Should().Be(TimeSpan.FromMinutes(1280), "5 min × 2^8 is still under the cap");
-        DiscoveryStore.DetailRetryAfter(10).Should().Be(TimeSpan.FromHours(24), "5 min × 2^9 passes it");
-        DiscoveryStore.DetailRetryAfter(64).Should().Be(TimeSpan.FromHours(24));
-        DiscoveryStore.DetailRetryAfter(int.MaxValue).Should().Be(TimeSpan.FromHours(24), "the doubling stops at the cap");
+        PostgresDiscoveryRepository.DetailRetryAfter(9).Should().Be(TimeSpan.FromMinutes(1280), "5 min × 2^8 is still under the cap");
+        PostgresDiscoveryRepository.DetailRetryAfter(10).Should().Be(TimeSpan.FromHours(24), "5 min × 2^9 passes it");
+        PostgresDiscoveryRepository.DetailRetryAfter(64).Should().Be(TimeSpan.FromHours(24));
+        PostgresDiscoveryRepository.DetailRetryAfter(int.MaxValue).Should().Be(TimeSpan.FromHours(24), "the doubling stops at the cap");
     }
 
     [Fact]
     public void DetailRetryAfter_ShouldRefuseAnAttemptBelowOne() =>
-        FluentActions.Invoking(() => DiscoveryStore.DetailRetryAfter(0)).Should().Throw<ArgumentOutOfRangeException>();
+        FluentActions.Invoking(() => PostgresDiscoveryRepository.DetailRetryAfter(0)).Should().Throw<ArgumentOutOfRangeException>();
 }

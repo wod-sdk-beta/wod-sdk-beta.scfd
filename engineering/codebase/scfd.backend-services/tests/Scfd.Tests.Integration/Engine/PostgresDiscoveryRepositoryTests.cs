@@ -10,7 +10,7 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Runs;
 namespace Scfd.Tests.Integration.Engine;
 
 /// <summary>Exercises durable discovery identity, detail state and section membership through staged runs.</summary>
-public sealed class DiscoveryStoreTests
+public sealed class PostgresDiscoveryRepositoryTests
 {
     private const string Host = "discovery.example.test";
     private const string Catalog = "https://" + Host + "/sitemap.xml";
@@ -67,10 +67,10 @@ public sealed class DiscoveryStoreTests
         var id = await host.ScalarAsync<Guid>("SELECT id FROM scfd.discoveries");
         host.Fetcher.Set(Detail, (_, _) => Task.FromResult(TimedOut()));
 
-        for (int attempt = 1; attempt < DiscoveryStore.DetailAttemptLimit; attempt++)
+        for (int attempt = 1; attempt < PostgresDiscoveryRepository.DetailAttemptLimit; attempt++)
         {
             await FollowUpAsync(host, registration.PipelineId);
-            var wait = DiscoveryStore.DetailRetryAfter(attempt);
+            var wait = PostgresDiscoveryRepository.DetailRetryAfter(attempt);
 
             (await AttemptsAsync(host, id)).Should().Be(attempt);
             (await host.ScalarAsync<DateTimeOffset>("SELECT next_detail_at FROM scfd.discoveries WHERE id=@id", ("id", id)))
@@ -82,16 +82,16 @@ public sealed class DiscoveryStoreTests
         }
         await FollowUpAsync(host, registration.PipelineId);
 
-        (await AttemptsAsync(host, id)).Should().Be(DiscoveryStore.DetailAttemptLimit);
+        (await AttemptsAsync(host, id)).Should().Be(PostgresDiscoveryRepository.DetailAttemptLimit);
         (await host.ScalarAsync<string>("SELECT detail_state FROM scfd.discoveries WHERE id=@id", ("id", id))).Should().Be("failed");
         (await host.ScalarAsync<bool>("SELECT next_detail_at='infinity' FROM scfd.discoveries WHERE id=@id", ("id", id))).Should().BeTrue();
-        host.Fetcher.Calls.Count(url => url == Detail).Should().Be(DiscoveryStore.DetailAttemptLimit);
+        host.Fetcher.Calls.Count(url => url == Detail).Should().Be(PostgresDiscoveryRepository.DetailAttemptLimit);
 
         host.Clock.Advance(TimeSpan.FromDays(30));
         await StartFollowUpAsync(host, registration.PipelineId);
 
         (await host.DrainAsync()).Should().Be(0, "no seed selects a parked discovery");
-        host.Fetcher.Calls.Count(url => url == Detail).Should().Be(DiscoveryStore.DetailAttemptLimit);
+        host.Fetcher.Calls.Count(url => url == Detail).Should().Be(PostgresDiscoveryRepository.DetailAttemptLimit);
         using var scope = host.Services.CreateScope();
         var stages = scope.ServiceProvider.GetRequiredService<PipelineStages>();
         (await stages.DiscoveriesAsync(registration.PipelineId, "failed", 0, 10, CancellationToken.None))
@@ -111,13 +111,13 @@ public sealed class DiscoveryStoreTests
         host.Fetcher.Set(Detail, (_, _) => Task.FromResult(TimedOut()));
 
         await FollowUpAsync(host, registration.PipelineId);
-        host.Clock.Advance(DiscoveryStore.DetailRetryAfter(1));
+        host.Clock.Advance(PostgresDiscoveryRepository.DetailRetryAfter(1));
         await FollowUpAsync(host, registration.PipelineId);
 
         (await AttemptsAsync(host, id)).Should().Be(2);
 
         host.Fetcher.Set(Detail, EventPage);
-        host.Clock.Advance(DiscoveryStore.DetailRetryAfter(2));
+        host.Clock.Advance(PostgresDiscoveryRepository.DetailRetryAfter(2));
         await FollowUpAsync(host, registration.PipelineId);
 
         (await host.ScalarAsync<string>("SELECT detail_state FROM scfd.discoveries WHERE id=@id", ("id", id))).Should().Be("captured");
@@ -134,7 +134,7 @@ public sealed class DiscoveryStoreTests
         var id = await host.ScalarAsync<Guid>("SELECT id FROM scfd.discoveries");
         await host.ExecuteAsync("""
             UPDATE scfd.discoveries SET detail_state='failed',detail_attempts=@limit,next_detail_at='infinity' WHERE id=@id
-            """, ("limit", DiscoveryStore.DetailAttemptLimit), ("id", id));
+            """, ("limit", PostgresDiscoveryRepository.DetailAttemptLimit), ("id", id));
 
         await RunAsync(host, registration.PipelineId, WorkKind.PostPreviewCapture);
 
@@ -147,14 +147,14 @@ public sealed class DiscoveryStoreTests
         (await host.ScalarAsync<string>("SELECT detail_state FROM scfd.discoveries WHERE id=@id", ("id", id))).Should().Be("pending");
         (await host.ScalarAsync<DateTimeOffset>("SELECT next_detail_at FROM scfd.discoveries WHERE id=@id", ("id", id)))
             .Should().Be(host.Clock.GetUtcNow(), "a changed listing is due at once");
-        (await AttemptsAsync(host, id)).Should().Be(DiscoveryStore.DetailAttemptLimit, "only a capture or a gone finding resets the count");
+        (await AttemptsAsync(host, id)).Should().Be(PostgresDiscoveryRepository.DetailAttemptLimit, "only a capture or a gone finding resets the count");
 
         host.Fetcher.Set(Detail, (_, _) => Task.FromResult(TimedOut()));
         await FollowUpAsync(host, registration.PipelineId);
 
         (await host.ScalarAsync<bool>("SELECT detail_state='failed' AND next_detail_at='infinity' FROM scfd.discoveries WHERE id=@id",
             ("id", id))).Should().BeTrue("one more failure parks it again");
-        (await AttemptsAsync(host, id)).Should().Be(DiscoveryStore.DetailAttemptLimit + 1);
+        (await AttemptsAsync(host, id)).Should().Be(PostgresDiscoveryRepository.DetailAttemptLimit + 1);
     }
 
     [Fact]

@@ -68,7 +68,10 @@ internal static class RunPlanner
 
         var steps = StageSteps(descriptor, kind);
         if (kind == WorkKind.PostContentProcessing)
-            descriptor = descriptor with { Steps = [.. descriptor.Steps, new StepDescriptor { Key = ProcessingStore.Step, Role = StepRole.Extract }] };
+            descriptor = descriptor with
+            {
+                Steps = [.. descriptor.Steps, new StepDescriptor { Key = PostgresProcessingRepository.Step, Role = StepRole.Extract }],
+            };
         var catalog = kind == WorkKind.PostPreviewCapture ? DiscoverySection(adapter, source, pipeline.Scope) : null;
         bool available = steps.Count > 0 && (kind != WorkKind.PostPreviewCapture || catalog is not null);
 
@@ -76,12 +79,12 @@ internal static class RunPlanner
         // no_items runs; the scheduler passes the slot without stamping it. A Post FollowUp Capture that fails at queue time still records its
         // failure, and a manual Post FollowUp Capture still records no_items.
         if (kind == WorkKind.PostFollowUpCapture && scheduleId is not null && available
-            && !await DiscoveryStore.AnyDueAsync(connection, transaction, pipeline, source, now, ct))
+            && !await PostgresDiscoveryRepository.AnyDueAsync(connection, transaction, pipeline, source, now, ct))
             return Result<Guid>.Fail(AppErrorFactory.Conflict("Nothing is due to collect."));
         // A scheduled Post Content Processing slot with no reading to process passes the same way; a run started by hand still
         // records no_items.
         if (kind == WorkKind.PostContentProcessing && scheduleId is not null && available
-            && !await ProcessingStore.AnyDueAsync(connection, transaction, pipeline, source, stage!, now, ct))
+            && !await PostgresProcessingRepository.AnyDueAsync(connection, transaction, pipeline, source, stage!, now, ct))
             return Result<Guid>.Fail(AppErrorFactory.Conflict("Nothing is due to process."));
 
         string? initialTarget = null;
@@ -124,7 +127,7 @@ internal static class RunPlanner
         var frozen = new FrozenRun(pipeline with { Limits = limits }, source, adapter?.Key ?? "unavailable", descriptor)
         {
             Kind = kind, Stage = stage,
-            CatalogEntry = kind == WorkKind.PostPreviewCapture && initialTarget is not null ? DiscoveryStore.Address(initialTarget) : null,
+            CatalogEntry = kind == WorkKind.PostPreviewCapture && initialTarget is not null ? PostgresDiscoveryRepository.Address(initialTarget) : null,
         };
         Guid runId = Guid.CreateVersion7(now);
         int inserted = await EngineSql.ExecuteAsync(connection, transaction,
@@ -160,16 +163,16 @@ internal static class RunPlanner
 
         if (kind == WorkKind.PostPreviewCapture)
         {
-            await DiscoveryStore.SeedCatalogAsync(connection, transaction, frozen, runId, steps[0], frozen.CatalogEntry!,
+            await PostgresDiscoveryRepository.SeedCatalogAsync(connection, transaction, frozen, runId, steps[0], frozen.CatalogEntry!,
                 restart: wholeWalk, now, ct);
         }
         else if (kind == WorkKind.PostFollowUpCapture)
         {
-            await DiscoveryStore.SeedDetailsAsync(connection, transaction, frozen, runId, steps[0], now, ct);
+            await PostgresDiscoveryRepository.SeedDetailsAsync(connection, transaction, frozen, runId, steps[0], now, ct);
         }
         else if (kind == WorkKind.PostContentProcessing)
         {
-            await ProcessingStore.SeedAsync(connection, transaction, frozen, runId, now, ct);
+            await PostgresProcessingRepository.SeedAsync(connection, transaction, frozen, runId, now, ct);
         }
         else if (kind is WorkKind.Check or WorkKind.Refresh)
         {
@@ -228,7 +231,7 @@ internal static class RunPlanner
             .Where(key => descriptor.Steps.Any(step => step.Key == key && step.Role == StepRole.Enumerate)).ToArray(),
         WorkKind.PostFollowUpCapture => descriptor.Steps.Where(step => step.Role == StepRole.Detail && !step.IsOptional)
             .Select(step => step.Key).Take(1).ToArray(),
-        WorkKind.PostContentProcessing => [ProcessingStore.Step],
+        WorkKind.PostContentProcessing => [PostgresProcessingRepository.Step],
         _ => descriptor.Plans.GetValueOrDefault(kind) ?? [],
     };
 
@@ -280,7 +283,7 @@ internal static class RunPlanner
         if (step.IsOptional && change?.IsEnabled != true)
             return EnqueueResult.Skipped;
 
-        string address = frozen.Kind == WorkKind.PostContentProcessing ? target.Target : DiscoveryStore.Address(target.Target);
+        string address = frozen.Kind == WorkKind.PostContentProcessing ? target.Target : PostgresDiscoveryRepository.Address(target.Target);
         if (frozen.Pipeline.Limits.MaxPages is { } pageLimit && PageSteps(frozen) is var pageSteps
             && pageSteps.Contains(step.Key, StringComparer.Ordinal))
         {
@@ -298,7 +301,7 @@ internal static class RunPlanner
                 return EnqueueResult.PageLimit;
         }
         StepCapabilityPolicy? policy = frozen.PostSource.CapabilityPolicy.Steps.GetValueOrDefault(step.Key);
-        string lane = frozen.Kind == WorkKind.PostContentProcessing ? ProcessingStore.Step
+        string lane = frozen.Kind == WorkKind.PostContentProcessing ? PostgresProcessingRepository.Step
             : change?.Lane ?? policy?.Lane ?? frozen.PostSource.CapabilityPolicy.Defaults?.Lane ?? step.Lane;
         // A Post Preview Capture or Post FollowUp Capture stage that sets its own gap, or fetches in parallel, paces its requests itself: the plan carries it,
         // so work already queued keeps the pacing it was queued with.
@@ -419,7 +422,7 @@ internal static class RunPlanner
     }
 
     private static string? TryAddress(string target) =>
-        Uri.TryCreate(target, UriKind.Absolute, out _) ? DiscoveryStore.Address(target) : null;
+        Uri.TryCreate(target, UriKind.Absolute, out _) ? PostgresDiscoveryRepository.Address(target) : null;
 
     /// <summary>Reads, by address, the detail targets the source already holds a link for, with the newest moment such a link
     /// was seen alive; a suspect or gone link counts as known but never recently read.</summary>

@@ -144,7 +144,7 @@ public sealed class PipelineStages(
     private IReadOnlyList<string> PlanOf(WorkKind kind, IReadOnlyList<string> steps, string? adapterKey, ICaptureProcessor? processor)
     {
         if (kind == WorkKind.PostContentProcessing)
-            return ProcessingStore.OperationKeys(processor);
+            return CaptureProcessingService.OperationKeys(processor);
 
         var operations = new List<string>();
         foreach (var step in steps)

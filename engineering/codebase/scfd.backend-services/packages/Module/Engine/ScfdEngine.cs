@@ -301,7 +301,7 @@ public sealed class ScfdEngine(
 
         try
         {
-            processed = await ProcessingStore.ProcessAsync(database, services, claim.Frozen, claim.Item, trace, stepToken);
+            processed = await CaptureProcessingService.ProcessAsync(database, services, claim.Frozen, claim.Item, trace, stepToken);
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested)
         {
@@ -640,18 +640,19 @@ public sealed class ScfdEngine(
         int discovered = 0;
         int savedResults = 0;
         if (claim.Frozen.Kind == WorkKind.PostFollowUpCapture && limit is null)
-            await DiscoveryStore.CompleteDetailAsync(connection, transaction, claim.Item, result.Outcome, detailLink,
+            await PostgresDiscoveryRepository.CompleteDetailAsync(connection, transaction, claim.Item, result.Outcome, detailLink,
                 now, result.RetryAfter is { } detailWait ? now + detailWait : null, ct);
 
         if (claim.Frozen.Kind == WorkKind.PostContentProcessing)
         {
-            savedResults = await ProcessingStore.CompleteAsync(connection, transaction, claim.Frozen, claim.Item, processingOutput, now, ct, retryProcessing);
+            savedResults = await PostgresProcessingRepository.CompleteAsync(connection, transaction, claim.Frozen, claim.Item,
+                processingOutput, now, ct, retryProcessing);
             if (processingOutput is not null && savedResults > 0)
                 captured++;
         }
         else if (claim.Frozen.Kind == WorkKind.PostPreviewCapture && limit is null && result.Outcome is FetchOutcome.Ok or FetchOutcome.Gone)
         {
-            var (found, pageLimit) = await DiscoveryStore.CompleteCatalogAsync(connection, transaction, claim.Frozen,
+            var (found, pageLimit) = await PostgresDiscoveryRepository.CompleteCatalogAsync(connection, transaction, claim.Frozen,
                 claim.Item, result.Next, now, ct);
             discovered = found;
             if (pageLimit)

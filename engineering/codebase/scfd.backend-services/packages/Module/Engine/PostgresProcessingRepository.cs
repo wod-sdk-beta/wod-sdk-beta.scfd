@@ -1,26 +1,17 @@
 using System.Text.Json;
 using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
-using WoW.Two.Sdk.Beta.Be.Foundation.Results;
 using WoW.Two.Sdk.Beta.Be.Foundation.Serialization;
-using WoW.Two.Sdk.Beta.Be.Scfd.Extraction;
 using WoW.Two.Sdk.Beta.Be.Scfd.Pipelines;
-using WoW.Two.Sdk.Beta.Be.Scfd.Registration;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
 using WoW.Two.Sdk.Beta.Be.Scfd.Steps;
-using WoW.Two.Sdk.Beta.Be.Scfd.Steps.Enums;
 
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Engine;
 
-/// <summary>Claims and processes saved readings without consulting the marketplace.</summary>
-internal static class ProcessingStore
+/// <summary>Holds the processing SQL over <c>scfd.processing_results</c> and the saved readings still due a result.</summary>
+internal static class PostgresProcessingRepository
 {
     internal const string Step = "process";
-    internal static IReadOnlyList<string> OperationKeys(ICaptureProcessor? processor) =>
-        ["load-capture", "deserialize-capture",
-            .. (processor?.OperationKeys is { Count: > 0 } keys ? keys : ["process-capture"]),
-            "save-result"];
-
     // The current reading of each link in the pipeline's scope and the stage's filters that has no result under the stage's
     // key, or a retryable attempt whose wait is over and that no queued, running or paused run holds.
     private const string DueReadings = """
@@ -94,49 +85,7 @@ internal static class ProcessingStore
         }
     }
 
-    internal static async Task<CaptureProcessResult> ProcessAsync(NpgsqlDataSource database, IServiceProvider services,
-        FrozenRun frozen, StepItem item, StepTrace trace, CancellationToken ct)
-    {
-        var processor = CaptureProcessors.Resolve(services, frozen.Stage);
-
-        if (processor is null)
-            return new(new StepResult { Outcome = FetchOutcome.CapabilityUnavailable, Message = "The capture processor is unavailable." });
-
-        // Source opt-out applies to already queued work too; the frozen run is provenance, not current permission.
-        var registry = services.GetRequiredService<IRegistrationBroker>();
-
-        if (await registry.GetPostSourceAsync(frozen.PostSource.Id, ct) is not Result<PostSourceModel>.Success { Value: var source })
-            return new(new StepResult { Outcome = FetchOutcome.CapabilityUnavailable, Message = "The source is unavailable." });
-
-        // A manual source keeps a run started by hand, but no longer a scheduled one queued before the switch.
-        bool automatic = source.ModelProcessing == ModelProcessingMode.Manual && await ScheduledAsync(database, item.RunId, ct);
-
-        if (CaptureProcessors.Preflight(processor, source, frozen.Stage!, automatic) is { } error)
-            return new(new StepResult { Outcome = FetchOutcome.CapabilityUnavailable, Message = error.Message });
-
-        var (capture, link) = InputIds(item);
-        var reading = await trace.RunAsync("load-capture", () => LoadReadingAsync(database, frozen, item, capture, link, ct),
-            value => new(value is null ? StepOperationStatus.Skipped : StepOperationStatus.Completed,
-                Input: 1, Output: value is null ? 0 : 1,
-                Message: value is null ? "The source has a newer capture." : null));
-
-        if (reading is null)
-            return new(new StepResult { Outcome = FetchOutcome.Gone, Message = "The source has a newer capture." });
-
-        var saved = reading.Value;
-        var envelope = await trace.RunAsync("deserialize-capture", () =>
-            Task.FromResult(JsonSerializer.Deserialize<PostEnvelope>(saved.Fields, JsonOptionsConstants.Default) ?? throw new JsonException()),
-            _ => new(Input: 1, Output: 1));
-        var input = new CaptureProcessInput(source, saved.PostId, link, capture,
-            envelope.Title, envelope.Text, envelope.Language, envelope.Extras, frozen.Stage?.Model, trace, frozen.Stage?.PromptVersion);
-
-        return processor.OperationKeys.Count > 0
-            ? await processor.ProcessAsync(input, ct)
-            : await trace.RunAsync("process-capture", () => processor.ProcessAsync(input, ct),
-                result => new(Input: 1, Output: result.Output is null ? 0 : 1));
-    }
-
-    private static async Task<bool> ScheduledAsync(NpgsqlDataSource database, Guid runId, CancellationToken ct)
+    internal static async Task<bool> ScheduledAsync(NpgsqlDataSource database, Guid runId, CancellationToken ct)
     {
         await using var connection = await database.OpenConnectionAsync(ct);
         await using var command = EngineSql.Command(connection, null, "SELECT trigger='schedule' FROM scfd.runs WHERE id=@run", ("run", runId));
@@ -144,7 +93,7 @@ internal static class ProcessingStore
         return await command.ExecuteScalarAsync(ct) is true;
     }
 
-    private static async Task<(Guid PostId, string Fields)?> LoadReadingAsync(NpgsqlDataSource database, FrozenRun frozen,
+    internal static async Task<(Guid PostId, string Fields)?> LoadReadingAsync(NpgsqlDataSource database, FrozenRun frozen,
         StepItem item, Guid capture, Guid link, CancellationToken ct)
     {
         await using var connection = await database.OpenConnectionAsync(ct);
@@ -215,7 +164,7 @@ internal static class ProcessingStore
             ("capture", capture), ("processor", CaptureProcessors.ResultKey(frozen.Stage)), ("run", item.RunId));
     }
 
-    private static (Guid Capture, Guid Link) InputIds(StepItem item)
+    internal static (Guid Capture, Guid Link) InputIds(StepItem item)
     {
         var payload = item.Payload!.Value;
         return (payload.GetProperty("captureId").GetGuid(), payload.GetProperty("linkId").GetGuid());
