@@ -181,7 +181,7 @@ public sealed class ProcessingBudgetTests
         var reading = await host.Budget.ReadAsync();
 
         reading.State.Should().Be(BudgetState.Hard);
-        reading.ReadFailed.Should().BeTrue();
+        reading.HasReadFailed.Should().BeTrue();
         reading.RefusalMessage().Should().Contain("could not be read");
 
         log.Mend();
@@ -189,7 +189,7 @@ public sealed class ProcessingBudgetTests
         var recovered = await host.Budget.ReadAsync();
 
         recovered.State.Should().Be(BudgetState.Open);
-        recovered.ReadFailed.Should().BeFalse();
+        recovered.HasReadFailed.Should().BeFalse();
     }
 
     [Fact]
@@ -202,7 +202,7 @@ public sealed class ProcessingBudgetTests
         var reading = await host.Budget.ReadAsync();
 
         reading.State.Should().Be(BudgetState.Off);
-        reading.ReadFailed.Should().BeFalse();
+        reading.HasReadFailed.Should().BeFalse();
     }
 
     [Fact]

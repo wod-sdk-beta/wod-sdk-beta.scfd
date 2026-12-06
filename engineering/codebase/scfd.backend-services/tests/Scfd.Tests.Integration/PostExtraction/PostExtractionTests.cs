@@ -290,14 +290,14 @@ public sealed class PostExtractionTests
 
         dry.Status.Should().Be("done");
         dry.UseCase.Should().Be("extract-event");
-        dry.Stored.Should().BeFalse();
+        dry.IsStored.Should().BeFalse();
         dry.Answer!.Value.GetProperty("format").GetString().Should().Be("runway");
         (await host.ScalarAsync<long>("SELECT count(*) FROM scfd.post_extractions")).Should().Be(0);
 
         var run = (await Extraction(host).RunAsync(saved.Post.Id)).ValueOrThrow();
 
-        run.Stored.Should().BeTrue();
-        run.FromCache.Should().BeTrue("the dry run's answer is stored in the inference log for the same prompt and input");
+        run.IsStored.Should().BeTrue();
+        run.IsFromCache.Should().BeTrue("the dry run's answer is stored in the inference log for the same prompt and input");
     }
 
     [Fact]

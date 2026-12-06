@@ -17,7 +17,7 @@ public sealed record PostSourceSectionDefinition(string Label, string Url, strin
     public bool IsRestrictedToPath { get; init; } = true;
 
     /// <summary>Gets whether source registration creates a passive pipeline for this section.</summary>
-    public bool RegisterPassivePipeline { get; init; } = true;
+    public bool ShouldRegisterPassivePipeline { get; init; } = true;
 
     /// <summary>Gets the tags every post this section supplies already carries, or none: the host writes them in code with the
     /// post, so a post whose title and text come only from such sections needs no tagging call.</summary>

@@ -528,6 +528,6 @@ public sealed class SectionImpliedTagsTests
         ];
 
         private static PostSourceSectionDefinition Section(string key, string url, SectionImpliedTags? implied) =>
-            new(key, url, "und") { Key = key, IsRestrictedToPath = false, RegisterPassivePipeline = false, ImpliedTags = implied };
+            new(key, url, "und") { Key = key, IsRestrictedToPath = false, ShouldRegisterPassivePipeline = false, ImpliedTags = implied };
     }
 }

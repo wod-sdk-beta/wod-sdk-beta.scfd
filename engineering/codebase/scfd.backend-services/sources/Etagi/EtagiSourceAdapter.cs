@@ -52,14 +52,14 @@ public sealed class EtagiSourceAdapter : ISourceAdapter, IPostSourceConfiguratio
             {
                 Key = "apartments-sale",
                 IsRestrictedToPath = false,
-                RegisterPassivePipeline = false,
+                ShouldRegisterPassivePipeline = false,
                 ImpliedTags = new SectionImpliedTags("listing", "real-estate/apartments"),
             },
             new("Tashkent apartment rentals", RentCatalog, "ru")
             {
                 Key = "apartments-rent",
                 IsRestrictedToPath = false,
-                RegisterPassivePipeline = false,
+                ShouldRegisterPassivePipeline = false,
                 ImpliedTags = new SectionImpliedTags("listing", "real-estate/apartments"),
             },
         ];

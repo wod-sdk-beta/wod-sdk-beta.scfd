@@ -18,7 +18,7 @@ public sealed class AnonsSourceAdapter : ISourceAdapter, IPostSourceConfiguratio
     /// <inheritdoc />
     public IReadOnlyList<PostSourceSectionDefinition> Sections(PostSourceModel source) =>
         [.. new[] { "ru", "uz" }.Select(locale => new PostSourceSectionDefinition("Events", $"https://{source.Handle}/{locale}/events", locale)
-            { Key = "events", IsRestrictedToPath = false, RegisterPassivePipeline = false })];
+            { Key = "events", IsRestrictedToPath = false, ShouldRegisterPassivePipeline = false })];
 
     /// <inheritdoc />
     public string Key => "anons-uz";

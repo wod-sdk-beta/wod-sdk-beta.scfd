@@ -61,7 +61,7 @@ public sealed record PostTagsRunModel
     public string? Reason { get; init; }
 
     /// <summary>Gets whether the answer was stored.</summary>
-    public bool Stored { get; init; }
+    public bool IsStored { get; init; }
 
     /// <summary>Gets the revision the write-back created, when the tags changed the post.</summary>
     public int? NewRevision { get; init; }
@@ -76,7 +76,7 @@ public sealed record PostTagsRunModel
     public int? PromptVersion { get; init; }
 
     /// <summary>Gets whether the answer came from the AI module's stored inferences.</summary>
-    public bool FromCache { get; init; }
+    public bool IsFromCache { get; init; }
 
     /// <summary>Gets the run's cost in micro-USD over every attempt.</summary>
     public long CostMicroUsd { get; init; }

@@ -208,16 +208,16 @@ public sealed class PostTagsTests
         var dry = (await host.Tags.RunAsync(saved.Post.Id, dryRun: true)).ValueOrThrow();
 
         dry.Status.Should().Be("done");
-        dry.Stored.Should().BeFalse();
+        dry.IsStored.Should().BeFalse();
         dry.Answer!.Value.GetProperty("subjectType").GetString().Should().Be("event");
         (await host.ScalarAsync<long>("SELECT count(*) FROM scfd.post_tags")).Should().Be(0);
         PostHost.Value(await host.Posts.GetPostAsync(saved.Post.Id)).Revision.Should().Be(1);
 
         var run = (await host.Tags.RunAsync(saved.Post.Id)).ValueOrThrow();
 
-        run.Stored.Should().BeTrue();
+        run.IsStored.Should().BeTrue();
         run.NewRevision.Should().Be(2);
-        run.FromCache.Should().BeTrue("the dry run's answer is stored in the inference log for the same prompt and input");
+        run.IsFromCache.Should().BeTrue("the dry run's answer is stored in the inference log for the same prompt and input");
         host.Caller.Requests.Should().ContainSingle();
     }
 

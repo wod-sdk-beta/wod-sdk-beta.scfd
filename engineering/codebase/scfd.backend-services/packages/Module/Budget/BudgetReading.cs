@@ -48,7 +48,7 @@ public sealed record BudgetReading
 
     /// <summary>Gets whether the log could not be read and no earlier reading existed, so the guard failed closed; the spend
     /// is then unknown, not zero.</summary>
-    public bool ReadFailed { get; init; }
+    public bool HasReadFailed { get; init; }
 
     /// <summary>Gets the window's attempts and cost per use case and model, in key order.</summary>
     public IReadOnlyList<BudgetUsageRow> Rows { get; init; } = [];
@@ -78,7 +78,7 @@ public sealed record BudgetReading
 
     /// <summary>Words the refusal of a call made while the state is <see cref="BudgetState.Hard"/>.</summary>
     /// <returns>A sentence naming the spend, the limit and the setting to raise.</returns>
-    public string RefusalMessage() => ReadFailed
+    public string RefusalMessage() => HasReadFailed
         ? "The AI spend could not be read from the inference log, so model calls are held back; check the AI module's database."
         : string.Create(CultureInfo.InvariantCulture,
             $"The AI spend limit for this window is reached ({SpentUsd} of {LimitUsd ?? 0m} USD); raise {ProcessingBudgetConstants.SectionName}:LimitUsd or wait for the next window.");

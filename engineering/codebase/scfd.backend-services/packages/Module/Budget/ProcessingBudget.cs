@@ -101,7 +101,7 @@ internal sealed class ProcessingBudget(
         }
 
         logger.LogWarning("The AI spend guard could not read the inference log ({Why}) and has no earlier reading; it holds model calls back", why);
-        return BudgetCalculator.Compose(settings, now, []) with { State = BudgetState.Hard, ReadFailed = true };
+        return BudgetCalculator.Compose(settings, now, []) with { State = BudgetState.Hard, HasReadFailed = true };
     }
 
     /// <summary>Logs each change of state, once: a worker polls every few seconds and must not repeat it.</summary>
@@ -110,7 +110,7 @@ internal sealed class ProcessingBudget(
         var before = logged;
         logged = reading.State;
 
-        if (reading.ReadFailed || before == reading.State || before is null && reading.State is BudgetState.Off or BudgetState.Open)
+        if (reading.HasReadFailed || before == reading.State || before is null && reading.State is BudgetState.Off or BudgetState.Open)
             return;
 
         var level = reading.State is BudgetState.Soft or BudgetState.Hard ? LogLevel.Warning : LogLevel.Information;

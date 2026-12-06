@@ -30,7 +30,7 @@ public sealed class MarketplaceListingImporter(
     public async Task<Result<CaptureSaveResult>> ImportAsync(MarketplaceProfile profile, string searchKey,
         MarketplaceListingImport item, CancellationToken cancellationToken)
     {
-        var search = profile.Searches.SingleOrDefault(search => search.Key == searchKey && search.Site.ImportOnly);
+        var search = profile.Searches.SingleOrDefault(search => search.Key == searchKey && search.Site.IsImportOnly);
 
         if (search is null)
             return Result<CaptureSaveResult>.Fail(AppErrorFactory.NotFound("No marketplace import matches this search."));

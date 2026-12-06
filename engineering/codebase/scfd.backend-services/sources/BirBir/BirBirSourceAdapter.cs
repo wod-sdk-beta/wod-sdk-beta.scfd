@@ -40,7 +40,7 @@ public sealed partial class BirBirSourceAdapter : ISourceAdapter, IPostSourceCon
     public IReadOnlyList<PostSourceSectionDefinition> Sections(PostSourceModel source) => source.Family == Family
         ? [new("Tashkent apartment rentals", RentalCatalog, "ru")
             {
-                Key = "apartments-rent", IsRestrictedToPath = false, RegisterPassivePipeline = false,
+                Key = "apartments-rent", IsRestrictedToPath = false, ShouldRegisterPassivePipeline = false,
                 ImpliedTags = new SectionImpliedTags("listing", "real-estate/apartments"),
             }]
         : [];

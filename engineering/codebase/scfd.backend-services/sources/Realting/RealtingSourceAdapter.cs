@@ -69,6 +69,6 @@ public sealed class RealtingSourceAdapter : ISourceAdapter, IPostSourceConfigura
     private static PostSourceSectionDefinition Section(string key, string name, string url, string domain) =>
         new(name, url, "ru")
         {
-            Key = key, IsRestrictedToPath = false, RegisterPassivePipeline = false, ImpliedTags = new SectionImpliedTags("listing", domain),
+            Key = key, IsRestrictedToPath = false, ShouldRegisterPassivePipeline = false, ImpliedTags = new SectionImpliedTags("listing", domain),
         };
 }

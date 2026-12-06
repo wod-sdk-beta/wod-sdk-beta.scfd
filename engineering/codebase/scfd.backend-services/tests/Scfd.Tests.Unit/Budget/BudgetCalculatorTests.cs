@@ -158,7 +158,7 @@ public sealed class BudgetCalculatorTests
 
         reading.RefusalMessage().Should().Be("The AI spend limit for this window is reached (10.2345 of 10.0000 USD); "
             + "raise Scfd:Processing:Budget:LimitUsd or wait for the next window.");
-        (reading with { ReadFailed = true }).RefusalMessage().Should().Contain("could not be read");
+        (reading with { HasReadFailed = true }).RefusalMessage().Should().Contain("could not be read");
     }
 
     [Fact]

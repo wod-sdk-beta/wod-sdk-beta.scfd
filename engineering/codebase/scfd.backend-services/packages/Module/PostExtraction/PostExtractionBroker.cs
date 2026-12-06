@@ -179,7 +179,7 @@ internal sealed class PostExtractionBroker(
             InferenceId = final is not null && final.Id != Guid.Empty ? final.Id : null,
             Model = final is null ? null : $"{final.Provider}/{final.Model}",
             PromptVersion = final?.PromptVersion,
-            FromCache = call.Run?.FromCache ?? false, CostMicroUsd = call.Run is { FromCache: false } paid ? paid.CostMicroUsd : 0,
+            IsFromCache = call.Run?.FromCache ?? false, CostMicroUsd = call.Run is { FromCache: false } paid ? paid.CostMicroUsd : 0,
             Role = call.Answer?.Role, Answer = call.Answer?.Answer,
         };
 
@@ -193,7 +193,7 @@ internal sealed class PostExtractionBroker(
             model.CostMicroUsd),
             queueSubjects: services.GetService<SubjectGate>()?.Enabled == true, ct);
 
-        return model with { Stored = true, NewRevision = revised };
+        return model with { IsStored = true, NewRevision = revised };
     }
 
     private async Task<CallResult> CallAsync(PostTagsSubject subject, ExtractionTags tags, string useCase, CancellationToken ct)

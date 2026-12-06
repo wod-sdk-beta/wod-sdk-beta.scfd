@@ -164,7 +164,7 @@ A value outside its range fails `config check` and a deployed boot (`ValidateOnS
   `budget-exhausted` and retries after its delay.
 - `processing rerun` queues at any state; the workers hold the spend back. Its dry run adds a `budget` object (the reading) to its output.
 - A reading the log cannot give (a database error) keeps the last good one; with none, a host that has a `LimitUsd` fails
-  closed at `hard` (`readFailed: true`, a warning in the log) until a read succeeds. A host with no limit stays `off`.
+  closed at `hard` (`hasReadFailed: true`, a warning in the log) until a read succeeds. A host with no limit stays `off`.
 - Each change of state is logged once, as a warning for `soft` and `hard`.
 
 ```sh

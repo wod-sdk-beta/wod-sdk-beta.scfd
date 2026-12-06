@@ -54,9 +54,9 @@ public sealed class PostSectionsTests
     {
         public IReadOnlyList<PostSourceSectionDefinition> Sections(PostSourceModel source) =>
         [
-            new("Tashkent long-term apartments", Apartments, "und") { Key = "apartments-rent", IsRestrictedToPath = false, RegisterPassivePipeline = false },
-            new("Tashkent long-term houses", Houses, "und") { Key = "houses-rent", IsRestrictedToPath = false, RegisterPassivePipeline = false },
-            new("Tashkent daily rentals", Daily, "und") { Key = "daily-rent", IsRestrictedToPath = false, RegisterPassivePipeline = false },
+            new("Tashkent long-term apartments", Apartments, "und") { Key = "apartments-rent", IsRestrictedToPath = false, ShouldRegisterPassivePipeline = false },
+            new("Tashkent long-term houses", Houses, "und") { Key = "houses-rent", IsRestrictedToPath = false, ShouldRegisterPassivePipeline = false },
+            new("Tashkent daily rentals", Daily, "und") { Key = "daily-rent", IsRestrictedToPath = false, ShouldRegisterPassivePipeline = false },
         ];
     }
 }

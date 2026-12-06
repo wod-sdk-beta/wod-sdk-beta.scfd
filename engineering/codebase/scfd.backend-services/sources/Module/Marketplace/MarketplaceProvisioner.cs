@@ -108,7 +108,7 @@ public sealed class MarketplaceProvisioner
             {
                 if (!sources.TryGetValue(search.Site, out var source))
                     sources[search.Site] = source = await EnsurePostSourceAsync(search.Site, modelProcessing, opensOnly, cancellationToken);
-                bool canCapture = !search.Site.ImportOnly && source.State == PostSourceState.Active
+                bool canCapture = !search.Site.IsImportOnly && source.State == PostSourceState.Active
                     && source.Permission is PostSourcePermission.Open or PostSourcePermission.Granted;
                 var schedules = Cadence(profile, search.Site, enableSchedules && canCapture);
                 PipelineModel? pipeline = pipelines.SingleOrDefault(item => item.PostSourceId == source.Id && item.Scope.Url == search.Url);
@@ -149,7 +149,7 @@ public sealed class MarketplaceProvisioner
                     }, cancellationToken));
                     subscriptions.Add(subscription);
                 }
-                rows.Add(new(search.Key, search.Url, source.Id, pipeline.Id, subscription.Id, search.Site.ImportOnly,
+                rows.Add(new(search.Key, search.Url, source.Id, pipeline.Id, subscription.Id, search.Site.IsImportOnly,
                     canCapture && pipeline.State == PipelineState.Active));
             }
 
@@ -212,7 +212,7 @@ public sealed class MarketplaceProvisioner
         var family = Family(site);
         var source = sources.SingleOrDefault(item => item.Family == family && item.Handle == site.Handle);
 
-        ModelProcessingMode? requested = site.ImportOnly ? null : modelProcessing;
+        ModelProcessingMode? requested = site.IsImportOnly ? null : modelProcessing;
 
         if (source is null)
         {
@@ -222,17 +222,17 @@ public sealed class MarketplaceProvisioner
             source = Value(await registry.RegisterPostSourceAsync(new()
             {
                 Family = family, Handle = site.Handle, PostPublisherId = publisher.Id,
-                Posture = site.ImportOnly ? PostSourcePosture.ConsentedIntake : PostSourcePosture.OwnFetch,
-                Permission = site.ImportOnly ? PostSourcePermission.Restricted : PostSourcePermission.Open,
+                Posture = site.IsImportOnly ? PostSourcePosture.ConsentedIntake : PostSourcePosture.OwnFetch,
+                Permission = site.IsImportOnly ? PostSourcePermission.Restricted : PostSourcePermission.Open,
                 ModelProcessing = requested ?? ModelProcessingMode.Off, RobotsPolicy = RobotsPolicy.Obey,
                 CheckPolicy = site.CheckPolicy,
             }, cancellationToken));
         }
 
-        if (source.RobotsPolicy != RobotsPolicy.Obey || (site.ImportOnly && source.IsAiAllowed))
+        if (source.RobotsPolicy != RobotsPolicy.Obey || (site.IsImportOnly && source.IsAiAllowed))
             throw new ProvisioningFailure(AppErrorFactory.Conflict(
                 $"The existing {site.Name} source has a different AI or robots posture. Review it before applying this profile."));
-        if (site.ImportOnly && (source.Posture != PostSourcePosture.ConsentedIntake || source.Permission != PostSourcePermission.Restricted))
+        if (site.IsImportOnly && (source.Posture != PostSourcePosture.ConsentedIntake || source.Permission != PostSourcePermission.Restricted))
             throw new ProvisioningFailure(AppErrorFactory.Conflict($"The existing {site.Name} source is not restricted to imports."));
 
         bool setsMode = requested is { } mode && source.ModelProcessing != mode
@@ -250,7 +250,7 @@ public sealed class MarketplaceProvisioner
 
     /// <summary>Gets the family a site's source carries: manual for an import-only site, else a site.</summary>
     /// <param name="site">The marketplace site.</param>
-    internal static PostSourceFamily FamilyOf(MarketplaceSite site) => site.ImportOnly ? PostSourceFamily.Manual : PostSourceFamily.Site;
+    internal static PostSourceFamily FamilyOf(MarketplaceSite site) => site.IsImportOnly ? PostSourceFamily.Manual : PostSourceFamily.Site;
 
     private static PostSourceFamily Family(MarketplaceSite site) => FamilyOf(site);
 
@@ -282,7 +282,7 @@ public sealed class MarketplaceProvisioner
     /// <summary>The profile's capture and check cadence, switched on only when asked.</summary>
     private static List<ScheduleDeclaration> Cadence(MarketplaceProfile profile, MarketplaceSite site, bool enabled)
     {
-        if (site.ImportOnly)
+        if (site.IsImportOnly)
             return [];
 
         var schedules = new List<ScheduleDeclaration>

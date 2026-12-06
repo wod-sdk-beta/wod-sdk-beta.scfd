@@ -638,7 +638,7 @@ A first argument that starts with `-` or `/` or holds `=` is a host setting, and
 
 - Symptom: AI tags and extraction answers stop; `post-tags run` and `extract run` answer that the AI spend limit is reached.
 - Read: `processing budget` prints the state (`off`, `open`, `soft`, `hard`), the spend and the limit; it exits `0` in every
-  state, so read the state, not the code. `readFailed: true` means the guard could not read the log and fails closed.
+  state, so read the state, not the code. `hasReadFailed: true` means the guard could not read the log and fails closed.
 - Repair: raise `Scfd:Processing:Budget:LimitUsd` on the target and redeploy, or wait for the next window
   ([ai-operations.md](../development/ai-operations.md) § Spend guard). Queued rows stay queued and resume by themselves.
 - Confirm: `processing budget` reads `open` or `soft`, and `post-tags report` / `extract report` show new answers.

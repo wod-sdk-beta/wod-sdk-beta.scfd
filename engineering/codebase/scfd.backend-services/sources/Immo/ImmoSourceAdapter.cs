@@ -52,14 +52,14 @@ public sealed class ImmoSourceAdapter : ISourceAdapter, IPostSourceConfiguration
             {
                 Key = "apartments-sale",
                 IsRestrictedToPath = false,
-                RegisterPassivePipeline = false,
+                ShouldRegisterPassivePipeline = false,
                 ImpliedTags = new SectionImpliedTags("listing", "real-estate/apartments"),
             },
             new("Tashkent new-build complexes", ComplexCatalog, "ru")
             {
                 Key = "complexes",
                 IsRestrictedToPath = false,
-                RegisterPassivePipeline = false,
+                ShouldRegisterPassivePipeline = false,
                 ImpliedTags = new SectionImpliedTags("listing", "real-estate/apartments"),
             },
         ];

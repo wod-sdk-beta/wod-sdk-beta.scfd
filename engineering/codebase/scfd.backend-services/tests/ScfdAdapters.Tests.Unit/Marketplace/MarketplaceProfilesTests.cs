@@ -53,7 +53,7 @@ public sealed class MarketplaceProfilesTests
         haven.Consumer.Should().Be("haven-supply");
         haven.Searches.Where(search => search.Site == MarketplaceSite.Olx).Should().OnlyContain(search => search.Url.StartsWith("https://www.olx.uz/nedvizhimost/", StringComparison.Ordinal)
             && search.Url.Contains("/tashkent/", StringComparison.Ordinal) && !search.Url.Contains("prodazha", StringComparison.Ordinal));
-        haven.Searches.Where(search => search.Site.ImportOnly).Select(search => search.Site)
+        haven.Searches.Where(search => search.Site.IsImportOnly).Select(search => search.Site)
             .Should().BeEquivalentTo(new[] { MarketplaceSite.BirBir, MarketplaceSite.Domtut });
         var joymee = haven.Searches.Single(search => search.Site == MarketplaceSite.Joymee);
         new JoymeeCaptureReader().Allows(new Uri(joymee.Url)).Should().BeTrue();

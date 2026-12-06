@@ -60,9 +60,9 @@ public sealed record MarketplaceSearch(string Key, string Name, string Url, Mark
 /// <param name="Name">The source's display name in the console.</param>
 /// <param name="PostPublisher">The post publisher the console lists it under.</param>
 /// <param name="CheckPolicy">How known ads are re-checked.</param>
-/// <param name="ImportOnly">Whether listings arrive from an operator or an authorized feed.</param>
+/// <param name="IsImportOnly">Whether listings arrive from an operator or an authorized feed.</param>
 public sealed record MarketplaceSite(string Key, string Handle, string Name, string PostPublisher, string CheckPolicy = "web-direct",
-    bool ImportOnly = false)
+    bool IsImportOnly = false)
 {
     /// <summary>Gets OLX Uzbekistan, shown in the console as OLX.</summary>
     public static MarketplaceSite Olx { get; } = new("olx_uz", "www.olx.uz", "OLX", "OLX");
@@ -83,9 +83,9 @@ public sealed record MarketplaceSite(string Key, string Handle, string Name, str
     /// <summary>Gets Uybor's public Tashkent apartment rent and sale listing API.</summary>
     public static MarketplaceSite Uybor { get; } = new("uybor_uz", "api.uybor.uz", "Uybor", "Uybor", "none");
     /// <summary>Gets the restricted BirBir import source.</summary>
-    public static MarketplaceSite BirBir { get; } = new("birbir_uz", BirBirSourceAdapter.Host, "BirBir", "BirBir", "none", ImportOnly: true);
+    public static MarketplaceSite BirBir { get; } = new("birbir_uz", BirBirSourceAdapter.Host, "BirBir", "BirBir", "none", IsImportOnly: true);
     /// <summary>Gets BirBir's direct collection source.</summary>
-    public static MarketplaceSite BirBirCollection { get; } = BirBir with { ImportOnly = false };
+    public static MarketplaceSite BirBirCollection { get; } = BirBir with { IsImportOnly = false };
     /// <summary>Gets the Domtut rental import source.</summary>
-    public static MarketplaceSite Domtut { get; } = new("domtut_uz", "domtut.uz", "Domtut rentals", "Domtut", "none", ImportOnly: true);
+    public static MarketplaceSite Domtut { get; } = new("domtut_uz", "domtut.uz", "Domtut rentals", "Domtut", "none", IsImportOnly: true);
 }

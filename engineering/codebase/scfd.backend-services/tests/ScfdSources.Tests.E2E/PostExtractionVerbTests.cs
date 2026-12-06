@@ -281,7 +281,7 @@ public sealed class PostExtractionVerbTests
         using (var answer = JsonDocument.Parse(dry.Output))
         {
             answer.RootElement.GetProperty("useCase").GetString().Should().Be("extract-event");
-            answer.RootElement.GetProperty("stored").GetBoolean().Should().BeFalse();
+            answer.RootElement.GetProperty("isStored").GetBoolean().Should().BeFalse();
             answer.RootElement.GetProperty("role").GetString().Should().Be("announcement");
             answer.RootElement.GetProperty("answer").GetProperty("occurrences").GetArrayLength().Should().Be(1);
         }
@@ -292,7 +292,7 @@ public sealed class PostExtractionVerbTests
 
         run.Exit.Should().Be(0, run.Error);
         using (var stored = JsonDocument.Parse(run.Output))
-            stored.RootElement.GetProperty("stored").GetBoolean().Should().BeTrue();
+            stored.RootElement.GetProperty("isStored").GetBoolean().Should().BeTrue();
         caller.Requests.Should().HaveCount(2, "the run reused the dry run's stored answer");
         (await ScalarAsync<long>(database, "SELECT count(*) FROM scfd.post_work WHERE kind='extract-event'")).Should().Be(0);
 

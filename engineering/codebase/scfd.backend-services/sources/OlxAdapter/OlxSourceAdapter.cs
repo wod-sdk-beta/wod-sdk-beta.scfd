@@ -57,7 +57,7 @@ public sealed partial class OlxSourceAdapter : ISourceAdapter, IPostSourceConfig
     private static PostSourceSectionDefinition Section(string key, string name, string url, string domain) =>
         new(name, url, "und")
         {
-            Key = key, IsRestrictedToPath = false, RegisterPassivePipeline = false, ImpliedTags = new SectionImpliedTags("listing", domain),
+            Key = key, IsRestrictedToPath = false, ShouldRegisterPassivePipeline = false, ImpliedTags = new SectionImpliedTags("listing", domain),
         };
 
     /// <inheritdoc />

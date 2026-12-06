@@ -59,14 +59,14 @@ public sealed class UyborSourceAdapter : ISourceAdapter, IPostSourceConfiguratio
             {
                 Key = "apartments-rent",
                 IsRestrictedToPath = false,
-                RegisterPassivePipeline = false,
+                ShouldRegisterPassivePipeline = false,
                 ImpliedTags = new SectionImpliedTags("listing", "real-estate/apartments"),
             },
             new("Tashkent apartment sales", SaleCatalog, "und")
             {
                 Key = "apartments-sale",
                 IsRestrictedToPath = false,
-                RegisterPassivePipeline = false,
+                ShouldRegisterPassivePipeline = false,
                 ImpliedTags = new SectionImpliedTags("listing", "real-estate/apartments"),
             },
         ];

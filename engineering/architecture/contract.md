@@ -778,7 +778,7 @@ each mirrored by a `processing` verb, and mounts the AI module's own API
   Setup registers the public site source with open permission; the BirBir collection profile uses
   the open source path. [BirBir reader](../codebase/scfd.backend-services/sources/BirBir/birbir.md)
 - Haven's `birbir-apartments-rent` and `domtut-apartments-rent` searches are restricted to imports. Setup reports
-  `importOnly: true` and creates no schedules for them. Import requests carry `externalId`, `url` and `title`;
+  `isImportOnly: true` and creates no schedules for them. Import requests carry `externalId`, `url` and `title`;
   `description`, `priceText`, `city`, `district`, `sellerName`, `publishedAt`, `attributes` and `imageUrls` are optional.
   Use content supplied or licensed for the private Haven tenant. A repeat with identical content reuses its capture.
 - `joymee-apartments-rent` reads the public Joymee JSON catalog and confirms the listing is an active Tashkent

@@ -140,7 +140,7 @@ public sealed class PostTagsVerbTests
         using (var answer = JsonDocument.Parse(dry.Output))
         {
             answer.RootElement.GetProperty("status").GetString().Should().Be("done");
-            answer.RootElement.GetProperty("stored").GetBoolean().Should().BeFalse();
+            answer.RootElement.GetProperty("isStored").GetBoolean().Should().BeFalse();
             answer.RootElement.GetProperty("answer").GetProperty("domains")[0].GetProperty("node").GetString().Should().Be("style-fashion");
         }
 

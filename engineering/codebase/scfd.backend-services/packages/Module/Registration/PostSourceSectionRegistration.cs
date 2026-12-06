@@ -88,7 +88,7 @@ internal sealed class PostSourceSectionRegistration(ScfdDbContext db, IEnumerabl
 
     private IReadOnlyList<PostSourceSectionDefinition> PassiveSections(PostSourceModel source) =>
         adapters.LastOrDefault(adapter => adapter.Serves(source)) is IPostSourceSectionCatalog catalog
-            ? catalog.Sections(source).Where(section => section.RegisterPassivePipeline).ToArray() : [];
+            ? catalog.Sections(source).Where(section => section.ShouldRegisterPassivePipeline).ToArray() : [];
 }
 
 /// <summary>Reconciles registered source sections after the SCFD schema is ready.</summary>

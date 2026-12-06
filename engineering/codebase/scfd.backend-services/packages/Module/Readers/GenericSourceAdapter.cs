@@ -29,7 +29,7 @@ public sealed class GenericSourceAdapter : ISourceAdapter, IPostSourceSectionCat
     /// <inheritdoc />
     public IReadOnlyList<PostSourceSectionDefinition> Sections(PostSourceModel source) => Family == PostSourceFamily.Site
         ? [new("Sitemap", $"https://{source.Handle}/sitemap.xml", "und")
-            { Key = "sitemap", IsRestrictedToPath = false, RegisterPassivePipeline = false }]
+            { Key = "sitemap", IsRestrictedToPath = false, ShouldRegisterPassivePipeline = false }]
         : [];
 
     /// <inheritdoc />

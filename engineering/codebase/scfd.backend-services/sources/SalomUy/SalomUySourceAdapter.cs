@@ -47,7 +47,7 @@ public sealed partial class SalomUySourceAdapter : ISourceAdapter, IPostSourceCo
         {
             Key = "apartments-sale",
             IsRestrictedToPath = false,
-            RegisterPassivePipeline = false,
+            ShouldRegisterPassivePipeline = false,
             ImpliedTags = new SectionImpliedTags("listing", "real-estate/apartments"),
         },
     ];

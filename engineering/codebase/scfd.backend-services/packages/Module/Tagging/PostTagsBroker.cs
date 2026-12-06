@@ -162,7 +162,7 @@ internal sealed class PostTagsBroker(
             InferenceId = call.Run is { Attempts.Count: > 0 } inferred && inferred.Final.Id != Guid.Empty ? inferred.Final.Id : null,
             Model = call.Run is { Attempts.Count: > 0 } run ? $"{run.Final.Provider}/{run.Final.Model}" : null,
             PromptVersion = call.Run is { Attempts.Count: > 0 } versioned ? versioned.Final.PromptVersion : null,
-            FromCache = call.Run?.FromCache ?? false, CostMicroUsd = call.Run is { FromCache: false } paid ? paid.CostMicroUsd : 0,
+            IsFromCache = call.Run?.FromCache ?? false, CostMicroUsd = call.Run is { FromCache: false } paid ? paid.CostMicroUsd : 0,
             Answer = call.Tags is null ? null : PostgresPostTagsRepository.Element(call.Tags),
         };
 
@@ -175,7 +175,7 @@ internal sealed class PostTagsBroker(
             model.PromptVersion, call.Run is { Attempts.Count: > 0 } hashed ? hashed.Final.PromptHash : null, model.InferenceId, model.Model,
             call.Tags, retry, runId, explicitRow), ct);
 
-        return model with { Stored = write.Stored, NewRevision = write.NewRevision };
+        return model with { IsStored = write.Stored, NewRevision = write.NewRevision };
     }
 
     private async Task<CallResult> CallAsync(PostTagsSubject subject, CancellationToken ct)

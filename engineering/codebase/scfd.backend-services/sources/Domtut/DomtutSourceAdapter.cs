@@ -18,7 +18,7 @@ public sealed class DomtutSourceAdapter : ISourceAdapter, IPostSourceConfigurati
     /// <inheritdoc />
     public IReadOnlyList<PostSourceSectionDefinition> Sections(PostSourceModel source) =>
         [new("New developments", $"https://{source.Handle}/catalog-nedvijimosty", "ru")
-            { Key = "new-developments", IsRestrictedToPath = false, RegisterPassivePipeline = false }];
+            { Key = "new-developments", IsRestrictedToPath = false, ShouldRegisterPassivePipeline = false }];
 
     /// <inheritdoc />
     public string Key => "domtut-uz";
