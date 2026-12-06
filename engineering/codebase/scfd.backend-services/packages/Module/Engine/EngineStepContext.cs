@@ -23,7 +23,7 @@ internal sealed class EngineStepContext(
     public PipelineScope Scope { get; } = scope;
     public PipelineLimits Limits { get; init; } = new();
     internal AdapterDescriptor? Adapter { get; init; }
-    internal IFetchHostStore? HostRequests { get; init; }
+    internal IFetchHostRepository? HostRequests { get; init; }
     public HttpClient Http { get; } = http;
     public IChallengeDetector Challenges { get; } = challenges;
     public TimeProvider Clock { get; } = clock;

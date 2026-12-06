@@ -1,9 +1,9 @@
 namespace WoW.Two.Sdk.Beta.Be.Sources.Pipelines;
 
 /// <summary>Keeps the newest <see cref="MaximumEntries"/> checkpoints in memory for the process; the oldest go first.</summary>
-public sealed class InMemorySourceCollectionCheckpointStore : ISourceCollectionCheckpointStore
+public sealed class InMemorySourceCollectionCheckpointRepository : ISourceCollectionCheckpointRepository
 {
-    /// <summary>The most checkpoints the store keeps.</summary>
+    /// <summary>The most checkpoints the repository keeps.</summary>
     public const int MaximumEntries = 65536;
 
     private readonly Lock gate = new();

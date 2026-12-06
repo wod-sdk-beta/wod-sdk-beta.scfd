@@ -7,16 +7,16 @@ using WoW.Two.Sdk.Beta.Be.Sources.Fetching;
 
 namespace Sources.Tests.Unit.Fetching;
 
-public sealed class InMemoryFetchHostStoreTests
+public sealed class InMemoryFetchHostRepositoryTests
 {
     [Fact]
     public async Task AcquireAsync_ShouldSerializeOneHost_AndLeaveOtherHostsFree()
     {
-        var store = new InMemoryFetchHostStore();
-        var first = await store.AcquireAsync("example.com", CancellationToken.None);
+        var repository = new InMemoryFetchHostRepository();
+        var first = await repository.AcquireAsync("example.com", CancellationToken.None);
 
-        var same = store.AcquireAsync("example.com", CancellationToken.None);
-        await using (await store.AcquireAsync("other.example", CancellationToken.None).WaitAsync(TimeSpan.FromSeconds(5)))
+        var same = repository.AcquireAsync("example.com", CancellationToken.None);
+        await using (await repository.AcquireAsync("other.example", CancellationToken.None).WaitAsync(TimeSpan.FromSeconds(5)))
             same.IsCompleted.Should().BeFalse("a host's lease is held until it is disposed");
 
         first.State.NextAllowedAt = DateTimeOffset.UnixEpoch.AddHours(1);
@@ -25,22 +25,22 @@ public sealed class InMemoryFetchHostStoreTests
 
         await using var next = await same.WaitAsync(TimeSpan.FromSeconds(5));
         next.State.NextAllowedAt.Should().Be(DateTimeOffset.UnixEpoch.AddHours(1), "a host keeps its state for the process");
-        store.AcquireAsync("example.com", CancellationToken.None).IsCompleted.Should().BeFalse("a second disposal releases nothing");
+        repository.AcquireAsync("example.com", CancellationToken.None).IsCompleted.Should().BeFalse("a second disposal releases nothing");
     }
 
     [Fact]
     public async Task SaveValidatorsAsync_ShouldKeepTheNewestUrls_AndDropTheOldest()
     {
-        var store = new InMemoryFetchHostStore();
-        await using var lease = await store.AcquireAsync("example.com", CancellationToken.None);
+        var repository = new InMemoryFetchHostRepository();
+        await using var lease = await repository.AcquireAsync("example.com", CancellationToken.None);
 
-        for (int index = 0; index <= InMemoryFetchHostStore.MaximumValidators; index++)
+        for (int index = 0; index <= InMemoryFetchHostRepository.MaximumValidators; index++)
             await lease.SaveValidatorsAsync($"https://example.com/{index}", new ResponseValidators($"\"{index}\"", null), CancellationToken.None);
         await lease.SaveValidatorsAsync("https://example.com/1", new ResponseValidators("\"again\"", null), CancellationToken.None);
 
         (await lease.GetValidatorsAsync("https://example.com/0", CancellationToken.None)).Should().BeNull();
         (await lease.GetValidatorsAsync("https://example.com/1", CancellationToken.None))!.ETag.Should().Be("\"again\"");
-        (await lease.GetValidatorsAsync($"https://example.com/{InMemoryFetchHostStore.MaximumValidators}", CancellationToken.None))
+        (await lease.GetValidatorsAsync($"https://example.com/{InMemoryFetchHostRepository.MaximumValidators}", CancellationToken.None))
             .Should().NotBeNull();
     }
 
@@ -55,7 +55,7 @@ public sealed class InMemoryFetchHostStoreTests
         services.AddSourceCollection();
         using var provider = services.BuildServiceProvider();
 
-        provider.GetRequiredService<IFetchHostStore>().Should().BeOfType<InMemoryFetchHostStore>();
+        provider.GetRequiredService<IFetchHostRepository>().Should().BeOfType<InMemoryFetchHostRepository>();
         provider.GetRequiredService<IOptions<SourceFetchOptions>>().Value.UserAgent.Should().Be("Haven/1.0 (+https://example.org/bot)");
         services.Count(service => service.ServiceType == typeof(IPageFetcher)).Should().Be(1, "a second call adds no registration");
     }

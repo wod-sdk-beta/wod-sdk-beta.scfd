@@ -14,13 +14,13 @@ namespace WoW.Two.Sdk.Beta.Be.Sources.DependencyInjection;
 /// page collector, with no store of its own.</summary>
 public static class SourceCollectionServiceCollectionExtensions
 {
-    /// <summary>Registers proxy-free guarded clients, the in-memory host store, the challenge detector chain (the generic
+    /// <summary>Registers proxy-free guarded clients, the in-memory host repository, the challenge detector chain (the generic
     /// refusal detector, then the detectors added with <see cref="AddChallengeDetector{TDetector}(IServiceCollection)"/>), the
     /// host gate a render passes and the static page collector.</summary>
     /// <param name="services">The host's service collection.</param>
     /// <param name="configure">Optional user agent and resource limits, applied over the defaults.</param>
     /// <returns>The builder a registry library and the host's own registrations continue from.</returns>
-    /// <remarks>A host store, transport factory or challenge detector the host registered first wins; a detector
+    /// <remarks>A host repository, transport factory or challenge detector the host registered first wins; a detector
     /// registered first replaces the whole chain, the added detectors included. A second call adds nothing but
     /// <paramref name="configure"/>.</remarks>
     public static SourceCollectionBuilder AddSourceCollection(this IServiceCollection services, Action<SourceFetchOptions>? configure = null)
@@ -52,7 +52,7 @@ public static class SourceCollectionServiceCollectionExtensions
                 sockets.MaxResponseDrainSize = 0;
                 sockets.ResponseDrainTimeout = TimeSpan.Zero;
             });
-        services.TryAddSingleton<IFetchHostStore, InMemoryFetchHostStore>();
+        services.TryAddSingleton<IFetchHostRepository, InMemoryFetchHostRepository>();
         services.TryAddSingleton<RouteRobotsCache>();
         services.TryAddSingleton<GenericChallengeDetector>();
         services.TryAddSingleton<IChallengeDetector>(provider => new ChallengeDetectorChain(

@@ -84,7 +84,7 @@ internal sealed class FetchTestHost
         }
     }
 
-    internal sealed class MemoryHosts : IFetchHostStore
+    internal sealed class MemoryHosts : IFetchHostRepository
     {
         internal FetchHostState State { get; } = new() { AdaptiveDelayMilliseconds = 0, MinimumDelayMilliseconds = 0 };
         internal int Acquisitions { get; private set; }

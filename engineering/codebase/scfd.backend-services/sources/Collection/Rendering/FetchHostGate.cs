@@ -12,7 +12,7 @@ namespace WoW.Two.Sdk.Beta.Be.Sources.Rendering;
 /// <c>robots.txt</c> request to the real route; nothing in the policy is evaluated twice or copied.</remarks>
 internal sealed class FetchHostGate(
     IFetchTransportFactory transports,
-    IFetchHostStore hosts,
+    IFetchHostRepository hosts,
     IOptions<SourceFetchOptions> options,
     IChallengeDetector challenges,
     TimeProvider clock,

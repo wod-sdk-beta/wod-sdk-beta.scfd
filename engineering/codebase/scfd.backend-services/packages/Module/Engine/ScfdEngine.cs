@@ -215,7 +215,7 @@ public sealed class ScfdEngine(
             renderers.FirstOrDefault(), claim.Frozen.Pipeline.Scope, trace)
         {
             Limits = claim.Frozen.Pipeline.Limits, Adapter = claim.Frozen.Adapter,
-            HostRequests = services.GetService<IFetchHostStore>(),
+            HostRequests = services.GetService<IFetchHostRepository>(),
         };
         StepResult result;
         bool resumableCapture = false;
@@ -920,7 +920,7 @@ public sealed class ScfdEngine(
         DateTimeOffset now = clock.GetUtcNow();
         await using NpgsqlConnection connection = await database.OpenConnectionAsync(ct);
         await using NpgsqlTransaction transaction = await connection.BeginTransactionAsync(ct);
-        // The host's fetch lock (PostgresHostFetchStore's key) comes first, so the wait for a fetch in flight holds no scheduler
+        // The host's fetch lock (PostgresFetchHostRepository's key) comes first, so the wait for a fetch in flight holds no scheduler
         // lock; the scheduler's gate second. No code holding the fetch lease takes the scheduler lock, so this order cannot
         // deadlock, and the scheduler is held only for the short reads and writes below.
         await EngineSql.ExecuteAsync(connection, transaction, "SELECT pg_advisory_xact_lock(239017, hashtext(@host))", ct, ("host", hostKey));

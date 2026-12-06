@@ -3,9 +3,9 @@ namespace WoW.Two.Sdk.Beta.Be.Sources.Fetching;
 /// <summary>Serializes a host's fetches and keeps the host state the fetcher's politeness policy reads and writes.</summary>
 /// <remarks>A lease holds the host's lock until it is disposed. An unpaced request keeps one lease through its robots read, its
 /// wait, its request and its reply; a paced request (<c>RequestPace</c>) holds one only to reserve its start time and again,
-/// briefly, to record its result, and sends outside the lock. <see cref="InMemoryFetchHostStore"/> is the default; a host that
-/// needs the state to survive restarts or to be shared by workers registers its own store before <c>AddSourceCollection</c>.</remarks>
-public interface IFetchHostStore
+/// briefly, to record its result, and sends outside the lock. <see cref="InMemoryFetchHostRepository"/> is the default; a host that
+/// needs the state to survive restarts or to be shared by workers registers its own repository before <c>AddSourceCollection</c>.</remarks>
+public interface IFetchHostRepository
 {
     /// <summary>Waits for the host's lock and returns a lease over its state.</summary>
     /// <param name="host">The lower-case IDNA host, without a trailing dot.</param>

@@ -7,7 +7,7 @@ namespace WoW.Two.Sdk.Beta.Be.Sources.Fetching;
 /// <summary>Creates isolated direct clients over core's guarded, proxy-free transport.</summary>
 internal sealed class SourceFetchClientFactory(
     IFetchTransportFactory transports,
-    IFetchHostStore hosts,
+    IFetchHostRepository hosts,
     IOptions<SourceFetchOptions> options,
     IChallengeDetector challenges,
     TimeProvider clock,

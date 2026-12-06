@@ -11,7 +11,7 @@ public static class ScfdFetchingServiceCollectionExtensions
     /// <summary>The user agent SCFD sends unless the host configures another one that names SCFD.</summary>
     public const string DefaultUserAgent = "SCFD/0.1";
 
-    /// <summary>Registers the Sources fetching layer over SCFD's durable PostgreSQL host store, with a user agent that names
+    /// <summary>Registers the Sources fetching layer over SCFD's durable PostgreSQL host repository, with a user agent that names
     /// SCFD.</summary>
     /// <param name="services">The host's service collection, already configured with <c>AddScfd</c>.</param>
     /// <param name="configure">Optional transparent user-agent and resource limits.</param>
@@ -20,7 +20,7 @@ public static class ScfdFetchingServiceCollectionExtensions
     {
         ArgumentNullException.ThrowIfNull(services);
 
-        services.TryAddSingleton<IFetchHostStore, PostgresHostFetchStore>();
+        services.TryAddSingleton<IFetchHostRepository, PostgresFetchHostRepository>();
         var builder = services.AddSourceCollection(options => options.UserAgent = DefaultUserAgent).Fetch;
         if (configure is not null)
             builder.Configure(configure);

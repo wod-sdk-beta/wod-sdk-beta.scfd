@@ -3,14 +3,14 @@
 The inline capability layer — iteration 2, the fetch lane: direct fetching, per-host pacing, robots and challenge
 detection. The fetching itself (handler, page fetcher, robots, decoding, metering, the direct route and the generic
 detector) lives in the registry-neutral `sources/Collection` (`WoW2.Sdk.Beta.Be.Sources.Collection`, `AddSourceCollection`);
-this folder keeps SCFD's part: `PostgresHostFetchStore` (the durable `IFetchHostStore`), `PostSourceRequestGate` and
-`AddScfdFetching`, which plugs the store in and requires a user agent that names SCFD.
+this folder keeps SCFD's part: `PostgresFetchHostRepository` (the durable `IFetchHostRepository`), `PostSourceRequestGate` and
+`AddScfdFetching`, which plugs the repository in and requires a user agent that names SCFD.
 
 | Implements (Abstractions) | Implementation |
 |---|---|
 | `Capabilities.Fetching.IFetchClientFactory` | direct clients over core `Http/Safety`; one honest, configurable user agent that names SCFD; a run-scoped anonymous cookie jar |
 | `Capabilities.Fetching.IPageFetcher` | typed page responses with the same direct policy, explicit outcomes and crash-safe conditional replay |
-| `Steps.IStepContext.AcquireRequestAsync` · `Steps.IPostSourceRequestLease` | provider SDK requests reserve the resolved host through the same durable host store, retaining the SDK's own transport |
+| `Steps.IStepContext.AcquireRequestAsync` · `Steps.IPostSourceRequestLease` | provider SDK requests reserve the resolved host through the same durable host repository, retaining the SDK's own transport |
 | `Capabilities.Challenges.IChallengeDetector` | the generic detector: challenge, block or rate limit; adapters add their own |
 | `Capabilities.Rendering.IBrowserRenderer` | declared, unbound; a step that needs it reports `capabilityUnavailable` |
 

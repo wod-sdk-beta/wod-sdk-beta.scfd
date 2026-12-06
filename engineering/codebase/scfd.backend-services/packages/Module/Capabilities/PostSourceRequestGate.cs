@@ -3,10 +3,10 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Steps;
 
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Capabilities;
 
-/// <summary>Reuses the HTTP host store for provider SDK calls without replacing their transport.</summary>
+/// <summary>Reuses the HTTP host repository for provider SDK calls without replacing their transport.</summary>
 internal static class PostSourceRequestGate
 {
-    internal static async Task<IPostSourceRequestLease> AcquireAsync(IFetchHostStore hosts, string host, TimeProvider clock,
+    internal static async Task<IPostSourceRequestLease> AcquireAsync(IFetchHostRepository hosts, string host, TimeProvider clock,
         CancellationToken cancellationToken, TimeSpan? minimumDelay = null, bool queueAtHostPace = false)
     {
         var lease = await hosts.AcquireAsync(host, cancellationToken);

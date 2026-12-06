@@ -2,8 +2,8 @@ namespace WoW.Two.Sdk.Beta.Be.Sources.Pipelines;
 
 /// <summary>Remembers which ads a pipeline handled, by pipeline, external key and summary hash.</summary>
 /// <remarks>The default keeps them in memory for the process; a product that needs them across restarts registers its own
-/// store before <c>AddPipeline</c>.</remarks>
-public interface ISourceCollectionCheckpointStore
+/// repository before <c>AddPipeline</c>.</remarks>
+public interface ISourceCollectionCheckpointRepository
 {
     /// <summary>Reads whether the pipeline handled the ad with this summary.</summary>
     /// <param name="checkpoint">The pipeline, the ad's external key and its summary hash.</param>

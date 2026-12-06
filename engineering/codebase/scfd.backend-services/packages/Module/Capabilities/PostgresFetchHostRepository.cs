@@ -5,9 +5,9 @@ using NpgsqlTypes;
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Capabilities;
 
 /// <summary>Uses a session advisory lock so only one worker connects to a host at a time.</summary>
-internal sealed class PostgresHostFetchStore(
+internal sealed class PostgresFetchHostRepository(
     [FromKeyedServices(ScfdModuleConstants.ServiceKey)] NpgsqlDataSource dataSource,
-    TimeProvider clock) : IFetchHostStore
+    TimeProvider clock) : IFetchHostRepository
 {
     public async Task<IFetchHostLease> AcquireAsync(string host, CancellationToken cancellationToken)
     {

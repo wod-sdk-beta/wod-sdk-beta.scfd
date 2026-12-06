@@ -16,7 +16,7 @@ namespace WoW.Two.Sdk.Beta.Be.Sources.Fetching;
 /// everything after the read sees the decoded body.</remarks>
 internal sealed class SourceFetchHandler(
     IFetchTransportFactory transports,
-    IFetchHostStore hosts,
+    IFetchHostRepository hosts,
     SourceFetchOptions options,
     IChallengeDetector challenges,
     TimeProvider clock,

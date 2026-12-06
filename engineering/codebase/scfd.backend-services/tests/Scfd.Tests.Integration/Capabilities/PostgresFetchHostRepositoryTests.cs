@@ -12,16 +12,16 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Steps;
 
 namespace Scfd.Tests.Integration.Capabilities;
 
-public sealed class PostgresHostFetchStoreTests
+public sealed class PostgresFetchHostRepositoryTests
 {
     [Fact]
     public async Task AcquireAsync_ShouldKeepHostStateAnd304Content_AcrossLeaseOwners()
     {
         await using var host = await ModuleHost.StartAsync();
         var source = host.Services.GetRequiredKeyedService<NpgsqlDataSource>(ScfdModuleConstants.ServiceKey);
-        var firstStore = new PostgresHostFetchStore(source, host.Clock);
+        var firstRepository = new PostgresFetchHostRepository(source, host.Clock);
         var due = host.Clock.GetUtcNow().AddMinutes(30);
-        await using (var first = await firstStore.AcquireAsync("example.com", CancellationToken.None))
+        await using (var first = await firstRepository.AcquireAsync("example.com", CancellationToken.None))
         {
             first.State.NextAllowedAt = due;
             first.State.PausedUntil = due;
@@ -34,7 +34,7 @@ public sealed class PostgresHostFetchStoreTests
             await first.SaveValidatorsAsync("https://example.com/event", new("\"v1\"", host.Clock.GetUtcNow(), Encoding.UTF8.GetBytes("event"), "text/html; charset=utf-8"), CancellationToken.None);
         }
 
-        await using var second = await new PostgresHostFetchStore(source, host.Clock).AcquireAsync("example.com", CancellationToken.None);
+        await using var second = await new PostgresFetchHostRepository(source, host.Clock).AcquireAsync("example.com", CancellationToken.None);
 
         second.State.NextAllowedAt.Should().Be(due);
         second.State.PausedUntil.Should().Be(due);
@@ -56,7 +56,7 @@ public sealed class PostgresHostFetchStoreTests
                 VALUES ('example.com', 'denied', now()) RETURNING 1) SELECT count(*)::integer FROM inserted
             """);
         var source = host.Services.GetRequiredKeyedService<NpgsqlDataSource>(ScfdModuleConstants.ServiceKey);
-        await using var lease = await new PostgresHostFetchStore(source, host.Clock).AcquireAsync("events.example.com", CancellationToken.None);
+        await using var lease = await new PostgresFetchHostRepository(source, host.Clock).AcquireAsync("events.example.com", CancellationToken.None);
 
         lease.State.PolicyPermission.Should().Be("denied");
     }
@@ -66,17 +66,17 @@ public sealed class PostgresHostFetchStoreTests
     {
         await using var host = await ModuleHost.StartAsync();
         var source = host.Services.GetRequiredKeyedService<NpgsqlDataSource>(ScfdModuleConstants.ServiceKey);
-        var store = new PostgresHostFetchStore(source, host.Clock);
-        await using (var first = await store.AcquireAsync("example.com", CancellationToken.None))
+        var repository = new PostgresFetchHostRepository(source, host.Clock);
+        await using (var first = await repository.AcquireAsync("example.com", CancellationToken.None))
         {
             using var cancellation = new CancellationTokenSource();
-            var waiting = store.AcquireAsync("example.com", cancellation.Token);
+            var waiting = repository.AcquireAsync("example.com", cancellation.Token);
             cancellation.Cancel();
             await Assert.ThrowsAnyAsync<OperationCanceledException>(() => waiting);
         }
 
         using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(5));
-        await using var next = await store.AcquireAsync("example.com", timeout.Token);
+        await using var next = await repository.AcquireAsync("example.com", timeout.Token);
 
         next.State.Permission.Should().Be("open");
     }
@@ -86,7 +86,7 @@ public sealed class PostgresHostFetchStoreTests
     {
         await using var host = await ModuleHost.StartAsync();
         var source = host.Services.GetRequiredKeyedService<NpgsqlDataSource>(ScfdModuleConstants.ServiceKey);
-        var store = new PostgresHostFetchStore(source, TimeProvider.System);
+        var repository = new PostgresFetchHostRepository(source, TimeProvider.System);
         var gap = TimeSpan.FromMilliseconds(400);
         var clock = Stopwatch.StartNew();
         var starts = new List<long>();
@@ -111,7 +111,7 @@ public sealed class PostgresHostFetchStoreTests
             return new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent("content") };
         });
         var services = new ServiceCollection().AddLogging().AddSingleton(TimeProvider.System);
-        services.AddSingleton<IFetchHostStore>(store);
+        services.AddSingleton<IFetchHostRepository>(repository);
         services.AddSingleton<IFetchTransportFactory>(new Routes(transport));
         services.AddScfdFetching();
         await using var provider = services.BuildServiceProvider(validateScopes: true);
@@ -138,7 +138,7 @@ public sealed class PostgresHostFetchStoreTests
         starts.Should().HaveCount(2);
         (starts[1] - starts[0]).Should().BeGreaterThanOrEqualTo((long)gap.TotalMilliseconds - 50, "the second start waits for the first reserved gap");
 
-        await using var lease = await store.AcquireAsync("paced.example", CancellationToken.None);
+        await using var lease = await repository.AcquireAsync("paced.example", CancellationToken.None);
 
         lease.State.ConsecutiveFailures.Should().Be(0);
         lease.State.PausedUntil.Should().BeNull();

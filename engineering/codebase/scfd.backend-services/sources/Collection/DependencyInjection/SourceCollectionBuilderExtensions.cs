@@ -44,7 +44,7 @@ public static class SourceCollectionBuilderExtensions
     }
 
     /// <summary>Registers a named pipeline: its options (code, then the section <c>Sources:Pipelines:{name}</c>), its handler
-    /// (scoped, one per run), the in-memory checkpoint store unless the host registered one, and the runner.</summary>
+    /// (scoped, one per run), the in-memory checkpoint repository unless the host registered one, and the runner.</summary>
     /// <typeparam name="THandler">The product's handler of each new or changed ad.</typeparam>
     /// <param name="builder">The Sources registration.</param>
     /// <param name="name">The pipeline's name, unique in the container.</param>
@@ -80,7 +80,7 @@ public static class SourceCollectionBuilderExtensions
             name, options => SourceCollectionPipelineOptions.Bind(provider.GetService<IConfiguration>()?.GetSection(section), options)));
 
         services.TryAddSingleton(TimeProvider.System);
-        services.TryAddSingleton<ISourceCollectionCheckpointStore, InMemorySourceCollectionCheckpointStore>();
+        services.TryAddSingleton<ISourceCollectionCheckpointRepository, InMemorySourceCollectionCheckpointRepository>();
         services.TryAddSingleton<ISourceCollectionPipelines, SourceCollectionPipelines>();
         services.TryAddEnumerable(ServiceDescriptor.Singleton<IHostedService, SourceCollectionPipelineService>());
         return builder;

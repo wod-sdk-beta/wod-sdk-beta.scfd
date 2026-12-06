@@ -16,7 +16,7 @@ namespace WoW.Two.Sdk.Beta.Be.Sources.Pipelines;
 internal sealed class SourceCollectionPipelines(
     IServiceScopeFactory scopes,
     IOptionsMonitor<SourceCollectionPipelineOptions> options,
-    ISourceCollectionCheckpointStore checkpoints,
+    ISourceCollectionCheckpointRepository checkpoints,
     IEnumerable<SourceCollectionPipelineRegistration> registrations) : ISourceCollectionPipelines
 {
     private readonly Dictionary<string, SourceCollectionPipelineRegistration> pipelines =

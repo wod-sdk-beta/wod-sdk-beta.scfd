@@ -46,7 +46,7 @@ Client ──HTTP + token or X-Api-Key──► service/Scfd.Api
 
 - Lanes run in parallel on disjoint folders; the schema in the SQL migrations is their shared seam, and each lane's lead
   doc names the contract seam it implements and the tables it owns. The source readers add no schema.
-- Fetching defaults to direct HTTP in `sources/Collection` over core `Http/Safety`, with SCFD's host store in
+- Fetching defaults to direct HTTP in `sources/Collection` over core `Http/Safety`, with SCFD's host repository in
   `Module/Capabilities/`. An explicit
   `IFetchTransportFactory` supplies a request-local route lease for configured proxy/session integrations. Permission,
   pacing, robots and same-origin redirects still run; unavailable routes fail closed. Routed traffic disables shared

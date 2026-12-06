@@ -3,13 +3,13 @@ using System.Collections.Concurrent;
 namespace WoW.Two.Sdk.Beta.Be.Sources.Fetching;
 
 /// <summary>Keeps host state in process: one lock and one state per host, and a bounded validator cache.</summary>
-/// <remarks>The default store of <c>AddSourceCollection</c>. Pacing, pauses and robots last for the process; a restart reads
+/// <remarks>The default repository of <c>AddSourceCollection</c>. Pacing, pauses and robots last for the process; a restart reads
 /// robots again and starts each host at its minimum gap. Validators keep the newest <see cref="MaximumValidators"/> URLs and
 /// drop the oldest. A host that runs several workers, or needs the state to survive a restart, registers its own
-/// <see cref="IFetchHostStore"/>.</remarks>
-public sealed class InMemoryFetchHostStore : IFetchHostStore
+/// <see cref="IFetchHostRepository"/>.</remarks>
+public sealed class InMemoryFetchHostRepository : IFetchHostRepository
 {
-    /// <summary>The number of URLs whose validators the store keeps.</summary>
+    /// <summary>The number of URLs whose validators the repository keeps.</summary>
     public const int MaximumValidators = 1024;
 
     private readonly ConcurrentDictionary<string, Host> _hosts = new(StringComparer.Ordinal);
@@ -53,7 +53,7 @@ public sealed class InMemoryFetchHostStore : IFetchHostStore
         internal FetchHostState State { get; } = new();
     }
 
-    private sealed class Lease(InMemoryFetchHostStore store, Host host) : IFetchHostLease
+    private sealed class Lease(InMemoryFetchHostRepository repository, Host host) : IFetchHostLease
     {
         private int _disposed;
 
@@ -62,11 +62,11 @@ public sealed class InMemoryFetchHostStore : IFetchHostStore
         public Task SaveAsync(CancellationToken cancellationToken) => Task.CompletedTask;
 
         public Task<ResponseValidators?> GetValidatorsAsync(string url, CancellationToken cancellationToken) =>
-            Task.FromResult(store.GetValidators(url));
+            Task.FromResult(repository.GetValidators(url));
 
         public Task SaveValidatorsAsync(string url, ResponseValidators validators, CancellationToken cancellationToken)
         {
-            store.SaveValidators(url, validators);
+            repository.SaveValidators(url, validators);
             return Task.CompletedTask;
         }
 

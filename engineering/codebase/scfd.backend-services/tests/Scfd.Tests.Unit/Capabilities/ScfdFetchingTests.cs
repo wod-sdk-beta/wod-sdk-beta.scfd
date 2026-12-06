@@ -5,7 +5,7 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Module.Capabilities;
 
 namespace Scfd.Tests.Unit.Capabilities;
 
-/// <summary>SCFD's wrapper over the Sources fetching layer: the durable host store and a user agent that names SCFD.</summary>
+/// <summary>SCFD's wrapper over the Sources fetching layer: the durable host repository and a user agent that names SCFD.</summary>
 public sealed class ScfdFetchingTests
 {
     [Fact]
@@ -15,7 +15,7 @@ public sealed class ScfdFetchingTests
         services.AddScfdFetching();
         using var provider = services.BuildServiceProvider();
 
-        services.Single(service => service.ServiceType == typeof(IFetchHostStore)).ImplementationType.Should().Be<PostgresHostFetchStore>();
+        services.Single(service => service.ServiceType == typeof(IFetchHostRepository)).ImplementationType.Should().Be<PostgresFetchHostRepository>();
         provider.GetRequiredService<IOptions<SourceFetchOptions>>().Value.UserAgent.Should().Be(ScfdFetchingServiceCollectionExtensions.DefaultUserAgent);
     }
 
