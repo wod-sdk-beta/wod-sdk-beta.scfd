@@ -193,6 +193,12 @@ pair; a change takes the next free number. Source readers add no schema.
   `scfd.nested_name_rewrites` (`target`, `row_id`, a processing result's processor in `row_part`, `path`, `new_name`).
   Its Rollback renames only the recorded keys back, skips a row that is gone, drops the table and restores the column and
   constraint names. Decided 2026-12-06.
+- A saved reading keeps a copy of its listing (`072-saved-reading-listing-names`): the `saved-reading@1` processor
+  stores its reading's `extras.listing` as `scfd.processing_results.result.listing`, which 070 and 071 left under the old
+  names. The copy takes 070's listing names: `offers[].isNegotiable`, `features[].isPresent`, `publisher.isVerified` and
+  the `evidence[].path` and `unknownValues[].path` that name those. It first records each rename in
+  `scfd.copied_listing_rewrites` (`capture_id`, `processor`, `path`, `new_name`, a renamed value's `old_name`). Its
+  Rollback restores only what is recorded, skips a result that is gone and drops the table. Decided 2026-12-06.
 - A new table is created as `scfd.<plain name>`. The unified listings table will be `scfd.residential`; it does not
   exist yet.
 - No plain name is a Postgres reserved word, so every object kept its old name minus `harvest_`.

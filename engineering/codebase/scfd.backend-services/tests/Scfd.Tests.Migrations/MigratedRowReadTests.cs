@@ -45,12 +45,12 @@ namespace Scfd.Tests.Migrations;
 /// repositories, so a renamed column or document key the code cannot read fails here; then rolled back to that shape.
 /// Rows are written by the app at the latest schema, and after the rollback to 066 take the old column names, keys and
 /// values, each boolean set away from its default so that a lost one shows. A renamed column the app has no read of is
-/// checked by SQL instead. The 070 and 071 test goes back to 069 over rows that hold every name the two rewrite.</summary>
+/// checked by SQL instead. The 070 to 072 test goes back to 069 over rows that hold every name the three rewrite.</summary>
 public sealed class MigratedRowReadTests : IAsyncLifetime
 {
     private const int Before = 66;
-    private static readonly string[] Renames = ["067-flag-and-update-names", "068-subject-type-values", "069-predicate-and-update-keys", "070-stored-predicate-and-update-names", "071-post-update-and-result-names"];
-    private static readonly string[] Reverted = ["071-post-update-and-result-names", "070-stored-predicate-and-update-names", "069-predicate-and-update-keys", "068-subject-type-values", "067-flag-and-update-names"];
+    private static readonly string[] Renames = ["067-flag-and-update-names", "068-subject-type-values", "069-predicate-and-update-keys", "070-stored-predicate-and-update-names", "071-post-update-and-result-names", "072-saved-reading-listing-names"];
+    private static readonly string[] Reverted = ["072-saved-reading-listing-names", "071-post-update-and-result-names", "070-stored-predicate-and-update-names", "069-predicate-and-update-keys", "068-subject-type-values", "067-flag-and-update-names"];
     private static readonly DateTimeOffset Stamp = new(2026, 2, 3, 4, 5, 6, TimeSpan.Zero);
     private const string StampText = "2026-02-03T04:05:06+00:00";
 
@@ -257,10 +257,10 @@ public sealed class MigratedRowReadTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task ApplyPending_ShouldRenameWhat070And071Name_ForTheAppsReads_AndRollbackShouldRevertOnlyTheRecordedNames()
+    public async Task ApplyPending_ShouldRenameWhat070To072Name_ForTheAppsReads_AndRollbackShouldRevertOnlyTheRecordedNames()
     {
-        string[] applied = ["070-stored-predicate-and-update-names", "071-post-update-and-result-names"];
-        string[] reverted = ["071-post-update-and-result-names", "070-stored-predicate-and-update-names"];
+        string[] applied = ["070-stored-predicate-and-update-names", "071-post-update-and-result-names", "072-saved-reading-listing-names"];
+        string[] reverted = ["072-saved-reading-listing-names", "071-post-update-and-result-names", "070-stored-predicate-and-update-names"];
         var provider = await StartAsync(collection =>
         {
             collection.AddScfdReaders().AddScfdExtraction().AddScfdPosts().AddScfdDelivery().AddScfdPostSources();
@@ -323,7 +323,8 @@ public sealed class MigratedRowReadTests : IAsyncLifetime
             UPDATE scfd.runs SET frozen={{{OldNames("frozen")}}};
             UPDATE scfd.work_item SET plan_ref={{{OldNames("plan_ref")}}};
             UPDATE scfd.subject_events SET type=replace(type,'.updated','.changed'),payload={{{OldNames("payload")}}};
-            UPDATE scfd.processing_results SET result={{{OldNames("result")}}} WHERE processor='rental-terms@2';
+            UPDATE scfd.processing_results SET result={{{OldNames("result")}}}
+            WHERE processor IN ('rental-terms@2','saved-reading@1');
             """);
         var old = await DocumentsAsync();
         old.Should().Contain("\"mixed\":").And.Contain("\"negotiable\":").And.Contain("\"present\":").And.Contain("\"verified\":")
@@ -341,9 +342,15 @@ public sealed class MigratedRowReadTests : IAsyncLifetime
         var records = await ScalarAsync(Records);
         records.Should().Contain("link_readings.fields:2").And.Contain("posts.base:2").And.Contain("processing_results.result:4")
             .And.Contain("subscription_event.payload:");
+        const string CopiedPaths = "SELECT string_agg(array_to_string(path,'.'), ',' " +
+            "ORDER BY array_to_string(path,'.') COLLATE \"C\") FROM scfd.copied_listing_rewrites";
+        var copied = await ScalarAsync(CopiedPaths);
+        copied.Should().Be("listing.evidence.0.path,listing.features.0.present,listing.offers.0.negotiable," +
+            "listing.publisher.verified,listing.unknownValues.0.path");
         await ExecuteAsync(ReapplySql());
         (await DocumentsAsync()).Should().Be(latest, "a rerun changes nothing");
         (await ScalarAsync(Records)).Should().Be(records);
+        (await ScalarAsync(CopiedPaths)).Should().Be(copied);
 
         // The post, its listing facts and its revisions.
         var read = (await posts.GetPostAsync(post.Id)).ValueOrThrow().Base;
@@ -376,6 +383,13 @@ public sealed class MigratedRowReadTests : IAsyncLifetime
         rental.GetProperty("isInputTruncated").GetBoolean().Should().BeTrue();
         rental.GetProperty("inferences").EnumerateArray().Select(item => item.GetProperty("isPriced").GetBoolean()).Should().Equal(true, false);
         results.Single(item => item.Processor == "other").Output!.Value.GetProperty("fromCache").GetBoolean().Should().BeTrue();
+        var summary = results.Single(item => item.Processor == "saved-reading@1").Output!.Value.GetProperty("listing");
+        var copy = ListingProjection.Read(summary)!;
+        copy.Offers.Single().IsNegotiable.Should().BeTrue();
+        copy.Features.Single().IsPresent.Should().BeTrue();
+        copy.Publisher!.IsVerified.Should().BeTrue();
+        summary.GetProperty("evidence")[0].GetProperty("path").GetString().Should().Be("/offers/0/isNegotiable");
+        summary.GetProperty("unknownValues")[0].GetProperty("path").GetString().Should().Be("/publisher/isVerified");
 
         // Subjects: the bound posts and the change feed.
         (await subjects.ListPostsAsync(subjectId)).ValueOrThrow().Data.Single().Updates.Should()
@@ -600,7 +614,7 @@ public sealed class MigratedRowReadTests : IAsyncLifetime
             WHERE conrelid='scfd.subject_relations'::regclass AND conname ~ '(changes|updates)') AS names
         """;
 
-    /// <summary>Writes the stored documents 070 and 071 rewrite, one line a row.</summary>
+    /// <summary>Writes the stored documents 070 to 072 rewrite, one line a row.</summary>
     private Task<string> DocumentsAsync() => ScalarAsync("""
         SELECT string_agg(line, E'\n' ORDER BY line COLLATE "C") FROM (
             SELECT 'posts ' || id || ' ' || base::text AS line FROM scfd.posts
@@ -614,14 +628,14 @@ public sealed class MigratedRowReadTests : IAsyncLifetime
 
     private static string[] Lines(string documents) => documents.Split('\n');
 
-    private static string ReapplySql()
-    {
-        using var stream = typeof(ScfdModuleConstants).Assembly
-            .GetManifestResourceStream("Migrations/071-post-update-and-result-names/Apply.sql")!;
-        using var reader = new StreamReader(stream);
+    private static string ReapplySql() => string.Join('\n', new[] { "071-post-update-and-result-names", "072-saved-reading-listing-names" }
+        .Select(name =>
+        {
+            using var stream = typeof(ScfdModuleConstants).Assembly.GetManifestResourceStream($"Migrations/{name}/Apply.sql")!;
+            using var reader = new StreamReader(stream);
 
-        return reader.ReadToEnd();
-    }
+            return reader.ReadToEnd();
+        }));
 
     /// <summary>Builds the SQL that gives a stored document the keys and pointers the code wrote before 070 and 071.</summary>
     private static string OldNames(string column)
@@ -641,14 +655,18 @@ public sealed class MigratedRowReadTests : IAsyncLifetime
         return $"({sql})::jsonb";
     }
 
-    /// <summary>Saves a rental-terms result of a link's capture, and beside it another processor's result with the same keys
-    /// under their old names, which no migration renames.</summary>
+    /// <summary>Saves a rental-terms result of a link's capture, the saved reading's result with its copy of the reading's
+    /// listing, and beside them another processor's result with such keys under their old names, which no migration
+    /// renames.</summary>
     private Task SeedResultsAsync(Guid linkId, Guid runId) => ExecuteAsync($$$"""
         INSERT INTO scfd.processing_results(capture_id,processor,link_id,run_id,next_ready_at,processed_at,result)
         SELECT reading.capture_id,item.processor,reading.link_id,'{{{runId}}}',now(),now(),item.result::jsonb
-        FROM scfd.link_readings reading CROSS JOIN (VALUES
+        FROM scfd.link_readings reading CROSS JOIN LATERAL (VALUES
             ('rental-terms@2','{"schema":"rental-terms@2","isInputTruncated":true,"isFromCache":true,"inferences":[{"isPriced":true},{"isPriced":false}]}'),
-            ('other','{"schema":"other","fromCache":true,"inferences":[{"priced":true}]}')) AS item(processor,result)
+            ('saved-reading@1',jsonb_build_object('schema','saved-reading@1','title',reading.title,
+                'listing',reading.fields #> '{extras,listing}','hasDescription',true)::text),
+            ('other','{"schema":"other","fromCache":true,"inferences":[{"priced":true}],"listing":{"offers":[{"negotiable":true}]}}')
+        ) AS item(processor,result)
         WHERE reading.link_id='{{{linkId}}}'
         """);
 
