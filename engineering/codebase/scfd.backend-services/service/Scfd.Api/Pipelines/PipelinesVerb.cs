@@ -3,7 +3,6 @@ using System.Globalization;
 using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
-using Cronos;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using Npgsql;
@@ -928,13 +927,12 @@ public static partial class PipelinesVerb
         return true;
     }
 
-    /// <summary>Reads <c>--cron</c> as the scheduler does: five fields, or six with seconds, that Cronos parses.</summary>
+    /// <summary>Reads <c>--cron</c> as the scheduler does: five fields, or six with seconds, that the SDK cron parser reads.</summary>
     private static bool IsCron(string value)
     {
         int fields = value.Split(' ', StringSplitOptions.RemoveEmptyEntries).Length;
 
-        return fields is 5 or 6
-            && CronExpression.TryParse(value.Trim(), fields == 6 ? CronFormat.IncludeSeconds : CronFormat.Standard, out _);
+        return fields is 5 or 6 && ScheduleCron.CanParse(value);
     }
 
     private static bool TryParseKind(string value, out WorkKind kind) =>

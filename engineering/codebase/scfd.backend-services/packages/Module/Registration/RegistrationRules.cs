@@ -1,7 +1,6 @@
 using System.Globalization;
 using System.Text;
 using System.Text.RegularExpressions;
-using Cronos;
 using WoW.Two.Sdk.Beta.Be.Foundation.Errors;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module.Engine;
 using WoW.Two.Sdk.Beta.Be.Scfd.Pipelines;
@@ -402,7 +401,7 @@ internal static partial class RegistrationRules
         ScheduleMode.Interval when schedule.Cron is not null => RegistrationErrors.Invalid("An interval schedule takes no cron expression."),
         ScheduleMode.Cron when !IsCron(schedule.Cron) =>
             RegistrationErrors.Invalid("A cron schedule needs a five- or six-field cron expression."),
-        ScheduleMode.Cron when !CronExpression.TryParse(schedule.Cron!, CronFormatOf(schedule.Cron!), out _) =>
+        ScheduleMode.Cron when !ScheduleCron.CanParse(schedule.Cron) =>
             RegistrationErrors.Invalid($"The {ScheduleKindName(schedule.Kind)} schedule's cron expression '{schedule.Cron}' cannot be read."),
         ScheduleMode.Cron when schedule.Every is not null => RegistrationErrors.Invalid("A cron schedule takes no interval."),
         ScheduleMode.Adaptive when schedule.Every is not { } min || min < PipelineConstants.MinIntervalFor(schedule.Kind)
@@ -426,10 +425,6 @@ internal static partial class RegistrationRules
 
     private static bool IsCron(string? cron) =>
         cron is not null && cron.Split(' ', StringSplitOptions.RemoveEmptyEntries).Length is 5 or 6;
-
-    /// <summary>Reads a cron expression's format as the scheduler does: six fields carry seconds.</summary>
-    private static CronFormat CronFormatOf(string cron) =>
-        cron.Split(' ', StringSplitOptions.RemoveEmptyEntries).Length == 6 ? CronFormat.IncludeSeconds : CronFormat.Standard;
 
     /// <summary>Refuses a row that is not manual when the scheduler could compute no first slot for it, such as a cron that
     /// never names a time inside its daily window, or a date that never occurs.</summary>

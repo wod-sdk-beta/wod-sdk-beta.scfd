@@ -1,4 +1,3 @@
-using Cronos;
 using WoW.Two.Sdk.Beta.Be.Scfd.Pipelines;
 
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Engine;
@@ -22,9 +21,7 @@ internal static class ScheduleCalculator
         if (schedule.Mode == ScheduleMode.Cron)
         {
             string expression = schedule.Cron ?? throw new ArgumentException("A cron expression is required.");
-            CronFormat format = expression.Split(' ', StringSplitOptions.RemoveEmptyEntries).Length == 6
-                ? CronFormat.IncludeSeconds : CronFormat.Standard;
-            due = CronExpression.Parse(expression, format).GetNextOccurrence(after, zone, inclusive: first);
+            due = ScheduleCron.Parse(expression).GetNextOccurrence(after, zone, inclusive: first);
         }
         else
         {
