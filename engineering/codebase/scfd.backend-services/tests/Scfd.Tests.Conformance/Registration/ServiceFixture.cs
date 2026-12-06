@@ -1,5 +1,6 @@
 using WoW.Two.Sdk.Beta.Be.Scfd.Testing.Registration;
 using WoW.Two.Sdk.Beta.Be.Scfd.Hosting.Configurations;
+using Scfd.Tests.Conformance.Skipping;
 using Scfd.Tests.Shared;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -32,10 +33,11 @@ public sealed class ServiceFixture : IAsyncLifetime
     /// <summary>Gets the consumer's container.</summary>
     public ServiceProvider Services { get; private set; } = null!;
 
-    /// <summary>Gets the declarations of the in-process host's code; a running host declares its own sources and has none to reach.</summary>
+    /// <summary>Gets the declarations of the in-process host's code; a running host declares its own sources and has none to reach,
+    /// so a case that seeds through it is skipped there (<see cref="ImageRunSkipException"/>).</summary>
     public IPostSourceDeclarer Declarer => host is { } inProcess
         ? new HostSourceDeclarer(inProcess.Services)
-        : throw new NotSupportedException("A running host declares its sources in code: seed it there, or run the suite in process.");
+        : throw new ImageRunSkipException();
 
     async Task IAsyncLifetime.InitializeAsync()
     {
