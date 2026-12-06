@@ -190,4 +190,63 @@ internal static class PostgresSelectorRepository
 
     private static IEnumerable<SelectorPostSourceRef> Refs(SubscriptionSelector selector) =>
         (selector.PostSources?.Include ?? []).Concat(selector.PostSources?.Exclude ?? []);
+
+    /// <summary>Counts the posts a diff window holds: live or not, merged and purged ones aside.</summary>
+    internal static async Task<long> CountWindowPostsAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, DateTimeOffset since,
+        CancellationToken ct) =>
+        (long)(await connection.ScalarAsync(transaction, """
+            SELECT count(*) FROM scfd.posts WHERE merged_into IS NULL AND purged_at IS NULL AND last_updated_at>=@since
+            """, ct, ("since", since)))!;
+
+    /// <summary>Reads each post of a diff window with its stored envelope and field provenance as JSON text, in id order.</summary>
+    internal static async Task<List<(Guid PostId, string Base, string FieldProvenance)>> ReadWindowRowsAsync(NpgsqlConnection connection,
+        NpgsqlTransaction transaction, DateTimeOffset since, CancellationToken ct)
+    {
+        var rows = new List<(Guid PostId, string Base, string FieldProvenance)>();
+        await using var command = connection.Command(transaction, """
+            SELECT id,base::text,field_prov::text FROM scfd.posts
+            WHERE merged_into IS NULL AND purged_at IS NULL AND last_updated_at>=@since ORDER BY id
+            """, ("since", since));
+        await using var reader = await command.ExecuteReaderAsync(ct);
+        while (await reader.ReadAsync(ct))
+            rows.Add((reader.GetGuid(0), reader.GetString(1), reader.GetString(2)));
+
+        return rows;
+    }
+
+    /// <summary>Reads each source of the container as <c>{family}/{handle}</c>.</summary>
+    internal static async Task<IReadOnlyDictionary<Guid, string>> ReadPostSourceNamesAsync(NpgsqlConnection connection, NpgsqlTransaction transaction,
+        CancellationToken ct)
+    {
+        var names = new Dictionary<Guid, string>();
+        await using var command = connection.Command(transaction, "SELECT id,family::text,handle FROM scfd.post_sources ");
+        await using var reader = await command.ExecuteReaderAsync(ct);
+        while (await reader.ReadAsync(ct))
+            names[reader.GetGuid(0)] = $"{reader.GetString(1)}/{reader.GetString(2)}";
+
+        return names;
+    }
+
+    /// <summary>Reads the live links of every post the diff window holds, in the order a post lists them.</summary>
+    internal static async Task<IReadOnlyDictionary<Guid, List<SelectorLink>>> ReadWindowLinksAsync(NpgsqlConnection connection,
+        NpgsqlTransaction transaction, DateTimeOffset since, IReadOnlyDictionary<Guid, Guid> publishers, CancellationToken ct)
+    {
+        var links = new Dictionary<Guid, List<SelectorLink>>();
+        await using var command = connection.Command(transaction, """
+            SELECT l.post_id,l.id,l.post_source_id,l.url FROM scfd.post_links l
+            JOIN scfd.posts p ON p.id=l.post_id
+            WHERE l.retired_at IS NULL AND p.merged_into IS NULL AND p.purged_at IS NULL AND p.last_updated_at>=@since
+            ORDER BY l.post_id,l.first_seen_at,l.id
+            """, ("since", since));
+        await using var reader = await command.ExecuteReaderAsync(ct);
+        while (await reader.ReadAsync(ct))
+        {
+            var postId = reader.GetGuid(0);
+            var postSourceId = reader.GetGuid(2);
+            if (!links.TryGetValue(postId, out var list)) links[postId] = list = [];
+            list.Add(new SelectorLink(reader.GetGuid(1), postSourceId, publishers.GetValueOrDefault(postSourceId), reader.GetString(3)));
+        }
+
+        return links;
+    }
 }

@@ -35,7 +35,6 @@ internal sealed class SubscriptionOperationsBroker(
     private const int DefaultDiffDays = 7;
     private const int MaxDiffItems = 1_000;
     private const int MaxTitleLength = 140;
-    private const string ContentTypes = "'post.new','post.changed','post.extracted','post.unmatched'";
 
     private static readonly IReadOnlyDictionary<string, string> NoContext = new Dictionary<string, string>();
     private static readonly PostEnvelope AdmissionEnvelope = new() { Extraction = new ExtractionStamp { NormVersion = "operations", RulesVersion = "operations" } };
@@ -59,22 +58,20 @@ internal sealed class SubscriptionOperationsBroker(
 
         await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
         await using var transaction = await connection.BeginTransactionAsync(IsolationLevel.RepeatableRead, cancellationToken);
-        var subscription = await ReadSubscriptionAsync(connection, transaction, request.SubscriptionId, cancellationToken);
+        var subscription = await PostgresSubscriptionRepository.ReadRowAsync(connection, transaction, request.SubscriptionId, cancellationToken);
 
         if (subscription is null) return Missing<SelectorDiffModel>("Subscription not found.");
         if (subscription.Selector is not { } selector || subscription.Version is not { } version)
             return Invalid<SelectorDiffModel>("Only a selector subscription can be compared with a filter.");
 
-        var windowPosts = (long)(await connection.ScalarAsync(transaction, """
-            SELECT count(*) FROM scfd.posts WHERE merged_into IS NULL AND purged_at IS NULL AND last_updated_at>=@since
-            """, cancellationToken, ("since", since)))!;
+        var windowPosts = await PostgresSelectorRepository.CountWindowPostsAsync(connection, transaction, since, cancellationToken);
 
         if (windowPosts > SelectorRules.MaxWindowPosts)
             return Invalid<SelectorDiffModel>($"The window holds more than {SelectorRules.MaxWindowPosts} posts; narrow it.");
 
         var scope = await PostgresSelectorRepository.ReadScopeAsync(connection, transaction, [selector], cancellationToken);
-        var sources = await ReadPostSourceNamesAsync(connection, transaction, cancellationToken);
-        var links = await ReadWindowLinksAsync(connection, transaction, since, scope.PostPublishers, cancellationToken);
+        var sources = await PostgresSelectorRepository.ReadPostSourceNamesAsync(connection, transaction, cancellationToken);
+        var links = await PostgresSelectorRepository.ReadWindowLinksAsync(connection, transaction, since, scope.PostPublishers, cancellationToken);
         var postSourceOnly = new SubscriptionSelector { PostSources = selector.PostSources };
         bool anyPostSourceClause = selector.PostSources.Include.Count > 0 || selector.PostSources.Exclude.Count > 0;
 
@@ -82,51 +79,45 @@ internal sealed class SubscriptionOperationsBroker(
         var filterOnlyItems = new List<SelectorDiffItem>();
         var selectorOnlyItems = new List<SelectorDiffItem>();
         var pendingItems = new List<SelectorDiffItem>();
-        await using (var command = connection.Command(transaction, """
-                         SELECT id,base::text,field_prov::text FROM scfd.posts
-                         WHERE merged_into IS NULL AND purged_at IS NULL AND last_updated_at>=@since ORDER BY id
-                         """, ("since", since)))
-        await using (var reader = await command.ExecuteReaderAsync(cancellationToken))
-            while (await reader.ReadAsync(cancellationToken))
+        foreach (var (postId, baseJson, provenanceJson) in await PostgresSelectorRepository.ReadWindowRowsAsync(connection, transaction, since, cancellationToken))
+        {
+            posts++;
+            var postLinks = links.TryGetValue(postId, out var found) ? found : [];
+            var admitted = anyPostSourceClause ? Admitted(postLinks, postSourceOnly, scope.Sections) : postLinks;
+
+            if (admitted.Count == 0)
             {
-                posts++;
-                var postId = reader.GetGuid(0);
-                var postLinks = links.TryGetValue(postId, out var found) ? found : [];
-                var admitted = anyPostSourceClause ? Admitted(postLinks, postSourceOnly, scope.Sections) : postLinks;
-
-                if (admitted.Count == 0)
-                {
-                    outOfScope++;
-                    continue;
-                }
-
-                var envelope = StoreJson.Read(reader.GetString(1), new PostEnvelope { Extraction = new ExtractionStamp { NormVersion = "unknown", RulesVersion = "unknown" } });
-                var provenance = StoreJson.Read(reader.GetString(2), new Dictionary<string, Guid>());
-                Guid? primary = provenance.TryGetValue("title", out var titleLink) ? titleLink : null;
-                var evaluation = SubscriptionSelectorMatcher.Evaluate(selector,
-                    new SelectorPostFacts { Envelope = envelope, Links = postLinks, PrimaryLinkId = primary }, scope.Sections, subscription.Schema, subscription.Context);
-                bool? filter = postFilters.IsPassing(request.FilterKey, envelope);
-                bool selectorPasses = evaluation.Verdict == SelectorVerdict.Match;
-
-                if (evaluation.Verdict == SelectorVerdict.Pending)
-                {
-                    pending++;
-                    if (request.ShouldIncludeItems && request.ShouldIncludePending) pendingItems.Add(Item(postId, envelope, admitted, primary, sources, filter, evaluation));
-                }
-                else if (filter is null) undecided++;
-                else if (filter == true && selectorPasses) both++;
-                else if (filter == true)
-                {
-                    filterOnly++;
-                    if (request.ShouldIncludeItems) filterOnlyItems.Add(Item(postId, envelope, admitted, primary, sources, filter, evaluation));
-                }
-                else if (selectorPasses)
-                {
-                    selectorOnly++;
-                    if (request.ShouldIncludeItems) selectorOnlyItems.Add(Item(postId, envelope, admitted, primary, sources, filter, evaluation));
-                }
-                else neither++;
+                outOfScope++;
+                continue;
             }
+
+            var envelope = StoreJson.Read(baseJson, new PostEnvelope { Extraction = new ExtractionStamp { NormVersion = "unknown", RulesVersion = "unknown" } });
+            var provenance = StoreJson.Read(provenanceJson, new Dictionary<string, Guid>());
+            Guid? primary = provenance.TryGetValue("title", out var titleLink) ? titleLink : null;
+            var evaluation = SubscriptionSelectorMatcher.Evaluate(selector,
+                new SelectorPostFacts { Envelope = envelope, Links = postLinks, PrimaryLinkId = primary }, scope.Sections, subscription.Schema, subscription.Context);
+            bool? filter = postFilters.IsPassing(request.FilterKey, envelope);
+            bool selectorPasses = evaluation.Verdict == SelectorVerdict.Match;
+
+            if (evaluation.Verdict == SelectorVerdict.Pending)
+            {
+                pending++;
+                if (request.ShouldIncludeItems && request.ShouldIncludePending) pendingItems.Add(Item(postId, envelope, admitted, primary, sources, filter, evaluation));
+            }
+            else if (filter is null) undecided++;
+            else if (filter == true && selectorPasses) both++;
+            else if (filter == true)
+            {
+                filterOnly++;
+                if (request.ShouldIncludeItems) filterOnlyItems.Add(Item(postId, envelope, admitted, primary, sources, filter, evaluation));
+            }
+            else if (selectorPasses)
+            {
+                selectorOnly++;
+                if (request.ShouldIncludeItems) selectorOnlyItems.Add(Item(postId, envelope, admitted, primary, sources, filter, evaluation));
+            }
+            else neither++;
+        }
         await transaction.CommitAsync(cancellationToken);
 
         return Result<SelectorDiffModel>.Ok(new SelectorDiffModel
@@ -143,7 +134,7 @@ internal sealed class SubscriptionOperationsBroker(
     {
         await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
         await using var transaction = await connection.BeginTransactionAsync(IsolationLevel.RepeatableRead, cancellationToken);
-        var subscription = await ReadSubscriptionAsync(connection, transaction, subscriptionId, cancellationToken);
+        var subscription = await PostgresSubscriptionRepository.ReadRowAsync(connection, transaction, subscriptionId, cancellationToken);
 
         if (subscription is null) return Missing<SelectorExplainModel>("Subscription not found.");
         if (subscription.Selector is not { } selector)
@@ -154,10 +145,7 @@ internal sealed class SubscriptionOperationsBroker(
         var scope = await PostgresSelectorRepository.ReadScopeAsync(connection, transaction, [selector], cancellationToken);
         var evaluation = SubscriptionSelectorMatcher.Evaluate(
             selector, PostgresSelectorRepository.Facts(post, scope.PostPublishers), scope.Sections, subscription.Schema, subscription.Context);
-        var newest = await connection.ScalarAsync(transaction, $"""
-            SELECT type FROM scfd.subscription_event WHERE subscription_id=@subscription AND post_id=@post AND type IN ({ContentTypes})
-            ORDER BY id DESC LIMIT 1
-            """, cancellationToken, ("subscription", subscriptionId), ("post", postId)) as string;
+        var newest = await PostgresSubscriptionRepository.ReadNewestContentTypeAsync(connection, transaction, subscriptionId, postId, cancellationToken);
         await transaction.CommitAsync(cancellationToken);
 
         var tags = Describe(post.Base);
@@ -184,14 +172,14 @@ internal sealed class SubscriptionOperationsBroker(
         await using var transaction = await connection.BeginTransactionAsync(cancellationToken);
 
         await connection.LockPostsAsync(transaction, cancellationToken);
-        var into = await ReadSubscriptionAsync(connection, transaction, request.IntoSubscriptionId, cancellationToken);
+        var into = await PostgresSubscriptionRepository.ReadRowAsync(connection, transaction, request.IntoSubscriptionId, cancellationToken);
 
         if (into is null) return Missing<SelectorAdoptModel>("Subscription not found.");
         if (into.Selector is not { } selector || into.Version is not { } version)
             return Invalid<SelectorAdoptModel>("Only a selector subscription adopts posts.");
         if (into.State != "active") return Conflict<SelectorAdoptModel>("Only an active selector subscription adopts posts.");
 
-        var sources = await ReadSubscriptionTenantsAsync(connection, transaction, from, cancellationToken);
+        var sources = await PostgresSubscriptionRepository.ReadTenantsAsync(connection, transaction, from, cancellationToken);
         foreach (var id in from)
         {
             if (!sources.TryGetValue(id, out var sourceTenantId)) return Missing<SelectorAdoptModel>($"Subscription {id} not found.");
@@ -199,20 +187,7 @@ internal sealed class SubscriptionOperationsBroker(
                 return Invalid<SelectorAdoptModel>("Every subscription of an adoption belongs to one tenant.");
         }
 
-        var candidates = new List<(Guid PostId, bool IsHeld)>();
-        await using (var command = connection.Command(transaction, $"""
-                         SELECT p.id,EXISTS(SELECT 1 FROM scfd.subscription_event h WHERE h.subscription_id=@into AND h.post_id=p.id)
-                         FROM scfd.posts p
-                         WHERE p.merged_into IS NULL AND p.purged_at IS NULL AND p.state='live'
-                           AND EXISTS(SELECT 1 FROM unnest(CAST(@from AS uuid[])) AS f(id)
-                               CROSS JOIN LATERAL (SELECT e.type FROM scfd.subscription_event e
-                                   WHERE e.subscription_id=f.id AND e.post_id=p.id AND e.type IN ({ContentTypes}) ORDER BY e.id DESC LIMIT 1) newest
-                               WHERE newest.type<>'post.unmatched')
-                         ORDER BY p.first_seen_at,p.id
-                         """, ("into", into.Id), ("from", from)))
-        await using (var reader = await command.ExecuteReaderAsync(cancellationToken))
-            while (await reader.ReadAsync(cancellationToken))
-                candidates.Add((reader.GetGuid(0), reader.GetBoolean(1)));
+        var candidates = await PostgresSubscriptionRepository.ReadAdoptionCandidatesAsync(connection, transaction, into.Id, from, cancellationToken);
 
         var scope = await PostgresSelectorRepository.ReadScopeAsync(connection, transaction, [selector], cancellationToken);
         var now = Now();
@@ -309,73 +284,6 @@ internal sealed class SubscriptionOperationsBroker(
     {
         var now = time.GetUtcNow();
         return now.AddTicks(-(now.Ticks % 10));
-    }
-
-    /// <summary>Reads each source of the container as <c>{family}/{handle}</c>.</summary>
-    private static async Task<IReadOnlyDictionary<Guid, string>> ReadPostSourceNamesAsync(NpgsqlConnection connection, NpgsqlTransaction transaction,
-        CancellationToken ct)
-    {
-        var names = new Dictionary<Guid, string>();
-        await using var command = connection.Command(transaction, "SELECT id,family::text,handle FROM scfd.post_sources ");
-        await using var reader = await command.ExecuteReaderAsync(ct);
-        while (await reader.ReadAsync(ct))
-            names[reader.GetGuid(0)] = $"{reader.GetString(1)}/{reader.GetString(2)}";
-
-        return names;
-    }
-
-    /// <summary>Reads the live links of every post the diff window holds, in the order a post lists them.</summary>
-    private static async Task<IReadOnlyDictionary<Guid, List<SelectorLink>>> ReadWindowLinksAsync(NpgsqlConnection connection, NpgsqlTransaction transaction,
-        DateTimeOffset since, IReadOnlyDictionary<Guid, Guid> publishers, CancellationToken ct)
-    {
-        var links = new Dictionary<Guid, List<SelectorLink>>();
-        await using var command = connection.Command(transaction, """
-            SELECT l.post_id,l.id,l.post_source_id,l.url FROM scfd.post_links l
-            JOIN scfd.posts p ON p.id=l.post_id
-            WHERE l.retired_at IS NULL AND p.merged_into IS NULL AND p.purged_at IS NULL AND p.last_updated_at>=@since
-            ORDER BY l.post_id,l.first_seen_at,l.id
-            """, ("since", since));
-        await using var reader = await command.ExecuteReaderAsync(ct);
-        while (await reader.ReadAsync(ct))
-        {
-            var postId = reader.GetGuid(0);
-            var postSourceId = reader.GetGuid(2);
-            if (!links.TryGetValue(postId, out var list)) links[postId] = list = [];
-            list.Add(new SelectorLink(reader.GetGuid(1), postSourceId, publishers.GetValueOrDefault(postSourceId), reader.GetString(3)));
-        }
-
-        return links;
-    }
-
-    private static async Task<SubscriptionRow?> ReadSubscriptionAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid id, CancellationToken ct)
-    {
-        await using var command = connection.Command(transaction, """
-            SELECT id,tenant_id,kind,state,name,selector::text,selector_version,schema,context::text
-            FROM scfd.subscriptions WHERE id=@id
-            """, ("id", id));
-        await using var reader = await command.ExecuteReaderAsync(ct);
-
-        return !await reader.ReadAsync(ct) ? null : new SubscriptionRow(reader.GetGuid(0), reader.GetGuid(1), reader.GetString(2), reader.GetString(3),
-            reader.IsDBNull(4) ? null : reader.GetString(4), reader.IsDBNull(5) ? null : PostgresSelectorRepository.ReadSelector(reader.GetString(5)),
-            reader.IsDBNull(6) ? null : reader.GetInt32(6), reader.IsDBNull(7) ? null : reader.GetString(7),
-            StoreJson.Read(reader.GetString(8), new Dictionary<string, string>()));
-    }
-
-    /// <summary>Reads the tenants of the given subscriptions in one query, keyed by subscription id; a missing id is absent.</summary>
-    private static async Task<Dictionary<Guid, Guid>> ReadSubscriptionTenantsAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid[] ids, CancellationToken ct)
-    {
-        var tenants = new Dictionary<Guid, Guid>();
-        await using var command = connection.Command(transaction, "SELECT id,tenant_id FROM scfd.subscriptions WHERE id=ANY(CAST(@ids AS uuid[]))", ("ids", ids));
-        await using var reader = await command.ExecuteReaderAsync(ct);
-        while (await reader.ReadAsync(ct)) tenants[reader.GetGuid(0)] = reader.GetGuid(1);
-
-        return tenants;
-    }
-
-    private sealed record SubscriptionRow(Guid Id, Guid TenantId, string Kind, string State, string? Name, SubscriptionSelector? Selector,
-        int? Version, string? Schema, IReadOnlyDictionary<string, string> Context)
-    {
-        internal string Label => Name ?? Id.ToString();
     }
 
     private static Result<T> Invalid<T>(string message) where T : notnull => Result<T>.Fail(AppErrorFactory.Validation(message));

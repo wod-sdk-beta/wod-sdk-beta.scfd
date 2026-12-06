@@ -32,9 +32,28 @@ internal sealed record SubscriptionEventRow(ulong TransactionId, long Id, Guid E
 internal sealed record SubscriptionSelectorState(string Kind, string State, string? Schema, IReadOnlyDictionary<string, string> Context,
     int? SelectorVersion);
 
+/// <summary>Represents the stored fields a selector subscription's operations read.</summary>
+/// <param name="Id">The subscription's identifier.</param>
+/// <param name="TenantId">The owning tenant.</param>
+/// <param name="Kind">The stored subscription kind.</param>
+/// <param name="State">The stored subscription state.</param>
+/// <param name="Name">The selector subscription's name, or null for a channel.</param>
+/// <param name="Selector">The stored selector, or null for a channel.</param>
+/// <param name="Version">The stored selector's version, or null for a channel.</param>
+/// <param name="Schema">The consumer schema the subscription asked for, or null.</param>
+/// <param name="Context">The subscription's routing context.</param>
+internal sealed record SubscriptionRow(Guid Id, Guid TenantId, string Kind, string State, string? Name, SubscriptionSelector? Selector,
+    int? Version, string? Schema, IReadOnlyDictionary<string, string> Context)
+{
+    internal string Label => Name ?? Id.ToString();
+}
+
 /// <summary>Holds the SQL over a subscription: <c>scfd.subscriptions</c>, its selector versions and the tenant it belongs to.</summary>
 internal static class PostgresSubscriptionRepository
 {
+    /// <summary>The event types that carry a post's content, quoted for an <c>IN</c> list.</summary>
+    private const string ContentTypes = "'post.new','post.changed','post.extracted','post.unmatched'";
+
     private const string Columns =
         "id,tenant_id,pipeline_id,context::text,schema,backfill,state,created_at,filter_key,kind,name,selector::text,selector_version";
 
@@ -201,6 +220,63 @@ internal static class PostgresSubscriptionRepository
     internal static async Task UpdateStateAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid id, string state, CancellationToken ct) =>
         await connection.ExecuteAsync(transaction, "UPDATE scfd.subscriptions SET state=@state WHERE id=@id", ct,
             ("id", id), ("state", state));
+
+    /// <summary>Reads the fields an operation needs of one subscription, or null when none has the id.</summary>
+    internal static async Task<SubscriptionRow?> ReadRowAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid id, CancellationToken ct)
+    {
+        await using var command = connection.Command(transaction, """
+            SELECT id,tenant_id,kind,state,name,selector::text,selector_version,schema,context::text
+            FROM scfd.subscriptions WHERE id=@id
+            """, ("id", id));
+        await using var reader = await command.ExecuteReaderAsync(ct);
+
+        return !await reader.ReadAsync(ct) ? null : new SubscriptionRow(reader.GetGuid(0), reader.GetGuid(1), reader.GetString(2), reader.GetString(3),
+            reader.IsDBNull(4) ? null : reader.GetString(4), reader.IsDBNull(5) ? null : PostgresSelectorRepository.ReadSelector(reader.GetString(5)),
+            reader.IsDBNull(6) ? null : reader.GetInt32(6), reader.IsDBNull(7) ? null : reader.GetString(7),
+            StoreJson.Read(reader.GetString(8), new Dictionary<string, string>()));
+    }
+
+    /// <summary>Reads the tenants of the given subscriptions in one query, keyed by subscription id; a missing id is absent.</summary>
+    internal static async Task<Dictionary<Guid, Guid>> ReadTenantsAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid[] ids, CancellationToken ct)
+    {
+        var tenants = new Dictionary<Guid, Guid>();
+        await using var command = connection.Command(transaction, "SELECT id,tenant_id FROM scfd.subscriptions WHERE id=ANY(CAST(@ids AS uuid[]))", ("ids", ids));
+        await using var reader = await command.ExecuteReaderAsync(ct);
+        while (await reader.ReadAsync(ct)) tenants[reader.GetGuid(0)] = reader.GetGuid(1);
+
+        return tenants;
+    }
+
+    /// <summary>Reads the type of the newest content event the subscription's log holds of the post, or null when it holds none.</summary>
+    internal static async Task<string?> ReadNewestContentTypeAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid subscriptionId,
+        Guid postId, CancellationToken ct) =>
+        await connection.ScalarAsync(transaction, $"""
+            SELECT type FROM scfd.subscription_event WHERE subscription_id=@subscription AND post_id=@post AND type IN ({ContentTypes})
+            ORDER BY id DESC LIMIT 1
+            """, ct, ("subscription", subscriptionId), ("post", postId)) as string;
+
+    /// <summary>Reads the live posts a selector subscription would adopt from others: those whose newest content event in one of
+    /// <paramref name="from"/> is not an unmatch, each with whether <paramref name="into"/> already holds it.</summary>
+    internal static async Task<List<(Guid PostId, bool IsHeld)>> ReadAdoptionCandidatesAsync(NpgsqlConnection connection, NpgsqlTransaction transaction,
+        Guid into, Guid[] from, CancellationToken ct)
+    {
+        var candidates = new List<(Guid PostId, bool IsHeld)>();
+        await using var command = connection.Command(transaction, $"""
+            SELECT p.id,EXISTS(SELECT 1 FROM scfd.subscription_event h WHERE h.subscription_id=@into AND h.post_id=p.id)
+            FROM scfd.posts p
+            WHERE p.merged_into IS NULL AND p.purged_at IS NULL AND p.state='live'
+              AND EXISTS(SELECT 1 FROM unnest(CAST(@from AS uuid[])) AS f(id)
+                  CROSS JOIN LATERAL (SELECT e.type FROM scfd.subscription_event e
+                      WHERE e.subscription_id=f.id AND e.post_id=p.id AND e.type IN ({ContentTypes}) ORDER BY e.id DESC LIMIT 1) newest
+                  WHERE newest.type<>'post.unmatched')
+            ORDER BY p.first_seen_at,p.id
+            """, ("into", into), ("from", from));
+        await using var reader = await command.ExecuteReaderAsync(ct);
+        while (await reader.ReadAsync(ct))
+            candidates.Add((reader.GetGuid(0), reader.GetBoolean(1)));
+
+        return candidates;
+    }
 
     /// <summary>Maps the current row of a <see cref="Columns"/> read.</summary>
     private static SubscriptionModel Map(NpgsqlDataReader reader) => new()
