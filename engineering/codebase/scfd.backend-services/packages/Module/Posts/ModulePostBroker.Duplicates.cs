@@ -24,47 +24,26 @@ internal sealed partial class ModulePostBroker
     private static async Task RefreshDuplicatesAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid linkId, DateTimeOffset now, CancellationToken ct)
     {
         var recheck = new List<Guid> { linkId };
-        await using (var command = connection.Command(transaction, """
-            DELETE FROM scfd.post_duplicates
-            WHERE (link_id=@link OR reference_link_id=@link)
-            RETURNING link_id
-            """, ("link", linkId)))
-        await using (var reader = await command.ExecuteReaderAsync(ct))
-            while (await reader.ReadAsync(ct))
-            {
-                Guid copy = reader.GetGuid(0);
-                if (copy != linkId)
-                    recheck.Add(copy);
-            }
+        foreach (var copy in await PostgresPostDuplicateRepository.DeleteForLinkAsync(connection, transaction, linkId, ct))
+            if (copy != linkId)
+                recheck.Add(copy);
 
         foreach (var member in recheck)
         {
             var match = await FindContentMatchAsync(connection, transaction, member, ct);
             if (match is { } confirmed)
-                await connection.ExecuteAsync(transaction, """
-                    INSERT INTO scfd.post_duplicates (link_id,reference_link_id,match,similarity,matched_at)
-                    VALUES (@link,@reference,@match,@score,@now)
-                    """, ct, ("link", member), ("reference", confirmed.LinkId),
-                    ("match", SnakeCaseEnum<PostDuplicateMatch>.ToText(confirmed.Score == 1f ? PostDuplicateMatch.Exact : PostDuplicateMatch.Similar)), ("score", confirmed.Score), ("now", now));
+                await PostgresPostDuplicateRepository.InsertAsync(connection, transaction, member, confirmed.LinkId,
+                    confirmed.Score == 1f ? PostDuplicateMatch.Exact : PostDuplicateMatch.Similar, confirmed.Score, now, ct);
         }
     }
 
     private static async Task<(Guid LinkId, float Score)?> FindContentMatchAsync(NpgsqlConnection connection, NpgsqlTransaction transaction,
         Guid linkId, CancellationToken ct)
     {
-        PostEnvelope incoming;
-        await using (var read = connection.Command(transaction, """
-            SELECT r.fields::text
-            FROM scfd.post_links l JOIN scfd.link_readings r ON r.link_id=l.id
-            WHERE l.id=@link AND l.role IN ('primary','alternate','copy') AND l.retired_at IS NULL
-            """, ("link", linkId)))
-        {
-            if (await read.ExecuteScalarAsync(ct) is not string raw)
-                return null;
+        if (await PostgresPostDuplicateRepository.ReadReadingAsync(connection, transaction, linkId, ct) is not { } raw)
+            return null;
 
-            incoming = StoreJson.Read(raw, EmptyEnvelope());
-        }
-
+        var incoming = StoreJson.Read(raw, EmptyEnvelope());
         string normalized = NormalizeText(incoming);
 
         if (normalized.Length < MinimumDuplicateText && incoming.Media.Count == 0)
@@ -75,49 +54,16 @@ internal sealed partial class ModulePostBroker
         if (chars < normalized.Length && char.IsHighSurrogate(normalized[chars - 1]))
             chars--;
         string prefix = normalized[..chars];
-        var candidates = new List<(Guid Id, PostEnvelope Envelope, bool IsExactProjection)>();
-        await using (var command = connection.Command(transaction, """
-            WITH incoming AS MATERIALIZED (
-                SELECT id,url_key,post_id,latest_content_hash
-                FROM scfd.post_links WHERE id=@link
-            ), text_matches AS MATERIALIZED (
-                SELECT t.post_id,max(similarity(t.match_text,@text)) AS score FROM scfd.post_texts t
-                WHERE @rich AND t.match_text % @text
-                GROUP BY t.post_id
-            ), candidate_ids AS (
-                SELECT l.id FROM incoming a JOIN scfd.post_links l
-                  ON l.latest_content_hash=a.latest_content_hash
-                WHERE l.retired_at IS NULL AND l.role IN ('primary','alternate','copy')
-                UNION
-                SELECT l.id FROM text_matches t JOIN scfd.post_links l
-                  ON l.post_id=t.post_id
-                WHERE t.score>=@floor AND l.retired_at IS NULL AND l.role IN ('primary','alternate','copy')
-            )
-            SELECT l.id,r.fields::text,l.latest_content_hash=a.latest_content_hash
-            FROM incoming a CROSS JOIN candidate_ids c
-            JOIN scfd.post_links l ON l.id=c.id
-            JOIN scfd.posts p ON p.id=l.post_id
-            JOIN scfd.link_readings r ON r.link_id=l.id
-            LEFT JOIN text_matches t ON t.post_id=p.id
-            WHERE l.url_key<>a.url_key
-              AND NOT EXISTS (SELECT 1 FROM scfd.post_duplicates d WHERE d.reference_link_id=a.id)
-              AND p.merged_into IS NULL AND p.purged_at IS NULL AND l.latest_content_hash IS NOT NULL
-              AND NOT EXISTS (SELECT 1 FROM scfd.post_duplicates d WHERE d.link_id=l.id)
-              AND NOT EXISTS (SELECT 1 FROM scfd.post_keep_apart ka WHERE ka.left_post_id=LEAST(a.post_id,p.id) AND ka.right_post_id=GREATEST(a.post_id,p.id))
-            ORDER BY (l.latest_content_hash=a.latest_content_hash) DESC,t.score DESC NULLS LAST,l.first_seen_at,l.id
-            LIMIT @limit
-            """, ("link", linkId), ("text", prefix), ("rich", prefix.Length >= MinimumDuplicateText),
-            ("floor", SimilarityFloor), ("limit", CandidateLimit)))
-        await using (var reader = await command.ExecuteReaderAsync(ct))
-            while (await reader.ReadAsync(ct))
-                candidates.Add((reader.GetGuid(0), StoreJson.Read(reader.GetString(1), EmptyEnvelope()), reader.GetBoolean(2)));
+        var candidates = (await PostgresPostDuplicateRepository.ReadCandidatesAsync(connection, transaction, linkId, prefix,
+                prefix.Length >= MinimumDuplicateText, SimilarityFloor, CandidateLimit, ct))
+            .Select(row => (row.LinkId, Envelope: StoreJson.Read(row.Fields, EmptyEnvelope()), row.IsExactProjection)).ToList();
 
         (Guid LinkId, float Score)? best = null;
         foreach (var candidate in candidates)
         {
             float score = ContentSimilarity(incoming, normalized, candidate.Envelope, candidate.IsExactProjection);
             if (score >= SimilarityFloor && (best is null || score > best.Value.Score))
-                best = (candidate.Id, score);
+                best = (candidate.LinkId, score);
 
             if (score == 1)
                 break;

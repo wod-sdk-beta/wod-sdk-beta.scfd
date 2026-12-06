@@ -1,4 +1,3 @@
-using Npgsql;
 using WoW.Two.Sdk.Beta.Be.Foundation.Results;
 using WoW.Two.Sdk.Beta.Be.Scfd.Delivery.Enums;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module.Delivery;
@@ -23,22 +22,13 @@ internal sealed partial class ModulePostBroker
         if (survivor is null || loser is null) return Missing<PostMergeModel>("Both posts must belong to the specified container.");
         if (survivor.MergedInto is not null || loser.MergedInto is not null)
             return Conflict<PostMergeModel>("A merged post must be unmerged before another merge.");
-        if (await connection.ScalarAsync(transaction, """
-                SELECT 1 FROM scfd.post_merges WHERE undone_at IS NULL
-                AND (survivor_id=ANY(@posts) OR loser_id=ANY(@posts)) LIMIT 1
-                """, cancellationToken, ("posts", new[] { survivorId, loserId })) is not null)
+        if (await PostgresPostDuplicateRepository.HasOpenMergeAsync(connection, transaction, [survivorId, loserId], cancellationToken))
             return Conflict<PostMergeModel>("Undo the existing merge before changing either post's membership again.");
 
         var now = Now();
         var mergeId = Guid.CreateVersion7(now);
         var loserBefore = await PostRevisionLog.ReadAsync(connection, transaction, loserId, cancellationToken);
-        await connection.ExecuteAsync(transaction, """
-            INSERT INTO scfd.post_merges(id,survivor_id,loser_id,link_ids,created_at)
-            SELECT @merge,@survivor,@loser,array_agg(id),@now FROM scfd.post_links WHERE post_id=@loser;
-            UPDATE scfd.post_links SET post_id=@survivor WHERE post_id=@loser;
-            UPDATE scfd.posts SET merged_into=@survivor,revision=revision+1,last_updated_at=@now WHERE id=@loser;
-            DELETE FROM scfd.post_keep_apart WHERE left_post_id=LEAST(@survivor,@loser) AND right_post_id=GREATEST(@survivor,@loser)
-            """, cancellationToken, ("merge", mergeId), ("survivor", survivorId), ("loser", loserId), ("now", now));
+        await PostgresPostDuplicateRepository.MergeAsync(connection, transaction, mergeId, survivorId, loserId, now, cancellationToken);
         await PostRevisionLog.RecordAsync(connection, transaction, loserId, loserBefore, now, cancellationToken);
         await ResolveAsync(connection, transaction, survivorId, now, true, cancellationToken);
         var merged = (await ReadPostAsync(listingMaps, connection, transaction, loserId, cancellationToken))!;
@@ -56,18 +46,11 @@ internal sealed partial class ModulePostBroker
         await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
         await using var transaction = await connection.BeginTransactionAsync(cancellationToken);
         await connection.LockPostsAsync(transaction, cancellationToken);
-        Guid survivorId, loserId;
-        Guid[] links;
-        bool undone;
-        await using (var command = connection.Command(transaction,
-                         "SELECT survivor_id,loser_id,link_ids,undone_at IS NOT NULL FROM scfd.post_merges WHERE id=@id",
-                         ("id", mergeId)))
-        await using (var reader = await command.ExecuteReaderAsync(cancellationToken))
-        {
-            if (!await reader.ReadAsync(cancellationToken)) return Missing<PostMergeModel>("Merge not found in the container.");
+        var merge = await PostgresPostDuplicateRepository.ReadMergeAsync(connection, transaction, mergeId, cancellationToken);
 
-            survivorId = reader.GetGuid(0); loserId = reader.GetGuid(1); links = reader.GetFieldValue<Guid[]>(2); undone = reader.GetBoolean(3);
-        }
+        if (merge is null) return Missing<PostMergeModel>("Merge not found in the container.");
+
+        var (survivorId, loserId, links, undone) = merge.Value;
 
         if (undone)
         {
@@ -77,13 +60,7 @@ internal sealed partial class ModulePostBroker
         }
 
         var now = Now();
-        await connection.ExecuteAsync(transaction, """
-            UPDATE scfd.post_links SET post_id=@loser WHERE id=ANY(@links);
-            UPDATE scfd.posts SET merged_into=NULL WHERE id=@loser;
-            UPDATE scfd.post_merges SET undone_at=@now WHERE id=@merge;
-            INSERT INTO scfd.post_keep_apart(left_post_id,right_post_id,created_at)
-            VALUES(LEAST(@survivor,@loser),GREATEST(@survivor,@loser),@now) ON CONFLICT DO NOTHING
-            """, cancellationToken, ("loser", loserId), ("links", links), ("now", now), ("merge", mergeId), ("survivor", survivorId));
+        await PostgresPostDuplicateRepository.UnmergeAsync(connection, transaction, mergeId, survivorId, loserId, links, now, cancellationToken);
         await ResolveAsync(connection, transaction, survivorId, now, true, cancellationToken);
         await ResolveAsync(connection, transaction, loserId, now, true, cancellationToken);
         var survivor = (await ReadPostAsync(listingMaps, connection, transaction, survivorId, cancellationToken))!;

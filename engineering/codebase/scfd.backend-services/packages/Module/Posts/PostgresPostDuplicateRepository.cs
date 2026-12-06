@@ -1,0 +1,138 @@
+using Npgsql;
+using WoW.Two.Sdk.Beta.Be.Scfd.Module.Persistence;
+using WoW.Two.Sdk.Beta.Be.Scfd.Posts.Enums;
+
+namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Posts;
+
+/// <summary>Holds the SQL of the post duplicate group: the link copies and their references, the merges and the keep-apart pairs
+/// (<c>scfd.post_duplicates</c>, <c>scfd.post_merges</c>, <c>scfd.post_keep_apart</c>).</summary>
+internal static class PostgresPostDuplicateRepository
+{
+    /// <summary>A merge as stored: its two posts, the links that moved and whether it was undone.</summary>
+    internal readonly record struct MergeRow(Guid SurvivorId, Guid LoserId, Guid[] LinkIds, bool IsUndone);
+
+    /// <summary>A candidate reference: its link, its reading and whether its projection hash equals the checked link's.</summary>
+    internal readonly record struct CandidateRow(Guid LinkId, string Fields, bool IsExactProjection);
+
+    /// <summary>Deletes the duplicate rows the link has as a copy or as a reference; returns the copies deleted.</summary>
+    internal static async Task<List<Guid>> DeleteForLinkAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid linkId, CancellationToken ct)
+    {
+        var copies = new List<Guid>();
+        await using var command = connection.Command(transaction, """
+            DELETE FROM scfd.post_duplicates
+            WHERE (link_id=@link OR reference_link_id=@link)
+            RETURNING link_id
+            """, ("link", linkId));
+        await using var reader = await command.ExecuteReaderAsync(ct);
+        while (await reader.ReadAsync(ct))
+            copies.Add(reader.GetGuid(0));
+
+        return copies;
+    }
+
+    /// <summary>Records the link as a copy of the reference link.</summary>
+    internal static Task<int> InsertAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid linkId, Guid referenceLinkId,
+        PostDuplicateMatch match, float score, DateTimeOffset now, CancellationToken ct) =>
+        connection.ExecuteAsync(transaction, """
+            INSERT INTO scfd.post_duplicates (link_id,reference_link_id,match,similarity,matched_at)
+            VALUES (@link,@reference,@match,@score,@now)
+            """, ct, ("link", linkId), ("reference", referenceLinkId),
+            ("match", SnakeCaseEnum<PostDuplicateMatch>.ToText(match)), ("score", score), ("now", now));
+
+    /// <summary>Reads the link's reading (its fields) when the link is live and primary, alternate or a copy.</summary>
+    internal static async Task<string?> ReadReadingAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid linkId, CancellationToken ct)
+    {
+        await using var read = connection.Command(transaction, """
+            SELECT r.fields::text
+            FROM scfd.post_links l JOIN scfd.link_readings r ON r.link_id=l.id
+            WHERE l.id=@link AND l.role IN ('primary','alternate','copy') AND l.retired_at IS NULL
+            """, ("link", linkId));
+
+        return await read.ExecuteScalarAsync(ct) as string;
+    }
+
+    /// <summary>Reads the links that may be the reference of the link: an equal projection hash or a similar text, best first.</summary>
+    internal static async Task<List<CandidateRow>> ReadCandidatesAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid linkId,
+        string textPrefix, bool isRich, float similarityFloor, int limit, CancellationToken ct)
+    {
+        var candidates = new List<CandidateRow>();
+        await using var command = connection.Command(transaction, """
+            WITH incoming AS MATERIALIZED (
+                SELECT id,url_key,post_id,latest_content_hash
+                FROM scfd.post_links WHERE id=@link
+            ), text_matches AS MATERIALIZED (
+                SELECT t.post_id,max(similarity(t.match_text,@text)) AS score FROM scfd.post_texts t
+                WHERE @rich AND t.match_text % @text
+                GROUP BY t.post_id
+            ), candidate_ids AS (
+                SELECT l.id FROM incoming a JOIN scfd.post_links l
+                  ON l.latest_content_hash=a.latest_content_hash
+                WHERE l.retired_at IS NULL AND l.role IN ('primary','alternate','copy')
+                UNION
+                SELECT l.id FROM text_matches t JOIN scfd.post_links l
+                  ON l.post_id=t.post_id
+                WHERE t.score>=@floor AND l.retired_at IS NULL AND l.role IN ('primary','alternate','copy')
+            )
+            SELECT l.id,r.fields::text,l.latest_content_hash=a.latest_content_hash
+            FROM incoming a CROSS JOIN candidate_ids c
+            JOIN scfd.post_links l ON l.id=c.id
+            JOIN scfd.posts p ON p.id=l.post_id
+            JOIN scfd.link_readings r ON r.link_id=l.id
+            LEFT JOIN text_matches t ON t.post_id=p.id
+            WHERE l.url_key<>a.url_key
+              AND NOT EXISTS (SELECT 1 FROM scfd.post_duplicates d WHERE d.reference_link_id=a.id)
+              AND p.merged_into IS NULL AND p.purged_at IS NULL AND l.latest_content_hash IS NOT NULL
+              AND NOT EXISTS (SELECT 1 FROM scfd.post_duplicates d WHERE d.link_id=l.id)
+              AND NOT EXISTS (SELECT 1 FROM scfd.post_keep_apart ka WHERE ka.left_post_id=LEAST(a.post_id,p.id) AND ka.right_post_id=GREATEST(a.post_id,p.id))
+            ORDER BY (l.latest_content_hash=a.latest_content_hash) DESC,t.score DESC NULLS LAST,l.first_seen_at,l.id
+            LIMIT @limit
+            """, ("link", linkId), ("text", textPrefix), ("rich", isRich), ("floor", similarityFloor), ("limit", limit));
+        await using var reader = await command.ExecuteReaderAsync(ct);
+        while (await reader.ReadAsync(ct))
+            candidates.Add(new(reader.GetGuid(0), reader.GetString(1), reader.GetBoolean(2)));
+
+        return candidates;
+    }
+
+    /// <summary>Reads whether any of the posts is in a merge that was not undone.</summary>
+    internal static async Task<bool> HasOpenMergeAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid[] postIds, CancellationToken ct) =>
+        await connection.ScalarAsync(transaction, """
+            SELECT 1 FROM scfd.post_merges WHERE undone_at IS NULL
+            AND (survivor_id=ANY(@posts) OR loser_id=ANY(@posts)) LIMIT 1
+            """, ct, ("posts", postIds)) is not null;
+
+    /// <summary>Records a merge of the loser's links into the survivor, marks the loser merged and drops their keep-apart pair.</summary>
+    internal static Task<int> MergeAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid mergeId, Guid survivorId, Guid loserId,
+        DateTimeOffset now, CancellationToken ct) =>
+        connection.ExecuteAsync(transaction, """
+            INSERT INTO scfd.post_merges(id,survivor_id,loser_id,link_ids,created_at)
+            SELECT @merge,@survivor,@loser,array_agg(id),@now FROM scfd.post_links WHERE post_id=@loser;
+            UPDATE scfd.post_links SET post_id=@survivor WHERE post_id=@loser;
+            UPDATE scfd.posts SET merged_into=@survivor,revision=revision+1,last_updated_at=@now WHERE id=@loser;
+            DELETE FROM scfd.post_keep_apart WHERE left_post_id=LEAST(@survivor,@loser) AND right_post_id=GREATEST(@survivor,@loser)
+            """, ct, ("merge", mergeId), ("survivor", survivorId), ("loser", loserId), ("now", now));
+
+    /// <summary>Reads a merge.</summary>
+    internal static async Task<MergeRow?> ReadMergeAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid mergeId, CancellationToken ct)
+    {
+        await using var command = connection.Command(transaction,
+            "SELECT survivor_id,loser_id,link_ids,undone_at IS NOT NULL FROM scfd.post_merges WHERE id=@id",
+            ("id", mergeId));
+        await using var reader = await command.ExecuteReaderAsync(ct);
+
+        return await reader.ReadAsync(ct)
+            ? new MergeRow(reader.GetGuid(0), reader.GetGuid(1), reader.GetFieldValue<Guid[]>(2), reader.GetBoolean(3))
+            : null;
+    }
+
+    /// <summary>Returns the merged links to the loser, marks the merge undone and keeps the two posts apart.</summary>
+    internal static Task<int> UnmergeAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid mergeId, Guid survivorId, Guid loserId,
+        Guid[] linkIds, DateTimeOffset now, CancellationToken ct) =>
+        connection.ExecuteAsync(transaction, """
+            UPDATE scfd.post_links SET post_id=@loser WHERE id=ANY(@links);
+            UPDATE scfd.posts SET merged_into=NULL WHERE id=@loser;
+            UPDATE scfd.post_merges SET undone_at=@now WHERE id=@merge;
+            INSERT INTO scfd.post_keep_apart(left_post_id,right_post_id,created_at)
+            VALUES(LEAST(@survivor,@loser),GREATEST(@survivor,@loser),@now) ON CONFLICT DO NOTHING
+            """, ct, ("loser", loserId), ("links", linkIds), ("now", now), ("merge", mergeId), ("survivor", survivorId));
+}
