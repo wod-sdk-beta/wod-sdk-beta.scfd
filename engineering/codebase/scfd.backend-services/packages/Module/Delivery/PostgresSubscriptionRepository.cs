@@ -7,23 +7,6 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Module.Persistence;
 
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Delivery;
 
-/// <summary>Represents one <c>scfd.subscription_event</c> row a pull reads, its payload and its match still as stored text.</summary>
-/// <param name="TransactionId">The writing transaction's id, the first half of the cursor.</param>
-/// <param name="Id">The row id, the second half of the cursor.</param>
-/// <param name="EventId">The event's identifier.</param>
-/// <param name="ItemId">The item the event is about.</param>
-/// <param name="Type">The stored event type.</param>
-/// <param name="OccurredAt">When the event occurred.</param>
-/// <param name="PostId">The post, or null for an event of none.</param>
-/// <param name="Revision">The post's revision, or null.</param>
-/// <param name="LinkId">The link, or null.</param>
-/// <param name="RunId">The run, or null.</param>
-/// <param name="Reason">The reason, or null.</param>
-/// <param name="Payload">The stored payload as JSON text, or null.</param>
-/// <param name="Matched">The stored match as JSON text, or null.</param>
-internal sealed record SubscriptionEventRow(ulong TransactionId, long Id, Guid EventId, string ItemId, string Type, DateTimeOffset OccurredAt,
-    Guid? PostId, int? Revision, Guid? LinkId, Guid? RunId, string? Reason, string? Payload, string? Matched);
-
 /// <summary>Represents what a selector change reads of its subscription.</summary>
 /// <param name="Kind">The stored subscription kind.</param>
 /// <param name="State">The stored subscription state.</param>
@@ -139,10 +122,10 @@ internal static class PostgresSubscriptionRepository
 
     /// <summary>Reads a page of a subscription's events past the cursor, <paramref name="take"/> at most, from the committed
     /// transactions below the snapshot horizon.</summary>
-    internal static async Task<List<SubscriptionEventRow>> ReadEventsAsync(NpgsqlConnection connection, Guid subscriptionId, ulong transactionId,
+    internal static async Task<List<SubscriptionEventReadProjection>> ReadEventsAsync(NpgsqlConnection connection, Guid subscriptionId, ulong transactionId,
         long rowId, int take, CancellationToken ct)
     {
-        var rows = new List<SubscriptionEventRow>();
+        var rows = new List<SubscriptionEventReadProjection>();
         await using var command = connection.Command(null, """
             SELECT e.tx::text,e.id,e.event_id,e.item_id,e.type,e.occurred_at,e.post_id,e.revision,e.link_id,e.run_id,e.reason,e.payload::text,e.matched::text
             FROM scfd.subscription_event e WHERE e.subscription_id=@subscription
@@ -152,7 +135,7 @@ internal static class PostgresSubscriptionRepository
             """, ("subscription", subscriptionId), ("tx", transactionId.ToString(CultureInfo.InvariantCulture)), ("row", rowId), ("limit", take));
         await using var reader = await command.ExecuteReaderAsync(ct);
         while (await reader.ReadAsync(ct))
-            rows.Add(new SubscriptionEventRow(ulong.Parse(reader.GetString(0), CultureInfo.InvariantCulture), reader.GetInt64(1), reader.GetGuid(2),
+            rows.Add(new SubscriptionEventReadProjection(ulong.Parse(reader.GetString(0), CultureInfo.InvariantCulture), reader.GetInt64(1), reader.GetGuid(2),
                 reader.GetString(3), reader.GetString(4), reader.GetFieldValue<DateTimeOffset>(5), reader.IsDBNull(6) ? null : reader.GetGuid(6),
                 reader.IsDBNull(7) ? null : reader.GetInt32(7), reader.IsDBNull(8) ? null : reader.GetGuid(8), reader.IsDBNull(9) ? null : reader.GetGuid(9),
                 reader.IsDBNull(10) ? null : reader.GetString(10), reader.IsDBNull(11) ? null : reader.GetString(11),
