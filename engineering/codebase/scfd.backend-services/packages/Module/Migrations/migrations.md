@@ -223,6 +223,16 @@ pair; a change takes the next free number. Source readers add no schema.
   `extras.feed.telegram.edited`. It first records each rename in `scfd.opengraph_key_rewrites` (`target`, `row_id`,
   `path`, `new_name`). Its Rollback renames only the recorded keys back, skips a row that is gone or a document that no
   longer holds the key, drops the table and keeps a key written since. Decided 2026-12-06.
+- A publisher always says what it is (`076-publisher-description-required`): `scfd.post_publishers.description` is NOT NULL,
+  and `ck_post_publishers_description`, which was `description IS NULL OR btrim(description) <> ''`, is replaced by
+  `btrim(description) <> ''`. The host declares publishers after the migrations run, so Apply first fills each publisher
+  with no description from a list written into it: the descriptions the code declares by key, the Ocharo registry's
+  publishers (`sources/Module/Ocharo/ocharo-event-sources.json`) and the marketplace sites (`MarketplaceSite`). It
+  first records each publisher it fills in `scfd.publisher_description_fills` (`id`, `key`, `old_value`, always NULL), and
+  a publisher with no description and a key no declaration names stops the migration with that key; nothing gets a
+  placeholder or the publisher's name. A rerun finds nothing left to fill and keeps the records. Its Rollback restores the
+  old check, drops NOT NULL, gives only the recorded publishers no description again, keeps a publisher written since and
+  drops the table. Decided 2026-12-06.
 - A new table is created as `scfd.<plain name>`. The unified listings table will be `scfd.residential`; it does not
   exist yet.
 - No plain name is a Postgres reserved word, so every object kept its old name minus `harvest_`.
