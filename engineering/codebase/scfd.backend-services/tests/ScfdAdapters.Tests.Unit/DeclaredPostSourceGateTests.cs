@@ -34,6 +34,54 @@ public sealed class DeclaredPostSourceGateTests
     }
 
     [Fact]
+    public async Task The_teplo_fest_and_store_instagram_sources_are_declared_by_code_under_the_teplo_publisher_and_pass_the_gates()
+    {
+        var registry = new FakeRegistrationBroker();
+        var declarations = new FakePostSourceDeclarations(registry);
+
+        Value(await NewOcharo(registry, declarations).EnsureAsync(includeInstagram: true, postPublisherIds: ["teplo"]));
+
+        var publisher = Value(await registry.ListPostPublishersAsync()).Should().ContainSingle(item => item.Key == "teplo").Subject;
+        var sources = Value(await registry.ListPostSourcesAsync());
+
+        foreach (string handle in new[] { "teplofest", "teplostore_2022" })
+        {
+            var declaration = declarations.Declared.Should().ContainSingle(item => item.Handle == handle).Subject;
+
+            declaration.Family.Should().Be(PostSourceFamily.Instagram);
+            declaration.Posture.Should().Be(PostSourcePosture.Official);
+            declaration.RobotsPolicy.Should().Be(RobotsPolicy.Obey);
+            declaration.ModelProcessing.Should().Be(ModelProcessingMode.Off);
+            declaration.CheckPolicy.Should().Be("none");
+            declaration.PostPublisherId.Should().Be(publisher.Id);
+            sources.Should().ContainSingle(source => source.Family == PostSourceFamily.Instagram && source.Handle == handle);
+        }
+
+        PassTheGates(declarations.Declared);
+    }
+
+    [Fact]
+    public async Task Instagram_sources_are_declared_only_when_the_setup_asks_for_instagram()
+    {
+        var withoutInstagram = new FakeRegistrationBroker();
+        var withoutDeclarations = new FakePostSourceDeclarations(withoutInstagram);
+
+        Value(await NewOcharo(withoutInstagram, withoutDeclarations).EnsureAsync());
+
+        withoutDeclarations.Declared.Should().NotBeEmpty().And.NotContain(declaration => declaration.Family == PostSourceFamily.Instagram);
+
+        var withInstagram = new FakeRegistrationBroker();
+        var declarations = new FakePostSourceDeclarations(withInstagram);
+
+        Value(await NewOcharo(withInstagram, declarations).EnsureAsync(includeInstagram: true));
+
+        declarations.Declared.Where(declaration => declaration.Family == PostSourceFamily.Instagram).Select(declaration => declaration.Handle)
+            .Should().Contain(["teplofest", "teplostore_2022"], "Teplo Fest and Teplo Store are in the default Instagram set")
+            .And.NotContain("teplomarket_", "Teplo Market is selected by its publisher alone");
+        PassTheGates(declarations.Declared);
+    }
+
+    [Fact]
     public async Task Every_declaration_of_every_marketplace_profile_passes_the_gates()
     {
         MarketplaceProfiles.All.Should().NotBeEmpty();
