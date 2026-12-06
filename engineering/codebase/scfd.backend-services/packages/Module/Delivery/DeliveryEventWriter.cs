@@ -152,6 +152,17 @@ internal static class DeliveryEventWriter
         : isStateUpdated ? type
         : null;
 
+    /// <summary>Holds how many posts a subscription's backfill reads and writes at once.</summary>
+    internal const int BackfillChunkSize = 200;
+
+    /// <summary>Holds the insert every delivery write reaches, for one event; a repeat of the same item and type writes nothing.</summary>
+    private const string InsertEventSql = $"""
+        INSERT INTO scfd.subscription_event(subscription_id,event_id,item_id,type,post_id,post_key,revision,link_id,run_id,reason,occurred_at,payload,matched)
+        SELECT @subscription,@event,@item,@type,@post,@key,@revision,@link,@run,@reason,@at,CAST(@payload AS jsonb),CAST(@matched AS jsonb)
+        WHERE NOT {CatalogGate.PostOff}
+        ON CONFLICT(subscription_id,item_id,type) DO NOTHING
+        """;
+
     /// <summary>Appends one event of a post revision to a subscription's log; a repeat of the same item and type writes nothing.</summary>
     /// <remarks>It writes nothing, an unmatch included, for a post whose every link is a source the instance turned off in its
     /// source catalog: this is the one insert every delivery write reaches, ingest, extraction, backfill, selector change and adopt.
@@ -160,13 +171,41 @@ internal static class DeliveryEventWriter
     /// version, joins the item hash input so a second unmatch or re-match at the same revision stays a distinct item.</remarks>
     internal static Task<int> AppendOneAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid subscriptionId, PostModel post, DeliveryEventType type, Guid? runId, Guid? linkId, string reason, DateTimeOffset at, CancellationToken ct,
         string? matched = null, string? itemSuffix = null) =>
-        connection.ExecuteAsync(transaction, $"""
-            INSERT INTO scfd.subscription_event(subscription_id,event_id,item_id,type,post_id,post_key,revision,link_id,run_id,reason,occurred_at,payload,matched)
-            SELECT @subscription,@event,@item,@type,@post,@key,@revision,@link,@run,@reason,@at,CAST(@payload AS jsonb),CAST(@matched AS jsonb)
-            WHERE NOT {CatalogGate.PostOff}
-            ON CONFLICT(subscription_id,item_id,type) DO NOTHING
-            """, ct, ("subscription", subscriptionId), ("event", Guid.CreateVersion7(at)),
-            ("item", Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes($"{post.Id:N}:{post.Revision}:{type.ToText()}{itemSuffix}"))).ToLowerInvariant()),
-            ("type", type.ToText()), ("post", post.Id), ("key", post.Id.ToString("N")), ("revision", post.Revision), ("link", linkId),
-            ("run", runId), ("reason", reason), ("at", at), ("payload", StoreJson.Write(post)), ("matched", matched));
+        connection.ExecuteAsync(transaction, InsertEventSql, ct, EventValues(subscriptionId, post, type, runId, linkId, reason, at, matched, itemSuffix));
+
+    /// <summary>Appends a chunk of backfill events to a subscription's log in one round trip, in the order given.</summary>
+    /// <param name="connection">The connection that runs the batch.</param>
+    /// <param name="transaction">The transaction the batch joins.</param>
+    /// <param name="subscriptionId">The subscription the events belong to.</param>
+    /// <param name="events">The events, in the order they enter the log.</param>
+    /// <param name="at">The time the events are stamped with.</param>
+    /// <param name="ct">Cancels the batch.</param>
+    /// <returns>The number of events written; a repeated item, or a post the catalog turned off, writes none.</returns>
+    /// <remarks>Each event is the statement <see cref="AppendOneAsync"/> runs, with its own gate and its own conflict rule, and the
+    /// batch runs them one after another, so the rows get their log ids in the order given.</remarks>
+    internal static async Task<int> AppendBackfillAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid subscriptionId,
+        IReadOnlyList<DeliveryBackfillEvent> events, DateTimeOffset at, CancellationToken ct)
+    {
+        if (events.Count == 0) return 0;
+
+        await using var batch = new NpgsqlBatch(connection, transaction);
+        foreach (var item in events)
+        {
+            var command = new NpgsqlBatchCommand(InsertEventSql);
+            foreach (var (name, value) in EventValues(subscriptionId, item.Post, DeliveryEventType.PostNew, null, null, "backfill", at, item.Matched, null))
+                command.Parameters.AddWithValue(name, value ?? DBNull.Value);
+            batch.BatchCommands.Add(command);
+        }
+
+        return await batch.ExecuteNonQueryAsync(ct);
+    }
+
+    private static (string Name, object? Value)[] EventValues(Guid subscriptionId, PostModel post, DeliveryEventType type, Guid? runId, Guid? linkId,
+        string reason, DateTimeOffset at, string? matched, string? itemSuffix) =>
+    [
+        ("subscription", subscriptionId), ("event", Guid.CreateVersion7(at)),
+        ("item", Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes($"{post.Id:N}:{post.Revision}:{type.ToText()}{itemSuffix}"))).ToLowerInvariant()),
+        ("type", type.ToText()), ("post", post.Id), ("key", post.Id.ToString("N")), ("revision", post.Revision), ("link", linkId),
+        ("run", runId), ("reason", reason), ("at", at), ("payload", StoreJson.Write(post)), ("matched", matched),
+    ];
 }

@@ -76,11 +76,11 @@ internal sealed class ModuleDeliveryBroker(
                 while (await reader.ReadAsync(cancellationToken))
                     if (scope.HasUrl(reader.GetString(1)))
                         posts.Add(reader.GetGuid(0));
-            foreach (var postId in posts)
+            foreach (var chunk in posts.Chunk(DeliveryEventWriter.BackfillChunkSize))
             {
-                var post = (await ModulePostBroker.ReadPostAsync(listingMaps, connection, transaction, postId, cancellationToken))!;
-                if (postFilters.IsMatch(declaration.FilterKey, post.Base))
-                    await DeliveryEventWriter.AppendOneAsync(connection, transaction, id, post, DeliveryEventType.PostNew, null, null, "backfill", now, cancellationToken);
+                var read = await ModulePostBroker.ReadPostsAsync(listingMaps, connection, transaction, chunk, cancellationToken);
+                var events = read.Where(post => postFilters.IsMatch(declaration.FilterKey, post.Base)).Select(post => new DeliveryBackfillEvent(post)).ToArray();
+                await DeliveryEventWriter.AppendBackfillAsync(connection, transaction, id, events, now, cancellationToken);
             }
         }
 
@@ -340,18 +340,19 @@ internal sealed class ModuleDeliveryBroker(
                              """, ("since", since)))
             await using (var reader = await command.ExecuteReaderAsync(cancellationToken))
                 while (await reader.ReadAsync(cancellationToken)) posts.Add(reader.GetGuid(0));
-            foreach (var postId in posts)
+            foreach (var chunk in posts.Chunk(DeliveryEventWriter.BackfillChunkSize))
             {
-                if (await ModulePostBroker.ReadPostAsync(listingMaps, connection, transaction, postId, cancellationToken) is not { } post) continue;
-
-                considered++;
-                var evaluation = SubscriptionSelectorMatcher.Evaluate(
-                    selector, PostgresSelectorRepository.Facts(post, scope.PostPublishers), scope.Sections, declaration.Schema, declaration.Context);
-                if (evaluation.Verdict == SelectorVerdict.Pending) pending++;
-                else if (evaluation.Verdict == SelectorVerdict.Match
-                         && await DeliveryEventWriter.AppendOneAsync(connection, transaction, id, post, DeliveryEventType.PostNew, null, null, "backfill", now,
-                             cancellationToken, PostgresSelectorRepository.Matched(1, evaluation)) > 0)
-                    newMatches++;
+                var events = new List<DeliveryBackfillEvent>();
+                foreach (var post in await ModulePostBroker.ReadPostsAsync(listingMaps, connection, transaction, chunk, cancellationToken))
+                {
+                    considered++;
+                    var evaluation = SubscriptionSelectorMatcher.Evaluate(
+                        selector, PostgresSelectorRepository.Facts(post, scope.PostPublishers), scope.Sections, declaration.Schema, declaration.Context);
+                    if (evaluation.Verdict == SelectorVerdict.Pending) pending++;
+                    else if (evaluation.Verdict == SelectorVerdict.Match)
+                        events.Add(new DeliveryBackfillEvent(post, PostgresSelectorRepository.Matched(1, evaluation)));
+                }
+                newMatches += await DeliveryEventWriter.AppendBackfillAsync(connection, transaction, id, events, now, cancellationToken);
             }
         }
         await InsertSelectorVersionAsync(connection, transaction, id, 1, json, since, (considered, newMatches, 0, 0, pending), null, now, cancellationToken);

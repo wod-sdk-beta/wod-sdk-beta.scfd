@@ -44,28 +44,37 @@ internal sealed partial class ModulePostBroker
         if (ids.Count == 0)
             return Result<IReadOnlyList<PostModel>>.Ok([]);
 
-        // The page's posts and their links in two reads, put back in the order the first read chose.
+        return Result<IReadOnlyList<PostModel>>.Ok(await ReadPostsAsync(listingMaps, connection, null, ids, cancellationToken));
+    }
+
+    /// <summary>Reads the posts and their links in two reads, put back in the order of <paramref name="ids"/>.</summary>
+    /// <param name="maps">The listing field maps the posts' links are read with.</param>
+    /// <param name="connection">The connection that runs the reads.</param>
+    /// <param name="transaction">The transaction the reads join, or null.</param>
+    /// <param name="ids">The distinct post ids, in the order the posts come back.</param>
+    /// <param name="ct">Cancels the reads.</param>
+    /// <returns>The posts in the order of <paramref name="ids"/>; a post gone between the reads is left out.</returns>
+    internal static async Task<IReadOnlyList<PostModel>> ReadPostsAsync(ListingFieldMaps maps, NpgsqlConnection connection, NpgsqlTransaction? transaction,
+        IReadOnlyList<Guid> ids, CancellationToken ct)
+    {
         var rows = new Dictionary<Guid, PostModel>(ids.Count);
-        await using (var command = connection.Command(null, $"{PostColumns} WHERE id=ANY(@posts)",
+        await using (var command = connection.Command(transaction, $"{PostColumns} WHERE id=ANY(@posts)",
                          ("posts", ids.ToArray())))
-        await using (var reader = await command.ExecuteReaderAsync(cancellationToken))
-            while (await reader.ReadAsync(cancellationToken))
+        await using (var reader = await command.ExecuteReaderAsync(ct))
+            while (await reader.ReadAsync(ct))
             {
                 var row = ReadPostRow(reader);
                 rows[row.Id] = row;
             }
         var links = ids.ToDictionary(id => id, _ => new List<PostLinkModel>());
-        await using (var command = connection.Command(null,
+        await using (var command = connection.Command(transaction,
                          $"{LinkColumns} WHERE l.post_id=ANY(@posts) AND l.retired_at IS NULL ORDER BY l.first_seen_at,l.id",
                          ("posts", ids.ToArray())))
-        await using (var reader = await command.ExecuteReaderAsync(cancellationToken))
-            while (await reader.ReadAsync(cancellationToken))
+        await using (var reader = await command.ExecuteReaderAsync(ct))
+            while (await reader.ReadAsync(ct))
                 links[reader.GetGuid(LinkPostColumn)].Add(ReadLinkRow(reader));
 
-        // A post gone between the reads is left out.
-        IReadOnlyList<PostModel> posts = ids.Where(rows.ContainsKey).Select(id => WithLinks(listingMaps, rows[id], links[id])).ToList();
-
-        return Result<IReadOnlyList<PostModel>>.Ok(posts);
+        return ids.Where(rows.ContainsKey).Select(id => WithLinks(maps, rows[id], links[id])).ToList();
     }
 
     internal static async Task<PostModel?> ReadPostAsync(ListingFieldMaps maps, NpgsqlConnection connection, NpgsqlTransaction? transaction, Guid postId, CancellationToken ct)

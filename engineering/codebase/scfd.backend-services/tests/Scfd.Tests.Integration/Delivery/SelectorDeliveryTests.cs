@@ -75,6 +75,31 @@ public sealed class SelectorDeliveryTests
     }
 
     [Fact]
+    public async Task Subscribe_ShouldBackfillEveryPostInOrder_WhenThePostsSpanMoreThanOneChunk()
+    {
+        await using var host = await PostHost.StartAsync();
+        int count = DeliveryEventWriter.BackfillChunkSize * 2 + 1;
+        for (int index = 0; index < count; index++)
+            await SaveAsync(host, $"chunked-{index}", $"A fashion week, number {index}.", FashionTags);
+
+        var selector = PostHost.Value(await host.Delivery.SubscribeAsync(Declaration(host, Fashion)));
+        var channel = PostHost.Value(await host.Delivery.SubscribeAsync(new SubscriptionDeclaration { TenantId = host.TenantId, PipelineId = host.PipelineId }));
+
+        var selectorPage = await host.PullUntilAsync(selector.Id, page => page.Data.Count >= count, limit: 500);
+        var channelPage = await host.PullUntilAsync(channel.Id, page => page.Data.Count >= count, limit: 500);
+
+        string selectorOrder = await host.ScalarAsync<string>("SELECT string_agg(id::text, ',' ORDER BY first_seen_at,id) FROM scfd.posts");
+        string channelOrder = await host.ScalarAsync<string>("SELECT string_agg(id::text, ',' ORDER BY id) FROM scfd.posts");
+        selectorPage.Data.Should().HaveCount(count).And.OnlyContain(item => item.Type == DeliveryEventType.PostNew && item.Reason == "backfill");
+        channelPage.Data.Should().HaveCount(count).And.OnlyContain(item => item.Type == DeliveryEventType.PostNew && item.Reason == "backfill");
+        string.Join(",", selectorPage.Data.Select(item => item.PostId)).Should().Be(selectorOrder);
+        string.Join(",", channelPage.Data.Select(item => item.PostId)).Should().Be(channelOrder);
+        (await host.ScalarAsync<string>("""
+            SELECT (counts->>'considered') || ',' || (counts->>'newMatches') FROM scfd.subscription_selectors WHERE subscription_id=@id AND version=1
+            """, ("id", selector.Id))).Should().Be($"{count},{count}");
+    }
+
+    [Fact]
     public async Task Subscribe_ShouldBackfillOnlyPostsFirstSeenSinceTheBound_WhenTheBackfillIsSince()
     {
         await using var host = await PostHost.StartAsync();
