@@ -5,9 +5,11 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Extraction;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module.Catalog;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module.Extraction;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module.Persistence;
+using WoW.Two.Sdk.Beta.Be.Scfd.Module.PostExtraction;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module.Posts;
 using WoW.Two.Sdk.Beta.Be.Scfd.Posts;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
+using WoW.Two.Sdk.Beta.Be.Scfd.Sources.Enums;
 
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Tagging;
 
@@ -219,6 +221,131 @@ internal static class PostgresPostTagsRepository
             SinceUtc = since, Statuses = statuses, SubjectTypes = types, Domains = domains, Flags = flags, Queued = queued,
         };
     }
+
+    /// <summary>Stores a post-tags answer keyed by <c>(post_id, content_hash)</c>; a failed or unavailable answer never replaces a done one.</summary>
+    internal static Task<int> UpsertAnswerAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, PostTagsRecord record, bool done,
+        DateTimeOffset now, CancellationToken ct)
+    {
+        var tags = record.Tags;
+
+        return connection.ExecuteAsync(transaction, """
+            INSERT INTO scfd.post_tags(post_id,content_hash,revision,prompt_version,prompt_hash,inference_id,model,
+                subject_type,domains,topics,about,timeframe,items,language,confidence,title_en,flags,status,error,created_at)
+            VALUES(@post,@hash,@revision,@promptVersion,@promptHash,@inference,@model,@subject,CAST(@domains AS jsonb),@topics,
+                @about,@timeframe,@items,@language,@confidence,@titleEn,CAST(@flags AS jsonb),@status,@error,@now)
+            ON CONFLICT (post_id,content_hash) DO UPDATE SET revision=EXCLUDED.revision,prompt_version=EXCLUDED.prompt_version,
+                prompt_hash=EXCLUDED.prompt_hash,inference_id=EXCLUDED.inference_id,model=EXCLUDED.model,subject_type=EXCLUDED.subject_type,
+                domains=EXCLUDED.domains,topics=EXCLUDED.topics,about=EXCLUDED.about,timeframe=EXCLUDED.timeframe,items=EXCLUDED.items,
+                language=EXCLUDED.language,confidence=EXCLUDED.confidence,title_en=EXCLUDED.title_en,flags=EXCLUDED.flags,
+                status=EXCLUDED.status,error=EXCLUDED.error,created_at=EXCLUDED.created_at
+            WHERE scfd.post_tags.status<>'done' OR EXCLUDED.status='done'
+            """, ct, ("post", record.PostId), ("hash", record.ContentHash), ("revision", record.Revision),
+            ("promptVersion", record.PromptVersion), ("promptHash", record.PromptHash), ("inference", record.InferenceId), ("model", record.Model),
+            ("subject", done ? tags!.SubjectType : null), ("domains", Json(done ? tags!.Domains : Array.Empty<PostTagsDomain>())),
+            ("topics", done ? tags!.Topics.ToArray() : Array.Empty<string>()), ("about", tags?.About), ("timeframe", done ? tags!.Timeframe : null),
+            ("items", tags?.Items), ("language", tags?.Language), ("confidence", tags?.Confidence), ("titleEn", tags?.TitleEn),
+            ("flags", Json(done ? tags!.Flags : Array.Empty<PostTagsFlag>())),
+            ("status", SnakeCaseEnum<ExtractionStatus>.ToText(record.Status)), ("error", record.Error), ("now", now));
+    }
+
+    /// <summary>Settles the queue row after an answer: releases its lease, then a done answer clears the row for its hash and any
+    /// other outcome sets the row's retry time and error.</summary>
+    internal static Task<int> SettleWorkAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, PostTagsRecord record, bool done,
+        CancellationToken ct) =>
+        connection.ExecuteAsync(transaction, """
+            UPDATE scfd.post_work SET lease_owner=NULL,lease_until=NULL WHERE post_id=@post AND kind=@kind;
+            DELETE FROM scfd.post_work WHERE post_id=@post AND kind=@kind AND content_hash=@hash AND @done;
+            UPDATE scfd.post_work SET not_before=COALESCE(CAST(@retry AS timestamptz),not_before),last_error=@error
+            WHERE post_id=@post AND kind=@kind AND content_hash=@hash AND NOT @done
+            """, ct, ("post", record.PostId), ("kind", PostTagsConstants.WorkKind), ("hash", record.ContentHash), ("done", done),
+            ("retry", record.RetryAtUtc), ("error", record.Error));
+
+    /// <summary>Reads the done answers a resolve writes back: the tags for the post's current title and text, else the
+    /// newest, so tags stay on the post until a new answer replaces them; and the done <c>extract-event</c> answer about
+    /// the same content as those tags. Only an identified, dated event about the current content can supply a missing
+    /// post kind.</summary>
+    internal static async Task<(StoredPostTags? Tags, StoredEventExtraction? Event)> ReadStoredAnswersAsync(NpgsqlConnection connection,
+        NpgsqlTransaction transaction, Guid postId, byte[] contentHash, CancellationToken ct)
+    {
+        await using var command = connection.Command(transaction, """
+            SELECT t.subject_type,t.domains::text,t.topics,t.title_en,t.confidence,t.prompt_version,t.model,
+                e.post_id IS NOT NULL,e.answer->>'format',(e.answer->'occurrences'->0)::text,t.timeframe,t.prompt_hash,
+                COALESCE(e.content_hash=@hash AND e.role IN ('announcement','update','report')
+                    AND (NULLIF(btrim(e.answer->'name'->>'en'),'') IS NOT NULL
+                        OR NULLIF(btrim(e.answer->'name'->>'original'),'') IS NOT NULL),false)
+            FROM scfd.post_tags t
+            LEFT JOIN scfd.post_extractions e ON e.post_id=t.post_id AND e.content_hash=t.content_hash
+                AND e.use_case=@useCase AND e.status='done' AND t.subject_type='event'
+            WHERE t.post_id=@post AND t.status='done' ORDER BY t.content_hash=@hash DESC,t.created_at DESC LIMIT 1
+            """, ("post", postId), ("hash", contentHash), ("useCase", PostExtractionConstants.EventUseCase));
+        await using var reader = await command.ExecuteReaderAsync(ct);
+
+        if (!await reader.ReadAsync(ct))
+            return (null, null);
+
+        var tags = new StoredPostTags(reader.GetString(0), Read(reader.GetString(1), new List<PostTagsDomain>()),
+            reader.GetFieldValue<string[]>(2), reader.IsDBNull(3) ? null : reader.GetString(3),
+            reader.IsDBNull(4) ? null : reader.GetDecimal(4), reader.IsDBNull(5) ? null : reader.GetInt32(5),
+            reader.IsDBNull(6) ? null : reader.GetString(6), reader.IsDBNull(10) ? null : reader.GetString(10),
+            reader.IsDBNull(11) || !reader.GetString(11).StartsWith(PostTagsConstants.RuleHashPrefix, StringComparison.Ordinal)
+                ? null : reader.GetString(11)[PostTagsConstants.RuleHashPrefix.Length..]);
+        return (tags, StoredEventExtraction.Read(reader.GetBoolean(7), reader.IsDBNull(8) ? null : reader.GetString(8),
+            reader.IsDBNull(9) ? null : reader.GetString(9), reader.GetBoolean(12)));
+    }
+
+    /// <summary>Reads what extraction takes from a done tags answer — subject type, domains, about, timeframe and English
+    /// title — as one comparable text, or null when the content has no done answer.</summary>
+    internal static async Task<string?> ReadExtractionInputsAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid postId,
+        byte[] contentHash, CancellationToken ct) =>
+        await connection.ScalarAsync(transaction, """
+            SELECT jsonb_build_array(subject_type,domains,about,timeframe,title_en)::text FROM scfd.post_tags
+            WHERE post_id=@post AND content_hash=@hash AND status='done'
+            """, ct, ("post", postId), ("hash", contentHash)) as string;
+
+    /// <summary>Reads whether the post's content has a done answer, a model's or a rule's.</summary>
+    internal static async Task<bool> HasDoneAnswerAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid postId, byte[] contentHash,
+        CancellationToken ct) =>
+        await connection.ScalarAsync(transaction,
+            "SELECT 1 FROM scfd.post_tags WHERE post_id=@post AND content_hash=@hash AND status='done'", ct,
+            ("post", postId), ("hash", contentHash)) is not null;
+
+    /// <summary>Writes the done, model-less tags the post's source sections imply for its content; a done answer is never replaced.</summary>
+    internal static Task<int> UpsertImpliedAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid postId, byte[] contentHash,
+        int bump, string subjectType, StoredPostTags stored, DateTimeOffset now, CancellationToken ct) =>
+        connection.ExecuteAsync(transaction, """
+            INSERT INTO scfd.post_tags(post_id,content_hash,revision,prompt_hash,subject_type,domains,topics,timeframe,flags,status,created_at)
+            SELECT p.id,@hash,p.revision+@bump,@rule,@subject,CAST(@domains AS jsonb),ARRAY[]::text[],@timeframe,'[]'::jsonb,'done',@now
+            FROM scfd.posts p WHERE p.id=@post
+            ON CONFLICT (post_id,content_hash) DO UPDATE SET revision=EXCLUDED.revision,prompt_version=NULL,prompt_hash=EXCLUDED.prompt_hash,
+                inference_id=NULL,model=NULL,subject_type=EXCLUDED.subject_type,domains=EXCLUDED.domains,topics=EXCLUDED.topics,about=NULL,
+                timeframe=EXCLUDED.timeframe,items=NULL,language=NULL,confidence=NULL,title_en=NULL,flags=EXCLUDED.flags,status='done',
+                error=NULL,created_at=EXCLUDED.created_at
+            WHERE scfd.post_tags.status<>'done'
+            """, ct, ("post", postId), ("hash", contentHash), ("bump", bump),
+            ("rule", PostTagsConstants.RuleHashPrefix + PostTagsConstants.SectionRule), ("subject", subjectType),
+            ("domains", Json(stored.Domains)), ("timeframe", stored.Timeframe), ("now", now));
+
+    /// <summary>Reads whether the content's done answer is a rule's: its <c>prompt_hash</c> starts with <see cref="PostTagsConstants.RuleHashPrefix"/>.</summary>
+    internal static async Task<bool> IsRuleTaggedAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid postId, byte[] contentHash,
+        CancellationToken ct) =>
+        await connection.ScalarAsync(transaction, """
+            SELECT 1 FROM scfd.post_tags WHERE post_id=@post AND content_hash=@hash AND status='done' AND left(prompt_hash,5)=@rule
+            """, ct, ("post", postId), ("hash", contentHash), ("rule", PostTagsConstants.RuleHashPrefix)) is not null;
+
+    /// <summary>Queues post-tags for the post when its content has no done answer and every source supplying its title and text
+    /// processes automatically; a waiting row takes the newer content and starts its attempts over.</summary>
+    internal static Task<int> QueueAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid postId, byte[] contentHash,
+        DateTimeOffset now, CancellationToken ct) =>
+        connection.ExecuteAsync(transaction, $"""
+            INSERT INTO scfd.post_work(post_id,kind,content_hash,queued_at,not_before)
+            SELECT p.id,@kind,@hash,@now,@now FROM scfd.posts p
+            WHERE p.id=@post AND p.merged_into IS NULL AND p.purged_at IS NULL
+              AND NOT EXISTS(SELECT 1 FROM scfd.post_tags t WHERE t.post_id=p.id AND t.content_hash=@hash AND t.status='done')
+              AND {AutoSql}
+            ON CONFLICT (post_id,kind) DO UPDATE SET content_hash=EXCLUDED.content_hash,queued_at=EXCLUDED.queued_at,
+                not_before=EXCLUDED.not_before,attempts=0,last_error=NULL
+            WHERE scfd.post_work.content_hash<>EXCLUDED.content_hash
+            """, ct, ("kind", PostTagsConstants.WorkKind), ("hash", contentHash), ("now", now), ("post", postId));
 
     /// <summary>Serializes a validated answer's domains or flags for a jsonb column.</summary>
     internal static string Json<T>(T value) => StoreJson.Write(value);

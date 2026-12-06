@@ -214,7 +214,7 @@ internal sealed partial class ModulePostBroker
         var (resolved, provenance) = ResolveFields(readings);
         var contentHash = PostTagsContent.Hash(resolved);
         var signature = NumberSignature(resolved);
-        var stored = await ReadStoredAnswersAsync(connection, transaction, postId, contentHash, ct);
+        var stored = await PostgresPostTagsRepository.ReadStoredAnswersAsync(connection, transaction, postId, contentHash, ct);
         if (await WriteImpliedTagsAsync(connection, transaction, postId, resolved, provenance, contentHash,
                 increment && !onlyIfChanged ? 1 : 0, now, ct) is { } impliedTags)
             stored = (impliedTags, null);
