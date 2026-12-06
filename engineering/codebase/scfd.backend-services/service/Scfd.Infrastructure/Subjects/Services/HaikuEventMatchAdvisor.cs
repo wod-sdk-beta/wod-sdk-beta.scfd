@@ -27,6 +27,7 @@ internal sealed class HaikuEventMatchAdvisor(IAiChatClients clients, IPromptsBro
         }
         """), "event_match_decision");
 
+    /// <inheritdoc />
     public async Task<EventMatchDecision?> AdviseAsync(EventMatchEvidence evidence,
         Func<string?, CancellationToken, Task<IReadOnlyList<EventMatchCandidate>>> lookup, CancellationToken cancellationToken)
     {

@@ -11,12 +11,14 @@ internal sealed class PostSourceImagePolicyRequestHandler(IPostSourceImagePolicy
     : IQueryHandler<ReadPostSourceImagePolicyQuery, AppResult<PostSourceImagePolicyModel>>,
         ICommandHandler<SavePostSourceImagePolicyCommand, AppResult<PostSourceImagePolicyModel>>
 {
+    /// <inheritdoc />
     public async ValueTask<AppResult<PostSourceImagePolicyModel>> HandleAsync(ReadPostSourceImagePolicyQuery query, CancellationToken ct)
     {
         var presets = await policies.ReadAsync(ct);
         return ToResult(presets);
     }
 
+    /// <inheritdoc />
     public async ValueTask<AppResult<PostSourceImagePolicyModel>> HandleAsync(SavePostSourceImagePolicyCommand command, CancellationToken ct)
     {
         var selection = command.PostPresets!.Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal).ToArray();

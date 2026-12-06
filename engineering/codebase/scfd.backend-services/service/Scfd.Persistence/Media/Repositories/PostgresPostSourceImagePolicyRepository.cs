@@ -9,6 +9,7 @@ namespace Scfd.Persistence.Media.Repositories;
 public sealed class PostgresPostSourceImagePolicyRepository([FromKeyedServices(ScfdModuleConstants.ServiceKey)] NpgsqlDataSource database)
     : IPostSourceImagePolicyRepository
 {
+    /// <inheritdoc />
     public async Task<string[]> ReadAsync(CancellationToken ct)
     {
         await using var command = database.CreateCommand("SELECT post_presets FROM scfd.source_image_policy WHERE is_singleton");
@@ -16,6 +17,7 @@ public sealed class PostgresPostSourceImagePolicyRepository([FromKeyedServices(S
         return (string[])(await command.ExecuteScalarAsync(ct))!;
     }
 
+    /// <inheritdoc />
     public async Task<string[]> SaveAsync(string[] presets, CancellationToken ct)
     {
         await using var command = database.CreateCommand("""

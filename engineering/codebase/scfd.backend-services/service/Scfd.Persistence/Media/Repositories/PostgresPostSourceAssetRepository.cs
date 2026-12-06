@@ -13,6 +13,7 @@ namespace Scfd.Persistence.Media.Repositories;
 public sealed class PostgresPostSourceAssetRepository([FromKeyedServices(ScfdModuleConstants.ServiceKey)] NpgsqlDataSource database)
     : IPostSourceAssetRepository
 {
+    /// <inheritdoc />
     public async Task QueueMissingAsync(IReadOnlyCollection<PostSourceMediaRule> rules, CancellationToken ct)
     {
         // A declared domain matches only a plain https authority (letters, digits, dots and hyphens), so a URL with
@@ -65,6 +66,7 @@ public sealed class PostgresPostSourceAssetRepository([FromKeyedServices(ScfdMod
         await command.ExecuteNonQueryAsync(ct);
     }
 
+    /// <inheritdoc />
     public async Task<PostSourceAsset?> ClaimAsync(IReadOnlyCollection<PostSourceMediaRule> rules, CancellationToken ct)
     {
         await using var connection = await database.OpenConnectionAsync(ct);
@@ -117,8 +119,7 @@ public sealed class PostgresPostSourceAssetRepository([FromKeyedServices(ScfdMod
         command.Parameters.AddWithValue("rule_limits", NpgsqlTypes.NpgsqlDbType.Array | NpgsqlTypes.NpgsqlDbType.Integer, entries.Select(entry => entry.Limit).ToArray());
     }
 
-    /// <summary>Records how an attempt ended: the retry time, the outcome code (used by the copy worker), when it finished
-    /// and, for a copy, the bytes uploaded.</summary>
+    /// <inheritdoc />
     public async Task FinishAsync(Guid id, Guid? fileId, TimeSpan retry, string outcome, long? bytes, CancellationToken ct)
     {
         await using var connection = await database.OpenConnectionAsync(ct);
@@ -134,6 +135,7 @@ public sealed class PostgresPostSourceAssetRepository([FromKeyedServices(ScfdMod
         await command.ExecuteNonQueryAsync(ct);
     }
 
+    /// <inheritdoc />
     public async Task<(Guid FileId, bool IsFavicon)?> FindAsync(Guid postSourceId, Guid assetId, CancellationToken ct)
     {
         await using var connection = await database.OpenConnectionAsync(ct);

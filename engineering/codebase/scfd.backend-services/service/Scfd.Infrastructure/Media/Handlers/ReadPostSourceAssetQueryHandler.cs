@@ -17,6 +17,7 @@ namespace Scfd.Infrastructure.Media.Handlers;
 internal sealed class ReadPostSourceAssetQueryHandler(IRegistrationBroker registry, IPostSourceAssetRepository? assets = null, IFileStoreBroker? files = null)
     : IQueryHandler<ReadPostSourceAssetQuery, AppResult<PostSourceAssetDownload>>
 {
+    /// <inheritdoc />
     public async ValueTask<AppResult<PostSourceAssetDownload>> HandleAsync(ReadPostSourceAssetQuery query, CancellationToken ct)
     {
         if (query.Caller is not { } caller)

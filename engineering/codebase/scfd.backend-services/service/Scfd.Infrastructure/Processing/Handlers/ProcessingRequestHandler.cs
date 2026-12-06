@@ -14,6 +14,7 @@ internal sealed class ProcessingRequestHandler(IPostReprocessingBroker reprocess
         ICommandHandler<BuildProcessingEvalSetCommand, AppResult<PostEvalSetModel>>,
         ICommandHandler<RerunPostProcessingCommand, AppResult<PostRerunModel>>
 {
+    /// <inheritdoc />
     public async ValueTask<AppResult<PostRerunStatusModel>> HandleAsync(ReadProcessingRunQuery message, CancellationToken ct)
     {
         var runId = message.RunId;
@@ -21,11 +22,13 @@ internal sealed class ProcessingRequestHandler(IPostReprocessingBroker reprocess
         return (await reprocessing.GetRunAsync(runId, ct)).ToAppResult();
     }
 
+    /// <inheritdoc />
     public async ValueTask<AppResult<BudgetReading>> HandleAsync(ReadProcessingBudgetQuery message, CancellationToken ct)
     {
         return AppResult<BudgetReading>.Ok(await budget.ReadAsync(ct));
     }
 
+    /// <inheritdoc />
     public async ValueTask<AppResult<PostEvalSetModel>> HandleAsync(BuildProcessingEvalSetCommand message, CancellationToken ct)
     {
         var request = message.Request;
@@ -33,6 +36,7 @@ internal sealed class ProcessingRequestHandler(IPostReprocessingBroker reprocess
         return (await reprocessing.BuildEvalSetAsync(request, ct)).ToAppResult();
     }
 
+    /// <inheritdoc />
     public async ValueTask<AppResult<PostRerunModel>> HandleAsync(RerunPostProcessingCommand message, CancellationToken ct)
     {
         return (await reprocessing.RerunAsync(message.Request, ct)).ToAppResult();
