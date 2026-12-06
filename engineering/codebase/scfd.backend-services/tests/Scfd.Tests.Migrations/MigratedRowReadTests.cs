@@ -50,8 +50,8 @@ namespace Scfd.Tests.Migrations;
 public sealed class MigratedRowReadTests : IAsyncLifetime
 {
     private const int Before = 66;
-    private static readonly string[] Renames = ["067-flag-and-update-names", "068-subject-type-values", "069-predicate-and-update-keys", "070-stored-predicate-and-update-names", "071-post-update-and-result-names", "072-saved-reading-listing-names", "073-drop-link-reading-ai", "074-reader-evidence-names"];
-    private static readonly string[] Reverted = ["074-reader-evidence-names", "073-drop-link-reading-ai", "072-saved-reading-listing-names", "071-post-update-and-result-names", "070-stored-predicate-and-update-names", "069-predicate-and-update-keys", "068-subject-type-values", "067-flag-and-update-names"];
+    private static readonly string[] Renames = ["067-flag-and-update-names", "068-subject-type-values", "069-predicate-and-update-keys", "070-stored-predicate-and-update-names", "071-post-update-and-result-names", "072-saved-reading-listing-names", "073-drop-link-reading-ai", "074-reader-evidence-names", "075-opengraph-reader-keys"];
+    private static readonly string[] Reverted = ["075-opengraph-reader-keys", "074-reader-evidence-names", "073-drop-link-reading-ai", "072-saved-reading-listing-names", "071-post-update-and-result-names", "070-stored-predicate-and-update-names", "069-predicate-and-update-keys", "068-subject-type-values", "067-flag-and-update-names"];
     private static readonly DateTimeOffset Stamp = new(2026, 2, 3, 4, 5, 6, TimeSpan.Zero);
     private const string StampText = "2026-02-03T04:05:06+00:00";
 
@@ -260,8 +260,8 @@ public sealed class MigratedRowReadTests : IAsyncLifetime
     [Fact]
     public async Task ApplyPending_ShouldRenameWhat070To072Name_ForTheAppsReads_AndRollbackShouldRevertOnlyTheRecordedNames()
     {
-        string[] applied = ["070-stored-predicate-and-update-names", "071-post-update-and-result-names", "072-saved-reading-listing-names", "073-drop-link-reading-ai", "074-reader-evidence-names"];
-        string[] reverted = ["074-reader-evidence-names", "073-drop-link-reading-ai", "072-saved-reading-listing-names", "071-post-update-and-result-names", "070-stored-predicate-and-update-names"];
+        string[] applied = ["070-stored-predicate-and-update-names", "071-post-update-and-result-names", "072-saved-reading-listing-names", "073-drop-link-reading-ai", "074-reader-evidence-names", "075-opengraph-reader-keys"];
+        string[] reverted = ["075-opengraph-reader-keys", "074-reader-evidence-names", "073-drop-link-reading-ai", "072-saved-reading-listing-names", "071-post-update-and-result-names", "070-stored-predicate-and-update-names"];
         var provider = await StartAsync(collection =>
         {
             collection.AddScfdReaders().AddScfdExtraction().AddScfdPosts().AddScfdDelivery().AddScfdPostSources();
@@ -425,7 +425,8 @@ public sealed class MigratedRowReadTests : IAsyncLifetime
     [Fact]
     public async Task ApplyPending_ShouldRenameTheReaderKeys074Names_ForTheAppsReads_AndRollbackShouldRevertOnlyTheRecordedKeys()
     {
-        string[] applied = ["074-reader-evidence-names"];
+        string[] applied = ["074-reader-evidence-names", "075-opengraph-reader-keys"];
+        string[] reverted = ["075-opengraph-reader-keys", "074-reader-evidence-names"];
         var provider = await StartAsync(collection => collection.AddScfdReaders().AddScfdExtraction().AddScfdPosts().AddScfdDelivery().AddScfdPostSources());
         var runner = provider.GetRequiredService<IMigrationSetRegistry>().GetRunner(ScfdModuleConstants.MigrationSetName);
         using var scope = provider.CreateScope();
@@ -459,7 +460,7 @@ public sealed class MigratedRowReadTests : IAsyncLifetime
         var latest = await DocumentsAsync();
 
         // The rows keep their new keys through this rollback, which has recorded none; they take the old ones here.
-        (await runner.RollbackAsync(targetOrdinal: 73, CancellationToken.None)).ValueOrThrow().Should().Equal(applied);
+        (await runner.RollbackAsync(targetOrdinal: 73, CancellationToken.None)).ValueOrThrow().Should().Equal(reverted);
         await ExecuteAsync($$$"""
             UPDATE scfd.posts SET base={{{OldReaderKeys("base")}}};
             UPDATE scfd.link_readings SET fields={{{OldReaderKeys("fields")}}};
@@ -507,8 +508,144 @@ public sealed class MigratedRowReadTests : IAsyncLifetime
         var added = Lines(await DocumentsAsync()).Except(Lines(latest)).ToList();
         added.Should().NotBeEmpty();
 
-        (await runner.RollbackAsync(targetOrdinal: 73, CancellationToken.None)).ValueOrThrow().Should().Equal(applied);
+        (await runner.RollbackAsync(targetOrdinal: 73, CancellationToken.None)).ValueOrThrow().Should().Equal(reverted);
         Lines(await DocumentsAsync()).Should().BeEquivalentTo(Lines(old).Concat(added), "only the recorded keys revert");
+    }
+
+    [Fact]
+    public async Task ApplyPending_ShouldRenameTheOpenGraphKeys075Names_ForTheAppsReads_AndRollbackShouldRevertOnlyTheRecordedKeys()
+    {
+        string[] applied = ["075-opengraph-reader-keys"];
+        string[] newKeys = ["isReviewRequired", "wasEdited"];
+        string[] oldKeys = ["priceNegotiable", "timeConflict", "requiresReview", "edited"];
+        var provider = await StartAsync(collection => collection.AddScfdReaders().AddScfdExtraction().AddScfdPosts().AddScfdDelivery().AddScfdPostSources());
+        var runner = provider.GetRequiredService<IMigrationSetRegistry>().GetRunner(ScfdModuleConstants.MigrationSetName);
+        using var scope = provider.CreateScope();
+        var registry = scope.ServiceProvider.GetRequiredService<IRegistrationBroker>();
+        var delivery = scope.ServiceProvider.GetRequiredService<IDeliveryBroker>();
+        var posts = scope.ServiceProvider.GetRequiredService<IPostBroker>();
+        var extractor = scope.ServiceProvider.GetRequiredService<IPostExtractor>();
+
+        var source = (await registry.Declarer().DeclarePostSourceAsync(new PostSourceRegistration
+        {
+            Family = PostSourceFamily.Site, PostPublisherId = await registry.Declarer().PublisherIdAsync("mstar.uz"), Handle = "mstar.uz", Posture = PostSourcePosture.OwnFetch,
+        })).ValueOrThrow();
+        var pipeline = (await registry.DeclarePipelineAsync(new PipelineDeclaration
+        {
+            PostSourceId = source.Id, Scope = new PipelineScope { Url = "https://mstar.uz/sitemap.xml" },
+            Schedules = [new ScheduleDeclaration { Kind = WorkKind.PostPreviewCapture, Mode = ScheduleMode.Manual, Stage = new() { BatchSize = 4 } }],
+        })).ValueOrThrow();
+        var tenant = (await registry.RegisterTenantAsync(new TenantRegistration { Slug = "events", Name = "Events" })).ValueOrThrow();
+        var subscription = (await delivery.SubscribeAsync(new SubscriptionDeclaration
+        {
+            TenantId = tenant.Id, PipelineId = pipeline.Id, Schema = PostEnvelopeConstants.EventSchema, Backfill = BackfillMode.None,
+        })).ValueOrThrow();
+
+        async Task<Guid> SaveAsync(string key, string node)
+        {
+            var capture = ReaderCapture(key, node);
+            var envelope = (await extractor.ExtractAsync(capture, new ExtractionRequest { Family = PostSourceFamily.Site, DefaultKind = PostKind.Event })).ValueOrThrow();
+
+            return (await posts.SaveCaptureAsync(source.Id, null, capture, envelope)).ValueOrThrow().Post.Id;
+        }
+
+        // The nodes the Telegram and Instagram readers return today; the page reader's metadata is stored as extras.openGraph, an
+        // Instagram announcement is a schema.org event whose evidence 074 renamed, and the decoy holds the old names elsewhere.
+        var telegram = await SaveAsync("telegram", """
+            {"reader":"page","title":"Fashion week","text":"Fashion week opens in Tashkent.","author":"@fashion",
+            "telegram":{"recordKind":"post","channel":"fashion","messageId":7,"wasEdited":true,"eventDateStatus":"not-extracted-from-text","coverage":"bounded-recent-messages"}}
+            """);
+        var instagram = await SaveAsync("instagram", """
+            {"reader":"page","title":"Design days","text":"Design days opens in Tashkent.","author":"@design",
+            "instagram":{"recordKind":"post","username":"design","mediaId":"9","isReviewRequired":true,"eventDateStatus":"not-extracted-from-caption","coverage":"bounded-recent-media"}}
+            """);
+        var announcement = await SaveAsync("announcement", """
+            {"@context":"https://schema.org","@type":"Event","name":"Design show","description":"Design show opens in Tashkent.","url":"https://mstar.uz/announcement",
+            "organizer":{"name":"@design","url":"https://mstar.uz/design"},
+            "instagram":{"recordKind":"announcement","username":"design","mediaId":"10","isReviewRequired":true}}
+            """);
+        var decoy = await SaveAsync("decoy", """
+            {"reader":"page","title":"Art days","text":"Art days opens in Tashkent.","author":"@art","other":{"requiresReview":true,"edited":true}}
+            """);
+        var latest = await DocumentsAsync();
+
+        // Where the writers put the renamed keys: the post envelope of each table, a delivered one under base.
+        string[] paths = ["extras.event.schemaOrg.instagram.isReviewRequired", "extras.openGraph.instagram.isReviewRequired",
+            "extras.openGraph.telegram.wasEdited", "extras.schemaOrg.instagram.isReviewRequired"];
+        (await PathsAsync(newKeys)).Should().Equal(
+            paths.Select(path => "link_readings.fields:" + path)
+                .Concat(paths.Select(path => "posts.base:" + path))
+                .Concat(paths.Select(path => "subscription_event.payload:base." + path)));
+
+        // The rows keep their new keys through this rollback, which has recorded none; they take the old ones here.
+        (await runner.RollbackAsync(targetOrdinal: 74, CancellationToken.None)).ValueOrThrow().Should().Equal(applied);
+        await ExecuteAsync($"""
+            UPDATE scfd.posts SET base={OldOpenGraphKeys("base", "")};
+            UPDATE scfd.link_readings SET fields={OldOpenGraphKeys("fields", "")};
+            UPDATE scfd.subscription_event SET payload={OldOpenGraphKeys("payload", "base,")};
+            """);
+        var old = await DocumentsAsync();
+        old.Should().NotBe(latest);
+        string[] oldPaths = ["extras.openGraph.instagram.requiresReview", "extras.openGraph.other.edited", "extras.openGraph.other.requiresReview", "extras.openGraph.telegram.edited"];
+        (await PathsAsync(oldKeys)).Should().Equal(
+            oldPaths.Select(path => "link_readings.fields:" + path)
+                .Concat(oldPaths.Select(path => "posts.base:" + path))
+                .Concat(oldPaths.Select(path => "subscription_event.payload:base." + path)));
+
+        (await runner.ApplyPendingAsync("test", CancellationToken.None)).ValueOrThrow().Should().Equal(applied);
+        Lines(await DocumentsAsync()).Should().Equal(Lines(latest), "the migration leaves the documents as the app writes them");
+        const string Records = "SELECT string_agg(target || ':' || path_count, ',' ORDER BY target) FROM (SELECT target," +
+            "count(*) AS path_count FROM scfd.opengraph_key_rewrites GROUP BY target) AS counted";
+        var records = await ScalarAsync(Records);
+        records.Should().Be("link_readings.fields:2,posts.base:2,subscription_event.payload:2");
+        using var stream = typeof(ScfdModuleConstants).Assembly.GetManifestResourceStream("Migrations/075-opengraph-reader-keys/Apply.sql")!;
+        using var text = new StreamReader(stream);
+        await ExecuteAsync(await text.ReadToEndAsync());
+        (await DocumentsAsync()).Should().Be(latest, "a rerun changes nothing");
+        (await ScalarAsync(Records)).Should().Be(records);
+
+        // The keys of other nodes stay where the migration looks for none, and the walk finds no other old name.
+        string[] kept = ["extras.openGraph.other.edited", "extras.openGraph.other.requiresReview"];
+        (await PathsAsync(oldKeys)).Should().Equal(
+            kept.Select(path => "link_readings.fields:" + path)
+                .Concat(kept.Select(path => "posts.base:" + path))
+                .Concat(kept.Select(path => "subscription_event.payload:base." + path)));
+
+        // The posts as the app reads them, and the delivered events, which pass the stored extras through.
+        var telegramRead = (await posts.GetPostAsync(telegram)).ValueOrThrow().Base.Extras["openGraph"].GetProperty("telegram");
+        telegramRead.GetProperty("wasEdited").GetBoolean().Should().BeTrue();
+        telegramRead.TryGetProperty("edited", out _).Should().BeFalse();
+        var instagramRead = (await posts.GetPostAsync(instagram)).ValueOrThrow().Base.Extras["openGraph"].GetProperty("instagram");
+        instagramRead.GetProperty("isReviewRequired").GetBoolean().Should().BeTrue();
+        instagramRead.TryGetProperty("requiresReview", out _).Should().BeFalse();
+        (await posts.GetPostAsync(announcement)).ValueOrThrow().Base.Extras["schemaOrg"].GetProperty("instagram")
+            .GetProperty("isReviewRequired").GetBoolean().Should().BeTrue();
+        var other = (await posts.GetPostAsync(decoy)).ValueOrThrow().Base.Extras["openGraph"].GetProperty("other");
+        other.GetProperty("edited").GetBoolean().Should().BeTrue();
+        other.GetProperty("requiresReview").GetBoolean().Should().BeTrue();
+        var delivered = (await delivery.PullAsync(subscription.Id)).ValueOrThrow().Data;
+        for (var wait = 0; wait < 300 && delivered.Count == 0; wait++)
+        {
+            await Task.Delay(100);
+            delivered = (await delivery.PullAsync(subscription.Id)).ValueOrThrow().Data;
+        }
+
+        // The delivered data is the stored extras.event: the announcement's schemaOrg copy carries the 074 name, and no event
+        // carries an old name or the openGraph node, which stays in the stored payload.
+        var texts = delivered.Select(item => item.Data!.Value.GetRawText()).ToList();
+        texts.Should().Contain(text => text.Contains("\"isReviewRequired\":true"));
+        texts.Should().OnlyContain(text => !text.Contains("\"requiresReview\"") && !text.Contains("\"edited\"") && !text.Contains("\"openGraph\""));
+
+        // A row written since the migration keeps its new keys through the rollback.
+        await SaveAsync("second", """
+            {"reader":"page","title":"Design week","text":"Design week opens in Tashkent.","author":"@fashion","telegram":{"recordKind":"post","channel":"fashion","messageId":8,"wasEdited":true}}
+            """);
+        var added = Lines(await DocumentsAsync()).Except(Lines(latest)).ToList();
+        added.Should().NotBeEmpty();
+
+        (await runner.RollbackAsync(targetOrdinal: 74, CancellationToken.None)).ValueOrThrow().Should().Equal(applied);
+        Lines(await DocumentsAsync()).Should().BeEquivalentTo(Lines(old).Concat(added), "only the recorded keys revert");
+        (await ScalarAsync("SELECT (to_regclass('scfd.opengraph_key_rewrites') IS NULL)::text")).Should().Be("true");
     }
 
     [Fact]
@@ -776,6 +913,72 @@ public sealed class MigratedRowReadTests : IAsyncLifetime
     };
 
     private static JsonElement Json(string text) => JsonSerializer.Deserialize<JsonElement>(text);
+
+    /// <summary>Builds the SQL that gives a stored post envelope the Instagram and Telegram evidence keys, in the page metadata
+    /// the extractor stores as <c>extras.openGraph</c>, that the code wrote before 075.</summary>
+    /// <param name="column">The document column.</param>
+    /// <param name="under">The path of the envelope inside the column, as a comma-ended list of keys.</param>
+    private static string OldOpenGraphKeys(string column, string under)
+    {
+        var sql = column;
+        foreach (var (node, now, before) in new[] { ("instagram", "isReviewRequired", "requiresReview"), ("telegram", "wasEdited", "edited") })
+        {
+            var at = $"{under}extras,openGraph,{node}";
+            sql = $"COALESCE(jsonb_set(({sql}) #- '{{{at},{now}}}', '{{{at},{before}}}', ({sql}) #> '{{{at},{now}}}'), {sql})";
+        }
+
+        return sql;
+    }
+
+    /// <summary>Writes a capture of a reader that returns the structured node, which the real extractor turns into the envelope.</summary>
+    private static Capture ReaderCapture(string key, string node) => new()
+    {
+        ExternalKey = key, Url = $"https://mstar.uz/{key}", RequestUrl = $"https://mstar.uz/{key}", FinalUrl = $"https://mstar.uz/{key}",
+        CapturedAtUtc = DateTimeOffset.UtcNow, Body = Encoding.UTF8.GetBytes(node), ContentProjection = node,
+        HttpStatus = 200, ContentType = "text/html", Structured = [Json(node)],
+    };
+
+    /// <summary>Walks every json and jsonb column of the scfd schema and lists, as <c>table.column:path</c>, each distinct path
+    /// that ends in one of the keys; an array index reads as N.</summary>
+    private async Task<string[]> PathsAsync(params string[] keys)
+    {
+        await using var connection = new NpgsqlConnection(connectionString);
+        await connection.OpenAsync();
+        var columns = new List<(string Table, string Column)>();
+        await using (var command = new NpgsqlCommand("""
+            SELECT c.table_name, c.column_name FROM information_schema.columns c
+            JOIN pg_class k ON k.relname = c.table_name JOIN pg_namespace n ON n.oid = k.relnamespace AND n.nspname = c.table_schema
+            WHERE c.table_schema = 'scfd' AND c.data_type IN ('json', 'jsonb') AND k.relkind IN ('r', 'p') AND NOT k.relispartition
+            ORDER BY 1, 2
+            """, connection))
+        {
+            await using var reader = await command.ExecuteReaderAsync();
+            while (await reader.ReadAsync())
+                columns.Add((reader.GetString(0), reader.GetString(1)));
+        }
+
+        var found = new List<string>();
+        foreach (var (table, column) in columns)
+        {
+            await using var walk = new NpgsqlCommand($$"""
+                WITH RECURSIVE walk(p, v) AS (
+                    SELECT ARRAY[]::text[], x.{{column}}::jsonb FROM scfd.{{table}} x
+                    UNION ALL
+                    SELECT p || e.k, e.val FROM walk, LATERAL (
+                        SELECT key AS k, value AS val FROM jsonb_each(CASE WHEN jsonb_typeof(v) = 'object' THEN v END)
+                        UNION ALL
+                        SELECT (i - 1)::text, a FROM jsonb_array_elements(CASE WHEN jsonb_typeof(v) = 'array' THEN v END) WITH ORDINALITY AS t(a, i)) e)
+                SELECT DISTINCT regexp_replace(array_to_string(p, '.'), '\.[0-9]+(\.|$)', '.N\1', 'g') FROM walk
+                WHERE cardinality(p) > 0 AND p[cardinality(p)] = ANY (@keys) ORDER BY 1
+                """, connection);
+            walk.Parameters.AddWithValue("keys", keys);
+            await using var reader = await walk.ExecuteReaderAsync();
+            while (await reader.ReadAsync())
+                found.Add($"{table}.{column}:{reader.GetString(0)}");
+        }
+
+        return [.. found];
+    }
 
     /// <summary>Saves a rental-terms result of a link's capture, the saved reading's result with its copy of the reading's
     /// listing, and beside them another processor's result with such keys under their old names, which no migration
