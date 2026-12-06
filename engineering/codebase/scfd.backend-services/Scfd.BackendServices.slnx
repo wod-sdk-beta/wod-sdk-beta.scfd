@@ -45,6 +45,7 @@
     <Project Path="service/Scfd.RealEstate.Api/Scfd.RealEstate.Api.csproj" />
   </Folder>
   <Folder Name="/Tests/">
+    <Project Path="tests/Scfd.Tests.Architecture/Scfd.Tests.Architecture.csproj" />
     <Project Path="tests/Scfd.Tests.Conformance/Scfd.Tests.Conformance.csproj" />
     <Project Path="tests/Scfd.Tests.E2E/Scfd.Tests.E2E.csproj" />
     <Project Path="tests/Scfd.Tests.Integration/Scfd.Tests.Integration.csproj" />
