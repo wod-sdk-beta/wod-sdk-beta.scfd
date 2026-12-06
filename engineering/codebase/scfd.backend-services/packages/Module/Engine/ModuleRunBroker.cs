@@ -171,8 +171,8 @@ internal sealed class ModuleRunBroker(
         await using NpgsqlConnection connection = await database.OpenConnectionAsync(cancellationToken);
         var now = clock.GetUtcNow();
         await PostgresHostRepository.SetMinDelayAsync(connection, address.HostKey, minDelayMs, now, cancellationToken);
-        var hosts = await PostSourceHealthSql.ReadHostsAsync(connection, [address.HostKey], cancellationToken);
-        var refusals = await PostSourceHealthSql.ReadRefusalsAsync(connection, [source.Id], cancellationToken);
+        var hosts = await PostgresPostSourceOverviewReadRepository.ReadHostsAsync(connection, [address.HostKey], cancellationToken);
+        var refusals = await PostgresPostSourceOverviewReadRepository.ReadRefusalsAsync(connection, [source.Id], cancellationToken);
 
         return Result<PostSourceHealthModel>.Ok(PostSourceOverviewRules.Health(address.HostKey, hosts.GetValueOrDefault(address.HostKey),
             refusals.GetValueOrDefault(source.Id), now));

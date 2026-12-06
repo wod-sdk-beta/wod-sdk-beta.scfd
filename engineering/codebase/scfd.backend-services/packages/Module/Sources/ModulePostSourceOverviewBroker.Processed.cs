@@ -47,17 +47,16 @@ internal sealed partial class ModulePostSourceOverviewBroker
         return Result<PostSourceProcessedPage>.Ok(page with { Items = [.. shown.Select(row => Priced(row, attempts))] });
     }
 
-    /// <summary>Reads a processed page in two phases over one snapshot: <see cref="ProcessedScanSql"/> gives the general
-    /// filter set every processed post's filter, sort and facet fields, then <see cref="ProcessedSql"/> reads the page's
+    /// <summary>Reads a processed page in two phases over one snapshot: <see cref="PostgresPostSourceOverviewReadRepository.ProcessedScanSql"/> gives the general
+    /// filter set every processed post's filter, sort and facet fields, then <see cref="PostgresPostSourceOverviewReadRepository.ProcessedSql"/> reads the page's
     /// posts in full, in the page's order.</summary>
     private async Task<(PostSourceProcessedPage Page, List<ProcessedRow> Shown)> ReadProcessedPageAsync(PostSourceModel source,
         PostSourceProcessedQuerySelection selection, string search, CancellationToken cancellationToken)
     {
         await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
         await using var transaction = await connection.BeginTransactionAsync(IsolationLevel.RepeatableRead, cancellationToken);
-        await WithoutJitAsync(connection, transaction, cancellationToken);
-        await using (var scan = connection.Command(transaction, ProcessedScanSql,
-            ("source", source.Id), ("search", search)))
+        await PostgresPostSourceOverviewReadRepository.WithoutJitAsync(connection, transaction, cancellationToken);
+        await using (var scan = PostgresPostSourceOverviewReadRepository.ProcessedScan(connection, transaction, source.Id, search))
         await using (var reader = await scan.ExecuteReaderAsync(cancellationToken))
             while (await reader.ReadAsync(cancellationToken))
                 selection.Add(ReadProcessedFacts(reader), reader.GetBoolean(12));
@@ -112,14 +111,12 @@ internal sealed partial class ModulePostSourceOverviewBroker
         });
     }
 
-    /// <summary>Runs <see cref="ProcessedSql"/> for the named posts of a source; a post the source does not hold, or one not
+    /// <summary>Runs <see cref="PostgresPostSourceOverviewReadRepository.ProcessedSql"/> for the named posts of a source; a post the source does not hold, or one not
     /// processed, has no row.</summary>
     private static async Task<List<ProcessedRow>> ReadProcessedRowsAsync(NpgsqlConnection connection, NpgsqlTransaction? transaction,
         PostSourceModel source, Guid[] ids, CancellationToken cancellationToken)
     {
-        await using var command = connection.Command(transaction, ProcessedSql,
-            ("source", source.Id), ("ids", ids), ("tagsCase", PostTagsConstants.UseCase),
-            ("asset_prefix", $"/api/post-sources/{source.Id:D}/{PostSourceRouteConstants.Assets}/"));
+        await using var command = PostgresPostSourceOverviewReadRepository.ProcessedRows(connection, transaction, source.Id, ids);
         var rows = new List<ProcessedRow>();
         await using var reader = await command.ExecuteReaderAsync(cancellationToken);
         while (await reader.ReadAsync(cancellationToken))
@@ -140,39 +137,7 @@ internal sealed partial class ModulePostSourceOverviewBroker
 
     private static string UseCaseText(ExtractionUseCase useCase) => JsonNamingPolicy.KebabCaseLower.ConvertName(useCase.ToString());
 
-    /// <summary>Selects the fields the general filter set reads for every processed post of the source, the same posts
-    /// <see cref="ProcessedSql"/> selects, each with the subject type of the tags answer it picks: the done answer about the
-    /// current title and text, else the newest done one. The content hash is only worked out for a post with more than one
-    /// done answer, the one case where it decides.</summary>
-    private static readonly string ProcessedScanSql = $"""
-        SELECT p.id,p.revision,p.first_seen_at,COALESCE(NULLIF(btrim(p.base->>'title'),''),fl.url),fl.url,p.kind,p.state,
-            p.base->'postedAt'->>'value',coalesce(nullif(fl.locale,''),nullif(p.base->'language'->>'code','und')),fc.pipeline_id,
-            CASE WHEN p.state='gone' THEN (SELECT max(g.gone_at) FROM scfd.post_links g
-                WHERE g.post_id=p.id AND g.post_source_id=@source) END,
-            t.subject_type,
-            (@search='' OR strpos(lower(COALESCE(NULLIF(btrim(p.base->>'title'),''),fl.url)),lower(@search))>0
-                OR strpos(lower(COALESCE(p.base->>'text','')),lower(@search))>0)
-        {PostSourceLinksStart}
-        JOIN LATERAL (
-            SELECT a.subject_type FROM (
-                SELECT t.subject_type,t.content_hash,t.created_at,count(*) OVER () AS answers
-                FROM scfd.post_tags t WHERE t.post_id=p.id AND t.status='done'
-            ) a
-            ORDER BY CASE WHEN a.answers>1 THEN a.content_hash={PostTagsContent.SqlHash("p.base")} ELSE false END DESC,a.created_at DESC
-            LIMIT 1
-        ) t ON true
-        LEFT JOIN LATERAL (
-            SELECT r.pipeline_id FROM scfd.post_links l
-            JOIN scfd.captures c ON c.link_id=l.id
-            LEFT JOIN scfd.runs r ON r.id=c.run_id
-            WHERE l.post_id=p.id AND l.post_source_id=@source
-            ORDER BY c.captured_at,c.id LIMIT 1
-        ) fc ON true
-        WHERE p.merged_into IS NULL
-            {PostSourceLinksFilter}
-        """;
-
-    /// <summary>Reads one row of <see cref="ProcessedScanSql"/> as the general filter set sees a processed post: no answer
+    /// <summary>Reads one row of <see cref="PostgresPostSourceOverviewReadRepository.ProcessedScanSql"/> as the general filter set sees a processed post: no answer
     /// beyond the tags' subject type, no image.</summary>
     private static PostSourceProcessedPostModel ReadProcessedFacts(NpgsqlDataReader reader) => new()
     {
@@ -204,66 +169,6 @@ internal sealed partial class ModulePostSourceOverviewBroker
                 ? extraction with { Answer = Priced(extraction.Answer, row.ExtractionInference, attempts) }
                 : null,
         };
-
-    /// <summary>Selects the named posts among the source's surviving posts with a completed tags answer: the answer about
-    /// the current title and text, else the newest completed one; and the extraction of
-    /// the tagged type about that answer's content, newest first seen first.</summary>
-    private static readonly string ProcessedSql = $"""
-        WITH candidates AS (
-            SELECT p.id,p.revision,p.first_seen_at,COALESCE(NULLIF(btrim(p.base->>'title'),''),fl.url) AS title,fl.url,
-                {PostTagsContent.SqlHash("p.base")} AS hash,
-                p.kind,p.state,p.base->'postedAt'->>'value' AS posted_at,
-                coalesce(nullif(fl.locale,''),nullif(p.base->'language'->>'code','und')) AS language,fc.pipeline_id,
-                (SELECT CASE WHEN a.file_id IS NULL THEN m.value->>'url' ELSE @asset_prefix || a.id::text END
-                 FROM jsonb_array_elements(CASE WHEN jsonb_typeof(p.base->'media')='array' THEN p.base->'media' ELSE '[]'::jsonb END)
-                     WITH ORDINALITY m(value,position)
-                 LEFT JOIN scfd.source_assets a ON a.post_source_id=@source AND a.kind='image' AND a.origin_url=m.value->>'url'
-                 WHERE m.value->>'kind'='image' AND m.value->>'url' IS NOT NULL ORDER BY m.position LIMIT 1) AS image_url,
-                CASE WHEN p.state='gone' THEN (SELECT max(g.gone_at) FROM scfd.post_links g
-                    WHERE g.post_id=p.id AND g.post_source_id=@source) END AS gone_at
-            FROM scfd.posts p
-            JOIN LATERAL (
-                SELECT l.url,l.locale FROM scfd.post_links l WHERE l.post_id=p.id AND l.post_source_id=@source
-                ORDER BY l.first_seen_at,l.id LIMIT 1
-            ) fl ON true
-            LEFT JOIN LATERAL (
-                SELECT r.pipeline_id FROM scfd.post_links l
-                JOIN scfd.captures c ON c.link_id=l.id
-                LEFT JOIN scfd.runs r ON r.id=c.run_id
-                WHERE l.post_id=p.id AND l.post_source_id=@source
-                ORDER BY c.captured_at,c.id LIMIT 1
-            ) fc ON true
-            WHERE p.merged_into IS NULL AND p.id=ANY(@ids)
-        ), processed AS (
-            SELECT c.*,t.status AS t_status,t.error AS t_error,t.content_hash=c.hash AS t_current,t.subject_type,
-                (SELECT COALESCE(jsonb_agg(jsonb_build_object('key',d->>'node',
-                        'label',COALESCE((SELECT n.label FROM scfd.taxonomy_nodes n WHERE n.key=d->>'node'),d->>'node'),
-                        'isPrimary',COALESCE((d->>'primary')::boolean,false))
-                    ORDER BY COALESCE((d->>'primary')::boolean,false) DESC,x.ord),'[]'::jsonb)
-                 FROM jsonb_array_elements(t.domains) WITH ORDINALITY x(d,ord))::text AS t_domains,
-                t.topics,t.about,t.timeframe,t.title_en,t.confidence,t.flags::text AS t_flags,t.model AS t_model,
-                t.prompt_version AS t_prompt,t.inference_id AS t_inference,t.created_at AS t_at,t.revision AS t_revision,
-                t.prompt_hash AS t_prompt_hash,
-                e.use_case,e.status AS e_status,e.error AS e_error,e.role,e.answer::text AS e_answer,e.flags::text AS e_flags,
-                e.model AS e_model,e.prompt_version AS e_prompt,e.inference_id AS e_inference,e.updated_at AS e_at,
-                e.revision AS e_revision
-            FROM candidates c
-            JOIN LATERAL (
-                SELECT * FROM scfd.post_tags t WHERE t.post_id=c.id AND t.status='done'
-                ORDER BY t.content_hash=c.hash DESC,t.created_at DESC LIMIT 1
-            ) t ON true
-            LEFT JOIN LATERAL (
-                SELECT * FROM scfd.post_extractions e WHERE e.post_id=c.id AND e.content_hash=t.content_hash
-                    AND e.use_case=CASE t.subject_type WHEN 'event' THEN 'extract-event' WHEN 'listing' THEN 'extract-listing' END
-                ORDER BY e.status='done' DESC,e.updated_at DESC LIMIT 1
-            ) e ON true
-        )
-        SELECT id,revision,first_seen_at,title,url,t_status,t_error,t_current,subject_type,t_domains,
-            topics,about,timeframe,title_en,confidence,t_flags,t_model,t_prompt,t_inference,t_at,t_revision,
-            use_case,e_status,e_error,role,e_answer,e_flags,e_model,e_prompt,e_inference,e_at,e_revision,
-            kind,state,posted_at,language,pipeline_id,image_url,gone_at,t_prompt_hash
-        FROM processed ORDER BY first_seen_at DESC,id DESC
-        """;
 
     private static ProcessedRow ReadProcessed(NpgsqlDataReader reader)
     {
