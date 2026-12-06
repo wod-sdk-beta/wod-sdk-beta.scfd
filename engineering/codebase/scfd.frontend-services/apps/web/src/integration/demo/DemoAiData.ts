@@ -116,13 +116,13 @@ function readingOf(post: DemoPost): Pick<PostSourceProcessedPostModel, 'tags' | 
     flags: [],
     ...value,
   });
-  const fashion = { key: 'style-fashion', label: 'Style & Fashion', primary: false };
+  const fashion = { key: 'style-fashion', label: 'Style & Fashion', isPrimary: false };
   switch (post.title) {
     case DemoPostTitle.FashionShowLine:
       return {
         tags: tags({
           subjectType: ProcessedSubjectType.Event,
-          domains: [{ key: 'style-fashion/womens-fashion', label: "Women's Fashion", primary: true }, fashion],
+          domains: [{ key: 'style-fashion/womens-fashion', label: "Women's Fashion", isPrimary: true }, fashion],
           topics: ['fashion-show', 'runway', 'autumn-collections'],
           about: 'a runway show of Tashkent designers’ autumn collections',
           timeframe: PostTimeframe.Upcoming,
@@ -155,7 +155,7 @@ function readingOf(post: DemoPost): Pick<PostSourceProcessedPostModel, 'tags' | 
       return {
         tags: tags({
           subjectType: ProcessedSubjectType.Event,
-          domains: [{ key: 'style-fashion/designer-clothing', label: 'Designer Clothing', primary: true }, fashion],
+          domains: [{ key: 'style-fashion/designer-clothing', label: 'Designer Clothing', isPrimary: true }, fashion],
           topics: ['showroom', 'autumn-collections'],
           about: 'a showroom presents autumn collections',
           timeframe: PostTimeframe.Upcoming,
@@ -200,7 +200,7 @@ function readingOf(post: DemoPost): Pick<PostSourceProcessedPostModel, 'tags' | 
       return {
         tags: tags({
           subjectType: ProcessedSubjectType.Event,
-          domains: [{ key: 'hobbies-interests/arts-and-crafts', label: 'Arts and Crafts', primary: true }],
+          domains: [{ key: 'hobbies-interests/arts-and-crafts', label: 'Arts and Crafts', isPrimary: true }],
           topics: ['ceramics', 'rishtan', 'retrospective'],
           about: 'a retrospective of Rishtan ceramics',
           timeframe: PostTimeframe.Ongoing,
@@ -238,7 +238,7 @@ function readingOf(post: DemoPost): Pick<PostSourceProcessedPostModel, 'tags' | 
       return {
         tags: tags({
           subjectType: ProcessedSubjectType.None,
-          domains: [{ key: 'fine-art/photography', label: 'Photography', primary: true }],
+          domains: [{ key: 'fine-art/photography', label: 'Photography', isPrimary: true }],
           topics: ['museum', 'photography'],
           about: 'a guide to museum exhibitions',
           timeframe: PostTimeframe.Ongoing,

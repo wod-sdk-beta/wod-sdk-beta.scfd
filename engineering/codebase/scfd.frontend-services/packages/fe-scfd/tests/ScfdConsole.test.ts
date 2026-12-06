@@ -379,8 +379,8 @@ function fixtureFetch({ groups = 1, restrictIdle = false }: { groups?: 1 | 2; re
                           }
                         : path === '/api/posts/post-1/revisions'
                           ? [
-                              { revision: 2, at: '2026-11-10T08:11:00Z', changed: ['location'] },
-                              { revision: 1, at: '2026-11-10T00:20:00Z', changed: ['created'] },
+                              { revision: 2, at: '2026-11-10T08:11:00Z', updatedFields: ['location'] },
+                              { revision: 1, at: '2026-11-10T00:20:00Z', updatedFields: ['created'] },
                             ]
                           : [];
       if (queryingPosts) {

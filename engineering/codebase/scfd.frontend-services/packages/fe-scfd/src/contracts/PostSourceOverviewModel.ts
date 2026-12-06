@@ -232,5 +232,5 @@ export interface PostRevisionModel {
   readonly revision: number;
   readonly at: string;
   /** `created` for the first revision; otherwise the changed `base` field names, such as `location`. */
-  readonly changed: readonly string[];
+  readonly updatedFields: readonly string[];
 }

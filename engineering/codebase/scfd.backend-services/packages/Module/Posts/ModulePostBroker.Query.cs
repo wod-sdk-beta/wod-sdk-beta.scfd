@@ -294,10 +294,15 @@ internal sealed partial class ModulePostBroker
     private static string NormalizeText(PostEnvelope value) => Regex.Replace(
         $"{value.Title}\n{value.Text}".Normalize(NormalizationForm.FormC).ToLowerInvariant(), @"\s+", " ", RegexOptions.None, TimeSpan.FromMilliseconds(100)).Trim();
 
-    private static byte[] NumberSignature(PostEnvelope value) => MD5.HashData(Encoding.UTF8.GetBytes(StoreJson.Write(new
-    {
-        value.Dates, value.Prices,
-    })));
+    /// <summary>Hashes an envelope's dates and prices for duplicate matching.</summary>
+    /// <remarks>The hashed text keeps the key names these booleans had before they became predicates, so every stored
+    /// <c>num_sig</c> still matches a new capture of the same post.</remarks>
+    internal static byte[] NumberSignature(PostEnvelope value) => MD5.HashData(Encoding.UTF8.GetBytes(StoreJson.Write(new
+        {
+            value.Dates, value.Prices,
+        })
+        .Replace("\"isYearInferred\":", "\"yearInferred\":", StringComparison.Ordinal)
+        .Replace("\"isNegotiable\":", "\"negotiable\":", StringComparison.Ordinal)));
 
     private static PostEnvelope EmptyEnvelope() => new() { Extraction = new ExtractionStamp { NormVersion = "unknown", RulesVersion = "unknown" } };
 }

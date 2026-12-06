@@ -19,7 +19,7 @@ public sealed record PostDate
     public string? Raw { get; init; }
 
     /// <summary>Gets whether the year was inferred rather than stated.</summary>
-    public bool YearInferred { get; init; }
+    public bool IsYearInferred { get; init; }
 
     /// <summary>Gets, for a <see cref="DateRole.Deadline"/>, whether the call it closes is open, closed or unknown as the
     /// source states it; null for other roles.</summary>

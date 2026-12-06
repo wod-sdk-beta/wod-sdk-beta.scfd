@@ -106,8 +106,8 @@ public sealed class PostSourceConsoleEndpointTests(ScfdApiFixture fixture)
         await ExpectAsync(admin.GetAsync($"/api/post-sources/{lane.PostSourceId}/posts?limit=0"), HttpStatusCode.BadRequest);
         var revision = (await DataAsync(await admin.GetAsync($"/api/posts/{post}/revisions"))).EnumerateArray().Single();
 
-        Keys(revision).Should().BeEquivalentTo("revision", "at", "changed");
-        revision.GetProperty("changed").EnumerateArray().Select(name => name.GetString()).Should().Equal("created");
+        Keys(revision).Should().BeEquivalentTo("revision", "at", "updatedFields");
+        revision.GetProperty("updatedFields").EnumerateArray().Select(name => name.GetString()).Should().Equal("created");
 
         await ExpectAsync(admin.GetAsync($"/api/posts/{Guid.NewGuid()}/revisions"), HttpStatusCode.NotFound);
 
@@ -188,7 +188,7 @@ public sealed class PostSourceConsoleEndpointTests(ScfdApiFixture fixture)
         post.GetProperty("postId").GetString().Should().Be(tagged);
         post.GetProperty("title").GetString().Should().Be("Tashkent Fashion Week");
         post.GetProperty("tags").GetProperty("status").GetString().Should().Be("done");
-        post.GetProperty("tags").GetProperty("domains").EnumerateArray().Single().GetProperty("primary").GetBoolean().Should().BeTrue();
+        post.GetProperty("tags").GetProperty("domains").EnumerateArray().Single().GetProperty("isPrimary").GetBoolean().Should().BeTrue();
         post.GetProperty("extraction").GetProperty("useCase").GetString().Should().Be("extract-event");
         var quotes = data.GetProperty("evidence").EnumerateArray().ToArray();
         var evidence = quotes.Single(row => row.GetProperty("field").GetString() == "occurrences[0]");

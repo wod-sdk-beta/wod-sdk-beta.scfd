@@ -19,7 +19,7 @@ public sealed record PostPrice
     public string? Per { get; init; }
 
     /// <summary>Gets whether the price is negotiable.</summary>
-    public bool? Negotiable { get; init; }
+    public bool? IsNegotiable { get; init; }
 
     /// <summary>Gets whether the thing is free.</summary>
     public bool Free { get; init; }

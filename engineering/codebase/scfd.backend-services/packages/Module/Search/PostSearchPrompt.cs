@@ -131,7 +131,7 @@ public static class PostSearchPrompt
             Summary = compact ? hit.Summary : null,
             Kind = hit.Kind.ToString().ToLowerInvariant(),
             hit.PublishedAtUtc,
-            Dates = hit.Dates.Select(date => new { Role = date.Role.ToString(), date.Value, date.End, date.YearInferred }),
+            Dates = hit.Dates.Select(date => new { Role = date.Role.ToString(), date.Value, date.End, YearInferred = date.IsYearInferred }),
             hit.Places,
         }), PromptJson);
 

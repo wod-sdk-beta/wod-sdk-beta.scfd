@@ -54,7 +54,7 @@ public sealed partial class JoymeeSourceAdapter : IListingFieldMap
         var previous = input.Native("previousPrice");
         var previousAmount = input.Price("/offers/0/previousPrice/amount", previous);
         var prior = previousAmount is null ? null : new ListingMoney(previousAmount, null, previous?.Raw);
-        var verified = input.Bool("/publisher/verified", input.Native("publisherVerified"));
+        var verified = input.Bool("/publisher/isVerified", input.Native("publisherVerified"));
         return new()
         {
             Property = new(kind), Unit = unit,

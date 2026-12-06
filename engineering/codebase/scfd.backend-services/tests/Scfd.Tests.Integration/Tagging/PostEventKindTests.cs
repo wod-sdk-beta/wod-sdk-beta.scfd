@@ -39,7 +39,7 @@ public sealed class PostEventKindTests
         tagged.Revision.Should().Be(2);
         tagged.Base.EventKind.Should().BeNull("no event answer names a format yet");
         NoVerdict(tagged.Base);
-        (await host.ScalarAsync<string[]>("SELECT changed FROM scfd.post_revisions WHERE post_id=@post AND revision=2", ("post", tagged.Id)))
+        (await host.ScalarAsync<string[]>("SELECT updated_fields FROM scfd.post_revisions WHERE post_id=@post AND revision=2", ("post", tagged.Id)))
             .Should().Equal("extras", "tags");
         (await EventsAsync(host, subscription.Id)).Should().Be("post.new:1,post.changed:2", "the tags are one revision");
         var payload = EventSchemaMapper.Map(tagged.Base)!.Value;
@@ -58,7 +58,7 @@ public sealed class PostEventKindTests
         estimated.Revision.Should().Be(3);
         estimated.Base.EventKind.Should().Be("runway", "a done extract-event answer names the format");
         NoVerdict(estimated.Base);
-        (await host.ScalarAsync<string[]>("SELECT changed FROM scfd.post_revisions WHERE post_id=@post AND revision=3", ("post", tagged.Id)))
+        (await host.ScalarAsync<string[]>("SELECT updated_fields FROM scfd.post_revisions WHERE post_id=@post AND revision=3", ("post", tagged.Id)))
             .Should().Equal("dates", "eventKind");
         EventSchemaMapper.Map(estimated.Base)!.Value.GetProperty("kind").GetString().Should().Be("runway");
         estimated.Base.Dates.Should().ContainSingle().Which.Should().Be(new PostDate

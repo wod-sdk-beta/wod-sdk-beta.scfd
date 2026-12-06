@@ -42,12 +42,12 @@ public sealed record SubjectEvent
     /// <summary>Gets the occurrence's state after the change; for <c>occurrence.removed</c>, its last state.</summary>
     public OccurrenceModel? Occurrence { get; init; }
 
-    /// <summary>Gets the occurrence's state before an <c>occurrence.changed</c> or <c>occurrence.confirmed</c>.</summary>
+    /// <summary>Gets the occurrence's state before an <c>occurrence.updated</c> or <c>occurrence.confirmed</c>.</summary>
     public OccurrenceModel? Previous { get; init; }
 
     /// <summary>Gets what changed: <c>dates</c>, <c>status</c> or <c>place</c> of an occurrence; <c>status</c>,
     /// <c>cadence</c> or <c>price</c> of a subject.</summary>
-    public IReadOnlyList<SubjectEventChange> Changes { get; init; } = [];
+    public IReadOnlyList<SubjectEventUpdate> Updates { get; init; } = [];
 
     /// <summary>Gets the subject a merge folded this one into, or the one a split keeps it apart from.</summary>
     public Guid? RelatedSubjectId { get; init; }

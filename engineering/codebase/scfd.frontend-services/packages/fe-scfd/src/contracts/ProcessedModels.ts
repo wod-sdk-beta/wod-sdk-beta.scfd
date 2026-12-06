@@ -55,7 +55,7 @@ export interface ProcessedDomainModel {
   readonly key: string;
   /** The node's English label. */
   readonly label: string;
-  readonly primary: boolean;
+  readonly isPrimary: boolean;
 }
 
 /** Mirrors `ProcessedFlagModel`: a field the model or the checks were unsure of. */

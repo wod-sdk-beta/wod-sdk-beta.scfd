@@ -86,7 +86,7 @@ const featureGroups = computed(() =>
     .map(([scope, label]) => ({
       label,
       items: entriesOf(props.listing.features)
-        .filter((feature) => feature.scope === scope && feature.present)
+        .filter((feature) => feature.scope === scope && feature.isPresent)
         .map((feature) => wordOf(feature.code))
         .filter(Boolean),
     }))

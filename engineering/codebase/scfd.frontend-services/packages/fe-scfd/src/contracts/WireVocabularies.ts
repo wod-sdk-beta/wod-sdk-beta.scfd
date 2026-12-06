@@ -694,16 +694,16 @@ export type DeliveryEventType = (typeof DeliveryEventType)[keyof typeof Delivery
 export const SubjectEventType = {
   /** Refers to a new subject. */
   SubjectCreated: 'subject.created',
-  /** Refers to a change to the subject itself. */
-  SubjectChanged: 'subject.changed',
+  /** Refers to an update to the subject itself. */
+  SubjectUpdated: 'subject.updated',
   /** Refers to a subject folded into another. */
   SubjectMerged: 'subject.merged',
   /** Refers to two subjects kept apart. */
   SubjectSplit: 'subject.split',
   /** Refers to a new real occurrence. */
   OccurrenceAdded: 'occurrence.added',
-  /** Refers to a real occurrence that changed. */
-  OccurrenceChanged: 'occurrence.changed',
+  /** Refers to a real occurrence that was updated. */
+  OccurrenceUpdated: 'occurrence.updated',
   /** Refers to a predicted occurrence a source confirmed. */
   OccurrenceConfirmed: 'occurrence.confirmed',
   /** Refers to a predicted next occurrence. */
@@ -754,8 +754,8 @@ export const SubjectPostChange = {
 
 export type SubjectPostChange = (typeof SubjectPostChange)[keyof typeof SubjectPostChange];
 
-/** Defines one part a feed event changes. */
-export const SubjectEventChange = {
+/** Defines one part a feed event updates. */
+export const SubjectEventUpdate = {
   /** Refers to a change of dates. */
   Dates: 'dates',
   /** Refers to a change of status. */
@@ -768,7 +768,7 @@ export const SubjectEventChange = {
   Price: 'price',
 } as const;
 
-export type SubjectEventChange = (typeof SubjectEventChange)[keyof typeof SubjectEventChange];
+export type SubjectEventUpdate = (typeof SubjectEventUpdate)[keyof typeof SubjectEventUpdate];
 
 /** Defines how a listed property changes hands. */
 export const ListingTransaction = {

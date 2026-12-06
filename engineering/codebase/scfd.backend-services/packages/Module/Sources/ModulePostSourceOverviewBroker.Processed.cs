@@ -238,7 +238,7 @@ internal sealed partial class ModulePostSourceOverviewBroker
             SELECT c.*,t.status AS t_status,t.error AS t_error,t.content_hash=c.hash AS t_current,t.subject_type,
                 (SELECT COALESCE(jsonb_agg(jsonb_build_object('key',d->>'node',
                         'label',COALESCE((SELECT n.label FROM scfd.taxonomy_nodes n WHERE n.key=d->>'node'),d->>'node'),
-                        'primary',COALESCE((d->>'primary')::boolean,false))
+                        'isPrimary',COALESCE((d->>'primary')::boolean,false))
                     ORDER BY COALESCE((d->>'primary')::boolean,false) DESC,x.ord),'[]'::jsonb)
                  FROM jsonb_array_elements(t.domains) WITH ORDINALITY x(d,ord))::text AS t_domains,
                 t.topics,t.about,t.timeframe,t.title_en,t.confidence,t.flags::text AS t_flags,t.model AS t_model,

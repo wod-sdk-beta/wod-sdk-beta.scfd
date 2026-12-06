@@ -372,7 +372,7 @@ internal sealed partial class ModulePostSourceOverviewBroker(
             return Result<IReadOnlyList<PostRevisionModel>>.Fail(AppErrorFactory.NotFound("Post not found in the container."));
 
         await using var command = PostSql.Command(connection, null,
-            "SELECT revision,at,changed FROM scfd.post_revisions WHERE post_id=@post ORDER BY revision DESC",
+            "SELECT revision,at,updated_fields FROM scfd.post_revisions WHERE post_id=@post ORDER BY revision DESC",
             ("post", postId));
         var revisions = new List<PostRevisionModel>();
         await using var reader = await command.ExecuteReaderAsync(cancellationToken);
@@ -381,7 +381,7 @@ internal sealed partial class ModulePostSourceOverviewBroker(
             {
                 Revision = reader.GetInt32(0),
                 At = reader.GetFieldValue<DateTimeOffset>(1),
-                Changed = reader.GetFieldValue<string[]>(2),
+                UpdatedFields = reader.GetFieldValue<string[]>(2),
             });
 
         return Result<IReadOnlyList<PostRevisionModel>>.Ok(revisions);

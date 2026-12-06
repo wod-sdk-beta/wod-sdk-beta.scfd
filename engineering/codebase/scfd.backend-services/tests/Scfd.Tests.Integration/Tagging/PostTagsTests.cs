@@ -44,7 +44,7 @@ public sealed class PostTagsTests
         post.Base.Tags.Select(tag => tag.Tag).Should().Equal("type:event", "domain:style-fashion/womens-fashion", "domain:style-fashion",
             "topic:fashion-week", "timeframe:upcoming");
         post.Base.Extras[PostTagsConstants.ExtrasNamespace].GetProperty("titleEn").GetString().Should().Be("Tashkent Fashion Week");
-        (await host.ScalarAsync<string[]>("SELECT changed FROM scfd.post_revisions WHERE post_id=@post AND revision=2", ("post", post.Id)))
+        (await host.ScalarAsync<string[]>("SELECT updated_fields FROM scfd.post_revisions WHERE post_id=@post AND revision=2", ("post", post.Id)))
             .Should().Equal("extras", "tags");
         (await host.ScalarAsync<string>("""
             SELECT string_agg(type || ':' || revision, ',' ORDER BY event_id) FROM scfd.subscription_event WHERE subscription_id=@subscription

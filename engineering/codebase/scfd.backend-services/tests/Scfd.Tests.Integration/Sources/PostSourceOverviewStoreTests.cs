@@ -369,7 +369,7 @@ public sealed class PostSourceOverviewStoreTests
 
         (await Revisions(host, post)).Should().ContainSingle().Which.Should().BeEquivalentTo(new PostRevisionModel
         {
-            Revision = 1, At = DayOne, Changed = [PostRevisionConstants.Created],
+            Revision = 1, At = DayOne, UpdatedFields = [PostRevisionConstants.Created],
         });
 
         host.Clock.Advance(TimeSpan.FromHours(1));
@@ -383,14 +383,14 @@ public sealed class PostSourceOverviewStoreTests
         var changed = await Revisions(host, post);
 
         changed.Select(revision => revision.Revision).Should().Equal(2, 1);
-        changed[0].Should().BeEquivalentTo(new PostRevisionModel { Revision = 2, At = DayOne.AddHours(1), Changed = ["dates", "title"] });
+        changed[0].Should().BeEquivalentTo(new PostRevisionModel { Revision = 2, At = DayOne.AddHours(1), UpdatedFields = ["dates", "title"] });
 
         host.Clock.Advance(TimeSpan.FromHours(1));
         PostSourceHost.Value(await host.Posts.ObserveLinkAsync(source, new LinkObservation
         {
             ExternalKey = "concert", Signal = LinkSignal.StrongNegative, Reason = "direct_410", HttpStatus = 410,
         })).State.Should().Be(PostState.Gone);
-        (await Revisions(host, post))[0].Should().BeEquivalentTo(new PostRevisionModel { Revision = 3, At = DayOne.AddHours(2), Changed = [] },
+        (await Revisions(host, post))[0].Should().BeEquivalentTo(new PostRevisionModel { Revision = 3, At = DayOne.AddHours(2), UpdatedFields = [] },
             "a state change raises the revision with no base field changed");
 
         var other = PostSourceHost.Value(await host.Posts.SaveCaptureAsync(source, null, host.Capture(Handle, "other", "Another"),

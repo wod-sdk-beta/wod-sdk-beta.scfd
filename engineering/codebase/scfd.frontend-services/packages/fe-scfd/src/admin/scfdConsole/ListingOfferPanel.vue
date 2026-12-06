@@ -31,7 +31,10 @@ const terms = computed(() =>
       label: 'Commission',
       value: offer.value?.hasCommission == null ? undefined : offer.value.hasCommission ? 'Applies' : 'None',
     },
-    { label: 'Negotiable', value: offer.value?.negotiable == null ? undefined : offer.value.negotiable ? 'Yes' : 'No' },
+    {
+      label: 'Negotiable',
+      value: offer.value?.isNegotiable == null ? undefined : offer.value.isNegotiable ? 'Yes' : 'No',
+    },
   ].filter((item): item is { label: string; value: string } => !!item.value),
 );
 </script>

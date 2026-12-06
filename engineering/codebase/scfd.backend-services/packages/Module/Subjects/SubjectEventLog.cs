@@ -32,9 +32,9 @@ internal sealed record SubjectEventRow(
 /// <remarks>
 ///   - a snapshot taken before a change is compared with the rows after it: a new subject is <c>subject.created</c>; a new
 ///     real occurrence <c>occurrence.added</c>; a predicted one that turned real <c>occurrence.confirmed</c>; a real one
-///     whose dates, status or place moved <c>occurrence.changed</c>; a new predicted one <c>occurrence.predicted</c>,
+///     whose dates, status or place moved <c>occurrence.updated</c>; a new predicted one <c>occurrence.predicted</c>,
 ///     naming the prediction it replaces; a prediction gone with no replacement <c>occurrence.removed</c>; the subject's
-///     status, cadence or prices <c>subject.changed</c>
+///     status, cadence or prices <c>subject.updated</c>
 ///   - a merge appends <c>subject.merged</c> for the subject merged away, then the one that stays as compared; a split
 ///     appends <c>subject.split</c> for each subject of the pair
 ///   - payloads carry names, dates, statuses and places, never post text
@@ -76,26 +76,26 @@ internal static class SubjectEventLog
                 continue;
             }
 
-            var changes = Changes(old, now);
+            var changes = Updates(old, now);
             if (old.IsPredicted && !now.IsPredicted)
                 events.Add(Event(SubjectEventType.OccurrenceConfirmed, subject, postId, at, now, old, changes));
             else if (!now.IsPredicted && changes.Count > 0)
-                events.Add(Event(SubjectEventType.OccurrenceChanged, subject, postId, at, now, old, changes));
+                events.Add(Event(SubjectEventType.OccurrenceUpdated, subject, postId, at, now, old, changes));
         }
         foreach (var gone in withdrawn.Concat(known.Values.Where(old => !old.IsPredicted && !liveIds.Contains(old.Id))))
             events.Add(Event(SubjectEventType.OccurrenceRemoved, subject, postId, at, gone));
 
         if (before is not null)
         {
-            var changed = new List<SubjectEventChange>();
+            var changed = new List<SubjectEventUpdate>();
             if (before.Status != subject.Status)
-                changed.Add(SubjectEventChange.Status);
+                changed.Add(SubjectEventUpdate.Status);
             if (before.Cadence != subject.Cadence)
-                changed.Add(SubjectEventChange.Cadence);
+                changed.Add(SubjectEventUpdate.Cadence);
             if (!JsonNode.DeepEquals(before.Price, Price(subject)))
-                changed.Add(SubjectEventChange.Price);
+                changed.Add(SubjectEventUpdate.Price);
             if (changed.Count > 0)
-                events.Add(Event(SubjectEventType.SubjectChanged, subject, postId, at, changes: changed));
+                events.Add(Event(SubjectEventType.SubjectUpdated, subject, postId, at, changes: changed));
         }
 
         return events;
@@ -143,15 +143,15 @@ internal static class SubjectEventLog
     }
 
     /// <summary>Names what moved between two states of one occurrence: <c>dates</c>, <c>status</c>, <c>place</c>.</summary>
-    internal static List<SubjectEventChange> Changes(OccurrenceModel old, OccurrenceModel now)
+    internal static List<SubjectEventUpdate> Updates(OccurrenceModel old, OccurrenceModel now)
     {
-        var changes = new List<SubjectEventChange>();
+        var changes = new List<SubjectEventUpdate>();
         if (old.Starts != now.Starts || old.Ends != now.Ends || old.Precision != now.Precision || old.Certainty != now.Certainty)
-            changes.Add(SubjectEventChange.Dates);
+            changes.Add(SubjectEventUpdate.Dates);
         if (old.Status != now.Status)
-            changes.Add(SubjectEventChange.Status);
+            changes.Add(SubjectEventUpdate.Status);
         if (old.Place != now.Place)
-            changes.Add(SubjectEventChange.Place);
+            changes.Add(SubjectEventUpdate.Place);
 
         return changes;
     }
@@ -162,7 +162,7 @@ internal static class SubjectEventLog
     };
 
     private static SubjectEventRow Event(SubjectEventType type, SubjectRow subject, Guid? postId, DateTimeOffset at, OccurrenceModel? occurrence = null,
-        OccurrenceModel? previous = null, IReadOnlyList<SubjectEventChange>? changes = null, Guid? related = null, Guid? replaces = null)
+        OccurrenceModel? previous = null, IReadOnlyList<SubjectEventUpdate>? changes = null, Guid? related = null, Guid? replaces = null)
     {
         var payload = new JsonObject { ["name"] = subject.Name, ["status"] = subject.Status, ["cadence"] = subject.Cadence };
         if (occurrence is not null)
@@ -170,7 +170,7 @@ internal static class SubjectEventLog
         if (previous is not null)
             payload["previous"] = JsonSerializer.SerializeToNode(previous, SubjectJson.Options);
         if (changes is { Count: > 0 })
-            payload["changes"] = new JsonArray([.. changes.Select(change => (JsonNode?)JsonValue.Create(SubjectJson.Wire(change)))]);
+            payload["updates"] = new JsonArray([.. changes.Select(change => (JsonNode?)JsonValue.Create(SubjectJson.Wire(change)))]);
         if (related is { } relatedId)
             payload["relatedSubjectId"] = relatedId.ToString("D");
         if (replaces is { } replacedId)

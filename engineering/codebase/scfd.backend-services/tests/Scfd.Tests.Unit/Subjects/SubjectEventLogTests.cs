@@ -52,7 +52,7 @@ public sealed class SubjectEventLogTests
             (SubjectEventType.OccurrencePredicted, next.Id));
         events[0].Payload["previous"]!["isPredicted"]!.GetValue<bool>().Should().BeTrue();
         events[0].Payload["occurrence"]!["isPredicted"]!.GetValue<bool>().Should().BeFalse();
-        events[0].Payload["changes"]!.AsArray().Select(change => change!.GetValue<string>()).Should().Equal("dates");
+        events[0].Payload["updates"]!.AsArray().Select(change => change!.GetValue<string>()).Should().Equal("dates");
         events[1].Payload["replacesOccurrenceId"].Should().BeNull("the earlier prediction turned real");
     }
 
@@ -89,8 +89,8 @@ public sealed class SubjectEventLogTests
         var events = SubjectEventLog.Diff(before, subject, [run], Post, At);
 
         var changed = events.Should().ContainSingle().Which;
-        changed.Type.Should().Be(SubjectEventType.OccurrenceChanged);
-        changed.Payload["changes"]!.AsArray().Select(change => change!.GetValue<string>()).Should().Equal("dates", "status", "place");
+        changed.Type.Should().Be(SubjectEventType.OccurrenceUpdated);
+        changed.Payload["updates"]!.AsArray().Select(change => change!.GetValue<string>()).Should().Equal("dates", "status", "place");
         changed.Payload["previous"]!["status"]!.GetValue<string>().Should().Be("scheduled");
         changed.Payload["occurrence"]!["status"]!.GetValue<string>().Should().Be("postponed");
         changed.Payload["occurrence"]!["place"]!["venue"]!.GetValue<string>().Should().Be("Humo Arena");
@@ -108,14 +108,14 @@ public sealed class SubjectEventLogTests
         listing.Status = "sold";
         listing.Facts["priceSpread"] = new JsonArray(new JsonObject { ["currency"] = "USD", ["min"] = 450, ["max"] = 500 });
         var changed = SubjectEventLog.Diff(before, listing, [], Post, At).Should().ContainSingle().Which;
-        changed.Type.Should().Be(SubjectEventType.SubjectChanged);
-        changed.Payload["changes"]!.AsArray().Select(change => change!.GetValue<string>()).Should().Equal("status", "price");
+        changed.Type.Should().Be(SubjectEventType.SubjectUpdated);
+        changed.Payload["updates"]!.AsArray().Select(change => change!.GetValue<string>()).Should().Equal("status", "price");
         changed.Payload["status"]!.GetValue<string>().Should().Be("sold");
 
         var annual = Subject();
         var cadence = SubjectEventLog.Take(annual, []);
         annual.Cadence = "annual";
-        SubjectEventLog.Diff(cadence, annual, [], Post, At).Single().Payload["changes"]!.AsArray().Single()!.GetValue<string>().Should().Be("cadence");
+        SubjectEventLog.Diff(cadence, annual, [], Post, At).Single().Payload["updates"]!.AsArray().Single()!.GetValue<string>().Should().Be("cadence");
     }
 
     [Fact]

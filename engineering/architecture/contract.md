@@ -482,12 +482,12 @@ subscriptions adopt --into <id|name> --from <id>[,<id>…] [--tenant <slug>] [--
 | `GetAsync(subjectId)` | `SubjectTimelineModel`: the subject, `requestedId` when merged, posts and sources, `years` each with its `OccurrenceModel`s (label, starts, ends, precision, certainty, `isPredicted`, status, `place`) and posts | `NotFound` subject |
 | `ListPostsAsync(subjectId, year?, role?, limit = 50, cursor?)` | `CursorPage<SubjectPostModel>` newest posted first: post id, role, changes, occurrence, `year`, title, link, source id and name, posted at, first seen, bound at | as `GetAsync` · `Validation` year outside 1900–2200, role, limit outside 1–200, a cursor of another subject |
 | `CalendarAsync(from, to, domain?, subjectType?)` | `SubjectCalendarEntryModel` earliest first: the event (id, type, name, domain, cadence), its `OccurrenceModel` and posts | `Validation` `to` before `from`, a window over 366 days, type, domain |
-| `PullEventsAsync(cursor?, limit = 100, subjectType?, domain?)` | `CursorPage<SubjectEvent>`: event id, `SubjectEventType` type, when, the subject's id, type, name, domain, status and cadence, the occurrence after and `previous` before, `changes`, `relatedSubjectId`, `replacesOccurrenceId`, the post that caused it | `Validation` limit outside 1–500 or a malformed cursor |
+| `PullEventsAsync(cursor?, limit = 100, subjectType?, domain?)` | `CursorPage<SubjectEvent>`: event id, `SubjectEventType` type, when, the subject's id, type, name, domain, status and cadence, the occurrence after and `previous` before, `updates`, `relatedSubjectId`, `replacesOccurrenceId`, the post that caused it | `Validation` limit outside 1–500 or a malformed cursor |
 
 - A post's `year` is its occurrence's start year, else its posted year, else its first-seen year; only surviving posts
   count. `SubjectQueryRules` holds the request rules every form applies; `SubjectErrors` the subject errors.
-- The change feed is `scfd.subject_events`, appended in the changing transaction: `subject.created`, `subject.changed`,
-  `subject.merged`, `subject.split`, `occurrence.added`, `occurrence.changed`, `occurrence.confirmed`,
+- The change feed is `scfd.subject_events`, appended in the changing transaction: `subject.created`, `subject.updated`,
+  `subject.merged`, `subject.split`, `occurrence.added`, `occurrence.updated`, `occurrence.confirmed`,
   `occurrence.predicted`, `occurrence.removed`. Its cursor follows the pull rules: `(transaction, row id)` below the
   snapshot horizon, opaque; an older cursor replays, an empty page returns the cursor given.
 - Subscription delivery does not read the feed; per-subscription routing of subject events is a later selector field.
@@ -520,7 +520,7 @@ stores. Publishers and display names are `IRegistrationBroker`'s; the reading pa
 | `QueryPostSourcePostsAsync(postSourceId, query)` | `PostSourcePostPage(items, nextCursor, matched, total, ignored, facets)` under the general filter set (below); each item carries `goneAt` | `NotFound` source · `Validation` limits, an unknown sort or a cursor of another query |
 | `QueryPostSourceProcessedAsync(postSourceId, query)` | `PostSourceProcessedPage(items, nextCursor, matched, total, ignored, facets)` under the general filter set (below), `type` naming the tags' subject type: every surviving post with a `post-tags` answer — the post's card fields (`kind`, `state`, `postedAt`, `language`, `pipelineId`, `imageUrl`, `goneAt`, read as the Posts list reads them), its `ProcessedTagsModel` (subject type, domains with labels, topics, about, timeframe, English title, flags), the extraction of its tagged type about the same content with an event or listing summary — each answer's `ProcessedAnswerModel` (provider, model, prompt version; cost, latency and input and output tokens from the inference log) | `NotFound` source · `Validation` limits, an unknown sort or a cursor of another query |
 | `GetPostSourceProcessedPostAsync(postSourceId, postId)` | `PostSourceProcessedPostDetailsModel` for one post the processed list shows: `post` (the list's `PostSourceProcessedPostModel`, with every tag and the unsure flags), `evidence` (the quotes the stored extraction answer keeps: `occurrences[i]` with its `certainty`, `prices[i]`, `registration.opens`/`.deadline` and `price` with their value, `rentalTerms.{term}` with value and status; none without a done extraction), `passes` (the `post-tags` pass, then the extraction's: `pass`, `status`, `error`, `inferenceId`, and the `ProcessedAnswerModel`) | `NotFound` source · `NotFound` post another source holds, one not tagged yet, or an unknown one (`PostSourceProcessedQueryRules.PostNotFound`) |
-| `ListPostRevisionsAsync(postId)` | `PostRevisionModel` newest first: `revision`, `at`, `changed`; empty for a post from before `006` | `NotFound` post |
+| `ListPostRevisionsAsync(postId)` | `PostRevisionModel` newest first: `revision`, `at`, `updatedFields`; empty for a post from before `006` | `NotFound` post |
 
 - For an active source with open/granted permission, operational `state` is `needsAttention` while the host is paused,
   even with a run queued behind the pause; else `collecting` while a run is queued or running; else `needsAttention`
@@ -544,7 +544,7 @@ stores. Publishers and display names are `IRegistrationBroker`'s; the reading pa
   available. An unreadable source or inactive pipeline has no manual kind. Nullable kind fields are omitted on the
   wire. Older servers lacking `postSourceState` cannot support the console's master source control; the client withholds
   those writes instead of treating an ignored `isPaused` field as a successful update.
-- The post resolve writes `scfd.post_revisions` on create (`changed = {created}`) and on each revision rise, naming
+- The post resolve writes `scfd.post_revisions` on create (`updated_fields = {created}`) and on each revision rise, naming
   the top-level `base` fields that changed (never `extraction`, `fieldSources`, `flags`).
 - The processed read picks the tags answer a post's own resolve picks (the done answer about its current title and text,
   else the newest done one, else the newest attempt) and the extraction about that answer's content; cost and latency

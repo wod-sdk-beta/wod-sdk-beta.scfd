@@ -14,7 +14,7 @@ never writes the post and never calls a model.
   `scfd.subject_flags` and the `subject-resolve` kind of `scfd.post_work` (014); `scfd.subject_events` (015).
 - Change feed (`SubjectEventLog`): resolution, `merge` and `split` append one row per change in their transaction — a
   snapshot taken before the change is compared with the rows after it (`subject.created`, `occurrence.added`,
-  `.confirmed`, `.changed`, `.predicted`, `.removed`, `subject.changed`; `subject.merged`, `subject.split`). Reads
+  `.confirmed`, `.updated`, `.predicted`, `.removed`, `subject.updated`; `subject.merged`, `subject.split`). Reads
   (`PostgresSubjectReadRepository`) page it on `(tx, id)` below the snapshot horizon; cursors (`SubjectCursors`) bind to their container
   or subject. Subscription delivery never reads it.
 - Queue: `PostgresPostExtractionRepository.WriteAsync` queues `subject-resolve` for the answer's content in its own transaction when

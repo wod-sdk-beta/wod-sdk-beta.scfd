@@ -193,7 +193,7 @@ export interface PostModel {
     readonly language?: {
       readonly code: string;
       readonly script?: string;
-      readonly mixed: boolean;
+      readonly isMixed: boolean;
       readonly confidence?: number;
     };
     readonly extras?: Readonly<Record<string, unknown>>;

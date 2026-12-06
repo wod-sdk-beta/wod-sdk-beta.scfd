@@ -42,7 +42,7 @@ container-scoped reads, merge and unmerge; `AddScfdPosts()` registers the Postgr
   absence observation cannot revive the post
 - merge records the exact moved link identifiers in `scfd.post_merges`; undo restores them and records the pair
   in `scfd.post_keep_apart`, preserving both post identities
-- the resolve writes a `scfd.post_revisions` row in its transaction when it creates a post (`changed = {created}`)
-  or raises its revision; `changed` names the top-level `base` fields whose jsonb differs from the previous `base`,
+- the resolve writes a `scfd.post_revisions` row in its transaction when it creates a post (`updated_fields = {created}`)
+  or raises its revision; `updated_fields` names the top-level `base` fields whose jsonb differs from the previous `base`,
   never `extraction`, `fieldSources` or `flags`, and is empty when only state or provenance moved. A merge records the
   loser's raised revision the same way; posts from before `006-source-groups` have no rows

@@ -174,6 +174,15 @@ pair; a change takes the next free number. Source readers add no schema.
   `scfd.subscription_event.payload` (`lastUpdatedAtUtc`). The wire names follow, 067's unchanged ones included. It first
   records each key in `scfd.predicate_key_rewrites` (`target`, `row_id`, `path`, `new_key`). Its Rollback renames only
   the recorded keys back, skips a row that is gone, drops the table and restores the column names. Decided 2026-12-06.
+- Stored booleans read as predicates and what said change says update (`070-stored-predicate-and-update-names`):
+  `scfd.post_revisions.changed` is `updated_fields`, `scfd.subject_events.type` reads `subject.updated` and
+  `occurrence.updated`, and stored documents take the new keys: post envelopes in `scfd.posts.base`,
+  `scfd.link_readings.fields` and `scfd.subscription_event.payload` (`language.isMixed`, `prices[].isNegotiable`,
+  `dates[].isYearInferred`, the listing's `offers[].isNegotiable`, `features[].isPresent`, `publisher.isVerified` and the
+  paths that name them), `scfd.runs.frozen` (`adapter.steps[].requires.shouldQueueAtHostPace`), `scfd.work_item.plan_ref`
+  (`requirements.shouldQueueAtHostPace`) and `scfd.subject_events.payload` (`updates`). A model's answer keys stay,
+  `scfd.post_tags.domains[].primary` among them. It first records each rename in `scfd.stored_name_rewrites`. Its Rollback
+  restores only what is recorded, drops the table and restores the column name. Decided 2026-12-06.
 - A new table is created as `scfd.<plain name>`. The unified listings table will be `scfd.residential`; it does not
   exist yet.
 - No plain name is a Postgres reserved word, so every object kept its old name minus `harvest_`.

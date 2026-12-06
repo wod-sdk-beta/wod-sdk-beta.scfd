@@ -99,8 +99,8 @@ describe('post page listing facts', () => {
           unit: { ...listing.unit, furnishing: 'furnished' },
           property: { kind: 'apartment', construction: 'brick' },
           features: [
-            { code: 'internet', scope: 'unit', present: true },
-            { code: 'park', scope: 'nearby', present: true },
+            { code: 'internet', scope: 'unit', isPresent: true },
+            { code: 'park', scope: 'nearby', isPresent: true },
           ],
         },
       }),
@@ -157,7 +157,7 @@ function storedListingOf(value: unknown, listOf: (...entries: unknown[]) => unkn
       },
     ],
     place: { city: value, district: value, address: value },
-    features: listOf(value, { scope: 'unit', present: true, code: value }),
+    features: listOf(value, { scope: 'unit', isPresent: true, code: value }),
     qualityFlags: listOf(value),
     unknownValues: listOf(value, { sourcePath: value, raw: value }),
   };

@@ -1,7 +1,7 @@
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Subjects.Enums;
 
 /// <summary>Refers to one part of a subject or occurrence a feed event changes.</summary>
-public enum SubjectEventChange
+public enum SubjectEventUpdate
 {
     /// <summary>Refers to a change of dates.</summary>
     Dates,

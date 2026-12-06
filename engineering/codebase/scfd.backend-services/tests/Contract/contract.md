@@ -100,6 +100,11 @@ The rule for `wow2.post.v1` and `wow2.event.v1`, the schemas these pages pin:
   `ocharo-fashion-v1`, the context `catalog` moved from `events` to `ocharo-fashion` and the sample posts became fashion
   posts (`6fde53b`).
 - 2026-11-10: the pages added, `data.classification` in every post payload among them (`882b652`).
+- 2026-12-06: stored booleans are predicates. In a post's envelope `language.mixed` is `isMixed`, `prices[].negotiable`
+  is `isNegotiable` and `dates[].yearInferred` is `isYearInferred`; in `extras.listing` `offers[].negotiable` is
+  `isNegotiable`, `features[].present` is `isPresent` and `publisher.verified` is `isVerified`. `post.changed`,
+  `offers[].free` and `titles[].machine` stay. Breaking. Move: the Events golden copy and the `fe-scfd` `./contracts`
+  mirror, which moved with it; Haven's `HarvestOlxClient` reads none of these keys.
 
 `wow2.post.v1`: no golden pages yet; log its wire changes here by the same rule, from the next one on.
 

@@ -103,8 +103,8 @@ public sealed record ProcessedTagsModel
 /// <summary>Represents one taxonomy node of a tags answer.</summary>
 /// <param name="Key">The node's key, such as <c>style-fashion/womens-fashion</c>.</param>
 /// <param name="Label">The node's English label; the key when the taxonomy does not hold it.</param>
-/// <param name="Primary">Whether the node is the answer's primary domain.</param>
-public sealed record ProcessedDomainModel(string Key, string Label, bool Primary);
+/// <param name="IsPrimary">Whether the node is the answer's primary domain.</param>
+public sealed record ProcessedDomainModel(string Key, string Label, bool IsPrimary);
 
 /// <summary>Represents a field the model or the checks were unsure of.</summary>
 /// <param name="Field">The field, as a JSON path.</param>

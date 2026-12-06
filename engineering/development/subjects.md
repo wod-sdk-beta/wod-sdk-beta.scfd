@@ -104,8 +104,8 @@ add; `AddScfdSubjectClient()` over HTTP). A browser reads them through `fe-scfd`
 - A post's year is its occurrence's start year, else the year it says it was posted, else the year SCFD first saw it;
   a year with posts but no occurrence still lists. Only surviving posts count: not merged into another, not purged.
 - The change feed (`scfd.subject_events`, `015`) gets one row per change in the changing transaction:
-  `subject.created`, `subject.changed` (`status`, `cadence`, `price`), `subject.merged` and `subject.split` (naming the
-  other subject), `occurrence.added`, `occurrence.changed` (`dates`, `status`, `place`, with the state before),
+  `subject.created`, `subject.updated` (`status`, `cadence`, `price`), `subject.merged` and `subject.split` (naming the
+  other subject), `occurrence.added`, `occurrence.updated` (`dates`, `status`, `place`, with the state before),
   `occurrence.confirmed` (a predicted run turned real), `occurrence.predicted` (naming the prediction it replaces) and
   `occurrence.removed` (a prediction withdrawn). Events carry the subject's name, status, cadence and the occurrence's
   state; never post text.

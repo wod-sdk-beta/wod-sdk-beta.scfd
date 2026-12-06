@@ -100,7 +100,7 @@ public sealed partial class OlxSourceAdapter : IListingFieldMap
         var transaction = TransactionFromRoute(route);
         if (transaction is not null) input.Record("/offers/0/transaction", category, "categoryPath");
         var current = OlxPrice(input);
-        var negotiable = input.Bool("/offers/0/negotiable", input.Native("isNegotiable") ?? input.Native("price", "negotiable"));
+        var negotiable = input.Bool("/offers/0/isNegotiable", input.Native("isNegotiable") ?? input.Native("price", "negotiable"));
         var commission = input.Bool("/offers/0/hasCommission", input.Attribute("Комиссионные", "Komissiya"));
         var offers = current is not null || transaction is not null || commission is not null || negotiable is not null
             ? new[] { new ListingOffer(transaction, input.Period(input.Native("pricing", "period") ?? input.Attribute("Период аренды")), current, null, negotiable, commission) }

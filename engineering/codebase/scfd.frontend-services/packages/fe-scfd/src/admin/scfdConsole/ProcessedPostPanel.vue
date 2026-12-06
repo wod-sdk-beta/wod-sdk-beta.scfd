@@ -94,8 +94,8 @@ const imageUrls = computed(() =>
 const tags = computed(() => post.value?.tags);
 const extraction = computed(() => post.value?.extraction);
 const formatIcon = computed(() => eventKindIconOf(extraction.value?.event?.format));
-const primary = computed(() => tags.value?.domains.find((domain) => domain.primary));
-const otherDomains = computed(() => tags.value?.domains.filter((domain) => !domain.primary) ?? []);
+const primary = computed(() => tags.value?.domains.find((domain) => domain.isPrimary));
+const otherDomains = computed(() => tags.value?.domains.filter((domain) => !domain.isPrimary) ?? []);
 const extracted = computed(() =>
   extraction.value ? extractionRows(extraction.value, details.value?.evidence ?? []) : undefined,
 );

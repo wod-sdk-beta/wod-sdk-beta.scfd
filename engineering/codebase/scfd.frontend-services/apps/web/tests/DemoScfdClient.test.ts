@@ -68,7 +68,7 @@ describe('standalone demo client', () => {
     const show = await api.getPost(fashionShow.postId);
     expect(show.ok && show.value.base.media?.filter((item) => item.kind === 'image')).toHaveLength(3);
     const revisions = await api.listPostRevisions(fashionShow.postId);
-    expect(revisions.ok && revisions.value.map((row) => row.changed)).toEqual([['location'], ['created']]);
+    expect(revisions.ok && revisions.value.map((row) => row.updatedFields)).toEqual([['location'], ['created']]);
     const reading = await api.setPostSourceReading(afisha.postSourceId, { minDelayMs: 10000 });
     expect(reading.ok && reading.value.minDelayMs).toBe(10000);
   });

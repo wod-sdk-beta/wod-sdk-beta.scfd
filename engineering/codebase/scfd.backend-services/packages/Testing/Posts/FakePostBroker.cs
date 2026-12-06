@@ -244,7 +244,7 @@ public sealed class FakePostBroker(IRegistrationBroker registry, TimeProvider? c
         list.Add(new PostRevisionModel
         {
             Revision = post.Revision, At = time.GetUtcNow(),
-            Changed = before is null ? [PostRevisionConstants.Created] : ChangedFields(before, post.Base),
+            UpdatedFields = before is null ? [PostRevisionConstants.Created] : ChangedFields(before, post.Base),
         });
     }
 

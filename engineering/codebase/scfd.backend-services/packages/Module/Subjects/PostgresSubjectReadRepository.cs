@@ -221,7 +221,7 @@ internal static class PostgresSubjectReadRepository
                 SubjectId = reader.GetGuid(5), SubjectType = SubjectJson.Read<SubjectType>(reader.GetString(6)), PrimaryDomain = Text(reader, 7),
                 OccurrenceId = reader.IsDBNull(8) ? null : reader.GetGuid(8), PostId = reader.IsDBNull(9) ? null : reader.GetGuid(9),
                 Name = payload.Name ?? "", Status = payload.Status ?? SubjectStatus.Active, Cadence = payload.Cadence ?? Cadence.Unknown, Occurrence = payload.Occurrence,
-                Previous = payload.Previous, Changes = payload.Changes ?? [], RelatedSubjectId = payload.RelatedSubjectId,
+                Previous = payload.Previous, Updates = payload.Updates ?? [], RelatedSubjectId = payload.RelatedSubjectId,
                 ReplacesOccurrenceId = payload.ReplacesOccurrenceId,
             }));
         }
@@ -247,7 +247,7 @@ internal static class PostgresSubjectReadRepository
         public Cadence? Cadence { get; init; }
         public OccurrenceModel? Occurrence { get; init; }
         public OccurrenceModel? Previous { get; init; }
-        public SubjectEventChange[]? Changes { get; init; }
+        public SubjectEventUpdate[]? Updates { get; init; }
         public Guid? RelatedSubjectId { get; init; }
         public Guid? ReplacesOccurrenceId { get; init; }
     }

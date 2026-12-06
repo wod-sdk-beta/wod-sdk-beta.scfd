@@ -81,7 +81,7 @@ public sealed class InstagramSourceAdapter(IOptions<InstagramOptions>? options =
         Steps = [new()
         {
             Key = "enumerate", Role = StepRole.Enumerate,
-            Requires = new() { QueueAtHostPace = true },
+            Requires = new() { ShouldQueueAtHostPace = true },
         }],
         Plans = new Dictionary<WorkKind, IReadOnlyList<string>>
         {

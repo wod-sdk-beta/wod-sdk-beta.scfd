@@ -210,7 +210,7 @@ public sealed class InstagramPipelineTests
             await using var connection = new NpgsqlConnection(fixture.Database);
             await connection.OpenAsync();
             await using var command = new NpgsqlCommand("""
-                UPDATE scfd.work_item SET plan_ref=plan_ref #- '{requirements,queueAtHostPace}' WHERE run_id=@run
+                UPDATE scfd.work_item SET plan_ref=plan_ref #- '{requirements,shouldQueueAtHostPace}' WHERE run_id=@run
                 """, connection);
             command.Parameters.AddWithValue("run", second);
             await command.ExecuteNonQueryAsync();

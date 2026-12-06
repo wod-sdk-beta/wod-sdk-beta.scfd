@@ -35,7 +35,7 @@ internal sealed class EngineStepContext(
 
     public Task<IPostSourceRequestLease> AcquireRequestAsync(CancellationToken cancellationToken = default) =>
         PostSourceRequestGate.AcquireAsync(HostRequests ?? throw new InvalidOperationException("Durable request pacing is not registered."),
-            Plan.HostKey, Clock, cancellationToken, Plan.Requirements.MinDelay, Plan.Requirements.QueueAtHostPace);
+            Plan.HostKey, Clock, cancellationToken, Plan.Requirements.MinDelay, Plan.Requirements.ShouldQueueAtHostPace);
 
     public Task<IPostSourceRequestLease> AcquireRequestAsync(TimeSpan minimumDelay, CancellationToken cancellationToken) =>
         PostSourceRequestGate.AcquireAsync(HostRequests ?? throw new InvalidOperationException("Durable request pacing is not registered."),

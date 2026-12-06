@@ -11,5 +11,5 @@ public sealed record PostRevisionModel
 
     /// <summary>Gets the top-level base field names whose value changed, or <see cref="PostRevisionConstants.Created"/>
     /// alone for the first revision; empty when only the post's state or provenance moved.</summary>
-    public required IReadOnlyList<string> Changed { get; init; }
+    public required IReadOnlyList<string> UpdatedFields { get; init; }
 }

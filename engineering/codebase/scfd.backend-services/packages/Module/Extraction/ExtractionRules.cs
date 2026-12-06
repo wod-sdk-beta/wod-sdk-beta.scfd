@@ -126,16 +126,16 @@ internal static partial class ExtractionRules
         var explicitCode = locale?.Split('-', '_')[0].ToLowerInvariant();
 
         if (explicitCode is "uz" or "ru" or "en")
-            return new() { Code = explicitCode, Script = cyrl > latn ? "Cyrl" : "Latn", Confidence = 1, Mixed = cyrl > 5 && latn > 5 };
+            return new() { Code = explicitCode, Script = cyrl > latn ? "Cyrl" : "Latn", Confidence = 1, IsMixed = cyrl > 5 && latn > 5 };
 
         var normalized = text.Normalize(NormalizationForm.FormC).ToLowerInvariant();
 
         if (normalized.IndexOfAny(['ў', 'қ', 'ғ', 'ҳ']) >= 0 || UzbekWords().IsMatch(normalized))
-            return new() { Code = "uz", Script = cyrl > latn ? "Cyrl" : "Latn", Confidence = 0.8, Mixed = cyrl > 5 && latn > 5 };
+            return new() { Code = "uz", Script = cyrl > latn ? "Cyrl" : "Latn", Confidence = 0.8, IsMixed = cyrl > 5 && latn > 5 };
         if (cyrl > 0 && cyrl > latn)
-            return new() { Code = "ru", Script = "Cyrl", Confidence = 0.6, Mixed = latn > 5 };
+            return new() { Code = "ru", Script = "Cyrl", Confidence = 0.6, IsMixed = latn > 5 };
         if (EnglishWords().Matches(normalized).Count >= 2)
-            return new() { Code = "en", Script = "Latn", Confidence = 0.6, Mixed = cyrl > 5 };
+            return new() { Code = "en", Script = "Latn", Confidence = 0.6, IsMixed = cyrl > 5 };
 
         return new() { Code = "und", Script = latn > 0 ? "Latn" : cyrl > 0 ? "Cyrl" : null };
     }

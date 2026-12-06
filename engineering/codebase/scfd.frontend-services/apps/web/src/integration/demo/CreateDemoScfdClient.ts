@@ -504,7 +504,7 @@ export function createDemoScfdClient(): ScfdClient {
   ];
 
   /** The language a synthetic title is written in: Cyrillic is Russian, Latin English. */
-  const languageOf = (title: string) => ({ code: CyrillicScript.test(title) ? 'ru' : 'en', mixed: false });
+  const languageOf = (title: string) => ({ code: CyrillicScript.test(title) ? 'ru' : 'en', isMixed: false });
 
   /** A synthetic post of Afisha.uz, first seen `minutesAgo`. */
   const post = (
@@ -671,7 +671,7 @@ export function createDemoScfdClient(): ScfdClient {
     ),
     {
       post: post(exhibitions, "Toshkentda yangi ko'rgazma ochildi", 'news', 60 * 5, {
-        language: { code: 'uz', mixed: false },
+        language: { code: 'uz', isMixed: false },
         text: "Ko'rgazma bir oy davom etadi.",
       }),
       pipelineId: exhibitions.id,
@@ -690,10 +690,10 @@ export function createDemoScfdClient(): ScfdClient {
       row.id,
       row.revision === 2
         ? [
-            { revision: 2, at: ago(49), changed: ['location'] },
-            { revision: 1, at: ago(8 * 60 + 40), changed: ['created'] },
+            { revision: 2, at: ago(49), updatedFields: ['location'] },
+            { revision: 1, at: ago(8 * 60 + 40), updatedFields: ['created'] },
           ]
-        : [{ revision: 1, at: row.firstSeenAtUtc, changed: ['created'] }],
+        : [{ revision: 1, at: row.firstSeenAtUtc, updatedFields: ['created'] }],
     ]),
   );
 

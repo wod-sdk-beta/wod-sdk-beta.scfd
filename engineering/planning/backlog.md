@@ -426,7 +426,7 @@ its posts per year from every source, the calendar) and the subject change feed 
 
 | Item | Type | Notes |
 |---|---|---|
-| Rename the boolean AI answer keys | engineering | `noAgents`, `urgent` and the ask's `negotiable` in the listing answer take their predicate names with the next prompt revision plus an eval run. |
+| Rename the boolean AI answer keys | engineering | `noAgents`, `urgent` and the ask's `negotiable` in the listing answer, `primary` in the post tags answer (`PostTagsDomain.Primary`, stored as `post_tags.domains[].primary`) and the `YearInferred` evidence the search prompt sends take their predicate names with the next prompt revision plus an eval run. |
 | Rename `post.changed`, `offers[].free` and `titles[].machine` | engineering | One contract rename coordinated with wow-two-sdk-beta.events and 10x-ven-haven, which read them. Their recorded SCFD fixtures keep the other old names until recorded again. |
 
 ## One product

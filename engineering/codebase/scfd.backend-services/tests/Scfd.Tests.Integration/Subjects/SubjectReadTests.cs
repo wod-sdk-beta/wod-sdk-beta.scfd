@@ -93,25 +93,25 @@ public sealed class SubjectReadTests
 
         all.Data.Take(8).Select(change => change.Type).Should().Equal(
             SubjectEventType.SubjectCreated, SubjectEventType.OccurrenceAdded,
-            SubjectEventType.OccurrenceAdded, SubjectEventType.OccurrencePredicted, SubjectEventType.SubjectChanged,
+            SubjectEventType.OccurrenceAdded, SubjectEventType.OccurrencePredicted, SubjectEventType.SubjectUpdated,
             SubjectEventType.OccurrenceConfirmed, SubjectEventType.OccurrencePredicted,
-            SubjectEventType.OccurrenceChanged);
+            SubjectEventType.OccurrenceUpdated);
         all.Data.Should().OnlyContain(change => change.SubjectId == subjectId);
         all.Data.Skip(8).Select(change => change.Type).Should().BeSubsetOf(
-            [SubjectEventType.OccurrencePredicted, SubjectEventType.OccurrenceRemoved, SubjectEventType.SubjectChanged], "the postponement moves the prediction");
+            [SubjectEventType.OccurrencePredicted, SubjectEventType.OccurrenceRemoved, SubjectEventType.SubjectUpdated], "the postponement moves the prediction");
         all.Data[2].PostId.Should().Be(second);
         all.Data[3].Occurrence!.Starts.Should().Be(new DateOnly(2027, 10, 19));
-        all.Data[4].Changes.Should().Equal(SubjectEventChange.Cadence);
+        all.Data[4].Updates.Should().Equal(SubjectEventUpdate.Cadence);
         all.Data[4].Cadence.Should().Be(Cadence.Annual);
         var confirmed = all.Data[5];
         (confirmed.OccurrenceId, confirmed.Previous!.IsPredicted, confirmed.Occurrence!.IsPredicted, confirmed.Occurrence.Starts)
             .Should().Be((all.Data[3].OccurrenceId, true, false, new DateOnly(2027, 10, 18)));
-        confirmed.Changes.Should().Equal(SubjectEventChange.Dates);
+        confirmed.Updates.Should().Equal(SubjectEventUpdate.Dates);
         all.Data[6].Occurrence!.Starts.Should().Be(new DateOnly(2028, 10, 18));
         var postponed = all.Data[7];
         (postponed.PostId, postponed.OccurrenceId, postponed.Occurrence!.Status, postponed.Previous!.Starts, postponed.Occurrence.Starts)
             .Should().Be((postponer, confirmed.OccurrenceId, OccurrenceStatus.Postponed, new DateOnly(2027, 10, 18), new DateOnly(2027, 11, 15)));
-        postponed.Changes.Should().Equal(SubjectEventChange.Dates, SubjectEventChange.Status);
+        postponed.Updates.Should().Equal(SubjectEventUpdate.Dates, SubjectEventUpdate.Status);
         (await host.ScalarAsync<long>("SELECT count(*) FROM scfd.subject_events WHERE payload::text LIKE '%evidence%' OR payload::text LIKE '%Kirish%'"))
             .Should().Be(0, "events carry no post text");
 
@@ -150,10 +150,10 @@ public sealed class SubjectReadTests
 
         changes.Select(change => (change.Type, change.SubjectId)).Should().Equal(
             (SubjectEventType.SubjectMerged, three), (SubjectEventType.OccurrenceAdded, one), (SubjectEventType.OccurrencePredicted, one),
-            (SubjectEventType.SubjectChanged, one), (SubjectEventType.SubjectSplit, one), (SubjectEventType.SubjectSplit, two));
+            (SubjectEventType.SubjectUpdated, one), (SubjectEventType.SubjectSplit, one), (SubjectEventType.SubjectSplit, two));
         (changes[0].RelatedSubjectId, changes[0].PostId).Should().Be((one, (Guid?)null));
         changes[1].Occurrence!.Starts.Should().Be(new DateOnly(2026, 10, 19), "the merged subject's run moves to the one that stays");
-        changes[3].Changes.Should().Equal(SubjectEventChange.Cadence);
+        changes[3].Updates.Should().Equal(SubjectEventUpdate.Cadence);
         (changes[4].RelatedSubjectId, changes[5].RelatedSubjectId).Should().Be((two, one));
 
         var olx = await host.PostSourceAsync("www.olx.uz");
@@ -174,8 +174,8 @@ public sealed class SubjectReadTests
         var listings = (await PollAsync(host, page => page.Data.Count >= 2, SubjectType.Listing)).Data;
 
         listings.Select(change => (change.Type, change.SubjectId, change.Status)).Should().Equal(
-            (SubjectEventType.SubjectCreated, listing, SubjectStatus.Active), (SubjectEventType.SubjectChanged, listing, SubjectStatus.Sold));
-        listings[1].Changes.Should().Equal(SubjectEventChange.Status);
+            (SubjectEventType.SubjectCreated, listing, SubjectStatus.Active), (SubjectEventType.SubjectUpdated, listing, SubjectStatus.Sold));
+        listings[1].Updates.Should().Equal(SubjectEventUpdate.Status);
         (await host.Reads().PullEventsAsync(domain: "real-estate")).ValueOrThrow().Data.Should().HaveCount(2);
         (await host.Reads().PullEventsAsync(domain: "style-fashion/womens-fashion")).ValueOrThrow().Data
             .Should().OnlyContain(change => change.SubjectType == SubjectType.Event);

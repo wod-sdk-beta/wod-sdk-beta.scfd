@@ -428,7 +428,7 @@ public sealed class ScfdEngine(
               AND NOT {CatalogGate.PostSourceOff}
               AND (h.paused_until IS NULL OR h.paused_until<=@now)
               AND (r.kind='post_content_processing' OR COALESCE(GREATEST(hs.paused_until,hs.retry_after_until),@now)<=@now)
-              AND (w.plan_ref->'requirements'->>'queueAtHostPace' IS DISTINCT FROM 'true' OR hs.next_allowed_at<=@now)
+              AND (w.plan_ref->'requirements'->>'shouldQueueAtHostPace' IS DISTINCT FROM 'true' OR hs.next_allowed_at<=@now)
               {poolRule}
             ORDER BY w.priority DESC,w.due_at,w.id LIMIT 1 FOR UPDATE OF r,w,h SKIP LOCKED
             """, ("now", now));

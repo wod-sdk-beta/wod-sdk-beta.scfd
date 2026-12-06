@@ -150,10 +150,10 @@ public sealed record ListingUnit(short? Rooms = null, short? Floor = null, short
 /// <param name="Period">The time basis of the asking price.</param>
 /// <param name="Price">The stated asking price.</param>
 /// <param name="PreviousPrice">An earlier asking price explicitly provided by the source.</param>
-/// <param name="Negotiable">The published negotiability flag.</param>
+/// <param name="IsNegotiable">The published negotiability flag.</param>
 /// <param name="HasCommission">The commission applicability flag.</param>
 public sealed record ListingOffer(ListingTransaction? Transaction = null, ListingPeriod? Period = null,
-    ListingMoney? Price = null, ListingMoney? PreviousPrice = null, bool? Negotiable = null, bool? HasCommission = null);
+    ListingMoney? Price = null, ListingMoney? PreviousPrice = null, bool? IsNegotiable = null, bool? HasCommission = null);
 
 /// <summary>Exact decimal money with optional currency and range.</summary>
 /// <param name="Amount">The single amount, when stated.</param>
@@ -180,13 +180,13 @@ public sealed record ListingPlace(string? City, string? District, string? Addres
 /// <summary>A feature observation at a particular scope.</summary>
 /// <param name="Code">The shared feature code.</param>
 /// <param name="Scope">The part of the property or its surroundings the feature describes.</param>
-/// <param name="Present">Whether the feature is explicitly reported present.</param>
-public sealed record ListingFeature(string Code, ListingFeatureScope Scope, bool Present);
+/// <param name="IsPresent">Whether the feature is explicitly reported present.</param>
+public sealed record ListingFeature(string Code, ListingFeatureScope Scope, bool IsPresent);
 
 /// <summary>Publisher signals supplied by the marketplace.</summary>
 /// <param name="AccountClass">The marketplace account class when understood.</param>
-/// <param name="Verified">The marketplace verification marker, where supplied.</param>
-public sealed record ListingPublisher(ListingAccountClass? AccountClass, bool? Verified);
+/// <param name="IsVerified">The marketplace verification marker, where supplied.</param>
+public sealed record ListingPublisher(ListingAccountClass? AccountClass, bool? IsVerified);
 
 /// <summary>Identifies the native input and versioned mapper.</summary>
 /// <param name="SourceSchema">The producer's native schema identifier.</param>

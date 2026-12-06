@@ -1,6 +1,6 @@
 import type { SubjectEventType } from './WireVocabularies';
 import { Cadence, DateCertainty, DatePrecision } from './WireVocabularies';
-import type { OccurrenceStatus, SubjectEventChange, SubjectPostChange, SubjectStatus } from './WireVocabularies';
+import type { OccurrenceStatus, SubjectEventUpdate, SubjectPostChange, SubjectStatus } from './WireVocabularies';
 
 /** Defines the subject types, mirroring `SubjectType`. */
 export const SubjectType = {
@@ -150,7 +150,7 @@ export interface SubjectEventModel {
   readonly occurrenceId?: string;
   readonly occurrence?: OccurrenceModel;
   readonly previous?: OccurrenceModel;
-  readonly changes: readonly SubjectEventChange[];
+  readonly updates: readonly SubjectEventUpdate[];
   readonly relatedSubjectId?: string;
   readonly replacesOccurrenceId?: string;
   readonly postId?: string;

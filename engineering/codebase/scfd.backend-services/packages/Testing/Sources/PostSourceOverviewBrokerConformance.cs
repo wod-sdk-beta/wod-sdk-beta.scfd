@@ -511,7 +511,7 @@ public abstract class PostSourceOverviewBrokerConformance
         shown.Tags.Should().Match<ProcessedTagsModel>(tags => tags.Status == ExtractionStatus.Done && tags.IsCurrent && tags.SubjectType == PostSubjectType.Event
             && tags.About == "a fashion week" && tags.TitleEn == "Tashkent Fashion Week" && tags.Confidence == 0.9m
             && tags.Timeframe == PostTimeframe.Upcoming && tags.Topics.SequenceEqual(new[] { "fashion-week" }));
-        shown.Tags.Domains.Select(domain => (domain.Key, domain.Primary)).Should()
+        shown.Tags.Domains.Select(domain => (domain.Key, domain.IsPrimary)).Should()
             .Equal(("style-fashion/womens-fashion", true), ("style-fashion", false));
         shown.Tags.Domains.Should().OnlyContain(domain => domain.Label.Length > 0);
         shown.Tags.Flags.Should().ContainSingle().Which.Should().Be(new ProcessedFlagModel("timeframe", "unsure", "upcoming"));
@@ -727,7 +727,7 @@ public abstract class PostSourceOverviewBrokerConformance
         var created = Value(await Posts.SaveCaptureAsync(context.PostSource.Id, null, capture, Envelope("Original") with { Text = "Same text" }));
 
         Value(await Overview.ListPostRevisionsAsync(created.Post.Id)).Should().ContainSingle()
-            .Which.Should().Match<PostRevisionModel>(revision => revision.Revision == 1 && revision.Changed.SequenceEqual(new[] { PostRevisionConstants.Created }));
+            .Which.Should().Match<PostRevisionModel>(revision => revision.Revision == 1 && revision.UpdatedFields.SequenceEqual(new[] { PostRevisionConstants.Created }));
 
         Value(await Posts.SaveCaptureAsync(context.PostSource.Id, null,
             capture with { ContentProjection = "changed", CapturedAtUtc = capture.CapturedAtUtc.AddSeconds(1) },
@@ -735,7 +735,7 @@ public abstract class PostSourceOverviewBrokerConformance
         var revisions = Value(await Overview.ListPostRevisionsAsync(created.Post.Id));
 
         revisions.Select(revision => revision.Revision).Should().Equal(2, 1);
-        revisions[0].Changed.Should().Contain("title").And.NotContain("text").And.NotContain("extraction").And.NotContain(PostRevisionConstants.Created);
+        revisions[0].UpdatedFields.Should().Contain("title").And.NotContain("text").And.NotContain("extraction").And.NotContain(PostRevisionConstants.Created);
         Error(await Overview.ListPostRevisionsAsync(Guid.NewGuid())).Type.Should().Be(AppErrorType.NotFound);
     }
 

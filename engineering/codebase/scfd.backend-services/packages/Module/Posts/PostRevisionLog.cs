@@ -4,7 +4,7 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Posts;
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Posts;
 
 /// <summary>Writes <c>scfd.post_revisions</c> inside the transaction that creates a post or raises its revision.</summary>
-/// <remarks>The changed field names come from PostgreSQL's own jsonb comparison of the previous and the new <c>base</c>,
+/// <remarks>The updated field names come from PostgreSQL's own jsonb comparison of the previous and the new <c>base</c>,
 /// so key order and spacing never count as a change.</remarks>
 internal static class PostRevisionLog
 {
@@ -30,7 +30,7 @@ internal static class PostRevisionLog
     internal static Task<int> RecordAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid postId,
         (string Base, int Revision)? previous, DateTimeOffset now, CancellationToken ct) =>
         PostSql.ExecuteAsync(connection, transaction, """
-            INSERT INTO scfd.post_revisions(post_id,revision,at,changed)
+            INSERT INTO scfd.post_revisions(post_id,revision,at,updated_fields)
             SELECT p.id,p.revision,@now,
                 CASE WHEN @created THEN ARRAY[CAST(@createdName AS text)] ELSE ARRAY(
                     SELECT COALESCE(n.key,o.key) FROM jsonb_each(p.base) n

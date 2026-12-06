@@ -10,7 +10,7 @@ public sealed record PostLanguage
     public string? Script { get; init; }
 
     /// <summary>Gets whether the text mixes languages.</summary>
-    public bool Mixed { get; init; }
+    public bool IsMixed { get; init; }
 
     /// <summary>Gets the confidence, 0–1.</summary>
     public double? Confidence { get; init; }

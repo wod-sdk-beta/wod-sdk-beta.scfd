@@ -76,8 +76,8 @@ export interface ListingProjection {
     readonly latitude?: number;
     readonly longitude?: number;
   };
-  readonly features?: readonly { readonly code: string; readonly scope: string; readonly present: boolean }[];
-  readonly publisher?: { readonly accountClass?: string; readonly verified?: boolean };
+  readonly features?: readonly { readonly code: string; readonly scope: string; readonly isPresent: boolean }[];
+  readonly publisher?: { readonly accountClass?: string; readonly isVerified?: boolean };
   readonly qualityFlags?: readonly string[];
   readonly unknownValues?: readonly {
     readonly path: string;
@@ -92,6 +92,6 @@ export interface ListingOffer {
   readonly period?: string;
   readonly price?: ListingMoney;
   readonly previousPrice?: ListingMoney;
-  readonly negotiable?: boolean;
+  readonly isNegotiable?: boolean;
   readonly hasCommission?: boolean;
 }

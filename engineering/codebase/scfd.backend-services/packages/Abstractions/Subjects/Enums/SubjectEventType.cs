@@ -10,8 +10,8 @@ public enum SubjectEventType
     SubjectCreated,
 
     /// <summary>Refers to a changed subject.</summary>
-    [JsonStringEnumMemberName("subject.changed")]
-    SubjectChanged,
+    [JsonStringEnumMemberName("subject.updated")]
+    SubjectUpdated,
 
     /// <summary>Refers to a subject merged into another.</summary>
     [JsonStringEnumMemberName("subject.merged")]
@@ -26,8 +26,8 @@ public enum SubjectEventType
     OccurrenceAdded,
 
     /// <summary>Refers to a changed occurrence.</summary>
-    [JsonStringEnumMemberName("occurrence.changed")]
-    OccurrenceChanged,
+    [JsonStringEnumMemberName("occurrence.updated")]
+    OccurrenceUpdated,
 
     /// <summary>Refers to a predicted occurrence confirmed.</summary>
     [JsonStringEnumMemberName("occurrence.confirmed")]
