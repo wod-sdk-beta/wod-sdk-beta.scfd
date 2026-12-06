@@ -1,6 +1,7 @@
 using System.Text.Json;
 using WoW.Two.Sdk.Beta.Be.Foundation.Results;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module.Tagging;
+using WoW.Two.Sdk.Beta.Be.Scfd.Sources.Enums;
 
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.PostExtraction;
 
@@ -59,8 +60,8 @@ public sealed record PostExtractionRunModel
     /// <summary>Gets the use case: <c>extract-event</c> or <c>extract-listing</c>.</summary>
     public required string UseCase { get; init; }
 
-    /// <summary>Gets how the run ended: <c>done</c>, <c>failed</c> or <c>unavailable</c>.</summary>
-    public required string Status { get; init; }
+    /// <summary>Gets how the run ended.</summary>
+    public required ExtractionStatus Status { get; init; }
 
     /// <summary>Gets why a run failed or was unavailable, as a camelCase code such as <c>schemaInvalid</c>.</summary>
     public string? Reason { get; init; }

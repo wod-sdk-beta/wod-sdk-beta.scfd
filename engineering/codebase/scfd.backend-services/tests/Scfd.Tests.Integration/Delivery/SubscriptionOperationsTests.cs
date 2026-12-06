@@ -11,6 +11,7 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Delivery.Enums;
 using WoW.Two.Sdk.Beta.Be.Scfd.Extraction;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module.Delivery;
+using WoW.Two.Sdk.Beta.Be.Scfd.Module.Delivery.Enums;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module.Posts;
 using WoW.Two.Sdk.Beta.Be.Scfd.Posts;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
@@ -208,7 +209,7 @@ public sealed class SubscriptionOperationsTests
 
         held.PostId.Should().Be(week.Post.Id);
         held.Revision.Should().Be(1);
-        held.Held.Should().Be("held");
+        held.Held.Should().Be(PostHoldState.Held);
         held.Verdict.Should().Be(SelectorVerdict.Match);
         held.Clauses.Should().Equal("type:event", "domain:style-fashion");
         held.Context.Should().Equal(new Dictionary<string, string> { ["catalog"] = "ocharo-fashion", ["defaultKind"] = "exhibition" });
@@ -219,7 +220,7 @@ public sealed class SubscriptionOperationsTests
         await ReviseAsync(host, scope, "week", "Tashkent Fashion Week", "Now a marathon.", SportsTags);
         var unmatched = PostHost.Value(await scope.Operations.ExplainAsync(subscription.Id, week.Post.Id));
 
-        (unmatched.Revision, unmatched.Held, unmatched.Verdict).Should().Be((2, "unmatched", SelectorVerdict.NoMatch));
+        (unmatched.Revision, unmatched.Held, unmatched.Verdict).Should().Be((2, PostHoldState.Unmatched, SelectorVerdict.NoMatch));
         unmatched.Clauses.Should().Equal("no-subject");
         unmatched.Domains.Should().Equal("sports");
 
@@ -228,12 +229,12 @@ public sealed class SubscriptionOperationsTests
         PostHost.Value(await scope.Delivery.SetStateAsync(subscription.Id, SubscriptionState.Active));
         var none = PostHost.Value(await scope.Operations.ExplainAsync(subscription.Id, late.Post.Id));
 
-        (none.Held, none.Verdict).Should().Be(("none", SelectorVerdict.Match), "the log never saw the post, but its current revision passes");
+        (none.Held, none.Verdict).Should().Be((PostHoldState.None, SelectorVerdict.Match), "the log never saw the post, but its current revision passes");
 
         var untagged = await SaveAsync(host, scope, "untagged", "Fashion news", "Not tagged yet.");
         var pending = PostHost.Value(await scope.Operations.ExplainAsync(subscription.Id, untagged.Post.Id));
 
-        (pending.Held, pending.Verdict).Should().Be(("none", SelectorVerdict.Pending));
+        (pending.Held, pending.Verdict).Should().Be((PostHoldState.None, SelectorVerdict.Pending));
         pending.Clauses.Should().Equal("untagged");
         pending.SubjectType.Should().BeNull();
         pending.Domains.Should().BeEmpty();

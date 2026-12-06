@@ -16,6 +16,7 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Module.PostExtraction;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module.Reprocessing;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module.Tagging;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
+using WoW.Two.Sdk.Beta.Be.Scfd.Sources.Enums;
 using WoW.Two.Sdk.Beta.Be.Sources.Readers;
 
 namespace Scfd.Tests.Integration.Reprocessing;
@@ -51,7 +52,7 @@ public sealed class ReprocessingTests
         host.Caller.Requests.Should().BeEmpty();
 
         host.Caller.Enqueue(ScriptedAiModelCaller.Answer(TagsHost.Answer()));
-        (await host.Tags.RunAsync(later.Post.Id)).ValueOrThrow().Status.Should().Be("done", "an operator names the post");
+        (await host.Tags.RunAsync(later.Post.Id)).ValueOrThrow().Status.Should().Be(ExtractionStatus.Done, "an operator names the post");
 
         await ModeAsync(host, host.PostSourceId, ModelProcessingMode.Off);
 

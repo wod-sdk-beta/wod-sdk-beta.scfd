@@ -459,7 +459,7 @@ public static partial class SubscriptionsVerb
             var operations = services.GetRequiredService<ISubscriptionOperationsBroker>();
             var model = Value(await operations.ExplainAsync(subscription.Id, post, ct));
             await error.WriteLineAsync($"{Label(subscription)} v{subscription.SelectorVersion}: post {model.PostId:D} revision {model.Revision} is {Label(model.Verdict)} "
-                + $"[{string.Join(", ", model.Clauses)}], log holds {model.Held}");
+                + $"[{string.Join(", ", model.Clauses)}], log holds {Lower(model.Held)}");
             await WriteResultAsync(new
             {
                 subscription = Label(subscription),

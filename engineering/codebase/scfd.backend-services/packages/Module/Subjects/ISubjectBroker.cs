@@ -1,5 +1,6 @@
 using System.Text.Json;
 using WoW.Two.Sdk.Beta.Be.Foundation.Results;
+using WoW.Two.Sdk.Beta.Be.Scfd.Subjects.Enums;
 
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Subjects;
 
@@ -154,8 +155,8 @@ public sealed record SubjectModel
     /// <summary>Gets its merged canonical facts: no evidence quotes, no post text.</summary>
     public JsonElement Facts { get; init; }
 
-    /// <summary>Gets its status: <c>active</c>, or <c>sold</c> or <c>withdrawn</c> for a listing.</summary>
-    public required string Status { get; init; }
+    /// <summary>Gets its status; only a listing is <c>Sold</c> or <c>Withdrawn</c>.</summary>
+    public required SubjectStatus Status { get; init; }
 
     /// <summary>Gets how often it runs: <c>annual</c>, <c>semiannual</c>, <c>quarterly</c>, <c>monthly</c>,
     /// <c>irregular</c> or <c>unknown</c>.</summary>
@@ -198,8 +199,8 @@ public sealed record SubjectOccurrenceModel
     /// <summary>Gets whether the cadence predicted it and no source has announced it yet.</summary>
     public bool IsPredicted { get; init; }
 
-    /// <summary>Gets its status: <c>scheduled</c>, <c>cancelled</c>, <c>postponed</c>, <c>held</c> or <c>unknown</c>.</summary>
-    public required string Status { get; init; }
+    /// <summary>Gets its status.</summary>
+    public required OccurrenceStatus Status { get; init; }
 
     /// <summary>Gets where it takes place.</summary>
     public JsonElement? Place { get; init; }
@@ -282,7 +283,7 @@ public sealed record SubjectSearchHitModel
     public required string Cadence { get; init; }
 
     /// <summary>Gets its status.</summary>
-    public required string Status { get; init; }
+    public required SubjectStatus Status { get; init; }
 
     /// <summary>Gets how similar its name or an alias is to the query, 0 to 1.</summary>
     public required decimal Score { get; init; }

@@ -8,6 +8,7 @@ using WoW.Two.Sdk.Beta.Be.Foundation.Results;
 using WoW.Two.Sdk.Beta.Be.Scfd.Delivery;
 using WoW.Two.Sdk.Beta.Be.Scfd.Delivery.Enums;
 using WoW.Two.Sdk.Beta.Be.Scfd.Extraction;
+using WoW.Two.Sdk.Beta.Be.Scfd.Module.Delivery.Enums;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module.Extraction;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module.Persistence;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module.PostExtraction;
@@ -163,7 +164,7 @@ internal sealed class SubscriptionOperationsBroker(
         return Result<SelectorExplainModel>.Ok(new SelectorExplainModel
         {
             PostId = post.Id, Revision = post.Revision,
-            Held = newest is null ? "none" : newest == DeliveryEventType.PostUnmatched.ToText() ? "unmatched" : "held",
+            Held = newest is null ? PostHoldState.None : newest == DeliveryEventType.PostUnmatched.ToText() ? PostHoldState.Unmatched : PostHoldState.Held,
             Verdict = evaluation.Verdict, Clauses = evaluation.Clauses, Context = evaluation.Context,
             SubjectType = tags.SubjectType, Domains = tags.Domains, Topics = tags.Topics,
         });

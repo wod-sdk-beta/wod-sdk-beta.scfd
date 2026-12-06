@@ -5,6 +5,7 @@ using System.Text.Json.Nodes;
 using Npgsql;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module.Tagging;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module.Persistence;
+using WoW.Two.Sdk.Beta.Be.Scfd.Subjects.Enums;
 
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Subjects;
 
@@ -234,7 +235,7 @@ internal static class PostgresSubjectRepository
             {
                 Id = reader.GetGuid(0), SubjectId = reader.GetGuid(1), Label = reader.GetString(2), Starts = reader.GetFieldValue<DateOnly>(3),
                 Ends = reader.IsDBNull(4) ? null : reader.GetFieldValue<DateOnly>(4), Precision = reader.GetString(5),
-                Certainty = reader.GetString(6), IsPredicted = reader.GetBoolean(7), Status = reader.GetString(8),
+                Certainty = reader.GetString(6), IsPredicted = reader.GetBoolean(7), Status = SubjectJson.Read<OccurrenceStatus>(reader.GetString(8)),
                 Place = reader.IsDBNull(9) ? null : SubjectJson.Object(reader.GetString(9)), History = SubjectJson.Array(reader.GetString(10)),
             });
 
@@ -255,7 +256,7 @@ internal static class PostgresSubjectRepository
                 last_seen_at=EXCLUDED.last_seen_at,merged_into=EXCLUDED.merged_into,updated_at=EXCLUDED.updated_at
             """, ct, ("id", subject.Id), ("type", subject.SubjectType), ("name", subject.Name),
             ("key", subject.NameKey), ("aliases", subject.Aliases.ToArray()), ("aliasKeys", subject.AliasKeys.ToArray()),
-            ("domain", subject.PrimaryDomain), ("facts", subject.Facts.ToJsonString()), ("status", subject.Status), ("cadence", subject.Cadence),
+            ("domain", subject.PrimaryDomain), ("facts", subject.Facts.ToJsonString()), ("status", SubjectJson.Wire(subject.Status)), ("cadence", subject.Cadence),
             ("confidence", subject.CadenceConfidence), ("first", subject.FirstSeenAt), ("last", subject.LastSeenAt), ("merged", subject.MergedInto),
             ("now", now));
 
@@ -276,7 +277,7 @@ internal static class PostgresSubjectRepository
                     place=EXCLUDED.place,history=EXCLUDED.history,updated_at=EXCLUDED.updated_at
                 """, ct, ("id", occurrence.Id), ("subject", occurrence.SubjectId), ("label", occurrence.Label), ("starts", occurrence.Starts),
                 ("ends", occurrence.Ends), ("precision", occurrence.Precision), ("certainty", occurrence.Certainty),
-                ("predicted", occurrence.IsPredicted), ("status", occurrence.Status), ("place", occurrence.Place?.ToJsonString()),
+                ("predicted", occurrence.IsPredicted), ("status", SubjectJson.Wire(occurrence.Status)), ("place", occurrence.Place?.ToJsonString()),
                 ("history", occurrence.History.ToJsonString()), ("now", now));
     }
 
@@ -443,7 +444,7 @@ internal static class PostgresSubjectRepository
             hits.Add(new SubjectSearchHitModel
             {
                 Id = reader.GetGuid(0), SubjectType = reader.GetString(1), Name = reader.GetString(2),
-                PrimaryDomain = reader.IsDBNull(3) ? null : reader.GetString(3), Cadence = reader.GetString(4), Status = reader.GetString(5),
+                PrimaryDomain = reader.IsDBNull(3) ? null : reader.GetString(3), Cadence = reader.GetString(4), Status = SubjectJson.Read<SubjectStatus>(reader.GetString(5)),
                 Score = Math.Round((decimal)reader.GetFloat(6), 3), Years = reader.IsDBNull(7) ? [] : reader.GetFieldValue<int[]>(7),
                 Predicted = reader.IsDBNull(8) ? null : reader.GetFieldValue<DateOnly>(8), Posts = reader.GetInt64(9),
             });
@@ -496,7 +497,7 @@ internal static class PostgresSubjectRepository
         Id = reader.GetGuid(0), SubjectType = reader.GetString(1), Name = reader.GetString(2),
         NameKey = reader.GetString(3), Aliases = [.. reader.GetFieldValue<string[]>(4)], AliasKeys = [.. reader.GetFieldValue<string[]>(5)],
         PrimaryDomain = reader.IsDBNull(6) ? null : reader.GetString(6), Facts = SubjectJson.Object(reader.GetString(7)),
-        Status = reader.GetString(8), Cadence = reader.GetString(9), CadenceConfidence = reader.GetDecimal(10),
+        Status = SubjectJson.Read<SubjectStatus>(reader.GetString(8)), Cadence = reader.GetString(9), CadenceConfidence = reader.GetDecimal(10),
         FirstSeenAt = reader.GetFieldValue<DateTimeOffset>(11), LastSeenAt = reader.GetFieldValue<DateTimeOffset>(12),
         MergedInto = reader.IsDBNull(13) ? null : reader.GetGuid(13),
     };

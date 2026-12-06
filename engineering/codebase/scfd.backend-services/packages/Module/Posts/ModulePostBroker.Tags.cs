@@ -4,6 +4,7 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Module.Delivery;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module.PostExtraction;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module.Tagging;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module.Persistence;
+using WoW.Two.Sdk.Beta.Be.Scfd.Sources.Enums;
 
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Posts;
 
@@ -12,7 +13,7 @@ internal sealed record PostTagsRecord(
     Guid PostId,
     byte[] ContentHash,
     int Revision,
-    string Status,
+    ExtractionStatus Status,
     string? Error,
     int? PromptVersion,
     string? PromptHash,
@@ -53,7 +54,7 @@ internal sealed partial class ModulePostBroker
         }
 
         var now = Now();
-        bool done = record.Status == "done" && record.Tags is not null;
+        bool done = record.Status == ExtractionStatus.Done && record.Tags is not null;
         var tags = record.Tags;
         string? before = done && record.RunId is not null
             ? await ExtractionInputsAsync(connection, transaction, record.PostId, record.ContentHash, ct) : null;
@@ -74,7 +75,7 @@ internal sealed partial class ModulePostBroker
             ("topics", done ? tags!.Topics.ToArray() : Array.Empty<string>()), ("about", tags?.About), ("timeframe", done ? tags!.Timeframe : null),
             ("items", tags?.Items), ("language", tags?.Language), ("confidence", tags?.Confidence), ("titleEn", tags?.TitleEn),
             ("flags", PostgresPostTagsRepository.Json(done ? tags!.Flags : Array.Empty<PostTagsFlag>())),
-                ("status", record.Status), ("error", record.Error), ("now", now));
+                ("status", SnakeCaseEnum<ExtractionStatus>.ToText(record.Status)), ("error", record.Error), ("now", now));
 
         int? revised = null;
         bool current = post.MergedInto is null && PostTagsContent.Hash(post.Base).AsSpan().SequenceEqual(record.ContentHash);

@@ -12,6 +12,7 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Extraction;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module.Tagging;
 using WoW.Two.Sdk.Beta.Be.Scfd.Registration;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
+using WoW.Two.Sdk.Beta.Be.Scfd.Sources.Enums;
 
 namespace Scfd.Tests.Integration.Tagging;
 
@@ -207,7 +208,7 @@ public sealed class PostTagsTests
 
         var dry = (await host.Tags.RunAsync(saved.Post.Id, dryRun: true)).ValueOrThrow();
 
-        dry.Status.Should().Be("done");
+        dry.Status.Should().Be(ExtractionStatus.Done);
         dry.IsStored.Should().BeFalse();
         dry.Answer!.Value.GetProperty("subjectType").GetString().Should().Be("event");
         (await host.ScalarAsync<long>("SELECT count(*) FROM scfd.post_tags")).Should().Be(0);
@@ -232,7 +233,7 @@ public sealed class PostTagsTests
 
         (await host.ScalarAsync<long>("SELECT count(*) FROM scfd.post_work")).Should().Be(0);
         host.Caller.Enqueue(ScriptedAiModelCaller.Answer(TagsHost.Answer()));
-        (await host.Tags.RunAsync(tagged.Post.Id)).ValueOrThrow().Status.Should().Be("done");
+        (await host.Tags.RunAsync(tagged.Post.Id)).ValueOrThrow().Status.Should().Be(ExtractionStatus.Done);
 
         (await host.Tags.BackfillAsync(new PostTagsBackfillRequest { PostSourceId = host.PostSourceId })).ValueOrThrow().Should().Be(1);
         (await host.ScalarAsync<long>(WorkCount, ("post", untagged.Post.Id))).Should().Be(1);

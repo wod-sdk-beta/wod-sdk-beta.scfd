@@ -9,7 +9,7 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Module.Persistence;
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Subjects;
 
 /// <summary>Represents one subject a search keeps, before its years and counts are read.</summary>
-internal sealed record SubjectHit(Guid Id, string SubjectType, string Name, string[] Aliases, string? PrimaryDomain, string Status, string Cadence,
+internal sealed record SubjectHit(Guid Id, string SubjectType, string Name, string[] Aliases, string? PrimaryDomain, SubjectStatus Status, string Cadence,
     DateTimeOffset LastSeenAt, decimal? Score);
 
 /// <summary>Represents a subject's counts across its occurrences and surviving posts.</summary>
@@ -69,7 +69,7 @@ internal static class PostgresSubjectReadRepository
         await using var reader = await command.ExecuteReaderAsync(ct);
         while (await reader.ReadAsync(ct))
             hits.Add(new SubjectHit(reader.GetGuid(0), reader.GetString(1), reader.GetString(2), reader.GetFieldValue<string[]>(3),
-                reader.IsDBNull(4) ? null : reader.GetString(4), reader.GetString(5), reader.GetString(6), reader.GetFieldValue<DateTimeOffset>(7),
+                reader.IsDBNull(4) ? null : reader.GetString(4), SubjectJson.Read<SubjectStatus>(reader.GetString(5)), reader.GetString(6), reader.GetFieldValue<DateTimeOffset>(7),
                 reader.IsDBNull(8) ? null : Math.Round((decimal)reader.GetFloat(8), 3)));
 
         return hits;

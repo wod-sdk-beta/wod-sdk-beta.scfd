@@ -1,5 +1,6 @@
 using System.Text.Json;
 using WoW.Two.Sdk.Beta.Be.Foundation.Results;
+using WoW.Two.Sdk.Beta.Be.Scfd.Sources.Enums;
 
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Tagging;
 
@@ -54,8 +55,8 @@ public sealed record PostTagsRunModel
     /// <summary>Gets the post revision the answer was computed from.</summary>
     public required int Revision { get; init; }
 
-    /// <summary>Gets how the run ended: <c>done</c>, <c>failed</c> or <c>unavailable</c>.</summary>
-    public required string Status { get; init; }
+    /// <summary>Gets how the run ended.</summary>
+    public required ExtractionStatus Status { get; init; }
 
     /// <summary>Gets why a run failed or was unavailable, as a camelCase code such as <c>schemaInvalid</c>.</summary>
     public string? Reason { get; init; }

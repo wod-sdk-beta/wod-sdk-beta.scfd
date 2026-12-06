@@ -13,7 +13,7 @@ namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Subjects;
 /// <param name="Cadence">The event's cadence.</param>
 /// <param name="Price">The listing's price spread and the event's prices; compared by value, since jsonb reorders keys.</param>
 /// <param name="Occurrences">Each occurrence's state, by id.</param>
-internal sealed record SubjectSnapshot(string Status, string Cadence, JsonObject Price, IReadOnlyDictionary<Guid, OccurrenceModel> Occurrences);
+internal sealed record SubjectSnapshot(SubjectStatus Status, string Cadence, JsonObject Price, IReadOnlyDictionary<Guid, OccurrenceModel> Occurrences);
 
 /// <summary>Represents one row of <c>scfd.subject_events</c> before it is written.</summary>
 internal sealed record SubjectEventRow(
@@ -126,7 +126,7 @@ internal static class SubjectEventLog
     internal static OccurrenceModel Model(OccurrenceRow row) => new()
     {
         Id = row.Id, Label = row.Label, Starts = row.Starts, Ends = row.Ends, Precision = SubjectJson.Read<DatePrecision>(row.Precision), Certainty = SubjectJson.Read<DateCertainty>(row.Certainty),
-        IsPredicted = row.IsPredicted, Status = SubjectJson.Read<OccurrenceStatus>(row.Status), Place = Place(row.Place),
+        IsPredicted = row.IsPredicted, Status = row.Status, Place = Place(row.Place),
     };
 
     /// <summary>Returns a stored place as the contract shows it; null when it names nothing.</summary>
@@ -164,7 +164,7 @@ internal static class SubjectEventLog
     private static SubjectEventRow Event(SubjectEventType type, SubjectRow subject, Guid? postId, DateTimeOffset at, OccurrenceModel? occurrence = null,
         OccurrenceModel? previous = null, IReadOnlyList<SubjectEventUpdate>? changes = null, Guid? related = null, Guid? replaces = null)
     {
-        var payload = new JsonObject { ["name"] = subject.Name, ["status"] = subject.Status, ["cadence"] = subject.Cadence };
+        var payload = new JsonObject { ["name"] = subject.Name, ["status"] = SubjectJson.Wire(subject.Status), ["cadence"] = subject.Cadence };
         if (occurrence is not null)
             payload["occurrence"] = JsonSerializer.SerializeToNode(occurrence, SubjectJson.Options);
         if (previous is not null)

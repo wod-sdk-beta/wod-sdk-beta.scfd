@@ -33,7 +33,7 @@ internal sealed class ModuleSubjectsBroker([FromKeyedServices(ScfdModuleConstant
         return Result<IReadOnlyList<SubjectSummaryModel>>.Ok([.. hits.Select(hit => new SubjectSummaryModel
         {
             Id = hit.Id, SubjectType = SubjectJson.Read<SubjectType>(hit.SubjectType), Name = hit.Name, Aliases = hit.Aliases, PrimaryDomain = hit.PrimaryDomain,
-            Status = SubjectJson.Read<SubjectStatus>(hit.Status), Cadence = SubjectJson.Read<Cadence>(hit.Cadence), Score = hit.Score, Years = years[hit.Id], Predicted = counts[hit.Id].Predicted,
+            Status = hit.Status, Cadence = SubjectJson.Read<Cadence>(hit.Cadence), Score = hit.Score, Years = years[hit.Id], Predicted = counts[hit.Id].Predicted,
             Occurrences = counts[hit.Id].Occurrences, Posts = counts[hit.Id].Posts, PostSources = counts[hit.Id].PostSources, LastSeenAtUtc = hit.LastSeenAt,
         })]);
     }
@@ -54,7 +54,7 @@ internal sealed class ModuleSubjectsBroker([FromKeyedServices(ScfdModuleConstant
         return Result<SubjectTimelineModel>.Ok(new SubjectTimelineModel
         {
             Id = subject.Id, RequestedId = subject.Id == subjectId ? null : subjectId, SubjectType = SubjectJson.Read<SubjectType>(subject.SubjectType),
-            Name = subject.Name, Aliases = subject.Aliases, PrimaryDomain = subject.PrimaryDomain, Status = SubjectJson.Read<SubjectStatus>(subject.Status), Cadence = SubjectJson.Read<Cadence>(subject.Cadence),
+            Name = subject.Name, Aliases = subject.Aliases, PrimaryDomain = subject.PrimaryDomain, Status = subject.Status, Cadence = SubjectJson.Read<Cadence>(subject.Cadence),
             CadenceConfidence = subject.CadenceConfidence, FirstSeenAtUtc = subject.FirstSeenAt, LastSeenAtUtc = subject.LastSeenAt, Posts = counts.Posts,
             PostSources = counts.PostSources,
             Years = [.. years.Select(year => new SubjectTimelineYearModel

@@ -20,7 +20,4 @@ public static class SubjectConstants
 
     /// <summary>Gets the cadences an event can take, most frequent last.</summary>
     public static IReadOnlyList<string> Cadences { get; } = ["annual", "semiannual", "quarterly", "monthly", "irregular", "unknown"];
-
-    /// <summary>Gets the statuses an occurrence can take.</summary>
-    public static IReadOnlyList<string> OccurrenceStatuses { get; } = ["scheduled", "cancelled", "postponed", "held", "unknown"];
 }

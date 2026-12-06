@@ -9,6 +9,7 @@ using WoW.Two.Sdk.Beta.Be.Foundation.Results;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module.PostExtraction;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module.Tagging;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module.Persistence;
+using WoW.Two.Sdk.Beta.Be.Scfd.Subjects.Enums;
 
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Subjects;
 
@@ -386,7 +387,7 @@ internal sealed class SubjectBroker(
             into.Precision = from.Precision;
             into.Certainty = from.Certainty;
         }
-        if (into.Status is "scheduled" or "unknown" && from.Status is not ("scheduled" or "unknown"))
+        if (into.Status is OccurrenceStatus.Scheduled or OccurrenceStatus.Unknown && from.Status is not (OccurrenceStatus.Scheduled or OccurrenceStatus.Unknown))
             into.Status = from.Status;
         into.Place ??= from.Place?.DeepClone() as JsonObject;
         into.History.Add(new JsonObject

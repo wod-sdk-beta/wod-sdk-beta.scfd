@@ -15,6 +15,7 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Extraction;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module.PostExtraction;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module.Sources;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
+using WoW.Two.Sdk.Beta.Be.Scfd.Sources.Enums;
 using WoW.Two.Sdk.Beta.Be.Scfd.Subjects.Enums;
 
 namespace Scfd.Tests.Integration.PostExtraction;
@@ -288,7 +289,7 @@ public sealed class PostExtractionTests
 
         var dry = (await Extraction(host).RunAsync(saved.Post.Id, dryRun: true)).ValueOrThrow();
 
-        dry.Status.Should().Be("done");
+        dry.Status.Should().Be(ExtractionStatus.Done);
         dry.UseCase.Should().Be("extract-event");
         dry.IsStored.Should().BeFalse();
         dry.Answer!.Value.GetProperty("format").GetString().Should().Be("runway");

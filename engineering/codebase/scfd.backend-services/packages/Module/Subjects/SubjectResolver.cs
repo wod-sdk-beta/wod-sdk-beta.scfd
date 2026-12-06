@@ -6,6 +6,7 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Extraction;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module.PostExtraction;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module.Tagging;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module.Persistence;
+using WoW.Two.Sdk.Beta.Be.Scfd.Subjects.Enums;
 
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Subjects;
 
@@ -168,20 +169,20 @@ internal sealed class SubjectResolver(NpgsqlConnection connection, NpgsqlTransac
             case "update":
                 updates = [.. (answer.Relation?.Updates ?? []).Select(update => update.ToString().ToLowerInvariant()).Distinct()];
                 target = Target(rows, spans, editionYear, boundOccurrence, post, report: false);
-                string? moved = answer.Relation?.Status switch
+                OccurrenceStatus? moved = answer.Relation?.Status switch
                 {
-                    RelationStatus.Cancelled => "cancelled",
-                    RelationStatus.Postponed => "postponed",
+                    RelationStatus.Cancelled => OccurrenceStatus.Cancelled,
+                    RelationStatus.Postponed => OccurrenceStatus.Postponed,
                     _ => null,
                 };
                 if (target is null && spans.Count > 0)
                     rows.Add(target = NewOccurrence(subject, spans[0], moved ?? Status(answer.Status), answer.EditionLabel, place));
                 else if (target is not null)
                 {
-                    if ((updates.Contains("dates") || moved == "postponed") && NewDates(target, spans) is { } span)
+                    if ((updates.Contains("dates") || moved == OccurrenceStatus.Postponed) && NewDates(target, spans) is { } span)
                         MoveDates(target, span, post.PostId);
-                    if (moved is not null)
-                        SetStatus(target, moved, post.PostId);
+                    if (moved is { } movedStatus)
+                        SetStatus(target, movedStatus, post.PostId);
                     if (updates.Contains("place") && place is not null && !SubjectJson.IsSame(target.Place, place))
                     {
                         target.Record("place", target.Place, place, post.PostId, now);
@@ -197,12 +198,12 @@ internal sealed class SubjectResolver(NpgsqlConnection connection, NpgsqlTransac
             case "report":
                 target = Target(rows, spans, editionYear, boundOccurrence, post, report: true);
                 if (target is null && spans.Count > 0)
-                    rows.Add(target = NewOccurrence(subject, spans[0], "held", answer.EditionLabel, place));
+                    rows.Add(target = NewOccurrence(subject, spans[0], OccurrenceStatus.Held, answer.EditionLabel, place));
                 else if (target is not null)
                 {
                     if (target.IsPredicted)
                         Confirm(target, spans.FirstOrDefault(span => HasOverlap(target, span)), place, post.PostId);
-                    SetStatus(target, "held", post.PostId);
+                    SetStatus(target, OccurrenceStatus.Held, post.PostId);
                 }
                 SubjectJson.FillMissing(subject.Facts, facts);
                 break;
@@ -279,15 +280,15 @@ internal sealed class SubjectResolver(NpgsqlConnection connection, NpgsqlTransac
                 updates.Add("price");
             if (role == "update")
                 updates.AddRange((answer.Relation?.Updates ?? []).Select(update => update.ToString().ToLowerInvariant()));
-            string? status = answer.Relation?.Status switch
+            SubjectStatus? status = answer.Relation?.Status switch
             {
-                RelationStatus.SoldOut => "sold",
-                RelationStatus.Withdrawn => "withdrawn",
+                RelationStatus.SoldOut => SubjectStatus.Sold,
+                RelationStatus.Withdrawn => SubjectStatus.Withdrawn,
                 _ => null,
             };
-            if (status is not null && subject.Status != status)
+            if (status is { } changed && subject.Status != changed)
             {
-                subject.Status = status;
+                subject.Status = changed;
                 updates.Add("status");
             }
             updates = [.. updates.Distinct()];
@@ -334,7 +335,7 @@ internal sealed class SubjectResolver(NpgsqlConnection connection, NpgsqlTransac
                 {
                     Id = Guid.CreateVersion7(now), SubjectId = subject.Id, Label = next.Year.ToString(CultureInfo.InvariantCulture), Starts = next,
                     Ends = ends, Precision = last.Precision is "year" or "month" ? last.Precision : "day", Certainty = "estimated",
-                    IsPredicted = true, Status = "scheduled", Place = last.Place?.DeepClone() as JsonObject, IsNew = true,
+                    IsPredicted = true, Status = OccurrenceStatus.Scheduled, Place = last.Place?.DeepClone() as JsonObject, IsNew = true,
                 });
         }
         foreach (var row in predicted.Where(row => row != keep))
@@ -393,9 +394,9 @@ internal sealed class SubjectResolver(NpgsqlConnection connection, NpgsqlTransac
             && Math.Abs(row.Starts.DayNumber - reference.DayNumber) <= options.UpdateWindowDays).ToList();
 
         if (report)
-            return real.Where(row => row.Starts <= reference && row.Status != "cancelled").MaxBy(row => row.Starts);
+            return real.Where(row => row.Starts <= reference && row.Status != OccurrenceStatus.Cancelled).MaxBy(row => row.Starts);
 
-        var open = real.Where(row => row.Status is not ("held" or "cancelled")).ToList();
+        var open = real.Where(row => row.Status is not (OccurrenceStatus.Held or OccurrenceStatus.Cancelled)).ToList();
         return open.Where(row => row.Last >= reference).MinBy(row => row.Starts)
             ?? open.MinBy(row => Math.Abs(row.Starts.DayNumber - reference.DayNumber));
     }
@@ -454,12 +455,12 @@ internal sealed class SubjectResolver(NpgsqlConnection connection, NpgsqlTransac
         row.IsDirty = true;
     }
 
-    private void SetStatus(OccurrenceRow row, string status, Guid postId)
+    private void SetStatus(OccurrenceRow row, OccurrenceStatus status, Guid postId)
     {
         if (row.Status == status)
             return;
 
-        row.Record("status", row.Status, status, postId, now);
+        row.Record("status", SubjectJson.Wire(row.Status), SubjectJson.Wire(status), postId, now);
         row.Status = status;
     }
 
@@ -477,7 +478,7 @@ internal sealed class SubjectResolver(NpgsqlConnection connection, NpgsqlTransac
         facts[key] = value.DeepClone();
     }
 
-    private OccurrenceRow NewOccurrence(SubjectRow subject, EventSpan span, string status, string? editionLabel, JsonObject? place) => new()
+    private OccurrenceRow NewOccurrence(SubjectRow subject, EventSpan span, OccurrenceStatus status, string? editionLabel, JsonObject? place) => new()
     {
         Id = Guid.CreateVersion7(now), SubjectId = subject.Id,
         Label = SubjectJson.Clip(Clean(editionLabel), 40) ?? span.Starts.Year.ToString(CultureInfo.InvariantCulture),
@@ -561,13 +562,13 @@ internal sealed class SubjectResolver(NpgsqlConnection connection, NpgsqlTransac
         _ => 3,
     };
 
-    private static string Status(EventStatus status) => status switch
+    private static OccurrenceStatus Status(EventStatus status) => status switch
     {
-        EventStatus.Scheduled => "scheduled",
-        EventStatus.Cancelled => "cancelled",
-        EventStatus.Postponed => "postponed",
-        EventStatus.Held => "held",
-        _ => "unknown",
+        EventStatus.Scheduled => OccurrenceStatus.Scheduled,
+        EventStatus.Cancelled => OccurrenceStatus.Cancelled,
+        EventStatus.Postponed => OccurrenceStatus.Postponed,
+        EventStatus.Held => OccurrenceStatus.Held,
+        _ => OccurrenceStatus.Unknown,
     };
 
     /// <summary>Returns the event's facts without occurrences, relation, flags, status or evidence quotes.</summary>

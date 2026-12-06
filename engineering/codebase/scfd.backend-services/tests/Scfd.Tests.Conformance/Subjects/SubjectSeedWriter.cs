@@ -20,7 +20,7 @@ internal static class SubjectSeedWriter
         var subject = new SubjectRow
         {
             Id = seed.Id, SubjectType = SubjectJson.Wire(seed.SubjectType), Name = seed.Name, NameKey = SubjectNames.Key(seed.Name),
-            PrimaryDomain = seed.PrimaryDomain, Status = SubjectJson.Wire(seed.Status), Cadence = SubjectJson.Wire(seed.Cadence), CadenceConfidence = seed.Cadence == Cadence.Unknown ? 0 : 0.8m,
+            PrimaryDomain = seed.PrimaryDomain, Status = seed.Status, Cadence = SubjectJson.Wire(seed.Cadence), CadenceConfidence = seed.Cadence == Cadence.Unknown ? 0 : 0.8m,
             FirstSeenAt = seed.SeenAtUtc, LastSeenAt = seed.SeenAtUtc, IsNew = true,
         };
         foreach (var alias in seed.Aliases)
@@ -28,7 +28,7 @@ internal static class SubjectSeedWriter
         var rows = seed.Occurrences.Select(occurrence => new OccurrenceRow
         {
             Id = occurrence.Id, SubjectId = seed.Id, Label = occurrence.Label, Starts = occurrence.Starts, Ends = occurrence.Ends,
-            Precision = SubjectJson.Wire(occurrence.Precision), Certainty = SubjectJson.Wire(occurrence.Certainty), IsPredicted = occurrence.IsPredicted, Status = SubjectJson.Wire(occurrence.Status),
+            Precision = SubjectJson.Wire(occurrence.Precision), Certainty = SubjectJson.Wire(occurrence.Certainty), IsPredicted = occurrence.IsPredicted, Status = occurrence.Status,
             Place = occurrence.Place is { } place
                 ? new JsonObject { ["venue"] = place.Venue, ["city"] = place.City, ["country"] = place.Country } : null,
             IsNew = true,

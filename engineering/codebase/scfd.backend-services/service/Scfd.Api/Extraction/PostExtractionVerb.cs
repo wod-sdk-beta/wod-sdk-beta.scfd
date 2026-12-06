@@ -6,6 +6,7 @@ using WoW.Two.Sdk.Beta.Be.Ai.Prompts;
 using WoW.Two.Sdk.Beta.Be.Foundation.Results;
 using WoW.Two.Sdk.Beta.Be.Foundation.Serialization;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module.PostExtraction;
+using WoW.Two.Sdk.Beta.Be.Scfd.Sources.Enums;
 
 namespace Scfd.Api.Extraction;
 
@@ -167,7 +168,7 @@ public static class PostExtractionVerb
 
         await output.WriteLineAsync(JsonSerializer.Serialize(run, JsonOptionsConstants.Default));
 
-        return run.Status == "done" ? 0 : 1;
+        return run.Status == ExtractionStatus.Done ? 0 : 1;
     }
 
     private static async Task<int> BackfillAsync(IPostExtractionBroker extraction, IReadOnlyDictionary<string, string?> options,

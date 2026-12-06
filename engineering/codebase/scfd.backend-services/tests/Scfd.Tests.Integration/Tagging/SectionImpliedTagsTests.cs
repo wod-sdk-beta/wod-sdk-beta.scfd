@@ -21,6 +21,7 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Subjects.Enums;
 using WoW.Two.Sdk.Beta.Be.Sources.Readers;
 using WoW.Two.Sdk.Beta.Be.Scfd.Registration;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
+using WoW.Two.Sdk.Beta.Be.Scfd.Sources.Enums;
 using WoW.Two.Sdk.Beta.Be.Scfd.Steps;
 using Capture = WoW.Two.Sdk.Beta.Be.Sources.Readers.Capture;
 
@@ -113,7 +114,7 @@ public sealed class SectionImpliedTagsTests
 
         var run = PostHost.Value(await PostExtractionTests.Extraction(host).RunAsync(saved.Post.Id));
 
-        run.Status.Should().Be("done");
+        run.Status.Should().Be(ExtractionStatus.Done);
         run.UseCase.Should().Be("extract-listing");
         host.Caller.Requests.Should().HaveCount(1, "only the named run reached a model");
     }

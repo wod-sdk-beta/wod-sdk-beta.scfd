@@ -186,7 +186,7 @@ internal sealed class PostExtractionBroker(
         if (dryRun)
             return model;
 
-        var retry = call.Status == "done" ? (DateTimeOffset?)null
+        var retry = call.Status == ExtractionStatus.Done ? (DateTimeOffset?)null
             : time.GetUtcNow() + TimeSpan.FromTicks(Math.Min(MaxRetryDelay.Ticks, options.Value.RetryDelay.Ticks * Math.Max(1, attempts)));
         var revised = await posts.WriteExtractionAsync(new PostExtractionRecord(post.Id, hash, useCase, post.Revision,
             call.Status, call.Reason, model.PromptVersion, final?.PromptHash, model.InferenceId, model.Model, call.Answer, attempts, retry, runId,
@@ -234,7 +234,7 @@ internal sealed class PostExtractionBroker(
         if (run.Outcome != AiOutcome.Succeeded)
         {
             var reason = AiFailureReasons.Of(run);
-            return new(reason is AiFailureReason.NotConfigured or AiFailureReason.Unauthorized ? "unavailable" : "failed",
+            return new(reason is AiFailureReason.NotConfigured or AiFailureReason.Unauthorized ? ExtractionStatus.Unavailable : ExtractionStatus.Failed,
                 AiFailureReasons.Text(reason), run, null);
         }
 
@@ -244,7 +244,7 @@ internal sealed class PostExtractionBroker(
                 ? PostExtractionValidation.ValidateEvent(parsedEvent, corpus, tags) : null
             : PostExtractionDefinitions.Parse<ExtractListingAnswer>(run.Output) is { } parsedListing
                 ? PostExtractionValidation.ValidateListing(parsedListing, corpus, tags) : null;
-        return answer is null ? new("failed", AiFailureReasons.Text(AiFailureReason.AnswerInvalid), run, null) : new("done", null, run, answer);
+        return answer is null ? new(ExtractionStatus.Failed, AiFailureReasons.Text(AiFailureReason.AnswerInvalid), run, null) : new(ExtractionStatus.Done, null, run, answer);
     }
 
     /// <summary>Whether the registered use case keeps versions and outputs and answers with the code's schema.</summary>
@@ -299,8 +299,8 @@ internal sealed class PostExtractionBroker(
     private static string? SourceCategory(PostTagsSubject subject) =>
         subject.Post.Base.SourceTags.Count > 0 ? string.Join(" › ", subject.Post.Base.SourceTags.Take(5)) : subject.Section;
 
-    private sealed record CallResult(string Status, string? Reason, AiRunModel? Run, ValidatedExtraction? Answer)
+    private sealed record CallResult(ExtractionStatus Status, string? Reason, AiRunModel? Run, ValidatedExtraction? Answer)
     {
-        internal static CallResult Unavailable(AiFailureReason reason) => new("unavailable", AiFailureReasons.Text(reason), null, null);
+        internal static CallResult Unavailable(AiFailureReason reason) => new(ExtractionStatus.Unavailable, AiFailureReasons.Text(reason), null, null);
     }
 }

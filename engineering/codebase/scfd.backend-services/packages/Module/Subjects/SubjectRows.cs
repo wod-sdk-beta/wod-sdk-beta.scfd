@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using WoW.Two.Sdk.Beta.Be.Scfd.Serialization;
+using WoW.Two.Sdk.Beta.Be.Scfd.Subjects.Enums;
 
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Subjects;
 
@@ -37,7 +38,7 @@ internal sealed class SubjectRow
     internal List<string> AliasKeys { get; set; } = [];
     internal string? PrimaryDomain { get; set; }
     internal JsonObject Facts { get; set; } = new();
-    internal string Status { get; set; } = "active";
+    internal SubjectStatus Status { get; set; } = SubjectStatus.Active;
     internal string Cadence { get; set; } = "unknown";
     internal decimal CadenceConfidence { get; set; }
     internal required DateTimeOffset FirstSeenAt { get; set; }
@@ -81,7 +82,7 @@ internal sealed class OccurrenceRow
     internal required string Precision { get; set; }
     internal required string Certainty { get; set; }
     internal bool IsPredicted { get; set; }
-    internal string Status { get; set; } = "scheduled";
+    internal OccurrenceStatus Status { get; set; } = OccurrenceStatus.Scheduled;
     internal JsonObject? Place { get; set; }
     internal JsonArray History { get; set; } = new();
     internal bool IsNew { get; init; }

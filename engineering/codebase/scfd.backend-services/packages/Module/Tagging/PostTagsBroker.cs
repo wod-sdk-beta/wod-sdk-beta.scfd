@@ -169,7 +169,7 @@ internal sealed class PostTagsBroker(
         if (dryRun)
             return model;
 
-        var retry = call.Status == "done" ? (DateTimeOffset?)null
+        var retry = call.Status == ExtractionStatus.Done ? (DateTimeOffset?)null
             : time.GetUtcNow() + TimeSpan.FromTicks(Math.Min(MaxRetryDelay.Ticks, options.Value.RetryDelay.Ticks * Math.Max(1, attempts)));
         var write = await posts.WriteTagsAsync(new PostTagsRecord(post.Id, hash, post.Revision, call.Status, call.Reason,
             model.PromptVersion, call.Run is { Attempts.Count: > 0 } hashed ? hashed.Final.PromptHash : null, model.InferenceId, model.Model,
@@ -217,13 +217,13 @@ internal sealed class PostTagsBroker(
         if (run.Outcome != AiOutcome.Succeeded)
         {
             var reason = AiFailureReasons.Of(run);
-            return new(reason is AiFailureReason.NotConfigured or AiFailureReason.Unauthorized ? "unavailable" : "failed",
+            return new(reason is AiFailureReason.NotConfigured or AiFailureReason.Unauthorized ? ExtractionStatus.Unavailable : ExtractionStatus.Failed,
                 AiFailureReasons.Text(reason), run, null);
         }
 
         return PostTagsDefinition.Parse(run.Output) is { } answer
-            ? new("done", null, run, PostTagsValidation.Validate(answer, taxonomy.Value.Keys))
-            : new("failed", AiFailureReasons.Text(AiFailureReason.AnswerInvalid), run, null);
+            ? new(ExtractionStatus.Done, null, run, PostTagsValidation.Validate(answer, taxonomy.Value.Keys))
+            : new(ExtractionStatus.Failed, AiFailureReasons.Text(AiFailureReason.AnswerInvalid), run, null);
     }
 
     /// <summary>Whether the registered use case keeps versions and outputs and answers with the code's schema.</summary>
@@ -245,8 +245,8 @@ internal sealed class PostTagsBroker(
     private static string? SourceCategory(PostTagsSubject subject) =>
         subject.Post.Base.SourceTags.Count > 0 ? string.Join(" › ", subject.Post.Base.SourceTags.Take(5)) : subject.Section;
 
-    private sealed record CallResult(string Status, string? Reason, AiRunModel? Run, ValidatedPostTags? Tags)
+    private sealed record CallResult(ExtractionStatus Status, string? Reason, AiRunModel? Run, ValidatedPostTags? Tags)
     {
-        internal static CallResult Unavailable(AiFailureReason reason) => new("unavailable", AiFailureReasons.Text(reason), null, null);
+        internal static CallResult Unavailable(AiFailureReason reason) => new(ExtractionStatus.Unavailable, AiFailureReasons.Text(reason), null, null);
     }
 }

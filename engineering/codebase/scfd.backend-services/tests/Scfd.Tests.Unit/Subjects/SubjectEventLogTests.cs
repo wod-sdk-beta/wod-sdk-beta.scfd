@@ -83,7 +83,7 @@ public sealed class SubjectEventLogTests
         var before = SubjectEventLog.Take(subject, [run]);
         run.Starts = new DateOnly(2026, 11, 16);
         run.Ends = new DateOnly(2026, 11, 20);
-        run.Status = "postponed";
+        run.Status = OccurrenceStatus.Postponed;
         run.Place = new JsonObject { ["venue"] = "Humo Arena", ["city"] = "Tashkent", ["country"] = "Uzbekistan" };
 
         var events = SubjectEventLog.Diff(before, subject, [run], Post, At);
@@ -105,7 +105,7 @@ public sealed class SubjectEventLogTests
 
         SubjectEventLog.Diff(before, listing, [], Post, At).Should().BeEmpty();
 
-        listing.Status = "sold";
+        listing.Status = SubjectStatus.Sold;
         listing.Facts["priceSpread"] = new JsonArray(new JsonObject { ["currency"] = "USD", ["min"] = 450, ["max"] = 500 });
         var changed = SubjectEventLog.Diff(before, listing, [], Post, At).Should().ContainSingle().Which;
         changed.Type.Should().Be(SubjectEventType.SubjectUpdated);
@@ -150,7 +150,7 @@ public sealed class SubjectEventLogTests
     private static OccurrenceRow Row(SubjectRow subject, DateOnly starts, bool predicted = false) => new()
     {
         Id = Guid.NewGuid(), SubjectId = subject.Id, Label = starts.Year.ToString(System.Globalization.CultureInfo.InvariantCulture), Starts = starts,
-        Ends = starts.AddDays(5), Precision = "day", Certainty = predicted ? "estimated" : "stated", IsPredicted = predicted, Status = "scheduled",
+        Ends = starts.AddDays(5), Precision = "day", Certainty = predicted ? "estimated" : "stated", IsPredicted = predicted, Status = OccurrenceStatus.Scheduled,
         Place = new JsonObject { ["venue"] = "Uzexpocentre", ["city"] = "Tashkent", ["country"] = "Uzbekistan" }, IsNew = true,
     };
 }

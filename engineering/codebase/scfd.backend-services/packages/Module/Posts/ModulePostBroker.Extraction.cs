@@ -5,6 +5,7 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Module.PostExtraction;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module.Reprocessing;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module.Tagging;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module.Persistence;
+using WoW.Two.Sdk.Beta.Be.Scfd.Sources.Enums;
 
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Posts;
 
@@ -25,7 +26,7 @@ internal sealed partial class ModulePostBroker
         var now = Now();
         await PostgresPostExtractionRepository.WriteAsync(connection, transaction, record, now, queueSubjects, ct);
         int? revised = null;
-        if (record is { Status: "done", Answer: not null, UseCase: PostExtractionConstants.EventUseCase }
+        if (record is { Status: ExtractionStatus.Done, Answer: not null, UseCase: PostExtractionConstants.EventUseCase }
             && await ReadPostAsync(listingMaps, connection, transaction, record.PostId, ct) is { MergedInto: null } post
             && PostTagsContent.Hash(post.Base).AsSpan().SequenceEqual(record.ContentHash)
             && await ResolveAsync(connection, transaction, record.PostId, now, true, ct, onlyIfChanged: true))
@@ -34,7 +35,7 @@ internal sealed partial class ModulePostBroker
             await DeliveryEventWriter.AppendAsync(connection, transaction, updated, DeliveryEventType.PostChanged, null, null, now, postFilters, ct);
             revised = updated.Revision;
         }
-        else if (record is { Status: "done", Answer: not null, UseCase: PostExtractionConstants.ListingUseCase }
+        else if (record is { Status: ExtractionStatus.Done, Answer: not null, UseCase: PostExtractionConstants.ListingUseCase }
             && await ReadPostAsync(listingMaps, connection, transaction, record.PostId, ct) is { MergedInto: null } listed
             && PostTagsContent.Hash(listed.Base).AsSpan().SequenceEqual(record.ContentHash))
         {

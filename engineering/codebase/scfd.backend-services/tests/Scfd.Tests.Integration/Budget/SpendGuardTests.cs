@@ -11,6 +11,7 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Module.Budget;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module.PostExtraction;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module.Reprocessing;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module.Tagging;
+using WoW.Two.Sdk.Beta.Be.Scfd.Sources.Enums;
 
 namespace Scfd.Tests.Integration.Budget;
 
@@ -116,14 +117,14 @@ public sealed class SpendGuardTests
         host.Caller.Enqueue(ScriptedAiModelCaller.Error(AiErrorKind.RateLimited),
             ScriptedAiModelCaller.Answer(TagsHost.Answer(), inputTokens: SoftTokens));
 
-        (await host.Tags.RunAsync(first.Post.Id)).ValueOrThrow().Status.Should().Be("done");
+        (await host.Tags.RunAsync(first.Post.Id)).ValueOrThrow().Status.Should().Be(ExtractionStatus.Done);
 
         Routes(host, 0).Should().Equal(Sonnet, Haiku);
         host.Clock.Advance(TimeSpan.FromMinutes(1));
         host.Caller.Enqueue(ScriptedAiModelCaller.Answer(TagsHost.Answer(), inputTokens: SoftTokens));
         int seen = host.Caller.Requests.Count;
 
-        (await host.Tags.RunAsync(second.Post.Id)).ValueOrThrow().Status.Should().Be("done");
+        (await host.Tags.RunAsync(second.Post.Id)).ValueOrThrow().Status.Should().Be(ExtractionStatus.Done);
 
         Routes(host, seen).Should().Equal(new[] { Haiku }, "an operator run takes the last route at soft");
         host.Clock.Advance(TimeSpan.FromMinutes(1));

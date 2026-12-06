@@ -7,6 +7,7 @@ using WoW.Two.Sdk.Beta.Be.Foundation.Errors;
 using WoW.Two.Sdk.Beta.Be.Foundation.Results;
 using WoW.Two.Sdk.Beta.Be.Foundation.Serialization;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module.Tagging;
+using WoW.Two.Sdk.Beta.Be.Scfd.Sources.Enums;
 
 namespace Scfd.Api.Tagging;
 
@@ -150,7 +151,7 @@ public static class PostTagsVerb
 
         await output.WriteLineAsync(JsonSerializer.Serialize(run, JsonOptionsConstants.Default));
 
-        return run.Status == "done" ? 0 : 1;
+        return run.Status == ExtractionStatus.Done ? 0 : 1;
     }
 
     private static async Task<int> BackfillAsync(IPostTagsBroker tags, IReadOnlyDictionary<string, string?> options, TextWriter output,

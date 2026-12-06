@@ -548,13 +548,13 @@ public sealed class MigratedRowReadTests : IAsyncLifetime
         var subject = new SubjectRow
         {
             Id = Guid.CreateVersion7(), SubjectType = SubjectJson.Wire(SubjectType.Event), Name = "Tashkent Fashion Week",
-            NameKey = SubjectNames.Key("Tashkent Fashion Week"), PrimaryDomain = "style-fashion", Status = "active",
+            NameKey = SubjectNames.Key("Tashkent Fashion Week"), PrimaryDomain = "style-fashion", Status = SubjectStatus.Active,
             Cadence = SubjectJson.Wire(Cadence.Unknown), CadenceConfidence = 0, FirstSeenAt = seen, LastSeenAt = seen, IsNew = true,
         };
         OccurrenceRow Occurrence(string label, DateOnly starts) => new()
         {
             Id = Guid.CreateVersion7(), SubjectId = subject.Id, Label = label, Starts = starts, Precision = "day", Certainty = "estimated",
-            IsPredicted = true, Status = "scheduled", IsNew = true,
+            IsPredicted = true, Status = OccurrenceStatus.Scheduled, IsNew = true,
         };
         List<OccurrenceRow> rows = [Occurrence("first", new DateOnly(2026, 12, 12)), Occurrence("next", new DateOnly(2027, 12, 12))];
         var events = SubjectEventLog.Diff(null, subject, rows, postId, seen);

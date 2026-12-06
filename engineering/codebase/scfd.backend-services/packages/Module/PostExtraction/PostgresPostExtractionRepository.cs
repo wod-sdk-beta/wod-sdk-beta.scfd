@@ -2,6 +2,7 @@ using Npgsql;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module.Subjects;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module.Tagging;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module.Persistence;
+using WoW.Two.Sdk.Beta.Be.Scfd.Sources.Enums;
 
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.PostExtraction;
 
@@ -18,7 +19,7 @@ internal sealed record PostExtractionRecord(
     byte[] ContentHash,
     string UseCase,
     int Revision,
-    string Status,
+    ExtractionStatus Status,
     string? Error,
     int? PromptVersion,
     string? PromptHash,
@@ -129,7 +130,7 @@ internal static class PostgresPostExtractionRepository
     internal static async Task WriteAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, PostExtractionRecord record,
         DateTimeOffset now, bool queueSubjects, CancellationToken ct)
     {
-        bool done = record.Status == "done" && record.Answer is not null;
+        bool done = record.Status == ExtractionStatus.Done && record.Answer is not null;
         await connection.ExecuteAsync(transaction, """
             INSERT INTO scfd.post_extractions(post_id,content_hash,use_case,revision,prompt_version,prompt_hash,
                 inference_id,model,role,answer,flags,status,error,attempts,created_at,updated_at)
@@ -144,7 +145,7 @@ internal static class PostgresPostExtractionRepository
             """, ct, ("post", record.PostId), ("hash", record.ContentHash), ("useCase", record.UseCase), ("revision", record.Revision), ("promptVersion", record.PromptVersion), ("promptHash", record.PromptHash),
             ("inference", record.InferenceId), ("model", record.Model), ("role", done ? record.Answer!.Role : null),
             ("answer", done ? record.Answer!.Answer.GetRawText() : null),
-            ("flags", PostgresPostTagsRepository.Json(done ? record.Answer!.Flags : Array.Empty<PostTagsFlag>())), ("status", record.Status),
+            ("flags", PostgresPostTagsRepository.Json(done ? record.Answer!.Flags : Array.Empty<PostTagsFlag>())), ("status", SnakeCaseEnum<ExtractionStatus>.ToText(record.Status)),
             ("error", record.Error), ("attempts", Math.Max(1, record.Attempts)), ("now", now));
         await connection.ExecuteAsync(transaction, """
             UPDATE scfd.post_work SET lease_owner=NULL,lease_until=NULL WHERE post_id=@post AND kind=@kind;

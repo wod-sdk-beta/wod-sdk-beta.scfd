@@ -1,4 +1,5 @@
 using WoW.Two.Sdk.Beta.Be.Scfd.Delivery;
+using WoW.Two.Sdk.Beta.Be.Scfd.Module.Delivery.Enums;
 
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Delivery;
 
@@ -120,9 +121,8 @@ public sealed record SelectorExplainModel
     /// <summary>Gets the revision judged: the post's current one.</summary>
     public required int Revision { get; init; }
 
-    /// <summary>Gets what the subscription's log holds of the post, from its newest content record: <c>none</c> when it
-    /// holds none, <c>held</c> when that record delivers the post, <c>unmatched</c> when it is <c>post.unmatched</c>.</summary>
-    public required string Held { get; init; }
+    /// <summary>Gets what the subscription's log holds of the post, from its newest content record.</summary>
+    public required PostHoldState Held { get; init; }
 
     /// <summary>Gets the selector's verdict on the current revision.</summary>
     public required SelectorVerdict Verdict { get; init; }
