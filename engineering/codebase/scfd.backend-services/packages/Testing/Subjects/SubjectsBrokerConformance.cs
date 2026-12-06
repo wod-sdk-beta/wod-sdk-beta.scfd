@@ -20,7 +20,8 @@ namespace WoW.Two.Sdk.Beta.Be.Scfd.Testing.Subjects;
 /// run, and the change feed's opaque, replaying cursor — each over the instance's one shared pool.</summary>
 /// <remarks>Each case makes its own sources, saves posts through <see cref="Posts"/>, and seeds two
 /// subjects through <see cref="SeedAsync"/>: Visa Fashion Week (2023 and 2024 held, 2025 scheduled, 2026 predicted;
-/// five posts from two sources, one of 2022 about no occurrence) and Samarkand Craft Fair (2025, one post).</remarks>
+/// five posts from two sources, one of 2022 about no occurrence) and Samarkand Craft Fair (2025, one post). The change
+/// feed case seeds a bare marker subject before them, to find the feed's head.</remarks>
 public abstract class SubjectsBrokerConformance
 {
     private readonly string run = Guid.NewGuid().ToString("N")[..8];
@@ -298,16 +299,30 @@ public abstract class SubjectsBrokerConformance
         return Value(await Posts.SaveCaptureAsync(source.Id, null, capture, envelope)).Post.Id;
     }
 
-    /// <summary>Reads the change feed to its end, so a case that reads from the returned cursor sees only its own changes.</summary>
+    /// <summary>Seeds a bare marker subject and reads the change feed until it shows and the feed ends, so a case that reads
+    /// from the returned cursor sees only its own changes. The feed's end alone is not its head: the module holds a
+    /// committed change back while an older write is open in any database of its PostgreSQL server, such as a parallel
+    /// suite's, so an earlier case's changes would show after the cursor.</summary>
     private async Task<string?> FeedHeadAsync()
     {
+        var marker = new SubjectSeed { Name = $"Feed marker {run}", SeenAtUtc = Clock.GetUtcNow() };
+        await SeedAsync(marker);
+
+        var elapsed = System.Diagnostics.Stopwatch.StartNew();
         string? cursor = null;
+        var marked = false;
         while (true)
         {
             var page = Value(await Subjects.PullEventsAsync(cursor, SubjectRouteConstants.MaxEventsLimit));
             cursor = page.Next ?? cursor;
+            marked = marked || page.Data.Any(change => change.SubjectId == marker.Id);
 
-            if (!page.HasMore) return cursor;
+            if (page.HasMore) continue;
+            if (marked) return cursor;
+            if (elapsed.Elapsed > TimeSpan.FromSeconds(30))
+                throw new Xunit.Sdk.XunitException("The change feed never showed the marker subject.");
+
+            await Task.Delay(50);
         }
     }
 
