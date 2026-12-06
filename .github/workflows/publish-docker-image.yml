@@ -35,7 +35,7 @@ jobs:
     uses: wow-two-platform/wow-two-platform.pipelines/.github/workflows/delivery.yml@v0.15.0
     with:
       commit: ${{ inputs.commit }}
-      # The nine backend test projects in three parallel checks with the same paths, each project run once. Backend unit
+      # The ten backend test projects in three parallel checks with the same paths, each project run once. Backend unit
       # builds the whole solution first, so every host and tool still compiles, then runs the tiers that need no Docker;
       # Backend database and Backend hosts run PostgreSQL in Testcontainers and require Docker. A check runs all its
       # projects and fails after the last if any failed; a test that hangs 5 minutes is dumped and stopped, and every
@@ -46,7 +46,7 @@ jobs:
           "dotnet": "engineering/codebase/scfd.backend-services/global.json",
           "run": ["dotnet build Scfd.BackendServices.slnx",
                   "failed=0",
-                  "for project in Scfd.Tests.Unit Sources.Tests.Unit ScfdAdapters.Tests.Unit; do dotnet test \"tests/$project\" --no-build --blame-hang-timeout 5m --logger trx || failed=1; done",
+                  "for project in Scfd.Tests.Unit Sources.Tests.Unit ScfdAdapters.Tests.Unit Scfd.Tests.Architecture; do dotnet test \"tests/$project\" --no-build --blame-hang-timeout 5m --logger trx || failed=1; done",
                   "exit $failed"],
           "paths": ["engineering/codebase/scfd.backend-services/**",
                     "engineering/deployment/deploy.yml"]},

@@ -137,10 +137,10 @@ jobs:
           dotnet build Scfd.BackendServices.slnx -c Release -p:Version="$VERSION"
           -p:ContinuousIntegrationBuild=true -p:RepositoryCommit="$GITHUB_SHA"
 
-      - name: Test the package gate (Sources unit and layer guard; SCFD unit, integration, migrations, conformance)
+      - name: Test the package gate (Sources unit and layer guard; SCFD unit, architecture, integration, migrations, conformance)
         run: |
           dotnet test tests/Sources.Tests.Unit -c Release --no-build
-          for tier in Unit Integration Migrations Conformance; do
+          for tier in Unit Architecture Integration Migrations Conformance; do
             dotnet test "tests/Scfd.Tests.$tier" -c Release --no-build
           done
 

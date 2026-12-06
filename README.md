@@ -121,7 +121,7 @@ cd engineering/codebase/scfd.backend-services && dotnet run --project service/Sc
 ## Test it
 
 ```bash
-# Backend: engine tiers (unit, integration, E2E, conformance, migrations) and source tiers (ScfdAdapters unit and
+# Backend: engine tiers (unit, architecture, integration, E2E, conformance, migrations) and source tiers (ScfdAdapters unit and
 # integration, ScfdSources E2E); the database tiers run postgres:18-alpine in Testcontainers (Docker).
 cd engineering/codebase/scfd.backend-services && dotnet test Scfd.BackendServices.slnx
 
