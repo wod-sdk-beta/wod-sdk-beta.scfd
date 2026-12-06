@@ -10,12 +10,12 @@ const props = defineProps<{
   postedAt?: string;
   collectedAt: string;
   /** When SCFD last updated its stored copy; the updated pill shows only past a minute after `collectedAt`. */
-  changedAt?: string;
+  lastUpdatedAt?: string;
   listing?: ListingCardSummary;
   variant: InertPillVariant;
 }>();
 
-const updatedAt = computed(() => updatedAtOf(props.collectedAt, props.changedAt));
+const updatedAt = computed(() => updatedAtOf(props.collectedAt, props.lastUpdatedAt));
 const availableFrom = computed(() => {
   const listing = props.listing;
   return listing?.propertyKind === PropertyKind.Apartment && listing.transaction === OfferType.Rent

@@ -640,9 +640,9 @@ function pressRun() {
               <span
                 v-if="readingState === ReadingControlState.Failed"
                 class="min-w-0 truncate"
-                :title="PostSourceControlLabels.ChangeFailed"
+                :title="PostSourceControlLabels.UpdateFailed"
               >
-                {{ PostSourceControlLabels.ChangeFailed }}
+                {{ PostSourceControlLabels.UpdateFailed }}
               </span>
               <span v-else-if="readingActive" class="flex min-w-0 items-center gap-1.5" :class="readingTone">
                 <LastPostFollowUpCaptureIcon v-if="live || success" :status="live ? last?.status : undefined" />

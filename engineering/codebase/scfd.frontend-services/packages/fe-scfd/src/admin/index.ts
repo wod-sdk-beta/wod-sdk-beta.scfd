@@ -9,12 +9,12 @@ export {
   type PipelineDraft,
   type PostDetails,
   type SectionCheck,
-  type SectionScheduleChange,
+  type SectionScheduleUpdate,
   type SubscriptionDraft,
 } from './scfdConsole/ScfdConsole';
 export type { PostSourceSection } from './scfdConsole/PostSourceSections';
 export {
-  changedWords,
+  updatedWords,
   lastPostFollowUpCaptureText,
   readMethodOf,
   runProblem,

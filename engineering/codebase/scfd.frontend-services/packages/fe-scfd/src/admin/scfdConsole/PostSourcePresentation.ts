@@ -21,7 +21,7 @@ export function postSourceTypeLabel(family: string) {
 }
 
 /** How each unchangeable source state reads in a sentence. @internal */
-const UnchangeableStateWords: Partial<Record<PostSourceState, string>> = {
+const NonUpdatableStateWords: Partial<Record<PostSourceState, string>> = {
   [PostSourceState.Unavailable]: 'unavailable',
   [PostSourceState.PreviewUnavailable]: 'unavailable for preview',
   [PostSourceState.QuotaExhausted]: 'out of reading quota',
@@ -48,7 +48,7 @@ const OverviewStateLabels: Partial<Record<PostSourceOverviewState, string>> = {
 export function postSourcePauseReason(state?: PostSourceState, supported = true) {
   if (!supported) return 'Source enablement is unavailable on this server version.';
   if (!state || state === PostSourceState.Active || state === PostSourceState.Paused) return '';
-  const reason = UnchangeableStateWords[state];
+  const reason = NonUpdatableStateWords[state];
   return `This source is ${reason}. Its reading state cannot be changed here.`;
 }
 

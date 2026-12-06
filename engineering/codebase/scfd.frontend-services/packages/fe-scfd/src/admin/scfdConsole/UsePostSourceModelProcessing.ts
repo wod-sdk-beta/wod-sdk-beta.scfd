@@ -17,12 +17,12 @@ export function usePostSourceModelProcessing(postSourceId: MaybeRefOrGetter<stri
     return source?.isAiAllowed === true ? 'auto' : source?.isAiAllowed === false ? 'off' : undefined;
   });
   const canManage = computed(() => session.canOperate.value && session.can('sources:manage'));
-  const canChange = computed(() => canManage.value && !session.pending.value && mode.value !== undefined);
+  const canUpdate = computed(() => canManage.value && !session.pending.value && mode.value !== undefined);
 
   function setMode(value: ModelProcessingMode) {
-    if (canChange.value && mode.value !== value)
+    if (canUpdate.value && mode.value !== value)
       void session.updatePostSource(toValue(postSourceId), { modelProcessing: value });
   }
 
-  return { mode, canManage, canChange, setMode };
+  return { mode, canManage, canUpdate, setMode };
 }

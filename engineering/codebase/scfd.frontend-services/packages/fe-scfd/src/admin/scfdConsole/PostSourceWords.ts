@@ -161,7 +161,7 @@ export const PostSourceControlLabels = {
   Due: 'due',
   Queued: 'queued',
   Running: 'running',
-  ChangeFailed: "couldn't change",
+  UpdateFailed: "couldn't change",
   StartFailed: "couldn't start",
   StopFailed: "couldn't stop",
 } as const;
@@ -591,10 +591,10 @@ const FieldWords: Readonly<Record<string, string>> = {
 };
 
 /** What a revision changed, in words: `created` reads `first collection`, fields `the place and the dates changed`. */
-export function changedWords(changed: readonly string[]) {
-  if (!changed.length) return 'no recorded change';
-  if (changed.includes('created')) return 'first collection';
-  const parts = [...new Set(changed.map((field) => FieldWords[field] ?? codeWords(field)))];
+export function updatedWords(updatedFields: readonly string[]) {
+  if (!updatedFields.length) return 'no recorded change';
+  if (updatedFields.includes('created')) return 'first collection';
+  const parts = [...new Set(updatedFields.map((field) => FieldWords[field] ?? codeWords(field)))];
   const list = parts.length > 1 ? `${parts.slice(0, -1).join(', ')} and ${parts.at(-1)}` : parts[0]!;
   return `${list} changed`;
 }

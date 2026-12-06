@@ -5,7 +5,7 @@ import {
   agoOf,
   attentionFact,
   eventDatesOf,
-  changedWords,
+  updatedWords,
   checkChoiceOf,
   intervalWords,
   lastPostFollowUpCaptureNote,
@@ -70,8 +70,8 @@ describe('source words', () => {
     expect(checkChoiceOf('P1D')).toBe('daily');
     expect(checkChoiceOf(undefined)).toBe('off');
     expect(paceWords(5000)).toBe('a page every 5 s');
-    expect(changedWords(['created'])).toBe('first collection');
-    expect(changedWords(['location', 'dates'])).toBe('the place and the dates changed');
+    expect(updatedWords(['created'])).toBe('first collection');
+    expect(updatedWords(['location', 'dates'])).toBe('the place and the dates changed');
   });
 
   it('writes the collection pill of a never-collected source', () => {

@@ -20,7 +20,7 @@ import { type PostSourcePostModel, CaptureFlag, PostState, LinkRole, MediaKind }
 
 import {
   ageOf,
-  changedWords,
+  updatedWords,
   dateTimeOf,
   imageSrcOf,
   postSourcePostPlace,
@@ -286,7 +286,7 @@ const phoneNeedsReveal = computed(() => flags.value.includes(CaptureFlag.PhoneRe
                   <span class="font-semibold">Revision {{ revision.revision }}</span>
                   <span class="text-muted-foreground tabular-nums">{{ whenOf(revision.at) }}</span>
                 </div>
-                <p class="mt-0.5 break-words">{{ changedWords(revision.updatedFields) }}</p>
+                <p class="mt-0.5 break-words">{{ updatedWords(revision.updatedFields) }}</p>
               </li>
             </ul>
             <p v-else class="mt-3 text-sm text-muted-foreground">

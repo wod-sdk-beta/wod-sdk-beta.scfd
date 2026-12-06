@@ -114,7 +114,7 @@ export type ConsolePlace =
 export type SectionCheck = CheckChoice;
 
 /** A change to one section's collecting: how often, how often it is checked, and its page limit. */
-export interface SectionScheduleChange {
+export interface SectionScheduleUpdate {
   /** Collect every this many hours. */
   readonly everyHours?: number;
   readonly check?: SectionCheck;
@@ -1020,24 +1020,24 @@ export function createScfdConsole(options: ScfdConsoleOptions) {
   }
 
   /** Changes how often a section is collected and checked, and where it stops. */
-  function saveSectionSchedule(pipelineId: string, change: SectionScheduleChange) {
+  function saveSectionSchedule(pipelineId: string, scheduleUpdate: SectionScheduleUpdate) {
     const pipeline = pipelineOf(pipelineId);
     if (!pipeline) return Promise.resolve(false);
     let rows = scheduleRows(pipeline);
-    if (change.everyHours !== undefined) {
+    if (scheduleUpdate.everyHours !== undefined) {
       const capture = rows.find((row) => row.kind === WorkKind.Capture);
-      rows = withSchedule(rows, 'capture', `PT${change.everyHours}H`, capture?.isEnabled ?? true);
+      rows = withSchedule(rows, 'capture', `PT${scheduleUpdate.everyHours}H`, capture?.isEnabled ?? true);
     }
-    if (change.check !== undefined)
+    if (scheduleUpdate.check !== undefined)
       rows = withSchedule(
         rows,
         'check',
-        change.check === CheckChoice.Off ? undefined : CheckEvery[change.check],
-        change.check !== CheckChoice.Off,
+        scheduleUpdate.check === CheckChoice.Off ? undefined : CheckEvery[scheduleUpdate.check],
+        scheduleUpdate.check !== CheckChoice.Off,
       );
     const update: PipelineUpdate = {
       ...updateOf(pipeline, rows),
-      ...(change.maxPages !== undefined ? { limits: { maxPages: change.maxPages } } : {}),
+      ...(scheduleUpdate.maxPages !== undefined ? { limits: { maxPages: scheduleUpdate.maxPages } } : {}),
     };
     return mutate(
       (api, signal) => api.updatePipeline(pipelineId, update, signal),

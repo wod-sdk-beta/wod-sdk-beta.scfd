@@ -41,7 +41,7 @@ const props = withDefaults(
   }>(),
   { showDetailLink: true },
 );
-const emit = defineEmits<{ changed: [run?: RunModel] }>();
+const emit = defineEmits<{ updated: [run?: RunModel] }>();
 const session = useScfdConsole();
 /** Stage settings follow the server's rule: `pipelines:manage`. */
 const canEdit = computed(() => props.stage.isAvailable && session.can('pipelines:manage'));
@@ -166,7 +166,7 @@ async function saveOptions(changes: Partial<PipelineStageOptions>) {
 function batchSaved(size: number) {
   savedBatch.value = size;
   editedBatch.value = undefined;
-  emit('changed');
+  emit('updated');
 }
 
 async function saveBatch() {
@@ -176,7 +176,7 @@ async function saveBatch() {
 }
 
 async function toggleStage() {
-  if (await saveOptions({ isDisabled: enabled.value })) emit('changed');
+  if (await saveOptions({ isDisabled: enabled.value })) emit('updated');
 }
 
 async function run() {
@@ -188,7 +188,7 @@ async function run() {
     const result = await api.startRun(props.pipelineId, props.stage.kind);
     if (result.ok) {
       submitted.value = activeRun([result.value]);
-      emit('changed', result.value);
+      emit('updated', result.value);
     } else message.value = failureText(result.failure) || 'The stage could not be queued.';
   } finally {
     busy.value = false;

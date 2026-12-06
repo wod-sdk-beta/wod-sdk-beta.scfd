@@ -395,7 +395,7 @@ function sectionOf(post: PostSourcePostModel) {
               <PostCardDates
                 :posted-at="post.postedAt"
                 :collected-at="post.firstSeenAt"
-                :changed-at="post.lastUpdatedAt"
+                :last-updated-at="post.lastUpdatedAt"
                 :listing="post.listing"
                 :variant="InertPillVariant.Frost"
               />

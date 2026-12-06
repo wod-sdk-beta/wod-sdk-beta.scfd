@@ -22,7 +22,7 @@ const profileSchema = computed(() =>
   postSourceProfileSchema(session.capabilities.value[props.source.postSourceId]?.configuration.scopeSchema),
 );
 const usesPublisherProfile = computed(() => isInstagram.value || !!profileSchema.value?.fixedUrl);
-const { mode, canManage, canChange, setMode } = usePostSourceModelProcessing(() => props.source.postSourceId);
+const { mode, canManage, canUpdate, setMode } = usePostSourceModelProcessing(() => props.source.postSourceId);
 const processLabel = computed(() => ModelProcessingChoices.find((choice) => choice.value === mode.value)?.label);
 const processNotes: Readonly<Record<ModelProcessingMode, string>> = {
   auto: 'New posts are queued for tagging automatically.',
@@ -57,7 +57,7 @@ const orderedStages = computed(() => inStageOrder(stages.value));
               :model-value="mode"
               :choices="ModelProcessingChoices"
               :label="`Model processing for ${source.name}`"
-              :is-disabled="!canChange"
+              :is-disabled="!canUpdate"
               @update:model-value="setMode"
             />
           </div>
@@ -100,7 +100,7 @@ const orderedStages = computed(() => inStageOrder(stages.value));
           :key="`${pipelineId}:${stage.kind}`"
           :stage="stage"
           :pipeline-id="pipelineId"
-          @changed="refresh()"
+          @updated="refresh()"
         />
       </section>
     </template>

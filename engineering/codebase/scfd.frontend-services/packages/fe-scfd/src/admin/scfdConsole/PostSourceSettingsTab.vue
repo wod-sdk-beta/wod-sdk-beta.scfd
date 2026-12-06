@@ -129,7 +129,7 @@ function setPostSourceReading(on: boolean) {
 }
 const {
   mode: modelProcessing,
-  canChange: canChangeModelProcessing,
+  canUpdate: canUpdateModelProcessing,
   setMode: setModelProcessing,
 } = usePostSourceModelProcessing(() => props.source.postSourceId);
 const modelNotes: Readonly<Record<ModelProcessingMode, string>> = {
@@ -462,7 +462,7 @@ function saveName() {
                 :model-value="modelProcessing ?? 'off'"
                 :choices="ModelProcessingChoices"
                 :label="`Model processing for ${props.source.name}`"
-                :is-disabled="!canChangeModelProcessing"
+                :is-disabled="!canUpdateModelProcessing"
                 placeholder="Unavailable"
                 @update:model-value="setModelProcessing"
               />

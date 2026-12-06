@@ -60,7 +60,7 @@ const { stages, loading, error, refresh } = usePipelineStages(() =>
 );
 const kind = ref<WorkKind | typeof AllStages>(AllStages);
 const submitted = shallowRef<RunModel>();
-const changingPipeline = ref(false);
+const isUpdatingPipeline = ref(false);
 const tab = computed(() => {
   if (props.runId) return PipelineTab.Logs;
   return isInstagram.value && props.tab === PipelineTab.Discoveries
@@ -147,20 +147,20 @@ function workLabel(kind: WorkKind) {
   return kind === WorkKind.Capture && isInstagram.value ? 'Capture' : WorkLabels[kind];
 }
 
-function stageChanged(run?: RunModel) {
+function stageUpdated(run?: RunModel) {
   if (run) submitted.value = run;
   refresh();
 }
 
 async function togglePipeline() {
   const row = pipeline.value;
-  if (!row || !canPause.value || changingPipeline.value) return;
-  changingPipeline.value = true;
+  if (!row || !canPause.value || isUpdatingPipeline.value) return;
+  isUpdatingPipeline.value = true;
   try {
     await session.setPipelinePaused(row.id, row.state === PipelineState.Active);
     refresh();
   } finally {
-    changingPipeline.value = false;
+    isUpdatingPipeline.value = false;
   }
 }
 </script>
@@ -203,7 +203,7 @@ async function togglePipeline() {
           v-if="!stage && canPause"
           :size="Size.Sm"
           :variant="ButtonVariant.Outline"
-          :is-disabled="changingPipeline || session.pending.value"
+          :is-disabled="isUpdatingPipeline || session.pending.value"
           @click="togglePipeline"
         >
           {{ pipeline.state === PipelineState.Active ? 'Pause pipeline' : 'Resume pipeline' }}
@@ -250,7 +250,7 @@ async function togglePipeline() {
             :stage="selectedStage"
             :pipeline-id="pipeline.id"
             :show-detail-link="false"
-            @changed="stageChanged"
+            @updated="stageUpdated"
           />
         </aside>
         <div class="@container/main min-w-0 @5xl:col-start-1 @5xl:row-start-1">
@@ -277,7 +277,7 @@ async function togglePipeline() {
           :key="entry.kind"
           :stage="entry"
           :pipeline-id="pipeline.id"
-          @changed="stageChanged"
+          @updated="stageUpdated"
         />
       </section>
     </template>
