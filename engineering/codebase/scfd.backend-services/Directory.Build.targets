@@ -3,15 +3,15 @@
   <!--
     The Sources and Collection families' layer rules, checked before any reference resolves
     (engineering/development/sources-family.md):
-      - a WoW.Two.Sdk.Beta.Be.Scfd.Sources.*, WoW.Two.Sdk.Beta.Be.Scfd.Collection or Sources.Tests.* project references
+      - a WoW.Two.Sdk.Beta.Be.Scfd.Sources.*, WoW.Two.Sdk.Beta.Be.Scfd.Collection, Scfd.Sources.Tests.* or Scfd.Collection.Tests.* project references
         no SCFD engine project (a name starting WoW.Two.Sdk.Beta.Be.Scfd or Scfd, other than the Scfd.Sources.* and
         Scfd.Collection projects themselves - the Scfd.Tests.*, ScfdAdapters.Tests.* and ScfdSources.Tests.* tiers and
         the Scfd.* hosts) and no WoW2.Sdk.Beta.Be.Scfd.* engine package (Scfd.Sources.* and Scfd.Collection are the
         families; an analyzer, ReferenceOutputAssembly=false, is no reference);
       - Sources.Abstractions takes the kernel alone, and Sources.Aggregates Sources.Abstractions, the kernel and the be
         data abstractions alone: no framework reference beyond the runtime, no other package or project;
-      - a Sources.* project opens its internals to Sources.Tests.* only.
-    SourcesSeparationTests (tests/Sources.Tests.Unit) checks the built assemblies, verify-release-packages.sh the nuspecs.
+      - a Scfd.Sources.* or Scfd.Collection project opens its internals to Scfd.Sources.Tests.* and Scfd.Collection.Tests.* only.
+    SourcesSeparationTests (tests/Scfd.Sources.Tests.Architecture) and CollectionDependencyTests (tests/Scfd.Collection.Tests.Architecture) check the built assemblies, verify-release-packages.sh the nuspecs.
   -->
   <Target Name="CheckSourcesFamilySeparation"
           BeforeTargets="CollectPackageReferences;ResolveProjectReferences;PrepareForBuild"
@@ -20,8 +20,8 @@
            Text="$(MSBuildProjectName): the Sources and Collection families must not reference the SCFD engine project %(ProjectReference.Filename) (engineering/development/sources-family.md)." />
     <Error Condition="$([System.String]::Copy('%(PackageReference.Identity)').StartsWith('WoW2.Sdk.Beta.Be.Scfd')) And !$([System.String]::Copy('%(PackageReference.Identity)').StartsWith('WoW2.Sdk.Beta.Be.Scfd.Sources.')) And '%(PackageReference.Identity)' != 'WoW2.Sdk.Beta.Be.Scfd.Collection'"
            Text="$(MSBuildProjectName): the Sources and Collection families must not reference the SCFD engine package %(PackageReference.Identity) (engineering/development/sources-family.md)." />
-    <Error Condition="'$(MSBuildProjectName)' != 'Sources.Tests.Unit' And '%(InternalsVisibleTo.Identity)' != '' And !$([System.String]::Copy('%(InternalsVisibleTo.Identity)').StartsWith('Sources.Tests.'))"
-           Text="$(MSBuildProjectName): a Sources project opens its internals to Sources.Tests.* only, not %(InternalsVisibleTo.Identity)." />
+    <Error Condition="'%(InternalsVisibleTo.Identity)' != '' And !$([System.String]::Copy('%(InternalsVisibleTo.Identity)').StartsWith('Scfd.Sources.Tests.')) And !$([System.String]::Copy('%(InternalsVisibleTo.Identity)').StartsWith('Scfd.Collection.Tests.'))"
+           Text="$(MSBuildProjectName): a Sources or Collection project opens its internals to Scfd.Sources.Tests.* and Scfd.Collection.Tests.* only, not %(InternalsVisibleTo.Identity)." />
   </Target>
 
   <Target Name="CheckSourcesAggregatesReferences"

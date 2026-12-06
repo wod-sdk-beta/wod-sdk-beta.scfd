@@ -18,7 +18,7 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <IsPackable>false</IsPackable>
     <DomainProjectFolder>$([MSBuild]::MakeRelative($(MSBuildThisFileDirectory), $(MSBuildProjectDirectory)).Replace('\', '/'))</DomainProjectFolder>
-    <IsSourcesFamily Condition="$(MSBuildProjectName.StartsWith('WoW.Two.Sdk.Beta.Be.Scfd.Sources.')) Or '$(MSBuildProjectName)' == 'WoW.Two.Sdk.Beta.Be.Scfd.Collection' Or $(MSBuildProjectName.StartsWith('Sources.Tests.'))">true</IsSourcesFamily>
+    <IsSourcesFamily Condition="$(MSBuildProjectName.StartsWith('WoW.Two.Sdk.Beta.Be.Scfd.Sources.')) Or '$(MSBuildProjectName)' == 'WoW.Two.Sdk.Beta.Be.Scfd.Collection' Or $(MSBuildProjectName.StartsWith('Scfd.Sources.Tests.')) Or $(MSBuildProjectName.StartsWith('Scfd.Collection.Tests.'))">true</IsSourcesFamily>
     <IsDomainPackage Condition="$(DomainProjectFolder.StartsWith('packages/'))">true</IsDomainPackage>
     <IsDomainPackage Condition="$(DomainProjectFolder.StartsWith('sources/')) And '$(IsSourcesFamily)' == 'true'">true</IsDomainPackage>
     <IsSourceReader Condition="$(DomainProjectFolder.StartsWith('sources/')) And '$(IsSourcesFamily)' != 'true'">true</IsSourceReader>

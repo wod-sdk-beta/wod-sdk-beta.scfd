@@ -36,7 +36,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <InternalsVisibleTo Include="Sources.Tests.Unit" />
+    <InternalsVisibleTo Include="Scfd.Collection.Tests.Unit" />
   </ItemGroup>
 
 </Project>

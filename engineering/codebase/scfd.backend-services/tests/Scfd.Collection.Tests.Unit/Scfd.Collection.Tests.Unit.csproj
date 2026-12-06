@@ -1,0 +1,40 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <IsTestProject>true</IsTestProject>
+  </PropertyGroup>
+
+  <!--
+    Unit tier of the Collection family — zero I/O (no database, no network, no Docker): the collection brokers, the
+    fetching (robots, pacing, decoding, metering) and the collection pipelines. It references Scfd.Sources.* and
+    Scfd.Collection projects only; the layer guard rejects any SCFD engine reference (Directory.Build.targets).
+  -->
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" />
+    <PackageReference Include="xunit" />
+    <PackageReference Include="xunit.runner.visualstudio" PrivateAssets="all" />
+    <PackageReference Include="AwesomeAssertions" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\sources\Abstractions\WoW.Two.Sdk.Beta.Be.Scfd.Sources.Abstractions.csproj" />
+    <ProjectReference Include="..\..\sources\Aggregates\WoW.Two.Sdk.Beta.Be.Scfd.Sources.Aggregates.csproj" />
+    <ProjectReference Include="..\..\sources\Collection\WoW.Two.Sdk.Beta.Be.Scfd.Collection.csproj" />
+    <ProjectReference Include="..\..\sources\Testing\WoW.Two.Sdk.Beta.Be.Scfd.Sources.Testing.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Using Include="Xunit" />
+  </ItemGroup>
+
+  <!-- The Collection family names its own namespaces; the seams stay in Scfd.Sources.* until the sources phase. -->
+  <ItemGroup>
+    <Using Include="WoW.Two.Sdk.Beta.Be.Scfd.Collection" />
+    <Using Include="WoW.Two.Sdk.Beta.Be.Scfd.Collection.Fetching" />
+    <Using Include="WoW.Two.Sdk.Beta.Be.Scfd.Collection.Rendering" />
+    <Using Include="WoW.Two.Sdk.Beta.Be.Scfd.Collection.Pipelines" />
+    <Using Include="WoW.Two.Sdk.Beta.Be.Scfd.Collection.Extensions" />
+    <Using Include="WoW.Two.Sdk.Beta.Be.Scfd.Collection.DependencyInjection" />
+  </ItemGroup>
+
+</Project>

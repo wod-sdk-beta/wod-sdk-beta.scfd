@@ -1,0 +1,27 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <IsTestProject>true</IsTestProject>
+  </PropertyGroup>
+
+  <!--
+    Architecture tier of the Collection family — one dependency rule that fails the build, zero I/O (no database, no
+    network, no Docker): the Collection assembly references only the Scfd.Sources.* family, the kernel, core and the
+    ASP.NET framework, never an SCFD engine package. It reads the built assembly's references, which NetArchTest cannot.
+  -->
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" />
+    <PackageReference Include="xunit" />
+    <PackageReference Include="xunit.runner.visualstudio" PrivateAssets="all" />
+    <PackageReference Include="AwesomeAssertions" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\sources\Collection\WoW.Two.Sdk.Beta.Be.Scfd.Collection.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Using Include="Xunit" />
+  </ItemGroup>
+
+</Project>

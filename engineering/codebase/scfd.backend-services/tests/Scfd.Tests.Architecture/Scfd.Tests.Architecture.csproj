@@ -6,8 +6,9 @@
 
   <!--
     Architecture tier — structural conventions that fail the build, zero I/O (no database, no network, no Docker):
-    the SDK kit's entity naming rules (`*Entity`, singular) over the assemblies that hold entities and over the
-    ScfdDbContext model. Each kit rule is one small subclass of its test base; a repo-only rule would sit beside them.
+    the SDK kit's entity naming rules (`*Entity`, singular) over the engine assembly that holds entities and over the
+    ScfdDbContext model; the Sources aggregates are checked by Scfd.Sources.Tests.Architecture.
+    Each kit rule is one small subclass of its test base; a repo-only rule would sit beside them.
   -->
   <ItemGroup>
     <PackageReference Include="WoW2.Sdk.Beta.Be.Testing" />
@@ -19,7 +20,6 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\packages\Module\WoW.Two.Sdk.Beta.Be.Scfd.Module.csproj" />
-    <ProjectReference Include="..\..\sources\Aggregates\WoW.Two.Sdk.Beta.Be.Scfd.Sources.Aggregates.csproj" />
   </ItemGroup>
 
   <ItemGroup>

@@ -1,0 +1,35 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <IsTestProject>true</IsTestProject>
+  </PropertyGroup>
+
+  <!--
+    Architecture tier of the registry-neutral Sources family — structural conventions that fail the build, zero I/O
+    (no database, no network, no Docker): the SDK kit's entity naming rule over the Sources aggregates assembly, the
+    family's layer rules in NetArchTest, and the assembly-reference and InternalsVisibleTo
+    rules in reflection, which NetArchTest cannot express. It references Scfd.Sources.* and Scfd.Collection projects
+    only; the layer guard rejects any SCFD engine reference (Directory.Build.targets).
+  -->
+  <ItemGroup>
+    <PackageReference Include="WoW2.Sdk.Beta.Be.Testing" />
+    <PackageReference Include="Microsoft.NET.Test.Sdk" />
+    <PackageReference Include="xunit" />
+    <PackageReference Include="xunit.runner.visualstudio" PrivateAssets="all" />
+    <PackageReference Include="AwesomeAssertions" />
+    <PackageReference Include="NetArchTest.Rules" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\sources\Abstractions\WoW.Two.Sdk.Beta.Be.Scfd.Sources.Abstractions.csproj" />
+    <ProjectReference Include="..\..\sources\Aggregates\WoW.Two.Sdk.Beta.Be.Scfd.Sources.Aggregates.csproj" />
+    <ProjectReference Include="..\..\sources\Collection\WoW.Two.Sdk.Beta.Be.Scfd.Collection.csproj" />
+    <ProjectReference Include="..\..\sources\Olx\WoW.Two.Sdk.Beta.Be.Scfd.Sources.Olx.csproj" />
+    <ProjectReference Include="..\..\sources\Testing\WoW.Two.Sdk.Beta.Be.Scfd.Sources.Testing.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Using Include="Xunit" />
+  </ItemGroup>
+
+</Project>

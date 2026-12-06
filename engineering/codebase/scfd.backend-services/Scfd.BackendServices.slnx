@@ -5,12 +5,16 @@
     <Project Path="sources/Testing/WoW.Two.Sdk.Beta.Be.Scfd.Sources.Testing.csproj" />
   </Folder>
   <Folder Name="/Packages/Sources/Tests/">
-    <Project Path="tests/Sources.Tests.Unit/Sources.Tests.Unit.csproj" />
+    <Project Path="tests/Scfd.Sources.Tests.Architecture/Scfd.Sources.Tests.Architecture.csproj" />
+    <Project Path="tests/Scfd.Sources.Tests.Unit/Scfd.Sources.Tests.Unit.csproj" />
   </Folder>
   <Folder Name="/Packages/Collection/">
     <Project Path="sources/Collection/WoW.Two.Sdk.Beta.Be.Scfd.Collection.csproj" />
   </Folder>
-  <Folder Name="/Packages/Collection/Tests/" />
+  <Folder Name="/Packages/Collection/Tests/">
+    <Project Path="tests/Scfd.Collection.Tests.Architecture/Scfd.Collection.Tests.Architecture.csproj" />
+    <Project Path="tests/Scfd.Collection.Tests.Unit/Scfd.Collection.Tests.Unit.csproj" />
+  </Folder>
   <Folder Name="/Packages/Registries/">
     <Project Path="sources/Afisha/WoW.Two.Sdk.Beta.Be.ScfdAdapters.Afisha.csproj" />
     <Project Path="sources/Anons/WoW.Two.Sdk.Beta.Be.ScfdAdapters.Anons.csproj" />
