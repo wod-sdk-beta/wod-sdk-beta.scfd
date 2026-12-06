@@ -1,7 +1,7 @@
-namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Persistence.Rows;
+namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Persistence.Entities;
 
 /// <summary>Maps a row of <c>scfd.catalog_sources</c>: the instance's decision on one catalog entry (019).</summary>
-internal sealed class CatalogRecordRow
+internal sealed class CatalogRecordEntity
 {
     public const string TableName = "catalog_sources";
 

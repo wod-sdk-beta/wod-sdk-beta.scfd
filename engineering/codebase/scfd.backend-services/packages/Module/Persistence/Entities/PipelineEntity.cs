@@ -1,9 +1,9 @@
 using WoW.Two.Sdk.Beta.Be.Scfd.Pipelines;
 
-namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Persistence.Rows;
+namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Persistence.Entities;
 
 /// <summary>Maps a row of <c>scfd.pipelines</c>.</summary>
-internal sealed class PipelineRow
+internal sealed class PipelineEntity
 {
     public const string TableName = "pipelines";
 

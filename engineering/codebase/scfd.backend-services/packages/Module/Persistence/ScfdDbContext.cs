@@ -1,7 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
-using WoW.Two.Sdk.Beta.Be.Scfd.Module.Persistence.Rows;
+using WoW.Two.Sdk.Beta.Be.Scfd.Module.Persistence.Entities;
 using WoW.Two.Sdk.Beta.Be.Scfd.Pipelines;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
 using WoW.Two.Sdk.Beta.Be.Scfd.Tenants;
@@ -22,38 +22,38 @@ internal sealed class ScfdDbContext(DbContextOptions<ScfdDbContext> options) : D
     /// <summary>Holds the table of the Sources family's <see cref="PostPublisherEntity"/>.</summary>
     private const string PostPublishersTable = "post_publishers";
 
-    public DbSet<TenantRow> Tenants => Set<TenantRow>();
+    public DbSet<TenantEntity> Tenants => Set<TenantEntity>();
 
-    public DbSet<ApiKeyRow> ApiKeys => Set<ApiKeyRow>();
+    public DbSet<ApiKeyEntity> ApiKeys => Set<ApiKeyEntity>();
 
-    public DbSet<CheckPolicyRow> CheckPolicies => Set<CheckPolicyRow>();
+    public DbSet<CheckPolicyEntity> CheckPolicies => Set<CheckPolicyEntity>();
 
-    public DbSet<PostSourceRow> PostSources => Set<PostSourceRow>();
+    public DbSet<PostSourceEntity> PostSources => Set<PostSourceEntity>();
 
     public DbSet<PostPublisherEntity> PostPublishers => Set<PostPublisherEntity>();
 
-    public DbSet<CatalogRecordRow> CatalogRecords => Set<CatalogRecordRow>();
+    public DbSet<CatalogRecordEntity> CatalogRecords => Set<CatalogRecordEntity>();
 
-    public DbSet<PipelineRow> Pipelines => Set<PipelineRow>();
+    public DbSet<PipelineEntity> Pipelines => Set<PipelineEntity>();
 
-    public DbSet<ScheduleRow> Schedules => Set<ScheduleRow>();
+    public DbSet<ScheduleEntity> Schedules => Set<ScheduleEntity>();
 
     /// <inheritdoc />
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         modelBuilder.HasDefaultSchema(Schema);
 
-        var tenant = modelBuilder.Entity<TenantRow>().ToTable(TenantRow.TableName);
+        var tenant = modelBuilder.Entity<TenantEntity>().ToTable(TenantEntity.TableName);
         tenant.HasKey(row => row.Id);
         tenant.Property(row => row.State).HasConversion(Text<TenantState>());
 
-        var key = modelBuilder.Entity<ApiKeyRow>().ToTable(ApiKeyRow.TableName);
+        var key = modelBuilder.Entity<ApiKeyEntity>().ToTable(ApiKeyEntity.TableName);
         key.HasKey(row => row.Id);
 
-        var checkPolicy = modelBuilder.Entity<CheckPolicyRow>().ToTable(CheckPolicyRow.TableName);
+        var checkPolicy = modelBuilder.Entity<CheckPolicyEntity>().ToTable(CheckPolicyEntity.TableName);
         checkPolicy.HasKey(row => row.Id);
 
-        var source = modelBuilder.Entity<PostSourceRow>().ToTable(PostSourceRow.TableName);
+        var source = modelBuilder.Entity<PostSourceEntity>().ToTable(PostSourceEntity.TableName);
         source.HasKey(row => row.Id);
         source.Property(row => row.ModelProcessing).HasConversion(Text<ModelProcessingMode>());
         Jsonb(source.Property(row => row.CapabilityPolicy));
@@ -61,13 +61,13 @@ internal sealed class ScfdDbContext(DbContextOptions<ScfdDbContext> options) : D
         var publisher = modelBuilder.Entity<PostPublisherEntity>().ToTable(PostPublishersTable);
         publisher.HasKey(row => row.Id);
 
-        var catalog = modelBuilder.Entity<CatalogRecordRow>().ToTable(CatalogRecordRow.TableName);
+        var catalog = modelBuilder.Entity<CatalogRecordEntity>().ToTable(CatalogRecordEntity.TableName);
         catalog.HasKey(row => row.Key);
 
-        var pipeline = modelBuilder.Entity<PipelineRow>().ToTable(PipelineRow.TableName);
+        var pipeline = modelBuilder.Entity<PipelineEntity>().ToTable(PipelineEntity.TableName);
         pipeline.HasKey(row => row.Id);
         pipeline.Property(row => row.PostSourceId).HasColumnName("post_source_id");
-        pipeline.HasOne<PostSourceRow>().WithMany().HasForeignKey(row => row.PostSourceId);
+        pipeline.HasOne<PostSourceEntity>().WithMany().HasForeignKey(row => row.PostSourceId);
         pipeline.Property(row => row.State).HasConversion(Text<PipelineState>());
         pipeline.Property(row => row.PauseReason).HasConversion(Text<PipelinePauseReason>());
         pipeline.Property(row => row.AiMode).HasConversion(Text<AiMode>());
@@ -75,7 +75,7 @@ internal sealed class ScfdDbContext(DbContextOptions<ScfdDbContext> options) : D
         Jsonb(pipeline.Property(row => row.Limits));
         Jsonb(pipeline.Property(row => row.StepOverrides));
 
-        var schedule = modelBuilder.Entity<ScheduleRow>().ToTable(ScheduleRow.TableName);
+        var schedule = modelBuilder.Entity<ScheduleEntity>().ToTable(ScheduleEntity.TableName);
         schedule.HasKey(row => row.Id);
         schedule.Property(row => row.Kind).HasConversion(Text<WorkKind>());
         schedule.Property(row => row.Mode).HasConversion(Text<ScheduleMode>());

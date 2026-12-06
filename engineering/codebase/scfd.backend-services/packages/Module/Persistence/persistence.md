@@ -4,17 +4,17 @@
 Postgres schema `scfd` on snake_case columns and never creates or alters a table (no EF migrations). It is internal;
 consumers reach the store through the contract's brokers. Lanes that need other tables issue their own SQL.
 
-| Maps (`Rows/`) | Table |
+| Maps (`Entities/`) | Table |
 |---|---|
-| `TenantRow` · `ApiKeyRow` · `ContainerRow` · `CheckPolicyRow` · `PostSourceRow` · `PipelineRow` · `ScheduleRow` | `scfd.tenants` · `api_keys` · `containers` · `check_policies` · `post_sources` · `pipelines` · `schedules` (`001-baseline`) |
-| `PostPublisherEntity` (the `Sources.Aggregates` entity, not one of `Rows/`) | `scfd.post_publishers` (`006-source-groups`) |
-| `CatalogRecordRow` | `scfd.catalog_sources` (`019-source-catalog`) |
+| `TenantEntity` · `ApiKeyEntity` · `CheckPolicyEntity` · `PostSourceEntity` · `PipelineEntity` · `ScheduleEntity` | `scfd.tenants` · `api_keys` · `check_policies` · `post_sources` · `pipelines` · `schedules` (`001-baseline`) |
+| `PostPublisherEntity` (the `Sources.Aggregates` entity, not one of `Entities/`) | `scfd.post_publishers` (`006-source-groups`) |
+| `CatalogRecordEntity` | `scfd.catalog_sources` (`019-source-catalog`) |
 
 - `AdvisoryLocks` holds every advisory lock key and statement; a new lock is declared there.
 - `SqlExtensions` is the one helper for hand-written SQL: parameterized commands on a connection and the pool lock.
 - `StoreJson` writes and reads the jsonb columns in the SDK's wire shape; `SnakeCaseEnum` maps an enum to the
   snake_case text the schema's CHECK constraints name.
-- The context runs the be sdk's `AuditInterceptor`: a row that is `IUpdatedTimeAuditable` (`PostSourceRow`,
+- The context runs the be sdk's `AuditInterceptor`: an entity that is `IUpdatedTimeAuditable` (`PostSourceEntity`,
   `PostPublisherEntity`) gets `updated_at` on every save, an insert included, and an `ICreatedTimeAuditable` one
   (`PostPublisherEntity`) gets `created_at` on insert. `ExecuteUpdate` and SQL skip it, so each sets `updated_at` itself,
   and a SQL insert of a publisher states both times.

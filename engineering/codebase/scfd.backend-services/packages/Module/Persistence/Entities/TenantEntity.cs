@@ -1,9 +1,9 @@
 using WoW.Two.Sdk.Beta.Be.Scfd.Tenants;
 
-namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Persistence.Rows;
+namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Persistence.Entities;
 
 /// <summary>Maps a row of <c>scfd.tenants</c>.</summary>
-internal sealed class TenantRow
+internal sealed class TenantEntity
 {
     public const string TableName = "tenants";
 

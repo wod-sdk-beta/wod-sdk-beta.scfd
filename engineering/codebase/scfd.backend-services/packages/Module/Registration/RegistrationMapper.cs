@@ -1,7 +1,7 @@
 using System.Text.Json;
 using WoW.Two.Sdk.Beta.Be.Foundation.Serialization;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module.Persistence;
-using WoW.Two.Sdk.Beta.Be.Scfd.Module.Persistence.Rows;
+using WoW.Two.Sdk.Beta.Be.Scfd.Module.Persistence.Entities;
 using WoW.Two.Sdk.Beta.Be.Scfd.Pipelines;
 using WoW.Two.Sdk.Beta.Be.Scfd.PostPublishers;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
@@ -13,7 +13,7 @@ namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Registration;
 /// <summary>Maps registry rows and entities to the contract's models.</summary>
 internal static class RegistrationMapper
 {
-    public static TenantModel ToModel(this TenantRow row) => new()
+    public static TenantModel ToModel(this TenantEntity row) => new()
     {
         Id = row.Id,
         Slug = row.Slug,
@@ -23,7 +23,7 @@ internal static class RegistrationMapper
         CreatedAtUtc = row.CreatedAt,
     };
 
-    public static ApiKeyModel ToModel(this ApiKeyRow row) => new()
+    public static ApiKeyModel ToModel(this ApiKeyEntity row) => new()
     {
         Id = row.Id,
         TenantId = row.TenantId,
@@ -39,7 +39,7 @@ internal static class RegistrationMapper
 
 
     /// <summary>Maps a source row; <paramref name="isTurnedOn"/> is false when the instance turned the row's catalog entry off.</summary>
-    public static PostSourceModel ToModel(this PostSourceRow row, string? checkPolicy, bool isTurnedOn = true) => new()
+    public static PostSourceModel ToModel(this PostSourceEntity row, string? checkPolicy, bool isTurnedOn = true) => new()
     {
         Id = row.Id,
         
@@ -73,7 +73,7 @@ internal static class RegistrationMapper
         UpdatedAt = publisher.UpdatedAt,
     };
 
-    public static PipelineModel ToModel(this PipelineRow row, IEnumerable<ScheduleRow> schedules) => new()
+    public static PipelineModel ToModel(this PipelineEntity row, IEnumerable<ScheduleEntity> schedules) => new()
     {
         Id = row.Id,
         
@@ -94,7 +94,7 @@ internal static class RegistrationMapper
         CreatedAtUtc = row.CreatedAt,
     };
 
-    public static ScheduleModel ToModel(this ScheduleRow row) => new()
+    public static ScheduleModel ToModel(this ScheduleEntity row) => new()
     {
         Id = row.Id,
         Kind = row.Kind,

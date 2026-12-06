@@ -6,7 +6,7 @@ using WoW.Two.Sdk.Beta.Be.Foundation.Errors;
 using WoW.Two.Sdk.Beta.Be.Foundation.Results;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module.Engine;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module.Persistence;
-using WoW.Two.Sdk.Beta.Be.Scfd.Module.Persistence.Rows;
+using WoW.Two.Sdk.Beta.Be.Scfd.Module.Persistence.Entities;
 using WoW.Two.Sdk.Beta.Be.Scfd.Pipelines;
 using WoW.Two.Sdk.Beta.Be.Scfd.PostPublishers;
 using WoW.Two.Sdk.Beta.Be.Scfd.Registration;
@@ -28,7 +28,7 @@ internal sealed class ModuleRegistrationBroker(ScfdDbContext db, TimeProvider ti
     /// <summary>Holds PostgreSQL's unique-violation state.</summary>
     private const string UniqueViolation = "23505";
 
-    private async Task<Result> ValidatePostSourcePipelineAsync(PostSourceRow source, PipelineScope scope, PipelineLimits limits,
+    private async Task<Result> ValidatePostSourcePipelineAsync(PostSourceEntity source, PipelineScope scope, PipelineLimits limits,
         CancellationToken ct)
     {
         var checkPolicy = source.CheckPolicyId is { } id
@@ -39,7 +39,7 @@ internal sealed class ModuleRegistrationBroker(ScfdDbContext db, TimeProvider ti
             ? validator.ValidatePipeline(model, scope, limits) : Result.Ok();
     }
 
-    private async Task<AppError?> ValidateProcessSchedulesAsync(PostSourceRow source,
+    private async Task<AppError?> ValidateProcessSchedulesAsync(PostSourceEntity source,
         IReadOnlyList<ScheduleDeclaration> schedules, IReadOnlyList<ScheduleModel> previous, CancellationToken ct)
     {
         foreach (var schedule in schedules.Where(item => item.Kind == WorkKind.PostContentProcessing && item.IsEnabled && item.Mode != ScheduleMode.Manual))
@@ -85,7 +85,7 @@ internal sealed class ModuleRegistrationBroker(ScfdDbContext db, TimeProvider ti
             return Result<TenantModel>.Fail(RegistrationErrors.TenantSlugTaken(slug!));
 
         var now = Now();
-        var row = new TenantRow
+        var row = new TenantEntity
         {
             Id = Guid.CreateVersion7(now),
             Slug = slug!,
@@ -125,7 +125,7 @@ internal sealed class ModuleRegistrationBroker(ScfdDbContext db, TimeProvider ti
             return Result<IssuedApiKeyModel>.Fail(error);
 
         var secret = Secrets.Create();
-        var row = new ApiKeyRow
+        var row = new ApiKeyEntity
         {
             Id = Guid.CreateVersion7(now),
             TenantId = tenantId,
@@ -206,7 +206,7 @@ internal sealed class ModuleRegistrationBroker(ScfdDbContext db, TimeProvider ti
             return Result<PostSourceModel>.Fail(RegistrationErrors.Invalid($"The check policy '{declaration.CheckPolicy}' is not seeded."));
 
         var now = Now();
-        var row = new PostSourceRow
+        var row = new PostSourceEntity
         {
             Id = Guid.CreateVersion7(now),
 
@@ -249,7 +249,7 @@ internal sealed class ModuleRegistrationBroker(ScfdDbContext db, TimeProvider ti
 
     /// <summary>Reads whether the instance keeps the row's catalog entry on: a row with no key, or an entry with no record or an
     /// <c>on</c> one, is on.</summary>
-    private async Task<bool> IsTurnedOnAsync(PostSourceRow row, CancellationToken cancellationToken) =>
+    private async Task<bool> IsTurnedOnAsync(PostSourceEntity row, CancellationToken cancellationToken) =>
         row.CatalogKey is not { } key || !await db.CatalogRecords.AsNoTracking().AnyAsync(record => record.Key == key && !record.IsTurnedOn, cancellationToken);
 
     /// <inheritdoc />
@@ -416,7 +416,7 @@ internal sealed class ModuleRegistrationBroker(ScfdDbContext db, TimeProvider ti
             return Result<PipelineModel>.Fail(RegistrationErrors.PipelineExists(scopeKey!));
 
         var now = Now();
-        var pipeline = new PipelineRow
+        var pipeline = new PipelineEntity
         {
             Id = Guid.CreateVersion7(now),
             
@@ -432,7 +432,7 @@ internal sealed class ModuleRegistrationBroker(ScfdDbContext db, TimeProvider ti
             StepOverrides = StoreJson.Write(declaration.Steps),
             CreatedAt = now,
         };
-        var schedules = declaration.Schedules.Select(schedule => new ScheduleRow
+        var schedules = declaration.Schedules.Select(schedule => new ScheduleEntity
         {
             Id = Guid.CreateVersion7(now),
             
@@ -523,7 +523,7 @@ internal sealed class ModuleRegistrationBroker(ScfdDbContext db, TimeProvider ti
             bool existed = row is not null;
             if (row is null)
             {
-                row = new ScheduleRow
+                row = new ScheduleEntity
                 {
                     Id = Guid.CreateVersion7(Now()), PipelineId = pipelineId,
                     Kind = spec.Kind, Mode = spec.Mode, TimeZone = spec.TimeZone, IsEnabled = spec.IsEnabled, CreatedAt = Now(),

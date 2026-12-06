@@ -1,10 +1,10 @@
 using WoW.Two.Sdk.Beta.Be.Data.Abstractions;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
 
-namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Persistence.Rows;
+namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Persistence.Entities;
 
 /// <summary>Maps a row of <c>scfd.post_sources</c>.</summary>
-internal sealed class PostSourceRow : IUpdatedTimeAuditable
+internal sealed class PostSourceEntity : IUpdatedTimeAuditable
 {
     public const string TableName = "post_sources";
 
