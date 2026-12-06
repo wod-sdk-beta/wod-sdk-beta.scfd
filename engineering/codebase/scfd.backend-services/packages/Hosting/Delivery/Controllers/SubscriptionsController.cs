@@ -73,10 +73,10 @@ public sealed class SubscriptionsController(ISender sender, CallerResolver calle
     /// <summary>Replaces a selector subscription's selector and re-judges its window on the same cursor.</summary>
     [HttpPut("{subscriptionId:guid}/selector")]
     [Authorize(Policy = ScfdScopeConstants.SubscriptionsManage)]
-    public async Task<IActionResult> SetSelector(Guid subscriptionId, [FromBody] SelectorUpdate change, CancellationToken ct)
+    public async Task<IActionResult> SetSelector(Guid subscriptionId, [FromBody] SelectorUpdate update, CancellationToken ct)
     {
         var resolvedCaller = await callers.ResolveAsync(User, ct);
-        var result = await sender.SendAsync(new SetSubscriptionSelectorCommand(subscriptionId, change, resolvedCaller), ct);
+        var result = await sender.SendAsync(new SetSubscriptionSelectorCommand(subscriptionId, update, resolvedCaller), ct);
 
         return result.Match<IActionResult>(
             success => Ok(ApiResponse<SelectorUpdateModel>.Ok(success.Data)),
@@ -86,10 +86,10 @@ public sealed class SubscriptionsController(ISender sender, CallerResolver calle
     /// <summary>Moves a subscription between active and suspended, or to archived, which is final.</summary>
     [HttpPut("{subscriptionId:guid}/state")]
     [Authorize(Policy = ScfdScopeConstants.SubscriptionsManage)]
-    public async Task<IActionResult> SetState(Guid subscriptionId, [FromBody] SubscriptionStateUpdate change, CancellationToken ct)
+    public async Task<IActionResult> SetState(Guid subscriptionId, [FromBody] SubscriptionStateUpdate update, CancellationToken ct)
     {
         var resolvedCaller = await callers.ResolveAsync(User, ct);
-        var result = await sender.SendAsync(new SetSubscriptionStateCommand(subscriptionId, change, resolvedCaller), ct);
+        var result = await sender.SendAsync(new SetSubscriptionStateCommand(subscriptionId, update, resolvedCaller), ct);
 
         return result.Match<IActionResult>(
             success => Ok(ApiResponse<SubscriptionModel>.Ok(success.Data)),
