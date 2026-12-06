@@ -44,38 +44,25 @@ internal sealed class ModuleDeliveryBroker(
         await using var transaction = await connection.BeginTransactionAsync(cancellationToken);
         await connection.LockPostsAsync(transaction, cancellationToken);
 
-        if (await connection.ScalarAsync(transaction,
-                "SELECT 1 FROM scfd.tenants WHERE id=@id AND state='active'", cancellationToken, ("id", declaration.TenantId)) is null)
+        if (!await PostgresSubscriptionRepository.IsTenantActiveAsync(connection, transaction, declaration.TenantId, cancellationToken))
             return Missing<SubscriptionModel>("Active tenant not found.");
-        if (await connection.ScalarAsync(transaction, "SELECT scope::text FROM scfd.pipelines WHERE id=@pipeline",
-                cancellationToken, ("pipeline", declaration.PipelineId)) is not string scopeJson)
+        if (await PostgresSubscriptionRepository.ReadPipelineScopeAsync(connection, transaction, declaration.PipelineId.Value, cancellationToken)
+            is not { } scopeJson)
             return Missing<SubscriptionModel>("Pipeline not found.");
 
         var now = time.GetUtcNow();
         now = now.AddTicks(-(now.Ticks % 10));
         var id = Guid.CreateVersion7(now);
-        await connection.ExecuteAsync(transaction, """
-            INSERT INTO scfd.subscriptions(id,tenant_id,pipeline_id,kind,mode,context,schema,filter_key,backfill,backfill_since,created_at)
-            VALUES(@id,@tenant,@pipeline,'channel','pull',CAST(@context AS jsonb),@schema,@filter,@backfill,@since,@now)
-            """, cancellationToken, ("id", id), ("tenant", declaration.TenantId), ("pipeline", declaration.PipelineId), ("context", StoreJson.Write(declaration.Context)), ("schema", declaration.Schema),
-            ("filter", declaration.FilterKey),
-            ("backfill", declaration.Backfill.ToString().ToLowerInvariant()), ("since", declaration.BackfillSinceUtc?.ToUniversalTime()), ("now", now));
+        await PostgresSubscriptionRepository.InsertChannelAsync(connection, transaction, id, declaration, now, cancellationToken);
 
         if (declaration.Backfill != BackfillMode.None)
         {
             var scope = StoreJson.Read(scopeJson, new PipelineScope());
             var posts = new SortedSet<Guid>();
-            await using (var command = connection.Command(transaction, """
-                             SELECT DISTINCT p.id,l.url FROM scfd.posts p JOIN scfd.post_links l ON l.post_id=p.id
-                             JOIN scfd.pipelines q ON q.post_source_id=l.post_source_id
-                             WHERE q.id=@pipeline AND p.merged_into IS NULL AND p.state='live'
-                               AND l.retired_at IS NULL AND (CAST(@since AS timestamptz) IS NULL OR p.first_seen_at>=@since)
-                             ORDER BY p.id
-                             """, ("pipeline", declaration.PipelineId), ("since", declaration.BackfillSinceUtc?.ToUniversalTime())))
-            await using (var reader = await command.ExecuteReaderAsync(cancellationToken))
-                while (await reader.ReadAsync(cancellationToken))
-                    if (scope.HasUrl(reader.GetString(1)))
-                        posts.Add(reader.GetGuid(0));
+            foreach (var (postId, url) in await PostgresSubscriptionRepository.ReadChannelPostsAsync(connection, transaction,
+                         declaration.PipelineId, declaration.BackfillSinceUtc, cancellationToken))
+                if (scope.HasUrl(url))
+                    posts.Add(postId);
             foreach (var chunk in posts.Chunk(DeliveryEventWriter.BackfillChunkSize))
             {
                 var read = await ModulePostBroker.ReadPostsAsync(listingMaps, connection, transaction, chunk, cancellationToken);
@@ -84,7 +71,7 @@ internal sealed class ModuleDeliveryBroker(
             }
         }
 
-        var model = (await ReadSubscriptionAsync(connection, transaction, id, cancellationToken))!;
+        var model = (await PostgresSubscriptionRepository.ReadAsync(connection, transaction, id, cancellationToken))!;
         await transaction.CommitAsync(cancellationToken);
 
         return Result<SubscriptionModel>.Ok(model);
@@ -94,7 +81,7 @@ internal sealed class ModuleDeliveryBroker(
     public async Task<Result<SubscriptionModel>> GetSubscriptionAsync(Guid subscriptionId, CancellationToken cancellationToken = default)
     {
         await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
-        var subscription = await ReadSubscriptionAsync(connection, null, subscriptionId, cancellationToken);
+        var subscription = await PostgresSubscriptionRepository.ReadAsync(connection, null, subscriptionId, cancellationToken);
 
         return subscription is null ? Missing<SubscriptionModel>("Subscription not found.") : Result<SubscriptionModel>.Ok(subscription);
     }
@@ -103,15 +90,8 @@ internal sealed class ModuleDeliveryBroker(
     public async Task<Result<IReadOnlyList<SubscriptionModel>>> ListSubscriptionsAsync(Guid? tenantId = null, CancellationToken cancellationToken = default)
     {
         await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
-        var subscriptions = new List<SubscriptionModel>();
-        await using var command = connection.Command(null, $"""
-            SELECT {SubscriptionColumns} FROM scfd.subscriptions
-            WHERE CAST(@tenant AS uuid) IS NULL OR tenant_id=@tenant ORDER BY created_at,id
-            """, ("tenant", tenantId));
-        await using var reader = await command.ExecuteReaderAsync(cancellationToken);
-        while (await reader.ReadAsync(cancellationToken)) subscriptions.Add(MapSubscription(reader));
 
-        return Result<IReadOnlyList<SubscriptionModel>>.Ok(subscriptions);
+        return Result<IReadOnlyList<SubscriptionModel>>.Ok(await PostgresSubscriptionRepository.ListAsync(connection, tenantId, cancellationToken));
     }
 
     /// <inheritdoc />
@@ -122,35 +102,26 @@ internal sealed class ModuleDeliveryBroker(
             return Invalid<CursorPage<DeliveryEvent>>("The cursor is malformed or belongs to a different subscription.");
 
         await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
-        var subscription = await ReadSubscriptionAsync(connection, null, subscriptionId, cancellationToken);
+        var subscription = await PostgresSubscriptionRepository.ReadAsync(connection, null, subscriptionId, cancellationToken);
 
         if (subscription is null) return Missing<CursorPage<DeliveryEvent>>("Subscription not found.");
 
         var rows = new List<(ulong TransactionId, long Id, DeliveryEvent Event)>();
-        await using (var command = connection.Command(null, """
-                         SELECT e.tx::text,e.id,e.event_id,e.item_id,e.type,e.occurred_at,e.post_id,e.revision,e.link_id,e.run_id,e.reason,e.payload::text,e.matched::text
-                         FROM scfd.subscription_event e WHERE e.subscription_id=@subscription
-                           AND e.tx < pg_snapshot_xmin(pg_current_snapshot())
-                           AND (e.tx,e.id) > (CAST(@tx AS xid8),@row)
-                         ORDER BY e.tx,e.id LIMIT @limit
-                         """, ("subscription", subscriptionId), ("tx", transactionId.ToString(System.Globalization.CultureInfo.InvariantCulture)), ("row", rowId), ("limit", limit + 1)))
-        await using (var reader = await command.ExecuteReaderAsync(cancellationToken))
-            while (await reader.ReadAsync(cancellationToken))
+        foreach (var row in await PostgresSubscriptionRepository.ReadEventsAsync(connection, subscriptionId, transactionId, rowId, limit + 1, cancellationToken))
+        {
+            var matched = row.Matched is null ? null : JsonSerializer.Deserialize<StoredMatch>(row.Matched, JsonOptionsConstants.Default);
+            var data = row.Payload is null ? (JsonElement?)null : RenderPayload(JsonSerializer.Deserialize<JsonElement>(row.Payload), subscription.Schema);
+            if (data is { } payload && matched?.Context is { } matchedContext)
+                data = WithContext(payload, matchedContext);
+            rows.Add((row.TransactionId, row.Id, new DeliveryEvent
             {
-                var matched = reader.IsDBNull(12) ? null : JsonSerializer.Deserialize<StoredMatch>(reader.GetString(12), JsonOptionsConstants.Default);
-                var data = reader.IsDBNull(11) ? (JsonElement?)null : RenderPayload(JsonSerializer.Deserialize<JsonElement>(reader.GetString(11)), subscription.Schema);
-                if (data is { } payload && matched?.Context is { } matchedContext)
-                    data = WithContext(payload, matchedContext);
-                rows.Add((ulong.Parse(reader.GetString(0), System.Globalization.CultureInfo.InvariantCulture), reader.GetInt64(1), new DeliveryEvent
-                {
-                    EventId = reader.GetGuid(2), ItemId = reader.GetString(3), SubscriptionId = subscriptionId, PipelineId = subscription.PipelineId, Type = DeliveryEventTypeExtensions.Parse(reader.GetString(4)),
-                    OccurredAtUtc = reader.GetFieldValue<DateTimeOffset>(5), PostId = reader.IsDBNull(6) ? null : reader.GetGuid(6),
-                    Revision = reader.IsDBNull(7) ? null : reader.GetInt32(7), LinkId = reader.IsDBNull(8) ? null : reader.GetGuid(8),
-                    RunId = reader.IsDBNull(9) ? null : reader.GetGuid(9), Reason = reader.IsDBNull(10) ? null : reader.GetString(10),
-                    Data = data, Context = subscription.Context,
-                    Match = matched is null ? null : new SubscriptionMatch { SelectorVersion = matched.SelectorVersion, Verdict = matched.Verdict, Clauses = matched.Clauses },
-                }));
-            }
+                EventId = row.EventId, ItemId = row.ItemId, SubscriptionId = subscriptionId, PipelineId = subscription.PipelineId, Type = DeliveryEventTypeExtensions.Parse(row.Type),
+                OccurredAtUtc = row.OccurredAt, PostId = row.PostId, Revision = row.Revision, LinkId = row.LinkId,
+                RunId = row.RunId, Reason = row.Reason,
+                Data = data, Context = subscription.Context,
+                Match = matched is null ? null : new SubscriptionMatch { SelectorVersion = matched.SelectorVersion, Verdict = matched.Verdict, Clauses = matched.Clauses },
+            }));
+        }
         var hasMore = rows.Count > limit;
         if (hasMore) rows.RemoveAt(rows.Count - 1);
         if (subscription.Schema == PostEnvelopeConstants.EventSchema
@@ -173,20 +144,12 @@ internal sealed class ModuleDeliveryBroker(
         await using var transaction = await connection.BeginTransactionAsync(cancellationToken);
 
         await connection.LockPostsAsync(transaction, cancellationToken);
-        string kind, state;
-        string? schema;
-        IReadOnlyDictionary<string, string> context;
-        int? storedVersion;
-        await using (var command = connection.Command(transaction,
-                         "SELECT kind,state,schema,context::text,selector_version FROM scfd.subscriptions WHERE id=@id", ("id", subscriptionId)))
-        await using (var reader = await command.ExecuteReaderAsync(cancellationToken))
-        {
-            if (!await reader.ReadAsync(cancellationToken)) return Missing<SelectorUpdateModel>("Subscription not found.");
 
-            kind = reader.GetString(0); state = reader.GetString(1); schema = reader.IsDBNull(2) ? null : reader.GetString(2);
-            context = StoreJson.Read(reader.GetString(3), new Dictionary<string, string>());
-            storedVersion = reader.IsDBNull(4) ? null : reader.GetInt32(4);
-        }
+        if (await PostgresSubscriptionRepository.ReadSelectorStateAsync(connection, transaction, subscriptionId, cancellationToken)
+            is not { } stored)
+            return Missing<SelectorUpdateModel>("Subscription not found.");
+
+        var (kind, state, schema, context, storedVersion) = stored;
 
         if (kind != "selector" || storedVersion is not { } version) return Invalid<SelectorUpdateModel>("Only a selector subscription has a selector.");
         if (state == "archived") return Conflict<SelectorUpdateModel>("An archived subscription cannot change its selector.");
@@ -205,9 +168,8 @@ internal sealed class ModuleDeliveryBroker(
 
         var json = StoreJson.Write(selector);
 
-        if (await connection.ScalarAsync(transaction, "SELECT selector = CAST(@selector AS jsonb) FROM scfd.subscriptions WHERE id=@id",
-                cancellationToken, ("id", subscriptionId), ("selector", json)) is true)
-            return Result<SelectorUpdateModel>.Ok(new SelectorUpdateModel { Subscription = (await ReadSubscriptionAsync(connection, transaction, subscriptionId, cancellationToken))!, IsUpdated = false });
+        if (await PostgresSubscriptionRepository.IsSelectorStoredAsync(connection, transaction, subscriptionId, json, cancellationToken))
+            return Result<SelectorUpdateModel>.Ok(new SelectorUpdateModel { Subscription = (await PostgresSubscriptionRepository.ReadAsync(connection, transaction, subscriptionId, cancellationToken))!, IsUpdated = false });
 
         var candidates = await PostgresSelectorRepository.ReadWindowAsync(connection, transaction, subscriptionId, window,
             SelectorRules.MaxWindowPosts + 1, cancellationToken);
@@ -216,8 +178,7 @@ internal sealed class ModuleDeliveryBroker(
             return Invalid<SelectorUpdateModel>($"The window holds more than {SelectorRules.MaxWindowPosts} posts; narrow it.");
 
         var next = version + 1;
-        await connection.ExecuteAsync(transaction, "UPDATE scfd.subscriptions SET selector=CAST(@selector AS jsonb),selector_version=@version WHERE id=@id",
-            cancellationToken, ("id", subscriptionId), ("selector", json), ("version", next));
+        await PostgresSubscriptionRepository.UpdateSelectorAsync(connection, transaction, subscriptionId, json, next, cancellationToken);
         var scope = await PostgresSelectorRepository.ReadScopeAsync(connection, transaction, [selector], cancellationToken);
         string suffix = $":s{next}";
         int considered = 0, newMatches = 0, unmatched = 0, rematched = 0, pending = 0;
@@ -243,8 +204,8 @@ internal sealed class ModuleDeliveryBroker(
             else if (type == DeliveryEventType.PostUnmatched) unmatched++;
             else rematched++;
         }
-        await InsertSelectorVersionAsync(connection, transaction, subscriptionId, next, json, window, (considered, newMatches, unmatched, rematched, pending), update.UpdatedBy, now, cancellationToken);
-        var model = (await ReadSubscriptionAsync(connection, transaction, subscriptionId, cancellationToken))!;
+        await PostgresSubscriptionRepository.InsertSelectorVersionAsync(connection, transaction, subscriptionId, next, json, window, (considered, newMatches, unmatched, rematched, pending), update.UpdatedBy, now, cancellationToken);
+        var model = (await PostgresSubscriptionRepository.ReadAsync(connection, transaction, subscriptionId, cancellationToken))!;
         await transaction.CommitAsync(cancellationToken);
         await RunHooksAsync(subscriptionId, window, cancellationToken);
 
@@ -265,7 +226,7 @@ internal sealed class ModuleDeliveryBroker(
 
         await connection.LockPostsAsync(transaction, cancellationToken);
 
-        if (await connection.ScalarAsync(transaction, "SELECT state FROM scfd.subscriptions WHERE id=@id", cancellationToken, ("id", subscriptionId)) is not string current)
+        if (await PostgresSubscriptionRepository.ReadStateAsync(connection, transaction, subscriptionId, cancellationToken) is not { } current)
             return Missing<SubscriptionModel>("Subscription not found.");
 
         var wanted = state.ToString().ToLowerInvariant();
@@ -273,10 +234,9 @@ internal sealed class ModuleDeliveryBroker(
         {
             if (current == "archived") return Conflict<SubscriptionModel>("An archived subscription stays archived.");
 
-            await connection.ExecuteAsync(transaction, "UPDATE scfd.subscriptions SET state=@state WHERE id=@id", cancellationToken,
-                ("id", subscriptionId), ("state", wanted));
+            await PostgresSubscriptionRepository.UpdateStateAsync(connection, transaction, subscriptionId, wanted, cancellationToken);
         }
-        var model = (await ReadSubscriptionAsync(connection, transaction, subscriptionId, cancellationToken))!;
+        var model = (await PostgresSubscriptionRepository.ReadAsync(connection, transaction, subscriptionId, cancellationToken))!;
         await transaction.CommitAsync(cancellationToken);
 
         return Result<SubscriptionModel>.Ok(model);
@@ -299,11 +259,9 @@ internal sealed class ModuleDeliveryBroker(
         await using var transaction = await connection.BeginTransactionAsync(cancellationToken);
         await connection.LockPostsAsync(transaction, cancellationToken);
 
-        if (await connection.ScalarAsync(transaction,
-                "SELECT 1 FROM scfd.tenants WHERE id=@id AND state='active'", cancellationToken, ("id", declaration.TenantId)) is null)
+        if (!await PostgresSubscriptionRepository.IsTenantActiveAsync(connection, transaction, declaration.TenantId, cancellationToken))
             return Missing<SubscriptionModel>("Active tenant not found.");
-        if (await connection.ScalarAsync(transaction, "SELECT 1 FROM scfd.subscriptions WHERE tenant_id=@tenant AND name=@name AND state<>'archived'",
-                cancellationToken, ("tenant", declaration.TenantId), ("name", declaration.Name)) is not null)
+        if (await PostgresSubscriptionRepository.IsNameTakenAsync(connection, transaction, declaration.TenantId, declaration.Name, cancellationToken))
             return Conflict<SubscriptionModel>($"The tenant already has a subscription named '{declaration.Name}'.");
         if (await PostgresSelectorRepository.ValidateAsync(connection, transaction, selector, cancellationToken) is { } problem)
             return Invalid<SubscriptionModel>(problem);
@@ -315,11 +273,7 @@ internal sealed class ModuleDeliveryBroker(
 
         try
         {
-            await connection.ExecuteAsync(transaction, """
-                INSERT INTO scfd.subscriptions(id,tenant_id,pipeline_id,kind,mode,context,schema,backfill,backfill_since,name,selector,selector_version,created_at)
-                VALUES(@id,@tenant,NULL,'selector','pull',CAST(@context AS jsonb),@schema,@backfill,@since,@name,CAST(@selector AS jsonb),1,@now)
-                """, cancellationToken, ("id", id), ("tenant", declaration.TenantId), ("context", StoreJson.Write(declaration.Context)), ("schema", declaration.Schema),
-                ("backfill", declaration.Backfill.ToString().ToLowerInvariant()), ("since", since), ("name", declaration.Name), ("selector", json), ("now", now));
+            await PostgresSubscriptionRepository.InsertSelectorAsync(connection, transaction, id, declaration, since, json, now, cancellationToken);
         }
         catch (PostgresException exception) when (exception.SqlState == PostgresErrorCodes.UniqueViolation)
         {
@@ -331,15 +285,7 @@ internal sealed class ModuleDeliveryBroker(
         if (declaration.Backfill != BackfillMode.None)
         {
             var scope = await PostgresSelectorRepository.ReadScopeAsync(connection, transaction, [selector], cancellationToken);
-            var posts = new List<Guid>();
-            await using (var command = connection.Command(transaction, """
-                             SELECT p.id FROM scfd.posts p
-                             WHERE p.merged_into IS NULL AND p.purged_at IS NULL AND p.state='live'
-                               AND (CAST(@since AS timestamptz) IS NULL OR p.first_seen_at>=@since)
-                             ORDER BY p.first_seen_at,p.id
-                             """, ("since", since)))
-            await using (var reader = await command.ExecuteReaderAsync(cancellationToken))
-                while (await reader.ReadAsync(cancellationToken)) posts.Add(reader.GetGuid(0));
+            var posts = await PostgresSubscriptionRepository.ReadLivePostIdsAsync(connection, transaction, since, cancellationToken);
             foreach (var chunk in posts.Chunk(DeliveryEventWriter.BackfillChunkSize))
             {
                 var events = new List<DeliveryBackfillEvent>();
@@ -355,23 +301,14 @@ internal sealed class ModuleDeliveryBroker(
                 newMatches += await DeliveryEventWriter.AppendBackfillAsync(connection, transaction, id, events, now, cancellationToken);
             }
         }
-        await InsertSelectorVersionAsync(connection, transaction, id, 1, json, since, (considered, newMatches, 0, 0, pending), null, now, cancellationToken);
+        await PostgresSubscriptionRepository.InsertSelectorVersionAsync(connection, transaction, id, 1, json, since, (considered, newMatches, 0, 0, pending), null, now, cancellationToken);
 
-        var model = (await ReadSubscriptionAsync(connection, transaction, id, cancellationToken))!;
+        var model = (await PostgresSubscriptionRepository.ReadAsync(connection, transaction, id, cancellationToken))!;
         await transaction.CommitAsync(cancellationToken);
         await RunHooksAsync(id, since, cancellationToken);
 
         return Result<SubscriptionModel>.Ok(model);
     }
-
-    /// <summary>Records one selector version in the subscription's history, with the window it re-judged and what that wrote.</summary>
-    private static Task<int> InsertSelectorVersionAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid subscriptionId, int version, string selector,
-        DateTimeOffset? window, (int Considered, int NewMatches, int Unmatched, int Rematched, int Pending) counts, string? updatedBy, DateTimeOffset now, CancellationToken ct) =>
-        connection.ExecuteAsync(transaction, """
-            INSERT INTO scfd.subscription_selectors(subscription_id,version,selector,window_since,counts,updated_by,created_at)
-            VALUES(@subscription,@version,CAST(@selector AS jsonb),@window,CAST(@counts AS jsonb),@by,@now)
-            """, ct, ("subscription", subscriptionId), ("version", version), ("selector", selector), ("window", window), ("by", updatedBy), ("now", now),
-            ("counts", StoreJson.Write(new { considered = counts.Considered, newMatches = counts.NewMatches, unmatched = counts.Unmatched, rematched = counts.Rematched, pending = counts.Pending })));
 
     /// <summary>Calls each selector-change hook after the change committed; a hook that fails is logged and never fails the write.</summary>
     private async Task RunHooksAsync(Guid subscriptionId, DateTimeOffset? windowSinceUtc, CancellationToken cancellationToken)
@@ -408,31 +345,6 @@ internal sealed class ModuleDeliveryBroker(
         var now = time.GetUtcNow();
         return now.AddTicks(-(now.Ticks % 10));
     }
-
-    private const string SubscriptionColumns =
-        "id,tenant_id,pipeline_id,context::text,schema,backfill,state,created_at,filter_key,kind,name,selector::text,selector_version";
-
-    private static async Task<SubscriptionModel?> ReadSubscriptionAsync(NpgsqlConnection connection, NpgsqlTransaction? transaction, Guid id, CancellationToken ct)
-    {
-        await using var command = connection.Command(transaction, $"SELECT {SubscriptionColumns} FROM scfd.subscriptions WHERE id=@id", ("id", id));
-        await using var reader = await command.ExecuteReaderAsync(ct);
-
-        return !await reader.ReadAsync(ct) ? null : MapSubscription(reader);
-    }
-
-    /// <summary>Maps the current row of a <see cref="SubscriptionColumns"/> read.</summary>
-    private static SubscriptionModel MapSubscription(NpgsqlDataReader reader) => new()
-    {
-        Id = reader.GetGuid(0), TenantId = reader.GetGuid(1), PipelineId = reader.IsDBNull(2) ? null : reader.GetGuid(2),
-        Kind = Enum.Parse<SubscriptionKind>(reader.GetString(9), true),
-        Mode = DeliveryMode.Pull, Context = StoreJson.Read(reader.GetString(3), new Dictionary<string, string>()),
-        Schema = reader.IsDBNull(4) ? null : reader.GetString(4), Backfill = Enum.Parse<BackfillMode>(reader.GetString(5), true),
-        State = Enum.Parse<SubscriptionState>(reader.GetString(6), true), CreatedAtUtc = reader.GetFieldValue<DateTimeOffset>(7),
-        FilterKey = reader.IsDBNull(8) ? null : reader.GetString(8),
-        Name = reader.IsDBNull(10) ? null : reader.GetString(10),
-        Selector = reader.IsDBNull(11) ? null : PostgresSelectorRepository.ReadSelector(reader.GetString(11)),
-        SelectorVersion = reader.IsDBNull(12) ? null : reader.GetInt32(12),
-    };
 
     private static string EncodeCursor(Guid subscriptionId, ulong transactionId, long rowId) =>
         Convert.ToBase64String(Encoding.UTF8.GetBytes($"{subscriptionId:N}:{transactionId}:{rowId}"));
