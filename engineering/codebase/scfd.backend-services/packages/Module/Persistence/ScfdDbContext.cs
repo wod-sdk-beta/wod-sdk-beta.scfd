@@ -19,47 +19,52 @@ internal sealed class ScfdDbContext(DbContextOptions<ScfdDbContext> options) : D
     /// <summary>Holds the Postgres schema every SCFD table lives in (032-scfd-schema).</summary>
     public const string Schema = "scfd";
 
+    #region Sources
+
     /// <summary>Holds the table of the Sources family's <see cref="PostPublisherEntity"/>.</summary>
     private const string PostPublishersTable = "post_publishers";
+
+    public DbSet<CheckPolicyEntity> CheckPolicies => Set<CheckPolicyEntity>();
+
+    public DbSet<PostPublisherEntity> PostPublishers => Set<PostPublisherEntity>();
+
+    public DbSet<PostSourceEntity> PostSources => Set<PostSourceEntity>();
+
+    public DbSet<CatalogRecordEntity> CatalogRecords => Set<CatalogRecordEntity>();
+
+    #endregion
+
+    #region Source collection
+
+    public DbSet<PipelineEntity> Pipelines => Set<PipelineEntity>();
+
+    public DbSet<ScheduleEntity> Schedules => Set<ScheduleEntity>();
+
+    #endregion
+
+    #region Access
 
     public DbSet<TenantEntity> Tenants => Set<TenantEntity>();
 
     public DbSet<ApiKeyEntity> ApiKeys => Set<ApiKeyEntity>();
 
-    public DbSet<CheckPolicyEntity> CheckPolicies => Set<CheckPolicyEntity>();
-
-    public DbSet<PostSourceEntity> PostSources => Set<PostSourceEntity>();
-
-    public DbSet<PostPublisherEntity> PostPublishers => Set<PostPublisherEntity>();
-
-    public DbSet<CatalogRecordEntity> CatalogRecords => Set<CatalogRecordEntity>();
-
-    public DbSet<PipelineEntity> Pipelines => Set<PipelineEntity>();
-
-    public DbSet<ScheduleEntity> Schedules => Set<ScheduleEntity>();
+    #endregion
 
     /// <inheritdoc />
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         modelBuilder.HasDefaultSchema(Schema);
 
-        var tenant = modelBuilder.Entity<TenantEntity>().ToTable(TenantEntity.TableName);
-        tenant.HasKey(row => row.Id);
-        tenant.Property(row => row.State).HasConversion(Text<TenantState>());
-
-        var key = modelBuilder.Entity<ApiKeyEntity>().ToTable(ApiKeyEntity.TableName);
-        key.HasKey(row => row.Id);
-
         var checkPolicy = modelBuilder.Entity<CheckPolicyEntity>().ToTable(CheckPolicyEntity.TableName);
         checkPolicy.HasKey(row => row.Id);
+
+        var publisher = modelBuilder.Entity<PostPublisherEntity>().ToTable(PostPublishersTable);
+        publisher.HasKey(row => row.Id);
 
         var source = modelBuilder.Entity<PostSourceEntity>().ToTable(PostSourceEntity.TableName);
         source.HasKey(row => row.Id);
         source.Property(row => row.ModelProcessing).HasConversion(Text<ModelProcessingMode>());
         Jsonb(source.Property(row => row.CapabilityPolicy));
-
-        var publisher = modelBuilder.Entity<PostPublisherEntity>().ToTable(PostPublishersTable);
-        publisher.HasKey(row => row.Id);
 
         var catalog = modelBuilder.Entity<CatalogRecordEntity>().ToTable(CatalogRecordEntity.TableName);
         catalog.HasKey(row => row.Key);
@@ -80,6 +85,13 @@ internal sealed class ScfdDbContext(DbContextOptions<ScfdDbContext> options) : D
         schedule.Property(row => row.Kind).HasConversion(Text<WorkKind>());
         schedule.Property(row => row.Mode).HasConversion(Text<ScheduleMode>());
         schedule.Property(row => row.StageOptions).HasColumnType("jsonb");
+
+        var tenant = modelBuilder.Entity<TenantEntity>().ToTable(TenantEntity.TableName);
+        tenant.HasKey(row => row.Id);
+        tenant.Property(row => row.State).HasConversion(Text<TenantState>());
+
+        var key = modelBuilder.Entity<ApiKeyEntity>().ToTable(ApiKeyEntity.TableName);
+        key.HasKey(row => row.Id);
     }
 
     /// <summary>Converts an enum to the snake_case text the schema's CHECK constraints name; a native enum column needs none
