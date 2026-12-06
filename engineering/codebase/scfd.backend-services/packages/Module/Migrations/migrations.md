@@ -207,11 +207,22 @@ pair; a change takes the next free number. Source readers add no schema.
   in `extras.schemaOrg.{anons,instagram}` and in the event mapper's copy `extras.event.schemaOrg`, of `scfd.posts.base`,
   `scfd.link_readings.fields` and `scfd.subscription_event.payload.base`; a delivered post's links keep the Domtut fields too
   (`scfd.subscription_event.payload.links[].sourceFields`). The Telegram reader's `edited` is `wasEdited` in a
-  capture's evidence, which no post stores. A capture's content projection is hashed, so the Anons projection keeps
-  `timeConflict` and the Telegram projection keeps `edited`, the names the stored hashes were taken from; no `num_sig` or
-  duplicate identity holds a renamed key. It first records each rename in `scfd.reader_key_rewrites` (`target`, `row_id`,
-  `path`, `new_name`). Its Rollback renames only the recorded keys back, skips a row that is gone and drops the table.
-  Decided 2026-12-06.
+  capture's evidence. A post stores the page metadata the reader returns as `extras.openGraph`, so `edited` and the
+  Instagram `requiresReview` are also stored there; 074 left those two copies and `075-opengraph-reader-keys` renames
+  them. A capture's content projection is hashed, so the Anons projection keeps `timeConflict` and the Telegram
+  projection keeps `edited`, the names the stored hashes were taken from; no `num_sig` or duplicate identity holds a
+  renamed key. It first records each rename in `scfd.reader_key_rewrites` (`target`, `row_id`, `path`, `new_name`). Its
+  Rollback renames only the recorded keys back, skips a row that is gone and drops the table. Decided 2026-12-06.
+- A reader's page metadata keeps its evidence (`075-opengraph-reader-keys`): the extractor stores the metadata a reader
+  returns as `extras.openGraph`, and the Instagram and Telegram evidence sits beside it. `extras.openGraph.instagram`
+  `requiresReview` (a post that is not an announcement) is `isReviewRequired` and `extras.openGraph.telegram.edited` (every
+  Telegram post) is `wasEdited`, in the three envelopes 074 walked: `scfd.posts.base`, `scfd.link_readings.fields` and
+  `scfd.subscription_event.payload.base`. A name is renamed only when the old key is there and the new one is not. It
+  leaves on purpose every key outside those two paths: other schemas' own keys (`extras.openGraph.other.*`,
+  `extras.other.timeConflict`, `extras.source.fields.priceNegotiable` of `other.ad.v1`) and the hashed projections'
+  `extras.feed.telegram.edited`. It first records each rename in `scfd.opengraph_key_rewrites` (`target`, `row_id`,
+  `path`, `new_name`). Its Rollback renames only the recorded keys back, skips a row that is gone or a document that no
+  longer holds the key, drops the table and keeps a key written since. Decided 2026-12-06.
 - A new table is created as `scfd.<plain name>`. The unified listings table will be `scfd.residential`; it does not
   exist yet.
 - No plain name is a Postgres reserved word, so every object kept its old name minus `harvest_`.
