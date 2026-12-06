@@ -91,7 +91,7 @@ public sealed class FeedCaptureReader : ICaptureReader
             }
 
             // Most feeds are a moving window, so their missing entries do not prove deletion.
-            return Task.FromResult(Result<CaptureReadResult>.Ok(new() { Captures = captures, Complete = false }));
+            return Task.FromResult(Result<CaptureReadResult>.Ok(new() { Captures = captures, IsComplete = false }));
         }
         catch (XmlException) { return Task.FromResult(ReaderSupport.Invalid("RSS or Atom")); }
     }
@@ -147,7 +147,7 @@ public sealed class FeedCaptureReader : ICaptureReader
             }
 
             // Like RSS and Atom, this page is a window. Absence supplies no deletion evidence.
-            return Result<CaptureReadResult>.Ok(new() { Captures = captures, Complete = false });
+            return Result<CaptureReadResult>.Ok(new() { Captures = captures, IsComplete = false });
         }
         catch (JsonException) { return ReaderSupport.Invalid("JSON Feed"); }
     }

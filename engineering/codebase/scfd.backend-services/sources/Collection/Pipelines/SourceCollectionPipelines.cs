@@ -68,7 +68,7 @@ internal sealed class SourceCollectionPipelines(
     {
         var request = settings.Request! with { Cursor = null };
         int pages = 0, items = 0, handled = 0, skipped = 0, failed = 0;
-        bool complete = false;
+        bool isComplete = false;
         var resourceUsage = new FetchResourceUsage();
 
         while (pages < settings.MaxPages)
@@ -111,13 +111,13 @@ internal sealed class SourceCollectionPipelines(
 
             if (page.Next is null)
             {
-                complete = true;
+                isComplete = true;
                 break;
             }
             request = request with { Cursor = page.Next };
         }
 
-        return Result<SourceCollectionPipelineRun>.Ok(new SourceCollectionPipelineRun(name, pages, items, handled, skipped, failed, complete, resourceUsage));
+        return Result<SourceCollectionPipelineRun>.Ok(new SourceCollectionPipelineRun(name, pages, items, handled, skipped, failed, isComplete, resourceUsage));
     }
 
     /// <summary>Hashes what the catalog shows of an ad, so a changed price or title reads the ad again.</summary>

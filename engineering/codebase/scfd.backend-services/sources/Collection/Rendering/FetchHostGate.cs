@@ -28,7 +28,7 @@ internal sealed class FetchHostGate(
         FetchedDocument? answered = null;
         var routes = new ReadRoutes(transports, request.Uri, async (uri, token) => answered = await read(uri, token));
         var fetcher = new PageFetcher(new SourceFetchClientFactory(routes, hosts, options, challenges, clock, robotsByRoute), clock);
-        var response = await fetcher.FetchAsync(request with { Cookies = null, CacheResponse = false, HtmlPrefixPolicy = null }, cancellationToken);
+        var response = await fetcher.FetchAsync(request with { Cookies = null, ShouldCacheResponse = false, HtmlPrefixPolicy = null }, cancellationToken);
 
         if (answered is null || response.Document is not { } document)
             return response;
@@ -65,7 +65,7 @@ internal sealed class FetchHostGate(
         public string RouteKey => route.RouteKey;
 
         /// <inheritdoc />
-        public bool CachesRobotsByRoute => route.CachesRobotsByRoute;
+        public bool IsRobotsCachedByRoute => route.IsRobotsCachedByRoute;
 
         /// <inheritdoc />
         public bool IsAllowed(Uri destination) => route.IsAllowed(destination);

@@ -4,7 +4,7 @@ namespace WoW.Two.Sdk.Beta.Be.Sources.Fetching;
 public interface IFetchHtmlPrefixPolicy
 {
     /// <summary>Checks whether this public destination can be read as a prefix.</summary>
-    bool AllowsPrefix(Uri destination);
+    bool IsPrefixAllowed(Uri destination);
 
     /// <summary>Checks whether the UTF-8 prefix contains all the markup the reader needs.</summary>
     /// <param name="destination">The final response URL.</param>

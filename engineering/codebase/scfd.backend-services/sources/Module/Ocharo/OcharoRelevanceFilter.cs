@@ -34,11 +34,11 @@ public sealed class OcharoRelevanceFilter : IDeliveryPostFilter
     public string Key => FilterKey;
 
     /// <inheritdoc />
-    public bool IsMatch(PostEnvelope envelope) => rules.IsMatch(envelope) || InPair(envelope);
+    public bool IsMatch(PostEnvelope envelope) => rules.IsMatch(envelope) || IsInPair(envelope);
 
     /// <summary>Whether the model tagged the post an event under <c>style-fashion</c> at <see cref="MinConfidence"/> or
     /// above.</summary>
-    internal static bool InPair(PostEnvelope envelope) =>
+    internal static bool IsInPair(PostEnvelope envelope) =>
         HasModelTag(envelope, PostTagsConstants.TypeTagPrefix + Wanted.SubjectType)
         && HasModelTag(envelope, PostTagsConstants.DomainTagPrefix + Wanted.Domain);
 

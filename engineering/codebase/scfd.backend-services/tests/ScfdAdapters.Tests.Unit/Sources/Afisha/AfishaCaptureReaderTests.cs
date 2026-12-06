@@ -288,7 +288,7 @@ public sealed class AfishaCaptureReaderTests
 
         CaptureReadResult result = await Read(html, "https://www.afisha.uz/ru/fashion");
 
-        result.Complete.Should().BeFalse();
+        result.IsComplete.Should().BeFalse();
         result.Captures.Should().BeEmpty();
         result.Discovered.Should().HaveCount(2).And.OnlyContain(item => !item.IsListing);
         result.Discovered.Should().Contain(item => item.Url == Article);

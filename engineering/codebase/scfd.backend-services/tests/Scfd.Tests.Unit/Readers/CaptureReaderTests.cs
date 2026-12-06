@@ -83,7 +83,7 @@ public sealed class CaptureReaderTests
         result.Data().Captures.Should().BeEmpty();
         result.Data().Discovered.Should().ContainSingle();
         result.Data().Discovered[0].IsListing.Should().BeTrue();
-        result.Data().Complete.Should().BeTrue();
+        result.Data().IsComplete.Should().BeTrue();
     }
 
     [Fact]
@@ -115,7 +115,7 @@ public sealed class CaptureReaderTests
         result.Data().Captures[0].ExternalKey.Should().Be("post-17");
         result.Data().Captures[0].Structured[0].GetProperty("text").GetString().Should().Be("Вход бесплатный");
         result.Data().Captures[0].Media.Should().ContainSingle();
-        result.Data().Complete.Should().BeFalse();
+        result.Data().IsComplete.Should().BeFalse();
     }
 
     [Fact]

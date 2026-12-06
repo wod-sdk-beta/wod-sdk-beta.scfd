@@ -94,7 +94,7 @@ public sealed class FakePageFetcher(TimeProvider? clock = null) : IPageFetcher
             var document = Document(request.Uri, page.Status, page.Body, page.ContentType);
             return Task.FromResult(new FetchResponse
             {
-                Outcome = outcome, Document = document, NotModified = page.Status == 304,
+                Outcome = outcome, Document = document, IsNotModified = page.Status == 304,
                 ResourceUsage = new FetchResourceUsage { Requests = 1, Bytes = document.Body.Length },
             });
         }

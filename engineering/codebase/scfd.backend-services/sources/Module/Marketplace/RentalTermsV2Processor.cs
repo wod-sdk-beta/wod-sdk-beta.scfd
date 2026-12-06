@@ -127,7 +127,7 @@ internal sealed class RentalTermsV2Processor(IServiceProvider services, IOptions
     {
         if (!input.PostSource.IsAiAllowed)
             return AppErrorFactory.Forbidden("Model processing is disabled for this source.");
-        if (!CanServe(input.PostSource) || ExplicitNonRental(input))
+        if (!CanServe(input.PostSource) || IsExplicitNonRental(input))
             return AppErrorFactory.Validation("The rental-terms processor requires an OLX rental reading.");
 
         return ConfigurationError(input.Model, input.PromptVersion);
@@ -153,7 +153,7 @@ internal sealed class RentalTermsV2Processor(IServiceProvider services, IOptions
 
         if (await prompts.GetUseCaseAsync(RentalTermsDefinition.UseCase, cancellationToken) is not
                 Result<UseCaseModel>.Success { Value: { PromptMode: PromptMode.Versioned, KeepOutputs: false } useCase }
-            || !SchemaMatches(useCase.OutputSchema))
+            || !IsSchemaMatch(useCase.OutputSchema))
             return null;
 
         int separator = route.IndexOf('/');
@@ -167,7 +167,7 @@ internal sealed class RentalTermsV2Processor(IServiceProvider services, IOptions
         return null;
     }
 
-    private static bool SchemaMatches(string? schema)
+    private static bool IsSchemaMatch(string? schema)
     {
         if (string.IsNullOrWhiteSpace(schema))
             return false;
@@ -191,7 +191,7 @@ internal sealed class RentalTermsV2Processor(IServiceProvider services, IOptions
         return separator > 0 && separator < route.Length - 1;
     }
 
-    private static bool ExplicitNonRental(CaptureProcessInput input)
+    private static bool IsExplicitNonRental(CaptureProcessInput input)
     {
         if (!input.Extras.TryGetValue("listing", out var raw) || ListingProjection.Read(raw) is not { } listing)
             return false;

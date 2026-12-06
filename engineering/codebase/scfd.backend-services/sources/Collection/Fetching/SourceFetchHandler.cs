@@ -66,9 +66,9 @@ internal sealed class SourceFetchHandler(
             if (!route.IsAllowed(uri))
                 return Synthetic(request, FetchOutcome.InvalidRedirect, HttpStatusCode.BadRequest, "Configured route does not allow the destination.");
 
-            bool sharedCache = !route.IsPrivate && route.Cookies is null
+            bool isSharedCache = !route.IsPrivate && route.Cookies is null
                 && !request.Headers.Contains("Authorization") && !request.Headers.Contains("Cookie");
-            var robotsState = RobotsState(request, route, sharedCache, lease.State, uri.IdnHost.TrimEnd('.').ToLowerInvariant());
+            var robotsState = RobotsState(request, route, isSharedCache, lease.State, uri.IdnHost.TrimEnd('.').ToLowerInvariant());
             TimeSpan gap = options.MinimumDelay;
             if (TimeSpan.FromMilliseconds(lease.State.MinimumDelayMilliseconds) > gap)
                 gap = TimeSpan.FromMilliseconds(lease.State.MinimumDelayMilliseconds);
@@ -97,7 +97,7 @@ internal sealed class SourceFetchHandler(
                         return Synthetic(request, FetchOutcome.RobotsDisallowed, HttpStatusCode.Forbidden, "Host robots policy disallows this path.");
                 }
 
-                var validators = sharedCache && policy.CacheResponse ? await lease.GetValidatorsAsync(uri.AbsoluteUri, cancellationToken) : null;
+                var validators = isSharedCache && policy.ShouldCacheResponse ? await lease.GetValidatorsAsync(uri.AbsoluteUri, cancellationToken) : null;
                 HttpResponseMessage response = await ReadNetworkAsync(uri, route, request.Method, request, validators, lease, gap, resourceUsage, cancellationToken);
                 int status = (int)response.StatusCode;
 
@@ -155,7 +155,7 @@ internal sealed class SourceFetchHandler(
                     lease.State.RetryAfterUntil = retryAfter is { } wait ? clock.GetUtcNow() + wait : null;
                     lease.State.AdaptiveDelayMilliseconds = Math.Max((int)options.MinimumDelay.TotalMilliseconds,
                         (int)(lease.State.AdaptiveDelayMilliseconds * 0.9));
-                    if (response.IsSuccessStatusCode && request.Method == HttpMethod.Get && sharedCache && policy.CacheResponse)
+                    if (response.IsSuccessStatusCode && request.Method == HttpMethod.Get && isSharedCache && policy.ShouldCacheResponse)
                     {
                         bool cacheable = !SourceFetchMetadata.IsBodyPrefix(response)
                             && response.Headers.CacheControl?.NoStore != true && response.Headers.CacheControl?.Private != true
@@ -175,7 +175,7 @@ internal sealed class SourceFetchHandler(
             return Synthetic(request, FetchOutcome.CapabilityUnavailable, HttpStatusCode.ServiceUnavailable,
                 "The configured route or session is unavailable. Check its provider settings.");
         }
-        catch (HttpRequestException error) when (BlockedDestination(error))
+        catch (HttpRequestException error) when (IsBlockedDestination(error))
         {
             return Synthetic(request, FetchOutcome.InvalidRedirect, HttpStatusCode.BadRequest, "Destination failed the public-network policy.");
         }
@@ -288,7 +288,7 @@ internal sealed class SourceFetchHandler(
             return Synthetic(request, FetchOutcome.CapabilityUnavailable, HttpStatusCode.ServiceUnavailable,
                 "The configured route or session is unavailable. Check its provider settings.");
         }
-        catch (HttpRequestException error) when (BlockedDestination(error))
+        catch (HttpRequestException error) when (IsBlockedDestination(error))
         {
             return Synthetic(request, FetchOutcome.InvalidRedirect, HttpStatusCode.BadRequest, "Destination failed the public-network policy.");
         }
@@ -339,9 +339,9 @@ internal sealed class SourceFetchHandler(
             if (!route.IsAllowed(uri))
                 return new(Synthetic(request, FetchOutcome.InvalidRedirect, HttpStatusCode.BadRequest, "Configured route does not allow the destination."));
 
-            bool sharedCache = !route.IsPrivate && route.Cookies is null
+            bool isSharedCache = !route.IsPrivate && route.Cookies is null
                 && !request.Headers.Contains("Authorization") && !request.Headers.Contains("Cookie");
-            var robotsState = RobotsState(request, route, sharedCache, lease.State, host);
+            var robotsState = RobotsState(request, route, isSharedCache, lease.State, host);
             TimeSpan gap;
             TimeSpan adaptive = TimeSpan.FromMilliseconds(lease.State.AdaptiveDelayMilliseconds);
             if (pace.Gap is { } own)
@@ -383,12 +383,12 @@ internal sealed class SourceFetchHandler(
                     return new(Synthetic(request, FetchOutcome.RobotsDisallowed, HttpStatusCode.Forbidden, "Host robots policy disallows this path."));
             }
 
-            var validators = sharedCache && policy.CacheResponse ? await lease.GetValidatorsAsync(uri.AbsoluteUri, cancellationToken) : null;
+            var validators = isSharedCache && policy.ShouldCacheResponse ? await lease.GetValidatorsAsync(uri.AbsoluteUri, cancellationToken) : null;
             var start = clock.GetUtcNow();
             if (lease.State.NextAllowedAt > start)
                 start = lease.State.NextAllowedAt;
             lease.State.NextAllowedAt = start + gap;
-            return new(null, start, validators, sharedCache);
+            return new(null, start, validators, isSharedCache);
         }
         finally
         {
@@ -473,7 +473,7 @@ internal sealed class SourceFetchHandler(
             state.RetryAfterUntil = state.RetryAfterUntil is { } siblings && siblings > reserved.Start ? Later(siblings, stated) : stated;
             state.AdaptiveDelayMilliseconds = Math.Max((int)options.MinimumDelay.TotalMilliseconds,
                 (int)(state.AdaptiveDelayMilliseconds * 0.9));
-            if (response.IsSuccessStatusCode && method == HttpMethod.Get && reserved.SharedCache && policy.CacheResponse)
+            if (response.IsSuccessStatusCode && method == HttpMethod.Get && reserved.IsSharedCache && policy.ShouldCacheResponse)
             {
                 bool cacheable = !SourceFetchMetadata.IsBodyPrefix(response)
                     && response.Headers.CacheControl?.NoStore != true && response.Headers.CacheControl?.Private != true
@@ -498,22 +498,22 @@ internal sealed class SourceFetchHandler(
 
     /// <summary>Holds what a paced request's locked step produced: a refusal to return, or the start it reserved.</summary>
     private sealed record Reservation(HttpResponseMessage? Failure, DateTimeOffset Start = default, ResponseValidators? Validators = null,
-        bool SharedCache = false);
+        bool IsSharedCache = false);
 
     /// <summary>Picks where a request's robots are cached: the host's durable state on a shared route, the route's own slot on a
-    /// fixed exit that no session or credential changes (<see cref="IFetchTransportLease.CachesRobotsByRoute"/>), else a slot that
+    /// fixed exit that no session or credential changes (<see cref="IFetchTransportLease.IsRobotsCachedByRoute"/>), else a slot that
     /// lasts only this fetch.</summary>
-    private FetchHostState RobotsState(HttpRequestMessage request, IFetchTransportLease route, bool sharedCache, FetchHostState hostState, string host)
+    private FetchHostState RobotsState(HttpRequestMessage request, IFetchTransportLease route, bool isSharedCache, FetchHostState hostState, string host)
     {
-        if (sharedCache)
+        if (isSharedCache)
             return hostState;
 
-        return route.CachesRobotsByRoute && route.Cookies is null
+        return route.IsRobotsCachedByRoute && route.Cookies is null
             && !request.Headers.Contains("Authorization") && !request.Headers.Contains("Cookie")
             ? RouteRobots.For(host, route.RouteKey) : new FetchHostState();
     }
 
-    private async Task<(HttpResponseMessage? Failure, bool Loaded)> EnsureRobotsAsync(
+    private async Task<(HttpResponseMessage? Failure, bool IsLoaded)> EnsureRobotsAsync(
         Uri uri, IFetchTransportLease route, IFetchHostLease lease, FetchHostState robotsState, TimeSpan gap, HttpRequestMessage original, FetchResourceUsageCounters resourceUsage, CancellationToken cancellationToken)
     {
         string origin = uri.GetLeftPart(UriPartial.Authority);
@@ -613,7 +613,7 @@ internal sealed class SourceFetchHandler(
 
     private static IFetchHtmlPrefixPolicy? PrefixPolicy(HttpRequestMessage? request, Uri uri) =>
         request?.Method == HttpMethod.Get && request.Options.TryGetValue(SourceFetchMetadata.RequestKey, out var policy)
-        && policy.HtmlPrefixPolicy is { } prefix && prefix.AllowsPrefix(uri) ? prefix : null;
+        && policy.HtmlPrefixPolicy is { } prefix && prefix.IsPrefixAllowed(uri) ? prefix : null;
 
     private async Task<HttpResponseMessage> SendAndReadAsync(HttpRequestMessage message, Uri uri, IFetchTransportLease route, HttpMethod method,
         IFetchHtmlPrefixPolicy? prefixPolicy, FetchResourceUsageCounters resourceUsage, CancellationToken cancellationToken)
@@ -635,7 +635,7 @@ internal sealed class SourceFetchHandler(
 
             MediaTypeHeaderValue? contentType = response.Content.Headers.ContentType;
             string? charset = contentType?.CharSet?.Trim('"');
-            IFetchHtmlPrefixPolicy? htmlPrefix = route.SupportsEarlyBodyStop && response.StatusCode == HttpStatusCode.OK
+            IFetchHtmlPrefixPolicy? htmlPrefix = route.CanStopBodyEarly && response.StatusCode == HttpStatusCode.OK
                 && string.Equals(contentType?.MediaType, "text/html", StringComparison.OrdinalIgnoreCase)
                 && (charset is null || charset.Equals("utf-8", StringComparison.OrdinalIgnoreCase)) ? prefixPolicy : null;
 
@@ -774,7 +774,7 @@ internal sealed class SourceFetchHandler(
         (int)response.StatusCode is 301 or 302 or 303 or 307 or 308
         && !GenericChallengeDetector.HasCloudflareChallenge(Headers(response));
 
-    private static bool BlockedDestination(Exception error)
+    private static bool IsBlockedDestination(Exception error)
     {
         for (Exception? cause = error; cause is not null; cause = cause.InnerException)
             if (cause is OutboundAddressBlockedException)

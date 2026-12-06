@@ -26,7 +26,7 @@ internal sealed class PageFetcher(IFetchClientFactory factory, TimeProvider cloc
                 Challenge = metadata?.Challenge,
                 RetryAfter = metadata?.RetryAfter,
                 Message = metadata?.Message,
-                NotModified = response.StatusCode == System.Net.HttpStatusCode.NotModified,
+                IsNotModified = response.StatusCode == System.Net.HttpStatusCode.NotModified,
                 ResourceUsage = FetchResourceUsageCounters.Read(message),
                 Document = new FetchedDocument
                 {

@@ -157,7 +157,7 @@ public sealed class AnonsCaptureReaderTests
 
         CaptureReadResult result = await Read(html, "https://anons.uz/ru/events");
 
-        result.Complete.Should().BeFalse();
+        result.IsComplete.Should().BeFalse();
         result.Captures.Should().BeEmpty();
         result.Discovered.Should().HaveCount(3);
         result.Discovered[0].Should().Match<DiscoveredUrl>(item => item.Url == Article && !item.IsListing);

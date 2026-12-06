@@ -15,7 +15,7 @@ public sealed partial class OlxCaptureReader
     private const string PaginationList = "ul[data-testid='pagination-list']";
 
     /// <inheritdoc />
-    public bool AllowsPrefix(Uri destination) => OlxUrls.IsPublic(destination) && OlxUrls.AdKey(destination) is null;
+    public bool IsPrefixAllowed(Uri destination) => OlxUrls.IsPublic(destination) && OlxUrls.AdKey(destination) is null;
 
     /// <inheritdoc />
     public bool ShouldStopReading(Uri destination, ReadOnlySpan<byte> prefix, int previousLength)
@@ -63,7 +63,7 @@ public sealed partial class OlxCaptureReader
         });
         IDocument html = parser.ParseDocument(Encoding.UTF8.GetString(prefix).TrimStart('\uFEFF'));
 
-        if (grids != 1 || wrappers != 1 || !gridClosed || !wrapperClosed || Challenge(html)
+        if (grids != 1 || wrappers != 1 || !gridClosed || !wrapperClosed || IsChallenge(html)
             || html.QuerySelector(ListingGrid)?.Closest(CatalogForm) is not { } form
             || FindContinuation(html, destination) is not { } continuation)
             return false;

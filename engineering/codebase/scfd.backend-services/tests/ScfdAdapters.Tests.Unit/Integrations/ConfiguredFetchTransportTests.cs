@@ -37,12 +37,12 @@ public sealed class ConfiguredFetchTransportTests
         await using var fullAgain = await factory.AcquireAsync(catalog);
         await using var prefixAgain = await factory.AcquireAsync(catalog, runCookies: null, allowPrefix: true, cancellationToken: default);
 
-        prefix.SupportsEarlyBodyStop.Should().BeTrue();
-        full.SupportsEarlyBodyStop.Should().BeFalse();
+        prefix.CanStopBodyEarly.Should().BeTrue();
+        full.CanStopBodyEarly.Should().BeFalse();
         prefix.Client.Should().BeSameAs(prefixAgain.Client).And.NotBeSameAs(full.Client);
         full.Client.Should().BeSameAs(fullAgain.Client);
         prefix.RouteKey.Should().Be(full.RouteKey);
-        prefix.CachesRobotsByRoute.Should().BeTrue();
+        prefix.IsRobotsCachedByRoute.Should().BeTrue();
         prefix.IsAllowed(Source).Should().BeFalse();
         await Assert.ThrowsAnyAsync<HttpRequestException>(async () => await prefix.Client.GetAsync(Source));
     }
@@ -57,7 +57,7 @@ public sealed class ConfiguredFetchTransportTests
         await using var first = await host.Routes.AcquireAsync(catalog);
         await using var second = await host.Routes.AcquireAsync(catalog, runCookies: null, allowPrefix: true, cancellationToken: default);
 
-        second.SupportsEarlyBodyStop.Should().BeFalse();
+        second.CanStopBodyEarly.Should().BeFalse();
         second.Client.Should().BeSameAs(first.Client);
         host.Proxies.Calls.Should().ContainSingle();
     }

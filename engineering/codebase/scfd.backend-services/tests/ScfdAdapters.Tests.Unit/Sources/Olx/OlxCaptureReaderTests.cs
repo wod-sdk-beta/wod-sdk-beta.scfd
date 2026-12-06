@@ -37,8 +37,8 @@ public sealed class OlxCaptureReaderTests
     {
         var reader = new OlxCaptureReader();
         var body = Encoding.UTF8.GetBytes(CatalogPrefix);
-        reader.AllowsPrefix(new Uri(Search)).Should().BeTrue();
-        reader.AllowsPrefix(new Uri(Ad)).Should().BeFalse();
+        reader.IsPrefixAllowed(new Uri(Search)).Should().BeTrue();
+        reader.IsPrefixAllowed(new Uri(Ad)).Should().BeFalse();
         reader.ShouldStopReading(new Uri(Search), body, body.Length - 3).Should().BeTrue("the wrapper close can span reads");
 
         var prefix = Value(await reader.ReadAsync(Document(CatalogPrefix, Search)));
@@ -49,7 +49,7 @@ public sealed class OlxCaptureReaderTests
         prefix.Discovered.Should().Equal(full.Discovered);
         prefix.Discovered.Where(item => !item.IsListing).Should().HaveCount(2);
         prefix.Discovered.Single(item => item.IsListing).Url.Should().EndWith("&page=2");
-        prefix.Complete.Should().BeFalse();
+        prefix.IsComplete.Should().BeFalse();
     }
 
     [Theory]
@@ -102,7 +102,7 @@ public sealed class OlxCaptureReaderTests
         read.Discovered.Single(item => !item.IsListing).Url.Should().Be("https://www.olx.uz/d/obyavlenie/desk-IDAb12.html");
         string next = read.Discovered.Single(item => item.IsListing).Url;
         Uri.UnescapeDataString(next).Should().Contain("search[filter_float_price:to]=10000000").And.Contain("q=desk").And.Contain("page=2");
-        read.Complete.Should().BeFalse();
+        read.IsComplete.Should().BeFalse();
     }
 
     [Theory]
@@ -133,7 +133,7 @@ public sealed class OlxCaptureReaderTests
         CaptureReadResult empty = Value(await reader.ReadAsync(Document("<div data-testid='no-results'>No results</div><div data-testid='listing-grid'><a href='" + Ad + "'>Recommended ad outside the search</a></div>", Search)));
 
         empty.Discovered.Should().BeEmpty();
-        empty.Complete.Should().BeFalse();
+        empty.IsComplete.Should().BeFalse();
     }
 
     [Theory]

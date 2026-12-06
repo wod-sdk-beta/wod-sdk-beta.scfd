@@ -24,8 +24,8 @@ public sealed class PageFetcherTests
         await using var full = await transports.AcquireAsync(address);
         await using var prefix = await transports.AcquireAsync(address, runCookies: null, allowPrefix: true, cancellationToken: default);
 
-        full.SupportsEarlyBodyStop.Should().BeFalse();
-        prefix.SupportsEarlyBodyStop.Should().BeTrue();
+        full.CanStopBodyEarly.Should().BeFalse();
+        prefix.CanStopBodyEarly.Should().BeTrue();
 
         var handlers = provider.GetRequiredService<IHttpMessageHandlerFactory>();
         HttpMessageHandler prefixHandler = handlers.CreateHandler(SourceFetchClientNames.DirectPrefix);
@@ -85,7 +85,7 @@ public sealed class PageFetcherTests
 
         var unchanged = await host.Fetcher.FetchAsync(request);
 
-        unchanged.NotModified.Should().BeTrue();
+        unchanged.IsNotModified.Should().BeTrue();
         unchanged.Document!.IsBodyPrefix.Should().BeFalse();
         unchanged.Document.Body.Length.Should().Be(tail.Length);
         host.Transport.Requests[2].Headers["If-None-Match"].Should().Be("\"whole-v2\"");
@@ -93,7 +93,7 @@ public sealed class PageFetcherTests
 
     private sealed class MarkerPrefixPolicy : IFetchHtmlPrefixPolicy
     {
-        public bool AllowsPrefix(Uri destination) => destination.AbsolutePath == "/catalog";
+        public bool IsPrefixAllowed(Uri destination) => destination.AbsolutePath == "/catalog";
         public bool ShouldStopReading(Uri destination, ReadOnlySpan<byte> prefix, int previousLength) =>
             prefix.IndexOf("catalog-end"u8) >= 0;
     }
@@ -180,7 +180,7 @@ public sealed class PageFetcherTests
         var again = await host.Fetcher.FetchAsync(request);
 
         again.Outcome.Should().Be(FetchOutcome.Ok);
-        again.NotModified.Should().BeTrue();
+        again.IsNotModified.Should().BeTrue();
         again.ResourceUsage.Requests.Should().Be(1);
         again.ResourceUsage.Bytes.Should().Be(0, "replaying a cached body reads no network bytes");
         again.Document!.StatusCode.Should().Be(304);

@@ -48,7 +48,7 @@ this folder keeps SCFD's part: `PostgresFetchHostRepository` (the durable `IFetc
   `SCFD/0.1`, require a two-second gap and bound a response to 5 MiB of decoded bytes (`MaximumResponseBytes`): the limit
   is enforced inside the decode loop, so a small compressed body that inflates past it fails as `ResponseTooLarge`, and a
   `Content-Length` above it still fails before a byte is read. The configured user agent must name SCFD.
-- A private route keeps no robots in the host's durable state. One that reports `IFetchTransportLease.CachesRobotsByRoute`
+- A private route keeps no robots in the host's durable state. One that reports `IFetchTransportLease.IsRobotsCachedByRoute`
   (a fixed proxy exit with no account session and no caller jar) keeps them in memory by host and `RouteKey`
   (`RouteRobotsCache`) for `RobotsCacheDuration` (five minutes after a 5xx answer), as the direct route does, so only its
   first fetch to a host reads `robots.txt`; the rules, a `Crawl-delay` and the fetch-time recheck bind as before. Another

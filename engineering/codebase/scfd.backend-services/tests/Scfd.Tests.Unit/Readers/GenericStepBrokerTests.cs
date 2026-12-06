@@ -111,7 +111,7 @@ public sealed class GenericStepBrokerTests
     {
         var fetcher = new Fetcher(new()
         {
-            Outcome = FetchOutcome.Ok, NotModified = true,
+            Outcome = FetchOutcome.Ok, IsNotModified = true,
             Document = CaptureReaderTests.Document("<h1>Recovered</h1><p>Body</p>") with { StatusCode = 304 },
         });
         var result = await new GenericStepBroker("generic-page", "detail", fetcher, [new PageCaptureReader()]).ExecuteAsync(Item(), new Context());
@@ -125,7 +125,7 @@ public sealed class GenericStepBrokerTests
     {
         var fetcher = new Fetcher(new()
         {
-            Outcome = FetchOutcome.Ok, NotModified = true, ResourceUsage = new() { Requests = 2, Bytes = 17 },
+            Outcome = FetchOutcome.Ok, IsNotModified = true, ResourceUsage = new() { Requests = 2, Bytes = 17 },
             Document = CaptureReaderTests.Document("<h1>Cached content is longer than the new bytes</h1>") with { StatusCode = 304 },
         });
         var context = new Context();
@@ -186,7 +186,7 @@ public sealed class GenericStepBrokerTests
     public async Task Check_ShouldReportARedirectedNotModifiedAnswerAsUnrecognized()
     {
         var document = CaptureReaderTests.Document(string.Empty, "https://example.com/") with { RequestUrl = new Uri("https://example.com/page"), StatusCode = 304 };
-        var fetcher = new Fetcher(new() { Outcome = FetchOutcome.Ok, NotModified = true, Document = document });
+        var fetcher = new Fetcher(new() { Outcome = FetchOutcome.Ok, IsNotModified = true, Document = document });
 
         StepResult result = await new GenericStepBroker("generic-page", "check", fetcher, []).ExecuteAsync(Item(), new Context());
 
@@ -197,7 +197,7 @@ public sealed class GenericStepBrokerTests
     [Fact]
     public async Task Check_ShouldKeepANotModifiedLinkPresent_WhenItAnsweredForTheTarget()
     {
-        var fetcher = new Fetcher(new() { Outcome = FetchOutcome.Ok, NotModified = true, Document = CaptureReaderTests.Document(string.Empty) with { StatusCode = 304 } });
+        var fetcher = new Fetcher(new() { Outcome = FetchOutcome.Ok, IsNotModified = true, Document = CaptureReaderTests.Document(string.Empty) with { StatusCode = 304 } });
 
         StepResult result = await new GenericStepBroker("generic-page", "check", fetcher, []).ExecuteAsync(Item(), new Context());
 
@@ -295,7 +295,7 @@ public sealed class GenericStepBrokerTests
     {
         var fetcher = new Fetcher(new()
         {
-            Outcome = FetchOutcome.Ok, NotModified = true,
+            Outcome = FetchOutcome.Ok, IsNotModified = true,
             Document = CaptureReaderTests.Document("<h1>Unchanged</h1><p>Body</p>") with { StatusCode = 304 },
         });
         var context = new Context();
@@ -358,7 +358,7 @@ public sealed class GenericStepBrokerTests
     {
         var fetcher = new Fetcher(new()
         {
-            Outcome = FetchOutcome.Ok, NotModified = true,
+            Outcome = FetchOutcome.Ok, IsNotModified = true,
             Document = CaptureReaderTests.Document("<h1>Show</h1>") with { StatusCode = 304 },
         });
         var context = new Context();
@@ -375,7 +375,7 @@ public sealed class GenericStepBrokerTests
     {
         const string ad = "https://www.olx.uz/d/oz/obyavlenie/desk-IDAb12.html";
         var document = CaptureReaderTests.Document("<html><body><h1>Объявление неактивно</h1></body></html>", ad) with { StatusCode = 304 };
-        var fetcher = new Fetcher(new() { Outcome = FetchOutcome.Ok, NotModified = true, Document = document });
+        var fetcher = new Fetcher(new() { Outcome = FetchOutcome.Ok, IsNotModified = true, Document = document });
 
         StepResult result = await new GenericStepBroker("olx-uz", "check", fetcher, [new OlxCaptureReader()]).ExecuteAsync(Item(ad, "Ab12"), new Context());
 

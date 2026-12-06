@@ -59,7 +59,7 @@ public sealed class DomtutCaptureReaderTests
         read.Discovered.Where(item => !item.IsListing).Select(item => item.Url).Should().Equal(
             "https://domtut.uz/nedvizhimost/zhiloj-komleks-yunusabad-plaza", Detail);
         read.Discovered.Single(item => item.IsListing).Url.Should().Be("https://domtut.uz/catalog-nedvijimosty?p=2");
-        read.Complete.Should().BeFalse();
+        read.IsComplete.Should().BeFalse();
     }
 
     [Fact]
@@ -105,7 +105,7 @@ public sealed class DomtutCaptureReaderTests
             "<div class='catalog-list'><div class='no-results'>Ничего не найдено</div></div><div class='property-list'>" + DomtutPages.Cards + "</div>", Catalog)));
 
         empty.Discovered.Should().BeEmpty();
-        empty.Complete.Should().BeFalse();
+        empty.IsComplete.Should().BeFalse();
     }
 
     [Fact]

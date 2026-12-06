@@ -53,7 +53,7 @@ public sealed class SourceCollectionPipelinesTests
         var first = Value(await pipelines.RunAsync(Name));
         var second = Value(await pipelines.RunAsync(Name));
 
-        first.Should().BeEquivalentTo(new { Pages = 2, Items = 3, Handled = 3, Skipped = 0, Failed = 0, Complete = true });
+        first.Should().BeEquivalentTo(new { Pages = 2, Items = 3, Handled = 3, Skipped = 0, Failed = 0, IsComplete = true });
         log.Items.Select(item => item.Detail!.Capture.ExternalKey).Should().Equal("1", "2", "3");
         log.Items.Should().OnlyContain(item => item.Pipeline == Name && item.Source == TestRegistry.Key);
         second.Should().BeEquivalentTo(new { Pages = 2, Items = 3, Handled = 0, Skipped = 3 });
@@ -84,7 +84,7 @@ public sealed class SourceCollectionPipelinesTests
 
         var run = Value(await provider.GetRequiredService<ISourceCollectionPipelines>().RunAsync(Name));
 
-        run.Should().BeEquivalentTo(new { Pages = 1, Handled = 2, Complete = false });
+        run.Should().BeEquivalentTo(new { Pages = 1, Handled = 2, IsComplete = false });
         log.Items.Should().OnlyContain(item => item.Detail == null);
         pages.Requests.Should().HaveCount(1);
     }

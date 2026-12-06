@@ -21,7 +21,7 @@ Both `Enabled` and `Captcha.Enabled` default to `false`.
   checks the enabled switch, the route match, the profile and the destination, so a disabled integration goes direct on
   its next fetch. A route that leases its IP from a broker builds a client for each lease and disposes it with the lease.
 - A route with no account session and no caller jar reads a host's `robots.txt` once per route key and
-  `RobotsCacheDuration`, not once per fetch (`IFetchTransportLease.CachesRobotsByRoute`); robots are per site, not per exit.
+  `RobotsCacheDuration`, not once per fetch (`IFetchTransportLease.IsRobotsCachedByRoute`); robots are per site, not per exit.
   See `packages/Module/Capabilities/capabilities.md`.
 - `OutboundProxyBroker` in the backend SDK selects fixed profiles and implements
   the HTTPS lease-bridge contract with an allowlist and finite expiry.

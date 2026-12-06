@@ -50,7 +50,7 @@ public sealed class IcsCaptureReader : ICaptureReader
         if (fields is not null || !lines.Any(line => line.Equals("END:VCALENDAR", StringComparison.OrdinalIgnoreCase)))
             return Task.FromResult(ReaderSupport.Invalid("iCalendar"));
 
-        return Task.FromResult(Result<CaptureReadResult>.Ok(new() { Captures = captures, Complete = false }));
+        return Task.FromResult(Result<CaptureReadResult>.Ok(new() { Captures = captures, IsComplete = false }));
     }
 
     private static Capture? ReadEvent(FetchedDocument document, Dictionary<string, (string Value, string? Zone)> fields)

@@ -42,20 +42,20 @@ internal sealed class FetchTestHost
             host.RouteRobots));
     }
 
-    private sealed class TestTransportFactory(HttpMessageHandler handler, bool supportsEarlyBodyStop) : IFetchTransportFactory
+    private sealed class TestTransportFactory(HttpMessageHandler handler, bool canStopBodyEarly) : IFetchTransportFactory
     {
         public ValueTask<IFetchTransportLease> AcquireAsync(Uri destination, CookieContainer? runCookies = null, CancellationToken cancellationToken = default)
         {
-            return ValueTask.FromResult<IFetchTransportLease>(new Lease(new HttpClient(handler, disposeHandler: false), destination, runCookies, supportsEarlyBodyStop));
+            return ValueTask.FromResult<IFetchTransportLease>(new Lease(new HttpClient(handler, disposeHandler: false), destination, runCookies, canStopBodyEarly));
         }
 
-        private sealed class Lease(HttpClient client, Uri origin, CookieContainer? cookies, bool supportsEarlyBodyStop) : IFetchTransportLease
+        private sealed class Lease(HttpClient client, Uri origin, CookieContainer? cookies, bool canStopBodyEarly) : IFetchTransportLease
         {
             public HttpClient Client => client;
             public CookieContainer? Cookies => cookies;
             public bool IsPrivate => Cookies is not null;
             public string RouteKey => "test";
-            public bool SupportsEarlyBodyStop => supportsEarlyBodyStop;
+            public bool CanStopBodyEarly => canStopBodyEarly;
             public bool IsAllowed(Uri destination) => destination.IdnHost == origin.IdnHost;
             public ValueTask DisposeAsync()
             {

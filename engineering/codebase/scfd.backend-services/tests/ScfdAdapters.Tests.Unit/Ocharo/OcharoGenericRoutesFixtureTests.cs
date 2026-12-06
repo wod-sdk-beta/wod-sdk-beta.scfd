@@ -23,7 +23,7 @@ public sealed class OcharoGenericRoutesFixtureTests
         var read = Value(await reader.ReadAsync(document));
 
         reader.Key.Should().Be("feed");
-        read.Complete.Should().BeFalse("a feed is a moving window");
+        read.IsComplete.Should().BeFalse("a feed is a moving window");
         read.Captures.Should().HaveCount(2).And.OnlyContain(capture => capture.PublishedAtUtc != null);
         var first = read.Captures[0];
         first.ExternalKey.Should().Be("https://fair.example.test/?p=101");
@@ -82,7 +82,7 @@ public sealed class OcharoGenericRoutesFixtureTests
 
         sitemapReader.Key.Should().Be("sitemap");
         listed.Captures.Should().BeEmpty("a sitemap's addresses are a frontier, never posts");
-        listed.Complete.Should().BeTrue();
+        listed.IsComplete.Should().BeTrue();
         listed.Discovered.Select(found => found.Url).Should().Equal("https://expo.example.test/news/registration-opens",
             "https://expo.example.test/news/runway-programme", "https://expo.example.test/about");
         listed.Discovered.Should().OnlyContain(found => !found.IsListing);

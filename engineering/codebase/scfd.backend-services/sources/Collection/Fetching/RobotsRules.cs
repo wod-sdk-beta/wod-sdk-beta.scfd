@@ -22,8 +22,8 @@ internal sealed class RobotsRules
         string path = NormalizePath(uri.GetComponents(UriComponents.PathAndQuery, UriFormat.UriEscaped));
         if (!path.StartsWith('/'))
             path = "/" + path;
-        var matched = _rules.Where(rule => rule.IsMatch(path)).OrderByDescending(rule => rule.Length).ThenByDescending(rule => rule.Allow).FirstOrDefault();
-        return matched is null || matched.Allow;
+        var matched = _rules.Where(rule => rule.IsMatch(path)).OrderByDescending(rule => rule.Length).ThenByDescending(rule => rule.IsAllow).FirstOrDefault();
+        return matched is null || matched.IsAllow;
     }
 
     internal static RobotsRules Parse(string text, string userAgent)
@@ -114,12 +114,12 @@ internal sealed class RobotsRules
         internal TimeSpan? Delay { get; set; }
     }
 
-    private sealed class Rule(string pattern, bool allow)
+    private sealed class Rule(string pattern, bool isAllow)
     {
         private readonly Regex _pattern = new("^" + Regex.Escape(pattern.TrimEnd('$')).Replace("\\*", ".*")
             + (pattern.EndsWith('$') ? "$" : string.Empty), RegexOptions.CultureInvariant | RegexOptions.NonBacktracking, Regex.InfiniteMatchTimeout);
 
-        internal bool Allow { get; } = allow;
+        internal bool IsAllow { get; } = isAllow;
         internal int Length { get; } = pattern.Count(character => character is not '*' and not '$');
         internal bool IsMatch(string path) => _pattern.IsMatch(path);
     }

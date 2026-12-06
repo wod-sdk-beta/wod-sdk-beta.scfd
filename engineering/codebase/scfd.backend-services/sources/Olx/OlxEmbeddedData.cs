@@ -46,7 +46,7 @@ internal static class OlxEmbeddedData
                 using JsonDocument json = JsonDocument.Parse(script.TextContent, new() { MaxDepth = 64 });
                 foreach (JsonElement node in Nodes(json.RootElement))
                 {
-                    if (!ProductType(node)) continue;
+                    if (!IsProductType(node)) continue;
 
                     string? url = Text(node, "url");
 
@@ -70,7 +70,7 @@ internal static class OlxEmbeddedData
             : item.ValueKind is JsonValueKind.Number ? item.GetRawText() : null;
     }
 
-    private static bool ProductType(JsonElement node)
+    private static bool IsProductType(JsonElement node)
     {
         if (!node.TryGetProperty("@type", out JsonElement type)) return false;
 

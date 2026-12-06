@@ -58,10 +58,10 @@ public static partial class OlxUrls
         List<KeyValuePair<string, string>> before = Parameters(current.Query);
         List<KeyValuePair<string, string>> after = Parameters(next.Query);
 
-        if (!Page(after, out int nextPage) || !Page(before, out int currentPage) || nextPage <= currentPage) return null;
+        if (!IsPage(after, out int nextPage) || !IsPage(before, out int currentPage) || nextPage <= currentPage) return null;
 
-        var sourceFilters = before.Where(pair => pair.Key != "page" && !Tracking(pair.Key)).ToList();
-        foreach (IGrouping<string, KeyValuePair<string, string>> group in after.Where(pair => pair.Key != "page" && !Tracking(pair.Key)).GroupBy(pair => pair.Key))
+        var sourceFilters = before.Where(pair => pair.Key != "page" && !IsTracking(pair.Key)).ToList();
+        foreach (IGrouping<string, KeyValuePair<string, string>> group in after.Where(pair => pair.Key != "page" && !IsTracking(pair.Key)).GroupBy(pair => pair.Key))
         {
             if (!group.Select(pair => pair.Value).Order(StringComparer.Ordinal)
                 .SequenceEqual(sourceFilters.Where(pair => pair.Key == group.Key).Select(pair => pair.Value).Order(StringComparer.Ordinal)))
@@ -72,7 +72,7 @@ public static partial class OlxUrls
         return new UriBuilder(current) { Query = query, Fragment = string.Empty }.Uri;
     }
 
-    private static bool Page(IReadOnlyList<KeyValuePair<string, string>> values, out int page)
+    private static bool IsPage(IReadOnlyList<KeyValuePair<string, string>> values, out int page)
     {
         string[] pages = values.Where(pair => pair.Key == "page").Select(pair => pair.Value).ToArray();
         page = 1;
@@ -91,7 +91,7 @@ public static partial class OlxUrls
         return Uri.UnescapeDataString(value.Replace('+', ' '));
     }
 
-    private static bool Tracking(string key)
+    private static bool IsTracking(string key)
     {
         return key.StartsWith("utm_", StringComparison.OrdinalIgnoreCase) || key is "reason" or "fbclid" or "gclid";
     }

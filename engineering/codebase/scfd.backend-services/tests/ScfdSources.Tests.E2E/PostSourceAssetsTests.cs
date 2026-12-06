@@ -62,7 +62,7 @@ public sealed partial class PostSourceAssetsTests
         fixture.Files.Uploads.Should().HaveCount(2).And.OnlyContain(upload => upload.Visibility == FileVisibility.Private);
         fixture.Files.Uploads.Should().OnlyContain(upload => upload.VariantPresets!.SequenceEqual(DefaultPresets));
         fixture.Files.Uploads.Select(upload => upload.IdempotencyKey).Should().OnlyHaveUniqueItems();
-        fixture.Fetcher.Requests.Should().HaveCount(2).And.OnlyContain(request => !request.CacheResponse && request.Cookies == null && request.RobotsPolicy == RobotsPolicy.Ignore);
+        fixture.Fetcher.Requests.Should().HaveCount(2).And.OnlyContain(request => !request.ShouldCacheResponse && request.Cookies == null && request.RobotsPolicy == RobotsPolicy.Ignore);
         foreach (var request in fixture.Fetcher.Requests)
         {
             request.DestinationPolicy!.IsAllowed(new Uri(SecondImage)).Should().BeTrue();
@@ -381,7 +381,7 @@ public sealed partial class PostSourceAssetsTests
         fixture.Files.Uploads.Select(upload => upload.IdempotencyKey).Should().OnlyHaveUniqueItems();
         fixture.Fetcher.Requests.Select(request => request.Uri.AbsoluteUri).Should().BeEquivalentTo(original[..2]);
         fixture.Fetcher.Requests.Should().OnlyContain(request => request.MinDelay == TimeSpan.FromSeconds(2)
-            && request.RobotsPolicy == RobotsPolicy.Obey && !request.CacheResponse && request.Cookies == null);
+            && request.RobotsPolicy == RobotsPolicy.Obey && !request.ShouldCacheResponse && request.Cookies == null);
         foreach (var request in fixture.Fetcher.Requests)
         {
             request.DestinationPolicy!.IsAllowed(new Uri("https://other.cdn.example/x.jpg")).Should().BeTrue();

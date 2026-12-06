@@ -24,7 +24,7 @@ public sealed class StaticPageCollector(IPageFetcher fetcher)
         {
             Uri = request.Url, RobotsPolicy = request.RobotsPolicy, MinDelay = request.MinDelay, Pace = request.Pace,
             DestinationPolicy = destinations,
-            HtmlPrefixPolicy = request.Listing ? request.Readers.OfType<IFetchHtmlPrefixPolicy>().FirstOrDefault() : null,
+            HtmlPrefixPolicy = request.IsListing ? request.Readers.OfType<IFetchHtmlPrefixPolicy>().FirstOrDefault() : null,
         }, cancellationToken);
 
         return await PageReading.ReadAsync(response, request, rendered: false, cancellationToken);

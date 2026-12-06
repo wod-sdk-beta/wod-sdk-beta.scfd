@@ -10,5 +10,5 @@ public sealed record CaptureReadResult
     public IReadOnlyList<DiscoveredUrl> Discovered { get; init; } = [];
 
     /// <summary>Gets whether the document listed everything it covers, so absence from it is a weak negative.</summary>
-    public bool Complete { get; init; }
+    public bool IsComplete { get; init; }
 }

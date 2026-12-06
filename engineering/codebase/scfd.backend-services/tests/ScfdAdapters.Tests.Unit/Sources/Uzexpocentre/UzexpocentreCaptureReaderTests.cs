@@ -58,7 +58,7 @@ public sealed class UzexpocentreCaptureReaderTests
 
         CaptureReadResult result = await Read(Page(2026, rows));
 
-        result.Complete.Should().BeFalse();
+        result.IsComplete.Should().BeFalse();
         result.Captures.Should().HaveCount(3);
         result.Captures.Select(capture => capture.ExternalKey).Distinct(StringComparer.Ordinal).Should().HaveCount(3);
         result.Captures.Select(capture => capture.OriginKey).Distinct(StringComparer.Ordinal).Should().HaveCount(3);
@@ -174,7 +174,7 @@ public sealed class UzexpocentreCaptureReaderTests
         CaptureReadResult result = await Read(Page(2026, string.Empty));
 
         result.Captures.Should().BeEmpty();
-        result.Complete.Should().BeFalse();
+        result.IsComplete.Should().BeFalse();
     }
 
     [Theory]

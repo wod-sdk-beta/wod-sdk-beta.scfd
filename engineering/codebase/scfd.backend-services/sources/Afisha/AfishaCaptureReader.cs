@@ -83,7 +83,7 @@ public sealed partial class AfishaCaptureReader : ICaptureReader, IFetchDestinat
         IDocument html = await new HtmlParser().ParseDocumentAsync(Decode(document), cancellationToken);
 
         if (!AfishaUrls.IsArticle(document.FinalUrl))
-            return Result<CaptureReadResult>.Ok(new CaptureReadResult { Discovered = Discover(html, document.FinalUrl), Complete = false });
+            return Result<CaptureReadResult>.Ok(new CaptureReadResult { Discovered = Discover(html, document.FinalUrl), IsComplete = false });
 
         JsonElement? material = AfishaEmbeddedData.Material(html);
         string? materialLocale = AfishaEmbeddedData.String(material, "locale");
@@ -169,7 +169,7 @@ public sealed partial class AfishaCaptureReader : ICaptureReader, IFetchDestinat
             Body = document.Body, ContentProjection = projection, Locale = locale, PublishedAtUtc = published,
             Structured = structured, Links = links, Media = media, Warnings = warnings,
         };
-        return Result<CaptureReadResult>.Ok(new CaptureReadResult { Captures = [capture], Complete = false });
+        return Result<CaptureReadResult>.Ok(new CaptureReadResult { Captures = [capture], IsComplete = false });
     }
 
     private static IReadOnlyList<DiscoveredUrl> Discover(IDocument html, Uri basis)

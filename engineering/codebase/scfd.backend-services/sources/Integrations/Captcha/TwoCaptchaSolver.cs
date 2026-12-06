@@ -27,7 +27,7 @@ public sealed class TwoCaptchaSolver(
         if (task is null || !Enum.IsDefined(task.Kind) || !IntegrationValidation.IsWeb(task.WebsiteUrl)
             || task.WebsiteUrl.Scheme != "https" || string.IsNullOrWhiteSpace(task.SiteKey) || task.SiteKey.Length > 1024
             || !options.AllowedOrigins.Any(value => IntegrationValidation.TryOrigin(value, out Uri origin, true)
-                && IntegrationValidation.SameOrigin(origin, task.WebsiteUrl)))
+                && IntegrationValidation.IsSameOrigin(origin, task.WebsiteUrl)))
             return Failure("SOURCE_NOT_ALLOWED");
 
         var payload = new Dictionary<string, object?>
@@ -37,7 +37,7 @@ public sealed class TwoCaptchaSolver(
             ["websiteKey"] = task.SiteKey,
         };
         if (task.Kind == CaptchaKind.RecaptchaV2)
-            payload["isInvisible"] = task.Invisible;
+            payload["isInvisible"] = task.IsInvisible;
         else
         {
             if (task.Action is not null) payload["action"] = task.Action;

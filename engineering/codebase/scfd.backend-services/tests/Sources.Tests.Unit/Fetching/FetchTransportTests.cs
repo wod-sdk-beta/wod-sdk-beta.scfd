@@ -129,7 +129,7 @@ public sealed class FetchTransportTests
         privateResponse.Outcome.Should().Be(FetchOutcome.Ok);
         host.Transport.Requests[1].Headers.Should().NotContainKey("If-None-Match");
         host.Transport.Requests[2].Headers["If-None-Match"].Should().Be("\"public-v1\"");
-        publicResponse.NotModified.Should().BeTrue();
+        publicResponse.IsNotModified.Should().BeTrue();
         Encoding.UTF8.GetString(publicResponse.Document!.Body.Span).Should().Be("public-body");
         factory.Leases.Should().OnlyContain(lease => lease.Disposed);
     }
@@ -392,7 +392,7 @@ public sealed class FetchTransportTests
         public CookieContainer? Cookies => cookies;
         public bool IsPrivate => isPrivate;
         public string RouteKey => routeKey;
-        public bool CachesRobotsByRoute => cachesRobots;
+        public bool IsRobotsCachedByRoute => cachesRobots;
         public bool IsAllowed(Uri destination) => allows?.Invoke(destination)
             ?? destination.GetLeftPart(UriPartial.Authority).Equals(origin.GetLeftPart(UriPartial.Authority), StringComparison.OrdinalIgnoreCase);
         public ValueTask DisposeAsync() { Disposed = true; Client.Dispose(); return ValueTask.CompletedTask; }

@@ -22,7 +22,7 @@ public sealed class RealtingCaptureReaderTests
             new DiscoveredUrl { Url = "https://realting.uz/property/12", ExternalKey = "12", Title = "Дом 5 комнат" },
             new DiscoveredUrl { Url = RealtingSourceAdapter.SaleCatalog + "?page=2", IsListing = true });
         read.Captures.Should().BeEmpty();
-        read.Complete.Should().BeFalse();
+        read.IsComplete.Should().BeFalse();
     }
 
     [Fact]

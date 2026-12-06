@@ -66,7 +66,7 @@ internal static partial class TelegramMessageText
 
         if (links.Count < MaxLinks && !links.Any(link => link.Url == url))
             links.Add(new() { Url = url, Text = label.Length > 0 ? label : null });
-        if (label.Length > 0 && label[0] is not ('#' or '@') && !Names(label, url))
+        if (label.Length > 0 && label[0] is not ('#' or '@') && !IsNaming(label, url))
             text.Append(" (").Append(url).Append(')');
     }
 
@@ -85,7 +85,7 @@ internal static partial class TelegramMessageText
 
     /// <summary>Tells whether a link's label already is its address: the same without the scheme or a trailing slash, or
     /// the address cut short by an ellipsis. A word such as a site's name is not.</summary>
-    private static bool Names(string label, string url)
+    private static bool IsNaming(string label, string url)
     {
         static string Bare(string value) => SchemePrefix().Replace(value.Trim(), string.Empty).TrimEnd('…', '.', '/').ToLowerInvariant();
 

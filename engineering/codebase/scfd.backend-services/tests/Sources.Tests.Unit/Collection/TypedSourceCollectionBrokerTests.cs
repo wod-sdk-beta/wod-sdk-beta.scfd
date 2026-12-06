@@ -46,7 +46,7 @@ public sealed class TypedSourceCollectionBrokerTests
 
         var page = result.Should().BeOfType<Result<SourceCollectionPage>.Success>().Which.Value;
         page.Items.Should().ContainSingle().Which.Url.Should().Be(TestRegistry.Ad("1").AbsoluteUri);
-        page.Complete.Should().BeTrue();
+        page.IsComplete.Should().BeTrue();
     }
 
     [Fact]

@@ -173,7 +173,7 @@ public sealed class CraftfairCaptureReaderTests
 
         CaptureReadResult result = await Read(html, "https://craftfair.uz/events?lang=en");
 
-        result.Complete.Should().BeFalse();
+        result.IsComplete.Should().BeFalse();
         result.Captures.Should().BeEmpty();
         result.Discovered.Should().HaveCount(2);
         result.Discovered.Should().Contain(item => item.Url == Article && !item.IsListing);

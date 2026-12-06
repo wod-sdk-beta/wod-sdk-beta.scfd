@@ -28,7 +28,7 @@ internal sealed class DirectFetchTransportFactory(IHttpClientFactory clients) : 
         public CookieContainer? Cookies { get; } = cookies;
         public bool IsPrivate => Cookies is not null;
         public string RouteKey => "direct";
-        public bool SupportsEarlyBodyStop => allowPrefix;
+        public bool CanStopBodyEarly => allowPrefix;
 
         public bool IsAllowed(Uri destination)
         {

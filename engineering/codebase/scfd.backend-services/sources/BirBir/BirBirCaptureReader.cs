@@ -63,7 +63,7 @@ public sealed partial class BirBirCaptureReader : ICaptureReader, IFetchDestinat
         }
 
         return found.Count == 0 ? Invalid("The catalog contained no recognizable BirBir apartment rental links.")
-            : Result<CaptureReadResult>.Ok(new() { Discovered = [.. found.Values], Complete = false });
+            : Result<CaptureReadResult>.Ok(new() { Discovered = [.. found.Values], IsComplete = false });
     }
 
     private Result<CaptureReadResult> ReadListing(IDocument html, FetchedDocument document, string id)
@@ -162,7 +162,7 @@ public sealed partial class BirBirCaptureReader : ICaptureReader, IFetchDestinat
             Structured = [listing, JsonSerializer.SerializeToElement(new { reader = "page", source = Key, sourceFields })],
             Media = images.Select(url => new CaptureMedia { Kind = MediaKind.Image, Url = url }).ToArray(),
         };
-        return Result<CaptureReadResult>.Ok(new() { Captures = [capture], Complete = false });
+        return Result<CaptureReadResult>.Ok(new() { Captures = [capture], IsComplete = false });
     }
 
     private static JsonElement Product(IDocument html, Uri basis, string id)

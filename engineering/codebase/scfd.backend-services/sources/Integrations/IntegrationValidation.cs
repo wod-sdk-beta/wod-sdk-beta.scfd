@@ -29,7 +29,7 @@ internal static class IntegrationValidation
             .Uri.GetLeftPart(UriPartial.Authority);
     }
 
-    internal static bool SameOrigin(Uri expected, Uri actual)
+    internal static bool IsSameOrigin(Uri expected, Uri actual)
     {
         return IsWeb(actual) && string.Equals(OriginKey(expected), OriginKey(actual), StringComparison.Ordinal);
     }
@@ -55,7 +55,7 @@ internal static class IntegrationValidation
 
         Uri endpoint = new(root, relative);
 
-        if (!SameOrigin(root, endpoint) || !endpoint.AbsolutePath.StartsWith(root.AbsolutePath, StringComparison.Ordinal)
+        if (!IsSameOrigin(root, endpoint) || !endpoint.AbsolutePath.StartsWith(root.AbsolutePath, StringComparison.Ordinal)
             || endpoint.Query.Length != 0 || endpoint.Fragment.Length != 0)
             throw new InvalidOperationException("Provider endpoint paths must stay below their configured base.");
 

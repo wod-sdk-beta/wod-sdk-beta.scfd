@@ -49,7 +49,7 @@ public abstract partial class SourceCollectionBrokerConformance
 
         page.Items.Should().NotBeEmpty();
         page.Items.Should().OnlyContain(item => Uri.IsWellFormedUriString(item.Url, UriKind.Absolute) && !item.IsListing);
-        page.Complete.Should().Be(page.Next is null);
+        page.IsComplete.Should().Be(page.Next is null);
         page.ResourceUsage.Should().NotBeNull();
     }
 

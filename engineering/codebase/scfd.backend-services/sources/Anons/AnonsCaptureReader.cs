@@ -72,7 +72,7 @@ public sealed partial class AnonsCaptureReader : ICaptureReader, IFetchDestinati
         IDocument html = await new HtmlParser().ParseDocumentAsync(Decode(document), cancellationToken);
 
         if (!AnonsUrls.IsArticle(document.FinalUrl))
-            return Result<CaptureReadResult>.Ok(new CaptureReadResult { Discovered = Discover(html, document.FinalUrl), Complete = false });
+            return Result<CaptureReadResult>.Ok(new CaptureReadResult { Discovered = Discover(html, document.FinalUrl), IsComplete = false });
 
         JsonElement? original = AnonsStructuredData.Event(html);
         string title = Clean(html.QuerySelector(".section-container h1, article h1, h1")?.TextContent
@@ -114,7 +114,7 @@ public sealed partial class AnonsCaptureReader : ICaptureReader, IFetchDestinati
             Warnings = [.. projected.TryGetProperty("startDate", out _) ? Array.Empty<string>() : ["event_date_unknown"],
                 .. projected.GetProperty("anons").GetProperty("timeConflict").GetBoolean() ? ["event_time_conflict"] : Array.Empty<string>()],
         };
-        return Result<CaptureReadResult>.Ok(new CaptureReadResult { Captures = [capture], Complete = false });
+        return Result<CaptureReadResult>.Ok(new CaptureReadResult { Captures = [capture], IsComplete = false });
     }
 
     private static IReadOnlyList<DiscoveredUrl> Discover(IDocument html, Uri basis)
@@ -141,7 +141,7 @@ public sealed partial class AnonsCaptureReader : ICaptureReader, IFetchDestinati
                 string identity = AnonsUrls.Identity(url);
                 articles.TryAdd(identity, new DiscoveredUrl { Url = identity });
             }
-            else if (AnonsUrls.IsFragment(url) ? AnonsUrls.IsListing(url) && EventSection(element)
+            else if (AnonsUrls.IsFragment(url) ? AnonsUrls.IsListing(url) && IsEventSection(element)
                 : AnonsUrls.IsCalendarDay(url) || !fromEvents && AnonsUrls.IsEvents(url) && url.Query.Length <= 1)
             {
                 string listing = AnonsUrls.Listing(url);
@@ -153,7 +153,7 @@ public sealed partial class AnonsCaptureReader : ICaptureReader, IFetchDestinati
         return [.. articles.Values, .. listings.Values];
     }
 
-    private static bool EventSection(IElement element)
+    private static bool IsEventSection(IElement element)
     {
         string heading = Clean(element.Closest("section")?.QuerySelector("h2, h3")?.TextContent);
         return heading.Equals("События", StringComparison.OrdinalIgnoreCase)

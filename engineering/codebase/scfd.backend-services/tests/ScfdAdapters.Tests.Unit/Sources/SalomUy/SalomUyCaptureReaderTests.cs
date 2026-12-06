@@ -35,7 +35,7 @@ public sealed class SalomUyCaptureReaderTests
         result.Discovered.Select(item => item.Url).Should().Equal(Listing, Catalog + "?page=2");
         result.Discovered[0].ExternalKey.Should().Be("1001");
         result.Discovered[1].IsListing.Should().BeTrue();
-        result.Complete.Should().BeFalse();
+        result.IsComplete.Should().BeFalse();
     }
 
     [Fact]

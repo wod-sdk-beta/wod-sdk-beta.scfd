@@ -26,7 +26,7 @@ public sealed class CaexCaptureReaderTests
         var read = await new CaexCaptureReader().ReadAsync(Document(Row(date)));
         var result = read.Should().BeOfType<Result<CaptureReadResult>.Success>().Subject.Value;
         var capture = result.Captures.Should().ContainSingle().Subject;
-        result.Complete.Should().BeFalse();
+        result.IsComplete.Should().BeFalse();
         capture.ExternalKey.Should().Be("https://caexuzbekistan.com/2026/09/02/titf-2026/");
         capture.PublishedAtUtc.Should().BeNull();
         var item = capture.Structured.Single();
@@ -74,7 +74,7 @@ public sealed class CaexCaptureReaderTests
 
         var read = (await reader.ReadAsync(Document(empty))).Should().BeOfType<Result<CaptureReadResult>.Success>().Subject.Value;
         read.Captures.Should().BeEmpty();
-        read.Complete.Should().BeFalse();
+        read.IsComplete.Should().BeFalse();
         (await reader.ReadAsync(Document(drifted))).Should().BeOfType<Result<CaptureReadResult>.Failure>();
     }
 

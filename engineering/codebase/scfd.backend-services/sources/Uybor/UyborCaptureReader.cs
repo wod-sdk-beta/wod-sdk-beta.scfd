@@ -96,7 +96,7 @@ public sealed class UyborCaptureReader : ICaptureReader, IFetchDestinationPolicy
         if (count > 0 && (long)catalog.Page * UyborSourceAdapter.PageSize < total)
             discovered.Add(new() { Url = CatalogUrl(catalog.Operation, catalog.Page + 1), IsListing = true });
 
-        return Result<CaptureReadResult>.Ok(new() { Captures = captures, Discovered = discovered, Complete = false });
+        return Result<CaptureReadResult>.Ok(new() { Captures = captures, Discovered = discovered, IsComplete = false });
     }
 
     // The Tashkent gate: the catalog filter is on the request, and each item must still say Tashkent city, apartments and

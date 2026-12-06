@@ -345,9 +345,9 @@ public sealed partial class ImmoCaptureReader : ICaptureReader, IFetchDestinatio
             FloorsText = Characteristic(characteristics, "floors"),
             SiteAreaText = Characteristic(characteristics, "area"),
             HousingCount = WholeNumber(Characteristic(characteristics, "number-of-housings")),
-            HasUndergroundParking = Presence(Characteristic(characteristics, "underground-parking")),
-            HasSecurity = Presence(Characteristic(characteristics, "security")),
-            HasCommercialRoom = Presence(Characteristic(characteristics, "commercial-room")),
+            HasUndergroundParking = IsPresent(Characteristic(characteristics, "underground-parking")),
+            HasSecurity = IsPresent(Characteristic(characteristics, "security")),
+            HasCommercialRoom = IsPresent(Characteristic(characteristics, "commercial-room")),
             JsonLdLowPrice = Price(offer, "lowPrice", "jsonLdLowPrice", warnings),
             JsonLdHighPrice = Price(offer, "highPrice", "jsonLdHighPrice", warnings),
             JsonLdOfferCount = WholeNumber(Scalar(offer, "offerCount")),
@@ -620,7 +620,7 @@ public sealed partial class ImmoCaptureReader : ICaptureReader, IFetchDestinatio
         return Items(Property(seller, "phones")).Any(phone => Scalar(phone) is not null) || Scalar(seller, "phone") is not null;
     }
 
-    private static bool? Presence(string? value)
+    private static bool? IsPresent(string? value)
     {
         return value?.ToLowerInvariant() switch
         {

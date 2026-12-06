@@ -50,7 +50,7 @@ public sealed class ConfiguredFetchTransportFactory(
             throw new FetchTransportUnavailableException("Integration route origins and session lists must be valid.");
 
         List<FetchRouteOptions> routes = settings.Routes.Where(route => IntegrationValidation.TryOrigin(route.Origin, out Uri configured)
-            && IntegrationValidation.SameOrigin(configured, destination)).ToList();
+            && IntegrationValidation.IsSameOrigin(configured, destination)).ToList();
         ProxyConnectionOptions? inlineOlx = string.IsNullOrWhiteSpace(settings.OlxProxy?.Server) ? null : settings.OlxProxy;
         if ((inlineOlx is not null || !string.IsNullOrWhiteSpace(settings.OlxProxyProfile))
             && destination.Scheme == Uri.UriSchemeHttps && destination.IsDefaultPort
@@ -87,7 +87,7 @@ public sealed class ConfiguredFetchTransportFactory(
         OutboundProxyLease? allocated = null;
         HttpClient? client = null;
         bool sharedClient = false;
-        bool stopEarly = allowPrefix && (route.Mode == FetchRouteMode.Direct || proxies.SupportsEarlyBodyStop);
+        bool stopEarly = allowPrefix && (route.Mode == FetchRouteMode.Direct || proxies.CanStopBodyEarly);
         // Keep the two connection pools distinct. The lease retains the route key for robots and pacing.
         string poolKey = stopEarly ? route.Key + "/prefix" : route.Key;
 
@@ -142,7 +142,7 @@ public sealed class ConfiguredFetchTransportFactory(
             // A fixed exit with no session and no caller jar answers robots the same way to every lease of the route.
             bool robotsByRoute = route.Mode != FetchRouteMode.Direct && account is null && jar is null;
             return new IntegrationFetchLease(client, destination, jar, route.Mode != FetchRouteMode.Direct || account is not null,
-                route.Key, account, allocated, clock, ownsClient: !sharedClient, cachesRobotsByRoute: robotsByRoute, supportsEarlyBodyStop: stopEarly);
+                route.Key, account, allocated, clock, ownsClient: !sharedClient, isRobotsCachedByRoute: robotsByRoute, canStopBodyEarly: stopEarly);
         }
         catch (Exception error)
         {
@@ -162,6 +162,6 @@ public sealed class ConfiguredFetchTransportFactory(
     private IFetchTransportLease Direct(Uri source, CookieContainer? runCookies, bool allowPrefix)
     {
         return new IntegrationFetchLease(clients.CreateClient(allowPrefix ? SourceFetchClientNames.DirectPrefix : SourceFetchClientNames.Direct), source, runCookies,
-            runCookies is not null, "direct", null, null, clock, supportsEarlyBodyStop: allowPrefix);
+            runCookies is not null, "direct", null, null, clock, canStopBodyEarly: allowPrefix);
     }
 }

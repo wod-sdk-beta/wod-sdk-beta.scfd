@@ -16,9 +16,9 @@ public interface IFetchTransportLease : IAsyncDisposable
     /// <summary>Gets whether a host's <c>robots.txt</c> read through this route may be cached under (host, <see cref="RouteKey"/>)
     /// and reused by every later lease of the route: true only for a fixed exit with no account session and no caller jar, where
     /// the rules do not depend on who holds the lease. The default is false: a private route reads robots for each fetch.</summary>
-    bool CachesRobotsByRoute => false;
+    bool IsRobotsCachedByRoute => false;
     /// <summary>Gets whether disposing an unread response abandons the body without draining it.</summary>
-    bool SupportsEarlyBodyStop => false;
+    bool CanStopBodyEarly => false;
     /// <summary>Checks each robots, content and redirect URL before the client receives it.</summary>
     bool IsAllowed(Uri destination);
 }

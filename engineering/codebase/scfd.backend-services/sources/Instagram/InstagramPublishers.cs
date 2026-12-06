@@ -19,7 +19,7 @@ public static class InstagramPublishers
     }
 
     /// <summary>Checks a canonical profile against its publisher identity, retaining legacy domain-source compatibility.</summary>
-    public static bool MatchesPostSource(string handle, string profile) => IsLegacyDomain(handle)
+    public static bool IsPostSourceMatch(string handle, string profile) => IsLegacyDomain(handle)
         ? new Uri(profile).IdnHost == handle
         : TryReadPostSourceProfile(handle, out _, out string postSourceProfile) && profile == postSourceProfile;
 

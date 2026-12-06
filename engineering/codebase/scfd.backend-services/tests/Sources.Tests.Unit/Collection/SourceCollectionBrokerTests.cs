@@ -29,7 +29,7 @@ public sealed class SourceCollectionBrokerTests
         {
             var read = Value(await Broker.GetAllAsync(request));
             seen.AddRange(read.Items.Select(item => item.Url));
-            if (read.Complete)
+            if (read.IsComplete)
                 break;
             request = request with { Cursor = read.Next };
         }
@@ -48,7 +48,7 @@ public sealed class SourceCollectionBrokerTests
 
         page.Items.Should().ContainSingle().Which.Url.Should().Be(TestRegistry.Ad("1").AbsoluteUri);
         page.Next.Should().BeNull();
-        page.Complete.Should().BeTrue();
+        page.IsComplete.Should().BeTrue();
     }
 
     [Fact]

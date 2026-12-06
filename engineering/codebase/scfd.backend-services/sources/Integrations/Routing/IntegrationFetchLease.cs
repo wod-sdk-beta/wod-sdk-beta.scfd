@@ -18,20 +18,20 @@ internal sealed class IntegrationFetchLease(
     OutboundProxyLease? proxy,
     TimeProvider clock,
     bool ownsClient = true,
-    bool cachesRobotsByRoute = false,
-    bool supportsEarlyBodyStop = false) : IFetchTransportLease
+    bool isRobotsCachedByRoute = false,
+    bool canStopBodyEarly = false) : IFetchTransportLease
 {
     private int disposed;
     public HttpClient Client { get; } = client;
     public CookieContainer? Cookies { get; } = cookies;
     public bool IsPrivate { get; } = isPrivate;
     public string RouteKey { get; } = routeKey;
-    public bool CachesRobotsByRoute { get; } = cachesRobotsByRoute;
-    public bool SupportsEarlyBodyStop { get; } = supportsEarlyBodyStop;
+    public bool IsRobotsCachedByRoute { get; } = isRobotsCachedByRoute;
+    public bool CanStopBodyEarly { get; } = canStopBodyEarly;
 
     public bool IsAllowed(Uri destination)
     {
-        return Volatile.Read(ref disposed) == 0 && IntegrationValidation.SameOrigin(origin, destination)
+        return Volatile.Read(ref disposed) == 0 && IntegrationValidation.IsSameOrigin(origin, destination)
             && (account is null || account.ExpiresAtUtc > clock.GetUtcNow())
             && (proxy is null || proxy.IsActive);
     }

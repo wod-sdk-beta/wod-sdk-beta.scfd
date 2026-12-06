@@ -24,7 +24,7 @@ public sealed partial class CaexCaptureReader : ICaptureReader, IFetchDestinatio
     public string Key => CaexSourceAdapter.AdapterKey;
 
     /// <inheritdoc />
-    public bool IsAllowed(Uri destination) => SameOrigin(destination)
+    public bool IsAllowed(Uri destination) => IsSameOrigin(destination)
         && destination.AbsolutePath.TrimEnd('/') == CaexSourceAdapter.CalendarPath
         && destination.Query.Length == 0 && destination.Fragment.Length == 0;
 
@@ -45,7 +45,7 @@ public sealed partial class CaexCaptureReader : ICaptureReader, IFetchDestinatio
         // carry no recognisable row, is markup drift.
         if (rows.Length == 0)
             return html.QuerySelector(CalendarBlock) is { } calendar && calendar.QuerySelector(".wp-block-post") is null
-                ? Result<CaptureReadResult>.Ok(new() { Complete = false })
+                ? Result<CaptureReadResult>.Ok(new() { IsComplete = false })
                 : Failure("The CAEx calendar exposed no event rows or empty calendar.");
 
         var captures = new List<Capture>();
@@ -57,7 +57,7 @@ public sealed partial class CaexCaptureReader : ICaptureReader, IFetchDestinatio
             string title = Text(heading);
 
             if (title.Length == 0 || ResolveLink(document.FinalUrl, heading?.GetAttribute("href")) is not { } detail
-                || !SameOrigin(detail) || !DetailPath().IsMatch(detail.AbsolutePath))
+                || !IsSameOrigin(detail) || !DetailPath().IsMatch(detail.AbsolutePath))
             {
                 skipped++;
                 continue;
@@ -124,7 +124,7 @@ public sealed partial class CaexCaptureReader : ICaptureReader, IFetchDestinatio
         {
             Captures = skipped == 0 ? captures
                 : [.. captures.Select(capture => capture with { Warnings = [.. capture.Warnings, RowsSkippedWarning] })],
-            Complete = false,
+            IsComplete = false,
         });
     }
 
@@ -164,7 +164,7 @@ public sealed partial class CaexCaptureReader : ICaptureReader, IFetchDestinatio
     private static Uri? ResolveLink(Uri page, string? link) =>
         !string.IsNullOrWhiteSpace(link) && Uri.TryCreate(page, link, out Uri? url) && IsPublicWebLink(url) ? url : null;
 
-    private static bool SameOrigin(Uri url) => url.IsAbsoluteUri && url.Scheme == Uri.UriSchemeHttps
+    private static bool IsSameOrigin(Uri url) => url.IsAbsoluteUri && url.Scheme == Uri.UriSchemeHttps
         && url.IdnHost == CaexSourceAdapter.Host && url.IsDefaultPort && url.UserInfo.Length == 0;
 
     private static bool IsPublicWebLink(Uri url) =>

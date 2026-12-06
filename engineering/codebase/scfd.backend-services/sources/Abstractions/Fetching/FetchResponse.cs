@@ -19,7 +19,7 @@ public sealed record FetchResponse
     public TimeSpan? RetryAfter { get; init; }
 
     /// <summary>Gets whether a conditional fetch returned 304; existing content remains authoritative.</summary>
-    public bool NotModified { get; init; }
+    public bool IsNotModified { get; init; }
 
     /// <summary>Gets actual transport attempts and bytes read, including robots and redirect hops; cached body replay costs no bytes.</summary>
     public FetchResourceUsage ResourceUsage { get; init; } = new();

@@ -67,7 +67,7 @@ public sealed partial class TelegramPreviewCaptureReader : ICaptureReader, IFetc
         {
             Captures = captures,
             Discovered = older ? [new() { Url = TelegramChannels.PreviewUrl(username, smallest), IsListing = true }] : [],
-            Complete = false,
+            IsComplete = false,
         });
     }
 

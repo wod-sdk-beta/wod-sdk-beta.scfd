@@ -109,7 +109,7 @@ public sealed class FetchWireTests
             UseCookies = false, AllowAutoRedirect = false, UseProxy = false,
             MaxResponseDrainSize = 0, ResponseDrainTimeout = TimeSpan.Zero,
         }) { Timeout = Timeout.InfiniteTimeSpan };
-        host.TransportFactory = new SharedClientRoutes(client, supportsEarlyBodyStop: true);
+        host.TransportFactory = new SharedClientRoutes(client, canStopBodyEarly: true);
         var prefixPolicy = new CatalogPrefixPolicy();
 
         var catalog = await host.Fetcher.FetchAsync(Request(server, "/catalog") with { HtmlPrefixPolicy = prefixPolicy });
@@ -132,7 +132,7 @@ public sealed class FetchWireTests
 
     private sealed class CatalogPrefixPolicy : IFetchHtmlPrefixPolicy
     {
-        public bool AllowsPrefix(Uri destination) => destination.AbsolutePath == "/catalog";
+        public bool IsPrefixAllowed(Uri destination) => destination.AbsolutePath == "/catalog";
         public bool ShouldStopReading(Uri destination, ReadOnlySpan<byte> prefix, int previousLength) =>
             prefix.IndexOf("</catalog-prefix>"u8) >= 0;
     }
@@ -180,19 +180,19 @@ public sealed class FetchWireTests
     }
 
     /// <summary>Reaches a loopback server through one client that outlives each fetch's lease, as a shared proxy client does.</summary>
-    private sealed class SharedClientRoutes(HttpClient client, bool supportsEarlyBodyStop = false) : IFetchTransportFactory
+    private sealed class SharedClientRoutes(HttpClient client, bool canStopBodyEarly = false) : IFetchTransportFactory
     {
         public ValueTask<IFetchTransportLease> AcquireAsync(Uri destination, CookieContainer? runCookies = null, CancellationToken cancellationToken = default) =>
-            ValueTask.FromResult<IFetchTransportLease>(new Route(client, destination, supportsEarlyBodyStop));
+            ValueTask.FromResult<IFetchTransportLease>(new Route(client, destination, canStopBodyEarly));
     }
 
-    private sealed class Route(HttpClient client, Uri origin, bool supportsEarlyBodyStop) : IFetchTransportLease
+    private sealed class Route(HttpClient client, Uri origin, bool canStopBodyEarly) : IFetchTransportLease
     {
         public HttpClient Client => client;
         public CookieContainer? Cookies => null;
         public bool IsPrivate => true;
         public string RouteKey => "wire";
-        public bool SupportsEarlyBodyStop => supportsEarlyBodyStop;
+        public bool CanStopBodyEarly => canStopBodyEarly;
         public bool IsAllowed(Uri destination) => destination.Authority == origin.Authority;
         public ValueTask DisposeAsync() => ValueTask.CompletedTask;
     }

@@ -126,7 +126,7 @@ public sealed class SharedProxyClientTests
         {
             direct.RouteKey.Should().Be("direct");
             direct.IsPrivate.Should().BeFalse();
-            direct.CachesRobotsByRoute.Should().BeFalse();
+            direct.IsRobotsCachedByRoute.Should().BeFalse();
 
             using HttpResponseMessage response = await direct.Client.GetAsync(Www);
         }
@@ -190,7 +190,7 @@ public sealed class SharedProxyClientTests
             host.Http.Replies.Enqueue($$"""{"leaseId":"lease-{{fetch}}","proxyUri":"https://proxy.example.test:8443","expiresAtUtc":"2026-10-27T10:00:00Z"}""");
             await using IFetchTransportLease lease = await host.Routes.AcquireAsync(Source);
 
-            lease.CachesRobotsByRoute.Should().BeTrue("a broker's exit does not change what a site's robots say");
+            lease.IsRobotsCachedByRoute.Should().BeTrue("a broker's exit does not change what a site's robots say");
         }
 
         host.Proxies.Calls.Should().HaveCount(2);
@@ -204,15 +204,15 @@ public sealed class SharedProxyClientTests
         FetchRouteOptions route = host.AddRoute(FetchRouteMode.Proxy);
         route.Proxy = new ProxyConnectionOptions { Server = "https://proxy.example.test:443" };
         await using (IFetchTransportLease plain = await host.Routes.AcquireAsync(Source))
-            plain.CachesRobotsByRoute.Should().BeTrue();
+            plain.IsRobotsCachedByRoute.Should().BeTrue();
         await using (IFetchTransportLease jar = await host.Routes.AcquireAsync(Source, new CookieContainer()))
-            jar.CachesRobotsByRoute.Should().BeFalse();
+            jar.IsRobotsCachedByRoute.Should().BeFalse();
         route.SessionIds.Add("account");
         host.AddSession("account", "cookie");
 
         await using IFetchTransportLease session = await host.Routes.AcquireAsync(Source);
 
-        session.CachesRobotsByRoute.Should().BeFalse();
+        session.IsRobotsCachedByRoute.Should().BeFalse();
         host.Proxies.Calls.Should().HaveCount(1, "a session does not change the proxy connection");
     }
 

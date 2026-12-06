@@ -9,7 +9,7 @@ namespace WoW.Two.Sdk.Beta.Be.Sources.Pipelines;
 /// <param name="Handled">The new or changed ads the handler got.</param>
 /// <param name="Skipped">The ads already handled with the same summary.</param>
 /// <param name="Failed">The ads whose detail read failed; they are retried on the next run.</param>
-/// <param name="Complete">Whether the walk reached its end before the page limit.</param>
+/// <param name="IsComplete">Whether the walk reached its end before the page limit.</param>
 /// <param name="ResourceUsage">What the run spent.</param>
 public sealed record SourceCollectionPipelineRun(string Pipeline, int Pages, int Items, int Handled, int Skipped, int Failed,
-    bool Complete, FetchResourceUsage ResourceUsage);
+    bool IsComplete, FetchResourceUsage ResourceUsage);

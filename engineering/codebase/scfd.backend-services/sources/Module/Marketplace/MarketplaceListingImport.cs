@@ -46,7 +46,7 @@ public sealed class MarketplaceListingImporter(
         if (item.Description?.Length > 24000 || item.PriceText?.Length > 128 || item.City?.Length > 256
             || item.District?.Length > 256 || item.SellerName?.Length > 256)
             return Invalid("A marketplace listing exceeds the allowed field lengths.");
-        if (search.Site == MarketplaceSite.BirBir && !BirBirSourceFields.MatchesListing(url, externalId))
+        if (search.Site == MarketplaceSite.BirBir && !BirBirSourceFields.IsListingMatch(url, externalId))
             return Invalid("Use the BirBir Tashkent apartment rental URL and its matching ad ID.");
         if (search.Site == MarketplaceSite.Domtut && (url.AbsolutePath == "/"
             || url.AbsolutePath.TrimEnd('/').Equals("/filter", StringComparison.OrdinalIgnoreCase)

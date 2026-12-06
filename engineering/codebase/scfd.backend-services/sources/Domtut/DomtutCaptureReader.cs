@@ -34,7 +34,7 @@ public sealed partial class DomtutCaptureReader : ICaptureReader, ILinkAvailabil
     /// <inheritdoc />
     public bool CanRead(FetchedDocument document)
     {
-        return DomtutUrls.IsPublic(document.FinalUrl) && Html(document);
+        return DomtutUrls.IsPublic(document.FinalUrl) && IsHtml(document);
     }
 
     /// <inheritdoc />
@@ -51,7 +51,7 @@ public sealed partial class DomtutCaptureReader : ICaptureReader, ILinkAvailabil
 
         IDocument html = await new HtmlParser().ParseDocumentAsync(Decode(document), cancellationToken);
 
-        if (Challenge(html)) return Invalid("Domtut returned an access challenge; no listing evidence was extracted.");
+        if (IsChallenge(html)) return Invalid("Domtut returned an access challenge; no listing evidence was extracted.");
 
         string? slug = DomtutUrls.Slug(document.FinalUrl);
 
@@ -60,7 +60,7 @@ public sealed partial class DomtutCaptureReader : ICaptureReader, ILinkAvailabil
 
         IElement? property = Property(html);
 
-        if (Removed(html, property)) return Invalid("Domtut says the listing is unavailable.");
+        if (IsRemoved(html, property)) return Invalid("Domtut says the listing is unavailable.");
 
         string? key = Id(property);
 
@@ -197,7 +197,7 @@ public sealed partial class DomtutCaptureReader : ICaptureReader, ILinkAvailabil
             // The "updated" stamp and offer validity move daily without a content change; they stay out of the hash.
             ContentProjection = JsonSerializer.Serialize(new { parserVersion = ParserVersion, key, normalized, attributes, layouts, labels, links }),
         };
-        return Result<CaptureReadResult>.Ok(new() { Captures = [capture], Complete = false });
+        return Result<CaptureReadResult>.Ok(new() { Captures = [capture], IsComplete = false });
     }
 
     /// <inheritdoc />
@@ -213,17 +213,17 @@ public sealed partial class DomtutCaptureReader : ICaptureReader, ILinkAvailabil
             return landed == requested
                 ? new() { ExternalKey = externalKey, Signal = LinkSignal.StrongNegative, Reason = "direct_" + document.StatusCode, HttpStatus = document.StatusCode }
                 : null;
-        if (landed is null || !Html(document) || document.StatusCode != 200) return null;
+        if (landed is null || !IsHtml(document) || document.StatusCode != 200) return null;
 
         IDocument html = await new HtmlParser().ParseDocumentAsync(Decode(document), cancellationToken);
 
-        if (Challenge(html)) return null;
+        if (IsChallenge(html)) return null;
 
         IElement? property = Property(html);
         string? id = Id(property);
 
         if (id is not null && id != externalKey) return null;
-        if (Removed(html, property))
+        if (IsRemoved(html, property))
             return id == externalKey || id is null && landed == requested
                 ? new() { ExternalKey = externalKey, Signal = LinkSignal.StrongNegative, Reason = "soft_404", HttpStatus = 200 }
                 : null;
@@ -241,7 +241,7 @@ public sealed partial class DomtutCaptureReader : ICaptureReader, ILinkAvailabil
     public ChallengeVerdict? Detect(ChallengeProbe probe)
     {
         ArgumentNullException.ThrowIfNull(probe);
-        if (!DomtutUrls.IsHost(probe.FinalUri.IdnHost) || !MayBeChallenge(probe)) return null;
+        if (!DomtutUrls.IsHost(probe.FinalUri.IdnHost) || !CanBeChallenge(probe)) return null;
 
         string? marker = ChallengeMarker(new HtmlParser().ParseDocument(probe.Body));
 
@@ -249,7 +249,7 @@ public sealed partial class DomtutCaptureReader : ICaptureReader, ILinkAvailabil
             : new() { Outcome = FetchOutcome.Challenge, Kind = ChallengeKind.CaptchaOther, DetectorKey = Key, Evidence = marker };
     }
 
-    private static bool MayBeChallenge(ChallengeProbe probe)
+    private static bool CanBeChallenge(ChallengeProbe probe)
     {
         bool html = probe.ContentType?.Contains("html", StringComparison.OrdinalIgnoreCase) == true || probe.Body.TrimStart().StartsWith('<');
 
@@ -261,7 +261,7 @@ public sealed partial class DomtutCaptureReader : ICaptureReader, ILinkAvailabil
     {
         bool empty = html.QuerySelector(".property-list .no-results, .property-list .empty-results, .catalog-list .no-results, .catalog-list .empty-results") is not null;
 
-        if (empty) return Result<CaptureReadResult>.Ok(new() { Complete = false });
+        if (empty) return Result<CaptureReadResult>.Ok(new() { IsComplete = false });
 
         IElement? list = html.QuerySelector(".property-list");
 
@@ -283,7 +283,7 @@ public sealed partial class DomtutCaptureReader : ICaptureReader, ILinkAvailabil
             if (DomtutUrls.NextPage(basis, anchor.GetAttribute("href")) is { } next) { targets.Add(new() { Url = next.AbsoluteUri, IsListing = true }); break; }
         }
 
-        return Result<CaptureReadResult>.Ok(new() { Discovered = targets, Complete = false });
+        return Result<CaptureReadResult>.Ok(new() { Discovered = targets, IsComplete = false });
     }
 
     private static IElement? Property(IDocument html)
@@ -297,7 +297,7 @@ public sealed partial class DomtutCaptureReader : ICaptureReader, ILinkAvailabil
         return id is not null && NumericId().IsMatch(id) ? id : null;
     }
 
-    private static bool Removed(IDocument html, IElement? property)
+    private static bool IsRemoved(IDocument html, IElement? property)
     {
         if (property is not null) return property.ClassList.Any(name => RemovedStatus().IsMatch(name));
 
@@ -305,7 +305,7 @@ public sealed partial class DomtutCaptureReader : ICaptureReader, ILinkAvailabil
             || html.QuerySelectorAll("h1, h2").Any(node => NotFoundHeading().IsMatch(Clean(node.TextContent)));
     }
 
-    private static bool Challenge(IDocument html)
+    private static bool IsChallenge(IDocument html)
     {
         return ChallengeMarker(html) is not null;
     }
@@ -475,7 +475,7 @@ public sealed partial class DomtutCaptureReader : ICaptureReader, ILinkAvailabil
         }
     }
 
-    private static bool Html(FetchedDocument document)
+    private static bool IsHtml(FetchedDocument document)
     {
         return document.ContentType?.Contains("html", StringComparison.OrdinalIgnoreCase) == true;
     }

@@ -10,7 +10,7 @@ public sealed record CaptchaTask
     /// <summary>Gets the widget's public site key.</summary>
     public required string SiteKey { get; init; }
     /// <summary>Gets whether the reCAPTCHA v2 widget is invisible.</summary>
-    public bool Invisible { get; init; }
+    public bool IsInvisible { get; init; }
     /// <summary>Gets a Turnstile action explicitly captured by the source adapter.</summary>
     public string? Action { get; init; }
     /// <summary>Gets Turnstile challenge data explicitly supplied by the source adapter.</summary>

@@ -28,5 +28,5 @@ public sealed record FetchRequest
     public IFetchHtmlPrefixPolicy? HtmlPrefixPolicy { get; init; }
 
     /// <summary>Gets whether to cache the response in SCFD's conditional page cache.</summary>
-    public bool CacheResponse { get; init; } = true;
+    public bool ShouldCacheResponse { get; init; } = true;
 }

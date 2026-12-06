@@ -428,7 +428,7 @@ public sealed class StageTuningTests
                     Url = parts[1], IsListing = parts[0] == "next",
                     LastModifiedUtc = parts.Length > 2 ? DateTimeOffset.Parse(parts[2], System.Globalization.CultureInfo.InvariantCulture) : null,
                 }).ToList();
-            return Task.FromResult(Result<CaptureReadResult>.Ok(new() { Discovered = discovered, Complete = true }));
+            return Task.FromResult(Result<CaptureReadResult>.Ok(new() { Discovered = discovered, IsComplete = true }));
         }
     }
 }

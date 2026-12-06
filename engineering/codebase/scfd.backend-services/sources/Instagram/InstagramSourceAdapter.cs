@@ -46,7 +46,7 @@ public sealed class InstagramSourceAdapter(IOptions<InstagramOptions>? options =
     public Result ValidatePipeline(PostSourceModel source, PipelineScope scope, PipelineLimits limits)
     {
         if (!CanServe(source) || !InstagramPublishers.TryReadProfile(scope.Url, out _, out var profile)
-            || !InstagramPublishers.MatchesPostSource(source.Handle, profile) || scope.IsRestrictedToPath || scope.Parameters.Count > 0)
+            || !InstagramPublishers.IsPostSourceMatch(source.Handle, profile) || scope.IsRestrictedToPath || scope.Parameters.Count > 0)
             return Result.Fail(RegistrationErrors.Invalid("Instagram pipelines require the source's public publisher profile URL, without query overrides or path restriction."));
         if (limits.PageSize is < 1 or > 50 || limits.MaxPages is < 1 or > PipelineConstants.MaxPagesCap)
             return Result.Fail(RegistrationErrors.Invalid("Instagram page size must be 1–50 and the run page limit 1–100."));

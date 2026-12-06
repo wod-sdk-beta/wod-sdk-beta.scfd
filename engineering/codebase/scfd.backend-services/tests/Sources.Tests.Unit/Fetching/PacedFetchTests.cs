@@ -312,7 +312,7 @@ public sealed class PacedFetchTests
         await host.Fetcher.FetchAsync(Request(ten));
         var second = await host.Fetcher.FetchAsync(Request(ten));
 
-        second.NotModified.Should().BeTrue();
+        second.IsNotModified.Should().BeTrue();
         System.Text.Encoding.UTF8.GetString(second.Document!.Body.Span).Should().Be("cached-body");
         host.Transport.Requests[1].Headers["If-None-Match"].Should().Be("\"v1\"");
     }

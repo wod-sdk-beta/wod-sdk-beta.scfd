@@ -15,7 +15,7 @@ public sealed record PageCollectionRequest
     public required IReadOnlyList<ICaptureReader> Readers { get; init; }
 
     /// <summary>Gets whether the page is a catalog page, which may stop reading early once the reader has what it needs.</summary>
-    public bool Listing { get; init; }
+    public bool IsListing { get; init; }
 
     /// <summary>Gets the ad's registry id, which a missing page's availability evidence is checked against; the URL by default.</summary>
     public string? ExternalKey { get; init; }

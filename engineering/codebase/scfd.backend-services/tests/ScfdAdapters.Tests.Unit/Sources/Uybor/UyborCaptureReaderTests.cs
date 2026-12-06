@@ -25,7 +25,7 @@ public sealed class UyborCaptureReaderTests
         read.Captures.Select(capture => capture.Url).Should().Equal(
             "https://uybor.uz/listings/301", "https://uybor.uz/listings/302");
         read.Discovered.Should().Equal(new DiscoveredUrl { Url = RentPage2, IsListing = true });
-        read.Complete.Should().BeFalse();
+        read.IsComplete.Should().BeFalse();
     }
 
     [Fact]

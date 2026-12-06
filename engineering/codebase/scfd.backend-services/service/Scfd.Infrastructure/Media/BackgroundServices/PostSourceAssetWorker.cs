@@ -163,7 +163,7 @@ internal sealed class PostSourceAssetWorker(
         RobotsPolicy robotsPolicy = RobotsPolicy.Obey, TimeSpan? minDelay = null) =>
         fetcher.FetchAsync(new FetchRequest
         {
-            Uri = url, DestinationPolicy = policy, CacheResponse = false, RobotsPolicy = robotsPolicy, MinDelay = minDelay,
+            Uri = url, DestinationPolicy = policy, ShouldCacheResponse = false, RobotsPolicy = robotsPolicy, MinDelay = minDelay,
         }, ct);
 }
 

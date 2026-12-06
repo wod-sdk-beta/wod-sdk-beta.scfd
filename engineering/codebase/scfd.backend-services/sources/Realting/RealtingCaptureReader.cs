@@ -98,7 +98,7 @@ public sealed partial class RealtingCaptureReader : ICaptureReader, IFetchDestin
 
         if (html.QuerySelector(".newb-object[data-id]")?.GetAttribute("data-id") != listing.Id
             || declaredUrl is not null && (Resolve(document.FinalUrl, declaredUrl) is not { } declared || Listing(declared) != listing)
-            || title is null || !DealMatches(listing.Deal, category.FirstOrDefault(), Breadcrumbs(document.FinalUrl, html, nodes)))
+            || title is null || !IsDealMatch(listing.Deal, category.FirstOrDefault(), Breadcrumbs(document.FinalUrl, html, nodes)))
             return Invalid("The page did not identify the requested Realting property listing.");
 
         var specs = new Dictionary<string, string>(StringComparer.Ordinal);
@@ -294,7 +294,7 @@ public sealed partial class RealtingCaptureReader : ICaptureReader, IFetchDestin
         return default;
     }
 
-    private static bool DealMatches(RealtingDeal deal, string? category, IReadOnlyList<string> crumbs)
+    private static bool IsDealMatch(RealtingDeal deal, string? category, IReadOnlyList<string> crumbs)
     {
         bool rental = deal == RealtingDeal.LongTermRent;
         bool? byCategory = category is null ? null

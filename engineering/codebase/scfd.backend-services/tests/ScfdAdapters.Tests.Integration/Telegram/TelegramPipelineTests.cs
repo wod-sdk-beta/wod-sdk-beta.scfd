@@ -103,7 +103,7 @@ public sealed class TelegramPipelineTests
     public async Task A_challenge_pauses_the_run_and_is_not_read_as_a_preview()
     {
         await using var fixture = await Fixture.StartAsync();
-        fixture.Fetcher.Challenge = true;
+        fixture.Fetcher.IsChallenge = true;
 
         var run = await fixture.RunAsync();
 
@@ -211,13 +211,13 @@ public sealed class TelegramPipelineTests
     {
         internal List<FetchRequest> Requests { get; } = [];
         internal Dictionary<string, string> Pages { get; } = [];
-        internal bool Challenge { get; set; }
+        internal bool IsChallenge { get; set; }
 
         public Task<FetchResponse> FetchAsync(FetchRequest request, CancellationToken cancellationToken = default)
         {
             Requests.Add(request);
 
-            if (Challenge)
+            if (IsChallenge)
                 return Task.FromResult(new FetchResponse
                 {
                     Outcome = FetchOutcome.Challenge, ResourceUsage = new() { Requests = 1 }, Message = "A challenge stood in the way.",

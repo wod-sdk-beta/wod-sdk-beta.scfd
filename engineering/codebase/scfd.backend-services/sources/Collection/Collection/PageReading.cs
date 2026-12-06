@@ -49,7 +49,7 @@ internal static class PageReading
                 Message = response.Message, ResourceUsage = resourceUsage,
                 Link = missing ? new() { ExternalKey = externalKey, Signal = LinkSignal.StrongNegative, Reason = $"direct_{document!.StatusCode}", HttpStatus = document.StatusCode } : null,
             };
-        if (response.NotModified && (document is null || document.Body.IsEmpty))
+        if (response.IsNotModified && (document is null || document.Body.IsEmpty))
             return new() { Outcome = FetchOutcome.Ok, Document = document, Read = new(), ResourceUsage = resourceUsage };
         if (document is null)
             return new() { Outcome = FetchOutcome.UnexpectedContent, ResourceUsage = resourceUsage, Message = "The source answered without a document." };
@@ -61,7 +61,7 @@ internal static class PageReading
         if (read is not Result<CaptureReadResult>.Success parsed)
         {
             // A source that marks the item removed answers 200 with a page its reader refuses; that ad is gone.
-            if (!request.Listing && availability is not null
+            if (!request.IsListing && availability is not null
                 && await availability.ReadAvailabilityAsync(document, externalKey, cancellationToken) is { Signal: LinkSignal.StrongNegative } removed)
                 return new() { Outcome = FetchOutcome.Gone, Document = document, ResourceUsage = resourceUsage, Link = removed };
 

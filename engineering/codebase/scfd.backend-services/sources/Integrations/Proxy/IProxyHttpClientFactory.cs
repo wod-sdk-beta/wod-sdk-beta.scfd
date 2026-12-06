@@ -6,7 +6,7 @@ namespace WoW.Two.Sdk.Beta.Be.ScfdAdapters.Integrations.Proxy;
 public interface IProxyHttpClientFactory
 {
     /// <summary>Gets whether both client creation methods support closing an unread response.</summary>
-    bool SupportsEarlyBodyStop => false;
+    bool CanStopBodyEarly => false;
 
     /// <summary>Creates a caller-owned, redirect-free client with explicit proxy credentials.</summary>
     HttpClient CreateClient(Uri sourceOrigin, ProxyConnectionOptions proxy);

@@ -20,13 +20,13 @@ internal static partial class DomtutUrls
 
     internal static bool IsPublic(Uri uri)
     {
-        return Safe(uri) && !RobotsQueryFragments.Any(fragment => uri.Query.Contains(fragment, StringComparison.Ordinal))
+        return IsSafe(uri) && !RobotsQueryFragments.Any(fragment => uri.Query.Contains(fragment, StringComparison.Ordinal))
             && (Slug(uri) is not null || CatalogPath().IsMatch(uri.AbsolutePath));
     }
 
     internal static string? Slug(Uri uri)
     {
-        if (!Safe(uri)) return null;
+        if (!IsSafe(uri)) return null;
 
         Match match = DetailPath().Match(uri.AbsolutePath);
         return match.Success ? match.Groups["slug"].Value.ToLowerInvariant() : null;
@@ -54,10 +54,10 @@ internal static partial class DomtutUrls
         List<KeyValuePair<string, string>> before = Parameters(current.Query);
         List<KeyValuePair<string, string>> after = Parameters(next.Query);
 
-        if (!Page(after, out int nextPage) || !Page(before, out int currentPage) || nextPage <= currentPage) return null;
+        if (!IsPage(after, out int nextPage) || !IsPage(before, out int currentPage) || nextPage <= currentPage) return null;
 
-        var postSourceFilters = before.Where(pair => pair.Key != "p" && !Tracking(pair.Key)).ToList();
-        foreach (IGrouping<string, KeyValuePair<string, string>> group in after.Where(pair => pair.Key != "p" && !Tracking(pair.Key)).GroupBy(pair => pair.Key))
+        var postSourceFilters = before.Where(pair => pair.Key != "p" && !IsTracking(pair.Key)).ToList();
+        foreach (IGrouping<string, KeyValuePair<string, string>> group in after.Where(pair => pair.Key != "p" && !IsTracking(pair.Key)).GroupBy(pair => pair.Key))
         {
             if (!group.Select(pair => pair.Value).Order(StringComparer.Ordinal)
                 .SequenceEqual(postSourceFilters.Where(pair => pair.Key == group.Key).Select(pair => pair.Value).Order(StringComparer.Ordinal)))
@@ -68,12 +68,12 @@ internal static partial class DomtutUrls
         return new UriBuilder(current) { Query = query, Fragment = string.Empty }.Uri;
     }
 
-    private static bool Safe(Uri uri)
+    private static bool IsSafe(Uri uri)
     {
         return uri.IsAbsoluteUri && uri.Scheme == "https" && uri.IsDefaultPort && uri.UserInfo.Length == 0 && IsHost(uri.IdnHost);
     }
 
-    private static bool Page(IReadOnlyList<KeyValuePair<string, string>> values, out int page)
+    private static bool IsPage(IReadOnlyList<KeyValuePair<string, string>> values, out int page)
     {
         string[] pages = values.Where(pair => pair.Key == "p").Select(pair => pair.Value).ToArray();
         page = 1;
@@ -92,7 +92,7 @@ internal static partial class DomtutUrls
         return Uri.UnescapeDataString(value.Replace('+', ' '));
     }
 
-    private static bool Tracking(string key)
+    private static bool IsTracking(string key)
     {
         return key.StartsWith("utm_", StringComparison.OrdinalIgnoreCase) || key is "fbclid" or "gclid" or "yadclid";
     }

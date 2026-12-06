@@ -109,7 +109,7 @@ public sealed partial record OcharoPostSourceRegistry
                 CollectionProfile? profile = Profiles.SingleOrDefault(item => item.Key == channel.AdapterKey);
                 bool supported = channel.Mode is "reader" or "provider";
 
-                if (!Identifier().IsMatch(channel.Id) || !PublicUrl(channel.Url)
+                if (!Identifier().IsMatch(channel.Id) || !IsPublicUrl(channel.Url)
                     || channel.Relationship is not ("owned" or "related" or "cross-check" or "route")
                     || channel.Mode is not ("reader" or "provider" or "planned" or "manual" or "reference")
                     || (channel.RelatedPostPublisherId is { } related && (related == publisher.Id || !postPublisherIds.Contains(related)))
@@ -120,7 +120,7 @@ public sealed partial record OcharoPostSourceRegistry
                             || !InstagramPublishers.TryReadProfile(channel.PipelineUrl, out _, out _)))
                         || (profile.Family == PostSourceFamily.Telegram && !TelegramChannels.TryReadSeed(channel.PipelineUrl, out _))
                         || channel.Setup is not ("default" or "selected")
-                        || !PublicUrl(channel.PipelineUrl, requireHttps: true)
+                        || !IsPublicUrl(channel.PipelineUrl, requireHttps: true)
                         || !seeds.Add(new Uri(channel.PipelineUrl).AbsoluteUri)))
                     || (!supported && (channel.AdapterKey is not null || channel.Seed is not null || channel.Setup is not null)))
                     throw new InvalidOperationException($"Channel '{publisher.Id}/{channel.Id}' is invalid.");
@@ -157,7 +157,7 @@ public sealed partial record OcharoPostSourceRegistry
         }
     }
 
-    private static bool PublicUrl(string value, bool requireHttps = false) =>
+    private static bool IsPublicUrl(string value, bool requireHttps = false) =>
         Uri.TryCreate(value, UriKind.Absolute, out Uri? url) && url.UserInfo.Length == 0
         && (url.Scheme == Uri.UriSchemeHttps || !requireHttps && url.Scheme == Uri.UriSchemeHttp);
 

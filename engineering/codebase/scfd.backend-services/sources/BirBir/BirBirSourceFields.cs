@@ -102,7 +102,7 @@ public sealed record BirBirSourceFields
         url.AbsolutePath.StartsWith("/uz/", StringComparison.Ordinal) ? BirBirLocale.Uz : BirBirLocale.Ru;
 
     /// <summary>Checks the canonical form of an imported rental URL against its original ID.</summary>
-    public static bool MatchesListing(Uri uri, string id)
+    public static bool IsListingMatch(Uri uri, string id)
     {
         if (!uri.IsAbsoluteUri || uri.IdnHost is not (BirBirSourceAdapter.Host or "www.birbir.uz"))
             return false;

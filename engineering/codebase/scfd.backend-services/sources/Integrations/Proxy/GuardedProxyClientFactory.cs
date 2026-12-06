@@ -8,7 +8,7 @@ namespace WoW.Two.Sdk.Beta.Be.ScfdAdapters.Integrations.Proxy;
 public sealed class GuardedProxyClientFactory(IOutboundAddressResolver resolver) : IProxyHttpClientFactory
 {
     /// <inheritdoc />
-    public bool SupportsEarlyBodyStop => true;
+    public bool CanStopBodyEarly => true;
 
     /// <inheritdoc />
     public HttpClient CreateClient(OutboundProxyLease lease) => lease.CreateWebReadClient(resolver.ResolveAsync);

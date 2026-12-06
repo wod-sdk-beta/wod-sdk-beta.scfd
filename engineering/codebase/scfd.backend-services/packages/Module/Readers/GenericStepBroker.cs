@@ -76,7 +76,7 @@ public sealed class GenericStepBroker : IStepBroker
 
         // A 304 replays the stored body of the last 200 from this address: readers judge it as that 200, so a reader that
         // accepts only 200 still reads an unchanged page. The fetch trace and the signal above keep the 304.
-        if (response.NotModified && document is { Body.IsEmpty: false })
+        if (response.IsNotModified && document is { Body.IsEmpty: false })
             document = document with { StatusCode = 200 };
         var resourceUsage = response.ResourceUsage;
         var externalKey = item.Payload is { ValueKind: System.Text.Json.JsonValueKind.Object } payload
@@ -106,7 +106,7 @@ public sealed class GenericStepBroker : IStepBroker
             };
         // A check proves only the page it asked for: a redirect to a listing or the home page says nothing about the link.
         bool landedElsewhere = document is not null && !IsSamePage(uri, document.FinalUrl);
-        if (response.NotModified && (document is null || document.Body.IsEmpty))
+        if (response.IsNotModified && (document is null || document.Body.IsEmpty))
         {
             if (StepKey == "check" && landedElsewhere) return Redirected(resourceUsage);
 
@@ -194,7 +194,7 @@ public sealed class GenericStepBroker : IStepBroker
         return new()
         {
             Outcome = FetchOutcome.Ok, ResourceUsage = resourceUsage, Captures = read.Captures,
-            IsEnumerationComplete = StepKey == "enumerate" && read.Complete,
+            IsEnumerationComplete = StepKey == "enumerate" && read.IsComplete,
             Next = next,
             Links = read.Captures.Select(capture => new LinkObservation
             {

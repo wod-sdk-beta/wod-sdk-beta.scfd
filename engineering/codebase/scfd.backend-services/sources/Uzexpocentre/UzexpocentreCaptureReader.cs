@@ -69,7 +69,7 @@ public sealed partial class UzexpocentreCaptureReader : ICaptureReader, IFetchDe
                 {
                     // The table's first row is its column header, a row one cell spans is a heading and a blank row is
                     // spacing; any other row with text is one this reader no longer recognises.
-                    if (!first && !Heading(row) && (number.Length > 0 || title.Length > 0))
+                    if (!first && !IsHeading(row) && (number.Length > 0 || title.Length > 0))
                         skipped++;
                     continue;
                 }
@@ -133,12 +133,12 @@ public sealed partial class UzexpocentreCaptureReader : ICaptureReader, IFetchDe
         {
             Captures = skipped == 0 ? captures
                 : [.. captures.Select(capture => capture with { Warnings = [.. capture.Warnings, RowsSkippedWarning] })],
-            Complete = false,
+            IsComplete = false,
         });
     }
 
     /// <summary>Tells a heading row, one cell spanning every column, from an exhibition row.</summary>
-    private static bool Heading(IElement?[] row) => row[0] is { } cell && row.All(other => ReferenceEquals(other, cell));
+    private static bool IsHeading(IElement?[] row) => row[0] is { } cell && row.All(other => ReferenceEquals(other, cell));
 
     /// <summary>Reads the organizer's name ahead of the phone, email, website and "Tel" lines the cell prints after it, so
     /// contacts never become part of the name; the cell's first web link, when it has one, is the organizer's site.</summary>

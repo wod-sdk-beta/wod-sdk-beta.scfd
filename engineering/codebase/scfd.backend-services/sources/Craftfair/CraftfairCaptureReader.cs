@@ -80,7 +80,7 @@ public sealed partial class CraftfairCaptureReader : ICaptureReader, IFetchDesti
                 .Where(uri => uri is not null && uri.IdnHost == document.FinalUrl.IdnHost && EventPath().IsMatch(uri.AbsolutePath))
                 .Select(uri => new DiscoveredUrl { Url = uri!.AbsoluteUri, IsListing = uri.AbsolutePath.TrimEnd('/') == "/events" })
                 .DistinctBy(item => item.Url).ToArray();
-            return Result<CaptureReadResult>.Ok(new() { Discovered = discovered, Complete = false });
+            return Result<CaptureReadResult>.Ok(new() { Discovered = discovered, IsComplete = false });
         }
 
         string title = Clean(html.QuerySelector("h1.h1, h1")?.TextContent);
@@ -139,7 +139,7 @@ public sealed partial class CraftfairCaptureReader : ICaptureReader, IFetchDesti
             Structured = [structured], Links = links, Media = media,
             Warnings = dates.Start is null ? ["event_date_unknown"] : [],
         };
-        return Result<CaptureReadResult>.Ok(new() { Captures = [capture], Complete = false });
+        return Result<CaptureReadResult>.Ok(new() { Captures = [capture], IsComplete = false });
     }
 
     private static (string? Start, string? End) Dates(string? raw)

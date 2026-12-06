@@ -30,7 +30,7 @@ public sealed class HataCaptureReaderTests
         read.Discovered.Should().Equal(
             new DiscoveredUrl { Url = Listing, ExternalKey = "123" },
             new DiscoveredUrl { Url = HataSourceAdapter.RentCatalog + "?page=2", IsListing = true });
-        read.Complete.Should().BeFalse();
+        read.IsComplete.Should().BeFalse();
     }
 
     [Fact]

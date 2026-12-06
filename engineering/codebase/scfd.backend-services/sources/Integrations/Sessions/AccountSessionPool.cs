@@ -27,7 +27,7 @@ public sealed class AccountSessionPool(IOptions<ScfdIntegrationOptions> options,
                 .Where(session => allowedIds.Contains(session.Id, StringComparer.Ordinal)
                     && session.ExpiresAtUtc > clock.GetUtcNow()
                     && IntegrationValidation.TryOrigin(session.Origin, out Uri configured, true)
-                    && IntegrationValidation.SameOrigin(configured, origin))
+                    && IntegrationValidation.IsSameOrigin(configured, origin))
                 .OrderBy(session => session.Id, StringComparer.Ordinal).ToList();
             for (int offset = 0; offset < candidates.Count; offset++)
             {
@@ -38,10 +38,10 @@ public sealed class AccountSessionPool(IOptions<ScfdIntegrationOptions> options,
                     sessions.Add(session.Id, entry);
                 }
 
-                if (entry.Busy)
+                if (entry.IsBusy)
                     continue;
 
-                entry.Busy = true;
+                entry.IsBusy = true;
                 next = (next + offset + 1) % candidates.Count;
                 return new AccountSessionLease(entry.Cookies, session.ExpiresAtUtc, () => Release(entry));
             }
@@ -82,12 +82,12 @@ public sealed class AccountSessionPool(IOptions<ScfdIntegrationOptions> options,
     private void Release(Entry entry)
     {
         lock (gate)
-            entry.Busy = false;
+            entry.IsBusy = false;
     }
 
     private sealed class Entry(CookieContainer cookies)
     {
         internal CookieContainer Cookies { get; } = cookies;
-        internal bool Busy { get; set; }
+        internal bool IsBusy { get; set; }
     }
 }

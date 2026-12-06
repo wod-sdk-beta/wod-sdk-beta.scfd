@@ -60,7 +60,7 @@ public abstract class SourceCollectionBroker : ISourceCollectionBroker
 
         var collected = await CollectAsync(new PageCollectionRequest
         {
-            Url = page, Readers = Readers, Listing = true, MinDelay = MinDelay,
+            Url = page, Readers = Readers, IsListing = true, MinDelay = MinDelay,
         }, cancellationToken);
         if (collected.Outcome != FetchOutcome.Ok)
             return Result<SourceCollectionPage>.Fail(ReadError(collected, collected.Outcome, collected.Message));

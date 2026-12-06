@@ -20,7 +20,7 @@ public sealed class TelegramPreviewCaptureReaderTests
             Message(101, "Demo fair opens its doors<br/>Tickets at the door", time: "2026-11-18T09:30:00+00:00"),
             Message(102, "Second notice", time: "2026-11-19T14:05:11+05:00")));
 
-        read.Complete.Should().BeFalse("a preview is a moving window");
+        read.IsComplete.Should().BeFalse("a preview is a moving window");
         read.Captures.Should().HaveCount(2);
         var first = read.Captures[0];
         first.ExternalKey.Should().Be("demo_channel/101");
@@ -170,7 +170,7 @@ public sealed class TelegramPreviewCaptureReaderTests
 
         read.Captures.Should().BeEmpty();
         read.Discovered.Should().BeEmpty();
-        read.Complete.Should().BeFalse();
+        read.IsComplete.Should().BeFalse();
     }
 
     [Fact]

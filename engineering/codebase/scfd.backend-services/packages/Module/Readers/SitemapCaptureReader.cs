@@ -30,14 +30,14 @@ public sealed class SitemapCaptureReader : ICaptureReader
             if (name is not ("urlset" or "sitemapindex")) return Task.FromResult(ReaderSupport.Invalid("sitemap"));
 
             var discovered = new List<DiscoveredUrl>();
-            var complete = true;
+            var isComplete = true;
             foreach (var entry in xml.Root!.Elements())
             {
                 var raw = entry.Elements().FirstOrDefault(element => element.Name.LocalName == "loc")?.Value;
 
                 if (!Uri.TryCreate(raw?.Trim(), UriKind.Absolute, out var absolute)
                     || ReaderSupport.Url(document.FinalUrl, absolute.AbsoluteUri) is not { } url)
-                { complete = false; continue; }
+                { isComplete = false; continue; }
 
                 discovered.Add(new DiscoveredUrl
                 {
@@ -46,7 +46,7 @@ public sealed class SitemapCaptureReader : ICaptureReader
                 });
             }
 
-            return Task.FromResult(Result<CaptureReadResult>.Ok(new() { Discovered = discovered.DistinctBy(value => value.Url).ToList(), Complete = complete }));
+            return Task.FromResult(Result<CaptureReadResult>.Ok(new() { Discovered = discovered.DistinctBy(value => value.Url).ToList(), IsComplete = isComplete }));
         }
         catch (XmlException) { return Task.FromResult(ReaderSupport.Invalid("sitemap")); }
     }

@@ -25,7 +25,7 @@ public sealed class JoymeeCaptureReader : ICaptureReader, IFetchDestinationPolic
     public string Key => "joymee-uz";
 
     /// <inheritdoc />
-    public bool IsAllowed(Uri destination) => Safe(destination)
+    public bool IsAllowed(Uri destination) => IsSafe(destination)
         && (ListingId(destination) is not null || PageNumber(destination) is not null);
 
     /// <inheritdoc />
@@ -72,11 +72,11 @@ public sealed class JoymeeCaptureReader : ICaptureReader, IFetchDestinationPolic
         if (results.GetArrayLength() > 0 && found.Count == 0)
             return Invalid("Joymee returned listing results without IDs.");
 
-        if (Uri.TryCreate(Text(root, "next"), UriKind.Absolute, out var next) && Safe(next)
+        if (Uri.TryCreate(Text(root, "next"), UriKind.Absolute, out var next) && IsSafe(next)
             && PageNumber(next) == current + 1)
             found.Add(new() { Url = next.AbsoluteUri, IsListing = true });
 
-        return Result<CaptureReadResult>.Ok(new() { Discovered = found, Complete = false });
+        return Result<CaptureReadResult>.Ok(new() { Discovered = found, IsComplete = false });
     }
 
     private Result<CaptureReadResult> ReadListing(FetchedDocument document, JsonElement root, long id)
@@ -88,7 +88,7 @@ public sealed class JoymeeCaptureReader : ICaptureReader, IFetchDestinationPolic
 
         if (Number(root, "status") != Active || Number(root, "deal_type") != LongTermRent
             || Number(root, "property_type") != Apartment || Number(region, "id") != Tashkent)
-            return Result<CaptureReadResult>.Ok(new() { Complete = false });
+            return Result<CaptureReadResult>.Ok(new() { IsComplete = false });
 
         string externalKey = id.ToString(CultureInfo.InvariantCulture);
         string url = $"https://joymee.uz/announcements/{externalKey}";
@@ -167,7 +167,7 @@ public sealed class JoymeeCaptureReader : ICaptureReader, IFetchDestinationPolic
             Structured = [product, metadata],
             Media = images.Select(image => new CaptureMedia { Url = image, Kind = MediaKind.Image }).ToArray(),
         };
-        return Result<CaptureReadResult>.Ok(new() { Captures = [capture], Complete = false });
+        return Result<CaptureReadResult>.Ok(new() { Captures = [capture], IsComplete = false });
     }
 
     private static Dictionary<string, string> Attributes(JsonElement detail)
@@ -218,7 +218,7 @@ public sealed class JoymeeCaptureReader : ICaptureReader, IFetchDestinationPolic
         return ([.. images.Distinct(StringComparer.Ordinal)], media);
     }
 
-    private static bool Safe(Uri uri) => uri.IsAbsoluteUri && uri.Scheme == Uri.UriSchemeHttps && uri.IsDefaultPort
+    private static bool IsSafe(Uri uri) => uri.IsAbsoluteUri && uri.Scheme == Uri.UriSchemeHttps && uri.IsDefaultPort
         && uri.IdnHost == JoymeeSourceAdapter.Host && uri.UserInfo.Length == 0 && uri.Fragment.Length == 0;
 
     private static long? ListingId(Uri uri)
