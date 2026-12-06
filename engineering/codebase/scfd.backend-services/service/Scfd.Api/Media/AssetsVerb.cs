@@ -4,6 +4,7 @@ using System.Globalization;
 using System.Text;
 using System.Text.Json;
 using Scfd.Api.Configurations;
+using Scfd.Api.Media.ReadProjections;
 using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
 using NpgsqlTypes;
@@ -154,9 +155,9 @@ public static class AssetsVerb
 
         var ids = listed.Select(source => source.Id).ToArray();
 
-        var images = new Dictionary<Guid, ImageRow>();
-        ImageRow allImages = ImageRow.None;
-        await foreach (var (id, row) in RowsAsync(connection, transaction, ImagesSql, ids, reader => new ImageRow(
+        var images = new Dictionary<Guid, ImageReadProjection>();
+        ImageReadProjection allImages = NoImages;
+        await foreach (var (id, row) in RowsAsync(connection, transaction, ImagesSql, ids, reader => new ImageReadProjection(
             reader.GetInt64(1), reader.GetInt64(2), reader.GetInt64(3), reader.GetInt64(4), reader.GetInt64(5), reader.GetInt64(6),
             OptionalLong(reader, 7), OptionalLong(reader, 8), OptionalLong(reader, 9), OptionalLong(reader, 10),
             reader.IsDBNull(11) ? null : reader.GetBoolean(11)), ct))
@@ -181,10 +182,10 @@ public static class AssetsVerb
                 allOutcomes[row.Outcome] = row.Count;
         }
 
-        var posts = new Dictionary<Guid, PostRow>();
-        PostRow allPosts = PostRow.None;
+        var posts = new Dictionary<Guid, PostReadProjection>();
+        PostReadProjection allPosts = NoPosts;
         await foreach (var (id, row) in RowsAsync(connection, transaction, PostsSql, ids,
-            reader => new PostRow(reader.GetInt64(1), reader.GetInt64(2), reader.GetInt64(3), reader.GetInt64(4)), ct))
+            reader => new PostReadProjection(reader.GetInt64(1), reader.GetInt64(2), reader.GetInt64(3), reader.GetInt64(4)), ct))
         {
             if (id is { } postSourceId)
                 posts[postSourceId] = row;
@@ -194,13 +195,13 @@ public static class AssetsVerb
 
         var sources = listed.Select(source =>
         {
-            var image = images.GetValueOrDefault(source.Id, ImageRow.None);
+            var image = images.GetValueOrDefault(source.Id, NoImages);
             return new PostSourceReport(source.Id, source.Handle, source.Family,
                 new Images(image.Jobs, image.Copied, image.Due, image.Deferred, outcomes.GetValueOrDefault(source.Id) ?? new(StringComparer.Ordinal)),
-                image.Sizes(), new Favicon(image.IsFavicon), posts.GetValueOrDefault(source.Id, PostRow.None).Counts());
+                Sizes(image), new Favicon(image.IsFavicon), Counts(posts.GetValueOrDefault(source.Id, NoPosts)));
         }).ToArray();
         return new Report(new DateTimeOffset(now).UtcDateTime.ToString("yyyy-MM-dd'T'HH:mm:ss'Z'", CultureInfo.InvariantCulture), sources,
-            new Totals(sources.Length, new Images(allImages.Jobs, allImages.Copied, allImages.Due, allImages.Deferred, allOutcomes), allImages.Sizes(), allPosts.Counts()));
+            new Totals(sources.Length, new Images(allImages.Jobs, allImages.Copied, allImages.Due, allImages.Deferred, allOutcomes), Sizes(allImages), Counts(allPosts)));
     }
 
     /// <summary>Reads a grouped statement over the listed sources: the source id (<c>null</c> for the row over all of them) and its row.</summary>
@@ -232,20 +233,13 @@ public static class AssetsVerb
 
     private sealed record PostSource(Guid Id, string Handle, string Family);
 
-    private sealed record ImageRow(long Jobs, long Copied, long Due, long Deferred, long Sized, long Unsized, long? Total, long? Min, long? Median,
-        long? Max, bool? IsFavicon)
-    {
-        public static ImageRow None { get; } = new(0, 0, 0, 0, 0, 0, null, null, null, null, null);
+    private static readonly ImageReadProjection NoImages = new(0, 0, 0, 0, 0, 0, null, null, null, null, null);
 
-        public Bytes Sizes() => new(Sized, Unsized, Total, Min, Median, Max);
-    }
+    private static readonly PostReadProjection NoPosts = new(0, 0, 0, 0);
 
-    private sealed record PostRow(long Total, long WithContact, long WithPhone, long WithEmail)
-    {
-        public static PostRow None { get; } = new(0, 0, 0, 0);
+    private static Bytes Sizes(ImageReadProjection image) => new(image.Sized, image.Unsized, image.Total, image.Min, image.Median, image.Max);
 
-        public Posts Counts() => new(Total, WithContact, WithPhone, WithEmail);
-    }
+    private static Posts Counts(PostReadProjection post) => new(post.Total, post.WithContact, post.WithPhone, post.WithEmail);
 
     private sealed record Report(string GeneratedAt, IReadOnlyList<PostSourceReport> PostSources, Totals Totals);
 
