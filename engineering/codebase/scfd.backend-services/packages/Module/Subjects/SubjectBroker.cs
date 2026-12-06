@@ -164,23 +164,10 @@ internal sealed class SubjectBroker(
             intoRows.Add(row);
         }
         foreach (var (old, replacement) in repoint)
-            await connection.ExecuteAsync(transaction, "UPDATE scfd.subject_relations SET occurrence_id=@to WHERE occurrence_id=@from",
-                cancellationToken, ("from", old), ("to", replacement));
+            await PostgresSubjectRepository.RepointRelationsAsync(connection, transaction, old, replacement, cancellationToken);
 
-        int relations = await connection.ExecuteAsync(transaction, """
-            DELETE FROM scfd.subject_relations WHERE subject_id=@from AND post_id IN (SELECT post_id FROM scfd.subject_relations WHERE subject_id=@into);
-            UPDATE scfd.subject_relations SET subject_id=@into WHERE subject_id=@from
-            """, cancellationToken, ("from", from.Id), ("into", into.Id));
-        await connection.ExecuteAsync(transaction, """
-            UPDATE scfd.subject_flags SET candidate_id=@into WHERE candidate_id=@from;
-            INSERT INTO scfd.subject_keep_apart(left_subject_id,right_subject_id,created_at)
-            SELECT LEAST(@into,other),GREATEST(@into,other),@now FROM (
-                SELECT CASE WHEN left_subject_id=@from THEN right_subject_id ELSE left_subject_id END AS other FROM scfd.subject_keep_apart
-                WHERE (left_subject_id=@from OR right_subject_id=@from)) pairs
-            WHERE other<>@into ON CONFLICT DO NOTHING;
-            DELETE FROM scfd.subject_keep_apart WHERE (left_subject_id=@from OR right_subject_id=@from);
-            UPDATE scfd.subjects SET merged_into=@into,updated_at=@now WHERE merged_into=@from
-            """, cancellationToken, ("from", from.Id), ("into", into.Id), ("now", now));
+        int relations = await PostgresSubjectRepository.MoveRelationsAsync(connection, transaction, from.Id, into.Id, cancellationToken);
+        await PostgresSubjectRepository.RedirectMergedAsync(connection, transaction, from.Id, into.Id, now, cancellationToken);
 
         into.AddAlias(from.Name);
         foreach (var alias in from.Aliases)
@@ -220,12 +207,8 @@ internal sealed class SubjectBroker(
             return Result<SubjectKeepApartModel>.Fail(((Result<(SubjectRow, SubjectRow)>.Failure)pair).Error);
 
         var now = time.GetUtcNow();
-        int created = await connection.ExecuteAsync(transaction, """
-            INSERT INTO scfd.subject_keep_apart(left_subject_id,right_subject_id,created_at)
-            VALUES(LEAST(@left,@right),GREATEST(@left,@right),@now) ON CONFLICT DO NOTHING
-            """, cancellationToken, ("left", leftId), ("right", rightId), ("now", now));
-        var low = (Guid)(await connection.ScalarAsync(transaction, "SELECT LEAST(CAST(@left AS uuid),CAST(@right AS uuid))",
-            cancellationToken, ("left", leftId), ("right", rightId)))!;
+        int created = await PostgresSubjectRepository.KeepApartAsync(connection, transaction, leftId, rightId, now, cancellationToken);
+        var low = await PostgresSubjectRepository.LowerOfAsync(connection, transaction, leftId, rightId, cancellationToken);
         if (created > 0)
             await SubjectEventLog.AppendAsync(connection, transaction,
                 [SubjectEventLog.Split(left, right.Id, now), SubjectEventLog.Split(right, left.Id, now)], cancellationToken);
@@ -284,16 +267,7 @@ internal sealed class SubjectBroker(
     internal static async Task<int> RollPredictionsAsync(NpgsqlDataSource dataSource, SubjectOptions options, DateTimeOffset now, CancellationToken ct)
     {
         var today = DateOnly.FromDateTime(now.UtcDateTime);
-        var stale = new List<Guid>();
-        await using (var connection = await dataSource.OpenConnectionAsync(ct))
-        await using (var command = connection.Command(null, """
-                         SELECT DISTINCT o.subject_id FROM scfd.subject_occurrences o JOIN scfd.subjects e ON e.id=o.subject_id
-                         WHERE o.is_predicted AND o.starts<@today AND e.merged_into IS NULL AND e.subject_type=@type
-                         ORDER BY o.subject_id
-                         """, ("today", today), ("type", SubjectConstants.EventType)))
-        await using (var reader = await command.ExecuteReaderAsync(ct))
-            while (await reader.ReadAsync(ct))
-                stale.Add(reader.GetGuid(0));
+        var stale = await PostgresSubjectRepository.ReadStalePredictionsAsync(dataSource, today, ct);
 
         int changed = 0;
         foreach (var subjectId in stale)

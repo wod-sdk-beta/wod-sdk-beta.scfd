@@ -121,6 +121,67 @@ internal static class PostgresSubjectRepository
               AND right_subject_id=GREATEST(@left,@right)
             """, ct, ("left", left), ("right", right)) is not null;
 
+    /// <summary>Keeps two subjects apart; a pair already kept apart is left as it is.</summary>
+    /// <returns>The number of pairs written: one for a new pair, zero for an existing one.</returns>
+    internal static Task<int> KeepApartAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid left, Guid right,
+        DateTimeOffset now, CancellationToken ct) =>
+        connection.ExecuteAsync(transaction, """
+            INSERT INTO scfd.subject_keep_apart(left_subject_id,right_subject_id,created_at)
+            VALUES(LEAST(@left,@right),GREATEST(@left,@right),@now) ON CONFLICT DO NOTHING
+            """, ct, ("left", left), ("right", right), ("now", now));
+
+    /// <summary>Reads the lower of two subject ids, the one a kept-apart pair stores first.</summary>
+    internal static async Task<Guid> LowerOfAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid left, Guid right,
+        CancellationToken ct) =>
+        (Guid)(await connection.ScalarAsync(transaction, "SELECT LEAST(CAST(@left AS uuid),CAST(@right AS uuid))",
+            ct, ("left", left), ("right", right)))!;
+
+    /// <summary>Points the relations of a folded occurrence at the occurrence that replaces it.</summary>
+    internal static Task<int> RepointRelationsAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid fromOccurrence,
+        Guid toOccurrence, CancellationToken ct) =>
+        connection.ExecuteAsync(transaction, "UPDATE scfd.subject_relations SET occurrence_id=@to WHERE occurrence_id=@from",
+            ct, ("from", fromOccurrence), ("to", toOccurrence));
+
+    /// <summary>Moves the relations of a merged-away subject to its target, dropping those of posts the target already has.</summary>
+    /// <returns>The number of relation rows the move deleted and updated.</returns>
+    internal static Task<int> MoveRelationsAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid fromId, Guid intoId,
+        CancellationToken ct) =>
+        connection.ExecuteAsync(transaction, """
+            DELETE FROM scfd.subject_relations WHERE subject_id=@from AND post_id IN (SELECT post_id FROM scfd.subject_relations WHERE subject_id=@into);
+            UPDATE scfd.subject_relations SET subject_id=@into WHERE subject_id=@from
+            """, ct, ("from", fromId), ("into", intoId));
+
+    /// <summary>Repoints what still names a merged-away subject at its target: open flags, kept-apart pairs and earlier merges.</summary>
+    internal static Task<int> RedirectMergedAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid fromId, Guid intoId,
+        DateTimeOffset now, CancellationToken ct) =>
+        connection.ExecuteAsync(transaction, """
+            UPDATE scfd.subject_flags SET candidate_id=@into WHERE candidate_id=@from;
+            INSERT INTO scfd.subject_keep_apart(left_subject_id,right_subject_id,created_at)
+            SELECT LEAST(@into,other),GREATEST(@into,other),@now FROM (
+                SELECT CASE WHEN left_subject_id=@from THEN right_subject_id ELSE left_subject_id END AS other FROM scfd.subject_keep_apart
+                WHERE (left_subject_id=@from OR right_subject_id=@from)) pairs
+            WHERE other<>@into ON CONFLICT DO NOTHING;
+            DELETE FROM scfd.subject_keep_apart WHERE (left_subject_id=@from OR right_subject_id=@from);
+            UPDATE scfd.subjects SET merged_into=@into,updated_at=@now WHERE merged_into=@from
+            """, ct, ("from", fromId), ("into", intoId), ("now", now));
+
+    /// <summary>Reads the open event subjects with a stored prediction that lies before <paramref name="today"/>, in id order.</summary>
+    internal static async Task<List<Guid>> ReadStalePredictionsAsync(NpgsqlDataSource dataSource, DateOnly today, CancellationToken ct)
+    {
+        var stale = new List<Guid>();
+        await using var connection = await dataSource.OpenConnectionAsync(ct);
+        await using var command = connection.Command(null, """
+            SELECT DISTINCT o.subject_id FROM scfd.subject_occurrences o JOIN scfd.subjects e ON e.id=o.subject_id
+            WHERE o.is_predicted AND o.starts<@today AND e.merged_into IS NULL AND e.subject_type=@type
+            ORDER BY o.subject_id
+            """, ("today", today), ("type", SubjectConstants.EventType));
+        await using var reader = await command.ExecuteReaderAsync(ct);
+        while (await reader.ReadAsync(ct))
+            stale.Add(reader.GetGuid(0));
+
+        return stale;
+    }
+
     /// <summary>Reads open event subjects of a container whose name or an alias is similar to one of the keys, with the
     /// best trigram similarity, at least <paramref name="floor"/>, best first.</summary>
     internal static async Task<List<(SubjectRow Subject, double Score)>> ReadEventCandidatesAsync(NpgsqlConnection connection,
