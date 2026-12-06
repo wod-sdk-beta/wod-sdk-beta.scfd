@@ -1,4 +1,3 @@
-using System.Data;
 using System.Globalization;
 using System.Text;
 using System.Text.Json;
@@ -6,6 +5,7 @@ using System.Text.RegularExpressions;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using Npgsql;
+using Scfd.Api.Pipelines.Models;
 using WoW.Two.Sdk.Beta.Be.Foundation.Errors;
 using WoW.Two.Sdk.Beta.Be.Foundation.Naming;
 using WoW.Two.Sdk.Beta.Be.Foundation.Results;
@@ -238,40 +238,23 @@ public static partial class PipelinesVerb
         return new { pipelineId, state = Snake(pipeline.State), pauseReason = reason };
     }
 
-    private const string ActiveSql = """
-        SELECT id,pipeline_id,kind,status,trigger,queued_at,started_at
-        FROM scfd.runs WHERE status IN ('queued','running','paused') 
-        ORDER BY queued_at,id
-        """;
-
     /// <summary>Lists every queued, running and paused run, oldest first, in one read-only query.</summary>
     private static async Task<object> ActiveAsync(IServiceProvider services, TextWriter error, CancellationToken ct)
     {
         var now = (services.GetService<TimeProvider>() ?? TimeProvider.System).GetUtcNow();
         var dataSource = services.GetRequiredKeyedService<NpgsqlDataSource>(ScfdModuleConstants.ServiceKey);
-        var rows = new List<(Guid Run, Guid Pipeline, string Kind, string Status, string Trigger, DateTimeOffset Queued, DateTimeOffset? Started)>();
-        await using (var connection = await dataSource.OpenConnectionAsync(ct))
-        await using (var transaction = await connection.BeginTransactionAsync(IsolationLevel.RepeatableRead, ct))
-        {
-            await using (var readOnly = new NpgsqlCommand("SET TRANSACTION READ ONLY", connection, transaction))
-                await readOnly.ExecuteNonQueryAsync(ct);
-            await using var command = new NpgsqlCommand(ActiveSql, connection, transaction);
-            await using var reader = await command.ExecuteReaderAsync(ct);
-            while (await reader.ReadAsync(ct))
-                rows.Add((reader.GetGuid(0), reader.GetGuid(1), reader.GetString(2), reader.GetString(3), reader.GetString(4),
-                    reader.GetFieldValue<DateTimeOffset>(5), reader.IsDBNull(6) ? null : reader.GetFieldValue<DateTimeOffset>(6)));
-        }
+        var rows = await PostgresPipelineReportRepository.ReadActiveAsync(dataSource, ct);
 
         var runs = rows.Select(row => new
         {
-            runId = row.Run,
-            pipelineId = row.Pipeline,
+            runId = row.RunId,
+            pipelineId = row.PipelineId,
             kind = SnakeCaseEnum<WorkKind>.TryParse(row.Kind, out var kind) ? Snake(kind) : row.Kind,
             status = row.Status,
             trigger = row.Trigger,
-            queuedAtUtc = row.Queued,
-            startedAtUtc = row.Started,
-            age = Age(now - row.Queued),
+            queuedAtUtc = row.QueuedAt,
+            startedAtUtc = row.StartedAt,
+            age = Age(now - row.QueuedAt),
         }).ToArray();
         foreach (var run in runs)
             await error.WriteLineAsync($"{run.kind} run {run.runId:D} of pipeline {run.pipelineId:D} {run.status} ({run.trigger}), queued {run.age} ago");
@@ -280,24 +263,9 @@ public static partial class PipelinesVerb
         return new { runs };
     }
 
-    private const string HostStateSql = """
-        SELECT host_key,paused_until,retry_after_until,pause_reason FROM scfd.host_state WHERE host_key = ANY(@hosts)
-        """;
-
-    /// <summary>Tells, per host lane of the work items, whether any item the claim could take belongs to a run whose kind
-    /// the host's pause and Retry-After hold: every kind but Post Content Processing, the claim's own test of <c>runs.kind</c>. Only
-    /// claimable items count, by the claim's own state test (queued, or running past its lease), so finished items hold no lane.</summary>
-    private const string HostHeldLanesSql = """
-        SELECT w.host_key,w.lane,bool_or(r.kind<>'post_content_processing')
-        FROM scfd.work_item w JOIN scfd.runs r ON r.id=w.run_id
-        WHERE w.host_key = ANY(@hosts)
-          AND (w.state='queued' OR (w.state='running' AND w.lease_until<=@now))
-        GROUP BY w.host_key,w.lane
-        """;
-
     /// <summary>Lists the host lanes the work items use, with each lane's pause and its host's
     /// pause and Retry-After, read from <c>host_state</c> in one read-only query; the claim honours the host's two for every run kind
-    /// but Post Content Processing, so a lane counts them only when it holds work of another kind (<see cref="HostHeldLanesSql"/>).</summary>
+    /// but Post Content Processing, so a lane counts them only when it holds work of another kind (<see cref="PostgresPipelineReportRepository.ReadHostsAsync"/>).</summary>
     private static async Task<object> HostsAsync(IRunBroker runs, IServiceProvider services, TextWriter error, CancellationToken ct)
     {
         var now = (services.GetService<TimeProvider>() ?? TimeProvider.System).GetUtcNow();
@@ -305,33 +273,13 @@ public static partial class PipelinesVerb
         foreach (var lane in Value(await runs.HostsAsync(ct)))
             lanes[(lane.HostKey, lane.Lane)] = lane;
 
-        var states = new Dictionary<string, (DateTimeOffset? PausedUntil, DateTimeOffset? RetryAfterUntil, string? Reason)>(StringComparer.Ordinal);
+        var states = new Dictionary<string, HostStateModel>(StringComparer.Ordinal);
         var heldByHost = new Dictionary<(string Host, string Lane), bool>();
         if (lanes.Count > 0)
         {
             var dataSource = services.GetRequiredKeyedService<NpgsqlDataSource>(ScfdModuleConstants.ServiceKey);
             string[] hostKeys = [.. lanes.Keys.Select(key => key.Host).Distinct(StringComparer.Ordinal)];
-            await using var connection = await dataSource.OpenConnectionAsync(ct);
-            await using var transaction = await connection.BeginTransactionAsync(IsolationLevel.RepeatableRead, ct);
-            await using (var readOnly = new NpgsqlCommand("SET TRANSACTION READ ONLY", connection, transaction))
-                await readOnly.ExecuteNonQueryAsync(ct);
-            await using (var command = new NpgsqlCommand(HostStateSql, connection, transaction))
-            {
-                command.Parameters.AddWithValue("hosts", hostKeys);
-                await using var reader = await command.ExecuteReaderAsync(ct);
-                while (await reader.ReadAsync(ct))
-                    states[reader.GetString(0)] = (reader.IsDBNull(1) ? null : reader.GetFieldValue<DateTimeOffset>(1),
-                        reader.IsDBNull(2) ? null : reader.GetFieldValue<DateTimeOffset>(2), reader.IsDBNull(3) ? null : HostPauseReason(reader.GetString(3)));
-            }
-
-            await using (var command = new NpgsqlCommand(HostHeldLanesSql, connection, transaction))
-            {
-                command.Parameters.AddWithValue("hosts", hostKeys);
-                command.Parameters.AddWithValue("now", now);
-                await using var reader = await command.ExecuteReaderAsync(ct);
-                while (await reader.ReadAsync(ct))
-                    heldByHost[(reader.GetString(0), reader.GetString(1))] = reader.GetBoolean(2);
-            }
+            (states, heldByHost) = await PostgresPipelineReportRepository.ReadHostsAsync(dataSource, hostKeys, now, ct);
         }
 
         var hosts = lanes.Values.OrderBy(lane => lane.HostKey, StringComparer.Ordinal).ThenBy(lane => lane.Lane, StringComparer.Ordinal)
@@ -344,13 +292,13 @@ public static partial class PipelinesVerb
                     host = lane.HostKey,
                     lane = lane.Lane,
                     isPaused = lane.PausedUntilUtc > now
-                        || (IsHeld(lane.HostKey, lane.Lane) && (state.PausedUntil > now || state.RetryAfterUntil > now)),
+                        || (IsHeld(lane.HostKey, lane.Lane) && (state?.PausedUntil > now || state?.RetryAfterUntil > now)),
                     pausedUntilUtc = lane.PausedUntilUtc,
                     consecutiveFailures = lane.ConsecutiveFailures,
                     lastChallengeKind = lane.LastChallengeKind?.ToString(),
-                    hostPausedUntilUtc = state.PausedUntil,
-                    retryAfterUntilUtc = state.RetryAfterUntil,
-                    pauseReason = state.Reason,
+                    hostPausedUntilUtc = state?.PausedUntil,
+                    retryAfterUntilUtc = state?.RetryAfterUntil,
+                    pauseReason = state?.Reason is { } stored ? HostPauseReason(stored) : null,
                     queued = lane.Queued,
                     running = lane.Running,
                 };
@@ -640,30 +588,12 @@ public static partial class PipelinesVerb
         };
     }
 
-    private const string Last24hSql = """
-        SELECT kind,count(*),COALESCE(sum(requests),0)::bigint,COALESCE(sum(bytes),0)::bigint
-        FROM scfd.runs WHERE pipeline_id=@pipeline AND COALESCE(started_at,queued_at)>=@since
-        GROUP BY kind ORDER BY kind
-        """;
-
     /// <summary>Reads the pipeline's runs of the last 24 hours (by start, or by queueing when never started) in one read-only query.</summary>
     private static async Task<object> ReadLast24hAsync(IServiceProvider services, Guid pipelineId, CancellationToken ct)
     {
         var since = (services.GetService<TimeProvider>() ?? TimeProvider.System).GetUtcNow().UtcDateTime.AddHours(-24);
         var dataSource = services.GetRequiredKeyedService<NpgsqlDataSource>(ScfdModuleConstants.ServiceKey);
-        var kinds = new List<(string Kind, long Runs, long Requests, long Bytes)>();
-        await using (var connection = await dataSource.OpenConnectionAsync(ct))
-        await using (var transaction = await connection.BeginTransactionAsync(IsolationLevel.RepeatableRead, ct))
-        {
-            await using (var readOnly = new NpgsqlCommand("SET TRANSACTION READ ONLY", connection, transaction))
-                await readOnly.ExecuteNonQueryAsync(ct);
-            await using var command = new NpgsqlCommand(Last24hSql, connection, transaction);
-            command.Parameters.AddWithValue("pipeline", pipelineId);
-            command.Parameters.Add(new NpgsqlParameter("since", NpgsqlTypes.NpgsqlDbType.TimestampTz) { Value = since });
-            await using var reader = await command.ExecuteReaderAsync(ct);
-            while (await reader.ReadAsync(ct))
-                kinds.Add((reader.GetString(0), reader.GetInt64(1), reader.GetInt64(2), reader.GetInt64(3)));
-        }
+        var kinds = await PostgresPipelineReportRepository.ReadLast24hAsync(dataSource, pipelineId, since, ct);
 
         return new
         {

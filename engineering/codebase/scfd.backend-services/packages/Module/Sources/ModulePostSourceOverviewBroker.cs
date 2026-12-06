@@ -1,10 +1,8 @@
 using System.Data;
-using System.Text.Json;
 using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
 using WoW.Two.Sdk.Beta.Be.Foundation.Errors;
 using WoW.Two.Sdk.Beta.Be.Foundation.Results;
-using WoW.Two.Sdk.Beta.Be.Foundation.Serialization;
 using WoW.Two.Sdk.Beta.Be.Scfd.Extraction;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module.Engine;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module.Extraction;
@@ -130,11 +128,7 @@ internal sealed partial class ModulePostSourceOverviewBroker(
             return Result<IReadOnlyList<PostSourcePostModel>>.Fail(RegistrationErrors.PostSourceNotFound(postSourceId));
 
         await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
-        await using var command = PostgresPostSourceOverviewReadRepository.ReadPosts(connection, null, source, limit, [], null, "", DateTimeOffset.MaxValue, media: true, listing: true);
-        await using var reader = await command.ExecuteReaderAsync(cancellationToken);
-        var posts = new List<PostSourcePostModel>();
-        while (await reader.ReadAsync(cancellationToken))
-            posts.Add(ReadPost(reader));
+        var posts = await PostgresPostSourceOverviewReadRepository.ListPostsAsync(connection, source, limit, listingMaps, cancellationToken);
 
         return Result<IReadOnlyList<PostSourcePostModel>>.Ok(posts);
     }
@@ -155,81 +149,9 @@ internal sealed partial class ModulePostSourceOverviewBroker(
         var selection = ((Result<PostSourcePostQuerySelection>.Success)started).Value;
         await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
         await using var transaction = await connection.BeginTransactionAsync(IsolationLevel.RepeatableRead, cancellationToken);
-        await PostgresPostSourceOverviewReadRepository.WithoutJitAsync(connection, transaction, cancellationToken);
-        await using (var scan = PostgresPostSourceOverviewReadRepository.ReadPosts(connection, transaction, source, 0, [], query.PostId, query.Search?.Trim() ?? "",
-            selection.AsOf, media: false, listing: false))
-        await using (var reader = await scan.ExecuteReaderAsync(cancellationToken))
-            while (await reader.ReadAsync(cancellationToken))
-                selection.Add(ReadPost(reader), reader.GetBoolean(PostgresPostSourceOverviewReadRepository.SearchHitColumn));
+        var page = await PostgresPostSourceOverviewReadRepository.QueryPostsAsync(connection, transaction, source, query, selection, listingMaps, cancellationToken);
 
-        var page = selection.Complete();
-
-        if (page.Items.Count == 0)
-            return Result<PostSourcePostPage>.Ok(page);
-
-        var items = new Dictionary<Guid, PostSourcePostModel>(page.Items.Count);
-        await using (var hydrate = PostgresPostSourceOverviewReadRepository.ReadPosts(connection, transaction, source, page.Items.Count,
-            [.. page.Items.Select(post => post.PostId)], query.PostId, "", selection.AsOf, media: true, listing: true))
-        await using (var reader = await hydrate.ExecuteReaderAsync(cancellationToken))
-        {
-            while (await reader.ReadAsync(cancellationToken))
-            {
-                var post = ReadPost(reader);
-                items.Add(post.PostId, post);
-            }
-        }
-
-        // The scan reads no event dates, so each shown post is timed once hydrated.
-        return Result<PostSourcePostPage>.Ok(page with
-        {
-            Items = [.. page.Items.Select(item => items[item.PostId]).Select(post => post with
-            {
-                PublisherCategory = selection.CategoryLabel(post),
-                EventTiming = selection.Timing(post),
-            })],
-        });
-    }
-
-    private PostSourcePostModel ReadPost(NpgsqlDataReader reader)
-    {
-        var url = reader.GetString(9);
-        var images = reader.GetFieldValue<string[]>(12);
-        return new PostSourcePostModel
-        {
-            PostId = reader.GetGuid(0),
-            Title = reader.IsDBNull(1) || string.IsNullOrWhiteSpace(reader.GetString(1)) ? url : reader.GetString(1),
-            Kind = StoredKind(reader.GetString(2)),
-            State = Enum.Parse<PostState>(reader.GetString(3), true),
-            Revision = reader.GetInt32(4),
-            FirstSeenAt = reader.GetFieldValue<DateTimeOffset>(5),
-            LastUpdatedAt = reader.GetFieldValue<DateTimeOffset>(6),
-            PipelineId = reader.IsDBNull(7) ? null : reader.GetGuid(7),
-            StartsAt = reader.IsDBNull(8) ? null : reader.GetString(8),
-            Url = url,
-            EndsAt = reader.IsDBNull(10) ? null : reader.GetString(10),
-            PostedAt = reader.IsDBNull(11) ? null : reader.GetString(11),
-            ImageUrl = images.FirstOrDefault(),
-            ImageUrls = images,
-            Language = reader.IsDBNull(13) ? null : reader.GetString(13),
-            Listing = reader.IsDBNull(14) ? null : ListingSummary(reader.GetString(14), url),
-            Duplicate = PostgresPostDuplicateRepository.ReadDuplicate(reader, 15) is { } duplicate
-                ? duplicate with { ReferencePostSourceId = reader.GetGuid(PostgresPostSourceOverviewReadRepository.ReferencePostSourceColumn) } : null,
-            CaptureFlags = reader.GetFieldValue<string[]>(20),
-            Venue = reader.IsDBNull(21) ? null : reader.GetString(21),
-            City = reader.IsDBNull(22) ? null : reader.GetString(22),
-            GoneAt = reader.IsDBNull(23) ? null : reader.GetFieldValue<DateTimeOffset>(23),
-        };
-    }
-
-    private PostSourceListingSummary? ListingSummary(string envelope, string url)
-    {
-        var source = JsonSerializer.Deserialize<PostEnvelope>(envelope, JsonOptionsConstants.Default);
-
-        if (source is null || ListingSchemaMapper.ReadOrProject(source, listingMaps, url) is not { } listing) return null;
-
-        var offer = listing.Offers.FirstOrDefault();
-        return new(listing.Property.Kind, listing.Unit.Rooms, listing.Unit.TotalAreaM2, listing.Unit.Floor,
-            listing.Unit.BuildingFloors, listing.Place?.City, listing.Place?.District, offer?.Transaction, offer?.Period, offer?.Price);
+        return Result<PostSourcePostPage>.Ok(page);
     }
 
     /// <inheritdoc />

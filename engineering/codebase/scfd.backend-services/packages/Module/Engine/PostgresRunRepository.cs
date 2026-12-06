@@ -131,6 +131,10 @@ internal static class PostgresRunRepository
         return (int)(await command.ExecuteScalarAsync(ct))!;
     }
 
+    /// <summary>Takes the scheduler's advisory lock until the transaction ends, so a run queues one at a time against the scheduler.</summary>
+    internal static async Task LockSchedulerAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, CancellationToken ct) =>
+        await connection.ExecuteAsync(transaction, AdvisoryLocks.LockScheduler, ct);
+
     /// <summary>Reads whether the run belongs to a pipeline of the source.</summary>
     internal static async Task<bool> IsRunOfPostSourceAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid runId, Guid postSourceId,
         CancellationToken ct) =>

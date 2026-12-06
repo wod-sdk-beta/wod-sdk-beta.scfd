@@ -33,10 +33,10 @@ internal sealed record SummaryRuns(PostSourcePostFollowUpCaptureModel? LastSucce
 internal static partial class PostgresPostSourceOverviewReadRepository
 {
     /// <summary>The column of <see cref="ReadPosts"/> that tells whether the post's title or text holds the search.</summary>
-    internal const int SearchHitColumn = 24;
+    private const int SearchHitColumn = 24;
 
     /// <summary>The column of <see cref="ReadPosts"/> that holds the source of the duplicate reference link.</summary>
-    internal const int ReferencePostSourceColumn = 25;
+    private const int ReferencePostSourceColumn = 25;
 
     /// <summary>Starts a whole-source scan from the source's links: each post's first link by first seen, then id — the row
     /// the lateral join of <see cref="PostsStart"/> picks — so both starts select the same posts with the same link.</summary>
@@ -68,7 +68,7 @@ internal static partial class PostgresPostSourceOverviewReadRepository
     /// <summary>Reads a source's posts. A scan of every post (no ids, no exact post, no media) starts from the source's links;
     /// a newest-first list, named posts and one exact post start from the posts. Without media the event dates, images and
     /// places are left out.</summary>
-    internal static NpgsqlCommand ReadPosts(NpgsqlConnection connection, NpgsqlTransaction? transaction, PostSourceModel source,
+    private static NpgsqlCommand ReadPosts(NpgsqlConnection connection, NpgsqlTransaction? transaction, PostSourceModel source,
         int limit, Guid[] ids, Guid? exact, string search, DateTimeOffset asOf, bool media, bool listing) =>
         connection.Command(transaction, ids.Length == 0 && exact is null && !media ? ScanPostsSql : PostsSql,
             ("source", source.Id), ("limit", limit), ("images", PostSourceConstants.MaxPostImages),
@@ -146,7 +146,7 @@ internal static partial class PostgresPostSourceOverviewReadRepository
 
     /// <summary>Turns JIT compilation off for the rest of the transaction: a list scan's estimate passes the JIT thresholds,
     /// and compiling it costs more than the scan it speeds up.</summary>
-    internal static Task<int> WithoutJitAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, CancellationToken ct) =>
+    private static Task<int> WithoutJitAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, CancellationToken ct) =>
         connection.ExecuteAsync(transaction, "SET LOCAL jit = off", ct);
 
     internal static async Task<Dictionary<Guid, Guid>> FaviconsAsync(NpgsqlConnection connection, CancellationToken ct)

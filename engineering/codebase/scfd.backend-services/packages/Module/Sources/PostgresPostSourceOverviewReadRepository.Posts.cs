@@ -1,0 +1,127 @@
+using System.Text.Json;
+using Npgsql;
+using WoW.Two.Sdk.Beta.Be.Foundation.Serialization;
+using WoW.Two.Sdk.Beta.Be.Scfd.Extraction;
+using WoW.Two.Sdk.Beta.Be.Scfd.Module.Extraction;
+using WoW.Two.Sdk.Beta.Be.Scfd.Module.Persistence;
+using WoW.Two.Sdk.Beta.Be.Scfd.Module.Posts;
+using WoW.Two.Sdk.Beta.Be.Scfd.Posts;
+using WoW.Two.Sdk.Beta.Be.Scfd.Registration;
+using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
+using static WoW.Two.Sdk.Beta.Be.Scfd.Module.Sources.ProcessedAnswerText;
+
+namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Sources;
+
+/// <summary>Holds the reads of a source's post list: the newest-first list and the scan and hydrate pair behind the filtered page,
+/// each row mapped into the console's post model.</summary>
+internal static partial class PostgresPostSourceOverviewReadRepository
+{
+    /// <summary>Reads a source's newest posts with their images and listing summaries.</summary>
+    /// <param name="connection">The open connection.</param>
+    /// <param name="source">The source.</param>
+    /// <param name="limit">The most posts to read.</param>
+    /// <param name="listingMaps">The field maps that read a listing summary from a stored listing.</param>
+    /// <param name="ct">The token that cancels the read.</param>
+    /// <returns>The posts, newest first.</returns>
+    internal static async Task<List<PostSourcePostModel>> ListPostsAsync(NpgsqlConnection connection, PostSourceModel source, int limit,
+        ListingFieldMaps listingMaps, CancellationToken ct)
+    {
+        await using var command = ReadPosts(connection, null, source, limit, [], null, "", DateTimeOffset.MaxValue, media: true, listing: true);
+        await using var reader = await command.ExecuteReaderAsync(ct);
+        var posts = new List<PostSourcePostModel>();
+        while (await reader.ReadAsync(ct))
+            posts.Add(ReadPost(reader, listingMaps));
+
+        return posts;
+    }
+
+    /// <summary>Reads one page of a source's posts over the transaction's snapshot: a scan of every post feeds the selection, which
+    /// settles the page, and the page's posts are then read again with their images, listings and event dates.</summary>
+    /// <param name="connection">The open connection.</param>
+    /// <param name="transaction">The repeatable-read transaction both reads share.</param>
+    /// <param name="source">The source.</param>
+    /// <param name="query">The page's query.</param>
+    /// <param name="selection">The selection the scan feeds and the page's rows are labelled and timed by.</param>
+    /// <param name="listingMaps">The field maps that read a listing summary from a stored listing.</param>
+    /// <param name="ct">The token that cancels the read.</param>
+    /// <returns>The page.</returns>
+    internal static async Task<PostSourcePostPage> QueryPostsAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, PostSourceModel source,
+        PostSourcePostQuery query, PostSourcePostQuerySelection selection, ListingFieldMaps listingMaps, CancellationToken ct)
+    {
+        await WithoutJitAsync(connection, transaction, ct);
+        await using (var scan = ReadPosts(connection, transaction, source, 0, [], query.PostId, query.Search?.Trim() ?? "",
+            selection.AsOf, media: false, listing: false))
+        await using (var reader = await scan.ExecuteReaderAsync(ct))
+            while (await reader.ReadAsync(ct))
+                selection.Add(ReadPost(reader, listingMaps), reader.GetBoolean(SearchHitColumn));
+
+        var page = selection.Complete();
+
+        if (page.Items.Count == 0)
+            return page;
+
+        var items = new Dictionary<Guid, PostSourcePostModel>(page.Items.Count);
+        await using (var hydrate = ReadPosts(connection, transaction, source, page.Items.Count,
+            [.. page.Items.Select(post => post.PostId)], query.PostId, "", selection.AsOf, media: true, listing: true))
+        await using (var reader = await hydrate.ExecuteReaderAsync(ct))
+        {
+            while (await reader.ReadAsync(ct))
+            {
+                var post = ReadPost(reader, listingMaps);
+                items.Add(post.PostId, post);
+            }
+        }
+
+        // The scan reads no event dates, so each shown post is timed once hydrated.
+        return page with
+        {
+            Items = [.. page.Items.Select(item => items[item.PostId]).Select(post => post with
+            {
+                PublisherCategory = selection.CategoryLabel(post),
+                EventTiming = selection.Timing(post),
+            })],
+        };
+    }
+
+    private static PostSourcePostModel ReadPost(NpgsqlDataReader reader, ListingFieldMaps listingMaps)
+    {
+        var url = reader.GetString(9);
+        var images = reader.GetFieldValue<string[]>(12);
+        return new PostSourcePostModel
+        {
+            PostId = reader.GetGuid(0),
+            Title = reader.IsDBNull(1) || string.IsNullOrWhiteSpace(reader.GetString(1)) ? url : reader.GetString(1),
+            Kind = StoredKind(reader.GetString(2)),
+            State = Enum.Parse<PostState>(reader.GetString(3), true),
+            Revision = reader.GetInt32(4),
+            FirstSeenAt = reader.GetFieldValue<DateTimeOffset>(5),
+            LastUpdatedAt = reader.GetFieldValue<DateTimeOffset>(6),
+            PipelineId = reader.IsDBNull(7) ? null : reader.GetGuid(7),
+            StartsAt = reader.IsDBNull(8) ? null : reader.GetString(8),
+            Url = url,
+            EndsAt = reader.IsDBNull(10) ? null : reader.GetString(10),
+            PostedAt = reader.IsDBNull(11) ? null : reader.GetString(11),
+            ImageUrl = images.FirstOrDefault(),
+            ImageUrls = images,
+            Language = reader.IsDBNull(13) ? null : reader.GetString(13),
+            Listing = reader.IsDBNull(14) ? null : ListingSummary(reader.GetString(14), url, listingMaps),
+            Duplicate = PostgresPostDuplicateRepository.ReadDuplicate(reader, 15) is { } duplicate
+                ? duplicate with { ReferencePostSourceId = reader.GetGuid(ReferencePostSourceColumn) } : null,
+            CaptureFlags = reader.GetFieldValue<string[]>(20),
+            Venue = reader.IsDBNull(21) ? null : reader.GetString(21),
+            City = reader.IsDBNull(22) ? null : reader.GetString(22),
+            GoneAt = reader.IsDBNull(23) ? null : reader.GetFieldValue<DateTimeOffset>(23),
+        };
+    }
+
+    private static PostSourceListingSummary? ListingSummary(string envelope, string url, ListingFieldMaps listingMaps)
+    {
+        var source = JsonSerializer.Deserialize<PostEnvelope>(envelope, JsonOptionsConstants.Default);
+
+        if (source is null || ListingSchemaMapper.ReadOrProject(source, listingMaps, url) is not { } listing) return null;
+
+        var offer = listing.Offers.FirstOrDefault();
+        return new(listing.Property.Kind, listing.Unit.Rooms, listing.Unit.TotalAreaM2, listing.Unit.Floor,
+            listing.Unit.BuildingFloors, listing.Place?.City, listing.Place?.District, offer?.Transaction, offer?.Period, offer?.Price);
+    }
+}

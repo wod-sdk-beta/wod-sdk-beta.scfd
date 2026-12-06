@@ -1,3 +1,4 @@
+using System.Data;
 using System.Text.Json;
 using Npgsql;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module.Persistence;
@@ -10,14 +11,38 @@ namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Posts;
 /// readings. It spans the posts, processing and run groups, so no group's repository owns it.</summary>
 internal static class PostgresPostProcessingReadRepository
 {
-    /// <summary>Reads whether the post exists and is not purged.</summary>
-    internal static async Task<bool> IsPostPresentAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid postId, CancellationToken ct) =>
+    /// <summary>Reads a post's processor evidence in one read-only snapshot, so the post, its links and their results show as of the
+    /// same moment. The read takes no container lock and no row lock, so it neither waits for the container's writes nor holds them up.</summary>
+    /// <param name="dataSource">The store.</param>
+    /// <param name="postId">The post.</param>
+    /// <param name="limit">The most results to read.</param>
+    /// <param name="postSourceId">The source to read, or null for all.</param>
+    /// <param name="ct">The token that cancels the read.</param>
+    /// <returns>The newest results, or null when the post is absent or purged.</returns>
+    internal static async Task<List<PostProcessingModel>?> ReadSnapshotAsync(NpgsqlDataSource dataSource, Guid postId, int limit,
+        Guid? postSourceId, CancellationToken ct)
+    {
+        await using var connection = await dataSource.OpenConnectionAsync(ct);
+        await using var transaction = await connection.BeginTransactionAsync(IsolationLevel.RepeatableRead, ct);
+        await connection.ExecuteAsync(transaction, "SET TRANSACTION READ ONLY", ct);
+
+        if (!await IsPostPresentAsync(connection, transaction, postId, ct))
+            return null;
+
+        var results = await ReadAsync(connection, transaction, postId, limit, postSourceId, ct);
+
+        await transaction.CommitAsync(ct);
+
+        return results;
+    }
+
+    private static async Task<bool> IsPostPresentAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid postId, CancellationToken ct) =>
         await connection.ScalarAsync(transaction,
             "SELECT 1 FROM scfd.posts WHERE id=@post AND purged_at IS NULL",
             ct, ("post", postId)) is not null;
 
     /// <summary>Reads the newest processor results of the post's live links, <paramref name="limit"/> at most, of one source or of all.</summary>
-    internal static async Task<List<PostProcessingModel>> ReadAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid postId, int limit,
+    private static async Task<List<PostProcessingModel>> ReadAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid postId, int limit,
         Guid? postSourceId, CancellationToken ct)
     {
         await using var command = connection.Command(transaction, """
