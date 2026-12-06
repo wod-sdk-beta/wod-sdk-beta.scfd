@@ -88,9 +88,15 @@
     <None Include="README.md" Pack="true" PackagePath="/" />
   </ItemGroup>
 
-  <!-- W2DOC001 (.editorconfig): every implementation of an interface member in the contract projects, their implementers
-       and the source composition carries a root-level <inheritdoc />. -->
-  <ItemGroup Condition="'$(DomainProjectFolder)' == 'packages/Abstractions' Or '$(DomainProjectFolder)' == 'packages/Client' Or '$(DomainProjectFolder)' == 'packages/Module' Or '$(DomainProjectFolder)' == 'sources/Abstractions' Or '$(DomainProjectFolder)' == 'sources/Collection' Or '$(DomainProjectFolder)' == 'sources/Instagram' Or '$(DomainProjectFolder)' == 'sources/Integrations' Or '$(DomainProjectFolder)' == 'sources/Module'">
+  <!-- The service layer's infrastructure and persistence projects: XML docs are generated so W2DOC001 sees them (the
+       analyzer reads no docs without it). Warnings stay as the build's -warnaserror makes them. -->
+  <PropertyGroup Condition="'$(DomainProjectFolder)' == 'service/Scfd.Infrastructure' Or '$(DomainProjectFolder)' == 'service/Scfd.Persistence'">
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+  </PropertyGroup>
+
+  <!-- W2DOC001 (.editorconfig): every implementation of an interface member in the contract projects, their implementers,
+       the source composition and the service layer's infrastructure and persistence carries a root-level <inheritdoc />. -->
+  <ItemGroup Condition="'$(DomainProjectFolder)' == 'packages/Abstractions' Or '$(DomainProjectFolder)' == 'packages/Client' Or '$(DomainProjectFolder)' == 'packages/Module' Or '$(DomainProjectFolder)' == 'sources/Abstractions' Or '$(DomainProjectFolder)' == 'sources/Collection' Or '$(DomainProjectFolder)' == 'sources/Instagram' Or '$(DomainProjectFolder)' == 'sources/Integrations' Or '$(DomainProjectFolder)' == 'sources/Module' Or '$(DomainProjectFolder)' == 'service/Scfd.Infrastructure' Or '$(DomainProjectFolder)' == 'service/Scfd.Persistence'">
     <ProjectReference Include="$(MSBuildThisFileDirectory)tools/InterfaceDocumentation/Scfd.InterfaceDocumentation.csproj"
                       OutputItemType="Analyzer" ReferenceOutputAssembly="false" PrivateAssets="all" />
   </ItemGroup>
