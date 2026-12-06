@@ -7,7 +7,8 @@
   <!--
     Migration tier — the module's embedded migration set "scfd" (Migrations/NNN/*.sql): apply, idempotency, rollback,
     re-apply, partitions and the trigram index, against a real PostgreSQL in Testcontainers (postgres:18-alpine, Docker).
-    No HTTP, no EF model.
+    No HTTP. MigratedRowReadTests reads migrated rows back through the module's repositories, the host's image
+    repositories and the AI module's eval broker.
   -->
   <ItemGroup>
     <PackageReference Include="WoW2.Sdk.Beta.Be.Testing" />
@@ -16,10 +17,13 @@
     <PackageReference Include="xunit" />
     <PackageReference Include="xunit.runner.visualstudio" PrivateAssets="all" />
     <PackageReference Include="AwesomeAssertions" />
+    <PackageReference Include="WoW2.Sdk.Beta.Be.Ai.Module" />
+    <PackageReference Include="WoW2.Sdk.Beta.Be.Ai.Testing" />
   </ItemGroup>
 
   <ItemGroup>
     <ProjectReference Include="..\..\packages\Module\WoW.Two.Sdk.Beta.Be.Scfd.Module.csproj" />
+    <ProjectReference Include="..\..\service\Scfd.Persistence\Scfd.Persistence.csproj" />
   </ItemGroup>
 
   <ItemGroup>
