@@ -134,7 +134,7 @@ public sealed class SourceCategoryTreeTests
             NativeId = nativeId,
             Labels = new Dictionary<string, string> { ["uz"] = key, ["ru"] = key },
             Route = $"/{key}/",
-            InPicker = true,
+            IsInPicker = true,
         };
     }
 }

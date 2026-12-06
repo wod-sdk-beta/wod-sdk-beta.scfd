@@ -61,7 +61,7 @@ internal sealed class ModulePostProcessingBroker(
                     CaptureId = reader.GetGuid(0), PostSourceId = reader.GetGuid(1), LinkId = reader.GetGuid(2),
                     RunId = reader.GetGuid(3), Processor = reader.GetString(4), IsCurrent = reader.GetBoolean(5),
                     ProcessedAtUtc = reader.IsDBNull(6) ? null : reader.GetFieldValue<DateTimeOffset>(6),
-                    RunStatus = SnakeCaseEnum<RunStatus>.Parse(reader.GetString(7)), Output = output, RequiresReview = reader.GetBoolean(9),
+                    RunStatus = SnakeCaseEnum<RunStatus>.Parse(reader.GetString(7)), Output = output, IsReviewRequired = reader.GetBoolean(9),
                 });
             }
         }

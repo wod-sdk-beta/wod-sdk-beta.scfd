@@ -414,7 +414,7 @@ describe('source header controls', () => {
   it('runs a collection from the run control', async () => {
     const { wrapper, session } = mountHeader({
       pipelines: [{ id: 'pipeline-1', postSourceId: 'source-1', state: 'active', schedules: [] }],
-      shown: { sections: [{ paused: false, collecting: true }] } as unknown as Partial<PostSourceOverviewModel>,
+      shown: { sections: [{ isPaused: false, isCollecting: true }] } as unknown as Partial<PostSourceOverviewModel>,
     });
     const collect = strip(wrapper).get('button[aria-label="Collect now"]');
     expect(collect.attributes('disabled')).toBeUndefined();

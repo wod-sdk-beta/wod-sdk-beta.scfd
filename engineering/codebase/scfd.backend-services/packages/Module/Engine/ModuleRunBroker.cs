@@ -174,7 +174,7 @@ internal sealed class ModuleRunBroker(
 
         var runs = new List<RunModel>(size + 1);
         await using (NpgsqlCommand command = EngineSql.Command(connection, null, ranged ? PostSourceRunRangePageSql : PostSourceRunPageSql,
-            ("source", postSourceId), ("pipeline", query.PipelineId), ("attention", query.NeedsAttention),
+            ("source", postSourceId), ("pipeline", query.PipelineId), ("attention", query.IsAttentionNeeded),
             ("queued", after?.QueuedAt), ("after", after?.Id), ("take", size + 1), ("from", from), ("to", to)))
         await using (NpgsqlDataReader reader = await command.ExecuteReaderAsync(cancellationToken))
         {
@@ -186,7 +186,7 @@ internal sealed class ModuleRunBroker(
         if (ranged)
         {
             await using NpgsqlCommand command = EngineSql.Command(connection, null, PostSourceRunRangeCountSql, ("source", postSourceId),
-                ("pipeline", query.PipelineId), ("attention", query.NeedsAttention), ("from", from), ("to", to));
+                ("pipeline", query.PipelineId), ("attention", query.IsAttentionNeeded), ("from", from), ("to", to));
             rangedTotal = (int)(await command.ExecuteScalarAsync(cancellationToken))!;
         }
 
@@ -200,7 +200,7 @@ internal sealed class ModuleRunBroker(
         var counts = PostSourceRunCounts.Of(pipelines);
 
         return Result<PostSourceRunPage>.Ok(new PostSourceRunPage(runs, size, next,
-            rangedTotal ?? counts.Matching(query.PipelineId, query.NeedsAttention), counts));
+            rangedTotal ?? counts.Matching(query.PipelineId, query.IsAttentionNeeded), counts));
     }
 
     public async Task<Result<RunModel>> CancelAsync(Guid runId, CancellationToken cancellationToken = default)

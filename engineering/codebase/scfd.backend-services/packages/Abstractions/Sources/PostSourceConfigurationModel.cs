@@ -25,7 +25,7 @@ public sealed record PostSourceConfigurationModel
 public sealed record PostSourcePostView
 {
     /// <summary>Gets whether captured photos appear in the photo gallery.</summary>
-    public bool ShowPhotos { get; init; } = true;
+    public bool ShouldShowPhotos { get; init; } = true;
     /// <summary>Gets whether the captured source text appears below the capture record.</summary>
-    public bool ShowSourceText { get; init; }
+    public bool ShouldShowSourceText { get; init; }
 }

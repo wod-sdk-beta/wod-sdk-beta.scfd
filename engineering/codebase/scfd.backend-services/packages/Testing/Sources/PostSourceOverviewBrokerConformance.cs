@@ -131,7 +131,7 @@ public abstract class PostSourceOverviewBrokerConformance
         healthy.State.Should().Be(PostSourceCollectionState.Healthy);
         var section = healthy.Sections.Should().ContainSingle().Subject;
         section.Should().Match<PostSourceSectionModel>(value => value.PipelineId == pipeline.Id && value.Name == "Afisha · Events"
-            && value.Url == $"https://{context.PostSource.Handle}/ru/fashion" && value.Collecting && !value.Paused
+            && value.Url == $"https://{context.PostSource.Handle}/ru/fashion" && value.IsCollecting && !value.IsPaused
             && value.CaptureEvery == TimeSpan.FromHours(6) && value.CheckEvery == TimeSpan.FromDays(1) && value.MaxPages == 5
             && value.LastRun == null && value.Posts == 0 && value.Subscribers == 0);
 
@@ -157,7 +157,7 @@ public abstract class PostSourceOverviewBrokerConformance
         var paused = Single(await Overview.ListOverviewAsync());
 
         paused.State.Should().Be(PostSourceCollectionState.Idle);
-        paused.Sections[0].Should().Match<PostSourceSectionModel>(value => value.Paused && !value.Collecting && value.NextDueAt == null);
+        paused.Sections[0].Should().Match<PostSourceSectionModel>(value => value.IsPaused && !value.IsCollecting && value.NextDueAt == null);
     }
 
     /// <summary>The last successful Post FollowUp Capture is the newest completed or partial run: a later cancelled run is the last
@@ -508,7 +508,7 @@ public abstract class PostSourceOverviewBrokerConformance
         all.Items.Single(post => post.PostId == flat).Should().Match<PostSourceProcessedPostModel>(post => post.Kind == PostKind.Event
             && post.State == PostState.Live && post.PostedAt == null && post.Language == null && post.PipelineId == null && post.ImageUrl == null);
         all.Items.Single(post => post.PostId == essay).Kind.Should().Be(PostKind.News);
-        shown.Tags.Should().Match<ProcessedTagsModel>(tags => tags.Status == ExtractionStatus.Done && tags.Current && tags.SubjectType == PostSubjectType.Event
+        shown.Tags.Should().Match<ProcessedTagsModel>(tags => tags.Status == ExtractionStatus.Done && tags.IsCurrent && tags.SubjectType == PostSubjectType.Event
             && tags.About == "a fashion week" && tags.TitleEn == "Tashkent Fashion Week" && tags.Confidence == 0.9m
             && tags.Timeframe == PostTimeframe.Upcoming && tags.Topics.SequenceEqual(new[] { "fashion-week" }));
         shown.Tags.Domains.Select(domain => (domain.Key, domain.Primary)).Should()
@@ -754,7 +754,7 @@ public abstract class PostSourceOverviewBrokerConformance
         enabled.PostSourceState.Should().Be(PostSourceState.Active);
         enabled.Permission.Should().Be(context.PostSource.Permission);
         enabled.State.Should().Be(PostSourceCollectionState.Healthy);
-        enabled.Sections.Single().Should().Match<PostSourceSectionModel>(section => section.Collecting && section.PostFollowUpCaptureKind == WorkKind.PostFollowUpCapture);
+        enabled.Sections.Single().Should().Match<PostSourceSectionModel>(section => section.IsCollecting && section.PostFollowUpCaptureKind == WorkKind.PostFollowUpCapture);
 
         var run = Value(await Runs.StartAsync(pipeline.Id, WorkKind.PostContentProcessing));
         var after = Single(await Overview.ListOverviewAsync());
@@ -762,17 +762,17 @@ public abstract class PostSourceOverviewBrokerConformance
         after.Sections.Single().LastRun.Should().Match<PostSourceSectionRunModel>(last => last.RunId == run.Id && last.Kind == WorkKind.PostContentProcessing);
         after.LastPostFollowUpCapture.Should().BeNull("a processing run captures no post details");
 
-        Value(await Registry.UpdatePostSourceAsync(context.PostSource.Id, new PostSourceUpdate { Paused = true }));
+        Value(await Registry.UpdatePostSourceAsync(context.PostSource.Id, new PostSourceUpdate { IsPaused = true }));
         var paused = Single(await Overview.ListOverviewAsync());
 
         paused.PostSourceState.Should().Be(PostSourceState.Paused);
         paused.State.Should().Be(PostSourceCollectionState.Idle);
         paused.NextPostFollowUpCaptureAt.Should().BeNull();
-        paused.Sections.Single().Should().Match<PostSourceSectionModel>(section => !section.Collecting && !section.Paused && section.PostFollowUpCaptureKind == null);
+        paused.Sections.Single().Should().Match<PostSourceSectionModel>(section => !section.IsCollecting && !section.IsPaused && section.PostFollowUpCaptureKind == null);
 
-        Value(await Registry.UpdatePostSourceAsync(context.PostSource.Id, new PostSourceUpdate { Paused = false }));
+        Value(await Registry.UpdatePostSourceAsync(context.PostSource.Id, new PostSourceUpdate { IsPaused = false }));
 
-        Single(await Overview.ListOverviewAsync()).Sections.Single().Collecting.Should().BeTrue();
+        Single(await Overview.ListOverviewAsync()).Sections.Single().IsCollecting.Should().BeTrue();
     }
 
     /// <summary>A healthy source's summary lists each section with an available stage — a whole-site section all three, a
@@ -800,9 +800,9 @@ public abstract class PostSourceOverviewBrokerConformance
         whole.Stages.Select(stage => (stage.Kind, stage.Mode)).Should().Equal((WorkKind.PostPreviewCapture, PostSourceStageMode.OnDemand),
             (WorkKind.PostFollowUpCapture, PostSourceStageMode.Scheduled), (WorkKind.PostContentProcessing, PostSourceStageMode.OnDemand));
         whole.Stages[1].Should().Match<PostSourceStageSummaryModel>(stage => stage.Every == TimeSpan.FromHours(1) && stage.NextDueAt == null
-            && !stage.Overdue && stage.Pending == 0 && stage.Failed == 0 && stage.LastRun == null && stage.ActiveRun == null);
+            && !stage.IsOverdue && stage.Pending == 0 && stage.Failed == 0 && stage.LastRun == null && stage.ActiveRun == null);
         whole.Stages.Where(stage => stage.Kind != WorkKind.PostFollowUpCapture).Should()
-            .OnlyContain(stage => stage.Every == null && stage.Pending == null && stage.Failed == null && !stage.Overdue && stage.LastRun == null);
+            .OnlyContain(stage => stage.Every == null && stage.Pending == null && stage.Failed == null && !stage.IsOverdue && stage.LastRun == null);
         var section = summary.Sections.Single(value => value.PipelineId == listing.Id);
         section.Should().Match<PostSourceSummarySectionModel>(value => value.Name == "Afisha · Events"
             && value.Url == $"https://{context.PostSource.Handle}/ru/fashion" && value.Subscribers == 0);
@@ -891,7 +891,7 @@ public abstract class PostSourceOverviewBrokerConformance
 
         var stage = due.Sections.Single().Stages.Single(value => value.Kind == WorkKind.PostFollowUpCapture);
         stage.NextDueAt.Should().BeCloseTo(late, TimeSpan.FromMilliseconds(1));
-        stage.Overdue.Should().BeFalse();
+        stage.IsOverdue.Should().BeFalse();
         due.Attention.Should().BeEmpty();
 
         var overdueAt = Clock.GetUtcNow().AddHours(-2);
@@ -899,7 +899,7 @@ public abstract class PostSourceOverviewBrokerConformance
         var overdue = Value(await Overview.GetSummaryAsync(context.PostSource.Id));
 
         var stale = overdue.Sections.Single().Stages.Single(value => value.Kind == WorkKind.PostFollowUpCapture);
-        stale.Overdue.Should().BeTrue();
+        stale.IsOverdue.Should().BeTrue();
         stale.NextDueAt.Should().BeCloseTo(overdueAt, TimeSpan.FromMilliseconds(1));
         overdue.Attention.Should().BeEmpty();
     }

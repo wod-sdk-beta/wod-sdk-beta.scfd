@@ -17,7 +17,7 @@ public sealed class AfishaSourceAdapter : ISourceAdapter, IPostSourceConfigurati
             DisplayName = "Afisha Uzbekistan",
             Message = "The source adapter is installed. Remote access is evaluated during each run.",
             ScopeSchema = PostSourceScopeSchemas.Catalog(Sections(source)),
-            PostView = new() { ShowSourceText = true },
+            PostView = new() { ShouldShowSourceText = true },
             PostFilters =
             [
                 new(PostSourcePostFilterKeys.PublisherCategory, "Publisher category",

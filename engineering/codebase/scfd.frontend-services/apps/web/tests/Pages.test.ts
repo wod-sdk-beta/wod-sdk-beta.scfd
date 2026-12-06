@@ -18,7 +18,7 @@ const status = { data: { service: 'scfd', status: 'ok', version: '0.1.4+abc1234'
 function answer(input: RequestInfo | URL) {
   const url = new URL(input instanceof Request ? input.url : String(input), 'https://scfd.example.test');
   if (url.pathname === '/api/console/access')
-    return Response.json({ data: { identityEnabled: false, hasAccess: false, isOperator: false, scopes: [] } });
+    return Response.json({ data: { isIdentityEnabled: false, hasAccess: false, isOperator: false, scopes: [] } });
   return url.pathname === '/api/system/status'
     ? Response.json(status)
     : Response.json({ title: 'Unauthorized' }, { status: 401 });

@@ -87,7 +87,7 @@ public sealed class PostStoreTests
         host.Clock.Advance(TimeSpan.FromHours(1));
         var replay = PostHost.Value(await host.Posts.SaveCaptureAsync(host.PostSourceId, null, capture with { CapturedAtUtc = host.Clock.GetUtcNow() }, envelope));
 
-        first.Changed.Should().BeTrue(); replay.Changed.Should().BeFalse(); replay.CaptureId.Should().BeNull();
+        first.IsUpdated.Should().BeTrue(); replay.IsUpdated.Should().BeFalse(); replay.CaptureId.Should().BeNull();
         replay.Post.Id.Should().Be(first.Post.Id); replay.Post.Revision.Should().Be(1);
         (await host.ScalarAsync<long>("SELECT count(*) FROM scfd.captures")).Should().Be(1);
         (await host.ScalarAsync<long>("SELECT count(*) FROM scfd.subscription_event")).Should().Be(1);
@@ -220,7 +220,7 @@ public sealed class PostStoreTests
         host.Clock.Advance(TimeSpan.FromHours(6));
         var restored = PostHost.Value(await host.Posts.SaveCaptureAsync(host.PostSourceId, null, capture with { CapturedAtUtc = host.Clock.GetUtcNow() }, Envelope("Delete me", capture.ContentProjection)));
 
-        restored.Changed.Should().BeFalse(); restored.Post.Id.Should().Be(original.Post.Id);
+        restored.IsUpdated.Should().BeFalse(); restored.Post.Id.Should().Be(original.Post.Id);
         restored.Post.State.Should().Be(PostState.Live); restored.Post.Links[0].State.Should().Be(LinkState.Relisted);
     }
 
@@ -249,7 +249,7 @@ public sealed class PostStoreTests
 
         PostHost.Value(await host.Posts.GetPostAsync(first.Post.Id)).Links.Should().HaveCount(2);
 
-        PostHost.Value(await host.Posts.UnmergeAsync(merge.Id)).Undone.Should().BeTrue();
+        PostHost.Value(await host.Posts.UnmergeAsync(merge.Id)).IsUndone.Should().BeTrue();
         PostHost.Value(await host.Posts.GetPostAsync(first.Post.Id)).Links.Should().ContainSingle();
         PostHost.Value(await host.Posts.GetPostAsync(second.Post.Id)).Links.Should().ContainSingle();
 

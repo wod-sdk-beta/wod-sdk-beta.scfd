@@ -94,7 +94,7 @@ function account(session: ScfdConsole): ConsoleAccount {
     :connection-storage="identity.identityEnabled.value ? undefined : connectionStorage"
     :permissions="identity.identityEnabled.value ? identity.permissions.value : undefined"
     :is-operator="identity.identityEnabled.value ? identity.isOperator.value : undefined"
-    :local-worker-enabled="status?.localWorkerEnabled"
+    :local-worker-enabled="status?.isLocalWorkerEnabled"
     :navigation="navigation"
     :feedback="feedback"
   >

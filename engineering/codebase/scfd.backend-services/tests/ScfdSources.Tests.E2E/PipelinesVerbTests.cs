@@ -622,8 +622,8 @@ public sealed class PipelinesVerbTests(ITestOutputHelper log)
         line.GetProperty("pipelineId").GetGuid().Should().Be(pipelineId);
         line.EnumerateObject().Select(property => property.Name).Should().Equal("pipelineId", "autoOff");
         var autoOff = line.GetProperty("autoOff");
-        autoOff.EnumerateObject().Select(property => property.Name).Should().Equal("after", "fromDefault", "failures", "off");
-        (autoOff.GetProperty("after").GetInt32(), autoOff.GetProperty("fromDefault").GetBoolean(), autoOff.GetProperty("failures").GetInt32())
+        autoOff.EnumerateObject().Select(property => property.Name).Should().Equal("after", "isFromDefault", "failures", "off");
+        (autoOff.GetProperty("after").GetInt32(), autoOff.GetProperty("isFromDefault").GetBoolean(), autoOff.GetProperty("failures").GetInt32())
             .Should().Be((3, false, 0));
         autoOff.GetProperty("off").ValueKind.Should().Be(JsonValueKind.Null);
         three.Error.Should().Contain($"pipeline {id} turns its collecting schedules off after 3 failed runs in a row; 0 so far")
@@ -641,7 +641,7 @@ public sealed class PipelinesVerbTests(ITestOutputHelper log)
 
         fallback.Exit.Should().Be(0, fallback.Error);
         var cleared = LastLine(fallback.Output).GetProperty("autoOff");
-        (cleared.GetProperty("after").GetInt32(), cleared.GetProperty("fromDefault").GetBoolean()).Should().Be((10, true));
+        (cleared.GetProperty("after").GetInt32(), cleared.GetProperty("isFromDefault").GetBoolean()).Should().Be((10, true));
         fallback.Error.Should().Contain("turns its collecting schedules off after 10 failed runs in a row (host default); 0 so far");
         (await ScalarAsync<int?>(host.Services, "SELECT auto_off_after FROM scfd.pipelines WHERE id=@id", ("id", pipelineId))).Should().BeNull();
         (await ReadAsync(host.Services, pipelineId)).Schedules.Should().OnlyContain(schedule => schedule.IsEnabled || schedule.Kind != WorkKind.Capture,
@@ -680,7 +680,7 @@ public sealed class PipelinesVerbTests(ITestOutputHelper log)
         line.EnumerateObject().Select(property => property.Name).Should().Equal("pipelineId", "name", "state", "pauseReason", "limits",
             "schedules", "autoOff", "last24h", "runs");
         var autoOff = line.GetProperty("autoOff");
-        (autoOff.GetProperty("after").GetInt32(), autoOff.GetProperty("fromDefault").GetBoolean(), autoOff.GetProperty("failures").GetInt32())
+        (autoOff.GetProperty("after").GetInt32(), autoOff.GetProperty("isFromDefault").GetBoolean(), autoOff.GetProperty("failures").GetInt32())
             .Should().Be((10, true, 2), "the queued run says nothing yet");
         autoOff.GetProperty("off").ValueKind.Should().Be(JsonValueKind.Null);
     }
@@ -739,7 +739,7 @@ public sealed class PipelinesVerbTests(ITestOutputHelper log)
 
         run.Exit.Should().Be(0, run.Error);
         var line = LastLine(run.Output);
-        line.GetProperty("workerEnabled").GetBoolean().Should().Be(workerEnabled);
+        line.GetProperty("isWorkerEnabled").GetBoolean().Should().Be(workerEnabled);
         line.GetProperty("status").GetString().Should().Be("queued", "the run is queued either way");
         if (workerEnabled)
             run.Error.Should().NotContain("Scfd:Worker:Enabled");
@@ -842,9 +842,9 @@ public sealed class PipelinesVerbTests(ITestOutputHelper log)
         open.Exit.Should().Be(0, open.Error);
         var lane = LastLine(open.Output).GetProperty("hosts").EnumerateArray()
             .Single(item => item.GetProperty("host").GetString() == "www.afisha.uz");
-        lane.EnumerateObject().Select(property => property.Name).Should().Equal("host", "lane", "paused", "pausedUntilUtc",
+        lane.EnumerateObject().Select(property => property.Name).Should().Equal("host", "lane", "isPaused", "pausedUntilUtc",
             "consecutiveFailures", "lastChallengeKind", "hostPausedUntilUtc", "retryAfterUntilUtc", "pauseReason", "queued", "running");
-        lane.GetProperty("paused").GetBoolean().Should().BeFalse();
+        lane.GetProperty("isPaused").GetBoolean().Should().BeFalse();
         lane.GetProperty("queued").GetInt32().Should().BeGreaterThan(0, "the queued capture run waits on the lane");
 
         await SqlAsync(host.Services,
@@ -854,7 +854,7 @@ public sealed class PipelinesVerbTests(ITestOutputHelper log)
         paused.Exit.Should().Be(0, paused.Error);
         var row = LastLine(paused.Output).GetProperty("hosts").EnumerateArray()
             .First(item => item.GetProperty("host").GetString() == "www.afisha.uz");
-        (row.GetProperty("paused").GetBoolean(), row.GetProperty("consecutiveFailures").GetInt32(), row.GetProperty("lastChallengeKind").GetString())
+        (row.GetProperty("isPaused").GetBoolean(), row.GetProperty("consecutiveFailures").GetInt32(), row.GetProperty("lastChallengeKind").GetString())
             .Should().Be((true, 3, "WaitingRoom"));
         row.GetProperty("pausedUntilUtc").ValueKind.Should().Be(JsonValueKind.String);
         paused.Error.Should().Contain("www.afisha.uz/").And.Contain("paused until").And.Contain("3 failure(s) in a row, last challenge WaitingRoom");
@@ -884,10 +884,10 @@ public sealed class PipelinesVerbTests(ITestOutputHelper log)
 
         paused.Exit.Should().Be(0, paused.Error);
         var (row, process) = AfishaLanes(paused.Output);
-        (row.GetProperty("paused").GetBoolean(), row.GetProperty("pauseReason").GetString()).Should().Be((true, "challenge"));
+        (row.GetProperty("isPaused").GetBoolean(), row.GetProperty("pauseReason").GetString()).Should().Be((true, "challenge"));
         row.GetProperty("hostPausedUntilUtc").ValueKind.Should().Be(JsonValueKind.String);
         row.GetProperty("pausedUntilUtc").ValueKind.Should().Be(JsonValueKind.Null, "the lane itself is not paused");
-        (process.GetProperty("paused").GetBoolean(), process.GetProperty("pauseReason").GetString())
+        (process.GetProperty("isPaused").GetBoolean(), process.GetProperty("pauseReason").GetString())
             .Should().Be((false, "challenge"), "the claim skips the host's pause for Post Content Processing, and the row still shows it");
         process.GetProperty("hostPausedUntilUtc").ValueKind.Should().Be(JsonValueKind.String);
         paused.Error.Should().Contain("www.afisha.uz paused until").And.Contain("by the host's pause (challenge), every lane but process");
@@ -899,10 +899,10 @@ public sealed class PipelinesVerbTests(ITestOutputHelper log)
 
         waiting.Exit.Should().Be(0, waiting.Error);
         var (retry, processing) = AfishaLanes(waiting.Output);
-        retry.GetProperty("paused").GetBoolean().Should().BeTrue("the claim waits out the host's Retry-After");
+        retry.GetProperty("isPaused").GetBoolean().Should().BeTrue("the claim waits out the host's Retry-After");
         retry.GetProperty("retryAfterUntilUtc").ValueKind.Should().Be(JsonValueKind.String);
         retry.GetProperty("hostPausedUntilUtc").ValueKind.Should().Be(JsonValueKind.Null);
-        processing.GetProperty("paused").GetBoolean().Should().BeFalse("the claim skips the host's Retry-After for Post Content Processing");
+        processing.GetProperty("isPaused").GetBoolean().Should().BeFalse("the claim skips the host's Retry-After for Post Content Processing");
         processing.GetProperty("retryAfterUntilUtc").ValueKind.Should().Be(JsonValueKind.String);
         waiting.Error.Should().Contain("by the host's Retry-After, every lane but process");
         waiting.Error.Should().Contain(PausedSummary(waiting.Output));
@@ -920,7 +920,7 @@ public sealed class PipelinesVerbTests(ITestOutputHelper log)
         {
             var rows = LastLine(output).GetProperty("hosts").EnumerateArray().ToArray();
 
-            return $"{rows.Length} host lane(s), {rows.Count(item => item.GetProperty("paused").GetBoolean())} paused";
+            return $"{rows.Length} host lane(s), {rows.Count(item => item.GetProperty("isPaused").GetBoolean())} paused";
         }
     }
 
@@ -943,7 +943,7 @@ public sealed class PipelinesVerbTests(ITestOutputHelper log)
 
         paused.Exit.Should().Be(0, paused.Error);
         var row = LastLine(paused.Output).GetProperty("hosts").EnumerateArray().Single(item => item.GetProperty("host").GetString() == "www.afisha.uz");
-        (row.GetProperty("lane").GetString(), row.GetProperty("paused").GetBoolean()).Should().Be(("process", true),
+        (row.GetProperty("lane").GetString(), row.GetProperty("isPaused").GetBoolean()).Should().Be(("process", true),
             "the claim holds a capture run's items whatever their lane is named");
         paused.Error.Should().Contain("www.afisha.uz paused until").And.Contain("by the host's pause (challenge)").And.NotContain("every lane but");
     }
@@ -975,7 +975,7 @@ public sealed class PipelinesVerbTests(ITestOutputHelper log)
         paused.Exit.Should().Be(0, paused.Error);
         var row = LastLine(paused.Output).GetProperty("hosts").EnumerateArray()
             .Single(item => item.GetProperty("host").GetString() == "www.afisha.uz" && item.GetProperty("lane").GetString() == "process");
-        (row.GetProperty("paused").GetBoolean(), row.GetProperty("pauseReason").GetString()).Should().Be((false, "challenge"),
+        (row.GetProperty("isPaused").GetBoolean(), row.GetProperty("pauseReason").GetString()).Should().Be((false, "challenge"),
             "the claim takes the queued Post Content Processing item past the host's pause, and finished items are never claimed");
         paused.Error.Should().NotContain("by the host's pause (challenge)");
     }
@@ -1023,7 +1023,7 @@ public sealed class PipelinesVerbTests(ITestOutputHelper log)
 
         open.Exit.Should().Be(0, open.Error);
         LastLine(open.Output).GetProperty("hosts").EnumerateArray().Where(item => item.GetProperty("host").GetString() == "www.afisha.uz")
-            .Should().NotBeEmpty().And.OnlyContain(item => !item.GetProperty("paused").GetBoolean());
+            .Should().NotBeEmpty().And.OnlyContain(item => !item.GetProperty("isPaused").GetBoolean());
     }
 
     [Fact]
@@ -1086,8 +1086,8 @@ public sealed class PipelinesVerbTests(ITestOutputHelper log)
         one.Error.Should().Contain($"www.afisha.uz: pause lifted on lane {lane} and the host");
         var rows = LastLine((await Run(host.Services, "hosts")).Output).GetProperty("hosts").EnumerateArray()
             .Where(item => item.GetProperty("host").GetString() == "www.afisha.uz").ToDictionary(item => item.GetProperty("lane").GetString()!);
-        rows[lane!].GetProperty("paused").GetBoolean().Should().BeFalse();
-        (rows["process"].GetProperty("paused").GetBoolean(), rows["process"].GetProperty("consecutiveFailures").GetInt32())
+        rows[lane!].GetProperty("isPaused").GetBoolean().Should().BeFalse();
+        (rows["process"].GetProperty("isPaused").GetBoolean(), rows["process"].GetProperty("consecutiveFailures").GetInt32())
             .Should().Be((true, 2), "the lane the verb did not name keeps its pause");
 
         var missing = await Run(host.Services, "unpause-host", "www.afisha.uz", "--lane", "no-such-lane");
@@ -1451,7 +1451,7 @@ public sealed class PipelinesVerbTests(ITestOutputHelper log)
 
     private static T Value<T>(Result<T> result) where T : notnull => Assert.IsType<Result<T>.Success>(result).Value;
 
-    /// <summary>Builds and configures the source host without starting it, so no worker runs whatever <paramref name="workerEnabled"/> says.</summary>
+    /// <summary>Builds and configures the source host without starting it, so no worker runs whatever <paramref name="isWorkerEnabled"/> says.</summary>
     private static async Task<WebApplication> StartAsync(bool workerEnabled = false)
     {
         var builder = WebApplication.CreateBuilder(new WebApplicationOptions

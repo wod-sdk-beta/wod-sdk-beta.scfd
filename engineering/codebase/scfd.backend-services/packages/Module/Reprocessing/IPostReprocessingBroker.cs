@@ -46,7 +46,7 @@ public sealed record PostRerunRequest
     public IReadOnlyList<Guid> PostSourceIds { get; init; } = [];
 
     /// <summary>Gets whether to re-run the posts of every source; a <c>manual</c> source's posts are left out.</summary>
-    public bool AllPostSources { get; init; }
+    public bool ShouldIncludeAllPostSources { get; init; }
 
     /// <summary>Gets the earliest last change of a post to include; every post when omitted.</summary>
     public DateTimeOffset? SinceUtc { get; init; }
@@ -55,7 +55,7 @@ public sealed record PostRerunRequest
     public int? PromptBefore { get; init; }
 
     /// <summary>Gets whether to count and estimate only, queueing nothing.</summary>
-    public bool DryRun { get; init; }
+    public bool IsDryRun { get; init; }
 
     /// <summary>Gets who asked for the run, kept on its record.</summary>
     public string? RequestedBy { get; init; }
@@ -68,7 +68,7 @@ public sealed record PostRerunModel
     public Guid? RunId { get; init; }
 
     /// <summary>Gets whether nothing was queued.</summary>
-    public required bool DryRun { get; init; }
+    public required bool IsDryRun { get; init; }
 
     /// <summary>Gets the scope: <c>posts</c>, <c>sources</c> or <c>all</c>.</summary>
     public required string Scope { get; init; }
@@ -170,7 +170,7 @@ public sealed record PostRerunStatusModel
     public required IReadOnlyDictionary<string, PostRerunProgress> Remaining { get; init; }
 
     /// <summary>Gets whether the queues hold nothing of the run any more.</summary>
-    public bool Done { get; init; }
+    public bool IsDone { get; init; }
 }
 
 /// <summary>Represents one work kind's rows of a run still in the queue.</summary>
@@ -231,7 +231,7 @@ public sealed record PostEvalSetModel
     public required string UseCase { get; init; }
 
     /// <summary>Gets whether the set was created by this call.</summary>
-    public bool Created { get; init; }
+    public bool IsCreated { get; init; }
 
     /// <summary>Gets the posts the sample drew.</summary>
     public int Sampled { get; init; }

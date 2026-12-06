@@ -277,7 +277,7 @@ internal sealed partial class ModulePostSourceOverviewBroker
         {
             Status = Stored<ExtractionStatus>(reader.GetString(5)),
             Error = StoredOrNone<AiFailureReason>(Text(6)),
-            Current = reader.GetBoolean(7),
+            IsCurrent = reader.GetBoolean(7),
             SubjectType = StoredOrNone<PostSubjectType>(Text(8)),
             Domains = JsonSerializer.Deserialize<ProcessedDomainModel[]>(reader.GetString(9), JsonOptionsConstants.Default) ?? [],
             Topics = reader.GetFieldValue<string[]>(10),
@@ -359,7 +359,7 @@ internal sealed partial class ModulePostSourceOverviewBroker
                     Id = attempt.Id, AtUtc = attempt.AtUtc, Provider = attempt.Provider, Model = attempt.Model,
                     PromptVersion = attempt.PromptVersion, Attempt = attempt.Attempt,
                     Outcome = attempt.Outcome, ErrorKind = attempt.ErrorKind,
-                    Error = attempt.Error, CostMicroUsd = attempt.CostMicroUsd, Priced = attempt.Priced,
+                    Error = attempt.Error, CostMicroUsd = attempt.CostMicroUsd, IsPriced = attempt.Priced,
                     LatencyMs = attempt.LatencyMs, InputTokens = attempt.InputTokens, OutputTokens = attempt.OutputTokens,
                 })]
             : [];

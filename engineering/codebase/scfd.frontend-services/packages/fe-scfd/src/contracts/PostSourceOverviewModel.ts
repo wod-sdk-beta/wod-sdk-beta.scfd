@@ -83,12 +83,12 @@ export interface PostSourceSectionOverviewModel {
   readonly name: string;
   readonly url?: string;
   /** The pipeline is not paused and has an enabled capture schedule. */
-  readonly collecting: boolean;
+  readonly isCollecting: boolean;
   /** The configured stage that a manual source run should queue. */
   readonly postFollowUpCaptureKind?: WorkKind;
   /** The work kind of the earliest enabled schedule. */
   readonly nextWorkKind?: WorkKind;
-  readonly paused: boolean;
+  readonly isPaused: boolean;
   /** The enabled capture schedule's interval, ISO-8601 (`PT6H`); omitted when off. */
   readonly captureEvery?: string;
   /** The enabled check schedule's interval, ISO-8601 (`P1D`); omitted when off. */
@@ -177,7 +177,7 @@ export interface PostSourceUpdate {
   /** Moves the source under another publisher; every source keeps one. */
   readonly postPublisherId?: string;
   /** Pauses the source without changing individual pipeline choices. */
-  readonly paused?: boolean;
+  readonly isPaused?: boolean;
   /** The older switch: `true` sets `auto`, `false` sets `off`. */
   readonly isAiAllowed?: boolean;
   /** How a model may process the source's posts; wins over `isAiAllowed`, which must agree when both are sent. */

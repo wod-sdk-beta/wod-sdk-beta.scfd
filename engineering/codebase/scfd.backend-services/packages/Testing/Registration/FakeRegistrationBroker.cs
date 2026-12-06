@@ -254,7 +254,7 @@ public sealed partial class FakeRegistrationBroker(TimeProvider? time = null) : 
 
             var source = sources[index];
 
-            if (update.Paused is not null && source.State is not (PostSourceState.Active or PostSourceState.Paused))
+            if (update.IsPaused is not null && source.State is not (PostSourceState.Active or PostSourceState.Paused))
                 return Fail<PostSourceModel>(AppErrorFactory.Conflict("The source cannot change its master pause while unavailable or retired."));
 
             if (update.PostPublisherId is { } postPublisherId)
@@ -266,7 +266,7 @@ public sealed partial class FakeRegistrationBroker(TimeProvider? time = null) : 
 
             if (update.Name is not null)
                 source = source with { Name = displayName };
-            if (update.Paused is { } paused && source.State != (paused ? PostSourceState.Paused : PostSourceState.Active))
+            if (update.IsPaused is { } paused && source.State != (paused ? PostSourceState.Paused : PostSourceState.Active))
                 source = source with { State = paused ? PostSourceState.Paused : PostSourceState.Active, StateSinceUtc = Clock.GetUtcNow() };
             if (mode is { } processing)
                 source = source with { ModelProcessing = processing };

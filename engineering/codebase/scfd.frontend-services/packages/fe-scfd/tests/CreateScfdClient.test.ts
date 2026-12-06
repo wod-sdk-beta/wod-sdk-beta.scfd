@@ -266,7 +266,7 @@ describe('SCFD console client', () => {
 
     const result = await api.listPostSourceRuns!('source 1', {
       pipelineId: 'fashion',
-      needsAttention: true,
+      isAttentionNeeded: true,
       pageToken: 'token-1',
       pageSize: 30,
     });
@@ -275,7 +275,7 @@ describe('SCFD console client', () => {
     expect(first.pathname).toBe('/api/post-sources/source%201/runs');
     expect(Object.fromEntries(first.searchParams)).toEqual({
       pipelineId: 'fashion',
-      needsAttention: 'true',
+      isAttentionNeeded: 'true',
       pageToken: 'token-1',
       pageSize: '30',
     });

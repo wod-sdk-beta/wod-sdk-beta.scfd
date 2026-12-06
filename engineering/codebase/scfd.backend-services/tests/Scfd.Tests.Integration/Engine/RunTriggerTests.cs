@@ -69,7 +69,7 @@ public sealed class RunTriggerTests
         (await host.ProcessAsync()).Should().BeTrue(); // The sitemap starts the run and queues its two details.
         var waiting = EngineHost.Data(await runs.StartAsync(other.Id));
 
-        EngineHost.Data(await registry.UpdatePostSourceAsync(pipeline.PostSourceId, new() { Paused = true })).State.Should().Be(PostSourceState.Paused);
+        EngineHost.Data(await registry.UpdatePostSourceAsync(pipeline.PostSourceId, new() { IsPaused = true })).State.Should().Be(PostSourceState.Paused);
 
         (await host.DrainAsync()).Should().Be(2, "the started run finishes the details it queued");
         var finished = EngineHost.Data(await runs.GetAsync(scheduled.Id));
@@ -111,7 +111,7 @@ public sealed class RunTriggerTests
         (await engine.QueueDueAsync()).Should().Be(1);
         var scheduled = EngineHost.Data(await runs.ListAsync(registration.PipelineId)).Single();
         (await host.ProcessAsync()).Should().BeTrue();
-        EngineHost.Data(await registry.UpdatePostSourceAsync(source, new() { Paused = true }));
+        EngineHost.Data(await registry.UpdatePostSourceAsync(source, new() { IsPaused = true }));
         // A challenge, block or rate limit pauses the host or its lane, never the source's state.
         await host.ExecuteAsync($"UPDATE {table} SET paused_until=@until WHERE host_key='mstar.uz'",
             ("until", host.Clock.GetUtcNow().AddMinutes(20)));
@@ -146,7 +146,7 @@ public sealed class RunTriggerTests
             UPDATE scfd.work_item SET outcome='rate_limited',not_before=@until
               WHERE id=(SELECT id FROM scfd.work_item WHERE run_id=@run AND state='queued' ORDER BY id LIMIT 1)
             """, ("run", scheduled.Id), ("until", host.Clock.GetUtcNow().AddMinutes(5)));
-        EngineHost.Data(await registry.UpdatePostSourceAsync(source, new() { Paused = true }));
+        EngineHost.Data(await registry.UpdatePostSourceAsync(source, new() { IsPaused = true }));
 
         (await host.ProcessAsync()).Should().BeFalse("the cooldown still holds the run");
 
@@ -182,7 +182,7 @@ public sealed class RunTriggerTests
             ("run", scheduled.Id), ("now", host.Clock.GetUtcNow()))).Should().Be(0, "only the host's retry-after holds the run");
         (await host.ScalarAsync<long>("SELECT count(*) FROM scfd.host_state WHERE host_key='mstar.uz' AND retry_after_until>@now",
             ("now", host.Clock.GetUtcNow()))).Should().Be(1);
-        EngineHost.Data(await registry.UpdatePostSourceAsync(source, new() { Paused = true }));
+        EngineHost.Data(await registry.UpdatePostSourceAsync(source, new() { IsPaused = true }));
 
         (await host.ProcessAsync()).Should().BeFalse("the host's retry-after still holds the run");
         host.Fetcher.Calls.Should().HaveCount(1, "only the sitemap was fetched before the hold");

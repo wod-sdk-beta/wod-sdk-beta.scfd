@@ -94,7 +94,7 @@ public sealed record SubjectResolveModel
     public required Guid PostId { get; init; }
 
     /// <summary>Gets whether every write was rolled back.</summary>
-    public bool DryRun { get; init; }
+    public bool IsDryRun { get; init; }
 
     /// <summary>Gets the outcome of each done extraction answer, event first.</summary>
     public required IReadOnlyList<SubjectResolveOutcome> Outcomes { get; init; }
@@ -323,7 +323,7 @@ public sealed record SubjectKeepApartModel
     public required Guid RightId { get; init; }
 
     /// <summary>Gets whether this call recorded the pair; false when it was already kept apart.</summary>
-    public bool Created { get; init; }
+    public bool IsCreated { get; init; }
 }
 
 /// <summary>Represents the subject layer's counts.</summary>

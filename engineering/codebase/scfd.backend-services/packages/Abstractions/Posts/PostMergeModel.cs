@@ -10,5 +10,5 @@ public sealed record PostMergeModel
     /// <summary>Gets the post whose links moved.</summary>
     public required Guid LoserId { get; init; }
     /// <summary>Gets whether the original link membership was restored.</summary>
-    public required bool Undone { get; init; }
+    public required bool IsUndone { get; init; }
 }

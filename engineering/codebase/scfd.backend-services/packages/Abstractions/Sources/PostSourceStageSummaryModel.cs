@@ -25,7 +25,7 @@ public sealed record PostSourceStageSummaryModel
     public DateTimeOffset? NextDueAt { get; init; }
 
     /// <summary>Gets whether <see cref="NextDueAt"/> lies more than one <see cref="Every"/> in the past.</summary>
-    public required bool Overdue { get; init; }
+    public required bool IsOverdue { get; init; }
 
     /// <summary>Gets, for the Post FollowUp Capture stage, the discovered items queued for a details capture
     /// (<c>detail_state</c> <c>pending</c>); null for the other stages.</summary>

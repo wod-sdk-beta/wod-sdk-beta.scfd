@@ -951,14 +951,14 @@ export function createDemoScfdClient(): ScfdClient {
       .sort();
     const history = runs
       .filter((row) => own.includes(row.pipelineId))
-      .map((row) => ({ ...row, needsAttention: needsAttention(row) }))
+      .map((row) => ({ ...row, isAttentionNeeded: needsAttention(row) }))
       .sort((a, b) => b.queuedAtUtc.localeCompare(a.queuedAtUtc) || (b.id < a.id ? -1 : b.id > a.id ? 1 : 0));
     const counted = own.map((pipelineId) => {
       const rows = history.filter((row) => row.pipelineId === pipelineId);
-      return { pipelineId, all: rows.length, needsAttention: rows.filter((row) => row.needsAttention).length };
+      return { pipelineId, all: rows.length, needsAttention: rows.filter((row) => row.isAttentionNeeded).length };
     });
     const pipelineId = params.get('pipelineId');
-    const attention = params.get('needsAttention');
+    const attention = params.get('isAttentionNeeded');
     const from = params.has('from') ? Date.parse(params.get('from')!) : undefined;
     const to = params.has('to') ? Date.parse(params.get('to')!) : undefined;
     if (Number.isNaN(from) || Number.isNaN(to) || (from !== undefined && to !== undefined && from >= to))
@@ -972,7 +972,7 @@ export function createDemoScfdClient(): ScfdClient {
     const matching = history.filter(
       (row) =>
         (!pipelineId || row.pipelineId === pipelineId) &&
-        (attention === null || row.needsAttention === (attention === 'true')) &&
+        (attention === null || row.isAttentionNeeded === (attention === 'true')) &&
         inRange(row),
     );
     const rest = after
@@ -987,7 +987,7 @@ export function createDemoScfdClient(): ScfdClient {
       totalCount: matching.length,
       counts: {
         all: history.length,
-        needsAttention: history.filter((row) => row.needsAttention).length,
+        needsAttention: history.filter((row) => row.isAttentionNeeded).length,
         pipelines: counted,
       },
     });
@@ -1038,9 +1038,9 @@ export function createDemoScfdClient(): ScfdClient {
         pipelineId: pipeline.id,
         name: pipeline.name ?? source.handle,
         ...(pipeline.scope.url ? { url: pipeline.scope.url } : {}),
-        collecting,
+        isCollecting: collecting,
         ...(postFollowUpCaptureKind ? { postFollowUpCaptureKind } : {}),
-        paused: pipeline.state === PipelineState.Paused,
+        isPaused: pipeline.state === PipelineState.Paused,
         ...(captureEvery ? { captureEvery } : {}),
         ...(checkEvery ? { checkEvery } : {}),
         ...(Number.isFinite(maxPages) && maxPages > 0 ? { maxPages } : {}),
@@ -1075,7 +1075,7 @@ export function createDemoScfdClient(): ScfdClient {
         ? 'collecting'
         : host.consecutiveFailures >= 3 || lastPostFollowUpCapture?.status === RunStatus.Failed
           ? 'needsAttention'
-          : sectionRows.some((row) => row.collecting)
+          : sectionRows.some((row) => row.isCollecting)
             ? 'healthy'
             : 'idle';
     const today = new Date().toDateString();
@@ -1165,7 +1165,7 @@ export function createDemoScfdClient(): ScfdClient {
             ...(last ? { lastRun: postFollowUpCaptureOf(last) } : {}),
             ...(active ? { activeRun: postFollowUpCaptureOf(active) } : {}),
             ...(nextDueAt ? { nextDueAt } : {}),
-            overdue: !!nextDueAt && every > 0 && Date.now() - new Date(nextDueAt).getTime() > every,
+            isOverdue: !!nextDueAt && every > 0 && Date.now() - new Date(nextDueAt).getTime() > every,
             ...(kind === WorkKind.PostFollowUpCapture ? backlogOf(pipeline.id) : {}),
           };
         }),
@@ -1466,7 +1466,7 @@ export function createDemoScfdClient(): ScfdClient {
   /** Every media size the policy can hold, in the order Media lists them. */
   const imagePresets: readonly PostSourceImagePreset[] = ['s1', 's2', 's3', 's4', 's5'];
   /** The demo's media policy, held in memory as the real API holds it in settings: Media reads and saves it. */
-  let imagePolicy: PostSourceImagePolicy = { postPresets: ['s1', 's3', 's5'], filesConfigured: true };
+  let imagePolicy: PostSourceImagePolicy = { postPresets: ['s1', 's3', 's5'], hasFilesConfigured: true };
 
   const reply = (data: unknown) => Response.json({ data });
   const missing = () => Response.json({ title: 'Not found in this demo workspace' }, { status: 404 });
@@ -1522,13 +1522,13 @@ export function createDemoScfdClient(): ScfdClient {
           ? reply({
               postSourceId: itemId,
               adapterKey: `demo-${demo.publisher.toLowerCase().replace(NonWordRuns, '-')}`,
-              supportsPathScope: true,
+              canScopeByPath: true,
               workKinds: ['capture', 'postPreviewCapture', 'refresh', 'check'],
               configuration: {
                 displayName: demo.publisher,
                 readiness: PostSourceReadiness.Ready,
                 message: 'This in-memory demo never executes a real collection.',
-                postView: { showPhotos: true, showSourceText: demo.publisher === 'Afisha' },
+                postView: { shouldShowPhotos: true, shouldShowSourceText: demo.publisher === 'Afisha' },
                 scopeSchema: {
                   schema: PostSourceScopeSchemaId,
                   type: 'object',
@@ -1555,7 +1555,7 @@ export function createDemoScfdClient(): ScfdClient {
             };
             return {
               kind,
-              available: pipeline.state === PipelineState.Active,
+              isAvailable: pipeline.state === PipelineState.Active,
               schedule,
               options:
                 schedule?.stage ??
@@ -1674,8 +1674,8 @@ export function createDemoScfdClient(): ScfdClient {
       const current = { ...sources[index]! } as { -readonly [K in keyof PostSourceModel]: PostSourceModel[K] };
       if (typeof body.name === 'string' && body.name.trim()) current.name = body.name.trim();
       if (typeof body.postPublisherId === 'string') current.postPublisherId = body.postPublisherId;
-      if (typeof body.paused === 'boolean') {
-        current.state = body.paused ? 'paused' : 'active';
+      if (typeof body.isPaused === 'boolean') {
+        current.state = body.isPaused ? 'paused' : 'active';
         current.stateSinceUtc = now();
       }
       sources[index] = current;
@@ -1745,7 +1745,7 @@ export function createDemoScfdClient(): ScfdClient {
       if (method === DemoHttpMethod.Post && path[3] === DemoSegment.Pause) {
         const current = { ...pipelines[index]! };
         delete current.pauseReason;
-        pipelines[index] = body.paused
+        pipelines[index] = body.isPaused
           ? { ...current, state: 'paused', pauseReason: 'operator' }
           : { ...current, state: 'active' };
         return reply(pipelines[index]);

@@ -54,7 +54,7 @@ public sealed class RunsController(ISender sender, CallerResolver callers) : Con
     /// run counts per pipeline over its whole history.</summary>
     /// <param name="postSourceId">The source.</param>
     /// <param name="pipelineId">The pipeline whose runs to keep; none keeps every pipeline of the source.</param>
-    /// <param name="needsAttention">Keep only the runs that need attention (<c>true</c>) or only the others (<c>false</c>).</param>
+    /// <param name="isAttentionNeeded">Keep only the runs that need attention (<c>true</c>) or only the others (<c>false</c>).</param>
     /// <param name="from">Keep the runs that finished at or after this ISO-8601 moment; with <paramref name="to"/>, before it.</param>
     /// <param name="to">Keep the runs that finished before this ISO-8601 moment, excluded.</param>
     /// <param name="pageToken">The <c>nextPageToken</c> of the previous page; none reads the first page.</param>
@@ -63,14 +63,14 @@ public sealed class RunsController(ISender sender, CallerResolver callers) : Con
     [HttpGet("/" + RegistrationRouteConstants.PostSources + "/{postSourceId:guid}/" + PostSourceRouteConstants.Runs)]
     [Authorize(Policy = ScfdScopeConstants.PipelinesRead)]
     [ProducesResponseType<ApiResponse<PostSourceRunPage>>(StatusCodes.Status200OK)]
-    public async Task<IActionResult> ListByPostSource(Guid postSourceId, [FromQuery] Guid? pipelineId, [FromQuery] bool? needsAttention,
+    public async Task<IActionResult> ListByPostSource(Guid postSourceId, [FromQuery] Guid? pipelineId, [FromQuery] bool? isAttentionNeeded,
         [FromQuery] DateTimeOffset? from, [FromQuery] DateTimeOffset? to, [FromQuery] string? pageToken, [FromQuery] int? pageSize,
         CancellationToken ct = default)
     {
         var resolvedCaller = await callers.ResolveAsync(User, ct);
         var query = new PostSourceRunQuery
         {
-            PipelineId = pipelineId, NeedsAttention = needsAttention, From = from, To = to, PageToken = pageToken, PageSize = pageSize,
+            PipelineId = pipelineId, IsAttentionNeeded = isAttentionNeeded, From = from, To = to, PageToken = pageToken, PageSize = pageSize,
         };
         var result = await sender.SendAsync(new ListPostSourceRunsQuery(postSourceId, query, resolvedCaller), ct);
 
@@ -96,10 +96,10 @@ public sealed class RunsController(ISender sender, CallerResolver callers) : Con
     [HttpGet("{runId:guid}/audit")]
     [Authorize(Policy = ScfdScopeConstants.PipelinesRead)]
     public async Task<IActionResult> Audit(Guid runId, [FromQuery] int offset = 0, [FromQuery] int limit = 100,
-        [FromQuery] bool newestFirst = false, CancellationToken ct = default)
+        [FromQuery] bool isNewestFirst = false, CancellationToken ct = default)
     {
         var resolvedCaller = await callers.ResolveAsync(User, ct);
-        var result = await sender.SendAsync(new ListRunAttemptsQuery(runId, offset, limit, newestFirst, resolvedCaller), ct);
+        var result = await sender.SendAsync(new ListRunAttemptsQuery(runId, offset, limit, isNewestFirst, resolvedCaller), ct);
 
         return result.Match<IActionResult>(
             success => Ok(ApiResponse<IReadOnlyList<RunAttemptModel>>.Ok(success.Data)),
@@ -125,7 +125,7 @@ public sealed class RunsController(ISender sender, CallerResolver callers) : Con
     public async Task<IActionResult> Pause(Guid pipelineId, [FromBody] PausePipelineRequest request, CancellationToken ct)
     {
         var resolvedCaller = await callers.ResolveAsync(User, ct);
-        var result = await sender.SendAsync(new SetPipelinePausedCommand(pipelineId, request.Paused, resolvedCaller), ct);
+        var result = await sender.SendAsync(new SetPipelinePausedCommand(pipelineId, request.IsPaused, resolvedCaller), ct);
 
         return result.Match<IActionResult>(
             success => Ok(ApiResponse<PipelineModel>.Ok(success.Data)),

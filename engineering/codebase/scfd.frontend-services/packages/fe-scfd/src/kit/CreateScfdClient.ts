@@ -457,7 +457,7 @@ function postSourceRunQuery(query: PostSourceRunQuery): Record<string, string> {
   return Object.fromEntries(
     Object.entries({
       pipelineId: query.pipelineId,
-      needsAttention: query.needsAttention === undefined ? undefined : String(query.needsAttention),
+      isAttentionNeeded: query.isAttentionNeeded === undefined ? undefined : String(query.isAttentionNeeded),
       from: query.from,
       to: query.to,
       pageToken: query.pageToken,
@@ -514,7 +514,7 @@ function postSourceSummary(value: unknown): Result<PostSourceSummaryModel, ApiFa
             isObject(stage) &&
             stageKinds.includes(stage.kind) &&
             (stage.mode === StageMode.Scheduled || stage.mode === StageMode.OnDemand) &&
-            typeof stage.overdue === 'boolean' &&
+            typeof stage.isOverdue === 'boolean' &&
             (stage.lastRun === undefined || isObject(stage.lastRun)) &&
             (stage.activeRun === undefined || isObject(stage.activeRun)),
         ),
@@ -624,7 +624,7 @@ export function createScfdClient(options: RegistryClientOptions = {}): ScfdClien
       }),
     setPipelinePaused: (id, paused, signal) =>
       api.post(ScfdRoute.pipelinesPause(id), {
-        body: { paused },
+        body: { isPaused: paused },
         ...signalOf(signal),
         decode: objectWhere<PipelineModel>(hasPipelineShape),
       }),

@@ -84,7 +84,7 @@ const failedRuns = computed(() => runs.value.filter(isFailedRun).length);
 const attention = computed(() =>
   overviews.value.filter((source) => source.state === PostSourceOverviewState.NeedsAttention),
 );
-const collected = computed(() => overviews.value.filter((source) => source.sections.some((row) => row.collecting)));
+const collected = computed(() => overviews.value.filter((source) => source.sections.some((row) => row.isCollecting)));
 const activeSubscriptions = computed(() =>
   subscriptions.value.filter((item) => item.state === SubscriptionState.Active),
 );

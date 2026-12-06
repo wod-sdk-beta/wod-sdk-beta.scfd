@@ -137,7 +137,7 @@ internal sealed class ModuleSubscriptionPreviewBroker(
         return new SubscriptionPreviewModel
         {
             SinceUtc = since, Considered = posts.Count, Tagged = tagged, Matched = matched, NoMatch = noMatch, Pending = pending,
-            Truncated = truncated,
+            IsTruncated = truncated,
             PostSources = [.. perPostSource.OrderByDescending(pair => pair.Value[0]).ThenBy(pair => pair.Key)
                 .Select(pair => new PreviewPostSourceCount
                 {

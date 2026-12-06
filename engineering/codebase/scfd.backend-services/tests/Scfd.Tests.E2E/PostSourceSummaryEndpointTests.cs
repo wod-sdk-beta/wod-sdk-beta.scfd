@@ -38,12 +38,12 @@ public sealed class PostSourceSummaryEndpointTests(ScfdApiFixture fixture)
         section.GetProperty("subscribers").GetInt32().Should().Be(0);
         var stages = section.GetProperty("stages").EnumerateArray().ToList();
         stages.Select(stage => stage.GetProperty("kind").GetString()).Should().Equal("postPreviewCapture", "postFollowUpCapture", "postContentProcessing");
-        Keys(stages[0]).Should().BeEquivalentTo("kind", "mode", "overdue");
+        Keys(stages[0]).Should().BeEquivalentTo("kind", "mode", "isOverdue");
         stages[0].GetProperty("mode").GetString().Should().Be("onDemand");
-        Keys(stages[1]).Should().BeEquivalentTo("kind", "mode", "every", "overdue", "pending", "failed");
+        Keys(stages[1]).Should().BeEquivalentTo("kind", "mode", "every", "isOverdue", "pending", "failed");
         stages[1].GetProperty("mode").GetString().Should().Be("scheduled");
         stages[1].GetProperty("every").GetString().Should().Be("PT1H");
-        stages[1].GetProperty("overdue").GetBoolean().Should().BeFalse();
+        stages[1].GetProperty("isOverdue").GetBoolean().Should().BeFalse();
         stages[1].GetProperty("pending").GetInt64().Should().Be(0);
         stages[1].GetProperty("failed").GetInt64().Should().Be(0);
 

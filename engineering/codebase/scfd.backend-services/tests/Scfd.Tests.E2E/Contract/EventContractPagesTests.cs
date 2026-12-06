@@ -181,7 +181,7 @@ public sealed class EventContractPagesTests
         Tick();
         var merge = (await posts.MergeAsync(rich.Id, mirror.Id)).ValueOrThrow();
         Tick();
-        (await posts.UnmergeAsync(merge.Id)).ValueOrThrow().Undone.Should().BeTrue();
+        (await posts.UnmergeAsync(merge.Id)).ValueOrThrow().IsUndone.Should().BeTrue();
 
         var (lifecycleBytes, lifecyclePage) = await PullAsync(Next(emptyPage), 7);
 

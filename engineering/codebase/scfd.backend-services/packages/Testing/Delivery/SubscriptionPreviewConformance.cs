@@ -58,7 +58,7 @@ public abstract class SubscriptionPreviewConformance
 
         preview.SinceUtc.Should().BeCloseTo(Clock.GetUtcNow().AddDays(-SelectorRules.DefaultWindowDays), TimeSpan.FromMinutes(5));
         (preview.Considered, preview.Tagged, preview.Matched, preview.NoMatch, preview.Pending).Should().Be((6, 5, 2, 3, 1));
-        preview.Truncated.Should().BeFalse();
+        preview.IsTruncated.Should().BeFalse();
         preview.PostSources.Should().Equal(
             new PreviewPostSourceCount { PostSourceId = context.PostSource, Name = "Source A", PostPublisherId = publisherId, Considered = 4, Matched = 2, Pending = 0 },
             new PreviewPostSourceCount { PostSourceId = otherPostSource, PostPublisherId = sitePublisherId, Considered = 2, Matched = 0, Pending = 1 });

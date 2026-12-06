@@ -35,7 +35,7 @@ describe('post pill glyphs', () => {
 describe('section names and languages', () => {
   const capabilities = (sections: object[]) =>
     ({
-      supportsPathScope: true,
+      canScopeByPath: true,
       configuration: { scopeSchema: { sections } },
     }) as unknown as PostSourceCapabilitiesModel;
 

@@ -3,7 +3,9 @@ import { PostSourceRunLimits, type PostSourceRunPage } from '../src/contracts';
 import { createScfdClient } from '../src/kit';
 
 const page: PostSourceRunPage = {
-  items: [{ id: 'r1', pipelineId: 'p1', status: 'failed', needsAttention: true } as PostSourceRunPage['items'][number]],
+  items: [
+    { id: 'r1', pipelineId: 'p1', status: 'failed', isAttentionNeeded: true } as PostSourceRunPage['items'][number],
+  ],
   pageSize: 30,
   nextPageToken: 'next',
   totalCount: 12,
@@ -17,7 +19,7 @@ describe('source runs client', () => {
 
     const result = await api.listPostSourceRuns!('source/1', {
       pipelineId: 'p1',
-      needsAttention: true,
+      isAttentionNeeded: true,
       pageToken: 'a+b/c=',
       pageSize: 40,
     });
@@ -27,7 +29,7 @@ describe('source runs client', () => {
     expect(url.pathname).toBe('/api/post-sources/source%2F1/runs');
     expect(Object.fromEntries(url.searchParams)).toEqual({
       pipelineId: 'p1',
-      needsAttention: 'true',
+      isAttentionNeeded: 'true',
       pageToken: 'a+b/c=',
       pageSize: '40',
     });
@@ -40,12 +42,12 @@ describe('source runs client', () => {
     const api = createScfdClient({ fetch });
 
     const first = await api.listPostSourceRuns!('s', {});
-    await api.listPostSourceRuns!('s', { needsAttention: false });
+    await api.listPostSourceRuns!('s', { isAttentionNeeded: false });
 
     expect(first.ok && first.value.nextPageToken).toBeUndefined();
     expect(new URL(String(fetch.mock.calls[0]![0]), 'https://console.example/').search).toBe('');
     expect(
-      new URL(String(fetch.mock.calls[1]![0]), 'https://console.example/').searchParams.get('needsAttention'),
+      new URL(String(fetch.mock.calls[1]![0]), 'https://console.example/').searchParams.get('isAttentionNeeded'),
     ).toBe('false');
   });
 

@@ -45,7 +45,7 @@ const source = {
     found: 23,
   },
   nextPostFollowUpCaptureAt: '2026-11-10T14:00:00Z',
-  sections: [{ pipelineId: 'pipeline-1', name: 'Fashion', collecting: true, paused: false }],
+  sections: [{ pipelineId: 'pipeline-1', name: 'Fashion', isCollecting: true, isPaused: false }],
   newPostsDaily: [],
 } as unknown as PostSourceOverviewModel;
 

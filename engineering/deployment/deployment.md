@@ -193,7 +193,7 @@ runs on the target's own settings through Wheelhouse Run, with no listener and n
 - The last stdout line is one JSON object: `tenantId`, `subscriptions` (`postPublisherId`, `channelId`,
   `pipelineId`, `subscriptionId`), with `--selector` `selectorSubscriptionId` and `selectorVersion`, and `runs`
   (`pipelineId`, `kind`, `runId`); `runs` lists only runs this call queued. A consumer's `ClientGrantsJson` entry takes that `tenantId`.
-  It also carries `workerEnabled`; when that is `false` and the call queued a run, stderr adds `Scfd:Worker:Enabled is false
+  It also carries `isWorkerEnabled`; when that is `false` and the call queued a run, stderr adds `Scfd:Worker:Enabled is false
   on this target; the run waits for a worker.`
 - `--tenant <slug>` gives another tenant its own subscriptions;
   `ocharo setup --publisher afisha --tenant isolation-check` creates the empty second tenant whose subscription a
@@ -204,8 +204,8 @@ and, per channel, each schedule's cadence, next due time and latest run of its k
 `afisha/fashion capture cron due 11-11T02:00Z last partial/page_limit 11-10T20:03Z; check 1d due …`; it exits `1`
 when setup has not run for the tenant.
 
-The HTTP form, `POST /api/ocharo/post-sources/setup`, takes `{ enableSchedules, includeInstagram, postPublisherIds?, selector,
-selectorReset }` with the operator key or token: `engineering/architecture/contract.md` § Source host.
+The HTTP form, `POST /api/ocharo/post-sources/setup`, takes `{ shouldEnableSchedules, shouldIncludeInstagram, postPublisherIds?, selector,
+shouldResetSelector }` with the operator key or token: `engineering/architecture/contract.md` § Source host.
 
 ## Private source media
 
@@ -274,7 +274,7 @@ A profile is data (`sources/Module/Marketplace/MarketplaceProfiles.cs`); another
   ones keep their mode. The import sources stay `off`. `auto` lets the AI passes run on every write, `manual` only on a
   named run (`extract run --post`, `processing`), `off` never (`ai-operations.md`). `--allow-ai` still works as the older
   form: it opens a collected source that is `off` to `auto` and never touches a `manual` or `auto` one; it cannot be
-  combined with `--model-processing`. The HTTP form takes `allowAi` and `modelProcessing` the same way.
+  combined with `--model-processing`. The HTTP form takes `isAiAllowed` and `modelProcessing` the same way.
 - AI results for Haven (`development/extraction.md`, `architecture/contract.md` § Listing delivery): set the host's
   `Scfd__Processing__Ai__Enabled`, the provider key, `Scfd__Processing__Tags__Enabled` and Haven's wanted pair beside
   Ocharo's, `Scfd__Processing__Extraction__Wanted__1__SubjectType` `listing` and `Scfd__Processing__Extraction__Wanted__1__Domain`
@@ -294,15 +294,15 @@ A profile is data (`sources/Module/Marketplace/MarketplaceProfiles.cs`); another
   them) caps the AI cost of this target so one credit is not overrun; `processing budget` reads it
   (`development/ai-operations.md` § Spend guard).
 - `--run` queues one bounded capture per active collection pipeline. BirBir has separate direct collection and
-  import sections. The BirBir and Domtut import subscriptions report `importOnly: true`.
+  import sections. The BirBir and Domtut import subscriptions report `isImportOnly: true`.
 - Haven's credential is a tenant API key named `haven-supply` with `events:read` only, sent as `X-Api-Key`.
   `--issue-key` issues it when the tenant holds no active one; `--rotate-key` revokes the active ones and issues a new
   one. The secret appears once, in the last stdout line, never on stderr; move it into Haven's target setting without
   printing it. Picked over an OAuth client: an OAuth client needs a release of the issuer's Identity (Ocharo's on dev)
   and a `ClientGrantsJson` redeploy here, and production has no SCFD issuer yet.
 - The last stdout line is one JSON object: `profile`, `tenantId`, `searches` (`key`, `url`, `postSourceId`,
-  `pipelineId`, `subscriptionId`, `importOnly`, `canCapture`), `consumerKey` (`id`, `prefix`, `secret` only when issued), `runs`
-  and `workerEnabled`, with the same stderr line as `ocharo setup` when the worker is off and a run was queued.
+  `pipelineId`, `subscriptionId`, `isImportOnly`, `canCapture`), `consumerKey` (`id`, `prefix`, `secret` only when issued), `runs`
+  and `isWorkerEnabled`, with the same stderr line as `ocharo setup` when the worker is off and a run was queued.
 - Haven Supply reads one subscription per search, each with its own cursor; a pull page is
   `{ data: { data, next, hasMore } }` and each listing link carries `captureId`, `externalKey`, `capturedAtUtc` and
   `sourceFields` with schema `olx.ad.v1`. A post Haven already received also reaches it as `link.state` (`suspect`,
@@ -318,7 +318,7 @@ Through Wheelhouse Run, the job record never holds the issued secret: the runner
 line and keeps that line for the owner to read once, within 15 minutes, beside the job. Issue the key when Haven's
 target is ready to take it.
 
-The HTTP form, `POST /api/marketplace/haven/setup` with `{ enableSchedules, issueKey, rotateKey, allowAi, modelProcessing }`, and
+The HTTP form, `POST /api/marketplace/haven/setup` with `{ shouldEnableSchedules, shouldIssueKey, shouldRotateKey, isAiAllowed, modelProcessing }`, and
 `GET /api/marketplace/profiles` / `GET /api/marketplace/haven/status` take the operator key or token.
 
 Submit authorized BirBir or Domtut rentals to `POST /api/marketplace/haven/searches/{search}/listings` using the
@@ -335,8 +335,8 @@ pipeline ids are the setup output's `searches[].pipelineId`.
   host, 1000–60000 ms. Every source on that host shares it, so the pace is the host's, not Haven's alone.
 - `pipelines run --pipeline <id> [--kind capture|check|refresh|post_preview_capture|post_follow_up_capture]` queues one run (capture by default) and is
   refused while a run of that kind is queued or running. `sweep` is a usage error. The last line is
-  `{"pipelineId","runId","kind","status","workerEnabled"}`; on a target whose `Scfd:Worker:Enabled` is false the run is still
-  queued, `workerEnabled` is `false` and stderr adds `Scfd:Worker:Enabled is false on this target; the run waits for a worker.`
+  `{"pipelineId","runId","kind","status","isWorkerEnabled"}`; on a target whose `Scfd:Worker:Enabled` is false the run is still
+  queued, `isWorkerEnabled` is `false` and stderr adds `Scfd:Worker:Enabled is false on this target; the run waits for a worker.`
 - `pipelines cancel --run <id>` cancels a queued, running or paused run and fences its outstanding work; the last line is
   `{"runId","pipelineId","kind","status","previousStatus"}`. A finished or unknown run, or one that finishes before the cancel
   lands, exits `1`.
@@ -408,7 +408,7 @@ pipeline ids are the setup output's `searches[].pipelineId`.
   schedules off: `0` never, `default` the host's value. It writes only that value; it never turns a row on or off and never
   starts the count again. Exit `2` for a missing or out-of-range `--after` or any other flag.
 - `pipelines show --pipeline <id> [--runs <n>]` writes nothing; it reads the pipeline's name, state, limits and schedules, the
-  Post Preview Capture and Post FollowUp Capture stage rows among them, its `autoOff` (`after`, `fromDefault`, the `failures` in a row so far and `off`,
+  Post Preview Capture and Post FollowUp Capture stage rows among them, its `autoOff` (`after`, `isFromDefault`, the `failures` in a row so far and `off`,
   null or the turn-off's `atUtc`, `runId`, `failures` and `reason`), and its newest runs' counters, with no post text and no URL. Each run row has `bytes`, the metered wire bytes (gzip/br as
   received) since v0.2.67 and the decoded bytes for a run before it; `last24h` (`since`, `runs`, `requests`, `bytes` and `byKind`
   with the same three sums per kind) totals the pipeline's runs that started, or never started and were queued, in the last 24
@@ -655,7 +655,7 @@ A first argument that starts with `-` or `/` or holds `=` is a host setting, and
 
 - Symptom: runs stay `queued` with no `startedAtUtc` while `/health` and `/api/system/status` stay green; no heartbeat reports
   it yet.
-- Read: `/api/system/status`'s `localWorkerEnabled` and the target's `Scfd:Worker:Enabled`; `pipelines active` shows the
+- Read: `/api/system/status`'s `isLocalWorkerEnabled` and the target's `Scfd:Worker:Enabled`; `pipelines active` shows the
   queue's `age`; the host log carries each tick's error.
 - Repair: set `Scfd:Worker:Enabled` true where it should run, fix the error the log names (a permission or schema error:
   `migrate check`), and restart the service.

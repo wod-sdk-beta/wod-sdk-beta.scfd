@@ -44,7 +44,7 @@ public sealed record SubscriptionPreviewModel
     public int Pending { get; init; }
 
     /// <summary>Gets whether the window held more posts than were judged.</summary>
-    public bool Truncated { get; init; }
+    public bool IsTruncated { get; init; }
 
     /// <summary>Gets the counts per source of each post's context link.</summary>
     public IReadOnlyList<PreviewPostSourceCount> PostSources { get; init; } = [];

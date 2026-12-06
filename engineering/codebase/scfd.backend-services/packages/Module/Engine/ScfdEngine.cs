@@ -608,9 +608,9 @@ public sealed class ScfdEngine(
 
                 var captureResult = ((Result<CaptureSaveResult>.Success)saved).Value;
                 detailLink ??= captureResult.LinkId;
-                if (captureResult.Created)
+                if (captureResult.IsPostCreated)
                     created++;
-                if (captureResult.Changed)
+                if (captureResult.IsUpdated)
                     captured++;
                 else
                     unchanged++;

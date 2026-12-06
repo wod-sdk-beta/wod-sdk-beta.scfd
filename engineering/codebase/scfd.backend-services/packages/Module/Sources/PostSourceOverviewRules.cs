@@ -42,7 +42,7 @@ internal static class PostSourceOverviewRules
             || stages.Any(PostSourceSummaryRules.NeedsAttention))
             return PostSourceCollectionState.NeedsAttention;
 
-        return sections.Any(section => section.Collecting) ? PostSourceCollectionState.Healthy : PostSourceCollectionState.Idle;
+        return sections.Any(section => section.IsCollecting) ? PostSourceCollectionState.Healthy : PostSourceCollectionState.Idle;
     }
 
     /// <summary>Returns the first moment the daily series counts: midnight UTC <see cref="PostSourceConstants.OverviewDays"/>

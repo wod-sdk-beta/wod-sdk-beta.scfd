@@ -376,7 +376,7 @@ public sealed class OcharoSetupVerbTests
         using (var scope = host.Services.CreateScope())
         {
             var delivery = scope.ServiceProvider.GetRequiredService<IDeliveryBroker>();
-            var edited = Assert.IsType<Result<SelectorChangeModel>.Success>(await delivery.SetSelectorAsync(id, new()
+            var edited = Assert.IsType<Result<SelectorUpdateModel>.Success>(await delivery.SetSelectorAsync(id, new()
             {
                 Selector = (await SelectorSubscriptionsAsync(host)).Single().Selector! with { ExcludeTopics = ["marathon"] },
                 UpdatedBy = "a client",

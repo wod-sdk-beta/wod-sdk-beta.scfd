@@ -4,5 +4,5 @@ namespace WoW.Two.Sdk.Beta.Be.Scfd.Hosting.Runs.Controllers;
 public sealed record PausePipelineRequest
 {
     /// <summary>Gets whether the pipeline should pause.</summary>
-    public required bool Paused { get; init; }
+    public required bool IsPaused { get; init; }
 }

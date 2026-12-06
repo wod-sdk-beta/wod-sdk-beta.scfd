@@ -11,7 +11,7 @@ public sealed record PostSourceUpdate
 
     /// <summary>Gets whether the operator pauses the source, preserving every pipeline's own state and schedules.
     /// Only active or operator-paused sources may change this switch.</summary>
-    public bool? Paused { get; init; }
+    public bool? IsPaused { get; init; }
 
     /// <summary>Gets whether model processors may read the source's text: the older switch, <c>true</c>
     /// for <see cref="ModelProcessingMode.Auto"/> and <c>false</c> for <see cref="ModelProcessingMode.Off"/>. A Process

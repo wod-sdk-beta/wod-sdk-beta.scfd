@@ -14,7 +14,7 @@ internal sealed class SubscriptionsRequestHandler(IDeliveryBroker delivery)
     : IQueryHandler<ListSubscriptionsQuery, AppResult<IReadOnlyList<SubscriptionModel>>>,
         IQueryHandler<GetSubscriptionQuery, AppResult<SubscriptionModel>>,
         IQueryHandler<PullSubscriptionEventsQuery, AppResult<CursorPage<DeliveryEvent>>>,
-        ICommandHandler<SetSubscriptionSelectorCommand, AppResult<SelectorChangeModel>>,
+        ICommandHandler<SetSubscriptionSelectorCommand, AppResult<SelectorUpdateModel>>,
         ICommandHandler<SetSubscriptionStateCommand, AppResult<SubscriptionModel>>,
         ICommandHandler<SubscribeToPostsCommand, AppResult<SubscriptionModel>>
 {
@@ -55,14 +55,14 @@ internal sealed class SubscriptionsRequestHandler(IDeliveryBroker delivery)
         return (await delivery.PullAsync(subscriptionId, cursor, limit, ct)).ToAppResult();
     }
 
-    public async ValueTask<AppResult<SelectorChangeModel>> HandleAsync(SetSubscriptionSelectorCommand message, CancellationToken ct)
+    public async ValueTask<AppResult<SelectorUpdateModel>> HandleAsync(SetSubscriptionSelectorCommand message, CancellationToken ct)
     {
         var (subscriptionId, change, resolvedCaller) = message;
 
         Caller? caller = resolvedCaller;
 
         if (caller is null || await OwnedAsync(caller, subscriptionId, ct, resolvedCaller) is null)
-            return AppResult<SelectorChangeModel>.Fail(AppErrorFactory.NotFound("The subscription was not found."));
+            return AppResult<SelectorUpdateModel>.Fail(AppErrorFactory.NotFound("The subscription was not found."));
 
         var named = change with { UpdatedBy = caller.IsOperator ? "operator" : $"tenant:{caller.TenantId}" };
 

@@ -64,7 +64,7 @@ async function openProcessSettings(
 ) {
   const stage: PipelineStageModel = {
     kind: 'postContentProcessing',
-    available: true,
+    isAvailable: true,
     options,
     runs: [],
     processorKeys: ['saved-reading@1', 'rental-terms@1', 'rental-terms@2'],

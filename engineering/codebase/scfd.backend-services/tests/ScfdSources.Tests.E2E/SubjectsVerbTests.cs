@@ -81,7 +81,7 @@ public sealed class SubjectsVerbTests
         var dry = await RunAsync(host.Services, ["resolve", "--post", p1.ToString(), "--dry-run"]);
 
         dry.Exit.Should().Be(0, dry.Error);
-        Line(dry.Output).GetProperty("dryRun").GetBoolean().Should().BeTrue();
+        Line(dry.Output).GetProperty("isDryRun").GetBoolean().Should().BeTrue();
         (await ScalarAsync<long>(database, "SELECT count(*) FROM scfd.subjects")).Should().Be(0);
 
         var one = Outcome(await RunAsync(host.Services, ["resolve", "--post", p1.ToString()]));
@@ -127,7 +127,7 @@ public sealed class SubjectsVerbTests
         var split = await RunAsync(host.Services, ["split", "--a", subject.ToString(), "--b", samarkand.ToString()]);
 
         split.Exit.Should().Be(0, split.Error);
-        Line(split.Output).GetProperty("created").GetBoolean().Should().BeTrue();
+        Line(split.Output).GetProperty("isCreated").GetBoolean().Should().BeTrue();
 
         var refused = await RunAsync(host.Services, ["merge", "--from", samarkand.ToString(), "--into", subject.ToString()]);
 

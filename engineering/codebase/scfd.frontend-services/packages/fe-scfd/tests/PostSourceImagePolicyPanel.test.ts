@@ -18,9 +18,11 @@ const savePostSourceImagePolicy = vi.fn();
 beforeEach(() => {
   getPostSourceImagePolicy.mockReset();
   savePostSourceImagePolicy.mockReset();
-  getPostSourceImagePolicy.mockResolvedValue(ResultExtensions.ok({ postPresets: ['s1', 's3'], filesConfigured: true }));
+  getPostSourceImagePolicy.mockResolvedValue(
+    ResultExtensions.ok({ postPresets: ['s1', 's3'], hasFilesConfigured: true }),
+  );
   savePostSourceImagePolicy.mockImplementation(async (postPresets: readonly PostSourceImagePreset[]) =>
-    ResultExtensions.ok<PostSourceImagePolicy>({ postPresets, filesConfigured: true }),
+    ResultExtensions.ok<PostSourceImagePolicy>({ postPresets, hasFilesConfigured: true }),
   );
   session = {
     client: shallowRef({ getPostSourceImagePolicy, savePostSourceImagePolicy }),

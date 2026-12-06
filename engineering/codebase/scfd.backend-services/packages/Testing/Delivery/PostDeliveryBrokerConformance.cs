@@ -39,7 +39,7 @@ public abstract class PostDeliveryBrokerConformance
         var repeated = Value(await Posts.SaveCaptureAsync(context.PostSource, null, capture, Envelope("Original")));
 
         repeated.Post.Id.Should().Be(first.Post.Id); repeated.Post.Revision.Should().Be(first.Post.Revision);
-        repeated.Changed.Should().BeFalse(); repeated.CaptureId.Should().BeNull();
+        repeated.IsUpdated.Should().BeFalse(); repeated.CaptureId.Should().BeNull();
 
         var events = await PollAsync(subscription.Id, page => page.Data.Count == 1);
 
@@ -122,10 +122,10 @@ public abstract class PostDeliveryBrokerConformance
         var merge = Value(await Posts.MergeAsync(first.Post.Id, second.Post.Id));
 
         Value(await Posts.GetPostAsync(first.Post.Id)).Links.Should().HaveCount(2);
-        Value(await Posts.UnmergeAsync(merge.Id)).Undone.Should().BeTrue();
+        Value(await Posts.UnmergeAsync(merge.Id)).IsUndone.Should().BeTrue();
         Value(await Posts.GetPostAsync(first.Post.Id)).Links.Should().ContainSingle();
         Value(await Posts.GetPostAsync(second.Post.Id)).Links.Should().ContainSingle();
-        Value(await Posts.UnmergeAsync(merge.Id)).Undone.Should().BeTrue();
+        Value(await Posts.UnmergeAsync(merge.Id)).IsUndone.Should().BeTrue();
     }
 
     /// <summary>Direct absence needs another check, while old captured evidence cannot revive a missing post.</summary>
@@ -158,12 +158,12 @@ public abstract class PostDeliveryBrokerConformance
 
         var stale = Value(await Posts.SaveCaptureAsync(context.PostSource, null, capture with { ContentProjection = "Stale copy" }, Envelope("Stale copy")));
 
-        stale.Changed.Should().BeFalse(); stale.Post.State.Should().Be(PostState.Gone);
+        stale.IsUpdated.Should().BeFalse(); stale.Post.State.Should().Be(PostState.Gone);
 
         var newer = capture with { CapturedAtUtc = Clock.GetUtcNow().ToUniversalTime().AddMinutes(1) };
         var relisted = Value(await Posts.SaveCaptureAsync(context.PostSource, null, newer, Envelope("Relisted")));
 
-        relisted.Post.Id.Should().Be(saved.Post.Id); relisted.Changed.Should().BeFalse();
+        relisted.Post.Id.Should().Be(saved.Post.Id); relisted.IsUpdated.Should().BeFalse();
         relisted.Post.State.Should().Be(PostState.Live);
         relisted.Post.Links.Should().ContainSingle().Which.State.Should().Be(LinkState.Relisted);
         Value(await Posts.GetPostAsync(saved.Post.Id)).State.Should().Be(PostState.Live);

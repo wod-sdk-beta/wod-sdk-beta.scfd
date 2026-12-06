@@ -82,7 +82,7 @@ public sealed class FakePostSourceOverviewBroker(
                 : health.ConsecutiveFailures >= 3 || lastCollection?.Status == RunStatus.Failed
                     || own.Any(pipeline => Stages(pipeline, source, postSourceRuns, null, now).Any(PostSourceSummaryRules.NeedsAttention))
                     ? PostSourceCollectionState.NeedsAttention
-                : sections.Any(section => section.Collecting) ? PostSourceCollectionState.Healthy : PostSourceCollectionState.Idle;
+                : sections.Any(section => section.IsCollecting) ? PostSourceCollectionState.Healthy : PostSourceCollectionState.Idle;
             overviews.Add(new PostSourceOverviewModel
             {
                 PostSourceId = source.Id,
@@ -96,7 +96,7 @@ public sealed class FakePostSourceOverviewBroker(
                 Permission = source.Permission,
                 LastPostFollowUpCapture = lastPostFollowUpCapture,
                 LastSuccessfulPostFollowUpCapture = lastSuccessfulPostFollowUpCapture,
-                NextPostFollowUpCaptureAt = sections.Where(section => section.Collecting && section.NextDueAt is not null).Min(section => section.NextDueAt),
+                NextPostFollowUpCaptureAt = sections.Where(section => section.IsCollecting && section.NextDueAt is not null).Min(section => section.NextDueAt),
                 PostCount = links.Where(link => link.PostSourceId == source.Id).Select(link => link.PostId).Distinct()
                     .Count(postId => posts.Find(postId) is { MergedInto: null }),
                 ProcessedCount = processed.GetValueOrDefault(source.Id),
@@ -409,7 +409,7 @@ public sealed class FakePostSourceOverviewBroker(
         ImageUrl = post.ImageUrl,
         Tags = new ProcessedTagsModel
         {
-            Status = seed.Status, Error = seed.Error, Current = true, SubjectType = seed.SubjectType,
+            Status = seed.Status, Error = seed.Error, IsCurrent = true, SubjectType = seed.SubjectType,
             Domains = [.. seed.Domains.Select((key, index) => new ProcessedDomainModel(key, key, index == 0))],
             Topics = seed.Topics, About = seed.About, Timeframe = seed.Timeframe, TitleEn = seed.TitleEn,
             Confidence = seed.Confidence, Flags = seed.Flags, Answer = Answer(seed.Model, seed.PromptVersion, seed.AnsweredAtUtc),
@@ -506,8 +506,8 @@ public sealed class FakePostSourceOverviewBroker(
             PipelineId = pipeline.Id,
             Name = pipeline.Name,
             Url = string.IsNullOrWhiteSpace(pipeline.Scope.Url) ? null : pipeline.Scope.Url,
-            Collecting = collecting,
-            Paused = pipeline.State == PipelineState.Paused,
+            IsCollecting = collecting,
+            IsPaused = pipeline.State == PipelineState.Paused,
             PostFollowUpCaptureKind = readable ? PostSourceCollectionSelection.ManualKind(pipeline) : null,
             NextWorkKind = next?.Kind,
             CaptureEvery = capture?.Every,

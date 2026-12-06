@@ -49,7 +49,7 @@ export function languageName(locale: string) {
 export function postSourceSections(capabilities?: PostSourceCapabilitiesModel): readonly PostSourceSection[] {
   const listed = capabilities?.configuration.scopeSchema.sections;
   const sections =
-    capabilities?.supportsPathScope === true && Array.isArray(listed) ? listed.filter(isPostSourceSection) : [];
+    capabilities?.canScopeByPath === true && Array.isArray(listed) ? listed.filter(isPostSourceSection) : [];
   const repeated = new Set(
     sections.map((item) => item.label).filter((label, index, all) => all.indexOf(label) !== index),
   );

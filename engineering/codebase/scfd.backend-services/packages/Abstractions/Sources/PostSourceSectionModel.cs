@@ -15,10 +15,10 @@ public sealed record PostSourceSectionModel
     public string? Url { get; init; }
 
     /// <summary>Gets whether the source and pipeline can run an automatic collection or processing schedule.</summary>
-    public required bool Collecting { get; init; }
+    public required bool IsCollecting { get; init; }
 
     /// <summary>Gets whether the pipeline is paused.</summary>
-    public required bool Paused { get; init; }
+    public required bool IsPaused { get; init; }
 
     /// <summary>Gets the configured manual action, or null when the source, pipeline or selected stage cannot run.</summary>
     public WorkKind? PostFollowUpCaptureKind { get; init; }

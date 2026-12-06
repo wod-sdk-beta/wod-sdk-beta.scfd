@@ -318,7 +318,9 @@ const collectReason = computed(() => {
   if (!pipelines.value.some((pipeline) => pipeline.state !== PostSourceState.Paused))
     return 'Enable a section to run a collection.';
   if (
-    !props.source.sections.some((section) => !section.paused && (section.postFollowUpCaptureKind || section.collecting))
+    !props.source.sections.some(
+      (section) => !section.isPaused && (section.postFollowUpCaptureKind || section.isCollecting),
+    )
   )
     return 'Configure a collection action for a section before running it.';
   return '';

@@ -113,7 +113,7 @@ public sealed partial class PostSourceAssetsTests
         var before = await DataAsync(await fixture.Client.GetAsync(settings));
 
         before.GetProperty("postPresets").EnumerateArray().Select(preset => preset.GetString()).Should().Equal(DefaultPresets);
-        before.GetProperty("filesConfigured").GetBoolean().Should().BeTrue();
+        before.GetProperty("hasFilesConfigured").GetBoolean().Should().BeTrue();
 
         using var tenant = await fixture.ReaderAsync(lane.Tenant, "posts:read");
         using var forbidden = await tenant.PutAsJsonAsync(settings, new { postPresets = new[] { "s1" } });

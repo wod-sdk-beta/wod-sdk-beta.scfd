@@ -100,8 +100,8 @@ function mountProfiles(
         pipelineId: pipeline.id,
         name: pipeline.name ?? source.name,
         url: pipeline.scope.url,
-        collecting: false,
-        paused: pipeline.state === 'paused',
+        isCollecting: false,
+        isPaused: pipeline.state === 'paused',
         posts: 0,
         subscribers: 0,
       })),
@@ -151,7 +151,7 @@ function mountProfiles(
         data: {
           postSourceId: source.postSourceId,
           adapterKey: 'instagram',
-          supportsPathScope: true,
+          canScopeByPath: true,
           workKinds: ['capture'],
           configuration: {
             displayName: 'Instagram',
@@ -301,7 +301,7 @@ describe('stored source profiles', () => {
     await flushPromises();
     await wrapper.get('[aria-label="Enable Saved publisher"]').trigger('click');
     await flushPromises();
-    expect(writes).toEqual([{ path: '/api/pipelines/profile-1/pause', method: 'POST', body: { paused: false } }]);
+    expect(writes).toEqual([{ path: '/api/pipelines/profile-1/pause', method: 'POST', body: { isPaused: false } }]);
   });
 
   it('queues one capture for an unscheduled profile without writing a schedule', async () => {

@@ -27,7 +27,7 @@ internal sealed class OcharoRequestHandler(OcharoPostSourceProvisioner provision
     {
         var request = message.Request;
 
-        return (await provisioner.EnsureAsync(request.EnableSchedules, cancellationToken, request.IncludeInstagram, request.PostPublisherIds,
-            selector: request.Selector, selectorReset: request.SelectorReset)).ToAppResult();
+        return (await provisioner.EnsureAsync(request.ShouldEnableSchedules, cancellationToken, request.ShouldIncludeInstagram, request.PostPublisherIds,
+            selector: request.ShouldSetSelector, selectorReset: request.ShouldResetSelector)).ToAppResult();
     }
 }

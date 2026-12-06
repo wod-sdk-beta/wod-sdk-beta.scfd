@@ -112,7 +112,7 @@ public sealed class ReprocessingTests
         (await WorkAsync(host, manual.Post.Id, "post-tags")).Should().Be(0, "the worker runs the listed source's explicit row");
         (await host.ScalarAsync<string>("SELECT status FROM scfd.post_tags WHERE post_id=@post", ("post", manual.Post.Id))).Should().Be("done");
 
-        var everything = (await Reruns(host).RerunAsync(new PostRerunRequest { AllPostSources = true, UseCases = [PostTagsConstants.UseCase] }))
+        var everything = (await Reruns(host).RerunAsync(new PostRerunRequest { ShouldIncludeAllPostSources = true, UseCases = [PostTagsConstants.UseCase] }))
             .ValueOrThrow();
 
         everything.Scope.Should().Be("all");
@@ -146,21 +146,21 @@ public sealed class ReprocessingTests
 
         var older = (await Reruns(host).RerunAsync(new PostRerunRequest
         {
-            AllPostSources = true, UseCases = [PostTagsConstants.UseCase], PromptBefore = 2, DryRun = true,
+            ShouldIncludeAllPostSources = true, UseCases = [PostTagsConstants.UseCase], PromptBefore = 2, IsDryRun = true,
         })).ValueOrThrow();
 
         older.Queued.Should().Be(2, "the third post's answer already comes from version 2");
 
         var recent = (await Reruns(host).RerunAsync(new PostRerunRequest
         {
-            PostSourceIds = [host.PostSourceId], UseCases = [PostTagsConstants.UseCase], PromptBefore = 2, SinceUtc = cutoff, DryRun = true,
+            PostSourceIds = [host.PostSourceId], UseCases = [PostTagsConstants.UseCase], PromptBefore = 2, SinceUtc = cutoff, IsDryRun = true,
         })).ValueOrThrow();
 
         recent.Queued.Should().Be(1, "only the second post changed since the cutoff and holds a version 1 answer");
 
         var none = (await Reruns(host).RerunAsync(new PostRerunRequest
         {
-            PostIds = [first.Post.Id, second.Post.Id], UseCases = [PostExtractionConstants.EventUseCase], DryRun = true,
+            PostIds = [first.Post.Id, second.Post.Id], UseCases = [PostExtractionConstants.EventUseCase], IsDryRun = true,
         })).ValueOrThrow();
 
         none.ByUseCase[PostExtractionConstants.EventUseCase].Queued.Should().Be(2, "a named post with event tags extracts whatever the demand");
@@ -182,10 +182,10 @@ public sealed class ReprocessingTests
 
         var dry = (await Reruns(host).RerunAsync(new PostRerunRequest
         {
-            AllPostSources = true, UseCases = [PostTagsConstants.UseCase], DryRun = true,
+            ShouldIncludeAllPostSources = true, UseCases = [PostTagsConstants.UseCase], IsDryRun = true,
         })).ValueOrThrow();
 
-        dry.DryRun.Should().BeTrue();
+        dry.IsDryRun.Should().BeTrue();
         dry.RunId.Should().BeNull();
         dry.Queued.Should().Be(2);
         var tags = dry.ByUseCase[PostTagsConstants.UseCase];
@@ -221,7 +221,7 @@ public sealed class ReprocessingTests
         var runId = run.RunId!.Value;
         var waiting = (await Reruns(host).GetRunAsync(runId)).ValueOrThrow();
 
-        waiting.Done.Should().BeFalse();
+        waiting.IsDone.Should().BeFalse();
         waiting.Remaining["post-tags"].Waiting.Should().Be(1);
         waiting.Requested["post-tags"].Queued.Should().Be(1);
 
@@ -250,7 +250,7 @@ public sealed class ReprocessingTests
 
         var done = (await Reruns(host).GetRunAsync(runId)).ValueOrThrow();
 
-        done.Done.Should().BeTrue();
+        done.IsDone.Should().BeTrue();
         done.Remaining.Should().BeEmpty();
         (await host.ScalarAsync<long>("SELECT count(*) FROM scfd.subject_relations WHERE post_id=@post", ("post", saved.Post.Id))).Should().Be(1);
     }
@@ -277,7 +277,7 @@ public sealed class ReprocessingTests
         (await host.Tags.ProcessDueAsync()).Should().Be(2);
 
         demand.Wanted = [PostExtractionTests.Want("event", "style-fashion")];
-        var configured = (await Reruns(host).RerunAsync(new PostRerunRequest { AllPostSources = true, UseCases = [PostExtractionConstants.EventUseCase] }))
+        var configured = (await Reruns(host).RerunAsync(new PostRerunRequest { ShouldIncludeAllPostSources = true, UseCases = [PostExtractionConstants.EventUseCase] }))
             .ValueOrThrow();
 
         configured.Queued.Should().Be(2, "a wanted pair applies to every source");
@@ -293,9 +293,9 @@ public sealed class ReprocessingTests
         foreach (var request in new[]
                  {
                      new PostRerunRequest(),
-                     new PostRerunRequest { AllPostSources = true, PostSourceIds = [host.PostSourceId] },
-                     new PostRerunRequest { AllPostSources = true, UseCases = ["rental-terms"] },
-                     new PostRerunRequest { AllPostSources = true, PromptBefore = 0 },
+                     new PostRerunRequest { ShouldIncludeAllPostSources = true, PostSourceIds = [host.PostSourceId] },
+                     new PostRerunRequest { ShouldIncludeAllPostSources = true, UseCases = ["rental-terms"] },
+                     new PostRerunRequest { ShouldIncludeAllPostSources = true, PromptBefore = 0 },
                      new PostRerunRequest { PostIds = [.. Enumerable.Range(0, 1001).Select(_ => Guid.NewGuid())] },
                  })
             (await reruns.RerunAsync(request)).Should().BeOfType<Result<PostRerunModel>.Failure>()
@@ -305,9 +305,9 @@ public sealed class ReprocessingTests
 
         await using var off = await StartAsync(enabled: false);
 
-        (await Reruns(off).RerunAsync(new PostRerunRequest { AllPostSources = true })).Should().BeOfType<Result<PostRerunModel>.Failure>()
+        (await Reruns(off).RerunAsync(new PostRerunRequest { ShouldIncludeAllPostSources = true })).Should().BeOfType<Result<PostRerunModel>.Failure>()
             .Which.Error.Message.Should().Contain("Tagging is off");
-        (await Reruns(off).RerunAsync(new PostRerunRequest { AllPostSources = true, UseCases = [PostExtractionConstants.EventUseCase] }))
+        (await Reruns(off).RerunAsync(new PostRerunRequest { ShouldIncludeAllPostSources = true, UseCases = [PostExtractionConstants.EventUseCase] }))
             .Should().BeOfType<Result<PostRerunModel>.Success>("an extraction re-run needs no tagging");
     }
 
@@ -360,7 +360,7 @@ public sealed class ReprocessingTests
 
         var built = (await Reruns(host).BuildEvalSetAsync(request)).ValueOrThrow();
 
-        built.Created.Should().BeTrue();
+        built.IsCreated.Should().BeTrue();
         built.Sampled.Should().Be(2);
         built.Added.Should().Be(2);
         var evals = host.Scoped.GetRequiredService<IEvalsBroker>();

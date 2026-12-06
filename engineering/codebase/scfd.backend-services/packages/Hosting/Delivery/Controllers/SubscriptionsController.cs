@@ -73,20 +73,20 @@ public sealed class SubscriptionsController(ISender sender, CallerResolver calle
     /// <summary>Replaces a selector subscription's selector and re-judges its window on the same cursor.</summary>
     [HttpPut("{subscriptionId:guid}/selector")]
     [Authorize(Policy = ScfdScopeConstants.SubscriptionsManage)]
-    public async Task<IActionResult> SetSelector(Guid subscriptionId, [FromBody] SelectorChange change, CancellationToken ct)
+    public async Task<IActionResult> SetSelector(Guid subscriptionId, [FromBody] SelectorUpdate change, CancellationToken ct)
     {
         var resolvedCaller = await callers.ResolveAsync(User, ct);
         var result = await sender.SendAsync(new SetSubscriptionSelectorCommand(subscriptionId, change, resolvedCaller), ct);
 
         return result.Match<IActionResult>(
-            success => Ok(ApiResponse<SelectorChangeModel>.Ok(success.Data)),
+            success => Ok(ApiResponse<SelectorUpdateModel>.Ok(success.Data)),
             failure => this.ToProblem(failure.Error));
     }
 
     /// <summary>Moves a subscription between active and suspended, or to archived, which is final.</summary>
     [HttpPut("{subscriptionId:guid}/state")]
     [Authorize(Policy = ScfdScopeConstants.SubscriptionsManage)]
-    public async Task<IActionResult> SetState(Guid subscriptionId, [FromBody] SubscriptionStateChange change, CancellationToken ct)
+    public async Task<IActionResult> SetState(Guid subscriptionId, [FromBody] SubscriptionStateUpdate change, CancellationToken ct)
     {
         var resolvedCaller = await callers.ResolveAsync(User, ct);
         var result = await sender.SendAsync(new SetSubscriptionStateCommand(subscriptionId, change, resolvedCaller), ct);

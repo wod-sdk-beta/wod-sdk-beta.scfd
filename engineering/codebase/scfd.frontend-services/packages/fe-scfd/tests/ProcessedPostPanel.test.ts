@@ -45,7 +45,7 @@ const runway: PostSourceProcessedPostModel = {
   imageUrl: 'https://www.afisha.uz/media/runway.jpg',
   tags: {
     status: 'done',
-    current: true,
+    isCurrent: true,
     subjectType: 'event',
     domains: [
       { key: 'style-fashion/womens-fashion', label: "Women's Fashion", primary: true },
@@ -125,7 +125,7 @@ const bare: PostSourceProcessedPostDetailsModel = {
     state: 'live',
     tags: {
       status: 'done',
-      current: true,
+      isCurrent: true,
       subjectType: 'none',
       domains: [],
       topics: [],

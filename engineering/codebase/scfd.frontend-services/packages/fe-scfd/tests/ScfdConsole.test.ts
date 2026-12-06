@@ -88,8 +88,8 @@ const collected = {
       pipelineId: 'pipeline-1',
       name: 'Afisha · Ocharo',
       url: 'https://www.afisha.uz/ru/fashion',
-      collecting: true,
-      paused: false,
+      isCollecting: true,
+      isPaused: false,
       captureEvery: 'PT6H',
       checkEvery: 'P1D',
       maxPages: 5,
@@ -140,7 +140,7 @@ const summary = {
           mode: 'scheduled',
           every: 'PT2H',
           nextDueAt: '2026-11-10T14:10:00Z',
-          overdue: false,
+          isOverdue: false,
           lastRun: {
             runId: 'run-1',
             pipelineId: 'pipeline-1',
@@ -151,8 +151,8 @@ const summary = {
             found: 23,
           },
         },
-        { kind: 'postFollowUpCapture', mode: 'onDemand', overdue: false, pending: 0 },
-        { kind: 'postContentProcessing', mode: 'onDemand', overdue: false },
+        { kind: 'postFollowUpCapture', mode: 'onDemand', isOverdue: false, pending: 0 },
+        { kind: 'postContentProcessing', mode: 'onDemand', isOverdue: false },
       ],
     },
   ],
@@ -173,23 +173,23 @@ function withPostSourceRuns(fetch: typeof globalThis.fetch, pages: URLSearchPara
     pages.push(url.searchParams);
     const listed = await fetch('/api/runs');
     if (!listed.ok) return listed;
-    const attention = (run: RunModel) => run.needsAttention ?? isFailedRun(run);
+    const attention = (run: RunModel) => run.isAttentionNeeded ?? isFailedRun(run);
     const runs = ((await listed.json()) as { data: RunModel[] }).data
-      .map((run) => ({ ...run, needsAttention: attention(run) }))
+      .map((run) => ({ ...run, isAttentionNeeded: attention(run) }))
       .sort((a, b) => b.queuedAtUtc.localeCompare(a.queuedAtUtc) || b.id.localeCompare(a.id));
     const pipelineId = url.searchParams.get('pipelineId');
-    const needsAttention = url.searchParams.get('needsAttention');
+    const needsAttention = url.searchParams.get('isAttentionNeeded');
     const matching = runs.filter(
       (run) =>
         (!pipelineId || run.pipelineId === pipelineId) &&
-        (needsAttention === null || run.needsAttention === (needsAttention === 'true')),
+        (needsAttention === null || run.isAttentionNeeded === (needsAttention === 'true')),
     );
     const start = Number(url.searchParams.get('pageToken') ?? 0);
     const size = Number(url.searchParams.get('pageSize') ?? 30);
     const pipelines = [...new Set(runs.map((run) => run.pipelineId))].sort().map((id) => ({
       pipelineId: id,
       all: runs.filter((run) => run.pipelineId === id).length,
-      needsAttention: runs.filter((run) => run.pipelineId === id && run.needsAttention).length,
+      needsAttention: runs.filter((run) => run.pipelineId === id && run.isAttentionNeeded).length,
     }));
     return Response.json({
       data: {
@@ -197,7 +197,7 @@ function withPostSourceRuns(fetch: typeof globalThis.fetch, pages: URLSearchPara
         pageSize: size,
         ...(start + size < matching.length ? { nextPageToken: String(start + size) } : {}),
         totalCount: matching.length,
-        counts: { all: runs.length, needsAttention: runs.filter((run) => run.needsAttention).length, pipelines },
+        counts: { all: runs.length, needsAttention: runs.filter((run) => run.isAttentionNeeded).length, pipelines },
       },
     });
   };
@@ -217,7 +217,7 @@ function fixtureFetch({ groups = 1, restrictIdle = false }: { groups?: 1 | 2; re
           data: {
             postSourceId: 'source-1',
             adapterKey: 'afisha-uz',
-            supportsPathScope: true,
+            canScopeByPath: true,
             workKinds: ['capture', 'check'],
             configuration: { displayName: 'Afisha', readiness: 'ready', scopeSchema: { sections } },
           },
@@ -744,16 +744,16 @@ describe('pipeline activity', () => {
       if (pathname === '/api/runs') return reply(runs());
       if (pathname === '/api/pipelines/pipeline-1/stages') {
         const stages: PipelineStageModel[] = [
-          { kind: 'postPreviewCapture', available: true, options: { batchSize: 5 }, pending: 0, runs: [] },
+          { kind: 'postPreviewCapture', isAvailable: true, options: { batchSize: 5 }, pending: 0, runs: [] },
           {
             kind: 'postFollowUpCapture',
-            available: true,
+            isAvailable: true,
             options: { batchSize: 20 },
             pending: 1,
             runs: runs(),
             operationKeys: ['fetch', 'parse-response', 'save-capture'],
           },
-          { kind: 'postContentProcessing', available: true, options: { batchSize: 20 }, runs: [] },
+          { kind: 'postContentProcessing', isAvailable: true, options: { batchSize: 20 }, runs: [] },
         ];
         return reply(stages);
       }
@@ -1273,7 +1273,7 @@ describe('a source', () => {
     const fetch = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
       const { pathname } = new URL(String(input), 'https://scfd.example.test');
       if (pathname === '/api/post-sources/source-1' && init?.method === 'PUT') {
-        const { paused } = JSON.parse(String(init?.body)) as { paused: boolean };
+        const { isPaused: paused } = JSON.parse(String(init?.body)) as { isPaused: boolean };
         source.state = paused ? 'paused' : 'active';
         return Response.json({ data: source });
       }
@@ -1316,7 +1316,10 @@ describe('a source', () => {
     await flushPromises();
     expect(check().attributes('aria-checked')).toBe('true');
     const changes = fetch.mock.calls.filter(([input]) => String(input).endsWith('/api/post-sources/source-1'));
-    expect(changes.map(([, init]) => JSON.parse(String(init?.body)))).toEqual([{ paused: true }, { paused: false }]);
+    expect(changes.map(([, init]) => JSON.parse(String(init?.body)))).toEqual([
+      { isPaused: true },
+      { isPaused: false },
+    ]);
   });
 
   it('pauses a source while only a scheduled run goes on, but holds the switch while a run-now collection does', async () => {
@@ -1349,7 +1352,7 @@ describe('a source', () => {
       );
       if (trigger === 'schedule') {
         expect(reading.attributes('data-state')).not.toBe('disabled');
-        expect(changes.map(([, init]) => JSON.parse(String(init?.body)))).toEqual([{ paused: true }]);
+        expect(changes.map(([, init]) => JSON.parse(String(init?.body)))).toEqual([{ isPaused: true }]);
       } else {
         expect(reading.attributes('data-state')).toBe('disabled');
         expect(reading.element.parentElement!.getAttribute('aria-label')).toBe(
@@ -1403,7 +1406,7 @@ describe('a source', () => {
               nextPostFollowUpCaptureAt: undefined,
               sections: collected.sections.map((section) => ({
                 ...section,
-                collecting: false,
+                isCollecting: false,
                 postFollowUpCaptureKind: 'postPreviewCapture',
                 captureEvery: undefined,
               })),
@@ -2015,7 +2018,7 @@ describe('runs that need attention', () => {
     expect(rows()).toHaveLength(7);
     await wrapper.get('[aria-label="Filter runs"] button[aria-label="Needs attention 4"]').trigger('click');
     await flushPromises();
-    expect(pages.at(-1)?.get('needsAttention')).toBe('true');
+    expect(pages.at(-1)?.get('isAttentionNeeded')).toBe('true');
     expect(rows()).toHaveLength(4);
     const shown = rows()
       .map((row) => row.text())
@@ -2041,7 +2044,7 @@ describe('runs that need attention', () => {
     expect(count()).toBe('4 of 7');
     await clear().trigger('click');
     await flushPromises();
-    expect(pages.at(-1)?.has('needsAttention')).toBe(false);
+    expect(pages.at(-1)?.has('isAttentionNeeded')).toBe(false);
     expect(count()).toBe('7 of 7');
     expect(clear().attributes('disabled')).toBeDefined();
   });

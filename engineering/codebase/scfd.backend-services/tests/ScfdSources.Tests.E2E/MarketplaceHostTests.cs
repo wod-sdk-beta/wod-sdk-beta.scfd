@@ -42,10 +42,10 @@ public sealed class MarketplaceHostTests
             .Select(profile => profile.GetProperty("key").GetString()).Should().Contain("haven");
         (await operatorClient.PostAsJsonAsync("/api/marketplace/nowhere/setup", new { })).StatusCode.Should().Be(HttpStatusCode.NotFound);
 
-        var setup = await Data(await operatorClient.PostAsJsonAsync("/api/marketplace/haven/setup", new { issueKey = true }));
+        var setup = await Data(await operatorClient.PostAsJsonAsync("/api/marketplace/haven/setup", new { shouldIssueKey = true }));
         string secret = setup.GetProperty("consumerKey").GetProperty("secret").GetString()!;
         var apartments = setup.GetProperty("searches").EnumerateArray().First(search => search.GetProperty("key").GetString() == "apartments-rent");
-        var repeated = await Data(await operatorClient.PostAsJsonAsync("/api/marketplace/haven/setup", new { issueKey = true }));
+        var repeated = await Data(await operatorClient.PostAsJsonAsync("/api/marketplace/haven/setup", new { shouldIssueKey = true }));
 
         repeated.GetProperty("consumerKey").TryGetProperty("secret", out _).Should().BeFalse("a secret is returned once");
         fetcher.Calls.Should().BeEmpty("setup reads nothing from the source");
@@ -104,10 +104,10 @@ public sealed class MarketplaceHostTests
         await using var host = await StartAsync(fetcher);
         using HttpClient operatorClient = host.GetTestClient();
         operatorClient.DefaultRequestHeaders.Add("X-Api-Key", OperatorKey);
-        var setup = await Data(await operatorClient.PostAsJsonAsync("/api/marketplace/haven/setup", new { issueKey = true }));
+        var setup = await Data(await operatorClient.PostAsJsonAsync("/api/marketplace/haven/setup", new { shouldIssueKey = true }));
         string searchKey = site + "-apartments-rent";
         var search = setup.GetProperty("searches").EnumerateArray().Single(row => row.GetProperty("key").GetString() == searchKey);
-        search.GetProperty("importOnly").GetBoolean().Should().BeTrue();
+        search.GetProperty("isImportOnly").GetBoolean().Should().BeTrue();
         var path = $"/api/marketplace/haven/searches/{searchKey}/listings";
         var listing = new { externalId = "1842", url, title = "Imported test apartment", priceText = "450 USD",
             description = "A fixture apartment", city = "Tashkent", district = "Mirobod" };
@@ -141,7 +141,7 @@ public sealed class MarketplaceHostTests
         await using var host = await StartAsync(fetcher);
         using HttpClient admin = host.GetTestClient();
         admin.DefaultRequestHeaders.Add("X-Api-Key", OperatorKey);
-        var setup = await Data(await admin.PostAsJsonAsync("/api/marketplace/haven/setup", new { issueKey = true }));
+        var setup = await Data(await admin.PostAsJsonAsync("/api/marketplace/haven/setup", new { shouldIssueKey = true }));
         var searches = setup.GetProperty("searches").EnumerateArray().ToArray();
         var collection = searches.Single(row => row.GetProperty("key").GetString() == "birbir-collection");
         collection.GetProperty("canCapture").GetBoolean().Should().BeTrue();
@@ -246,7 +246,7 @@ public sealed class MarketplaceHostTests
         entry.GetProperty("state").GetString().Should().Be("new");
         entry.GetProperty("name").GetString().Should().Be("SalomUy");
 
-        var setup = await Data(await admin.PostAsJsonAsync("/api/marketplace/listings/setup", new { issueKey = true }));
+        var setup = await Data(await admin.PostAsJsonAsync("/api/marketplace/listings/setup", new { shouldIssueKey = true }));
         var search = setup.GetProperty("searches").EnumerateArray()
             .Single(row => row.GetProperty("key").GetString() == "salomuy-apartments-sale");
 

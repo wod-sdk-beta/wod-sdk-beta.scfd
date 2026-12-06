@@ -1053,7 +1053,7 @@ export function createScfdConsole(options: ScfdConsoleOptions) {
     const source = postSourceOf(postSourceId);
     if (source && source.state !== PostSourceState.Active) return Promise.resolve(false);
     const sections = overviewOf(postSourceId)
-      ?.sections.filter((section) => !section.paused && (section.postFollowUpCaptureKind || section.collecting))
+      ?.sections.filter((section) => !section.isPaused && (section.postFollowUpCaptureKind || section.isCollecting))
       .map((item) => ({ id: item.pipelineId, kind: item.postFollowUpCaptureKind ?? WorkKind.Capture }));
     if (!sections?.length) return Promise.resolve(false);
     return mutate(
@@ -1108,7 +1108,7 @@ export function createScfdConsole(options: ScfdConsoleOptions) {
       return Promise.resolve(false);
     }
     return mutate(
-      (api, signal) => api.updatePostSource(postSourceId, { paused }, signal),
+      (api, signal) => api.updatePostSource(postSourceId, { isPaused: paused }, signal),
       paused ? `${sourceName(postSourceId)} is disabled.` : `${sourceName(postSourceId)} is enabled.`,
       options,
     );

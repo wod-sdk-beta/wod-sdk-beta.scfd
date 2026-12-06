@@ -110,19 +110,19 @@ internal sealed class SubscriptionOperationsBroker(
                 if (evaluation.Verdict == SelectorVerdict.Pending)
                 {
                     pending++;
-                    if (request.Items && request.IncludePending) pendingItems.Add(Item(postId, envelope, admitted, primary, sources, filter, evaluation));
+                    if (request.ShouldIncludeItems && request.ShouldIncludePending) pendingItems.Add(Item(postId, envelope, admitted, primary, sources, filter, evaluation));
                 }
                 else if (filter is null) undecided++;
                 else if (filter == true && selectorPasses) both++;
                 else if (filter == true)
                 {
                     filterOnly++;
-                    if (request.Items) filterOnlyItems.Add(Item(postId, envelope, admitted, primary, sources, filter, evaluation));
+                    if (request.ShouldIncludeItems) filterOnlyItems.Add(Item(postId, envelope, admitted, primary, sources, filter, evaluation));
                 }
                 else if (selectorPasses)
                 {
                     selectorOnly++;
-                    if (request.Items) selectorOnlyItems.Add(Item(postId, envelope, admitted, primary, sources, filter, evaluation));
+                    if (request.ShouldIncludeItems) selectorOnlyItems.Add(Item(postId, envelope, admitted, primary, sources, filter, evaluation));
                 }
                 else neither++;
             }
@@ -133,7 +133,7 @@ internal sealed class SubscriptionOperationsBroker(
             Subscription = subscription.Label, SelectorVersion = version, FilterKey = request.FilterKey, SinceUtc = since,
             Posts = posts, OutOfScope = outOfScope, Both = both, FilterOnly = filterOnly, SelectorOnly = selectorOnly, Neither = neither,
             Pending = pending, FilterUndecided = undecided,
-            Items = [.. InPostOrder(filterOnlyItems).Concat(InPostOrder(selectorOnlyItems)).Concat(InPostOrder(pendingItems)).Take(request.Items ? request.Limit : 0)],
+            Items = [.. InPostOrder(filterOnlyItems).Concat(InPostOrder(selectorOnlyItems)).Concat(InPostOrder(pendingItems)).Take(request.ShouldIncludeItems ? request.Limit : 0)],
         });
     }
 
@@ -248,12 +248,12 @@ internal sealed class SubscriptionOperationsBroker(
             else unmatched++;
         }
 
-        if (request.DryRun) await transaction.RollbackAsync(cancellationToken);
+        if (request.IsDryRun) await transaction.RollbackAsync(cancellationToken);
         else await transaction.CommitAsync(cancellationToken);
 
         return Result<SelectorAdoptModel>.Ok(new SelectorAdoptModel
         {
-            Considered = considered, AlreadyHeld = alreadyHeld, Unmatched = unmatched, New = added, Pending = pending, DryRun = request.DryRun,
+            Considered = considered, AlreadyHeld = alreadyHeld, Unmatched = unmatched, New = added, Pending = pending, IsDryRun = request.IsDryRun,
         });
     }
 

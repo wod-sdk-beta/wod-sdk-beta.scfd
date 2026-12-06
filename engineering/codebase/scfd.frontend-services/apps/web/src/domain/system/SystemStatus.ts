@@ -2,5 +2,5 @@
 export interface SystemStatus {
   readonly service: string;
   readonly version: string;
-  readonly localWorkerEnabled: boolean | undefined;
+  readonly isLocalWorkerEnabled: boolean | undefined;
 }

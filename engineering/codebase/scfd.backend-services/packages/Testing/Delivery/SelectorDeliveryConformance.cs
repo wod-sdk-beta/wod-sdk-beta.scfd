@@ -64,7 +64,7 @@ public abstract class SelectorDeliveryConformance
     protected abstract IDeliveryBroker Delivery { get; }
     /// <summary>Gets the implementation's clock.</summary>
     protected abstract TimeProvider Clock { get; }
-    /// <summary>Gets whether the implementation keeps the <see cref="SelectorChange.UpdatedBy"/> its caller gives. The HTTP
+    /// <summary>Gets whether the implementation keeps the <see cref="SelectorUpdate.UpdatedBy"/> its caller gives. The HTTP
     /// route names the changer itself from the calling key, so the client's runner turns this off.</summary>
     protected virtual bool KeepsTheGivenUpdatedBy => true;
 
@@ -231,9 +231,9 @@ public abstract class SelectorDeliveryConformance
 
         first.Data.Should().ContainSingle().Which.PostId.Should().Be(leaving.Post.Id);
 
-        var change = Value(await Delivery.SetSelectorAsync(subscription.Id, new SelectorChange { Selector = Sports, UpdatedBy = "conformance" }));
+        var change = Value(await Delivery.SetSelectorAsync(subscription.Id, new SelectorUpdate { Selector = Sports, UpdatedBy = "conformance" }));
 
-        change.Changed.Should().BeTrue();
+        change.IsUpdated.Should().BeTrue();
         change.Subscription.SelectorVersion.Should().Be(2);
         change.Subscription.Selector.Should().BeEquivalentTo(Sports);
         change.WindowSinceUtc.Should().BeCloseTo(Clock.GetUtcNow().AddDays(-SelectorRules.DefaultWindowDays), TimeSpan.FromMinutes(5));
@@ -267,8 +267,8 @@ public abstract class SelectorDeliveryConformance
         var saved = await SaveAsync(context, "week", FashionTags);
         var subscription = Value(await Delivery.SubscribeAsync(Declaration(context, Fashion)));
 
-        Value(await Delivery.SetSelectorAsync(subscription.Id, new SelectorChange { Selector = Sports }));
-        var back = Value(await Delivery.SetSelectorAsync(subscription.Id, new SelectorChange { Selector = Fashion }));
+        Value(await Delivery.SetSelectorAsync(subscription.Id, new SelectorUpdate { Selector = Sports }));
+        var back = Value(await Delivery.SetSelectorAsync(subscription.Id, new SelectorUpdate { Selector = Fashion }));
 
         (back.Subscription.SelectorVersion, back.Rematched, back.NewMatches, back.Unmatched).Should().Be((3, 1, 0, 0));
 
@@ -291,12 +291,12 @@ public abstract class SelectorDeliveryConformance
         var subscription = Value(await Delivery.SubscribeAsync(Declaration(context, Fashion)));
         var first = await PollAsync(subscription.Id, page => page.Data.Count >= 1);
 
-        var same = Value(await Delivery.SetSelectorAsync(subscription.Id, new SelectorChange
+        var same = Value(await Delivery.SetSelectorAsync(subscription.Id, new SelectorUpdate
         {
             Selector = new SubscriptionSelector { SubjectTypes = [SubjectType.Event, SubjectType.Event], Domains = [new SelectorDomain { Key = "STYLE-FASHION" }], PostSources = Fashion.PostSources },
         }));
 
-        same.Changed.Should().BeFalse();
+        same.IsUpdated.Should().BeFalse();
         same.WindowSinceUtc.Should().BeNull();
         (same.Considered, same.NewMatches, same.Unmatched, same.Rematched, same.Pending).Should().Be((0, 0, 0, 0, 0));
         same.Subscription.SelectorVersion.Should().Be(1);
@@ -355,15 +355,15 @@ public abstract class SelectorDeliveryConformance
         var channel = Value(await Delivery.SubscribeAsync(new SubscriptionDeclaration { TenantId = context.Tenant, PipelineId = context.Pipeline }));
         var now = Clock.GetUtcNow();
 
-        await ChangeRefusedAsync(subscription.Id, new SelectorChange { Selector = Sports, WindowSinceUtc = now.AddDays(-SelectorRules.MaxWindowDays - 1) }, AppErrorType.Validation);
-        await ChangeRefusedAsync(subscription.Id, new SelectorChange { Selector = Sports, WindowSinceUtc = now.AddHours(1) }, AppErrorType.Validation);
-        await ChangeRefusedAsync(subscription.Id, new SelectorChange { Selector = Sports with { SubjectTypes = [(SubjectType)99] } }, AppErrorType.Validation);
-        await ChangeRefusedAsync(Guid.NewGuid(), new SelectorChange { Selector = Sports }, AppErrorType.NotFound);
-        await ChangeRefusedAsync(channel.Id, new SelectorChange { Selector = Sports }, AppErrorType.Validation);
+        await ChangeRefusedAsync(subscription.Id, new SelectorUpdate { Selector = Sports, WindowSinceUtc = now.AddDays(-SelectorRules.MaxWindowDays - 1) }, AppErrorType.Validation);
+        await ChangeRefusedAsync(subscription.Id, new SelectorUpdate { Selector = Sports, WindowSinceUtc = now.AddHours(1) }, AppErrorType.Validation);
+        await ChangeRefusedAsync(subscription.Id, new SelectorUpdate { Selector = Sports with { SubjectTypes = [(SubjectType)99] } }, AppErrorType.Validation);
+        await ChangeRefusedAsync(Guid.NewGuid(), new SelectorUpdate { Selector = Sports }, AppErrorType.NotFound);
+        await ChangeRefusedAsync(channel.Id, new SelectorUpdate { Selector = Sports }, AppErrorType.Validation);
 
         Value(await Delivery.SetStateAsync(subscription.Id, SubscriptionState.Archived));
 
-        await ChangeRefusedAsync(subscription.Id, new SelectorChange { Selector = Sports }, AppErrorType.Conflict);
+        await ChangeRefusedAsync(subscription.Id, new SelectorUpdate { Selector = Sports }, AppErrorType.Conflict);
 
         var stored = Value(await Delivery.GetSubscriptionAsync(subscription.Id));
 
@@ -381,10 +381,10 @@ public abstract class SelectorDeliveryConformance
         var context = await ContextAsync();
         var subscription = Value(await Delivery.SubscribeAsync(Declaration(context, Fashion)));
 
-        await ChangeRefusedAsync(subscription.Id, new SelectorChange { Selector = Sports, UpdatedBy = new string('x', 201) }, AppErrorType.Validation);
+        await ChangeRefusedAsync(subscription.Id, new SelectorUpdate { Selector = Sports, UpdatedBy = new string('x', 201) }, AppErrorType.Validation);
 
         Value(await Delivery.GetSubscriptionAsync(subscription.Id)).SelectorVersion.Should().Be(1);
-        Value(await Delivery.SetSelectorAsync(subscription.Id, new SelectorChange { Selector = Sports, UpdatedBy = new string('x', 200) }))
+        Value(await Delivery.SetSelectorAsync(subscription.Id, new SelectorUpdate { Selector = Sports, UpdatedBy = new string('x', 200) }))
             .Subscription.SelectorVersion.Should().Be(2);
     }
 
@@ -417,13 +417,13 @@ public abstract class SelectorDeliveryConformance
         Error(await Delivery.SetStateAsync(subscription.Id, SubscriptionState.Active)).Type.Should().Be(AppErrorType.Conflict);
         Error(await Delivery.SetStateAsync(subscription.Id, SubscriptionState.Suspended)).Type.Should().Be(AppErrorType.Conflict);
         Error(await Delivery.SetStateAsync(Guid.NewGuid(), SubscriptionState.Active)).Type.Should().Be(AppErrorType.NotFound);
-        Error(await Delivery.SetSelectorAsync(subscription.Id, new SelectorChange { Selector = Sports })).Type.Should().Be(AppErrorType.Conflict);
-        Error(await Delivery.SetSelectorAsync(Guid.NewGuid(), new SelectorChange { Selector = Sports })).Type.Should().Be(AppErrorType.NotFound);
+        Error(await Delivery.SetSelectorAsync(subscription.Id, new SelectorUpdate { Selector = Sports })).Type.Should().Be(AppErrorType.Conflict);
+        Error(await Delivery.SetSelectorAsync(Guid.NewGuid(), new SelectorUpdate { Selector = Sports })).Type.Should().Be(AppErrorType.NotFound);
         Value(await Delivery.GetSubscriptionAsync(subscription.Id)).SelectorVersion.Should().Be(1);
 
         var channel = Value(await Delivery.SubscribeAsync(new SubscriptionDeclaration { TenantId = context.Tenant, PipelineId = context.Pipeline }));
 
-        Error(await Delivery.SetSelectorAsync(channel.Id, new SelectorChange { Selector = Sports })).Type.Should().Be(AppErrorType.Validation);
+        Error(await Delivery.SetSelectorAsync(channel.Id, new SelectorUpdate { Selector = Sports })).Type.Should().Be(AppErrorType.Validation);
 
         var again = Value(await Delivery.SubscribeAsync(Declaration(context, Sports)));
 
@@ -498,7 +498,7 @@ public abstract class SelectorDeliveryConformance
     private async Task RefusedAsync(SubscriptionDeclaration declaration, AppErrorType type) =>
         Error(await Delivery.SubscribeAsync(declaration)).Type.Should().Be(type, $"a declaration named '{declaration.Name}' is refused");
 
-    private async Task ChangeRefusedAsync(Guid subscriptionId, SelectorChange change, AppErrorType type) =>
+    private async Task ChangeRefusedAsync(Guid subscriptionId, SelectorUpdate change, AppErrorType type) =>
         Error(await Delivery.SetSelectorAsync(subscriptionId, change)).Type.Should().Be(type);
 
     private static SubscriptionDeclaration Declaration(Context context, SubscriptionSelector selector, string? name = SubscriptionName) => new()

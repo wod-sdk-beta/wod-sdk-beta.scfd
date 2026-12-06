@@ -28,4 +28,4 @@ catch (ReplayInputException error)
 
 var outputOptions = new JsonSerializerOptions(JsonSerializerOptions.Web) { WriteIndented = true };
 Console.WriteLine(JsonSerializer.Serialize(new { archiveOlx = archiveReport, localOlx = localReport, joymee = joymeeReport }, outputOptions));
-return archiveReport.Complete && localReport.Complete && joymeeReport.Complete ? 0 : 1;
+return archiveReport.IsComplete && localReport.IsComplete && joymeeReport.IsComplete ? 0 : 1;

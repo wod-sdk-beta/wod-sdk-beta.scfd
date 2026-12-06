@@ -22,7 +22,7 @@ export type PostSourceReadiness = (typeof PostSourceReadiness)[keyof typeof Post
 export interface PostSourceCapabilitiesModel {
   readonly postSourceId: string;
   readonly adapterKey?: string;
-  readonly supportsPathScope?: boolean;
+  readonly canScopeByPath?: boolean;
   readonly workKinds: readonly WorkKind[];
   readonly configuration: {
     readonly displayName: string;
@@ -31,6 +31,6 @@ export interface PostSourceCapabilitiesModel {
     readonly scopeSchema: Readonly<Record<string, unknown>>;
     readonly sourceFieldsSchema?: Readonly<Record<string, unknown>>;
     readonly postFilters?: readonly PostSourcePostFilterDefinition[];
-    readonly postView?: { readonly showPhotos?: boolean; readonly showSourceText?: boolean };
+    readonly postView?: { readonly shouldShowPhotos?: boolean; readonly shouldShowSourceText?: boolean };
   };
 }

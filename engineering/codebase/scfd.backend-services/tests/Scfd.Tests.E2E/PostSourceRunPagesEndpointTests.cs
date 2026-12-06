@@ -46,7 +46,7 @@ public sealed class PostSourceRunPagesEndpointTests(ScfdApiFixture fixture)
         all.GetProperty("pageSize").GetInt32().Should().Be(30);
         all.GetProperty("totalCount").GetInt32().Should().Be(3);
         all.TryGetProperty("nextPageToken", out _).Should().BeFalse("the last page carries no token");
-        all.GetProperty("items").EnumerateArray().Select(run => (run.GetProperty("status").GetString(), run.GetProperty("needsAttention").GetBoolean()))
+        all.GetProperty("items").EnumerateArray().Select(run => (run.GetProperty("status").GetString(), run.GetProperty("isAttentionNeeded").GetBoolean()))
             .Should().Equal(("partial", false), ("failed", true), ("completed", false));
         var counts = all.GetProperty("counts");
         counts.GetProperty("all").GetInt32().Should().Be(3);
@@ -56,7 +56,7 @@ public sealed class PostSourceRunPagesEndpointTests(ScfdApiFixture fixture)
         section.GetProperty("all").GetInt32().Should().Be(3);
         section.GetProperty("needsAttention").GetInt32().Should().Be(1);
 
-        var attention = await DataAsync(await reader.GetAsync($"{runs}?needsAttention=true&pipelineId={lane.PipelineId}"));
+        var attention = await DataAsync(await reader.GetAsync($"{runs}?isAttentionNeeded=true&pipelineId={lane.PipelineId}"));
         attention.GetProperty("items").EnumerateArray().ToArray().Should().ContainSingle().Which.GetProperty("status").GetString().Should().Be("failed");
         attention.GetProperty("totalCount").GetInt32().Should().Be(1);
 

@@ -21,7 +21,7 @@
 | `RevokeApiKeyAsync(tenantId, keyId)` | the key, revoked; idempotent | `NotFound` when the tenant holds no such key |
 | `RegisterPostSourceAsync(PostSourceRegistration)` | `PostSourceModel`; handle normalized per family, permissive posture defaults; filed under `postPublisherId`, else under its site's publisher, declared from the handle | `Validation` handle, authority, retention class, check policy, capability policy, no `postPublisherId` for a handle with no a–z or 0–9 · `NotFound` publisher · `Conflict` handle |
 | `GetPostSourceAsync(id)` · `ListPostSourcesAsync()` | one · by family and handle | `NotFound` |
-| `UpdatePostSourceAsync(id, PostSourceUpdate)` | `PostSourceModel` with its display `name`, `postPublisherId`, optional master `paused` state and `modelProcessing` mode (`off` · `manual` · `auto`; the older `isAiAllowed` sets `auto` or `off`); an omitted value keeps what is stored, a blank name clears it | `NotFound` source, publisher · `Validation` name over 200, `isAiAllowed` disagreeing with `modelProcessing` · `Conflict` master-pause change on an unavailable or retired source |
+| `UpdatePostSourceAsync(id, PostSourceUpdate)` | `PostSourceModel` with its display `name`, `postPublisherId`, optional master `isPaused` state and `modelProcessing` mode (`off` · `manual` · `auto`; the older `isAiAllowed` sets `auto` or `off`); an omitted value keeps what is stored, a blank name clears it | `NotFound` source, publisher · `Validation` name over 200, `isAiAllowed` disagreeing with `modelProcessing` · `Conflict` master-pause change on an unavailable or retired source |
 | `ListPostPublishersAsync()` | the pool's publishers, by name, each with its `key` | |
 | `DeclarePipelineAsync(PipelineDeclaration)` | `PipelineModel` with its schedule rows; `active` over an open or granted source, else `pendingApproval` | `NotFound` source · `Validation` denied source, schedules, step overrides, limits · `Conflict` same `(source, scope key)` |
 | `GetPipelineAsync(id)` · `ListPipelinesAsync()` | one · oldest first | `NotFound` |
@@ -39,14 +39,14 @@
   every write and lets scheduled Post Content Processing stages run. `PostSourceModel.isAiAllowed` stays on the wire, true unless the mode is
   `off`; on a registration or an update `isAiAllowed` `true`/`false` maps to `auto`/`off`, and `modelProcessing` wins.
   A post takes the strictest mode of the sources supplying its title and text (`../development/ai-operations.md`).
-- `paused: true` persists `PostSourceState.Paused`; `false` resumes an active/paused source without changing permission,
+- `isPaused: true` persists `PostSourceState.Paused`; `false` resumes an active/paused source without changing permission,
   individual pipeline states or schedule rows. The source update shares the scheduler transaction lock. Pausing is
   accepted while runs are active: the scheduler queues nothing, a manual start is refused (`Forbidden`) and the work
   of a run that has not started stays queued until the source resumes. A run that already started (`running`, or
   `paused` for a provider cooldown) finishes its queued work and ends with its usual status; stopping it still
   cancels it. A challenge, block or rate limit pauses the host or its lane (`scfd.host_state`,
   `scfd.host_lane`), never the source state, and holds every run's work, a started run's included, until the pause
-  ends. Display-name and publisher changes with `paused` omitted preserve the source state. The existing
+  ends. Display-name and publisher changes with `isPaused` omitted preserve the source state. The existing
   source-management route and access policy apply; this is not a pipeline bulk-enable operation.
   `ScfdEngine.UnpauseHostAsync` (the `pipelines unpause-host` host verb) is a Module-only operator write, not an
   `IRunBroker` member: under the host's fetch lock and the scheduler lock it clears a host's lane pauses and failure
@@ -182,7 +182,7 @@ the step contract. Every type references the BCL and the kernel only.
   cursor: `ListBeforeAsync` and the `before` parameter were removed; a source's run history pages through
   `ListByPostSourceAsync`.
 - `ListByPostSourceAsync` (`GET api/post-sources/{id}/runs`) pages a source's runs across its pipelines, newest queued first
-  (the run id breaks a tie). Optional `pipelineId`, `needsAttention`, `from` and `to`, `pageToken` and `pageSize`
+  (the run id breaks a tie). Optional `pipelineId`, `isAttentionNeeded`, `from` and `to`, `pageToken` and `pageSize`
   (default 30, clamped to 1–100). `from` and `to` are ISO-8601 instants (UTC `Z` or an offset, URL-encoded) of the
   half-open range `[from, to)`, either end open when left out; a range keeps the runs whose `finished_at` falls in it —
   the column the summary's `days` bucket stage runs by, so `from` and `to` a UTC day apart list the runs a grid day
@@ -190,7 +190,7 @@ the step contract. Every type references the BCL and the kernel only.
   not before `to` is 400 `Validation`. `PostSourceRunPage` carries `items`, `pageSize`, `nextPageToken` (absent on the last
   page), `totalCount` for the filters, the range included, and `counts` over the source's whole history (`all`,
   `needsAttention`, and per pipeline). A changed token is 400 `PageTokenInvalid`; a source the caller cannot read is
-  404. `RunModel.needsAttention` is
+  404. `RunModel.isAttentionNeeded` is
   `RunAttention.Matches`: failed, interrupted, or partial for a reason other than `page_limit` / `item_limit`.
 - `RunModel.trigger` (`scfd.runs.trigger`) names what queued a run: `manual` for `StartAsync` (a person's Post FollowUp Capture
   now), `schedule` when a schedule row fell due; `continuation`, `join`, `intake` and `link` are reserved. A reply from
@@ -294,7 +294,7 @@ camelCase, enums as labels, nulls omitted (§ Wire):
 ```
 
 - A request: `SubscriptionDeclaration` with `selector` and `name` (`pipelineId` is now optional: a channel needs it, a
-  selector refuses it); a change: `SelectorChange { selector, windowSinceUtc?, updatedBy? }`.
+  selector refuses it); a change: `SelectorUpdate { selector, windowSinceUtc?, updatedBy? }`.
 - A subscription reads back `name`, `selector` and `selectorVersion` (from 1, raised by each change).
 
 ### Limits
@@ -420,7 +420,7 @@ other type is a lifecycle write (`link.state`, `post.merged`, `post.unmerged`, `
 ### Preview
 
 `ISubscriptionPreviewBroker.PreviewAsync(request)` judges a selector, saved or not, over the pool's live posts that
-changed since `sinceUtc` (default 30 days, at most 365; at most 5,000 posts, `truncated` past it) and writes nothing.
+changed since `sinceUtc` (default 30 days, at most 365; at most 5,000 posts, `isTruncated` past it) and writes nothing.
 Access is as for subscribing: an active tenant, else `NotFound`.
 
 - Counts by verdict (`matched`, `noMatch`, `pending`), `tagged` (posts with any `SmallModel` or `Rules` tag) and a row per source of
@@ -446,7 +446,7 @@ Access is as for subscribing: an active tenant, else `NotFound`.
     it (`none`, `held`, `unmatched`).
   - `AdoptAsync`: for a selector subscription of the same tenant, writes `post.unmatched` (`resync`) for
     posts that other subscriptions delivered and the selector rejects, and `post.new` (`backfill`) for matches it never
-    held; a pending post is counted. Item ids carry `:s{version}`; `dryRun` writes nothing and a second run writes
+    held; a pending post is counted. Item ids carry `:s{version}`; `isDryRun` writes nothing and a second run writes
     nothing.
 
 ### The `subscriptions` host verb
@@ -526,12 +526,12 @@ stores. Publishers and display names are `IRegistrationBroker`'s; the reading pa
   even with a run queued behind the pause; else `collecting` while a run is queued or running; else `needsAttention`
   when the host has failed 3 or more times in a row, the last collection or processing run failed, or a section stage
   needs attention as the summary judges it (`PostSourceSummaryRules.NeedsAttention`): the stage's `lastRun` failed — the
-  `stageFailed` item; a cancelled or interrupted run and an `overdue` stage do not count; else `healthy` when a
+  `stageFailed` item; a cancelled or interrupted run and an `isOverdue` stage do not count; else `healthy` when a
   section has automatic work; else `idle`. The module reads every listed
   source's stage runs in one query, the summary's own. A master-paused source is
   `idle`; another unreadable source needs attention. `postSourceState` and `permission` distinguish these causes without
   inferring enablement from operational health.
-- A section's `collecting` requires a readable source, an active pipeline and an enabled, non-manual Capture,
+- A section's `isCollecting` requires a readable source, an active pipeline and an enabled, non-manual Capture,
   Post Preview Capture, Post FollowUp Capture or Post Content Processing schedule whose stage is not disabled. `nextDueAt` and `nextWorkKind` identify the
   earliest such due schedule.
 - `lastPostFollowUpCapture` is the source's newest details run, a `capture` or a `postFollowUpCapture` (`PostSourceCollectionSelection.DetailsKinds`),
@@ -543,7 +543,7 @@ stores. Publishers and display names are `IRegistrationBroker`'s; the reading pa
   non-disabled Post FollowUp Capture, Post Preview Capture or Post Content Processing stage. Stage automation may be off while manual execution remains
   available. An unreadable source or inactive pipeline has no manual kind. Nullable kind fields are omitted on the
   wire. Older servers lacking `postSourceState` cannot support the console's master source control; the client withholds
-  those writes instead of treating an ignored `paused` field as a successful update.
+  those writes instead of treating an ignored `isPaused` field as a successful update.
 - The post resolve writes `scfd.post_revisions` on create (`changed = {created}`) and on each revision rise, naming
   the top-level `base` fields that changed (never `extraction`, `fieldSources`, `flags`).
 - The processed read picks the tags answer a post's own resolve picks (the done answer about its current title and text,
@@ -561,7 +561,7 @@ stores. Publishers and display names are `IRegistrationBroker`'s; the reading pa
     Post Preview Capture, Post FollowUp Capture, Post Content Processing; a run belongs to the stage of its own work kind (`PipelineStageKinds.StageOf`), so
     capture, check and refresh runs belong to none.
   - A stage's `mode` is `scheduled` when an enabled, non-manual, non-disabled row of its kind drives it, else
-    `onDemand`. `every` is that row's interval (none on a cron) and `nextDueAt` its due time. `overdue` holds when
+    `onDemand`. `every` is that row's interval (none on a cron) and `nextDueAt` its due time. `isOverdue` holds when
     `nextDueAt` lies more than one `every` in the past.
   - `lastRun` is the stage's newest finished run (completed, partial, failed, cancelled, interrupted); `activeRun` is
     its queued, running or paused run. `pending` and `failed` (Post FollowUp Capture only) are the stage list's counts of
@@ -580,7 +580,7 @@ stores. Publishers and display names are `IRegistrationBroker`'s; the reading pa
       (danger); `reason` is the fetch outcome (`challenge`).
     - `runsNeedAttention`: the source's runs of any kind that finished in the last 7 days and match
       `RunAttention.Matches` (warning); `count` is those runs, `at` the newest.
-  - The worker being off is the console's own fact (`localWorkerEnabled`); the server adds no row for it.
+  - The worker being off is the console's own fact (`isLocalWorkerEnabled`); the server adds no row for it.
   - `days`: UTC days of the last 371 (53 weeks), oldest first, that have a finished stage run or a new link. `runs`
     counts the stage runs by the day they finished, keyed by stage, a stage with none left out; `failed` counts those
     that failed; `newPosts` counts the source's links first seen that day (`scfd.post_links.first_seen_at`).
@@ -618,8 +618,8 @@ the standard `data` envelope.
 | `GET /api/pipelines/{id}/stages` | `pipelines:read` | `PipelineStageModel[]` with effective options, schedule, catalog when available, operation keys, recent runs and, for Post Content Processing, the registered processor keys with their console labels (`processorLabels`) |
 | `PUT /api/pipelines/{id}/stages` | `pipelines:manage`, as `PUT /api/pipelines/{id}` | A `ScheduleDeclaration` with stage options for Post Preview Capture, Post FollowUp Capture or Post Content Processing. Returns whether settings were saved |
 | `GET /api/pipelines/{id}/discoveries` | `pipelines:read` | Optional `state` (`pending`, `captured`, `failed`, `gone`), `offset` and `limit` (default 50, maximum 200). Returns `PipelineDiscoveryModel[]` |
-| `GET /api/post-sources/{id}/runs` | `pipelines:read` | Optional `pipelineId`, `needsAttention`, `pageToken` and `pageSize` (default 30, maximum 100). `PostSourceRunPage` returns runs newest queued first, `nextPageToken`, `totalCount` and the source's whole-history `counts` |
-| `GET /api/runs/{id}/audit` | `pipelines:read` | Optional `offset`, `limit` (default 100, maximum 200) and `newestFirst`. Returns `RunAttemptModel[]` with camelCase outcomes (`rateLimited`), retry times, HTTP statuses and recorded operations |
+| `GET /api/post-sources/{id}/runs` | `pipelines:read` | Optional `pipelineId`, `isAttentionNeeded`, `pageToken` and `pageSize` (default 30, maximum 100). `PostSourceRunPage` returns runs newest queued first, `nextPageToken`, `totalCount` and the source's whole-history `counts` |
+| `GET /api/runs/{id}/audit` | `pipelines:read` | Optional `offset`, `limit` (default 100, maximum 200) and `isNewestFirst`. Returns `RunAttemptModel[]` with camelCase outcomes (`rateLimited`), retry times, HTTP statuses and recorded operations |
 | `POST /api/post-sources/{id}/posts/query` | `posts:read` | `PostSourcePostQuery` `{search, filters: {key: [values]}, sort, limit, cursor}` plus an optional post ID; limit default 30, maximum 90. `PostSourcePostPage` returns `items`, `nextCursor`, `matched`, `total`, `ignored`, `facets` and page size bounds |
 | `POST /api/post-sources/{id}/processed/query` | `posts:read` | `PostSourceProcessedQuery`, the same body without the post ID. `PostSourceProcessedPage` returns `items`, `nextCursor`, `matched`, `total`, `ignored`, `facets` |
 
@@ -662,9 +662,9 @@ operator setup (`Scfd:Sources:Audience` `internal` only):
   lists each publisher, its channels and each channel's collection mode: `reader` (installed reader), `provider`
   (installed opt-in integration; credentials and publisher access required), `planned`, `manual`, `reference`. Rank
   measures relevance, not readiness; only owned channels with an installed collector can be provisioned.
-- Setup takes `{ enableSchedules: false, includeInstagram: false, postPublisherIds?: string[], selector: false, selectorReset: false }`;
+- Setup takes `{ shouldEnableSchedules: false, shouldIncludeInstagram: false, postPublisherIds?: string[], shouldSetSelector: false, shouldResetSelector: false }`;
   `selector` provisions the one `ocharo-events` selector subscription (`sources/Module/Ocharo/ocharo-selector.json`) and
-  keeps a client's edits, `selectorReset` also writes the file's selector over it, and a reset without `selector` is refused. Without `postPublisherIds` it keeps
+  keeps a client's edits, `shouldResetSelector` also writes the file's selector over it, and a reset without `selector` is refused. Without `postPublisherIds` it keeps
   the original five website scopes and, when asked, the registry's default Instagram routes; explicit IDs select every eligible
   channel of those publishers. An unknown publisher, or one with no eligible channel, fails before any row is written.
   CAEx is selectable explicitly and has no link-check schedule. Instagram accounts have separate publisher sources
@@ -678,7 +678,7 @@ operator setup (`Scfd:Sources:Audience` `internal` only):
   `postPublisher`, `postSourceChannel` and optional `eventFamily`. Existing subscriptions keep their IDs and context; the
   setup response maps them to publishers. Each observed event keeps its own source link; publishers never auto-merge
   editions.
-- `ocharo setup --selector [--selector-reset]` (and `selector` / `selectorReset` on the setup route) ensures the tenant's one
+- `ocharo setup --selector [--selector-reset]` (and `shouldSetSelector` / `shouldResetSelector` on the setup route) ensures the tenant's one
   selector subscription `ocharo-events` from the shipped selector file over the pool's publishers: created when absent,
   kept as is when present (a client's edits survive), reset to the file only with `--selector-reset`; the response adds
   `selectorSubscriptionId` and `selectorVersion`. § Subscription selectors.
@@ -731,7 +731,7 @@ each mirrored by a `processing` verb, and mounts the AI module's own API
 
 | Method | Route | Policy | Result |
 |---|---|---|---|
-| POST | `/api/processing/reruns` | `harvest:manage-storage`: operator only, no scope | `PostRerunModel`: `202` with `runId` and its status route, or `200` for `dryRun`; queued, skipped and refused counts and a cost estimate per use case |
+| POST | `/api/processing/reruns` | `harvest:manage-storage`: operator only, no scope | `PostRerunModel`: `202` with `runId` and its status route, or `200` for `isDryRun`; queued, skipped and refused counts and a cost estimate per use case |
 | GET | `/api/processing/reruns/{runId}` | the same | `PostRerunStatusModel`: the counts it queued with and, per work kind, the rows still waiting, running or retrying |
 | POST | `/api/processing/eval-sets` | the same | `PostEvalSetModel`: a seeded sample of stored posts added to an AI eval set |
 | any | `/api/ai/*` (`MapAiApi`) | `harvest:operator`: a live SCFD operator, and each route's own `ai.*` scope, which an operator holds | the AI module's use cases, prompts, labels, prices, runs, inference log, eval sets, eval runs and reports |
@@ -757,10 +757,10 @@ each mirrored by a `processing` verb, and mounts the AI module's own API
 | GET | `/api/marketplace/{profile}/status` | operator `tenants:manage` | each search's pipeline with its schedules, its subscription and the active key count |
 | POST | `/api/marketplace/{profile}/searches/{search}/listings` | operator `tenants:manage` | imports one authorized rental into its tenant's subscription |
 
-- Setup takes `{ enableSchedules: false, issueKey: false, rotateKey: false, allowAi: false, modelProcessing: null }`;
+- Setup takes `{ shouldEnableSchedules: false, shouldIssueKey: false, shouldRotateKey: false, isAiAllowed: false, modelProcessing: null }`;
   `modelProcessing` `off` · `manual` · `auto` sets that mode on every collected source of the profile (new sources register
   with it, existing ones are updated, import-only sources stay `off`), as `ocharo setup` does, and without it a source keeps
-  its mode, a new one registering `off`. `allowAi` alone is the older form: it opens a closed collected source to `auto` and
+  its mode, a new one registering `off`. `isAiAllowed` alone is the older form: it opens a closed collected source to `auto` and
   never changes a `manual` or `auto` one; with `modelProcessing` it is refused unless that is `auto`. The mode decides what
   the AI passes do with Haven's ads (§ Listing delivery). One
   pipeline and one `wow2.post.v1` subscription per search, context `catalog` and `search`. The consumer's tenant key holds `events:read` only;

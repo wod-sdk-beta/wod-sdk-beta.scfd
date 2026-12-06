@@ -46,7 +46,7 @@ export interface PostSourceStageSummaryModel {
   readonly activeRun?: PostSourcePostFollowUpCaptureModel;
   readonly nextDueAt?: string;
   /** `nextDueAt` lies more than one `every` interval in the past. */
-  readonly overdue: boolean;
+  readonly isOverdue: boolean;
   /** Post FollowUp Capture stage: discovered items queued for a details capture. */
   readonly pending?: number;
   /** Post FollowUp Capture stage: discovered items whose details capture failed, the parked ones included. */

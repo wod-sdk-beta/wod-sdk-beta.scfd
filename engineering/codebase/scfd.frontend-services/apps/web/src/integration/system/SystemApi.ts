@@ -19,10 +19,14 @@ export const systemApi = {
           typeof value.version === 'string'
         ) {
           const localWorkerEnabled =
-            'localWorkerEnabled' in value && typeof value.localWorkerEnabled === 'boolean'
-              ? value.localWorkerEnabled
+            'isLocalWorkerEnabled' in value && typeof value.isLocalWorkerEnabled === 'boolean'
+              ? value.isLocalWorkerEnabled
               : undefined;
-          return ResultExtensions.ok({ service: value.service, version: value.version, localWorkerEnabled });
+          return ResultExtensions.ok({
+            service: value.service,
+            version: value.version,
+            isLocalWorkerEnabled: localWorkerEnabled,
+          });
         }
         return ResultExtensions.fail(ApiFailureFactory.create('protocol'));
       },

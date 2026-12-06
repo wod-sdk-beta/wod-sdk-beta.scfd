@@ -61,5 +61,5 @@ export function postSourceStateLabel(source: PostSourceOverviewModel) {
   const overviewLabel = OverviewStateLabels[source.state];
   if (overviewLabel) return overviewLabel;
   if (!source.sections.length) return 'Not configured';
-  return source.sections.some((section) => !section.paused) ? 'Manual' : 'Sections paused';
+  return source.sections.some((section) => !section.isPaused) ? 'Manual' : 'Sections paused';
 }

@@ -7,7 +7,7 @@ namespace WoW.Two.Sdk.Beta.Be.Scfd.Posts;
 public sealed record PostProcessingModel
 {
     /// <summary>Whether this failed configuration requires review instead of another automatic model call.</summary>
-    public bool RequiresReview { get; init; }
+    public bool IsReviewRequired { get; init; }
     /// <summary>Gets the immutable input capture.</summary>
     public required Guid CaptureId { get; init; }
 

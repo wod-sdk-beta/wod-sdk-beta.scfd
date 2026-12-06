@@ -27,7 +27,7 @@ public sealed class PostMediaRefreshTests
         var recovered = PostHost.Value(await host.Posts.SaveCaptureAsync(host.PostSourceId, null,
             capture with { CapturedAtUtc = host.Clock.GetUtcNow() }, envelope with { Media = Media("available") }));
 
-        recovered.Changed.Should().BeFalse();
+        recovered.IsUpdated.Should().BeFalse();
         recovered.CaptureId.Should().BeNull();
         recovered.Post.Base.Media.Should().Equal(Media("available"));
         recovered.Post.FieldSources["media"].Should().Be(first.LinkId);
@@ -52,7 +52,7 @@ public sealed class PostMediaRefreshTests
         var refreshed = PostHost.Value(await host.Posts.SaveCaptureAsync(host.PostSourceId, null,
             capture with { CapturedAtUtc = host.Clock.GetUtcNow() }, envelope with { Media = Media("fresh") }));
 
-        refreshed.Changed.Should().BeFalse();
+        refreshed.IsUpdated.Should().BeFalse();
         refreshed.CaptureId.Should().BeNull();
         refreshed.Post.Base.Media.Should().Equal(Media("fresh"));
         refreshed.Post.Revision.Should().Be(first.Post.Revision);

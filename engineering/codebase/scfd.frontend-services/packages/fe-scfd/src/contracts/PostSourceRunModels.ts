@@ -9,7 +9,7 @@ export interface PostSourceRunQuery {
   /** Keeps one pipeline's runs; absent keeps every pipeline of the source. */
   readonly pipelineId?: string;
   /** `true` keeps the runs that need attention, `false` the others; absent keeps both. */
-  readonly needsAttention?: boolean;
+  readonly isAttentionNeeded?: boolean;
   /**
    * The ISO-8601 instant the half-open range `[from, to)` starts at: keeps the runs that finished at or after it, by
    * `finishedAtUtc`, the time the summary's activity grid buckets its days by. Absent leaves the range open below; either

@@ -30,7 +30,7 @@ public sealed class SystemController(ISender sender) : ControllerBase
             Service = ServiceName,
             Status = "ok",
             Version = success.Data.Version,
-            LocalWorkerEnabled = success.Data.LocalWorkerEnabled,
+            IsLocalWorkerEnabled = success.Data.IsLocalWorkerEnabled,
         })), failure => this.ToProblem(failure.Error));
     }
 }

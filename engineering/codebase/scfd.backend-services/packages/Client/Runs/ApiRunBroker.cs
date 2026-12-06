@@ -34,8 +34,8 @@ internal sealed class ApiRunBroker(HttpClient http) : IRunBroker
         var parameters = new List<string>(6);
         if (query.PipelineId is { } pipelineId)
             parameters.Add($"pipelineId={pipelineId:D}");
-        if (query.NeedsAttention is { } needsAttention)
-            parameters.Add(needsAttention ? "needsAttention=true" : "needsAttention=false");
+        if (query.IsAttentionNeeded is { } isAttentionNeeded)
+            parameters.Add(isAttentionNeeded ? "isAttentionNeeded=true" : "isAttentionNeeded=false");
         // ISO-8601 in UTC, the exact instant: the route binds it back to the same moment.
         if (query.From is { } from)
             parameters.Add("from=" + Uri.EscapeDataString(from.UtcDateTime.ToString("O", System.Globalization.CultureInfo.InvariantCulture)));
@@ -58,7 +58,7 @@ internal sealed class ApiRunBroker(HttpClient http) : IRunBroker
 
     /// <inheritdoc />
     public Task<Result<PipelineModel>> SetPausedAsync(Guid pipelineId, bool paused, CancellationToken cancellationToken = default) =>
-        ScfdDataHttp.SendAsync<PipelineModel>(http, HttpMethod.Post, $"api/pipelines/{pipelineId}/pause", new { Paused = paused }, cancellationToken);
+        ScfdDataHttp.SendAsync<PipelineModel>(http, HttpMethod.Post, $"api/pipelines/{pipelineId}/pause", new { IsPaused = paused }, cancellationToken);
 
     /// <inheritdoc />
     public Task<Result<IReadOnlyList<HostHealthModel>>> HostsAsync(CancellationToken cancellationToken = default) =>

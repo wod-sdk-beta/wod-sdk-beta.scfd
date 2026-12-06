@@ -98,7 +98,7 @@ public sealed class PostSourceCatalogGateTests
         var posts = scope.ServiceProvider.GetRequiredService<IPostBroker>();
         var source = await PostSourceOfAsync(scope, registration.PipelineId);
 
-        EngineHost.Data(await posts.SaveCaptureAsync(source, null, CaptureOf(host, "one"), EnvelopeOf("One"))).Created.Should().BeTrue();
+        EngineHost.Data(await posts.SaveCaptureAsync(source, null, CaptureOf(host, "one"), EnvelopeOf("One"))).IsPostCreated.Should().BeTrue();
 
         await CatalogSql.TurnOffAsync(host.ConnectionString, source);
 
@@ -110,7 +110,7 @@ public sealed class PostSourceCatalogGateTests
 
         await CatalogSql.SetAsync(host.ConnectionString, CatalogSql.Key, true);
 
-        EngineHost.Data(await posts.SaveCaptureAsync(source, null, CaptureOf(host, "two"), EnvelopeOf("Two"))).Created.Should().BeTrue();
+        EngineHost.Data(await posts.SaveCaptureAsync(source, null, CaptureOf(host, "two"), EnvelopeOf("Two"))).IsPostCreated.Should().BeTrue();
     }
 
     [Fact]
@@ -158,7 +158,7 @@ public sealed class PostSourceCatalogGateTests
         EngineHost.Data(await posts.SaveCaptureAsync(source, null, CaptureOf(host, "one"), EnvelopeOf("One")));
         EngineHost.Data(await runs.SetPausedAsync(registration.PipelineId, false));
         EngineHost.Data(await runs.StartAsync(registration.PipelineId, WorkKind.PostPreviewCapture));
-        EngineHost.Data(await registry.UpdatePostSourceAsync(source, new() { Paused = true }));
+        EngineHost.Data(await registry.UpdatePostSourceAsync(source, new() { IsPaused = true }));
         await host.ExecuteAsync("UPDATE scfd.post_sources SET catalog_key=@key WHERE id=@id", ("key", CatalogSql.Key), ("id", source));
         var before = await SnapshotAsync(host, registry, registration.PipelineId, source);
         var broker = scope.ServiceProvider.GetRequiredService<PostSourceCatalogBroker>();

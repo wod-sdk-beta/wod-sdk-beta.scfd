@@ -33,7 +33,7 @@ internal sealed class ReplayReport
     public SortedDictionary<string, int> QualityFlags { get; } = new(StringComparer.Ordinal);
     public SortedDictionary<string, int> UnknownValuesByFieldAndReason { get; } = new(StringComparer.Ordinal);
     public SortedDictionary<string, int> UnmappedCodes { get; } = new(StringComparer.Ordinal);
-    public bool Complete => Observations > 0 && Observations == Mapped;
+    public bool IsComplete => Observations > 0 && Observations == Mapped;
 
     internal void RecordFailure(string reason)
     {

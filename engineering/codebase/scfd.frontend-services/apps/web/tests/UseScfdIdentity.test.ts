@@ -35,7 +35,7 @@ function runtime({ apiKeyMode = false, hasAccess = true } = {}) {
     if (path === '/api/console/access')
       return Response.json({
         data: {
-          identityEnabled: !apiKeyMode,
+          isIdentityEnabled: !apiKeyMode,
           isOperator: false,
           hasAccess,
           scopes: ['pipelines:read', 'pipelines:run'],

@@ -54,7 +54,7 @@ public sealed class SubscriptionPreviewTests
         preview.Matched.Should().Be(1);
         preview.NoMatch.Should().Be(1);
         preview.Pending.Should().Be(1);
-        preview.Truncated.Should().BeFalse();
+        preview.IsTruncated.Should().BeFalse();
         var sample = preview.Samples.Should().ContainSingle().Subject;
         sample.PostId.Should().Be(fashion);
         sample.Revision.Should().Be(1);
@@ -240,12 +240,12 @@ public sealed class SubscriptionPreviewTests
         var preview = PostHost.Value(await host.Preview.PreviewAsync(host.Request(Fashion())));
 
         preview.Considered.Should().Be(5000);
-        preview.Truncated.Should().BeTrue();
+        preview.IsTruncated.Should().BeTrue();
 
         var narrow = PostHost.Value(await host.Preview.PreviewAsync(host.Request(Fashion()) with { SinceUtc = host.Clock.GetUtcNow().AddSeconds(-10) }));
 
         narrow.Considered.Should().Be(10);
-        narrow.Truncated.Should().BeFalse();
+        narrow.IsTruncated.Should().BeFalse();
     }
 
     /// <summary>Seeds, oldest to newest, a marathon, a beauty expo, a high-fashion event, a beauty expo with a fashion show

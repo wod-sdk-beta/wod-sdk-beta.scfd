@@ -110,7 +110,7 @@ function readingOf(post: DemoPost): Pick<PostSourceProcessedPostModel, 'tags' | 
   const at = post.firstSeenAt;
   const tags = (value: Partial<ProcessedTagsModel> & Pick<ProcessedTagsModel, 'answer'>): ProcessedTagsModel => ({
     status: ExtractionStatus.Done,
-    current: true,
+    isCurrent: true,
     domains: [],
     topics: [],
     flags: [],
@@ -352,7 +352,7 @@ function attemptsOf(answer: ProcessedAnswerModel, finalId: string, failedId?: st
     provider: answer.provider,
     model: answer.model,
     promptVersion: answer.promptVersion ?? 1,
-    priced: true,
+    isPriced: true,
   };
   const final: ProcessedAttemptModel = {
     ...call,

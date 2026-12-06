@@ -89,7 +89,7 @@ public sealed class IdentityConsoleTests : IAsyncLifetime
         using var client = Client();
         var access = await DataAsync(await client.GetAsync("/api/console/access"));
 
-        access.GetProperty("identityEnabled").GetBoolean().Should().BeTrue();
+        access.GetProperty("isIdentityEnabled").GetBoolean().Should().BeTrue();
         access.GetProperty("hasAccess").GetBoolean().Should().BeFalse();
         (await DataAsync(await client.GetAsync("/api/identity/session"))).GetProperty("isAuthenticated").GetBoolean().Should().BeFalse();
         (await client.GetAsync("/api/tenants")).StatusCode.Should().Be(HttpStatusCode.Unauthorized);

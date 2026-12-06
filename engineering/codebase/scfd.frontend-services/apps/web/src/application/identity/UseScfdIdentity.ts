@@ -11,7 +11,7 @@ import { ResultExtensions } from '@wow-two-beta/fe/foundation/results';
 import { createScfdClient, type ScfdClient } from '@wow-two-beta/fe-scfd/kit';
 
 interface ConsoleAccess {
-  readonly identityEnabled: boolean;
+  readonly isIdentityEnabled: boolean;
   readonly hasAccess: boolean;
   readonly isOperator: boolean;
   readonly tenantId?: string;
@@ -37,8 +37,8 @@ export function createScfdIdentity(enabled = true) {
       decode: (value) => {
         const data = value as Partial<ConsoleAccess> | null;
         return data &&
-          typeof data.identityEnabled === 'boolean' &&
-          (data.identityEnabled === false ||
+          typeof data.isIdentityEnabled === 'boolean' &&
+          (data.isIdentityEnabled === false ||
             (typeof data.hasAccess === 'boolean' &&
               typeof data.isOperator === 'boolean' &&
               Array.isArray(data.scopes) &&
@@ -48,7 +48,7 @@ export function createScfdIdentity(enabled = true) {
       },
     });
     if (outcome.ok) {
-      identityEnabled.value = outcome.value.identityEnabled;
+      identityEnabled.value = outcome.value.isIdentityEnabled;
       const key = JSON.stringify([outcome.value.tenantId, outcome.value.isOperator, outcome.value.scopes]);
       if (accessKey && accessKey !== key) bridge.scope.invalidate();
       accessKey = key;

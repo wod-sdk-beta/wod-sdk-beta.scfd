@@ -84,7 +84,7 @@ internal sealed partial class PostSearchService(PostgresPostSearchRepository rep
             page = await PageAsync(snapshot, query.Pagination, cancellationToken);
         }
 
-        if (!query.IncludeAnswer)
+        if (!query.ShouldIncludeAnswer)
             return Result<PostSearchResult>.Ok(page);
 
         var answer = await ai.AnswerAsync(criteria, page.Hits, cancellationToken);
@@ -189,7 +189,7 @@ internal sealed partial class PostSearchService(PostgresPostSearchRepository rep
 
         bool requiresText = query.RealEstate is null || query.Mode != PostSearchMode.Text;
         if ((requiresText && string.IsNullOrWhiteSpace(query.SearchText)) || query.SearchText.Length > 400 || query.SearchText.Contains('\0')
-            || !Enum.IsDefined(query.Mode) || query.IncludeAnswer && query.Mode != PostSearchMode.Ai)
+            || !Enum.IsDefined(query.Mode) || query.ShouldIncludeAnswer && query.Mode != PostSearchMode.Ai)
             return AppErrorFactory.Validation("Use a valid mode and searchText up to 400 characters. Text is required for AI search. Answers require AI mode.");
 
         if (query.RealEstate is { } listing && (!Enum.IsDefined(listing.Type)

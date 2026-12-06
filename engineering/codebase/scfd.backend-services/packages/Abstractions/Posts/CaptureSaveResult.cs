@@ -10,8 +10,8 @@ public sealed record CaptureSaveResult
     /// <summary>Gets the new immutable capture, or null when the projection did not change.</summary>
     public Guid? CaptureId { get; init; }
     /// <summary>Gets whether a new capture was written.</summary>
-    public required bool Changed { get; init; }
+    public required bool IsUpdated { get; init; }
 
     /// <summary>Gets whether this capture created a canonical post.</summary>
-    public bool Created { get; init; }
+    public bool IsPostCreated { get; init; }
 }

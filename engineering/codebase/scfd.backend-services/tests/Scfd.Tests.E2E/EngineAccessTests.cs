@@ -59,7 +59,7 @@ public sealed class EngineAccessTests(ScfdApiFixture fixture)
 
         cancelled.GetProperty("status").GetString().Should().Be("cancelled");
 
-        var paused = await DataAsync(await PostAsync(client, $"/api/pipelines/{own.PipelineId}/pause", new { paused = true }));
+        var paused = await DataAsync(await PostAsync(client, $"/api/pipelines/{own.PipelineId}/pause", new { isPaused = true }));
 
         paused.GetProperty("state").GetString().Should().Be("paused");
     }
@@ -263,7 +263,7 @@ public sealed class EngineAccessTests(ScfdApiFixture fixture)
         await ExpectAsync(reader.GetAsync($"/api/posts"), HttpStatusCode.OK);
         await ExpectAsync(reader.GetAsync($"/api/runs?pipelineId={own.PipelineId}"), HttpStatusCode.Forbidden);
         await ExpectAsync(PostAsync(reader, "/api/runs", new { pipelineId = own.PipelineId }), HttpStatusCode.Forbidden);
-        await ExpectAsync(PostAsync(reader, $"/api/pipelines/{own.PipelineId}/pause", new { paused = true }), HttpStatusCode.Forbidden);
+        await ExpectAsync(PostAsync(reader, $"/api/pipelines/{own.PipelineId}/pause", new { isPaused = true }), HttpStatusCode.Forbidden);
         await ExpectAsync(reader.GetAsync($"/api/hosts"), HttpStatusCode.Forbidden);
         await ExpectAsync(PostAsync(reader, "/api/subscriptions", Subscription(own)), HttpStatusCode.Forbidden);
         await ExpectAsync(reader.GetAsync("/api/subscriptions"), HttpStatusCode.Forbidden);

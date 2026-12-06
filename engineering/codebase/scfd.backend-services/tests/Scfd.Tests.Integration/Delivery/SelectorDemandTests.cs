@@ -153,7 +153,7 @@ public sealed class SelectorDemandTests
 
         (await WorkAsync(host, saved.Post.Id, "extract-event")).Should().Be(0, "a sports selector wants no fashion extraction");
 
-        PostHost.Value(await host.Delivery.SetSelectorAsync(subscription.Id, new SelectorChange { Selector = Fashion }));
+        PostHost.Value(await host.Delivery.SetSelectorAsync(subscription.Id, new SelectorUpdate { Selector = Fashion }));
 
         (await WorkAsync(host, saved.Post.Id, "extract-event")).Should().Be(1);
     }
@@ -282,7 +282,7 @@ public sealed class SelectorDemandTests
         var demand = provider.GetRequiredService<IPostExtractionDemand>();
         (await demand.WantedAsync()).Should().Equal(In("event:style-fashion"));
 
-        PostHost.Value(await delivery.SetSelectorAsync(subscription.Id, new SelectorChange { Selector = Sports }));
+        PostHost.Value(await delivery.SetSelectorAsync(subscription.Id, new SelectorUpdate { Selector = Sports }));
 
         (await demand.WantedAsync()).Should().Equal(In("event:sports"),
             "the hook refreshed the cached demand at once, and found no extraction broker to queue with");

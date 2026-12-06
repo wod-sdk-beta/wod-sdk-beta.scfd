@@ -48,7 +48,7 @@ describe('standalone demo client', () => {
       lastPostFollowUpCapture: { status: 'partial', newPosts: 4 },
     });
     expect(afisha.newPostsDaily).toHaveLength(14);
-    expect(afisha.sections.filter((section) => section.collecting)).toHaveLength(2);
+    expect(afisha.sections.filter((section) => section.isCollecting)).toHaveLength(2);
     expect(overview.value.filter((source) => !source.lastPostFollowUpCapture)).toHaveLength(11);
     const publishers = await api.listPostPublishers();
     expect(publishers.ok && publishers.value.map((publisher) => publisher.name)).toContain('Teplo');
@@ -178,10 +178,10 @@ describe('standalone demo client', () => {
 
     expect(whole.counts.all).toBe(whole.totalCount);
     expect(whole.counts.pipelines.reduce((sum, pipeline) => sum + pipeline.all, 0)).toBe(whole.counts.all);
-    expect(whole.items.find((run) => run.completionReason === RunReason.PageLimit)?.needsAttention).toBe(false);
-    const attention = await read({ needsAttention: true });
+    expect(whole.items.find((run) => run.completionReason === RunReason.PageLimit)?.isAttentionNeeded).toBe(false);
+    const attention = await read({ isAttentionNeeded: true });
     expect(attention.items.length).toBeGreaterThan(0);
-    expect(attention.items.every((run) => run.needsAttention && run.status === 'failed')).toBe(true);
+    expect(attention.items.every((run) => run.isAttentionNeeded && run.status === 'failed')).toBe(true);
     expect(attention.totalCount).toBe(whole.counts.needsAttention);
     expect(attention.counts).toEqual(whole.counts);
     const section = whole.counts.pipelines[0]!;

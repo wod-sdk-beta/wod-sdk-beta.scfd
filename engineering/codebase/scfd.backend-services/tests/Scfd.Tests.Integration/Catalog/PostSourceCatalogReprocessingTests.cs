@@ -27,7 +27,7 @@ public sealed class PostSourceCatalogReprocessingTests
 
         var byPost = (await Reruns(host).RerunAsync(new PostRerunRequest { PostIds = [saved], UseCases = [PostTagsConstants.UseCase] })).ValueOrThrow();
         var byPostSource = (await Reruns(host).RerunAsync(new PostRerunRequest { PostSourceIds = [host.PostSourceId], UseCases = [PostTagsConstants.UseCase] })).ValueOrThrow();
-        var everything = (await Reruns(host).RerunAsync(new PostRerunRequest { AllPostSources = true, UseCases = [PostTagsConstants.UseCase] })).ValueOrThrow();
+        var everything = (await Reruns(host).RerunAsync(new PostRerunRequest { ShouldIncludeAllPostSources = true, UseCases = [PostTagsConstants.UseCase] })).ValueOrThrow();
 
         foreach (var run in new[] { byPost, byPostSource, everything })
             (run.Queued, run.Refused).Should().Be((0, 1), $"the {run.Scope} scope reads the source as off");

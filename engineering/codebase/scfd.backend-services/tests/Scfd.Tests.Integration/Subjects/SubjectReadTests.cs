@@ -144,7 +144,7 @@ public sealed class SubjectReadTests
         (await host.Subjects().MergeAsync(three, one)).ValueOrThrow();
         (await host.Subjects().SplitAsync(one, two)).ValueOrThrow();
 
-        (await host.Subjects().SplitAsync(two, one)).ValueOrThrow().Created.Should().BeFalse();
+        (await host.Subjects().SplitAsync(two, one)).ValueOrThrow().IsCreated.Should().BeFalse();
 
         var changes = (await PollAsync(host, page => page.Data.Count >= before + 6)).Data.Skip((int)before).ToList();
 

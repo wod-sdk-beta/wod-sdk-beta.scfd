@@ -28,12 +28,12 @@ internal sealed class MarketplaceRequestHandler(MarketplaceProvisioner provision
         if (MarketplaceProfiles.Find(profile) is not { } found)
             return AppResult<MarketplaceSetup>.Fail(AppErrorFactory.NotFound($"No marketplace profile {profile}."));
 
-        if (request.IssueKey && request.RotateKey)
+        if (request.ShouldIssueKey && request.ShouldRotateKey)
             return AppResult<MarketplaceSetup>.Fail(AppErrorFactory.Validation("Ask for issueKey or rotateKey, not both."));
 
-        var keys = request.RotateKey ? MarketplaceKeyAction.Rotate : request.IssueKey ? MarketplaceKeyAction.Issue : MarketplaceKeyAction.None;
+        var keys = request.ShouldRotateKey ? MarketplaceKeyAction.Rotate : request.ShouldIssueKey ? MarketplaceKeyAction.Issue : MarketplaceKeyAction.None;
 
-        return (await provisioner.EnsureAsync(found, request.EnableSchedules, keys, request.AllowAi, request.ModelProcessing, cancellationToken)).ToAppResult();
+        return (await provisioner.EnsureAsync(found, request.ShouldEnableSchedules, keys, request.IsAiAllowed, request.ModelProcessing, cancellationToken)).ToAppResult();
     }
 
     public async ValueTask<AppResult<MarketplaceStatus>> HandleAsync(ReadMarketplaceStatusQuery message, CancellationToken cancellationToken)

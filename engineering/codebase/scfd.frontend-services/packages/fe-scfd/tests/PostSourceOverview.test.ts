@@ -49,7 +49,7 @@ function runOf(status: string, minutesAgo: number, reason?: RunReason): PostSour
 const quiet = (kind: PostSourceStageSummaryModel['kind']): PostSourceStageSummaryModel => ({
   kind,
   mode: 'onDemand',
-  overdue: false,
+  isOverdue: false,
 });
 
 /** A section with the given stages; the rest are on demand and have not run. */
@@ -106,7 +106,7 @@ describe('attention', () => {
           kind: 'postPreviewCapture',
           mode: 'scheduled',
           every: 'PT15M',
-          overdue: false,
+          isOverdue: false,
           lastRun: runOf('failed', 35, RunReason.SourceOutcome),
         },
         {
@@ -376,7 +376,7 @@ describe('the summary read', () => {
     for (const broken of [
       [],
       { ...body, sections: undefined },
-      { ...body, sections: [{ ...sectionOf('a'), stages: [{ kind: 'capture', mode: 'onDemand', overdue: false }] }] },
+      { ...body, sections: [{ ...sectionOf('a'), stages: [{ kind: 'capture', mode: 'onDemand', isOverdue: false }] }] },
       { ...body, attention: [{ kind: 'backlog', severity: 'info' }] },
     ]) {
       const client = createScfdClient({ fetch: vi.fn(async () => Response.json({ data: broken })) });
@@ -388,8 +388,8 @@ describe('the summary read', () => {
 const section = {
   pipelineId: 'concerts',
   name: 'Anons · Concerts',
-  collecting: false,
-  paused: false,
+  isCollecting: false,
+  isPaused: false,
   posts: 0,
   subscribers: 0,
 } satisfies PostSourceOverviewModel['sections'][number];

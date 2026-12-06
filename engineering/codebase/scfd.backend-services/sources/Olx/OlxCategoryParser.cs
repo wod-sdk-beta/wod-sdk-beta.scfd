@@ -35,7 +35,7 @@ internal sealed class OlxCategoryParser
             NativeId = entry.NativeId,
             Labels = entry.Labels,
             Route = entry.Route,
-            InPicker = entry.InPicker,
+            IsInPicker = entry.IsInPicker,
         });
 
         return SourceCategoryTree.Load(new Uri(file.BaseUrl), nodes);
@@ -60,6 +60,6 @@ internal sealed class OlxCategoryParser
 
         public required string Route { get; init; }
 
-        public required bool InPicker { get; init; }
+        public required bool IsInPicker { get; init; }
     }
 }

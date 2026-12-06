@@ -91,7 +91,7 @@ public sealed class TelegramSourceAdapterTests
         model.Readiness.Should().Be(PostSourceReadiness.Ready);
         model.ScopeSchema.GetProperty("properties").GetProperty("url").GetProperty("const").GetString().Should().Be("https://t.me/s/demo_channel");
         model.ScopeSchema.GetProperty("limits").GetProperty("maxPages").GetProperty("maximum").GetInt32().Should().Be(3);
-        model.PostView.ShowSourceText.Should().BeTrue();
+        model.PostView.ShouldShowSourceText.Should().BeTrue();
     }
 
     [Fact]

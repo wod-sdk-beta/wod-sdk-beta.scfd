@@ -70,7 +70,7 @@ public static class PostSourceSummaryRules
             LastRun = lastRun,
             ActiveRun = activeRun,
             NextDueAt = due,
-            Overdue = every is { } interval && due is { } next && now - next > interval,
+            IsOverdue = every is { } interval && due is { } next && now - next > interval,
             Pending = stage == WorkKind.PostFollowUpCapture ? pending ?? 0 : null,
             Failed = stage == WorkKind.PostFollowUpCapture ? failed ?? 0 : null,
         };

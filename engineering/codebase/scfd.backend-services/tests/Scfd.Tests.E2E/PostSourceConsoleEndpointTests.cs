@@ -84,7 +84,7 @@ public sealed class PostSourceConsoleEndpointTests(ScfdApiFixture fixture)
         overview.GetProperty("state").GetString().Should().Be("healthy");
         overview.GetProperty("newPostsDaily").EnumerateArray().Select(day => day.GetInt32()).Should().HaveCount(14).And.OnlyContain(day => day == 0);
         var section = overview.GetProperty("sections").EnumerateArray().Single();
-        Keys(section).Should().BeEquivalentTo("pipelineId", "name", "url", "collecting", "paused", "postFollowUpCaptureKind", "captureEvery", "checkEvery", "maxPages",
+        Keys(section).Should().BeEquivalentTo("pipelineId", "name", "url", "isCollecting", "isPaused", "postFollowUpCaptureKind", "captureEvery", "checkEvery", "maxPages",
             "posts", "subscribers");
         section.GetProperty("captureEvery").GetString().Should().Be("PT6H");
         section.GetProperty("checkEvery").GetString().Should().Be("P1D");

@@ -46,7 +46,7 @@ internal sealed partial class ModulePostBroker
         await DeliveryEventWriter.AppendAsync(connection, transaction, resolved, DeliveryEventType.PostChanged, null, null, now, postFilters, cancellationToken);
         await transaction.CommitAsync(cancellationToken);
 
-        return Result<PostMergeModel>.Ok(new PostMergeModel { Id = mergeId, SurvivorId = survivorId, LoserId = loserId, Undone = false });
+        return Result<PostMergeModel>.Ok(new PostMergeModel { Id = mergeId, SurvivorId = survivorId, LoserId = loserId, IsUndone = false });
     }
 
     /// <inheritdoc />
@@ -72,7 +72,7 @@ internal sealed partial class ModulePostBroker
         {
             await transaction.CommitAsync(cancellationToken);
 
-            return Result<PostMergeModel>.Ok(new PostMergeModel { Id = mergeId, SurvivorId = survivorId, LoserId = loserId, Undone = true });
+            return Result<PostMergeModel>.Ok(new PostMergeModel { Id = mergeId, SurvivorId = survivorId, LoserId = loserId, IsUndone = true });
         }
 
         var now = Now();
@@ -91,6 +91,6 @@ internal sealed partial class ModulePostBroker
         await DeliveryEventWriter.AppendAsync(connection, transaction, loser, DeliveryEventType.PostUnmerged, null, null, now, postFilters, cancellationToken);
         await transaction.CommitAsync(cancellationToken);
 
-        return Result<PostMergeModel>.Ok(new PostMergeModel { Id = mergeId, SurvivorId = survivorId, LoserId = loserId, Undone = true });
+        return Result<PostMergeModel>.Ok(new PostMergeModel { Id = mergeId, SurvivorId = survivorId, LoserId = loserId, IsUndone = true });
     }
 }

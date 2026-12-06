@@ -64,13 +64,13 @@ export function errorKindWords(kind?: CallErrorKind) {
 }
 
 /** The cost of a call as the page shows it: an unpriced route's call reads `unpriced`, never `$0`. */
-export function attemptCostText(attempt: Pick<ProcessedAttemptModel, 'costMicroUsd' | 'priced'>) {
-  return attempt.priced ? costText(attempt.costMicroUsd) : 'unpriced';
+export function attemptCostText(attempt: Pick<ProcessedAttemptModel, 'costMicroUsd' | 'isPriced'>) {
+  return attempt.isPriced ? costText(attempt.costMicroUsd) : 'unpriced';
 }
 
 /** The summed cost of several calls, or none when none was priced. */
 export function totalCostText(attempts: readonly ProcessedAttemptModel[]) {
-  const priced = attempts.filter((attempt) => attempt.priced);
+  const priced = attempts.filter((attempt) => attempt.isPriced);
   return priced.length ? costText(priced.reduce((sum, attempt) => sum + attempt.costMicroUsd, 0)) : undefined;
 }
 

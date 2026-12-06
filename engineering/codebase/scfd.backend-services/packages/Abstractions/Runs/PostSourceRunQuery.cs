@@ -18,7 +18,7 @@ public sealed record PostSourceRunQuery
 
     /// <summary>Gets whether to keep only the runs that need attention (<see langword="true"/>) or only the others
     /// (<see langword="false"/>); none keeps both. <see cref="RunAttention.Matches"/> decides.</summary>
-    public bool? NeedsAttention { get; init; }
+    public bool? IsAttentionNeeded { get; init; }
 
     /// <summary>Gets the first moment of the half-open range <c>[From, To)</c> the runs finished in; none leaves the range
     /// open below. A range keeps finished runs only, by <c>finished_at</c>, the time the summary's activity grid buckets its

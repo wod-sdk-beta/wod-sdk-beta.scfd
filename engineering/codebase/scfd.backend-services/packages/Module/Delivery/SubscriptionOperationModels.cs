@@ -21,10 +21,10 @@ public sealed record SelectorDiffRequest
     public int Limit { get; init; } = 50;
 
     /// <summary>Gets whether to list disagreements at all; false answers with the counts alone.</summary>
-    public bool Items { get; init; } = true;
+    public bool ShouldIncludeItems { get; init; } = true;
 
     /// <summary>Gets whether the list also names the posts the selector cannot judge yet, after the disagreements.</summary>
-    public bool IncludePending { get; init; }
+    public bool ShouldIncludePending { get; init; }
 }
 
 /// <summary>Represents the counts and the disagreements of a selector subscription set against a filter.</summary>
@@ -154,7 +154,7 @@ public sealed record SelectorAdoptRequest
     public required IReadOnlyList<Guid> FromSubscriptionIds { get; init; }
 
     /// <summary>Gets whether to count what would be written and roll it back.</summary>
-    public bool DryRun { get; init; }
+    public bool IsDryRun { get; init; }
 }
 
 /// <summary>Represents what an adoption considered and wrote.</summary>
@@ -180,5 +180,5 @@ public sealed record SelectorAdoptModel
     public int Pending { get; init; }
 
     /// <summary>Gets whether the counts come from a dry run that was rolled back.</summary>
-    public bool DryRun { get; init; }
+    public bool IsDryRun { get; init; }
 }

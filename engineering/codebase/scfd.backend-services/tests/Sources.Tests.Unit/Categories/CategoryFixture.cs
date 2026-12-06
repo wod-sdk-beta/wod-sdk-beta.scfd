@@ -74,7 +74,7 @@ internal static class CategoryFixture
             NativeId = nativeId,
             Labels = new Dictionary<string, string> { ["uz"] = key, ["ru"] = key },
             Route = route,
-            InPicker = true,
+            IsInPicker = true,
         };
     }
 

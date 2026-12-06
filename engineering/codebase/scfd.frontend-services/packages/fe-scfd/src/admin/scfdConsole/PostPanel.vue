@@ -144,8 +144,8 @@ const images = computed(() => {
   return urls.map(imageSrcOf).filter((url): url is string => !!url);
 });
 const kind = computed(() => base.value?.kind ?? 'post');
-const hasGallery = computed(() => view.value?.showPhotos !== false && images.value.length > 0);
-const capturedText = computed(() => (view.value?.showSourceText ? base.value?.text : undefined));
+const hasGallery = computed(() => view.value?.shouldShowPhotos !== false && images.value.length > 0);
+const capturedText = computed(() => (view.value?.shouldShowSourceText ? base.value?.text : undefined));
 /** Whether the main column has anything; without it the side panels take the whole width. */
 const hasMain = computed(() => hasGallery.value || !!listing.value || !!capturedText.value);
 const flags = computed(() => listed.value?.captureFlags ?? []);

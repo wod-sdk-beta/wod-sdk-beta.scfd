@@ -62,7 +62,7 @@ internal sealed partial class PostReprocessingBroker(
                     cancellationToken);
             await PostgresReprocessingRepository.SaveCountsAsync(connection, transaction, runId, counts, cancellationToken);
             // A dry run takes the same path and rolls it back, so its counts are exactly what a run would queue.
-            if (request.DryRun)
+            if (request.IsDryRun)
                 await transaction.RollbackAsync(cancellationToken);
             else
                 await transaction.CommitAsync(cancellationToken);
@@ -74,10 +74,10 @@ internal sealed partial class PostReprocessingBroker(
 
         return Result<PostRerunModel>.Ok(new PostRerunModel
         {
-            RunId = request.DryRun ? null : runId, DryRun = request.DryRun, Scope = scope.Name, UseCases = useCases,
+            RunId = request.IsDryRun ? null : runId, IsDryRun = request.IsDryRun, Scope = scope.Name, UseCases = useCases,
             Queued = counts.Values.Sum(count => count.Queued), Skipped = counts.Values.Sum(count => count.Skipped),
             Refused = counts.Values.Sum(count => count.Refused), EstimatedCostMicroUsd = estimates.Length > 0 ? estimates.Sum() : null,
-            ByUseCase = counts, CreatedAtUtc = now, Budget = request.DryRun ? await budget.ReadAsync(cancellationToken) : null,
+            ByUseCase = counts, CreatedAtUtc = now, Budget = request.IsDryRun ? await budget.ReadAsync(cancellationToken) : null,
         });
     }
 
@@ -94,7 +94,7 @@ internal sealed partial class PostReprocessingBroker(
             RunId = runId, Scope = run.Scope, UseCases = run.UseCases, SinceUtc = run.Since, PromptBefore = run.PromptBefore,
             RequestedBy = run.By, CreatedAtUtc = run.At,
             Requested = StoreJson.Read(run.Counts, new SortedDictionary<string, PostRerunCounts>(StringComparer.Ordinal)),
-            Remaining = remaining, Done = remaining.Count == 0,
+            Remaining = remaining, IsDone = remaining.Count == 0,
         });
     }
 
@@ -163,14 +163,14 @@ internal sealed partial class PostReprocessingBroker(
 
         return Result<PostEvalSetModel>.Ok(new PostEvalSetModel
         {
-            Set = request.Set, UseCase = request.UseCase, Created = created, Sampled = sampled.Count, Added = added.Count,
+            Set = request.Set, UseCase = request.UseCase, IsCreated = created, Sampled = sampled.Count, Added = added.Count,
             Skipped = sampled.Count - added.Count, ItemIds = added,
         });
     }
 
     private static AppError? Validate(PostRerunRequest request)
     {
-        int scopes = (request.PostIds.Count > 0 ? 1 : 0) + (request.PostSourceIds.Count > 0 ? 1 : 0) + (request.AllPostSources ? 1 : 0);
+        int scopes = (request.PostIds.Count > 0 ? 1 : 0) + (request.PostSourceIds.Count > 0 ? 1 : 0) + (request.ShouldIncludeAllPostSources ? 1 : 0);
 
         if (scopes != 1)
             return AppErrorFactory.Validation("Name posts, list sources or pick all sources: exactly one scope.");

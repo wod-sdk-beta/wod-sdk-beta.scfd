@@ -73,7 +73,7 @@ public sealed class PostSourceRunPagesTests
         read.Zip(read.Skip(1)).Should().OnlyContain(pair => pair.First.QueuedAtUtc > pair.Second.QueuedAtUtc
             || pair.First.QueuedAtUtc == pair.Second.QueuedAtUtc && pair.First.Id.CompareTo(pair.Second.Id) > 0,
             "pages follow the queue time, then the run id, both descending");
-        read.Count(run => run.NeedsAttention).Should().Be(attention);
+        read.Count(run => run.IsAttentionNeeded).Should().Be(attention);
 
         var middle = read[RunCount / 2];
         foreach (var (label, flag, after) in new (string, bool?, RunModel?)[] { ("first page", null, null), ("a later page", null, middle),

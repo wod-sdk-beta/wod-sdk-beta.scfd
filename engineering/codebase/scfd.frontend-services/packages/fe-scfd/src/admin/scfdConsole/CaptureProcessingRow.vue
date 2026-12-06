@@ -158,7 +158,7 @@ const markLines = computed(() =>
       </dl>
       <p v-if="props.result.output == null" class="text-sm text-muted-foreground">
         {{
-          props.result.requiresReview
+          props.result.isReviewRequired
             ? 'Automatic retries stopped. Review the run before processing a new capture or prompt version.'
             : 'No completed output was saved for this attempt. See the run for its progress or error.'
         }}

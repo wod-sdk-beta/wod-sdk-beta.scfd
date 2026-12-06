@@ -10,7 +10,7 @@ public sealed record PostSourceCapabilitiesModel
     /// <summary>Gets the selected adapter key, or null when none serves the source.</summary>
     public string? AdapterKey { get; init; }
     /// <summary>Gets whether the runtime enforces section paths on collection targets.</summary>
-    public bool SupportsPathScope => true;
+    public bool CanScopeByPath => true;
     /// <summary>Gets the work kinds declared by the selected adapter.</summary>
     public required IReadOnlyList<WorkKind> WorkKinds { get; init; }
     /// <summary>Gets the adapter's safe configuration metadata.</summary>

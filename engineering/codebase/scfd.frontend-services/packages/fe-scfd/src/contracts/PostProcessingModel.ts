@@ -9,6 +9,6 @@ export interface PostProcessingModel {
   readonly isCurrent: boolean;
   readonly processedAtUtc?: string | null;
   readonly runStatus: RunStatus;
-  readonly requiresReview?: boolean;
+  readonly isReviewRequired?: boolean;
   readonly output?: unknown;
 }

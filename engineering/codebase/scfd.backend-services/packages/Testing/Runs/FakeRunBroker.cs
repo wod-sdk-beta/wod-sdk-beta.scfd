@@ -122,11 +122,11 @@ public sealed class FakeRunBroker(FakeRegistrationBroker registry, TimeProvider?
             history = [.. runs.Values.Where(run => pipelines.Contains(run.PipelineId))];
 
         var counts = PostSourceRunCounts.Of([.. pipelines.Select(pipeline => new PostSourceRunPipelineCount(pipeline,
-            history.Count(run => run.PipelineId == pipeline), history.Count(run => run.PipelineId == pipeline && run.NeedsAttention)))]);
+            history.Count(run => run.PipelineId == pipeline), history.Count(run => run.PipelineId == pipeline && run.IsAttentionNeeded)))]);
         // A range keeps the runs that finished in [From, To), as the summary's activity grid counts its days.
         bool ranged = query.From is not null || query.To is not null;
         var matching = history.Where(run => (query.PipelineId is not { } pipelineId || run.PipelineId == pipelineId)
-            && (query.NeedsAttention is not { } needsAttention || run.NeedsAttention == needsAttention)
+            && (query.IsAttentionNeeded is not { } needsAttention || run.IsAttentionNeeded == needsAttention)
             && (!ranged || run.FinishedAtUtc is { } finished && (query.From is not { } from || finished >= from)
                 && (query.To is not { } to || finished < to))).ToList();
         var request = new TokenPageApiRequest
@@ -137,7 +137,7 @@ public sealed class FakeRunBroker(FakeRegistrationBroker registry, TimeProvider?
         var page = matching.ToTokenPage(run => run.QueuedAtUtc, run => run.Id, request, descending: true, maxPageSize: PostSourceRunQuery.MaxPageSize);
 
         return Result<PostSourceRunPage>.Ok(new PostSourceRunPage(page.Items, page.PageSize, page.NextPageToken,
-            ranged ? matching.Count : counts.Matching(query.PipelineId, query.NeedsAttention), counts));
+            ranged ? matching.Count : counts.Matching(query.PipelineId, query.IsAttentionNeeded), counts));
     }
 
     /// <summary>Adds runs to the history as a worker would have left them — finished, failed or partial, at their own queue

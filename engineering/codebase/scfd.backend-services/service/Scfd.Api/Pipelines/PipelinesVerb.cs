@@ -205,7 +205,7 @@ public static partial class PipelinesVerb
         if (!workerEnabled)
             await error.WriteLineAsync(WorkerOffWarning);
 
-        return new { pipelineId, runId = started.Id, kind = Snake(started.Kind), status = Snake(started.Status), workerEnabled };
+        return new { pipelineId, runId = started.Id, kind = Snake(started.Kind), status = Snake(started.Status), isWorkerEnabled = workerEnabled };
     }
 
     /// <summary>Cancels a queued, running or paused run; a finished one, or one that finishes before the cancel lands, is refused.</summary>
@@ -343,7 +343,7 @@ public static partial class PipelinesVerb
                 {
                     host = lane.HostKey,
                     lane = lane.Lane,
-                    paused = lane.PausedUntilUtc > now
+                    isPaused = lane.PausedUntilUtc > now
                         || (Held(lane.HostKey, lane.Lane) && (state.PausedUntil > now || state.RetryAfterUntil > now)),
                     pausedUntilUtc = lane.PausedUntilUtc,
                     consecutiveFailures = lane.ConsecutiveFailures,
@@ -375,7 +375,7 @@ public static partial class PipelinesVerb
             if (host.retryAfterUntilUtc is { } retry && retry > now)
                 await error.WriteLineAsync($"{host.host} paused until {retry.UtcDateTime:yyyy-MM-dd'T'HH:mm'Z'} by the host's Retry-After{held}");
         }
-        await error.WriteLineAsync($"{hosts.Length} host lane(s), {hosts.Count(lane => lane.paused)} paused");
+        await error.WriteLineAsync($"{hosts.Length} host lane(s), {hosts.Count(lane => lane.isPaused)} paused");
 
         return new { hosts };
 
@@ -593,7 +593,7 @@ public static partial class PipelinesVerb
 
     private static object DescribeAutoOff(PipelineAutoOffState state) => new
     {
-        after = state.After, fromDefault = state.FromDefault, failures = state.Failures,
+        after = state.After, isFromDefault = state.FromDefault, failures = state.Failures,
         off = state.Off is { } off ? new { atUtc = off.AtUtc, runId = off.RunId, failures = off.Failures, reason = off.Reason is { } outcome ? Camel(outcome) : null } : null,
     };
 

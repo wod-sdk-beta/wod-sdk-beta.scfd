@@ -35,7 +35,7 @@ public sealed record PostSearchQuery : IIndexedPagination
     public Guid? SearchId { get; init; }
 
     /// <summary>Gets whether a new AI search should generate a cited answer in addition to ranked posts.</summary>
-    public bool IncludeAnswer { get; init; }
+    public bool ShouldIncludeAnswer { get; init; }
 
     /// <inheritdoc />
     int IIndexedPagination.PageIndex => PageToken;

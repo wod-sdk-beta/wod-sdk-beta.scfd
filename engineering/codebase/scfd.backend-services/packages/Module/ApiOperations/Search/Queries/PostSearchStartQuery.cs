@@ -21,7 +21,7 @@ internal sealed record PostSearchStartQuery : IQuery<AppResult<PostSearchResult>
     public required IndexedPaginationModel Pagination { get; init; }
 
     /// <summary>Gets whether the AI search should generate an answer.</summary>
-    public required bool IncludeAnswer { get; init; }
+    public required bool ShouldIncludeAnswer { get; init; }
 
     /// <inheritdoc cref="PostSearchQuery.PostSourceFilter"/>
     public required PostSearchSourceFilter PostSourceFilter { get; init; }

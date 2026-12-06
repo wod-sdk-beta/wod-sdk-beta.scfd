@@ -15,7 +15,7 @@ afterEach(() => {
 
 const stage: PipelineStageModel = {
   kind: 'postPreviewCapture',
-  available: true,
+  isAvailable: true,
   options: { batchSize: 5 },
   runs: [],
 };

@@ -102,7 +102,7 @@ export interface RunModel {
    * Mirrors `RunModel.NeedsAttention` (`RunAttention.Matches`): failed, interrupted, or partial for a reason other than
    * `pageLimit` / `itemLimit`. A server that predates the field leaves it out.
    */
-  readonly needsAttention?: boolean;
+  readonly isAttentionNeeded?: boolean;
 }
 
 /** Mirrors the queue and refusal state of one source host lane. */

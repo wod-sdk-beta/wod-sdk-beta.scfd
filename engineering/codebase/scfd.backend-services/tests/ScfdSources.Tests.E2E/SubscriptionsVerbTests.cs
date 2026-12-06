@@ -124,7 +124,7 @@ public sealed class SubscriptionsVerbTests
         var counts = Last(set.Output);
         counts.GetProperty("subscriptionId").GetGuid().Should().Be(subscription.Id);
         counts.GetProperty("selectorVersion").GetInt32().Should().Be(2);
-        counts.GetProperty("changed").GetBoolean().Should().BeTrue();
+        counts.GetProperty("isUpdated").GetBoolean().Should().BeTrue();
         counts.GetProperty("windowSinceUtc").GetDateTimeOffset().Date.Should().Be(sinceDate);
         (counts.GetProperty("considered").GetInt32(), counts.GetProperty("newMatches").GetInt32(), counts.GetProperty("unmatched").GetInt32(),
             counts.GetProperty("rematched").GetInt32(), counts.GetProperty("pending").GetInt32()).Should().Be((8, 0, 1, 0, 1),
@@ -156,7 +156,7 @@ public sealed class SubscriptionsVerbTests
         same.Exit.Should().Be(0, same.Error);
         var counts = Last(same.Output);
         counts.GetProperty("selectorVersion").GetInt32().Should().Be(1);
-        counts.GetProperty("changed").GetBoolean().Should().BeFalse();
+        counts.GetProperty("isUpdated").GetBoolean().Should().BeFalse();
         counts.GetProperty("considered").GetInt32().Should().Be(0);
         same.Error.Should().Contain("selector unchanged at v1");
         (await world.CountAsync("SELECT count(*) FROM scfd.subscription_selectors WHERE subscription_id=@id", subscription.Id)).Should().Be(1);
@@ -442,7 +442,7 @@ public sealed class SubscriptionsVerbTests
     {
         var result = Last(output);
         return (result.GetProperty("considered").GetInt32(), result.GetProperty("alreadyHeld").GetInt32(), result.GetProperty("unmatched").GetInt32(),
-            result.GetProperty("new").GetInt32(), result.GetProperty("pending").GetInt32(), result.GetProperty("dryRun").GetBoolean());
+            result.GetProperty("new").GetInt32(), result.GetProperty("pending").GetInt32(), result.GetProperty("isDryRun").GetBoolean());
     }
 
     /// <summary>The posts every case shares: Ocharo's selector in miniature (style-fashion without beauty, the apparel industry, the

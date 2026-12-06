@@ -80,7 +80,7 @@ const runway: PostSourceProcessedPostModel = {
   imageUrl: 'https://www.afisha.uz/media/runway.jpg',
   tags: {
     status: 'done',
-    current: true,
+    isCurrent: true,
     subjectType: 'event',
     domains: [
       { key: 'style-fashion/womens-fashion', label: "Women's Fashion", primary: true },
@@ -139,7 +139,7 @@ const essay: PostSourceProcessedPostModel = {
   state: 'live',
   tags: {
     status: 'done',
-    current: true,
+    isCurrent: true,
     subjectType: 'none',
     domains: [],
     topics: [],
@@ -157,7 +157,7 @@ const showroom: PostSourceProcessedPostModel = {
   language: 'uz',
   tags: {
     status: 'done',
-    current: false,
+    isCurrent: false,
     subjectType: 'event',
     domains: [
       { key: 'style-fashion/designer-clothing', label: 'Designer Clothing', primary: true },
@@ -193,7 +193,7 @@ const mystery: PostSourceProcessedPostModel = {
   tags: {
     status: 'failed',
     error: 'providerUnavailable',
-    current: true,
+    isCurrent: true,
     domains: [],
     topics: [],
     flags: [],
@@ -210,7 +210,7 @@ const flat: PostSourceProcessedPostModel = {
   state: 'live',
   tags: {
     status: 'done',
-    current: true,
+    isCurrent: true,
     subjectType: 'listing',
     domains: [{ key: 'real-estate', label: 'Real estate', primary: true }],
     topics: ['rent'],

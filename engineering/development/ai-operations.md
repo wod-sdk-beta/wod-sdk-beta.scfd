@@ -70,12 +70,12 @@ dotnet Scfd.Api.dll processing status --run <run-id>
 
 | Route | Verb | Does |
 |---|---|---|
-| `POST api/processing/reruns` | `processing rerun` | queues a re-run (`202`, with `runId` and its status route), or counts and prices it (`dryRun`, `200`) |
+| `POST api/processing/reruns` | `processing rerun` | queues a re-run (`202`, with `runId` and its status route), or counts and prices it (`isDryRun`, `200`) |
 | `GET api/processing/reruns/{runId}` | `processing status --run` | the counts the run queued with, and per work kind the rows still waiting, running or retrying with their last errors |
 
 Both are operator only (`harvest:manage-storage`: operator only, no scope); a tenant key gets `403`.
 
-- **Scope**, exactly one: `postIds` (`--posts`, at most 1,000), `postSourceIds` (`--sources`, at most 100) or `allPostSources`
+- **Scope**, exactly one: `postIds` (`--posts`, at most 1,000), `postSourceIds` (`--sources`, at most 100) or `shouldIncludeAllPostSources`
   (`--all-sources`).
 - **Filters**: `sinceUtc` (`--since`) keeps posts whose last change is that late; `promptBefore` (`--prompt-before`)
   keeps posts whose done answer for the current title and text came from an older prompt version; `useCases`

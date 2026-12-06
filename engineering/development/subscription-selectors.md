@@ -69,7 +69,7 @@ read the stored selector with `selector`, edit it and send it back.
   longer match arrive as `post.unmatched` (reason `resync`), unmatched ones that match again as `post.changed`
   (`resync`), new matches as `post.new` (`backfill`).
 - The window judges the tenant's copy of each post, as § Preview does.
-- stdout: `{ subscriptionId, name, selectorVersion, changed, windowSinceUtc, considered, newMatches, unmatched, rematched, pending }`.
+- stdout: `{ subscriptionId, name, selectorVersion, isUpdated, windowSinceUtc, considered, newMatches, unmatched, rematched, pending }`.
   `--by` (default `operator`) lands in the version's history row, `scfd.subscription_selectors.updated_by`.
 - An archived subscription keeps its selector: the change is refused.
 
@@ -79,7 +79,7 @@ Counts what the saved selector would deliver over the pool's live posts that cha
 days, at most 365; at most 5,000 posts, `truncated` past it), before or after a change. It reads the subscription's own
 tenant and judges each post as delivery does.
 
-- stdout: `{ subscription, selectorVersion, sinceUtc, considered, tagged, matched, noMatch, pending, truncated, postSources, clauses, samples, nearMisses }`.
+- stdout: `{ subscription, selectorVersion, sinceUtc, considered, tagged, matched, noMatch, pending, isTruncated, postSources, clauses, samples, nearMisses }`.
   `tagged` over `considered` is the coverage; `postSources` counts per source of each post's context link, so a post no
   source clause admits is in `considered` and in no source row.
 - `clauses`: per subject term (`domain:…`, `topic:…`) the matched posts that stop matching without it (`adds`), per
@@ -122,7 +122,7 @@ adopter.
   learned from the selector; passes → `post.new` (`backfill`); pending → counted and given nothing until its tags arrive.
 - Item ids carry `:s{version}` (`contract.md` § Event additions). `--dry-run` counts what would be written and rolls back;
   a second run writes nothing (everything it wrote is `alreadyHeld`; pending posts are counted again).
-- stdout: `{ into, intoId, from, considered, alreadyHeld, unmatched, new, pending, dryRun }`.
+- stdout: `{ into, intoId, from, considered, alreadyHeld, unmatched, new, pending, isDryRun }`.
 
 ## Provisioning and switching a consumer
 

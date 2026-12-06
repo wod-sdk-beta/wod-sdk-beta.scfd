@@ -164,10 +164,10 @@ internal sealed class ModuleDeliveryBroker(
     }
 
     /// <inheritdoc />
-    public async Task<Result<SelectorChangeModel>> SetSelectorAsync(Guid subscriptionId, SelectorChange change, CancellationToken cancellationToken = default)
+    public async Task<Result<SelectorUpdateModel>> SetSelectorAsync(Guid subscriptionId, SelectorUpdate change, CancellationToken cancellationToken = default)
     {
-        if (change?.Selector is null) return Invalid<SelectorChangeModel>("A selector change needs its selector.");
-        if (change.UpdatedBy is { Length: > 200 }) return Invalid<SelectorChangeModel>("The changer's name is too long.");
+        if (change?.Selector is null) return Invalid<SelectorUpdateModel>("A selector change needs its selector.");
+        if (change.UpdatedBy is { Length: > 200 }) return Invalid<SelectorUpdateModel>("The changer's name is too long.");
 
         await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
         await using var transaction = await connection.BeginTransactionAsync(cancellationToken);
@@ -181,39 +181,39 @@ internal sealed class ModuleDeliveryBroker(
                          "SELECT kind,state,schema,context::text,selector_version FROM scfd.subscriptions WHERE id=@id", ("id", subscriptionId)))
         await using (var reader = await command.ExecuteReaderAsync(cancellationToken))
         {
-            if (!await reader.ReadAsync(cancellationToken)) return Missing<SelectorChangeModel>("Subscription not found.");
+            if (!await reader.ReadAsync(cancellationToken)) return Missing<SelectorUpdateModel>("Subscription not found.");
 
             kind = reader.GetString(0); state = reader.GetString(1); schema = reader.IsDBNull(2) ? null : reader.GetString(2);
             context = StoreJson.Read(reader.GetString(3), new Dictionary<string, string>());
             storedVersion = reader.IsDBNull(4) ? null : reader.GetInt32(4);
         }
 
-        if (kind != "selector" || storedVersion is not { } version) return Invalid<SelectorChangeModel>("Only a selector subscription has a selector.");
-        if (state == "archived") return Conflict<SelectorChangeModel>("An archived subscription cannot change its selector.");
+        if (kind != "selector" || storedVersion is not { } version) return Invalid<SelectorUpdateModel>("Only a selector subscription has a selector.");
+        if (state == "archived") return Conflict<SelectorUpdateModel>("An archived subscription cannot change its selector.");
 
         var selector = SelectorRules.Normalize(change.Selector);
 
         if (await PostgresSelectorRepository.ValidateAsync(connection, transaction, selector, cancellationToken) is { } problem)
-            return Invalid<SelectorChangeModel>(problem);
+            return Invalid<SelectorUpdateModel>(problem);
 
         var now = Now();
         var window = change.WindowSinceUtc?.ToUniversalTime() ?? now.AddDays(-SelectorRules.DefaultWindowDays);
 
-        if (window > now) return Invalid<SelectorChangeModel>("The window's lower bound cannot be in the future.");
+        if (window > now) return Invalid<SelectorUpdateModel>("The window's lower bound cannot be in the future.");
         if (window < now.AddDays(-SelectorRules.MaxWindowDays))
-            return Invalid<SelectorChangeModel>($"The window cannot reach back more than {SelectorRules.MaxWindowDays} days.");
+            return Invalid<SelectorUpdateModel>($"The window cannot reach back more than {SelectorRules.MaxWindowDays} days.");
 
         var json = StoreJson.Write(selector);
 
         if (await PostSql.ScalarAsync(connection, transaction, "SELECT selector = CAST(@selector AS jsonb) FROM scfd.subscriptions WHERE id=@id",
                 cancellationToken, ("id", subscriptionId), ("selector", json)) is true)
-            return Result<SelectorChangeModel>.Ok(new SelectorChangeModel { Subscription = (await ReadSubscriptionAsync(connection, transaction, subscriptionId, cancellationToken))!, Changed = false });
+            return Result<SelectorUpdateModel>.Ok(new SelectorUpdateModel { Subscription = (await ReadSubscriptionAsync(connection, transaction, subscriptionId, cancellationToken))!, IsUpdated = false });
 
         var candidates = await PostgresSelectorRepository.ReadWindowAsync(connection, transaction, subscriptionId, window,
             SelectorRules.MaxWindowPosts + 1, cancellationToken);
 
         if (candidates.Count > SelectorRules.MaxWindowPosts)
-            return Invalid<SelectorChangeModel>($"The window holds more than {SelectorRules.MaxWindowPosts} posts; narrow it.");
+            return Invalid<SelectorUpdateModel>($"The window holds more than {SelectorRules.MaxWindowPosts} posts; narrow it.");
 
         var next = version + 1;
         await PostSql.ExecuteAsync(connection, transaction, "UPDATE scfd.subscriptions SET selector=CAST(@selector AS jsonb),selector_version=@version WHERE id=@id",
@@ -248,9 +248,9 @@ internal sealed class ModuleDeliveryBroker(
         await transaction.CommitAsync(cancellationToken);
         await RunHooksAsync(subscriptionId, window, cancellationToken);
 
-        return Result<SelectorChangeModel>.Ok(new SelectorChangeModel
+        return Result<SelectorUpdateModel>.Ok(new SelectorUpdateModel
         {
-            Subscription = model, Changed = true, WindowSinceUtc = window, Considered = considered, NewMatches = newMatches,
+            Subscription = model, IsUpdated = true, WindowSinceUtc = window, Considered = considered, NewMatches = newMatches,
             Unmatched = unmatched, Rematched = rematched, Pending = pending,
         });
     }

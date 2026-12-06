@@ -47,7 +47,7 @@ public sealed class ListingCaptureEndpointTests(ScfdApiFixture fixture)
 
         response.StatusCode.Should().Be(HttpStatusCode.BadRequest, await response.Content.ReadAsStringAsync());
         var saved = await DataAsync(await client.PostAsJsonAsync("/api/posts/captures", Capture(Named)));
-        saved.GetProperty("changed").GetBoolean().Should().BeTrue();
+        saved.GetProperty("isUpdated").GetBoolean().Should().BeTrue();
         saved.GetProperty("post").GetProperty("revision").GetInt32().Should().Be(1);
     }
 

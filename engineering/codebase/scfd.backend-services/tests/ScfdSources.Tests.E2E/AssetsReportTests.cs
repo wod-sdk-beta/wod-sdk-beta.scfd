@@ -144,17 +144,17 @@ public sealed partial class PostSourceAssetsTests
         shopReport.GetProperty("handle").GetString().Should().Be("shop.example.test");
         Same(shopReport.GetProperty("images"), """{"jobs":7,"copied":4,"due":2,"deferred":1,"byOutcome":{"copied":3,"fetch_gone":1,"too_large":1,"unrecorded":2}}""");
         Same(shopReport.GetProperty("bytes"), """{"sized":3,"unsized":1,"total":6000,"min":1000,"median":2000,"max":3000}""");
-        Same(shopReport.GetProperty("favicon"), """{"copied":true}""");
+        Same(shopReport.GetProperty("favicon"), """{"isCopied":true}""");
         Same(shopReport.GetProperty("posts"), """{"total":6,"withContact":5,"withPhone":3,"withEmail":2}""");
         var otherReport = PostSourceOf(root, otherLane.PostSource);
         Same(otherReport.GetProperty("images"), """{"jobs":2,"copied":1,"due":1,"deferred":0,"byOutcome":{"copied":1,"files_declined":1}}""");
         Same(otherReport.GetProperty("bytes"), """{"sized":1,"unsized":0,"total":500,"min":500,"median":500,"max":500}""");
-        Same(otherReport.GetProperty("favicon"), """{"copied":false}""");
+        Same(otherReport.GetProperty("favicon"), """{"isCopied":false}""");
         Same(otherReport.GetProperty("posts"), """{"total":3,"withContact":2,"withPhone":2,"withEmail":0}""");
         var quietReport = PostSourceOf(root, quiet.PostSource);
         Same(quietReport.GetProperty("images"), """{"jobs":0,"copied":0,"due":0,"deferred":0,"byOutcome":{}}""");
         Same(quietReport.GetProperty("bytes"), """{"sized":0,"unsized":0,"total":null,"min":null,"median":null,"max":null}""");
-        Same(quietReport.GetProperty("favicon"), """{"copied":null}""");
+        Same(quietReport.GetProperty("favicon"), """{"isCopied":null}""");
         Same(quietReport.GetProperty("posts"), """{"total":1,"withContact":0,"withPhone":0,"withEmail":0}""");
         root.GetProperty("postSources").EnumerateArray().Select(source => source.GetProperty("postSourceId").GetString())
             .Should().NotContain(new[] { empty.PostSource, paused.PostSource }, "a source with no job and no post, and a paused one, are not listed");

@@ -71,7 +71,7 @@ public sealed class TelegramSourceAdapter : ISourceAdapter, IPostSourceConfigura
                 },
             },
         }),
-        PostView = new() { ShowSourceText = true },
+        PostView = new() { ShouldShowSourceText = true },
     };
 
     /// <inheritdoc />

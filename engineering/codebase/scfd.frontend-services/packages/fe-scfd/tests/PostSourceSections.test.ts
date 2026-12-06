@@ -6,7 +6,7 @@ function capabilities(sections: unknown[]) {
   return {
     postSourceId: 'source',
     workKinds: ['capture'],
-    supportsPathScope: true,
+    canScopeByPath: true,
     configuration: { displayName: 'Afisha', readiness: 'ready', scopeSchema: { sections } },
   } as unknown as PostSourceCapabilitiesModel;
 }

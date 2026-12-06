@@ -46,8 +46,8 @@ public class PostSearchParameters
     /// <inheritdoc cref="PostSearchQuery.SearchId"/>
     public Guid? SearchId { get; set; }
 
-    /// <inheritdoc cref="PostSearchQuery.IncludeAnswer"/>
-    public bool IncludeAnswer { get; set; }
+    /// <inheritdoc cref="PostSearchQuery.ShouldIncludeAnswer"/>
+    public bool ShouldIncludeAnswer { get; set; }
 }
 
 internal static class PostSearchParametersExtensions
@@ -80,7 +80,7 @@ internal static class PostSearchParametersExtensions
                 ListingType = realEstate?.Type,
                 Caller = caller,
                 HasInitialSearchInputs = PostSearchQueryMapping.HasInitialSearchInputs(parameters.SearchText,
-                    parameters.Mode, kind, parameters.Tag, parameters.DateFilter, parameters.IncludeAnswer, postSourceFilter)
+                    parameters.Mode, kind, parameters.Tag, parameters.DateFilter, parameters.ShouldIncludeAnswer, postSourceFilter)
                     || realEstate?.Transaction is not null || realEstate?.PropertyUse is not null,
                 HasRepeatedDateFields = hasRepeatedDateFields,
             };
@@ -101,7 +101,7 @@ internal static class PostSearchParametersExtensions
                 PageIndex = pageToken,
                 PageSize = parameters.PageSize ?? PaginationConstants.DefaultPageSize,
             },
-            IncludeAnswer = parameters.IncludeAnswer,
+            ShouldIncludeAnswer = parameters.ShouldIncludeAnswer,
             Caller = caller,
             HasRepeatedDateFields = hasRepeatedDateFields,
         };

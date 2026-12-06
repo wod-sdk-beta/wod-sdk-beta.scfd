@@ -113,46 +113,46 @@ public sealed class FakeDeliveryBroker : IDeliveryBroker
     }
 
     /// <inheritdoc />
-    public async Task<Result<SelectorChangeModel>> SetSelectorAsync(Guid subscriptionId, SelectorChange change, CancellationToken cancellationToken = default)
+    public async Task<Result<SelectorUpdateModel>> SetSelectorAsync(Guid subscriptionId, SelectorUpdate change, CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        if (change?.Selector is null) return Invalid<SelectorChangeModel>("A selector change needs its selector.");
-        if (change.UpdatedBy is { Length: > 200 }) return Invalid<SelectorChangeModel>("The changer's name is too long.");
+        if (change?.Selector is null) return Invalid<SelectorUpdateModel>("A selector change needs its selector.");
+        if (change.UpdatedBy is { Length: > 200 }) return Invalid<SelectorUpdateModel>("The changer's name is too long.");
 
         Entry? found;
 
         lock (posts.Gate) subscriptions.TryGetValue(subscriptionId, out found);
 
-        if (found is null) return Missing<SelectorChangeModel>("Subscription not found.");
-        if (found.Subscription.Kind != SubscriptionKind.Selector) return Invalid<SelectorChangeModel>("Only a selector subscription has a selector.");
-        if (found.Subscription.State == SubscriptionState.Archived) return Conflict<SelectorChangeModel>("An archived subscription cannot change its selector.");
+        if (found is null) return Missing<SelectorUpdateModel>("Subscription not found.");
+        if (found.Subscription.Kind != SubscriptionKind.Selector) return Invalid<SelectorUpdateModel>("Only a selector subscription has a selector.");
+        if (found.Subscription.State == SubscriptionState.Archived) return Conflict<SelectorUpdateModel>("An archived subscription cannot change its selector.");
 
         var selector = SelectorRules.Normalize(change.Selector);
 
-        if (SelectorRules.Validate(selector) is { } shape) return Invalid<SelectorChangeModel>(shape);
-        if (await RefsProblemAsync(registry, selector, cancellationToken) is { } problem) return Invalid<SelectorChangeModel>(problem);
+        if (SelectorRules.Validate(selector) is { } shape) return Invalid<SelectorUpdateModel>(shape);
+        if (await RefsProblemAsync(registry, selector, cancellationToken) is { } problem) return Invalid<SelectorUpdateModel>(problem);
 
         lock (posts.Gate)
         {
             var entry = found;
 
-            if (entry.Subscription.State == SubscriptionState.Archived) return Conflict<SelectorChangeModel>("An archived subscription cannot change its selector.");
+            if (entry.Subscription.State == SubscriptionState.Archived) return Conflict<SelectorUpdateModel>("An archived subscription cannot change its selector.");
 
             var now = time.GetUtcNow();
             var window = change.WindowSinceUtc?.ToUniversalTime() ?? now.AddDays(-SelectorRules.DefaultWindowDays);
 
-            if (window > now) return Invalid<SelectorChangeModel>("The window's lower bound cannot be in the future.");
+            if (window > now) return Invalid<SelectorUpdateModel>("The window's lower bound cannot be in the future.");
             if (window < now.AddDays(-SelectorRules.MaxWindowDays))
-                return Invalid<SelectorChangeModel>($"The window cannot reach back more than {SelectorRules.MaxWindowDays} days.");
+                return Invalid<SelectorUpdateModel>($"The window cannot reach back more than {SelectorRules.MaxWindowDays} days.");
             if (Same(selector, entry.Subscription.Selector!))
-                return Result<SelectorChangeModel>.Ok(new SelectorChangeModel { Subscription = entry.Subscription, Changed = false });
+                return Result<SelectorUpdateModel>.Ok(new SelectorUpdateModel { Subscription = entry.Subscription, IsUpdated = false });
 
             var candidates = posts.Snapshot().Where(post => post.MergedInto is null
                     && (entry.Events.Any(item => item.PostId == post.Id) || (post.State == PostState.Live && post.LastUpdatedAtUtc >= window)))
                 .OrderBy(post => post.FirstSeenAtUtc).ThenBy(post => post.Id).ToList();
 
             if (candidates.Count > SelectorRules.MaxWindowPosts)
-                return Invalid<SelectorChangeModel>($"The window holds more than {SelectorRules.MaxWindowPosts} posts; narrow it.");
+                return Invalid<SelectorUpdateModel>($"The window holds more than {SelectorRules.MaxWindowPosts} posts; narrow it.");
 
             int version = entry.Subscription.SelectorVersion!.Value + 1;
             entry.Subscription = entry.Subscription with { Selector = selector, SelectorVersion = version };
@@ -178,9 +178,9 @@ public sealed class FakeDeliveryBroker : IDeliveryBroker
                 else rematched++;
             }
 
-            return Result<SelectorChangeModel>.Ok(new SelectorChangeModel
+            return Result<SelectorUpdateModel>.Ok(new SelectorUpdateModel
             {
-                Subscription = entry.Subscription, Changed = true, WindowSinceUtc = window, Considered = considered, NewMatches = newMatches,
+                Subscription = entry.Subscription, IsUpdated = true, WindowSinceUtc = window, Considered = considered, NewMatches = newMatches,
                 Unmatched = unmatched, Rematched = rematched, Pending = pending,
             });
         }

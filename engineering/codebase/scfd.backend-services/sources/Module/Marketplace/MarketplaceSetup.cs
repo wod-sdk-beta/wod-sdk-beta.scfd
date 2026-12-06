@@ -21,9 +21,9 @@ public sealed record MarketplaceSetup(string Profile, Guid TenantId, IReadOnlyLi
 /// <param name="PostSourceId">The site's source the pipeline reads.</param>
 /// <param name="PipelineId">The search's pipeline.</param>
 /// <param name="SubscriptionId">The <c>wow2.post.v1</c> subscription the consumer pulls.</param>
-/// <param name="ImportOnly">Whether the pipeline receives submitted listings.</param>
+/// <param name="IsImportOnly">Whether the pipeline receives submitted listings.</param>
 /// <param name="CanCapture">Whether the registered source and pipeline are active for scheduled or manual fetching.</param>
-public sealed record MarketplaceSearchRegistration(string Key, string Url, Guid PostSourceId, Guid PipelineId, Guid SubscriptionId, bool ImportOnly,
+public sealed record MarketplaceSearchRegistration(string Key, string Url, Guid PostSourceId, Guid PipelineId, Guid SubscriptionId, bool IsImportOnly,
     bool CanCapture = false);
 
 /// <summary>The consumer's tenant API key: <c>events:read</c> on its own tenant only.</summary>

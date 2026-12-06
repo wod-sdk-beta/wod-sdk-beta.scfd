@@ -153,7 +153,7 @@ public sealed class SelectorContractPagesTests
         // 02: the selector now excludes the node the post sits under. The change re-judges the post the log holds on the same
         // cursor: it leaves as `post.unmatched`, reason `resync`, under version 2 with the clause that decided it.
         Tick();
-        var change = (await delivery.SetSelectorAsync(Guid.Parse(subscriptionId), new SelectorChange
+        var change = (await delivery.SetSelectorAsync(Guid.Parse(subscriptionId), new SelectorUpdate
         {
             Selector = new SubscriptionSelector
             {
@@ -168,7 +168,7 @@ public sealed class SelectorContractPagesTests
             UpdatedBy = "contract",
         })).ValueOrThrow();
 
-        change.Changed.Should().BeTrue();
+        change.IsUpdated.Should().BeTrue();
         change.Subscription.SelectorVersion.Should().Be(2);
         change.Unmatched.Should().Be(1);
 

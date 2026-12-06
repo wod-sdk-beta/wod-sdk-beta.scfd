@@ -228,9 +228,9 @@ public sealed class SelectorDeliveryTests
 
         first.Data.Should().ContainSingle().Which.PostId.Should().Be(leaving.Post.Id);
 
-        var change = PostHost.Value(await host.Delivery.SetSelectorAsync(subscription.Id, new SelectorChange { Selector = Sports, UpdatedBy = "operator" }));
+        var change = PostHost.Value(await host.Delivery.SetSelectorAsync(subscription.Id, new SelectorUpdate { Selector = Sports, UpdatedBy = "operator" }));
 
-        change.Changed.Should().BeTrue();
+        change.IsUpdated.Should().BeTrue();
         change.Subscription.SelectorVersion.Should().Be(2);
         change.Subscription.Selector.Should().BeEquivalentTo(Sports);
         change.WindowSinceUtc.Should().Be(host.Clock.GetUtcNow().AddDays(-SelectorRules.DefaultWindowDays));
@@ -261,8 +261,8 @@ public sealed class SelectorDeliveryTests
         var saved = await SaveAsync(host, "week", "A fashion week.", FashionTags);
         var subscription = PostHost.Value(await host.Delivery.SubscribeAsync(Declaration(host, Fashion)));
 
-        PostHost.Value(await host.Delivery.SetSelectorAsync(subscription.Id, new SelectorChange { Selector = Sports }));
-        var back = PostHost.Value(await host.Delivery.SetSelectorAsync(subscription.Id, new SelectorChange { Selector = Fashion }));
+        PostHost.Value(await host.Delivery.SetSelectorAsync(subscription.Id, new SelectorUpdate { Selector = Sports }));
+        var back = PostHost.Value(await host.Delivery.SetSelectorAsync(subscription.Id, new SelectorUpdate { Selector = Fashion }));
 
         (back.Subscription.SelectorVersion, back.Rematched, back.NewMatches, back.Unmatched).Should().Be((3, 1, 0, 0));
 
@@ -286,7 +286,7 @@ public sealed class SelectorDeliveryTests
         var recent = await SaveAsync(host, "recent", "A recent marathon.", SportsTags);
         var window = host.Clock.GetUtcNow().AddDays(-1);
 
-        var change = PostHost.Value(await host.Delivery.SetSelectorAsync(subscription.Id, new SelectorChange { Selector = Sports, WindowSinceUtc = window }));
+        var change = PostHost.Value(await host.Delivery.SetSelectorAsync(subscription.Id, new SelectorUpdate { Selector = Sports, WindowSinceUtc = window }));
 
         change.WindowSinceUtc.Should().Be(window);
         (change.Considered, change.NewMatches).Should().Be((1, 1));
@@ -303,12 +303,12 @@ public sealed class SelectorDeliveryTests
         await SaveAsync(host, "week", "A fashion week.", FashionTags);
         var subscription = PostHost.Value(await host.Delivery.SubscribeAsync(Declaration(host, Fashion)));
 
-        var same = PostHost.Value(await host.Delivery.SetSelectorAsync(subscription.Id, new SelectorChange
+        var same = PostHost.Value(await host.Delivery.SetSelectorAsync(subscription.Id, new SelectorUpdate
         {
             Selector = new SubscriptionSelector { SubjectTypes = [SubjectType.Event, SubjectType.Event], Domains = [new SelectorDomain { Key = "STYLE-FASHION" }] },
         }));
 
-        same.Changed.Should().BeFalse();
+        same.IsUpdated.Should().BeFalse();
         same.WindowSinceUtc.Should().BeNull();
         (same.Considered, same.NewMatches, same.Unmatched, same.Rematched, same.Pending).Should().Be((0, 0, 0, 0, 0));
         same.Subscription.SelectorVersion.Should().Be(1);
@@ -324,12 +324,12 @@ public sealed class SelectorDeliveryTests
         await using var host = await PostHost.StartAsync();
         var subscription = PostHost.Value(await host.Delivery.SubscribeAsync(Declaration(host, Fashion)));
 
-        await ExpectChangeFailureAsync(host, subscription.Id, new SelectorChange { Selector = Sports with { Domains = [new SelectorDomain { Key = "no-such-domain" }] } }, AppErrorType.Validation);
-        await ExpectChangeFailureAsync(host, subscription.Id, new SelectorChange
+        await ExpectChangeFailureAsync(host, subscription.Id, new SelectorUpdate { Selector = Sports with { Domains = [new SelectorDomain { Key = "no-such-domain" }] } }, AppErrorType.Validation);
+        await ExpectChangeFailureAsync(host, subscription.Id, new SelectorUpdate
         {
             Selector = Sports with { Domains = [new SelectorDomain { Key = "sports", Except = ["sports/no-such-sport"] }] },
         }, AppErrorType.Validation);
-        await ExpectChangeFailureAsync(host, subscription.Id, new SelectorChange { Selector = Sports with { ExcludeDomains = ["no-such-domain"] } }, AppErrorType.Validation);
+        await ExpectChangeFailureAsync(host, subscription.Id, new SelectorUpdate { Selector = Sports with { ExcludeDomains = ["no-such-domain"] } }, AppErrorType.Validation);
 
         var stored = PostHost.Value(await host.Delivery.GetSubscriptionAsync(subscription.Id));
 
@@ -467,11 +467,11 @@ public sealed class SelectorDeliveryTests
             Name = "since-sports", Backfill = BackfillMode.Since, BackfillSinceUtc = bound,
         }));
         var window = host.Clock.GetUtcNow().AddDays(-7);
-        PostHost.Value(await scope.Delivery.SetSelectorAsync(created.Id, new SelectorChange { Selector = Sports, WindowSinceUtc = window }));
-        PostHost.Value(await scope.Delivery.SetSelectorAsync(created.Id, new SelectorChange { Selector = Sports, WindowSinceUtc = window }));
+        PostHost.Value(await scope.Delivery.SetSelectorAsync(created.Id, new SelectorUpdate { Selector = Sports, WindowSinceUtc = window }));
+        PostHost.Value(await scope.Delivery.SetSelectorAsync(created.Id, new SelectorUpdate { Selector = Sports, WindowSinceUtc = window }));
 
-        (await scope.Delivery.SetSelectorAsync(created.Id, new SelectorChange { Selector = Fashion, WindowSinceUtc = host.Clock.GetUtcNow().AddDays(-400) }))
-            .Should().BeOfType<Result<SelectorChangeModel>.Failure>();
+        (await scope.Delivery.SetSelectorAsync(created.Id, new SelectorUpdate { Selector = Fashion, WindowSinceUtc = host.Clock.GetUtcNow().AddDays(-400) }))
+            .Should().BeOfType<Result<SelectorUpdateModel>.Failure>();
 
         failing.Calls.Select(call => call.SubscriptionId).Should().Equal(created.Id, since.Id, created.Id);
         recording.Calls.Should().Equal(
@@ -510,8 +510,8 @@ public sealed class SelectorDeliveryTests
     private static async Task ExpectFailureAsync(PostHost host, SubscriptionDeclaration declaration, AppErrorType type) =>
         (await host.Delivery.SubscribeAsync(declaration)).Should().BeOfType<Result<SubscriptionModel>.Failure>().Which.Error.Type.Should().Be(type);
 
-    private static async Task ExpectChangeFailureAsync(PostHost host, Guid subscriptionId, SelectorChange change, AppErrorType type) =>
-        (await host.Delivery.SetSelectorAsync(subscriptionId, change)).Should().BeOfType<Result<SelectorChangeModel>.Failure>().Which.Error.Type.Should().Be(type);
+    private static async Task ExpectChangeFailureAsync(PostHost host, Guid subscriptionId, SelectorUpdate change, AppErrorType type) =>
+        (await host.Delivery.SetSelectorAsync(subscriptionId, change)).Should().BeOfType<Result<SelectorUpdateModel>.Failure>().Which.Error.Type.Should().Be(type);
 
     private static async Task<CursorPage<DeliveryEvent>> PullUntilAsync(IDeliveryBroker delivery, Guid subscriptionId, Func<CursorPage<DeliveryEvent>, bool> ready, string? cursor = null)
     {

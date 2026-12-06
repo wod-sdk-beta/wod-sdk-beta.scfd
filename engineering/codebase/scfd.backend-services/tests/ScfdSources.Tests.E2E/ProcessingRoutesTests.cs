@@ -39,7 +39,7 @@ public sealed class ProcessingRoutesTests
         var postId = await SeedAsync(host.Services);
         using var reader = Client(host, await TenantKeyAsync(client));
 
-        (await reader.PostAsJsonAsync("/api/processing/reruns", new { allPostSources = true, dryRun = true })).StatusCode
+        (await reader.PostAsJsonAsync("/api/processing/reruns", new { shouldIncludeAllPostSources = true, isDryRun = true })).StatusCode
             .Should().Be(HttpStatusCode.Forbidden);
         (await reader.GetAsync($"/api/processing/reruns/{Guid.NewGuid()}")).StatusCode.Should().Be(HttpStatusCode.Forbidden);
         (await reader.PostAsJsonAsync("/api/processing/eval-sets", new { set = "x", useCase = "post-tags" })).StatusCode
@@ -48,7 +48,7 @@ public sealed class ProcessingRoutesTests
         using (var anonymous = host.GetTestClient())
             (await anonymous.GetAsync("/api/ai/usecases")).StatusCode.Should().Be(HttpStatusCode.Unauthorized);
 
-        var dry = await client.PostAsJsonAsync("/api/processing/reruns", new { allPostSources = true, useCases = new[] { "post-tags" }, dryRun = true });
+        var dry = await client.PostAsJsonAsync("/api/processing/reruns", new { shouldIncludeAllPostSources = true, useCases = new[] { "post-tags" }, isDryRun = true });
 
         dry.StatusCode.Should().Be(HttpStatusCode.OK);
 
@@ -68,9 +68,9 @@ public sealed class ProcessingRoutesTests
         var status = await DataAsync(await client.GetAsync($"/api/processing/reruns/{runId}"));
 
         status.GetProperty("remaining").GetProperty("post-tags").GetProperty("waiting").GetInt64().Should().Be(1);
-        status.GetProperty("done").GetBoolean().Should().BeFalse();
+        status.GetProperty("isDone").GetBoolean().Should().BeFalse();
         (await client.GetAsync($"/api/processing/reruns/{Guid.NewGuid()}")).StatusCode.Should().Be(HttpStatusCode.NotFound);
-        (await client.PostAsJsonAsync("/api/processing/reruns", new { allPostSources = true, postIds = new[] { postId } })).StatusCode
+        (await client.PostAsJsonAsync("/api/processing/reruns", new { shouldIncludeAllPostSources = true, postIds = new[] { postId } })).StatusCode
             .Should().Be(HttpStatusCode.BadRequest);
 
         var verbStatus = await VerbAsync(host.Services, "status", "--run", runId);
@@ -83,7 +83,7 @@ public sealed class ProcessingRoutesTests
         verbDry.Exit.Should().Be(0, verbDry.Error);
         verbDry.Output.TrimEnd().Split('\n').Should().ContainSingle();
         using (var line = JsonDocument.Parse(verbDry.Output))
-            line.RootElement.GetProperty("dryRun").GetBoolean().Should().BeTrue();
+            line.RootElement.GetProperty("isDryRun").GetBoolean().Should().BeTrue();
         (await VerbAsync(host.Services, "rerun")).Exit.Should().Be(1, "a re-run names exactly one scope");
         (await VerbAsync(host.Services, "rerun", "--posts", "not-a-guid")).Exit.Should().Be(2);
         (await VerbAsync(host.Services, "status", "--run", Guid.NewGuid().ToString())).Exit.Should().Be(1);
@@ -113,7 +113,7 @@ public sealed class ProcessingRoutesTests
         using var client = Client(host, OperatorKey);
 
         (await client.GetAsync("/api/ai/usecases")).StatusCode.Should().Be(HttpStatusCode.NotFound);
-        (await client.PostAsJsonAsync("/api/processing/reruns", new { allPostSources = true, dryRun = true })).StatusCode
+        (await client.PostAsJsonAsync("/api/processing/reruns", new { shouldIncludeAllPostSources = true, isDryRun = true })).StatusCode
             .Should().Be(HttpStatusCode.Conflict);
         (await client.PostAsJsonAsync("/api/processing/eval-sets", new { set = "x", useCase = "post-tags" })).StatusCode
             .Should().Be(HttpStatusCode.Conflict);

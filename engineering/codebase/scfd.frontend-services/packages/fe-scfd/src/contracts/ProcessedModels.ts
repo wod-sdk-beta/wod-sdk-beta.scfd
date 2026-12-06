@@ -71,7 +71,7 @@ export interface ProcessedTagsModel {
   readonly status: ExtractionStatus;
   readonly error?: AiFailureReason;
   /** Whether the answer is about the post's current title and text. */
-  readonly current: boolean;
+  readonly isCurrent: boolean;
   readonly subjectType?: ProcessedSubjectType;
   /** The nodes the answer kept, the primary one first. */
   readonly domains: readonly ProcessedDomainModel[];
@@ -226,7 +226,7 @@ export interface ProcessedAttemptModel {
   readonly error?: string;
   readonly costMicroUsd: number;
   /** Whether the route had a price, so `costMicroUsd` is a real cost rather than zero. */
-  readonly priced: boolean;
+  readonly isPriced: boolean;
   readonly latencyMs: number;
   readonly inputTokens: number;
   readonly outputTokens: number;

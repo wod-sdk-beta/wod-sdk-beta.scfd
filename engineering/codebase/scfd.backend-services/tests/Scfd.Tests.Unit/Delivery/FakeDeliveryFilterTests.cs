@@ -50,7 +50,7 @@ public sealed class FakeDeliveryFilterTests
 
         var page = Value(await host.Delivery.PullAsync(subscription.Id));
 
-        repeated.Changed.Should().BeFalse();
+        repeated.IsUpdated.Should().BeFalse();
         page.Data.Should().ContainSingle(); page.Data[0].PostId.Should().Be(saved.Post.Id); page.Data[0].Reason.Should().Be("backfill");
         Value(await host.Delivery.PullAsync(subscription.Id)).Data[0].EventId.Should().Be(page.Data[0].EventId);
 

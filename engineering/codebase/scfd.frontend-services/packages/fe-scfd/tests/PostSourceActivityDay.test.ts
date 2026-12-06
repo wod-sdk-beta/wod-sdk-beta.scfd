@@ -196,7 +196,7 @@ describe('the Runs tab on one day', () => {
     await attention.trigger('click');
     await flushPromises();
     expect(listPostSourceRuns.mock.calls.at(-1)![1]).toMatchObject({
-      needsAttention: true,
+      isAttentionNeeded: true,
       from: '2026-11-20T00:00:00Z',
       to: '2026-11-21T00:00:00Z',
     });

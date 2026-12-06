@@ -37,7 +37,7 @@ internal sealed class SubjectBroker(
         else
             await transaction.RollbackAsync(cancellationToken);
 
-        return outcome is Result<SubjectResolveModel>.Success { Value: var resolved } ? Result<SubjectResolveModel>.Ok(resolved with { DryRun = dryRun })
+        return outcome is Result<SubjectResolveModel>.Success { Value: var resolved } ? Result<SubjectResolveModel>.Ok(resolved with { IsDryRun = dryRun })
             : outcome;
     }
 
@@ -232,7 +232,7 @@ internal sealed class SubjectBroker(
 
         return Result<SubjectKeepApartModel>.Ok(new SubjectKeepApartModel
         {
-            LeftId = low, RightId = low == leftId ? rightId : leftId, Created = created > 0,
+            LeftId = low, RightId = low == leftId ? rightId : leftId, IsCreated = created > 0,
         });
     }
 

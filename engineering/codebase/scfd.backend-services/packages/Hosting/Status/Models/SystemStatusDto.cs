@@ -13,5 +13,5 @@ public sealed record SystemStatusDto
     public required string Version { get; init; }
 
     /// <summary>Gets whether this host is configured to process the queue.</summary>
-    public required bool LocalWorkerEnabled { get; init; }
+    public required bool IsLocalWorkerEnabled { get; init; }
 }

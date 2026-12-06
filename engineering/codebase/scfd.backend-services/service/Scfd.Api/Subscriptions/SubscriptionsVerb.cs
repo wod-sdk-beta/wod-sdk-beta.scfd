@@ -357,9 +357,9 @@ public static partial class SubscriptionsVerb
             }
 
             var change = Value(await delivery.SetSelectorAsync(subscription.Id,
-                new SelectorChange { Selector = wanted, WindowSinceUtc = request.Since, UpdatedBy = request.By ?? DefaultBy }, ct));
+                new SelectorUpdate { Selector = wanted, WindowSinceUtc = request.Since, UpdatedBy = request.By ?? DefaultBy }, ct));
             int version = change.Subscription.SelectorVersion ?? 0;
-            await error.WriteLineAsync(change.Changed
+            await error.WriteLineAsync(change.IsUpdated
                 ? $"{label}: selector changed to v{version}; window since {Time(change.WindowSinceUtc)}: {change.Considered} considered, {change.NewMatches} new, "
                     + $"{change.Unmatched} unmatched, {change.Rematched} rematched, {change.Pending} pending"
                 : $"{label}: selector unchanged at v{version}; nothing written");
@@ -368,7 +368,7 @@ public static partial class SubscriptionsVerb
                 subscriptionId = subscription.Id,
                 name = subscription.Name,
                 selectorVersion = version,
-                changed = change.Changed,
+                isUpdated = change.IsUpdated,
                 windowSinceUtc = change.WindowSinceUtc,
                 considered = change.Considered,
                 newMatches = change.NewMatches,
@@ -406,7 +406,7 @@ public static partial class SubscriptionsVerb
 
             string label = Label(subscription);
             await error.WriteLineAsync($"{label} v{subscription.SelectorVersion} since {Time(model.SinceUtc)}: {model.Considered} considered, {model.Tagged} tagged, "
-                + $"{model.Matched} matched, {model.NoMatch} no match, {model.Pending} pending" + (model.Truncated ? " (truncated)" : ""));
+                + $"{model.Matched} matched, {model.NoMatch} no match, {model.Pending} pending" + (model.IsTruncated ? " (truncated)" : ""));
             foreach (var clause in model.Clauses)
                 await error.WriteLineAsync($"  {clause.Clause} adds {clause.Adds} removes {clause.Removes}");
             foreach (var source in model.PostSources)
@@ -421,7 +421,7 @@ public static partial class SubscriptionsVerb
                 matched = model.Matched,
                 noMatch = model.NoMatch,
                 pending = model.Pending,
-                truncated = model.Truncated,
+                isTruncated = model.IsTruncated,
                 postSources = model.PostSources,
                 clauses = model.Clauses,
                 samples = model.Samples.Select(Cleaned).ToArray(),
@@ -440,8 +440,8 @@ public static partial class SubscriptionsVerb
                 FilterKey = request.Against!,
                 SinceUtc = request.Since,
                 Limit = request.Limit ?? DefaultDiffLimit,
-                Items = !request.CountsOnly,
-                IncludePending = request.Pending,
+                ShouldIncludeItems = !request.CountsOnly,
+                ShouldIncludePending = request.Pending,
             }, ct));
 
             await error.WriteLineAsync($"{diff.Subscription} v{diff.SelectorVersion} against {diff.FilterKey} since {Time(diff.SinceUtc)}: {diff.Posts} posts, "
@@ -486,10 +486,10 @@ public static partial class SubscriptionsVerb
             {
                 IntoSubscriptionId = into.Id,
                 FromSubscriptionIds = request.From,
-                DryRun = request.DryRun,
+                IsDryRun = request.DryRun,
             }, ct));
 
-            await error.WriteLineAsync($"{Label(into)} adopts from {request.From.Count} subscription(s){(adopted.DryRun ? " (dry run, nothing written)" : "")}: "
+            await error.WriteLineAsync($"{Label(into)} adopts from {request.From.Count} subscription(s){(adopted.IsDryRun ? " (dry run, nothing written)" : "")}: "
                 + $"{adopted.Considered} considered, {adopted.AlreadyHeld} already held, {adopted.Unmatched} unmatched, {adopted.New} new, {adopted.Pending} pending");
             await WriteResultAsync(new
             {
@@ -501,7 +501,7 @@ public static partial class SubscriptionsVerb
                 unmatched = adopted.Unmatched,
                 @new = adopted.New,
                 pending = adopted.Pending,
-                dryRun = adopted.DryRun,
+                isDryRun = adopted.IsDryRun,
             });
 
             return 0;

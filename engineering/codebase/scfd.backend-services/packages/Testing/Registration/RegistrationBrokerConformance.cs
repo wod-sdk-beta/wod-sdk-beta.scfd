@@ -721,15 +721,15 @@ public abstract class RegistrationBrokerConformance
             Schedules = [new() { Kind = WorkKind.PostFollowUpCapture, Mode = ScheduleMode.Interval, Every = TimeSpan.FromHours(1), Stage = new() { BatchSize = 50 } }],
         }));
 
-        var paused = Value(await Broker.UpdatePostSourceAsync(source.Id, new PostSourceUpdate { Paused = true }));
+        var paused = Value(await Broker.UpdatePostSourceAsync(source.Id, new PostSourceUpdate { IsPaused = true }));
 
         paused.State.Should().Be(PostSourceState.Paused);
         Value(await Broker.GetPostSourceAsync(source.Id)).State.Should().Be(PostSourceState.Paused);
         Value(await Broker.UpdatePostSourceAsync(source.Id, new PostSourceUpdate { Name = "Renamed" })).State.Should().Be(PostSourceState.Paused);
-        Value(await Broker.UpdatePostSourceAsync(source.Id, new PostSourceUpdate { Paused = true })).StateSinceUtc.Should().Be(paused.StateSinceUtc);
+        Value(await Broker.UpdatePostSourceAsync(source.Id, new PostSourceUpdate { IsPaused = true })).StateSinceUtc.Should().Be(paused.StateSinceUtc);
         Value(await Broker.GetPipelineAsync(pipeline.Id)).Should().BeEquivalentTo(pipeline);
 
-        var resumed = Value(await Broker.UpdatePostSourceAsync(source.Id, new PostSourceUpdate { Paused = false }));
+        var resumed = Value(await Broker.UpdatePostSourceAsync(source.Id, new PostSourceUpdate { IsPaused = false }));
 
         resumed.State.Should().Be(PostSourceState.Active);
         resumed.Permission.Should().Be(source.Permission);

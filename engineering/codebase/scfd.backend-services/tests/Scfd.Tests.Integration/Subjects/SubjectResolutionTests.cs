@@ -319,9 +319,9 @@ public sealed class SubjectResolutionTests
 
         var split = (await host.Subjects().SplitAsync(one, two)).ValueOrThrow();
 
-        split.Created.Should().BeTrue();
+        split.IsCreated.Should().BeTrue();
         new[] { split.LeftId, split.RightId }.Should().BeEquivalentTo([one, two]);
-        (await host.Subjects().SplitAsync(two, one)).ValueOrThrow().Created.Should().BeFalse();
+        (await host.Subjects().SplitAsync(two, one)).ValueOrThrow().IsCreated.Should().BeFalse();
 
         var held = await host.ReviseAsync(post, "sfw", "extract-event", Event(Tfw, null, [Run("2025-10-21")], city: null));
 
@@ -369,7 +369,7 @@ public sealed class SubjectResolutionTests
         await host.ExtractAsync(bare, "extract-event", Event(Tfw, null, [Run("2026-10-19")]), "style-fashion");
         var dry = (await host.Subjects().ResolveAsync(bare, dryRun: true)).ValueOrThrow();
 
-        dry.DryRun.Should().BeTrue();
+        dry.IsDryRun.Should().BeTrue();
         dry.Outcomes.Single().Outcome.Should().Be("created");
         (await host.ScalarAsync<long>("SELECT count(*) FROM scfd.subjects")).Should().Be(0);
         (await host.Subjects().BackfillAsync(new SubjectBackfillRequest())).Should().BeOfType<Result<int>.Failure>()

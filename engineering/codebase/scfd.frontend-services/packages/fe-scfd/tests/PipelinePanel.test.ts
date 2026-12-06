@@ -36,13 +36,13 @@ const run: RunModel = {
 const stages: PipelineStageModel[] = [
   {
     kind: 'postContentProcessing',
-    available: true,
+    isAvailable: true,
     options: { batchSize: 10, processor: 'rental-terms@2', model: 'claude-haiku-5-5' },
     runs: [],
     operationKeys: ['load-capture', 'call-model', 'save-result'],
   },
-  { kind: 'postPreviewCapture', available: true, options: { batchSize: 5 }, runs: [] },
-  { kind: 'postFollowUpCapture', available: true, options: { batchSize: 20 }, pending: 4, runs: [] },
+  { kind: 'postPreviewCapture', isAvailable: true, options: { batchSize: 5 }, runs: [] },
+  { kind: 'postFollowUpCapture', isAvailable: true, options: { batchSize: 20 }, pending: 4, runs: [] },
 ];
 
 interface Setup {

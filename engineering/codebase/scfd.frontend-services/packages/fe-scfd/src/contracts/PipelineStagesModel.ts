@@ -62,7 +62,7 @@ export interface PipelineStageModel {
   readonly readinessError?: string | null;
   readonly kind: PipelineStageKind;
   readonly catalog?: { readonly label: string; readonly url: string; readonly key?: string };
-  readonly available: boolean;
+  readonly isAvailable: boolean;
   readonly schedule?: ScheduleModel;
   readonly options: PipelineStageOptions;
   /** Post Preview Capture: open catalog pages; Post FollowUp Capture: discovered items queued for a details capture. */

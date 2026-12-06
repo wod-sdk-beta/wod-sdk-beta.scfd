@@ -44,8 +44,8 @@ const props = withDefaults(
 const emit = defineEmits<{ changed: [run?: RunModel] }>();
 const session = useScfdConsole();
 /** Stage settings follow the server's rule: `pipelines:manage`. */
-const canEdit = computed(() => props.stage.available && session.can('pipelines:manage'));
-const canRun = computed(() => props.stage.available && !props.stage.readinessError && session.can('pipelines:run'));
+const canEdit = computed(() => props.stage.isAvailable && session.can('pipelines:manage'));
+const canRun = computed(() => props.stage.isAvailable && !props.stage.readinessError && session.can('pipelines:run'));
 const submitted = shallowRef<RunModel>();
 const executing = computed(() => activeRun(props.stage.runs) ?? submitted.value);
 const latest = computed(() => executing.value ?? props.stage.runs[0]);
@@ -333,7 +333,7 @@ async function run() {
           {{ queueWords }}
         </InertPill>
         <InertPill
-          v-if="stage.available && enabled && schedule?.isEnabled && schedule.nextDueAtUtc"
+          v-if="stage.isAvailable && enabled && schedule?.isEnabled && schedule.nextDueAtUtc"
           :variant="InertPillVariant.Outline"
           :size="Size.Lg"
         >
@@ -342,7 +342,7 @@ async function run() {
         </InertPill>
       </div>
       <p v-if="stage.readinessError" class="text-sm text-muted-foreground">{{ stage.readinessError }}</p>
-      <p v-else-if="!stage.available" class="text-sm text-muted-foreground">
+      <p v-else-if="!stage.isAvailable" class="text-sm text-muted-foreground">
         {{
           stage.kind === PipelineStageKind.PostPreviewCapture && !stage.catalog
             ? 'This section has no published discovery catalog.'

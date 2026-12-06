@@ -1,7 +1,7 @@
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Delivery;
 
 /// <summary>Declares a new selector for a selector subscription.</summary>
-public sealed record SelectorChange
+public sealed record SelectorUpdate
 {
     /// <summary>Gets the new selector; one equal to the stored selector changes nothing.</summary>
     public required SubscriptionSelector Selector { get; init; }
@@ -16,13 +16,13 @@ public sealed record SelectorChange
 }
 
 /// <summary>Represents what a selector change did: the subscription as it stands and what the change window wrote.</summary>
-public sealed record SelectorChangeModel
+public sealed record SelectorUpdateModel
 {
     /// <summary>Gets the subscription after the change.</summary>
     public required SubscriptionModel Subscription { get; init; }
 
     /// <summary>Gets whether the selector differed from the stored one; false means nothing was written.</summary>
-    public required bool Changed { get; init; }
+    public required bool IsUpdated { get; init; }
 
     /// <summary>Gets the lower bound of the window that was re-judged; null when nothing changed.</summary>
     public DateTimeOffset? WindowSinceUtc { get; init; }
@@ -44,7 +44,7 @@ public sealed record SelectorChangeModel
 }
 
 /// <summary>Declares a new state for a subscription.</summary>
-public sealed record SubscriptionStateChange
+public sealed record SubscriptionStateUpdate
 {
     /// <summary>Gets the state to move to: <c>active</c> and <c>suspended</c> swap, and <c>archived</c> is final.</summary>
     public required SubscriptionState State { get; init; }

@@ -73,7 +73,7 @@ public sealed class FakePostBroker(IRegistrationBroker registry, TimeProvider? c
 
             if ((entry.At is { } at && capture.CapturedAtUtc < at)
                 || (entry.State is LinkState.Suspect or LinkState.Gone && capture.CapturedAtUtc <= entry.StateSince))
-                return Result<CaptureSaveResult>.Ok(new CaptureSaveResult { Post = Read(entry.PostId), LinkId = entry.Id, Changed = false });
+                return Result<CaptureSaveResult>.Ok(new CaptureSaveResult { Post = Read(entry.PostId), LinkId = entry.Id, IsUpdated = false });
 
             var changed = entry.Hash != hash;
             var restored = entry.State is LinkState.Suspect or LinkState.Gone;
@@ -94,7 +94,7 @@ public sealed class FakePostBroker(IRegistrationBroker registry, TimeProvider? c
                 Changed?.Invoke(Read(entry.PostId), isNewPost ? DeliveryEventType.PostNew : DeliveryEventType.PostChanged, runId, entry.Id);
             }
 
-            return Result<CaptureSaveResult>.Ok(new CaptureSaveResult { Post = Read(entry.PostId), LinkId = entry.Id, CaptureId = captureId, Changed = changed, Created = isNewPost });
+            return Result<CaptureSaveResult>.Ok(new CaptureSaveResult { Post = Read(entry.PostId), LinkId = entry.Id, CaptureId = captureId, IsUpdated = changed, IsPostCreated = isNewPost });
         }
     }
 
@@ -171,7 +171,7 @@ public sealed class FakePostBroker(IRegistrationBroker registry, TimeProvider? c
             if (survivorId == loserId) return Task.FromResult(Invalid<PostMergeModel>("A post cannot merge into itself."));
             if (!posts.TryGetValue(survivorId, out var survivor) || !posts.TryGetValue(loserId, out var loser))
                 return Task.FromResult(Missing<PostMergeModel>("Both posts must exist."));
-            if (survivor.MergedInto is not null || loser.MergedInto is not null || merges.Values.Any(value => !value.Merge.Undone
+            if (survivor.MergedInto is not null || loser.MergedInto is not null || merges.Values.Any(value => !value.Merge.IsUndone
                     && (value.Merge.SurvivorId == survivorId || value.Merge.LoserId == survivorId || value.Merge.SurvivorId == loserId || value.Merge.LoserId == loserId)))
                 return Task.FromResult(Conflict<PostMergeModel>("Undo the existing merge first."));
 
@@ -180,7 +180,7 @@ public sealed class FakePostBroker(IRegistrationBroker registry, TimeProvider? c
             posts[loserId] = loser with { MergedInto = survivorId, Revision = loser.Revision + 1, LastUpdatedAtUtc = time.GetUtcNow() };
             Record(loserId, loser.Base);
             Resolve(survivorId, true);
-            var merge = new PostMergeModel { Id = Guid.CreateVersion7(time.GetUtcNow()), SurvivorId = survivorId, LoserId = loserId, Undone = false };
+            var merge = new PostMergeModel { Id = Guid.CreateVersion7(time.GetUtcNow()), SurvivorId = survivorId, LoserId = loserId, IsUndone = false };
             merges.Add(merge.Id, (merge, ids));
             Changed?.Invoke(Read(loserId), DeliveryEventType.PostMerged, null, null); Changed?.Invoke(Read(survivorId), DeliveryEventType.PostChanged, null, null);
             return Task.FromResult(Result<PostMergeModel>.Ok(merge));
@@ -195,13 +195,13 @@ public sealed class FakePostBroker(IRegistrationBroker registry, TimeProvider? c
         lock (Gate)
         {
             if (!merges.TryGetValue(mergeId, out var state)) return Task.FromResult(Missing<PostMergeModel>("Merge not found."));
-            if (state.Merge.Undone) return Task.FromResult(Result<PostMergeModel>.Ok(state.Merge));
+            if (state.Merge.IsUndone) return Task.FromResult(Result<PostMergeModel>.Ok(state.Merge));
 
             foreach (var id in state.Links) links[id].PostId = state.Merge.LoserId;
             posts[state.Merge.LoserId] = posts[state.Merge.LoserId] with { MergedInto = null };
             keptApart.Add(state.Merge.SurvivorId); keptApart.Add(state.Merge.LoserId);
             Resolve(state.Merge.SurvivorId, true); Resolve(state.Merge.LoserId, true);
-            var undone = state.Merge with { Undone = true }; merges[mergeId] = (undone, state.Links);
+            var undone = state.Merge with { IsUndone = true }; merges[mergeId] = (undone, state.Links);
             Changed?.Invoke(Read(undone.SurvivorId), DeliveryEventType.PostUnmerged, null, null); Changed?.Invoke(Read(undone.LoserId), DeliveryEventType.PostUnmerged, null, null);
             return Task.FromResult(Result<PostMergeModel>.Ok(undone));
         }

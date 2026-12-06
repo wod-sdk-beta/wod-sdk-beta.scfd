@@ -96,11 +96,11 @@ public sealed class PostSourceHostTests
 
         presets.GetArrayLength().Should().Be(6);
 
-        JsonElement setup = await Data(await client.PostAsJsonAsync("/api/ocharo/post-sources/setup", new { enableSchedules = false }));
+        JsonElement setup = await Data(await client.PostAsJsonAsync("/api/ocharo/post-sources/setup", new { shouldEnableSchedules = false }));
 
         setup.GetProperty("postSources").GetArrayLength().Should().Be(61);
         string tenant = setup.GetProperty("tenantId").GetString()!;
-        JsonElement repeated = await Data(await client.PostAsJsonAsync("/api/ocharo/post-sources/setup", new { enableSchedules = false }));
+        JsonElement repeated = await Data(await client.PostAsJsonAsync("/api/ocharo/post-sources/setup", new { shouldEnableSchedules = false }));
 
         var firstSubscriptions = setup.GetProperty("postSources").EnumerateArray().Select(item => item.GetProperty("subscriptionId").GetString()).ToArray();
         repeated.GetProperty("postSources").EnumerateArray().Select(item => item.GetProperty("subscriptionId").GetString()).Should().Equal(firstSubscriptions);
@@ -115,7 +115,7 @@ public sealed class PostSourceHostTests
         capabilities.GetProperty("configuration").GetProperty("displayName").GetString().Should().Be("Afisha Uzbekistan");
         capabilities.GetProperty("workKinds").EnumerateArray().Select(item => item.GetString()).Should().NotContain("metrics");
 
-        JsonElement withInstagram = await Data(await client.PostAsJsonAsync("/api/ocharo/post-sources/setup", new { enableSchedules = true, includeInstagram = true }));
+        JsonElement withInstagram = await Data(await client.PostAsJsonAsync("/api/ocharo/post-sources/setup", new { shouldEnableSchedules = true, shouldIncludeInstagram = true }));
         var expectedInstagram = OcharoPostSourceRegistry.Current.PostPublishers.SelectMany(publisher => publisher.Channels)
             .Where(channel => channel.AdapterKey == InstagramSourceAdapter.AdapterKey && channel.Setup == "default").ToArray();
         var instagramRoutes = withInstagram.GetProperty("postSources").EnumerateArray()
@@ -139,7 +139,7 @@ public sealed class PostSourceHostTests
             new { name = "Ocharo reader", scopes = new[] { "events:read", "pipelines:read", "posts:read" } }));
         using HttpClient reader = host.CreateClient();
         reader.DefaultRequestHeaders.Add("X-Api-Key", issued.GetProperty("secret").GetString());
-        (await reader.PostAsJsonAsync("/api/ocharo/post-sources/setup", new { enableSchedules = true })).StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        (await reader.PostAsJsonAsync("/api/ocharo/post-sources/setup", new { shouldEnableSchedules = true })).StatusCode.Should().Be(HttpStatusCode.Forbidden);
         (await reader.GetAsync("/api/post-sources")).StatusCode.Should().Be(HttpStatusCode.OK);
         (await reader.GetAsync($"/api/post-sources/{afisha}/capabilities")).StatusCode.Should().Be(HttpStatusCode.OK);
     }

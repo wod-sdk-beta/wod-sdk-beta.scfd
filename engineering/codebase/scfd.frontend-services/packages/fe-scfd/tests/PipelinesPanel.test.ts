@@ -98,7 +98,7 @@ describe('needs attention', () => {
   it("takes the server's own verdict when the run carries one", () => {
     const { wrapper } = show(
       [pipelineOf('p1')],
-      [runOf('p1', { status: 'partial', completionReason: RunReason.SourceOutcome, needsAttention: false })],
+      [runOf('p1', { status: 'partial', completionReason: RunReason.SourceOutcome, isAttentionNeeded: false })],
     );
     expect(filterNamed(wrapper, 'attention').attributes('aria-label')).toBe('Needs attention 0');
   });

@@ -197,7 +197,7 @@ public static class AssetsVerb
             var image = images.GetValueOrDefault(source.Id, ImageRow.None);
             return new PostSourceReport(source.Id, source.Handle, source.Family,
                 new Images(image.Jobs, image.Copied, image.Due, image.Deferred, outcomes.GetValueOrDefault(source.Id) ?? new(StringComparer.Ordinal)),
-                image.Sizes(), new Favicon(image.Favicon), posts.GetValueOrDefault(source.Id, PostRow.None).Counts());
+                image.Sizes(), new Favicon(image.IsFavicon), posts.GetValueOrDefault(source.Id, PostRow.None).Counts());
         }).ToArray();
         return new Report(new DateTimeOffset(now).UtcDateTime.ToString("yyyy-MM-dd'T'HH:mm:ss'Z'", CultureInfo.InvariantCulture), sources,
             new Totals(sources.Length, new Images(allImages.Jobs, allImages.Copied, allImages.Due, allImages.Deferred, allOutcomes), allImages.Sizes(), allPosts.Counts()));
@@ -233,7 +233,7 @@ public static class AssetsVerb
     private sealed record PostSource(Guid Id, string Handle, string Family);
 
     private sealed record ImageRow(long Jobs, long Copied, long Due, long Deferred, long Sized, long Unsized, long? Total, long? Min, long? Median,
-        long? Max, bool? Favicon)
+        long? Max, bool? IsFavicon)
     {
         public static ImageRow None { get; } = new(0, 0, 0, 0, 0, 0, null, null, null, null, null);
 
@@ -257,7 +257,7 @@ public static class AssetsVerb
 
     private sealed record Bytes(long Sized, long Unsized, long? Total, long? Min, long? Median, long? Max);
 
-    private sealed record Favicon(bool? Copied);
+    private sealed record Favicon(bool? IsCopied);
 
     private sealed record Posts(long Total, long WithContact, long WithPhone, long WithEmail);
 }

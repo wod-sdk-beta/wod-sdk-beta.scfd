@@ -339,7 +339,7 @@ public sealed class SelectorRulesTests
             TenantId = Guid.NewGuid(), Name = "ocharo-events", Selector = selector, Schema = "wow2.event.v1",
         };
         var match = new SubscriptionMatch { SelectorVersion = 2, Verdict = SelectorVerdict.NoMatch, Clauses = ["exclude-timeframe:past"] };
-        var change = new SelectorChange { Selector = selector, WindowSinceUtc = new DateTimeOffset(2026, 11, 1, 0, 0, 0, TimeSpan.Zero), UpdatedBy = "operator" };
+        var change = new SelectorUpdate { Selector = selector, WindowSinceUtc = new DateTimeOffset(2026, 11, 1, 0, 0, 0, TimeSpan.Zero), UpdatedBy = "operator" };
 
         var declarationJson = JsonSerializer.Serialize(declaration, JsonOptionsConstants.Default);
         var matchJson = JsonSerializer.Serialize(match, JsonOptionsConstants.Default);
@@ -349,7 +349,7 @@ public sealed class SelectorRulesTests
         JsonNode.Parse(matchJson)!["verdict"]!.GetValue<string>().Should().Be("noMatch");
         JsonSerializer.Deserialize<SubscriptionDeclaration>(declarationJson, JsonOptionsConstants.Default).Should().BeEquivalentTo(declaration);
         JsonSerializer.Deserialize<SubscriptionMatch>(matchJson, JsonOptionsConstants.Default).Should().BeEquivalentTo(match);
-        JsonSerializer.Deserialize<SelectorChange>(JsonSerializer.Serialize(change, JsonOptionsConstants.Default), JsonOptionsConstants.Default).Should().BeEquivalentTo(change);
+        JsonSerializer.Deserialize<SelectorUpdate>(JsonSerializer.Serialize(change, JsonOptionsConstants.Default), JsonOptionsConstants.Default).Should().BeEquivalentTo(change);
     }
 
     private static Dictionary<string, string> Pairs(int count) =>

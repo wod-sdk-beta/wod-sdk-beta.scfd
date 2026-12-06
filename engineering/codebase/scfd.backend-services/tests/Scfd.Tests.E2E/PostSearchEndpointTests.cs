@@ -640,7 +640,7 @@ public sealed class PostSearchEndpointTests(ScfdApiFixture fixture)
         var work = await RegisterAsync(services);
         await SaveAsync(services, work, "Ceramics workshop", "The ceramics workshop takes place on 14 December.");
         await PostSearchPrompt.EnsureAsync(services.GetRequiredService<IPromptsBroker>(), PostTagsConstants.DefaultModel, CancellationToken.None);
-        var request = Request(work, "When is the ceramics workshop?") with { Mode = PostSearchMode.Ai, IncludeAnswer = true };
+        var request = Request(work, "When is the ceramics workshop?") with { Mode = PostSearchMode.Ai, ShouldIncludeAnswer = true };
 
         var ranked = ScriptedAiModelCaller.Answer("""{"scores":[{"id":1,"score":95}]}""");
         caller.Enqueue(ranked, ScriptedAiModelCaller.Answer("""{"claims":[{"text":"The workshop is on 14 December.","citations":[1]}]}"""));

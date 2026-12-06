@@ -34,7 +34,7 @@ const run: RunModel = {
 
 const followUp: PipelineStageModel = {
   kind: 'postFollowUpCapture',
-  available: true,
+  isAvailable: true,
   options: { batchSize: 20 },
   pending: 12,
   failed: 3,
@@ -76,7 +76,7 @@ describe('stage card', () => {
     ).toBe('12 queued');
     const noBacklog: PipelineStageModel = {
       kind: 'postFollowUpCapture',
-      available: true,
+      isAvailable: true,
       options: { batchSize: 20 },
       runs: [run],
     };
@@ -99,7 +99,7 @@ describe('stage card', () => {
   it('shows the model and the processor of a Post Content Processing stage', () => {
     const { wrapper } = show({
       kind: 'postContentProcessing',
-      available: true,
+      isAvailable: true,
       options: { batchSize: 10, processor: 'rental-terms@2', model: 'claude-haiku-5-5', promptVersion: 3 },
       runs: [],
       processorKeys: ['rental-terms@2'],

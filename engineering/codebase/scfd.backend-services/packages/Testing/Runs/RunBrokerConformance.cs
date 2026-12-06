@@ -80,7 +80,7 @@ public abstract class RunBrokerConformance
         await SeedRunsAsync([Seed(other, other.Pipelines[0], SeedStart, RunStatus.Failed, RunReason.ExecutionFailed)]);
 
         async Task<PostSourceRunPage> ReadAsync(Guid? pipeline = null, bool? attention = null) => Value(await Runs.ListByPostSourceAsync(
-            context.PostSource, new PostSourceRunQuery { PipelineId = pipeline, NeedsAttention = attention, PageSize = PostSourceRunQuery.MaxPageSize }));
+            context.PostSource, new PostSourceRunQuery { PipelineId = pipeline, IsAttentionNeeded = attention, PageSize = PostSourceRunQuery.MaxPageSize }));
         Guid[] Newest(Func<RunModel, bool> keep) =>
             [.. seeds.Where(keep).OrderByDescending(run => run.QueuedAtUtc).ThenByDescending(run => run.Id).Select(run => run.Id)];
 
@@ -98,21 +98,21 @@ public abstract class RunBrokerConformance
         all.Counts.Pipelines.Should().Equal(expectedCounts, "each pipeline counts its own history, ordered by pipeline id");
 
         var attention = await ReadAsync(attention: true);
-        attention.Items.Select(run => run.Id).Should().Equal(Newest(run => run.NeedsAttention));
+        attention.Items.Select(run => run.Id).Should().Equal(Newest(run => run.IsAttentionNeeded));
         attention.Items.Select(run => (run.Status, run.CompletionReason)).Should().BeEquivalentTo(new (RunStatus, RunReason?)[]
         {
             (RunStatus.Failed, RunReason.ExecutionFailed), (RunStatus.Interrupted, RunReason.LeaseExpired),
             (RunStatus.Partial, RunReason.RequestLimit), (RunStatus.Failed, RunReason.SourceOutcome),
         }, "a partial run that met its page or item limit needs no attention");
         attention.TotalCount.Should().Be(4);
-        (await ReadAsync(attention: false)).Items.Select(run => run.Id).Should().Equal(Newest(run => !run.NeedsAttention));
+        (await ReadAsync(attention: false)).Items.Select(run => run.Id).Should().Equal(Newest(run => !run.IsAttentionNeeded));
         (await ReadAsync(attention: false)).TotalCount.Should().Be(5);
 
         var section = await ReadAsync(first);
         section.Items.Select(run => run.Id).Should().Equal(Newest(run => run.PipelineId == first));
         section.TotalCount.Should().Be(7);
         section.Counts.Should().BeEquivalentTo(all.Counts, "counts never follow the filters");
-        (await ReadAsync(first, true)).Items.Select(run => run.Id).Should().Equal(Newest(run => run.PipelineId == first && run.NeedsAttention));
+        (await ReadAsync(first, true)).Items.Select(run => run.Id).Should().Equal(Newest(run => run.PipelineId == first && run.IsAttentionNeeded));
         (await ReadAsync(first, true)).TotalCount.Should().Be(3);
 
         var idlePage = await ReadAsync(idle);
@@ -146,7 +146,7 @@ public abstract class RunBrokerConformance
             do
             {
                 var page = Value(await Runs.ListByPostSourceAsync(context.PostSource,
-                    new PostSourceRunQuery { NeedsAttention = attention, PageToken = token, PageSize = PostSourceRunQuery.MaxPageSize }));
+                    new PostSourceRunQuery { IsAttentionNeeded = attention, PageToken = token, PageSize = PostSourceRunQuery.MaxPageSize }));
                 ids.AddRange(page.Items.Select(run => run.Id));
                 token = page.NextPageToken;
             }
@@ -230,7 +230,7 @@ public abstract class RunBrokerConformance
         async Task<PostSourceRunPage> ReadAsync(DateTimeOffset? start, DateTimeOffset? end, bool? attention = null, Guid? pipeline = null,
             string? pageToken = null, int? size = null) => Value(await Runs.ListByPostSourceAsync(context.PostSource, new PostSourceRunQuery
             {
-                From = start, To = end, NeedsAttention = attention, PipelineId = pipeline, PageToken = pageToken,
+                From = start, To = end, IsAttentionNeeded = attention, PipelineId = pipeline, PageToken = pageToken,
                 PageSize = size ?? PostSourceRunQuery.MaxPageSize,
             }));
         static Guid[] Newest(params RunModel[] runs) =>

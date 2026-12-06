@@ -248,7 +248,7 @@ const LinkClass = `inline-flex h-9 items-center gap-1.5 rounded-lg border border
                 <dd class="mt-0.5 break-words">{{ tags.about }}</dd>
               </div>
             </dl>
-            <p v-if="!tags.current" class="mt-3">
+            <p v-if="!tags.isCurrent" class="mt-3">
               <InertPill :variant="InertPillVariant.Warning">tags from an earlier text</InertPill>
             </p>
             <ul v-if="tags.flags.length" class="mt-3 grid gap-2" aria-label="Unsure tags">

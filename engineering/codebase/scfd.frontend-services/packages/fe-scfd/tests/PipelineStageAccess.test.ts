@@ -15,7 +15,7 @@ afterEach(() => {
 const stages: PipelineStageModel[] = [
   {
     kind: 'postContentProcessing',
-    available: true,
+    isAvailable: true,
     options: { batchSize: 10, processor: 'saved-reading@1' },
     runs: [],
     processorKeys: ['saved-reading@1'],
@@ -134,14 +134,14 @@ describe('stage requests settings', () => {
   } as const;
   const postFollowUpCapture: PipelineStageModel = {
     kind: 'postFollowUpCapture',
-    available: true,
+    isAvailable: true,
     options: { batchSize: 50, gapMs: 250, parallel: 4 },
     schedule: { ...schedule, kind: 'postFollowUpCapture', stage: { batchSize: 50, gapMs: 250, parallel: 4 } },
     runs: [],
   };
   const postPreviewCapture: PipelineStageModel = {
     kind: 'postPreviewCapture',
-    available: true,
+    isAvailable: true,
     options: { batchSize: 5, walk: 'full', gapMs: 100 },
     schedule: {
       ...schedule,

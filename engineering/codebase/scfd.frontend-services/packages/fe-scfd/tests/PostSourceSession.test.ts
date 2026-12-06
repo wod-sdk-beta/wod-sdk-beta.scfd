@@ -16,7 +16,7 @@ async function fixture(legacy = false) {
     const method = init?.method ?? request?.method ?? 'GET';
     if (fail.has(path)) return Response.json({ title: 'Temporarily unavailable' }, { status: 503 });
     if (method === 'PUT' && path === '/api/post-sources/source') {
-      state = JSON.parse(String(init?.body)).paused ? 'paused' : 'active';
+      state = JSON.parse(String(init?.body)).isPaused ? 'paused' : 'active';
       return Response.json({ data: { id: 'source', state } });
     }
     if (method === 'POST' && path === '/api/runs')
@@ -44,11 +44,11 @@ async function fixture(legacy = false) {
                   sections: [
                     {
                       pipelineId: 'pipeline',
-                      collecting: false,
-                      paused: false,
+                      isCollecting: false,
+                      isPaused: false,
                       postFollowUpCaptureKind: 'postPreviewCapture',
                     },
-                    { pipelineId: 'paused', collecting: false, paused: true },
+                    { pipelineId: 'paused', isCollecting: false, isPaused: true },
                   ],
                 },
               ]

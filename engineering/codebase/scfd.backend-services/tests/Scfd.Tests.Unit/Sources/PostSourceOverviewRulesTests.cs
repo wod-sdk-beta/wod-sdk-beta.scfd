@@ -204,12 +204,12 @@ public sealed class PostSourceOverviewRulesTests
     private static PostSourceStageSummaryModel Stage(RunStatus? last, bool overdue = false) => new()
     {
         Kind = WorkKind.PostFollowUpCapture, Mode = PostSourceStageMode.Scheduled, Every = TimeSpan.FromHours(1), NextDueAt = Now.AddHours(overdue ? -2 : 1),
-        LastRun = last is { } status ? PostFollowUpCapture(status) : null, Overdue = overdue,
+        LastRun = last is { } status ? PostFollowUpCapture(status) : null, IsOverdue = overdue,
     };
 
     private static PostSourceSectionModel Section(bool collecting) => new()
     {
-        PipelineId = Guid.NewGuid(), Collecting = collecting, Paused = !collecting, Posts = 0, Subscribers = 0,
+        PipelineId = Guid.NewGuid(), IsCollecting = collecting, IsPaused = !collecting, Posts = 0, Subscribers = 0,
     };
 
     private static PipelineModel Pipeline(PipelineState state, params ScheduleModel[] schedules) => new()

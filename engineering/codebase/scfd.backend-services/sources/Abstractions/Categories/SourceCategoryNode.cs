@@ -21,7 +21,7 @@ public sealed record SourceCategoryNode : ICategoryNode
 
     /// <summary>Gets whether the source offers the category in its own picker; a hidden category still has a
     /// route.</summary>
-    public required bool InPicker { get; init; }
+    public required bool IsInPicker { get; init; }
 
     /// <inheritdoc />
     public string? ParentKey

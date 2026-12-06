@@ -35,8 +35,8 @@ internal static class PostSearchQueryRoute
         Add(nameof(PostSearchQuery.PageToken), query.PageToken.ToString(CultureInfo.InvariantCulture));
         Add(nameof(PostSearchQuery.SearchId), query.SearchId?.ToString("D"));
 
-        if (query.IncludeAnswer)
-            Add(nameof(PostSearchQuery.IncludeAnswer), "true");
+        if (query.ShouldIncludeAnswer)
+            Add(nameof(PostSearchQuery.ShouldIncludeAnswer), "true");
 
         return route.ToString();
 

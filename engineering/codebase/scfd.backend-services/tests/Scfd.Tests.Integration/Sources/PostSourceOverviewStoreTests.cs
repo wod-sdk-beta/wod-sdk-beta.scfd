@@ -76,7 +76,7 @@ public sealed class PostSourceOverviewStoreTests
         overview.Sections.Select(section => section.PipelineId).Should().Equal(fashion.Id, theatre.Id);
         overview.Sections[0].Should().BeEquivalentTo(new PostSourceSectionModel
         {
-            PipelineId = fashion.Id, Name = "Afisha · Ocharo", Url = $"https://{Handle}/ru/fashion", Collecting = true, Paused = false,
+            PipelineId = fashion.Id, Name = "Afisha · Ocharo", Url = $"https://{Handle}/ru/fashion", IsCollecting = true, IsPaused = false,
             PostFollowUpCaptureKind = WorkKind.Capture, NextWorkKind = WorkKind.Capture,
             CaptureEvery = TimeSpan.FromHours(6), CheckEvery = TimeSpan.FromDays(1), MaxPages = 5,
             LastRun = new PostSourceSectionRunModel
@@ -87,7 +87,7 @@ public sealed class PostSourceOverviewStoreTests
         });
         overview.Sections[1].Should().BeEquivalentTo(new PostSourceSectionModel
         {
-            PipelineId = theatre.Id, Name = "Afisha · Theatre", Url = $"https://{Handle}/ru/theatre", Collecting = false, Paused = false,
+            PipelineId = theatre.Id, Name = "Afisha · Theatre", Url = $"https://{Handle}/ru/theatre", IsCollecting = false, IsPaused = false,
             CaptureEvery = null, CheckEvery = TimeSpan.FromDays(1), MaxPages = null,
             LastRun = new PostSourceSectionRunModel
             {
@@ -213,7 +213,7 @@ public sealed class PostSourceOverviewStoreTests
             capture with { CapturedAtUtc = host.Clock.GetUtcNow() }, warnings));
         var flagged = PostSourceHost.Value(await host.Overview.QueryPostSourcePostsAsync(source, query)).Items.Single();
 
-        unchanged.Changed.Should().BeFalse();
+        unchanged.IsUpdated.Should().BeFalse();
         flagged.Revision.Should().Be(1);
         flagged.ImageUrls.Should().Equal(image.Url);
         flagged.CaptureFlags.Should().BeEquivalentTo(new[]

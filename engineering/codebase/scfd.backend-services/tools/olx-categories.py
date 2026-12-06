@@ -106,7 +106,7 @@ def build_entries(nodes, known, names):
             key = f"{parent_key}/{segment}" if parent_key else segment
             route = f"{parent_route}{node['code']}/"
             entries.append({"key": key, "nativeId": str(node["id"]), "labels": {"uz": node["uz"], "ru": node["ru"]},
-                            "route": route, "inPicker": node["in_picker"]})
+                            "route": route, "isInPicker": node["in_picker"]})
             walk(node["children"], key, route, depth + 1)
 
     walk([node for node in nodes.values() if not node["parent"]], "", "/", 1)
@@ -242,7 +242,7 @@ def write_registry(path, data_path):
     entries = data["categories"]
     children = Counter(entry["key"].rsplit("/", 1)[0] for entry in entries if "/" in entry["key"])
     levels = Counter(depth(entry) for entry in entries)
-    picker = Counter(depth(entry) for entry in entries if entry["inPicker"])
+    picker = Counter(depth(entry) for entry in entries if entry["isInPicker"])
 
     head = path.read_text(encoding="utf-8").split(MARKER)[0].rstrip() if path.exists() else "# OLX.uz category registry"
     lines = [head, "", MARKER, "", f"Data file read: {data['source'].rsplit('read ', 1)[-1]}.", "",
@@ -257,7 +257,7 @@ def write_registry(path, data_path):
         indent = "&nbsp;&nbsp;" * (depth(entry) - 1)
         lines.append(f"| `{entry['key']}` | {indent}{escape(entry['labels']['uz'])} | "
                      f"{escape(entry['labels']['ru'])} | {entry['nativeId']} | `{entry['route']}` | "
-                     f"{children[entry['key']]} | {'yes' if entry['inPicker'] else 'no'} |")
+                     f"{children[entry['key']]} | {'yes' if entry['isInPicker'] else 'no'} |")
     path.write_text("\n".join(lines) + "\n", encoding="utf-8")
 
 

@@ -143,7 +143,7 @@ public static class OcharoSetupVerb
             result["selectorVersion"] = value.SelectorVersion;
         }
         result["runs"] = runs;
-        result["workerEnabled"] = workerEnabled;
+        result["isWorkerEnabled"] = workerEnabled;
         result["skipped"] = value.Skipped;
         await output.WriteLineAsync(JsonSerializer.Serialize(result));
 

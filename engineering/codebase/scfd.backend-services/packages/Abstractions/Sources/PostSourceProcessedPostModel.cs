@@ -69,7 +69,7 @@ public sealed record ProcessedTagsModel
     public AiFailureReason? Error { get; init; }
 
     /// <summary>Gets whether the answer is about the post's current title and text.</summary>
-    public bool Current { get; init; }
+    public bool IsCurrent { get; init; }
 
     /// <summary>Gets the subject type: <c>event</c>, <c>listing</c>, <c>none</c> or <c>unsure</c>.</summary>
     public PostSubjectType? SubjectType { get; init; }

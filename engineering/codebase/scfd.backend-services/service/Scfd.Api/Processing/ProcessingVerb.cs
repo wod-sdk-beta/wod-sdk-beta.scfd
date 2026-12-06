@@ -82,9 +82,9 @@ public static class ProcessingVerb
 
         var result = await reprocessing.RerunAsync(new PostRerunRequest
         {
-            PostIds = posts, PostSourceIds = sources, AllPostSources = options.ContainsKey("all-sources"),
+            PostIds = posts, PostSourceIds = sources, ShouldIncludeAllPostSources = options.ContainsKey("all-sources"),
             UseCases = VerbArguments.List(options, "use-case"), SinceUtc = since, PromptBefore = before,
-            DryRun = options.ContainsKey("dry-run"), RequestedBy = options.GetValueOrDefault("by") ?? "verb",
+            IsDryRun = options.ContainsKey("dry-run"), RequestedBy = options.GetValueOrDefault("by") ?? "verb",
         }, ct);
 
         if (result is not Result<PostRerunModel>.Success { Value: var run })

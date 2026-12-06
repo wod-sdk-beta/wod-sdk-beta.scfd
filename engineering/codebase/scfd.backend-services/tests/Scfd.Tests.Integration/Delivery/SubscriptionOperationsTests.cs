@@ -106,14 +106,14 @@ public sealed class SubscriptionOperationsTests
         trade.Clauses.Should().Equal("type:event", "domain:business-and-finance/industries/apparel-industry", "topic:textile");
         diff.Items.Select(item => item.PostId).Should().NotContain(new[] { week.Post.Id, marathon.Post.Id, waiting.Post.Id, failing.Post.Id });
 
-        var counts = PostHost.Value(await scope.Operations.DiffAsync(new SelectorDiffRequest { SubscriptionId = subscription.Id, FilterKey = FilterKey, Items = false }));
+        var counts = PostHost.Value(await scope.Operations.DiffAsync(new SelectorDiffRequest { SubscriptionId = subscription.Id, FilterKey = FilterKey, ShouldIncludeItems = false }));
 
         counts.Items.Should().BeEmpty();
         (counts.Posts, counts.FilterOnly, counts.SelectorOnly).Should().Be((9, 2, 2));
 
         var withPending = PostHost.Value(await scope.Operations.DiffAsync(new SelectorDiffRequest
         {
-            SubscriptionId = subscription.Id, FilterKey = FilterKey, IncludePending = true, Limit = 100,
+            SubscriptionId = subscription.Id, FilterKey = FilterKey, ShouldIncludePending = true, Limit = 100,
         }));
 
         withPending.Items.Should().HaveCount(5);
@@ -256,7 +256,7 @@ public sealed class SubscriptionOperationsTests
 
         var adopted = PostHost.Value(await scope.Operations.AdoptAsync(new SelectorAdoptRequest { IntoSubscriptionId = seed.Into.Id, FromSubscriptionIds = [seed.Old.Id] }));
 
-        (adopted.Considered, adopted.AlreadyHeld, adopted.Unmatched, adopted.New, adopted.Pending, adopted.DryRun).Should().Be((5, 1, 2, 1, 1, false));
+        (adopted.Considered, adopted.AlreadyHeld, adopted.Unmatched, adopted.New, adopted.Pending, adopted.IsDryRun).Should().Be((5, 1, 2, 1, 1, false));
 
         var page = await PullUntilAsync(scope.Delivery, seed.Into.Id, page => page.Data.Count >= 4);
 
@@ -299,14 +299,14 @@ public sealed class SubscriptionOperationsTests
         var seed = await SeedAdoptionAsync(host, scope);
         var request = new SelectorAdoptRequest { IntoSubscriptionId = seed.Into.Id, FromSubscriptionIds = [seed.Old.Id, seed.Filtered.Id] };
 
-        var dry = PostHost.Value(await scope.Operations.AdoptAsync(request with { DryRun = true }));
+        var dry = PostHost.Value(await scope.Operations.AdoptAsync(request with { IsDryRun = true }));
 
-        (dry.Considered, dry.AlreadyHeld, dry.Unmatched, dry.New, dry.Pending, dry.DryRun).Should().Be((5, 1, 2, 1, 1, true));
+        (dry.Considered, dry.AlreadyHeld, dry.Unmatched, dry.New, dry.Pending, dry.IsDryRun).Should().Be((5, 1, 2, 1, 1, true));
         (await EventCountAsync(host, seed.Into.Id)).Should().Be(1, "a dry run rolls back");
 
         var real = PostHost.Value(await scope.Operations.AdoptAsync(request));
 
-        (real.Considered, real.AlreadyHeld, real.Unmatched, real.New, real.Pending, real.DryRun).Should().Be((5, 1, 2, 1, 1, false));
+        (real.Considered, real.AlreadyHeld, real.Unmatched, real.New, real.Pending, real.IsDryRun).Should().Be((5, 1, 2, 1, 1, false));
         (await EventCountAsync(host, seed.Into.Id)).Should().Be(4);
 
         var again = PostHost.Value(await scope.Operations.AdoptAsync(request));

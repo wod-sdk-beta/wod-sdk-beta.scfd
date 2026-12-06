@@ -35,7 +35,7 @@ public sealed class DeliveryFilterTests
         var repeated = PostHost.Value(await filtered.Posts.SaveCaptureAsync(host.PostSourceId, null, fashion,
             PostStoreTests.Envelope("Fashion exhibition", fashion.ContentProjection)));
 
-        repeated.Changed.Should().BeFalse();
+        repeated.IsUpdated.Should().BeFalse();
         host.Clock.Advance(TimeSpan.FromHours(1));
         var changed = fashion with { ContentProjection = "Fashion exhibition with an updated programme.", CapturedAtUtc = host.Clock.GetUtcNow() };
         PostHost.Value(await filtered.Posts.SaveCaptureAsync(host.PostSourceId, null, changed,
@@ -206,7 +206,7 @@ public sealed class DeliveryFilterTests
         var saved = PostHost.Value(await filtered.Posts.SaveCaptureAsync(host.PostSourceId, null, capture,
             PostStoreTests.Envelope("Fashion market", capture.ContentProjection)));
 
-        saved.Changed.Should().BeTrue();
+        saved.IsUpdated.Should().BeTrue();
         PostHost.Value(await filtered.Delivery.PullAsync(subscription.Id)).Data.Should().BeEmpty();
         (await host.ScalarAsync<long>("SELECT count(*) FROM scfd.captures")).Should().Be(1);
         (await host.ScalarAsync<long>("SELECT count(*) FROM scfd.posts")).Should().Be(1);

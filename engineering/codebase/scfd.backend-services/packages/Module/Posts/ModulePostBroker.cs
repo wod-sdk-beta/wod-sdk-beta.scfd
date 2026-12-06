@@ -101,7 +101,7 @@ internal sealed partial class ModulePostBroker(
             var newer = (await ReadPostAsync(listingMaps, connection, transaction, link.PostId, cancellationToken))!;
             await transaction.CommitAsync(cancellationToken);
 
-            return Result<CaptureSaveResult>.Ok(new CaptureSaveResult { Post = newer, LinkId = link.Id, CaptureId = null, Changed = false });
+            return Result<CaptureSaveResult>.Ok(new CaptureSaveResult { Post = newer, LinkId = link.Id, CaptureId = null, IsUpdated = false });
         }
 
         var changed = link.Hash is null || !link.Hash.AsSpan().SequenceEqual(contentHash);
@@ -160,13 +160,13 @@ internal sealed partial class ModulePostBroker(
             await DeliveryEventWriter.AppendAsync(connection, transaction, post, isNewPost ? DeliveryEventType.PostNew : DeliveryEventType.PostChanged, runId, link.Id, now, postFilters, cancellationToken);
             await transaction.CommitAsync(cancellationToken);
 
-            return Result<CaptureSaveResult>.Ok(new CaptureSaveResult { Post = post, LinkId = link.Id, CaptureId = captureId, Changed = changed, Created = isNewPost });
+            return Result<CaptureSaveResult>.Ok(new CaptureSaveResult { Post = post, LinkId = link.Id, CaptureId = captureId, IsUpdated = changed, IsPostCreated = isNewPost });
         }
 
         var unchanged = (await ReadPostAsync(listingMaps, connection, transaction, link.PostId, cancellationToken))!;
         await transaction.CommitAsync(cancellationToken);
 
-        return Result<CaptureSaveResult>.Ok(new CaptureSaveResult { Post = unchanged, LinkId = link.Id, CaptureId = null, Changed = false });
+        return Result<CaptureSaveResult>.Ok(new CaptureSaveResult { Post = unchanged, LinkId = link.Id, CaptureId = null, IsUpdated = false });
     }
 
     private DateTimeOffset Now()

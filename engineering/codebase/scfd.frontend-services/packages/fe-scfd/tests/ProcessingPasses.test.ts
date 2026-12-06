@@ -18,7 +18,7 @@ const call = {
   model: 'claude-haiku-5-5',
   promptVersion: 9,
   attempt: 1,
-  priced: true,
+  isPriced: true,
   inputTokens: 2380,
   outputTokens: 412,
 };

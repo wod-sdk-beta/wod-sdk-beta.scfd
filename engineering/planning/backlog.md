@@ -422,6 +422,13 @@ its posts per year from every source, the calendar) and the subject change feed 
 | Deployment cut-over to the SCFD name | engineering | the repository, NuGet ids, npm package and namespaces are renamed (1b0d73d, 46515ea); the deployment keeps `harvest`: Wheelhouse product and service `harvest`, image `…/harvest`, Identity resource and permission namespace `harvest`, `/var/lib/harvest/keys` |
 | Redesign the SCFD logo | product | Deferred. The user rejected the draft on 2026-11-09. Review new concepts before replacing the logo and its icon exports. |
 
+## Naming follow-ups
+
+| Item | Type | Notes |
+|---|---|---|
+| Rename the boolean AI answer keys | engineering | `noAgents`, `urgent` and the ask's `negotiable` in the listing answer take their predicate names with the next prompt revision plus an eval run. |
+| Rename `post.changed`, `offers[].free` and `titles[].machine` | engineering | One contract rename coordinated with wow-two-sdk-beta.events and 10x-ven-haven, which read them. Their recorded SCFD fixtures keep the other old names until recorded again. |
+
 ## One product
 
 Decisions of the merge (v0.2 iteration 1) and what they leave.

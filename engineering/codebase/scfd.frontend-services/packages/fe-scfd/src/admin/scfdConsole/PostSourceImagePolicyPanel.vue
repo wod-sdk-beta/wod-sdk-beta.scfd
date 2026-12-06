@@ -103,7 +103,7 @@ async function save() {
   <Card :padding="Padding.Xl" class="max-w-2xl">
     <p v-if="!canEdit" class="text-sm text-muted-foreground">Only SCFD operators can change this policy.</p>
     <form v-else-if="policy" class="space-y-5" @submit.prevent="save">
-      <p v-if="!policy.filesConfigured" role="status" class="text-sm text-muted-foreground">
+      <p v-if="!policy.hasFilesConfigured" role="status" class="text-sm text-muted-foreground">
         The Files connection is off. The saved sizes will apply when it is enabled.
       </p>
       <fieldset :disabled="saving">

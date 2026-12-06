@@ -309,7 +309,7 @@ internal sealed class ModuleRegistrationBroker(ScfdDbContext db, TimeProvider ti
 
         // Queue creation and source pauses share this transaction lock, so a successful pause cannot race a new run.
         await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
-        if (update.Paused is not null || mode is not null)
+        if (update.IsPaused is not null || mode is not null)
             await db.Database.ExecuteSqlRawAsync("SELECT pg_advisory_xact_lock(hashtextextended('scfd:scheduler',0))", cancellationToken);
         var row = await RelationalQueryableExtensions.FromSql(db.PostSources, $"SELECT * FROM scfd.post_sources WHERE id = {postSourceId} FOR UPDATE")
             .SingleOrDefaultAsync(cancellationToken);
@@ -319,7 +319,7 @@ internal sealed class ModuleRegistrationBroker(ScfdDbContext db, TimeProvider ti
 
         await db.Entry(row).ReloadAsync(cancellationToken);
 
-        if (update.Paused is not null && row.State is not (PostSourceState.Active or PostSourceState.Paused))
+        if (update.IsPaused is not null && row.State is not (PostSourceState.Active or PostSourceState.Paused))
             return Result<PostSourceModel>.Fail(AppErrorFactory.Conflict("The source cannot change its master pause while unavailable or retired."));
 
         if (update.PostPublisherId is { } postPublisherId)
@@ -334,7 +334,7 @@ internal sealed class ModuleRegistrationBroker(ScfdDbContext db, TimeProvider ti
 
         if (update.Name is not null)
             row.DisplayName = displayName;
-        if (update.Paused is { } paused && row.State != (paused ? PostSourceState.Paused : PostSourceState.Active))
+        if (update.IsPaused is { } paused && row.State != (paused ? PostSourceState.Paused : PostSourceState.Active))
         {
             row.State = paused ? PostSourceState.Paused : PostSourceState.Active;
             row.StateSince = Now();

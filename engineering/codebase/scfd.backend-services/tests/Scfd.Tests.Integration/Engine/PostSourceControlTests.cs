@@ -34,7 +34,7 @@ public sealed class PostSourceControlTests
         other = EngineHost.Data(await runs.SetPausedAsync(other.Id, true));
         var queued = EngineHost.Data(await runs.StartAsync(pipeline.Id));
 
-        EngineHost.Data(await registry.UpdatePostSourceAsync(pipeline.PostSourceId, new() { Paused = true })).State.Should().Be(PostSourceState.Paused);
+        EngineHost.Data(await registry.UpdatePostSourceAsync(pipeline.PostSourceId, new() { IsPaused = true })).State.Should().Be(PostSourceState.Paused);
         (await engine.QueueDueAsync()).Should().Be(0);
         (await host.ProcessAsync()).Should().BeFalse();
 
@@ -45,7 +45,7 @@ public sealed class PostSourceControlTests
         EngineHost.Data(await registry.GetPipelineAsync(pipeline.Id)).Should().BeEquivalentTo(pipeline);
         EngineHost.Data(await registry.GetPipelineAsync(other.Id)).Should().BeEquivalentTo(other);
 
-        EngineHost.Data(await registry.UpdatePostSourceAsync(pipeline.PostSourceId, new() { Paused = false })).State.Should().Be(PostSourceState.Active);
+        EngineHost.Data(await registry.UpdatePostSourceAsync(pipeline.PostSourceId, new() { IsPaused = false })).State.Should().Be(PostSourceState.Active);
         EngineHost.Data(await runs.StartAsync(pipeline.Id)).Id.Should().Be(queued.Id);
         EngineHost.Data(await registry.GetPipelineAsync(other.Id)).Should().BeEquivalentTo(other);
         (await engine.QueueDueAsync()).Should().Be(1);
@@ -80,7 +80,7 @@ public sealed class PostSourceControlTests
         before.State.Should().Be(PostSourceCollectionState.Healthy);
         before.NextPostFollowUpCaptureAt.Should().Be(now.AddHours(1));
         before.Sections.Single().Should().Match<PostSourceSectionModel>(section => section.PostFollowUpCaptureKind == WorkKind.PostFollowUpCapture
-            && section.NextWorkKind == WorkKind.PostFollowUpCapture && section.Collecting);
+            && section.NextWorkKind == WorkKind.PostFollowUpCapture && section.IsCollecting);
 
         var run = EngineHost.Data(await host.Runs.StartAsync(pipeline.Id, WorkKind.PostPreviewCapture));
         var after = EngineHost.Data(await overview.ListOverviewAsync()).Single();
@@ -88,7 +88,7 @@ public sealed class PostSourceControlTests
         after.Sections.Single().LastRun.Should().Match<PostSourceSectionRunModel>(last => last.RunId == run.Id && last.Kind == WorkKind.PostPreviewCapture);
         after.LastPostFollowUpCapture.Should().BeNull("a discovery run captures no post details");
 
-        EngineHost.Data(await registry.UpdatePostSourceAsync(source, new() { Paused = true }));
+        EngineHost.Data(await registry.UpdatePostSourceAsync(source, new() { IsPaused = true }));
         var paused = EngineHost.Data(await overview.ListOverviewAsync()).Single();
 
         paused.State.Should().Be(PostSourceCollectionState.Idle);
@@ -108,7 +108,7 @@ public sealed class PostSourceControlTests
         var source = EngineHost.Data(await registry.GetPipelineAsync(registration.PipelineId)).PostSourceId;
         await host.ExecuteAsync("UPDATE scfd.post_sources SET state=@state::scfd.post_source_state WHERE id=@id", ("state", state), ("id", source));
 
-        var result = await registry.UpdatePostSourceAsync(source, new() { Paused = false });
+        var result = await registry.UpdatePostSourceAsync(source, new() { IsPaused = false });
 
         result.Should().BeOfType<Result<PostSourceModel>.Failure>().Subject.Error.Type.Should().Be(AppErrorType.Conflict);
         (await host.ScalarAsync<string>("SELECT state FROM scfd.post_sources WHERE id=@id", ("id", source))).Should().Be(state);

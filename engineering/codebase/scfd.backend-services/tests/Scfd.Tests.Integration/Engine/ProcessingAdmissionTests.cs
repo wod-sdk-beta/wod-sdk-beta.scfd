@@ -239,14 +239,14 @@ public sealed class ProcessingAdmissionTests
 
         var failed = (await broker.ListAsync(capture.Post.Id)).ValueOrThrow().Single();
 
-        failed.RequiresReview.Should().BeTrue();
+        failed.IsReviewRequired.Should().BeTrue();
         failed.Output.Should().BeNull();
 
         host.Clock.Advance(TimeSpan.FromDays(1));
         (await engine.QueueDueAsync()).Should().Be(0, "the capture waits for review, so a later slot for the same pin finds nothing due");
         (await host.DrainAsync()).Should().Be(0);
         processor.Calls.Should().Equal((captureId, (int?)1));
-        (await broker.ListAsync(capture.Post.Id)).ValueOrThrow().Single().RequiresReview.Should().BeTrue();
+        (await broker.ListAsync(capture.Post.Id)).ValueOrThrow().Single().IsReviewRequired.Should().BeTrue();
 
         await SetPromptAsync(services, pipeline, source, processor.Key, 2, every);
         host.Clock.Advance(every);
@@ -256,7 +256,7 @@ public sealed class ProcessingAdmissionTests
 
         var history = (await broker.ListAsync(capture.Post.Id)).ValueOrThrow();
 
-        history.Select(item => item.RequiresReview).Should().Equal(false, true);
+        history.Select(item => item.IsReviewRequired).Should().Equal(false, true);
         history[0].Output!.Value.GetProperty("promptVersion").GetInt32().Should().Be(2);
     }
 

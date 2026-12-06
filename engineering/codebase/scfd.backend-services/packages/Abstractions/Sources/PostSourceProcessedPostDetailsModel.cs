@@ -92,7 +92,7 @@ public sealed record ProcessedAttemptModel
     public long CostMicroUsd { get; init; }
 
     /// <summary>Gets whether the route had a price, so <see cref="CostMicroUsd"/> is a real cost rather than zero.</summary>
-    public bool Priced { get; init; }
+    public bool IsPriced { get; init; }
 
     /// <summary>Gets the call's wall-clock time in milliseconds.</summary>
     public long LatencyMs { get; init; }

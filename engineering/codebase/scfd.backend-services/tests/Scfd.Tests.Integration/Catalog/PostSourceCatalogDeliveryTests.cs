@@ -57,19 +57,19 @@ public sealed class PostSourceCatalogDeliveryTests
 
         await CatalogSql.TurnOffAsync(host.ConnectionString, host.PostSourceId);
 
-        var change = PostHost.Value(await host.Delivery.SetSelectorAsync(subscription.Id, new SelectorChange { Selector = Sports, UpdatedBy = "operator" }));
+        var change = PostHost.Value(await host.Delivery.SetSelectorAsync(subscription.Id, new SelectorUpdate { Selector = Sports, UpdatedBy = "operator" }));
         var later = PostHost.Value(await host.Delivery.SubscribeAsync(Selector(host, "second", Fashion)));
         await IngestAsync(host, saved.Post.Id, DeliveryEventType.PostChanged);
 
-        change.Changed.Should().BeTrue();
+        change.IsUpdated.Should().BeTrue();
         change.Unmatched.Should().Be(0, "the selector scope never unmatches a post of an off source");
         PostHost.Value(await host.Delivery.PullAsync(subscription.Id)).Data.Should().ContainSingle().Which.Type.Should().Be(DeliveryEventType.PostNew);
         PostHost.Value(await host.Delivery.PullAsync(later.Id)).Data.Should().BeEmpty("a new selector subscription's backfill writes nothing for an off source");
         (await host.ScalarAsync<long>("SELECT count(*) FROM scfd.subscription_event WHERE type='post.unmatched'")).Should().Be(0);
 
         await CatalogSql.SetAsync(host.ConnectionString, CatalogSql.Key, true);
-        var resumed = PostHost.Value(await host.Delivery.SetSelectorAsync(subscription.Id, new SelectorChange { Selector = Fashion, UpdatedBy = "operator" }));
-        var away = PostHost.Value(await host.Delivery.SetSelectorAsync(subscription.Id, new SelectorChange { Selector = Sports, UpdatedBy = "operator" }));
+        var resumed = PostHost.Value(await host.Delivery.SetSelectorAsync(subscription.Id, new SelectorUpdate { Selector = Fashion, UpdatedBy = "operator" }));
+        var away = PostHost.Value(await host.Delivery.SetSelectorAsync(subscription.Id, new SelectorUpdate { Selector = Sports, UpdatedBy = "operator" }));
 
         resumed.Unmatched.Should().Be(0);
         away.Unmatched.Should().Be(1, "with the source on, the selector change unmatches its held post as before");

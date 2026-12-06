@@ -138,7 +138,7 @@ public sealed class FakeSubscriptionPreviewBroker : ISubscriptionPreviewBroker
         return new SubscriptionPreviewModel
         {
             SinceUtc = since, Considered = window.Count, Tagged = tagged, Matched = matched, NoMatch = noMatch, Pending = pending,
-            Truncated = truncated,
+            IsTruncated = truncated,
             PostSources = [.. perPostSource.OrderByDescending(pair => pair.Value[0]).ThenBy(pair => pair.Key)
                 .Select(pair => new PreviewPostSourceCount
                 {

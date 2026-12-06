@@ -120,7 +120,7 @@ const selection = computed<PostSourceRunQuery>(() => ({
   ...(filter.value === RunsFilter.All
     ? {}
     : filter.value === RunsFilter.Attention
-      ? { needsAttention: true }
+      ? { isAttentionNeeded: true }
       : { pipelineId: filter.value }),
   ...(dayRange.value ?? {}),
 }));
@@ -149,7 +149,7 @@ const loader = useLoadMore<RunModel, string, PostSourceRunCounts>({
     current.status === next.status &&
     current.finishedAtUtc === next.finishedAtUtc &&
     current.completionReason === next.completionReason &&
-    current.needsAttention === next.needsAttention,
+    current.isAttentionNeeded === next.isAttentionNeeded,
   onFailure: (failure, phase) =>
     session.reportReadFailure(
       phase === LoadMorePhase.Next ? 'Could not load older runs.' : 'Could not load runs.',

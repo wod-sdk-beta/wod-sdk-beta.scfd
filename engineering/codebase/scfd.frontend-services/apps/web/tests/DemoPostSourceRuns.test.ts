@@ -48,14 +48,14 @@ describe('demo source runs', () => {
     const { api, postSourceId, pipelines } = await afisha();
     const fashion = pipelines[0]!.id;
 
-    const attention = await api.listPostSourceRuns!(postSourceId, { needsAttention: true });
-    const others = await api.listPostSourceRuns!(postSourceId, { needsAttention: false });
+    const attention = await api.listPostSourceRuns!(postSourceId, { isAttentionNeeded: true });
+    const others = await api.listPostSourceRuns!(postSourceId, { isAttentionNeeded: false });
     const section = await api.listPostSourceRuns!(postSourceId, { pipelineId: fashion });
 
-    expect(attention.ok && attention.value.items.map((run) => [run.status, run.needsAttention])).toEqual([
+    expect(attention.ok && attention.value.items.map((run) => [run.status, run.isAttentionNeeded])).toEqual([
       ['failed', true],
     ]);
-    expect(others.ok && others.value.items.every((run) => run.needsAttention === false)).toBe(true);
+    expect(others.ok && others.value.items.every((run) => run.isAttentionNeeded === false)).toBe(true);
     expect(others.ok && others.value.totalCount).toBe(4);
     expect(section.ok && section.value.items.every((run) => run.pipelineId === fashion)).toBe(true);
     expect(section.ok && section.value.totalCount).toBe(3);

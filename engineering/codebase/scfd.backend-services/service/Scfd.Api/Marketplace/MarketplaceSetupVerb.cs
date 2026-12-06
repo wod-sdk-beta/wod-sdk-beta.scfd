@@ -124,12 +124,12 @@ public static class MarketplaceSetupVerb
                 postSourceId = search.PostSourceId,
                 pipelineId = search.PipelineId,
                 subscriptionId = search.SubscriptionId,
-                importOnly = search.ImportOnly,
+                isImportOnly = search.IsImportOnly,
                 canCapture = search.CanCapture,
             }),
             consumerKey = value.ConsumerKey is { } issued ? new { id = issued.Id, prefix = issued.Prefix, secret = issued.Secret } : null,
             runs,
-            workerEnabled,
+            isWorkerEnabled = workerEnabled,
             skipped = value.Skipped,
         }));
 
