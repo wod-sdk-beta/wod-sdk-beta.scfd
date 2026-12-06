@@ -43,7 +43,7 @@ public sealed class InstagramCaptureTests
         envelope.Kind.Should().Be(PostKind.Event);
         envelope.Dates.Should().BeEmpty();
         new OcharoFashionFilter().IsMatch(envelope).Should().BeTrue();
-        envelope.Extras["schemaOrg"].GetProperty("instagram").GetProperty("requiresReview").GetBoolean().Should().BeTrue();
+        envelope.Extras["schemaOrg"].GetProperty("instagram").GetProperty("isReviewRequired").GetBoolean().Should().BeTrue();
         Encoding.UTF8.GetString(capture.Body.Span).Should().NotContain("access_token").And.NotContain("like_count").And.NotContain("paging");
     }
 

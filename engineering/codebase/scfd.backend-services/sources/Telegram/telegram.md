@@ -43,7 +43,8 @@ other. `maxPages` is 1–3 and a run never reads more.
 
 ## Revisions
 
-The content projection holds the channel, id, text, links, the kinds of media in order and the edited marker. View
+The content projection holds the channel, id, text, links, the kinds of media in order and the edited marker, under its old key `edited` that the stored hashes were taken from (the
+capture's evidence reads `wasEdited`). View
 counts, reactions, the clock label and CDN addresses stay out, so a re-read of an unchanged post saves no revision and
 raises no delivery event. An edited text, a changed link list or media count, or a post turning `edited` makes one
 revision through the engine's normal content change. A deleted post is not detected: the preview is a moving window,

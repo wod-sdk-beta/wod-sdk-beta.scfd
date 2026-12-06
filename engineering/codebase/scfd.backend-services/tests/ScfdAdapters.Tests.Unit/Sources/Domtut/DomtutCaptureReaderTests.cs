@@ -187,7 +187,7 @@ public sealed class DomtutCaptureReaderTests
         post.Prices.Should().BeEmpty();
         capture.Warnings.Should().Contain("price_not_extracted");
         post.Extras["source"].GetProperty("fields").GetProperty("priceText").GetString().Should().Be("Цена по запросу");
-        post.Extras["source"].GetProperty("fields").GetProperty("priceNegotiable").GetBoolean().Should().BeTrue();
+        post.Extras["source"].GetProperty("fields").GetProperty("isPriceNegotiable").GetBoolean().Should().BeTrue();
     }
 
     [Fact]

@@ -54,7 +54,7 @@ public static partial class InstagramCaptureReader
 
         var evidence = new
         {
-            recordKind = announcement ? "announcement" : "post", username, mediaId = id, requiresReview = true,
+            recordKind = announcement ? "announcement" : "post", username, mediaId = id, isReviewRequired = true,
             eventDateStatus = "not-extracted-from-caption", imageTextStatus = "not-read", coverage = "bounded-recent-media",
         };
         JsonElement structured = announcement

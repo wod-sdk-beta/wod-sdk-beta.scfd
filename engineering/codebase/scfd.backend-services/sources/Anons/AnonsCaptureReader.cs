@@ -110,12 +110,21 @@ public sealed partial class AnonsCaptureReader : ICaptureReader, IFetchDestinati
             HttpStatus = document.StatusCode, CapturedAtUtc = document.FetchedAtUtc, ContentType = document.ContentType,
             Body = document.Body, Locale = locale, PublishedAtUtc = published,
             Structured = structured, Links = links, Media = media,
-            ContentProjection = JsonSerializer.Serialize(new { canonical = identity, title, text, locale, structured, links, media }),
+            ContentProjection = HashedProjection(identity, title, text, locale, structured, links, media),
             Warnings = [.. projected.TryGetProperty("startDate", out _) ? Array.Empty<string>() : ["event_date_unknown"],
-                .. projected.GetProperty("anons").GetProperty("timeConflict").GetBoolean() ? ["event_time_conflict"] : Array.Empty<string>()],
+                .. projected.GetProperty("anons").GetProperty("hasTimeConflict").GetBoolean() ? ["event_time_conflict"] : Array.Empty<string>()],
         };
         return Result<CaptureReadResult>.Ok(new CaptureReadResult { Captures = [capture], IsComplete = false });
     }
+
+    /// <summary>Writes the content projection the capture's hash is taken from.</summary>
+    /// <remarks>The projection keeps the key name <c>timeConflict</c>, which the stored hashes of Anons posts were taken from;
+    /// the evidence a post stores reads <c>hasTimeConflict</c>. A renamed key here would make every stored post look changed
+    /// at its next capture.</remarks>
+    private static string HashedProjection(string identity, string? title, string? text, string? locale,
+        IReadOnlyList<JsonElement> structured, IReadOnlyList<CaptureLink> links, IReadOnlyList<CaptureMedia> media) =>
+        JsonSerializer.Serialize(new { canonical = identity, title, text, locale, structured, links, media })
+            .Replace("\"hasTimeConflict\":", "\"timeConflict\":", StringComparison.Ordinal);
 
     private static IReadOnlyList<DiscoveredUrl> Discover(IDocument html, Uri basis)
     {

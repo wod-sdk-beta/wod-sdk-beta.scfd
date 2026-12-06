@@ -91,7 +91,7 @@ public sealed class OcharoPipelineTests
         data.GetProperty("title").GetString().Should().Contain("Fashion Week");
         (data.TryGetProperty("starts", out var starts) && starts.ValueKind != JsonValueKind.Null).Should().BeFalse();
         data.GetProperty("links").EnumerateArray().Should().Contain(link => link.GetProperty("url").GetString() == "https://www.instagram.com/p/Fixture123/");
-        data.GetProperty("schemaOrg").GetProperty("instagram").GetProperty("requiresReview").GetBoolean().Should().BeTrue();
+        data.GetProperty("schemaOrg").GetProperty("instagram").GetProperty("isReviewRequired").GetBoolean().Should().BeTrue();
     }
 
     [Fact]

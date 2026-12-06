@@ -49,8 +49,8 @@ namespace Scfd.Tests.Migrations;
 public sealed class MigratedRowReadTests : IAsyncLifetime
 {
     private const int Before = 66;
-    private static readonly string[] Renames = ["067-flag-and-update-names", "068-subject-type-values", "069-predicate-and-update-keys", "070-stored-predicate-and-update-names", "071-post-update-and-result-names", "072-saved-reading-listing-names", "073-drop-link-reading-ai"];
-    private static readonly string[] Reverted = ["073-drop-link-reading-ai", "072-saved-reading-listing-names", "071-post-update-and-result-names", "070-stored-predicate-and-update-names", "069-predicate-and-update-keys", "068-subject-type-values", "067-flag-and-update-names"];
+    private static readonly string[] Renames = ["067-flag-and-update-names", "068-subject-type-values", "069-predicate-and-update-keys", "070-stored-predicate-and-update-names", "071-post-update-and-result-names", "072-saved-reading-listing-names", "073-drop-link-reading-ai", "074-reader-evidence-names"];
+    private static readonly string[] Reverted = ["074-reader-evidence-names", "073-drop-link-reading-ai", "072-saved-reading-listing-names", "071-post-update-and-result-names", "070-stored-predicate-and-update-names", "069-predicate-and-update-keys", "068-subject-type-values", "067-flag-and-update-names"];
     private static readonly DateTimeOffset Stamp = new(2026, 2, 3, 4, 5, 6, TimeSpan.Zero);
     private const string StampText = "2026-02-03T04:05:06+00:00";
 
@@ -259,8 +259,8 @@ public sealed class MigratedRowReadTests : IAsyncLifetime
     [Fact]
     public async Task ApplyPending_ShouldRenameWhat070To072Name_ForTheAppsReads_AndRollbackShouldRevertOnlyTheRecordedNames()
     {
-        string[] applied = ["070-stored-predicate-and-update-names", "071-post-update-and-result-names", "072-saved-reading-listing-names", "073-drop-link-reading-ai"];
-        string[] reverted = ["073-drop-link-reading-ai", "072-saved-reading-listing-names", "071-post-update-and-result-names", "070-stored-predicate-and-update-names"];
+        string[] applied = ["070-stored-predicate-and-update-names", "071-post-update-and-result-names", "072-saved-reading-listing-names", "073-drop-link-reading-ai", "074-reader-evidence-names"];
+        string[] reverted = ["074-reader-evidence-names", "073-drop-link-reading-ai", "072-saved-reading-listing-names", "071-post-update-and-result-names", "070-stored-predicate-and-update-names"];
         var provider = await StartAsync(collection =>
         {
             collection.AddScfdReaders().AddScfdExtraction().AddScfdPosts().AddScfdDelivery().AddScfdPostSources();
@@ -419,6 +419,95 @@ public sealed class MigratedRowReadTests : IAsyncLifetime
         var claim = await engine.ClaimAsync(ScfdEngine.ClaimPool.Shared, CancellationToken.None);
         claim!.Frozen.Adapter.Steps[0].Requires.ShouldQueueAtHostPace.Should().BeTrue();
         claim.Plan.Requirements.ShouldQueueAtHostPace.Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task ApplyPending_ShouldRenameTheReaderKeys074Names_ForTheAppsReads_AndRollbackShouldRevertOnlyTheRecordedKeys()
+    {
+        string[] applied = ["074-reader-evidence-names"];
+        var provider = await StartAsync(collection => collection.AddScfdReaders().AddScfdExtraction().AddScfdPosts().AddScfdDelivery().AddScfdPostSources());
+        var runner = provider.GetRequiredService<IMigrationSetRegistry>().GetRunner(ScfdModuleConstants.MigrationSetName);
+        using var scope = provider.CreateScope();
+        var registry = scope.ServiceProvider.GetRequiredService<IRegistrationBroker>();
+        var delivery = scope.ServiceProvider.GetRequiredService<IDeliveryBroker>();
+        var posts = scope.ServiceProvider.GetRequiredService<IPostBroker>();
+
+        var source = (await registry.RegisterPostSourceAsync(new PostSourceRegistration
+        {
+            Family = PostSourceFamily.Site, Handle = "mstar.uz", Posture = PostSourcePosture.OwnFetch,
+        })).ValueOrThrow();
+        var other = (await registry.RegisterPostSourceAsync(new PostSourceRegistration
+        {
+            Family = PostSourceFamily.Site, Handle = "other.uz", Posture = PostSourcePosture.OwnFetch,
+        })).ValueOrThrow();
+        var pipeline = (await registry.DeclarePipelineAsync(new PipelineDeclaration
+        {
+            PostSourceId = source.Id, Scope = new PipelineScope { Url = "https://mstar.uz/sitemap.xml" },
+            Schedules = [new ScheduleDeclaration { Kind = WorkKind.PostPreviewCapture, Mode = ScheduleMode.Manual, Stage = new() { BatchSize = 4 } }],
+        })).ValueOrThrow();
+        var tenant = (await registry.RegisterTenantAsync(new TenantRegistration { Slug = "events", Name = "Events" })).ValueOrThrow();
+        var subscription = (await delivery.SubscribeAsync(new SubscriptionDeclaration
+        {
+            TenantId = tenant.Id, PipelineId = pipeline.Id, Schema = PostEnvelopeConstants.EventSchema, Backfill = BackfillMode.None,
+        })).ValueOrThrow();
+        var post = (await posts.SaveCaptureAsync(source.Id, null, Capture("show"), ReaderEnvelope("Fashion week"))).ValueOrThrow().Post;
+        await posts.SaveCaptureAsync(source.Id, null, Capture("show", "Fashion week moved"), ReaderEnvelope("Fashion week moved"));
+        // A post of another schema and the same keys elsewhere in its extras, which the migration leaves alone.
+        var decoy = (await posts.SaveCaptureAsync(other.Id, null, Capture("decoy", "Design days"), ReaderEnvelope("Design days", isOther: true)))
+            .ValueOrThrow().Post;
+        var latest = await DocumentsAsync();
+
+        // The rows keep their new keys through this rollback, which has recorded none; they take the old ones here.
+        (await runner.RollbackAsync(targetOrdinal: 73, CancellationToken.None)).ValueOrThrow().Should().Equal(applied);
+        await ExecuteAsync($$$"""
+            UPDATE scfd.posts SET base={{{OldReaderKeys("base")}}};
+            UPDATE scfd.link_readings SET fields={{{OldReaderKeys("fields")}}};
+            UPDATE scfd.subscription_event SET payload={{{OldReaderKeys("payload")}}};
+            """);
+        var old = await DocumentsAsync();
+        old.Should().Contain("\"priceNegotiable\":").And.Contain("\"timeConflict\":").And.Contain("\"requiresReview\":")
+            .And.NotContain("\"isPriceNegotiable\":").And.NotContain("\"hasTimeConflict\":").And.NotContain("\"isReviewRequired\":");
+
+        (await runner.ApplyPendingAsync("test", CancellationToken.None)).ValueOrThrow().Should().Equal(applied);
+        Lines(await DocumentsAsync()).Should().Equal(Lines(latest), "the migration leaves the documents as the app writes them");
+        const string Records = "SELECT string_agg(target || ':' || path_count, ',' ORDER BY target) FROM (SELECT target," +
+            "count(*) AS path_count FROM scfd.reader_key_rewrites GROUP BY target) AS counted";
+        var records = await ScalarAsync(Records);
+        records.Should().Contain("link_readings.fields:5").And.Contain("posts.base:5").And.Contain("subscription_event.payload:");
+        using var stream = typeof(ScfdModuleConstants).Assembly.GetManifestResourceStream("Migrations/074-reader-evidence-names/Apply.sql")!;
+        using var text = new StreamReader(stream);
+        await ExecuteAsync(await text.ReadToEndAsync());
+        (await DocumentsAsync()).Should().Be(latest, "a rerun changes nothing");
+        (await ScalarAsync(Records)).Should().Be(records);
+
+        // The post as the app reads it, and the delivered event, which passes the stored extras.event through.
+        var read = (await posts.GetPostAsync(post.Id)).ValueOrThrow().Base;
+        read.Extras["source"].GetProperty("fields").GetProperty("isPriceNegotiable").GetBoolean().Should().BeTrue();
+        (await posts.GetPostAsync(post.Id)).ValueOrThrow().Links[0].SourceFields!.Value.GetProperty("fields")
+            .GetProperty("isPriceNegotiable").GetBoolean().Should().BeTrue();
+        read.Extras["schemaOrg"].GetProperty("anons").GetProperty("hasTimeConflict").GetBoolean().Should().BeTrue();
+        read.Extras["schemaOrg"].GetProperty("instagram").GetProperty("isReviewRequired").GetBoolean().Should().BeTrue();
+        read.Extras["event"].GetProperty("schemaOrg").GetProperty("anons").GetProperty("hasTimeConflict").GetBoolean().Should().BeTrue();
+        var kept = (await posts.GetPostAsync(decoy.Id)).ValueOrThrow().Base;
+        kept.Extras["source"].GetProperty("fields").GetProperty("priceNegotiable").GetBoolean().Should().BeTrue();
+        kept.Extras["other"].GetProperty("timeConflict").GetBoolean().Should().BeTrue();
+        var delivered = (await delivery.PullAsync(subscription.Id)).ValueOrThrow().Data;
+        for (var wait = 0; wait < 300 && delivered.Count == 0; wait++)
+        {
+            await Task.Delay(100);
+            delivered = (await delivery.PullAsync(subscription.Id)).ValueOrThrow().Data;
+        }
+
+        delivered.Should().NotBeEmpty();
+        delivered.Should().OnlyContain(item => item.Data!.Value.GetProperty("schemaOrg").GetProperty("anons").GetProperty("hasTimeConflict").GetBoolean());
+
+        // A row written since the migration keeps its new keys through the rollback.
+        await posts.SaveCaptureAsync(source.Id, null, Capture("second", "Design week"), ReaderEnvelope("Design week"));
+        var added = Lines(await DocumentsAsync()).Except(Lines(latest)).ToList();
+        added.Should().NotBeEmpty();
+
+        (await runner.RollbackAsync(targetOrdinal: 73, CancellationToken.None)).ValueOrThrow().Should().Equal(applied);
+        Lines(await DocumentsAsync()).Should().BeEquivalentTo(Lines(old).Concat(added), "only the recorded keys revert");
     }
 
     [Fact]
@@ -654,6 +743,38 @@ public sealed class MigratedRowReadTests : IAsyncLifetime
 
         return $"({sql})::jsonb";
     }
+
+    /// <summary>Builds the SQL that gives a stored document the reader keys the code wrote before 074.</summary>
+    private static string OldReaderKeys(string column)
+    {
+        var sql = $"{column}::text";
+        foreach (var (now, before) in new[] { ("isPriceNegotiable", "priceNegotiable"), ("hasTimeConflict", "timeConflict"), ("isReviewRequired", "requiresReview") })
+            sql = $"replace({sql},'\"{now}\":','\"{before}\":')";
+
+        return $"({sql})::jsonb";
+    }
+
+    /// <summary>An envelope that holds a true value under every key 074 renames. The other one holds the keys' old names
+    /// where the migration looks for none: another source schema and another node of the extras.</summary>
+    private static PostEnvelope ReaderEnvelope(string title, bool isOther = false) => Envelope() with
+    {
+        Title = title,
+        Text = title + " opens in Tashkent.",
+        Extras = isOther
+            ? new Dictionary<string, JsonElement>
+            {
+                ["source"] = Json("""{"schema":"other.ad.v1","fields":{"priceNegotiable":true}}"""),
+                ["other"] = Json("""{"timeConflict":true,"requiresReview":true}"""),
+            }
+            : new Dictionary<string, JsonElement>
+            {
+                ["source"] = Json("""{"schema":"domtut.ad.v1","parserVersion":"1","fields":{"isPriceNegotiable":true,"currency":"UZS"}}"""),
+                ["schemaOrg"] = Json("""{"@type":"Event","anons":{"hasTimeConflict":true},"instagram":{"isReviewRequired":true}}"""),
+                ["event"] = Json("""{"schemaOrg":{"anons":{"hasTimeConflict":true},"instagram":{"isReviewRequired":true}}}"""),
+            },
+    };
+
+    private static JsonElement Json(string text) => JsonSerializer.Deserialize<JsonElement>(text);
 
     /// <summary>Saves a rental-terms result of a link's capture, the saved reading's result with its copy of the reading's
     /// listing, and beside them another processor's result with such keys under their old names, which no migration

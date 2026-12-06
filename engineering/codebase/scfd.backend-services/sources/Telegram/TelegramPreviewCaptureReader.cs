@@ -79,7 +79,7 @@ public sealed partial class TelegramPreviewCaptureReader : ICaptureReader, IFetc
         string text = body is null ? string.Empty : TelegramMessageText.Read(body, document.FinalUrl, links);
         string author = Collapse(message.QuerySelector(".tgme_widget_message_owner_name")?.TextContent);
         string forwardedFrom = Collapse(message.QuerySelector(".tgme_widget_message_forwarded_from_name")?.TextContent);
-        bool edited = message.QuerySelector(".tgme_widget_message_meta")?.ChildNodes.OfType<IText>()
+        bool wasEdited = message.QuerySelector(".tgme_widget_message_meta")?.ChildNodes.OfType<IText>()
             .Any(run => run.Data.Contains("edited", StringComparison.OrdinalIgnoreCase)) == true;
         string? stamp = message.QuerySelector(".tgme_widget_message_date time[datetime]")?.GetAttribute("datetime");
         DateTimeOffset? published = DateTimeOffset.TryParse(stamp, CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal, out var parsed)
@@ -91,13 +91,14 @@ public sealed partial class TelegramPreviewCaptureReader : ICaptureReader, IFetc
             title = title[..MaxTitle];
         string by = author.Length > 0 ? author : "@" + username;
         // The projection holds what the post says, not what its readers did: no counters, reactions, clock label or CDN address.
+        // Its edited key keeps the name the stored content hashes were taken from; a rename would make every stored post look changed.
         string projection = JsonSerializer.Serialize(new
         {
-            channel = username, id, text, links = links.Select(link => link.Url), media = media.Select(item => item.Kind.ToString()), edited,
+            channel = username, id, text, links = links.Select(link => link.Url), media = media.Select(item => item.Kind.ToString()), edited = wasEdited,
         });
         var evidence = new
         {
-            recordKind = "post", channel = username, messageId = id, edited, forwardedFrom = forwardedFrom.Length > 0 ? forwardedFrom : null,
+            recordKind = "post", channel = username, messageId = id, wasEdited, forwardedFrom = forwardedFrom.Length > 0 ? forwardedFrom : null,
             eventDateStatus = "not-extracted-from-text", coverage = "bounded-recent-messages",
         };
         JsonElement structured = JsonSerializer.SerializeToElement(new { reader = "page", title, text, author = by, telegram = evidence });

@@ -201,6 +201,17 @@ pair; a change takes the next free number. Source readers add no schema.
   Rollback restores only what is recorded, skips a result that is gone and drops the table. Decided 2026-12-06.
 - A link reading has no `ai` column (`073-drop-link-reading-ai`): drops `scfd.link_readings.ai`, which the baseline made
   and no code wrote or read. Its Rollback adds it back empty.
+- A reader's own evidence keys read as predicates (`074-reader-evidence-names`): they are SCFD's derived keys, not a source's
+  vocabulary. The Domtut reader's `priceNegotiable` in `extras.source.fields` (schema `domtut.ad.v1`) is `isPriceNegotiable`;
+  the Anons projector's `timeConflict` is `hasTimeConflict` and the Instagram reader's `requiresReview` is `isReviewRequired`,
+  in `extras.schemaOrg.{anons,instagram}` and in the event mapper's copy `extras.event.schemaOrg`, of `scfd.posts.base`,
+  `scfd.link_readings.fields` and `scfd.subscription_event.payload.base`; a delivered post's links keep the Domtut fields too
+  (`scfd.subscription_event.payload.links[].sourceFields`). The Telegram reader's `edited` is `wasEdited` in a
+  capture's evidence, which no post stores. A capture's content projection is hashed, so the Anons projection keeps
+  `timeConflict` and the Telegram projection keeps `edited`, the names the stored hashes were taken from; no `num_sig` or
+  duplicate identity holds a renamed key. It first records each rename in `scfd.reader_key_rewrites` (`target`, `row_id`,
+  `path`, `new_name`). Its Rollback renames only the recorded keys back, skips a row that is gone and drops the table.
+  Decided 2026-12-06.
 - A new table is created as `scfd.<plain name>`. The unified listings table will be `scfd.residential`; it does not
   exist yet.
 - No plain name is a Postgres reserved word, so every object kept its old name minus `harvest_`.

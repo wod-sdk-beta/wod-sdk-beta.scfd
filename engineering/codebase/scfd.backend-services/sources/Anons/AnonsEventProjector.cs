@@ -19,9 +19,9 @@ internal static partial class AnonsEventProjector
         // The page's Event data and its printed time can disagree (live, 2026-11-17: Event 21:00+05:00 under a printed
         // 16:00–18:00, five hours apart). Neither is provably right, so the event keeps only its day.
         DateTimeOffset? localStart = Local(start);
-        bool timeConflict = localStart is { } begins && PrintedStart(rawTimes) is { } printed
+        bool hasTimeConflict = localStart is { } begins && PrintedStart(rawTimes) is { } printed
             && TimeOnly.FromTimeSpan(begins.TimeOfDay) != printed;
-        if (timeConflict)
+        if (hasTimeConflict)
         {
             start = Day(localStart!.Value);
             end = Local(end) is { } ends ? Day(ends) : end;
@@ -29,7 +29,7 @@ internal static partial class AnonsEventProjector
         var evidence = new
         {
             reader = "anons", recordKind = ApplicationTitle().IsMatch(title) ? "call" : "event",
-            rawDates, rawTimes, rawPrice, rawVenue, fields, tags, timeConflict,
+            rawDates, rawTimes, rawPrice, rawVenue, fields, tags, hasTimeConflict,
             visitorAdmission = free ? "free" : "unknown",
             participation = new { visitor = "unknown", vendor = "unknown", exhibitor = "unknown", runway = "unknown", artisan = "unknown" },
         };

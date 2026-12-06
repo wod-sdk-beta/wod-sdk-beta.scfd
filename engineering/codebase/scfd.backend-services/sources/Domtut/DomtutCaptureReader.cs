@@ -172,7 +172,7 @@ public sealed partial class DomtutCaptureReader : ICaptureReader, ILinkAvailabil
         var fields = new Dictionary<string, object?>
         {
             ["externalId"] = key, ["slug"] = slug, ["title"] = title, ["descriptionHtml"] = bodyHtml, ["priceText"] = priceText,
-            ["pricePerMeterText"] = perMeter, ["priceNegotiable"] = negotiable, ["currency"] = currency, ["updatedText"] = updated,
+            ["pricePerMeterText"] = perMeter, ["isPriceNegotiable"] = negotiable, ["currency"] = currency, ["updatedText"] = updated,
             ["sellerName"] = seller, ["authorText"] = authorText, ["address"] = addressLine, ["city"] = city, ["district"] = district,
             ["districtKey"] = districtKey, ["street"] = street, ["coordinates"] = geo, ["availability"] = availability, ["status"] = status,
             ["labels"] = labels, ["attributes"] = attributes, ["layouts"] = layouts, ["originalProduct"] = original,

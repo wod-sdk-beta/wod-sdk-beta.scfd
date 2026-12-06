@@ -43,7 +43,8 @@ public sealed class AnonsCaptureReaderTests
 
         node.GetProperty("startDate").GetString().Should().Be("2026-11-17");
         node.GetProperty("endDate").GetString().Should().Be("2026-11-17");
-        node.GetProperty("anons").GetProperty("timeConflict").GetBoolean().Should().BeTrue();
+        node.GetProperty("anons").GetProperty("hasTimeConflict").GetBoolean().Should().BeTrue();
+        capture.ContentProjection.Should().Contain("\"timeConflict\":true").And.NotContain("hasTimeConflict");
         node.GetProperty("anons").GetProperty("rawTimes").GetString().Should().Be("16:00–18:00");
         capture.Warnings.Should().Equal("event_time_conflict");
     }
@@ -59,7 +60,7 @@ public sealed class AnonsCaptureReaderTests
         Capture capture = (await Read(html)).Captures.Single();
 
         capture.Structured[0].GetProperty("startDate").GetString().Should().Be(start);
-        capture.Structured[0].GetProperty("anons").GetProperty("timeConflict").GetBoolean().Should().BeFalse();
+        capture.Structured[0].GetProperty("anons").GetProperty("hasTimeConflict").GetBoolean().Should().BeFalse();
         capture.Warnings.Should().BeEmpty();
     }
 

@@ -209,7 +209,8 @@ public sealed class TelegramPreviewCaptureReaderTests
         edited.Url.Should().Be(original.Url);
         edited.ContentProjection.Should().NotBe(original.ContentProjection);
         markerOnly.ContentProjection.Should().NotBe(original.ContentProjection, "an edit with the same text is still a change of the post");
-        markerOnly.Structured[0].GetProperty("telegram").GetProperty("edited").GetBoolean().Should().BeTrue();
+        markerOnly.Structured[0].GetProperty("telegram").GetProperty("wasEdited").GetBoolean().Should().BeTrue();
+        markerOnly.ContentProjection.Should().Contain("\"edited\":true").And.NotContain("wasEdited");
     }
 
     [Fact]
