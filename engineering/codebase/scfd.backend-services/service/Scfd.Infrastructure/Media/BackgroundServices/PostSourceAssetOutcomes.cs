@@ -1,4 +1,4 @@
-using System.Text.Json;
+using WoW.Two.Sdk.Beta.Be.Foundation.Naming;
 using WoW.Two.Sdk.Beta.Be.Scfd.Steps;
 
 namespace Scfd.Infrastructure.Media.BackgroundServices;
@@ -29,5 +29,5 @@ internal static class PostSourceAssetOutcomes
 
     /// <summary>The fetch did not return <see cref="FetchOutcome.Ok"/>: <c>fetch_</c> and the outcome's name in lower snake case
     /// (<c>fetch_gone</c>, <c>fetch_robots_disallowed</c>, <c>fetch_rate_limited</c>).</summary>
-    public static string Fetch(FetchOutcome outcome) => "fetch_" + JsonNamingPolicy.SnakeCaseLower.ConvertName(outcome.ToString());
+    public static string Fetch(FetchOutcome outcome) => "fetch_" + CaseMapper.ToSnakeCase(outcome.ToString());
 }

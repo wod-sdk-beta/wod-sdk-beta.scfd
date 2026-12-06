@@ -1,4 +1,4 @@
-using System.Text;
+using WoW.Two.Sdk.Beta.Be.Foundation.Naming;
 
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Persistence;
 
@@ -6,7 +6,7 @@ namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Persistence;
 /// <typeparam name="TEnum">The enum type.</typeparam>
 internal static class SnakeCaseEnum<TEnum> where TEnum : struct, Enum
 {
-    private static readonly Dictionary<TEnum, string> Texts = Enum.GetValues<TEnum>().ToDictionary(value => value, value => ToSnake(value.ToString()));
+    private static readonly Dictionary<TEnum, string> Texts = Enum.GetValues<TEnum>().ToDictionary(value => value, value => CaseMapper.ToSnakeCase(value.ToString()));
     private static readonly Dictionary<string, TEnum> Values = Texts.ToDictionary(pair => pair.Value, pair => pair.Key, StringComparer.Ordinal);
 
     /// <summary>Returns the stored text of a value.</summary>
@@ -38,18 +38,5 @@ internal static class SnakeCaseEnum<TEnum> where TEnum : struct, Enum
             return stored;
 
         return !int.TryParse(text, out _) && !text.Contains(',') && Enum.TryParse<TEnum>(text, ignoreCase: true, out var named) && Enum.IsDefined(named) ? named : null;
-    }
-
-    private static string ToSnake(string name)
-    {
-        var builder = new StringBuilder(name.Length + 4);
-        for (var index = 0; index < name.Length; index++)
-        {
-            if (char.IsUpper(name[index]) && index > 0)
-                builder.Append('_');
-            builder.Append(char.ToLowerInvariant(name[index]));
-        }
-
-        return builder.ToString();
     }
 }

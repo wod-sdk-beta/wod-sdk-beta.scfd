@@ -1,4 +1,5 @@
 using System.Text.Json;
+using WoW.Two.Sdk.Beta.Be.Foundation.Naming;
 using WoW.Two.Sdk.Beta.Be.Foundation.Results;
 using WoW.Two.Sdk.Beta.Be.Scfd.Pipelines;
 using WoW.Two.Sdk.Beta.Be.Scfd.Runs;
@@ -234,7 +235,7 @@ public static class OcharoSetupVerb
     private static string Time(DateTimeOffset? at) =>
         at?.UtcDateTime.ToString("MM-dd'T'HH:mm'Z'", System.Globalization.CultureInfo.InvariantCulture) ?? "-";
 
-    private static string Snake<TEnum>(TEnum value) where TEnum : struct, Enum => JsonNamingPolicy.SnakeCaseLower.ConvertName(value.ToString());
+    private static string Snake<TEnum>(TEnum value) where TEnum : struct, Enum => CaseMapper.ToSnakeCase(value.ToString());
 
     private static bool TryParse(IReadOnlyList<string> arguments, out List<string> publishers, out string tenant, out bool schedules,
         out bool includeInstagram, out List<WorkKind> kinds, out ModelProcessingMode? modelProcessing, out bool selector, out bool selectorReset,

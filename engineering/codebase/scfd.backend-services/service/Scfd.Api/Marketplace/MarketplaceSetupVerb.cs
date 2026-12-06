@@ -1,4 +1,5 @@
 using System.Text.Json;
+using WoW.Two.Sdk.Beta.Be.Foundation.Naming;
 using WoW.Two.Sdk.Beta.Be.Foundation.Results;
 using WoW.Two.Sdk.Beta.Be.Scfd.Delivery;
 using WoW.Two.Sdk.Beta.Be.Scfd.Pipelines;
@@ -208,7 +209,7 @@ public static class MarketplaceSetupVerb
     private static string Time(DateTimeOffset? at) =>
         at?.UtcDateTime.ToString("MM-dd'T'HH:mm'Z'", System.Globalization.CultureInfo.InvariantCulture) ?? "-";
 
-    private static string Snake<TEnum>(TEnum value) where TEnum : struct, Enum => JsonNamingPolicy.SnakeCaseLower.ConvertName(value.ToString());
+    private static string Snake<TEnum>(TEnum value) where TEnum : struct, Enum => CaseMapper.ToSnakeCase(value.ToString());
 
     private static bool TryParse(IReadOnlyList<string> arguments, out string command, out MarketplaceProfile profile, out bool schedules,
         out bool run, out bool allowAi, out ModelProcessingMode? modelProcessing, out MarketplaceKeyAction keys)

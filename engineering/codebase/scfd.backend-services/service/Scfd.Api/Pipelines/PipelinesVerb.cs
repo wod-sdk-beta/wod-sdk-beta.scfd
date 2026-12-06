@@ -8,6 +8,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using Npgsql;
 using WoW.Two.Sdk.Beta.Be.Foundation.Errors;
+using WoW.Two.Sdk.Beta.Be.Foundation.Naming;
 using WoW.Two.Sdk.Beta.Be.Foundation.Results;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module.Engine;
@@ -751,10 +752,10 @@ public static partial class PipelinesVerb
         JsonNamingPolicy.CamelCase.ConvertName(value.ToString());
 
     private static string Snake<TEnum>(TEnum value) where TEnum : struct, Enum =>
-        JsonNamingPolicy.SnakeCaseLower.ConvertName(value.ToString());
+        CaseMapper.ToSnakeCase(value.ToString());
 
     private static string Label(PostSourceModel source) =>
-        JsonNamingPolicy.SnakeCaseLower.ConvertName(source.Family.ToString()) + "/" + source.Handle;
+        CaseMapper.ToSnakeCase(source.Family.ToString()) + "/" + source.Handle;
 
     private static async Task<List<Entry>> ReadPostSourcesAsync(IRegistrationBroker registry, CancellationToken ct) =>
         [.. Value(await registry.ListPostSourcesAsync(ct)).Select(source => new Entry(source, Label(source)))];

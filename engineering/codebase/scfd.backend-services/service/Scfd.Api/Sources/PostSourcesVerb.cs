@@ -1,6 +1,7 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using WoW.Two.Sdk.Beta.Be.Foundation.Errors;
+using WoW.Two.Sdk.Beta.Be.Foundation.Naming;
 using WoW.Two.Sdk.Beta.Be.Foundation.Results;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module.Catalog;
 using WoW.Two.Sdk.Beta.Be.Scfd.Registration;
@@ -193,7 +194,7 @@ public static class PostSourcesVerb
     private static string Format(ModelProcessingMode mode) => mode.ToString().ToLowerInvariant();
 
     private static string Label(PostSourceModel source) =>
-        JsonNamingPolicy.SnakeCaseLower.ConvertName(source.Family.ToString()) + "/" + source.Handle;
+        CaseMapper.ToSnakeCase(source.Family.ToString()) + "/" + source.Handle;
 
     private static async Task<List<Entry>> ReadAsync(IRegistrationBroker registry, CancellationToken ct)
     {
