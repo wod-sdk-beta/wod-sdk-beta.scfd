@@ -29,7 +29,7 @@ internal sealed class ModuleRunBroker(
         await using NpgsqlConnection connection = await database.OpenConnectionAsync(cancellationToken);
         await using NpgsqlTransaction transaction = await connection.BeginTransactionAsync(cancellationToken);
         await EngineSql.ExecuteAsync(connection, transaction,
-            "SELECT pg_advisory_xact_lock(hashtextextended('scfd:scheduler',0))", cancellationToken);
+            AdvisoryLocks.LockScheduler, cancellationToken);
 
         if (await registry.GetPipelineAsync(pipelineId, cancellationToken) is not Result<PipelineModel>.Success { Value: var pipeline })
             return Result<RunModel>.Fail(RegistrationErrors.PipelineNotFound(pipelineId));

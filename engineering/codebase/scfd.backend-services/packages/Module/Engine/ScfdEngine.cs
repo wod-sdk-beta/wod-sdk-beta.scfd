@@ -65,7 +65,7 @@ public sealed class ScfdEngine(
         await using NpgsqlConnection connection = await database.OpenConnectionAsync(cancellationToken);
         await using NpgsqlTransaction transaction = await connection.BeginTransactionAsync(cancellationToken);
         await using (NpgsqlCommand gate = EngineSql.Command(connection, transaction,
-            "SELECT pg_try_advisory_xact_lock(hashtextextended('scfd:scheduler',0))"))
+            AdvisoryLocks.TryLockScheduler))
         {
             if (await gate.ExecuteScalarAsync(cancellationToken) is not true)
                 return 0;
@@ -924,8 +924,8 @@ public sealed class ScfdEngine(
         // The host's fetch lock (PostgresFetchHostRepository's key) comes first, so the wait for a fetch in flight holds no scheduler
         // lock; the scheduler's gate second. No code holding the fetch lease takes the scheduler lock, so this order cannot
         // deadlock, and the scheduler is held only for the short reads and writes below.
-        await EngineSql.ExecuteAsync(connection, transaction, "SELECT pg_advisory_xact_lock(239017, hashtext(@host))", ct, ("host", hostKey));
-        await EngineSql.ExecuteAsync(connection, transaction, "SELECT pg_advisory_xact_lock(hashtextextended('scfd:scheduler',0))", ct);
+        await EngineSql.ExecuteAsync(connection, transaction, AdvisoryLocks.LockFetchHost, ct, ("host", hostKey));
+        await EngineSql.ExecuteAsync(connection, transaction, AdvisoryLocks.LockScheduler, ct);
 
         (DateTimeOffset? PausedUntil, DateTimeOffset? RetryAfterUntil, string? Reason)? host = null;
         await using (NpgsqlCommand read = EngineSql.Command(connection, transaction,

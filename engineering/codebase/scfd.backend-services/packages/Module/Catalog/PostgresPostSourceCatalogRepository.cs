@@ -2,6 +2,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module.Posts;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
+using WoW.Two.Sdk.Beta.Be.Scfd.Module.Persistence;
 
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Catalog;
 
@@ -21,8 +22,6 @@ public sealed record CatalogRecord(string Key, bool IsTurnedOn, DateTimeOffset U
 public sealed class PostgresPostSourceCatalogRepository([FromKeyedServices(ScfdModuleConstants.ServiceKey)] NpgsqlDataSource dataSource, TimeProvider clock)
     : IPostSourceCatalogRecords
 {
-    private const string SchedulerLock = "SELECT pg_advisory_xact_lock(hashtextextended('scfd:scheduler',0))";
-
     /// <summary>Reads every record by entry key.</summary>
     /// <param name="cancellationToken">The token that cancels the call.</param>
     public async Task<IReadOnlyDictionary<string, CatalogRecord>> ListRecordsAsync(CancellationToken cancellationToken = default)
@@ -67,7 +66,7 @@ public sealed class PostgresPostSourceCatalogRepository([FromKeyedServices(ScfdM
     {
         await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
         await using var transaction = await connection.BeginTransactionAsync(cancellationToken);
-        await PostSql.ExecuteAsync(connection, transaction, SchedulerLock, cancellationToken);
+        await PostSql.ExecuteAsync(connection, transaction, AdvisoryLocks.LockScheduler, cancellationToken);
         await PostSql.ExecuteAsync(connection, transaction, """
             INSERT INTO scfd.catalog_sources(key,is_turned_on,updated_at,updated_by) VALUES(@key,@on,@now,@by)
             ON CONFLICT(key) DO UPDATE SET is_turned_on=EXCLUDED.is_turned_on,updated_at=EXCLUDED.updated_at,updated_by=EXCLUDED.updated_by
@@ -122,7 +121,7 @@ public sealed class PostgresPostSourceCatalogRepository([FromKeyedServices(ScfdM
     {
         await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
         await using var transaction = await connection.BeginTransactionAsync(cancellationToken);
-        await PostSql.ExecuteAsync(connection, transaction, SchedulerLock, cancellationToken);
+        await PostSql.ExecuteAsync(connection, transaction, AdvisoryLocks.LockScheduler, cancellationToken);
         if (postSourceIds.Count > 0)
             await PostSql.ExecuteAsync(connection, transaction, "UPDATE scfd.post_sources SET catalog_key=@key,updated_at=@now WHERE id=ANY(@ids) AND catalog_key IS NULL",
                 cancellationToken, ("key", entryKey), ("ids", postSourceIds.ToArray()), ("now", clock.GetUtcNow()));

@@ -49,8 +49,6 @@ public sealed class PipelineAutoOff(
     internal static bool IsCollecting(WorkKind kind) =>
         kind is WorkKind.Capture or WorkKind.Check or WorkKind.Refresh or WorkKind.PostPreviewCapture or WorkKind.PostFollowUpCapture;
 
-    private const string SchedulerLock = "SELECT pg_advisory_xact_lock(hashtextextended('scfd:scheduler',0))";
-
     /// <summary>Turns the pipeline's collecting schedules off when its newest runs reach the count. The caller holds the scheduler lock.</summary>
     /// <param name="connection">The caller's open connection.</param>
     /// <param name="transaction">The caller's transaction, which holds the scheduler lock.</param>
@@ -143,7 +141,7 @@ public sealed class PipelineAutoOff(
         await using NpgsqlConnection connection = await database.OpenConnectionAsync(ct);
         await using NpgsqlTransaction transaction = await connection.BeginTransactionAsync(ct);
         // The scheduler's gate comes first, as in the stage save and the pipeline update, and nothing is held before it.
-        await EngineSql.ExecuteAsync(connection, transaction, SchedulerLock, ct);
+        await EngineSql.ExecuteAsync(connection, transaction, AdvisoryLocks.LockScheduler, ct);
         await TurnOffIfDueAsync(connection, transaction, pipelineId, clock.GetUtcNow(), ct);
         await transaction.CommitAsync(ct);
     }

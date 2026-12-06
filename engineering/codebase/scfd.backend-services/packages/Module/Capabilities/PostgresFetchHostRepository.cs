@@ -1,6 +1,7 @@
 using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
 using NpgsqlTypes;
+using WoW.Two.Sdk.Beta.Be.Scfd.Module.Persistence;
 
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Capabilities;
 
@@ -15,7 +16,7 @@ internal sealed class PostgresFetchHostRepository(
 
         try
         {
-            await using (var command = new NpgsqlCommand("SELECT pg_advisory_lock(239017, hashtext($1))", connection))
+            await using (var command = new NpgsqlCommand(AdvisoryLocks.LockFetchHostSession, connection))
             {
                 command.Parameters.AddWithValue(host);
                 await command.ExecuteNonQueryAsync(cancellationToken);
@@ -126,7 +127,7 @@ internal sealed class PostgresFetchHostRepository(
         {
             try
             {
-                await using var command = new NpgsqlCommand("SELECT pg_advisory_unlock(239017, hashtext($1))", connection);
+                await using var command = new NpgsqlCommand(AdvisoryLocks.UnlockFetchHostSession, connection);
                 command.Parameters.AddWithValue(host);
                 await command.ExecuteNonQueryAsync(CancellationToken.None);
             }

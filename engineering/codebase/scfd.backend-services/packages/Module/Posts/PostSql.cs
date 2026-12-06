@@ -1,4 +1,5 @@
 using Npgsql;
+using WoW.Two.Sdk.Beta.Be.Scfd.Module.Persistence;
 
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Posts;
 
@@ -33,5 +34,5 @@ internal static class PostSql
 
     /// <summary>Serializes all post membership and subscription changes in the pool.</summary>
     internal static Task<object?> LockAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, CancellationToken ct) =>
-        ScalarAsync(connection, transaction, "SELECT pg_advisory_xact_lock(hashtextextended('posts',0))", ct);
+        ScalarAsync(connection, transaction, AdvisoryLocks.LockPosts, ct);
 }

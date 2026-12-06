@@ -310,7 +310,7 @@ internal sealed class ModuleRegistrationBroker(ScfdDbContext db, TimeProvider ti
         // Queue creation and source pauses share this transaction lock, so a successful pause cannot race a new run.
         await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
         if (update.IsPaused is not null || mode is not null)
-            await db.Database.ExecuteSqlRawAsync("SELECT pg_advisory_xact_lock(hashtextextended('scfd:scheduler',0))", cancellationToken);
+            await db.Database.ExecuteSqlRawAsync(AdvisoryLocks.LockScheduler, cancellationToken);
         var row = await RelationalQueryableExtensions.FromSql(db.PostSources, $"SELECT * FROM scfd.post_sources WHERE id = {postSourceId} FOR UPDATE")
             .SingleOrDefaultAsync(cancellationToken);
 
@@ -485,7 +485,7 @@ internal sealed class ModuleRegistrationBroker(ScfdDbContext db, TimeProvider ti
         await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
         // Use the scheduler's gate before the pipeline lock, so an edited cadence cannot race a frozen run.
         await db.Database.ExecuteSqlRawAsync(
-            "SELECT pg_advisory_xact_lock(hashtextextended('scfd:scheduler',0))", cancellationToken);
+            AdvisoryLocks.LockScheduler, cancellationToken);
         var pipeline = await RelationalQueryableExtensions.FromSql(db.Pipelines,
             $"SELECT * FROM scfd.pipelines WHERE id = {pipelineId} FOR UPDATE").SingleOrDefaultAsync(cancellationToken);
 

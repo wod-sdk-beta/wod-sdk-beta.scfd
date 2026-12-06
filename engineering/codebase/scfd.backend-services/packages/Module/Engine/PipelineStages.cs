@@ -179,7 +179,7 @@ public sealed class PipelineStages(
         await using var connection = await database.OpenConnectionAsync(ct);
         await using var transaction = await connection.BeginTransactionAsync(ct);
         await EngineSql.ExecuteAsync(connection, transaction,
-            "SELECT pg_advisory_xact_lock(hashtextextended('scfd:scheduler',0))", ct);
+            AdvisoryLocks.LockScheduler, ct);
         var kind = SnakeCaseEnum<WorkKind>.ToText(schedule.Kind);
         if (schedule.Kind == WorkKind.PostContentProcessing && schedule.IsEnabled && schedule.Mode != ScheduleMode.Manual)
         {

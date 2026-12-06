@@ -5,6 +5,7 @@ using System.Text.Json.Nodes;
 using Npgsql;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module.Posts;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module.Tagging;
+using WoW.Two.Sdk.Beta.Be.Scfd.Module.Persistence;
 
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Subjects;
 
@@ -26,7 +27,7 @@ internal static class PostgresSubjectRepository
 
     /// <summary>Serializes resolution and operator changes within a container.</summary>
     internal static Task LockAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, CancellationToken ct) =>
-        PostSql.ScalarAsync(connection, transaction, "SELECT pg_advisory_xact_lock(hashtextextended('subjects',0))",
+        PostSql.ScalarAsync(connection, transaction, AdvisoryLocks.LockSubjects,
             ct);
 
     /// <summary>Reads a post as resolution needs it, or null when it does not exist.</summary>
