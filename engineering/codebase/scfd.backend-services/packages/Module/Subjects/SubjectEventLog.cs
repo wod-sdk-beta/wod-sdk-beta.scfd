@@ -5,6 +5,7 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Subjects;
 using WoW.Two.Sdk.Beta.Be.Scfd.Extraction;
 using WoW.Two.Sdk.Beta.Be.Scfd.Subjects.Enums;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module.Persistence;
+using WoW.Two.Sdk.Beta.Be.Scfd.Module.Subjects.Entities;
 
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Subjects;
 
@@ -14,18 +15,6 @@ namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Subjects;
 /// <param name="Price">The listing's price spread and the event's prices; compared by value, since jsonb reorders keys.</param>
 /// <param name="Occurrences">Each occurrence's state, by id.</param>
 internal sealed record SubjectSnapshot(SubjectStatus Status, string Cadence, JsonObject Price, IReadOnlyDictionary<Guid, OccurrenceModel> Occurrences);
-
-/// <summary>Represents one row of <c>scfd.subject_events</c> before it is written.</summary>
-internal sealed record SubjectEventRow(
-    Guid EventId,
-    SubjectEventType Type,
-    Guid SubjectId,
-    string SubjectType,
-    string? Domain,
-    Guid? OccurrenceId,
-    Guid? PostId,
-    DateTimeOffset At,
-    JsonObject Payload);
 
 /// <summary>Turns what resolution and the operator's corrections change into the subject change feed
 /// (<c>scfd.subject_events</c>, 015), appended in the changing transaction.</summary>
@@ -51,9 +40,9 @@ internal static class SubjectEventLog
     /// <param name="rows">Its occurrences after the change; deleted rows are skipped.</param>
     /// <param name="postId">The post whose resolution made the change.</param>
     /// <param name="at">When.</param>
-    internal static List<SubjectEventRow> Diff(SubjectSnapshot? before, SubjectRow subject, IEnumerable<OccurrenceRow> rows, Guid? postId, DateTimeOffset at)
+    internal static List<SubjectEventEntity> Diff(SubjectSnapshot? before, SubjectRow subject, IEnumerable<OccurrenceRow> rows, Guid? postId, DateTimeOffset at)
     {
-        var events = new List<SubjectEventRow>();
+        var events = new List<SubjectEventEntity>();
         if (before is null)
             events.Add(Event(SubjectEventType.SubjectCreated, subject, postId, at));
 
@@ -102,22 +91,22 @@ internal static class SubjectEventLog
     }
 
     /// <summary>Builds the event of a subject merged into another.</summary>
-    internal static SubjectEventRow Merged(SubjectRow from, Guid into, DateTimeOffset at) =>
+    internal static SubjectEventEntity Merged(SubjectRow from, Guid into, DateTimeOffset at) =>
         Event(SubjectEventType.SubjectMerged, from, null, at, related: into);
 
     /// <summary>Builds the event of a subject an operator keeps apart from another.</summary>
-    internal static SubjectEventRow Split(SubjectRow subject, Guid other, DateTimeOffset at) =>
+    internal static SubjectEventEntity Split(SubjectRow subject, Guid other, DateTimeOffset at) =>
         Event(SubjectEventType.SubjectSplit, subject, null, at, related: other);
 
     /// <summary>Appends events inside the changing transaction.</summary>
-    internal static async Task AppendAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, IEnumerable<SubjectEventRow> events,
+    internal static async Task AppendAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, IEnumerable<SubjectEventEntity> events,
         CancellationToken ct)
     {
         foreach (var row in events)
             await connection.ExecuteAsync(transaction, """
                 INSERT INTO scfd.subject_events(event_id,subject_id,subject_type,domain,type,occurrence_id,post_id,occurred_at,payload)
                 VALUES(@event,@subject,@subjectType,@domain,@type,@occurrence,@post,@at,CAST(@payload AS jsonb))
-                """, ct, ("event", row.EventId), ("subject", row.SubjectId), ("subjectType", row.SubjectType),
+                """, ct, ("event", row.Id), ("subject", row.SubjectId), ("subjectType", row.SubjectType),
                 ("domain", row.Domain), ("type", SubjectJson.Wire(row.Type)), ("occurrence", row.OccurrenceId), ("post", row.PostId), ("at", row.At),
                 ("payload", row.Payload.ToJsonString()));
     }
@@ -161,7 +150,7 @@ internal static class SubjectEventLog
         ["priceSpread"] = subject.Facts["priceSpread"]?.DeepClone(), ["prices"] = subject.Facts["prices"]?.DeepClone(),
     };
 
-    private static SubjectEventRow Event(SubjectEventType type, SubjectRow subject, Guid? postId, DateTimeOffset at, OccurrenceModel? occurrence = null,
+    private static SubjectEventEntity Event(SubjectEventType type, SubjectRow subject, Guid? postId, DateTimeOffset at, OccurrenceModel? occurrence = null,
         OccurrenceModel? previous = null, IReadOnlyList<SubjectEventUpdate>? changes = null, Guid? related = null, Guid? replaces = null)
     {
         var payload = new JsonObject { ["name"] = subject.Name, ["status"] = SubjectJson.Wire(subject.Status), ["cadence"] = subject.Cadence };
@@ -176,7 +165,10 @@ internal static class SubjectEventLog
         if (replaces is { } replacedId)
             payload["replacesOccurrenceId"] = replacedId.ToString("D");
 
-        return new SubjectEventRow(Guid.CreateVersion7(at), type, subject.Id, subject.SubjectType, subject.PrimaryDomain,
-            occurrence?.Id, postId, at, payload);
+        return new SubjectEventEntity
+        {
+            Id = Guid.CreateVersion7(at), Type = type, SubjectId = subject.Id, SubjectType = subject.SubjectType, Domain = subject.PrimaryDomain,
+            OccurrenceId = occurrence?.Id, PostId = postId, At = at, Payload = payload,
+        };
     }
 }

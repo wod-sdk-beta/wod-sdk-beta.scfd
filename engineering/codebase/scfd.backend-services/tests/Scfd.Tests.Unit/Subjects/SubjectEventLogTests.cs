@@ -27,7 +27,7 @@ public sealed class SubjectEventLogTests
             (SubjectEventType.OccurrenceAdded, earlier.Id), (SubjectEventType.OccurrenceAdded, later.Id), (SubjectEventType.OccurrencePredicted, predicted.Id));
         events.Should().OnlyContain(row => row.SubjectId == subject.Id && row.PostId == Post && row.At == At
             && row.Domain == "style-fashion" && row.SubjectType == "event");
-        events.Select(row => row.EventId).Should().OnlyHaveUniqueItems();
+        events.Select(row => row.Id).Should().OnlyHaveUniqueItems();
         events[0].Payload["name"]!.GetValue<string>().Should().Be("Tashkent Fashion Week");
         events[1].Payload["occurrence"]!["starts"]!.GetValue<string>().Should().Be("2025-10-20");
         events[1].Payload["occurrence"]!["place"]!["city"]!.GetValue<string>().Should().Be("Tashkent");
