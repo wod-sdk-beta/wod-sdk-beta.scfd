@@ -25,19 +25,26 @@ internal sealed class RentalTermsV2Processor(IServiceProvider services, IOptions
     private const int MaxInputLength = 12_000;
     private const string PromptUnavailableMessage = "The exact rental-terms prompt and schema are unavailable.";
 
+    /// <inheritdoc />
     public string Key => RentalTermsDefinition.ProcessorKey;
 
+    /// <inheritdoc />
     public string Label => "Rental terms with evidence";
 
+    /// <inheritdoc />
     public bool IsAiRequired => true;
 
+    /// <inheritdoc />
     public bool CanServe(PostSourceModel source) =>
         source.Family == PostSourceFamily.Site && source.Handle is "www.olx.uz" or "olx.uz";
 
+    /// <inheritdoc />
     public IReadOnlyList<string> OperationKeys => ["resolve-model", "resolve-prompt", "call-model", "validate-result"];
 
+    /// <inheritdoc />
     public AppError? ValidateConfiguration(PipelineStageOptions stage) => ConfigurationError(stage.Model, stage.PromptVersion);
 
+    /// <inheritdoc />
     public async Task<AppError?> ValidateConfigurationAsync(PipelineStageOptions stage, CancellationToken cancellationToken = default)
     {
         if (ValidateConfiguration(stage) is { } error)
@@ -48,6 +55,7 @@ internal sealed class RentalTermsV2Processor(IServiceProvider services, IOptions
             : null;
     }
 
+    /// <inheritdoc />
     public async Task<CaptureProcessResult> ProcessAsync(CaptureProcessInput input, CancellationToken cancellationToken = default)
     {
         var error = await input.Trace.RunOperationAsync("resolve-model",

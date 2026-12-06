@@ -14,20 +14,26 @@ internal sealed class RentalTermsProcessor(IServiceProvider services) : ICapture
 {
     internal const string ProcessorKey = "rental-terms@1";
 
+    /// <inheritdoc />
     public string Key => ProcessorKey;
 
+    /// <inheritdoc />
     public string Label => "Rental terms";
 
+    /// <inheritdoc />
     public bool IsAiRequired => true;
 
+    /// <inheritdoc />
     public AppError? ValidateConfiguration(PipelineStageOptions options) =>
         string.IsNullOrWhiteSpace(options.Model)
         || services.GetService<IServiceProviderIsKeyedService>()?.IsKeyedService(typeof(IChatClient), options.Model) != true
             ? AppErrorFactory.Conflict("The configured model route is unavailable.")
             : null;
 
+    /// <inheritdoc />
     public IReadOnlyList<string> OperationKeys => ["resolve-model", "call-model", "deserialize-result"];
 
+    /// <inheritdoc />
     public async Task<CaptureProcessResult> ProcessAsync(CaptureProcessInput input, CancellationToken cancellationToken = default)
     {
         string? model = input.Model;

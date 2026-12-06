@@ -16,11 +16,13 @@ internal sealed class MarketplaceRequestHandler(MarketplaceProvisioner provision
         IQueryHandler<ReadMarketplaceStatusQuery, AppResult<MarketplaceStatus>>,
         ICommandHandler<ImportMarketplaceListingCommand, AppResult<CaptureSaveResult>>
 {
+    /// <inheritdoc />
     public ValueTask<AppResult<IReadOnlyList<MarketplaceProfile>>> HandleAsync(ListMarketplaceProfilesQuery message, CancellationToken ct)
     {
         return ValueTask.FromResult(AppResult<IReadOnlyList<MarketplaceProfile>>.Ok(MarketplaceProfiles.All));
     }
 
+    /// <inheritdoc />
     public async ValueTask<AppResult<MarketplaceSetup>> HandleAsync(SetUpMarketplaceCommand message, CancellationToken cancellationToken)
     {
         var (profile, request) = message;
@@ -36,6 +38,7 @@ internal sealed class MarketplaceRequestHandler(MarketplaceProvisioner provision
         return (await provisioner.EnsureAsync(found, request.ShouldEnableSchedules, keys, request.IsAiAllowed, request.ModelProcessing, cancellationToken)).ToAppResult();
     }
 
+    /// <inheritdoc />
     public async ValueTask<AppResult<MarketplaceStatus>> HandleAsync(ReadMarketplaceStatusQuery message, CancellationToken cancellationToken)
     {
         var profile = message.Profile;
@@ -45,6 +48,7 @@ internal sealed class MarketplaceRequestHandler(MarketplaceProvisioner provision
             : (await provisioner.ReadAsync(found, cancellationToken)).ToAppResult();
     }
 
+    /// <inheritdoc />
     public async ValueTask<AppResult<CaptureSaveResult>> HandleAsync(ImportMarketplaceListingCommand message, CancellationToken cancellationToken)
     {
         var (profile, search, item) = message;

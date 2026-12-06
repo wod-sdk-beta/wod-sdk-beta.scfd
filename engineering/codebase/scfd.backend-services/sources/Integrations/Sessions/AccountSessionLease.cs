@@ -9,6 +9,7 @@ internal sealed class AccountSessionLease(CookieContainer cookies, DateTimeOffse
     internal CookieContainer Cookies { get; } = cookies;
     internal DateTimeOffset ExpiresAtUtc { get; } = expiresAtUtc;
 
+    /// <inheritdoc />
     public void Dispose()
     {
         Interlocked.Exchange(ref release, null)?.Invoke();

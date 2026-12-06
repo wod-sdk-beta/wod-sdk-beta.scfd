@@ -88,7 +88,9 @@
     <None Include="README.md" Pack="true" PackagePath="/" />
   </ItemGroup>
 
-  <ItemGroup Condition="'$(DomainProjectFolder)' == 'packages/Abstractions' Or '$(DomainProjectFolder)' == 'packages/Client' Or '$(DomainProjectFolder)' == 'packages/Module' Or '$(DomainProjectFolder)' == 'sources/Abstractions' Or '$(DomainProjectFolder)' == 'sources/Collection'">
+  <!-- W2DOC001 (.editorconfig): every implementation of an interface member in the contract projects, their implementers
+       and the source composition carries a root-level <inheritdoc />. -->
+  <ItemGroup Condition="'$(DomainProjectFolder)' == 'packages/Abstractions' Or '$(DomainProjectFolder)' == 'packages/Client' Or '$(DomainProjectFolder)' == 'packages/Module' Or '$(DomainProjectFolder)' == 'sources/Abstractions' Or '$(DomainProjectFolder)' == 'sources/Collection' Or '$(DomainProjectFolder)' == 'sources/Instagram' Or '$(DomainProjectFolder)' == 'sources/Integrations' Or '$(DomainProjectFolder)' == 'sources/Module'">
     <ProjectReference Include="$(MSBuildThisFileDirectory)tools/InterfaceDocumentation/Scfd.InterfaceDocumentation.csproj"
                       OutputItemType="Analyzer" ReferenceOutputAssembly="false" PrivateAssets="all" />
   </ItemGroup>

@@ -13,16 +13,19 @@ internal sealed class OcharoRequestHandler(OcharoPostSourceProvisioner provision
         IQueryHandler<ReadOcharoPostSourceRegistryQuery, AppResult<OcharoPostSourceRegistry>>,
         ICommandHandler<SetUpOcharoPostSourcesCommand, AppResult<OcharoSetup>>
 {
+    /// <inheritdoc />
     public ValueTask<AppResult<IReadOnlyList<OcharoPostSourcePreset>>> HandleAsync(ListOcharoPostSourcePresetsQuery message, CancellationToken ct)
     {
         return ValueTask.FromResult(AppResult<IReadOnlyList<OcharoPostSourcePreset>>.Ok([.. OcharoPostSourcePreset.All, OcharoPostSourcePreset.Instagram]));
     }
 
+    /// <inheritdoc />
     public ValueTask<AppResult<OcharoPostSourceRegistry>> HandleAsync(ReadOcharoPostSourceRegistryQuery message, CancellationToken ct)
     {
         return ValueTask.FromResult(AppResult<OcharoPostSourceRegistry>.Ok(OcharoPostSourceRegistry.Current));
     }
 
+    /// <inheritdoc />
     public async ValueTask<AppResult<OcharoSetup>> HandleAsync(SetUpOcharoPostSourcesCommand message, CancellationToken cancellationToken)
     {
         var request = message.Request;
