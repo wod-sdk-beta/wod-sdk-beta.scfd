@@ -1,4 +1,4 @@
-namespace WoW.Two.Sdk.Beta.Be.Sources.Fetching;
+namespace WoW.Two.Sdk.Beta.Be.Scfd.Collection.Fetching;
 
 /// <summary>Names the guarded, proxy-free <see cref="HttpClient"/> registrations of the direct route.</summary>
 /// <remarks><c>AddSourceCollection</c> registers both over core's safe outbound transport with no automatic decompression. A

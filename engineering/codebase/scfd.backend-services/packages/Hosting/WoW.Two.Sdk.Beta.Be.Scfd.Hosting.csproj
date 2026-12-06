@@ -13,4 +13,10 @@
     <InternalsVisibleTo Include="Scfd.RealEstate.Api" />
     <InternalsVisibleTo Include="Scfd.Tests.E2E" />
   </ItemGroup>
+
+  <!-- The Collection family names its own namespaces; the seams stay in Scfd.Sources.* until the sources phase. -->
+  <ItemGroup>
+    <Using Include="WoW.Two.Sdk.Beta.Be.Scfd.Collection.Fetching" />
+  </ItemGroup>
+
 </Project>

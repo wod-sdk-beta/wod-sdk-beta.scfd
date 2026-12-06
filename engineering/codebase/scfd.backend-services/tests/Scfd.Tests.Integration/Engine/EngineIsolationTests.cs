@@ -8,8 +8,8 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Pipelines;
 using WoW.Two.Sdk.Beta.Be.Scfd.Posts;
 using WoW.Two.Sdk.Beta.Be.Scfd.Runs;
 using WoW.Two.Sdk.Beta.Be.Scfd.Steps;
-using WoW.Two.Sdk.Beta.Be.Sources.Fetching;
-using WoW.Two.Sdk.Beta.Be.Sources.Readers;
+using WoW.Two.Sdk.Beta.Be.Scfd.Sources.Fetching;
+using WoW.Two.Sdk.Beta.Be.Scfd.Sources.Readers;
 
 namespace Scfd.Tests.Integration.Engine;
 

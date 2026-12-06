@@ -1,4 +1,4 @@
-namespace WoW.Two.Sdk.Beta.Be.Sources.Categories;
+namespace WoW.Two.Sdk.Beta.Be.Scfd.Sources.Categories;
 
 /// <summary>Joins a source's own tree (the external layer) to its internal tree: which internal category each external
 /// node falls under, the deal each external node offers, and the routes to walk for an internal category.</summary>

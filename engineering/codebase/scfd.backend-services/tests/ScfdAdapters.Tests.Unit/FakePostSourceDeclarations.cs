@@ -3,7 +3,7 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Module.Registration;
 using WoW.Two.Sdk.Beta.Be.Scfd.PostPublishers;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
 using WoW.Two.Sdk.Beta.Be.Scfd.Testing.Registration;
-using WoW.Two.Sdk.Beta.Be.Sources.PostPublishers.Models;
+using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostPublishers.Models;
 
 namespace ScfdAdapters.Tests.Unit;
 

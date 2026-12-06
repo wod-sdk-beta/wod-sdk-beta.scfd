@@ -1,4 +1,4 @@
-namespace WoW.Two.Sdk.Beta.Be.Sources.Fetching;
+namespace WoW.Two.Sdk.Beta.Be.Scfd.Sources.Fetching;
 
 /// <summary>Represents what fetching spent: the requests sent, the bytes read and the estimated cost.</summary>
 public sealed record FetchResourceUsage

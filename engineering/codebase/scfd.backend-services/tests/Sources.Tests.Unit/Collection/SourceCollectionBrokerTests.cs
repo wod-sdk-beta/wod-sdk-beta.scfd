@@ -1,12 +1,12 @@
 using AwesomeAssertions;
 using WoW.Two.Sdk.Beta.Be.Foundation.Errors;
 using WoW.Two.Sdk.Beta.Be.Foundation.Results;
-using WoW.Two.Sdk.Beta.Be.Sources.Categories;
-using WoW.Two.Sdk.Beta.Be.Sources.Challenges;
-using WoW.Two.Sdk.Beta.Be.Sources.Collection;
-using WoW.Two.Sdk.Beta.Be.Sources.Fetching;
-using WoW.Two.Sdk.Beta.Be.Sources.Readers;
-using WoW.Two.Sdk.Beta.Be.Sources.Testing;
+using WoW.Two.Sdk.Beta.Be.Scfd.Sources.Categories;
+using WoW.Two.Sdk.Beta.Be.Scfd.Sources.Challenges;
+using WoW.Two.Sdk.Beta.Be.Scfd.Sources.Collection;
+using WoW.Two.Sdk.Beta.Be.Scfd.Sources.Fetching;
+using WoW.Two.Sdk.Beta.Be.Scfd.Sources.Readers;
+using WoW.Two.Sdk.Beta.Be.Scfd.Sources.Testing;
 
 namespace Sources.Tests.Unit.Collection;
 

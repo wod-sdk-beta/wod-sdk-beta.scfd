@@ -1,4 +1,4 @@
-namespace WoW.Two.Sdk.Beta.Be.Sources.Collection;
+namespace WoW.Two.Sdk.Beta.Be.Scfd.Sources.Collection;
 
 /// <summary>Refers to the kind of obstacle that failed a read.</summary>
 public enum SourceFailureGroup

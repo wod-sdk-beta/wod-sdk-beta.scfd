@@ -1,4 +1,4 @@
-namespace WoW.Two.Sdk.Beta.Be.Sources.Fetching;
+namespace WoW.Two.Sdk.Beta.Be.Scfd.Collection.Fetching;
 
 /// <summary>Configures direct fetching without any external transport integration.</summary>
 /// <remarks>Defaults, then the code of <c>AddSourceCollection</c>, then the section <see cref="SectionName"/> when the host passes

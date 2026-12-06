@@ -1,4 +1,4 @@
-namespace WoW.Two.Sdk.Beta.Be.Sources.Fetching;
+namespace WoW.Two.Sdk.Beta.Be.Scfd.Sources.Fetching;
 
 /// <summary>Refers to whether fetches of a source obey the host's <c>robots.txt</c>.</summary>
 public enum RobotsPolicy

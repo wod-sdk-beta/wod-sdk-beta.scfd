@@ -1,9 +1,9 @@
 using System.Text;
 using WoW.Two.Sdk.Beta.Be.Foundation.Errors;
-using WoW.Two.Sdk.Beta.Be.Sources.Challenges;
-using WoW.Two.Sdk.Beta.Be.Sources.Fetching;
+using WoW.Two.Sdk.Beta.Be.Scfd.Sources.Challenges;
+using WoW.Two.Sdk.Beta.Be.Scfd.Sources.Fetching;
 
-namespace WoW.Two.Sdk.Beta.Be.Sources.Collection;
+namespace WoW.Two.Sdk.Beta.Be.Scfd.Sources.Collection;
 
 /// <summary>Turns a refused or failed read into the kernel's <see cref="AppError"/>, with the fetch outcome as its code.</summary>
 /// <remarks>

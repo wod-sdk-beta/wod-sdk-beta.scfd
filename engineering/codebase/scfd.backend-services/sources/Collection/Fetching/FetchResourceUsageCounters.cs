@@ -1,5 +1,5 @@
 
-namespace WoW.Two.Sdk.Beta.Be.Sources.Fetching;
+namespace WoW.Two.Sdk.Beta.Be.Scfd.Collection.Fetching;
 
 /// <summary>Accumulates one policy fetch's actual transport work, including robots and redirect hops.</summary>
 internal sealed class FetchResourceUsageCounters

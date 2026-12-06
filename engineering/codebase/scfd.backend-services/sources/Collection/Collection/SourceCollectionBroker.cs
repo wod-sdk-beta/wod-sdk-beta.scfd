@@ -1,10 +1,10 @@
 using System.Globalization;
 using WoW.Two.Sdk.Beta.Be.Foundation.Errors;
 using WoW.Two.Sdk.Beta.Be.Foundation.Results;
-using WoW.Two.Sdk.Beta.Be.Sources.Fetching;
-using WoW.Two.Sdk.Beta.Be.Sources.Readers;
+using WoW.Two.Sdk.Beta.Be.Scfd.Sources.Fetching;
+using WoW.Two.Sdk.Beta.Be.Scfd.Sources.Readers;
 
-namespace WoW.Two.Sdk.Beta.Be.Sources.Collection;
+namespace WoW.Two.Sdk.Beta.Be.Scfd.Collection;
 
 /// <summary>The request checks, cursor walk and outcome mapping both broker modes share; a registry derives from
 /// <see cref="StaticSourceCollectionBroker"/> or <see cref="BrowserRenderedSourceCollectionBroker"/>, never from this class.</summary>

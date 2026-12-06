@@ -1,6 +1,6 @@
 using System.Reflection;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module.Persistence;
-using WoW.Two.Sdk.Beta.Be.Sources.PostPublishers.Entities;
+using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostPublishers.Entities;
 using WoW.Two.Sdk.Beta.Be.Testing.Architecture;
 
 namespace Scfd.Tests.Architecture.Naming;

@@ -1,6 +1,6 @@
 using System.Net;
 
-namespace WoW.Two.Sdk.Beta.Be.Sources.Fetching;
+namespace WoW.Two.Sdk.Beta.Be.Scfd.Sources.Fetching;
 
 /// <summary>Creates the HTTP clients SCFD fetches with: direct from the host's own address, through core's safe
 /// outbound client, under SCFD's one configured user agent.</summary>

@@ -38,7 +38,7 @@ cat > "$consumer/Consumer.csproj" <<XML
     <PackageReference Include="WoW2.Sdk.Beta.Be.Scfd.Hosting" Version="$version" />
     <PackageReference Include="WoW2.Sdk.Beta.Be.Scfd.Client" Version="$version" />
     <PackageReference Include="WoW2.Sdk.Beta.Be.Scfd.Testing" Version="$version" />
-    <PackageReference Include="WoW2.Sdk.Beta.Be.Sources.Abstractions" Version="$version" />
+    <PackageReference Include="WoW2.Sdk.Beta.Be.Scfd.Sources.Abstractions" Version="$version" />
   </ItemGroup>
 </Project>
 XML
@@ -63,7 +63,7 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Testing.Delivery;
 using WoW.Two.Sdk.Beta.Be.Scfd.Testing.Posts;
 using WoW.Two.Sdk.Beta.Be.Scfd.Testing.Registration;
 using WoW.Two.Sdk.Beta.Be.Scfd.Testing.Runs;
-using WoW.Two.Sdk.Beta.Be.Sources.Readers;
+using WoW.Two.Sdk.Beta.Be.Scfd.Sources.Readers;
 
 var formOne = new ServiceCollection().AddLogging();
 formOne.AddScfd().Configure(options => options.ConnectionString = "Host=localhost;Database=harvest");

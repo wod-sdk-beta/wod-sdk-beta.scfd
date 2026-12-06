@@ -1,10 +1,10 @@
 using System.Net;
 using System.Text;
-using WoW.Two.Sdk.Beta.Be.Sources.Fetching;
+using WoW.Two.Sdk.Beta.Be.Scfd.Sources.Fetching;
 
-using WoW.Two.Sdk.Beta.Be.Sources.Challenges;
-using WoW.Two.Sdk.Beta.Be.Sources.DependencyInjection;
-using WoW.Two.Sdk.Beta.Be.Sources.Readers;
+using WoW.Two.Sdk.Beta.Be.Scfd.Sources.Challenges;
+using WoW.Two.Sdk.Beta.Be.Scfd.Collection.DependencyInjection;
+using WoW.Two.Sdk.Beta.Be.Scfd.Sources.Readers;
 
 namespace Sources.Tests.Unit.Fetching;
 

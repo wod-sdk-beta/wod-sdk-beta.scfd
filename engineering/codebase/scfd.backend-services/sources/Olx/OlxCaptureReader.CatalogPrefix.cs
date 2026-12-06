@@ -3,9 +3,9 @@ using AngleSharp.Dom;
 using AngleSharp.Html.Parser;
 using AngleSharp.Html.Parser.Tokens;
 using WoW.Two.Sdk.Beta.Be.Foundation.Results;
-using WoW.Two.Sdk.Beta.Be.Sources.Readers;
+using WoW.Two.Sdk.Beta.Be.Scfd.Sources.Readers;
 
-namespace WoW.Two.Sdk.Beta.Be.Sources.Olx;
+namespace WoW.Two.Sdk.Beta.Be.Scfd.Sources.Olx;
 
 public sealed partial class OlxCaptureReader
 {

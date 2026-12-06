@@ -3,7 +3,7 @@
 // </auto-generated>
 #nullable enable
 
-namespace WoW.Two.Sdk.Beta.Be.Sources.Olx;
+namespace WoW.Two.Sdk.Beta.Be.Scfd.Sources.Olx;
 
 /// <summary>Holds one constant per category of OLX.uz's own tree, nested as the tree nests, such as
 /// <c>OlxExternalCategories.RealEstate.Apartments.Sale</c>.</summary>

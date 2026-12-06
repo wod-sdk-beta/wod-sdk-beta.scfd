@@ -4,7 +4,7 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Extraction;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module.Persistence;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module.Posts.ReadProjections;
 using WoW.Two.Sdk.Beta.Be.Scfd.Posts;
-using Capture = WoW.Two.Sdk.Beta.Be.Sources.Readers.Capture;
+using Capture = WoW.Two.Sdk.Beta.Be.Scfd.Sources.Readers.Capture;
 
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Posts;
 

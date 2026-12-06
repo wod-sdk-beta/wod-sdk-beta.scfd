@@ -1,10 +1,10 @@
 using System.Net;
 using System.Net.Http.Headers;
 using System.Text;
-using WoW.Two.Sdk.Beta.Be.Sources.Challenges;
+using WoW.Two.Sdk.Beta.Be.Scfd.Sources.Challenges;
 using WoW.Two.Sdk.Beta.Be.Http.Safety;
 
-namespace WoW.Two.Sdk.Beta.Be.Sources.Fetching;
+namespace WoW.Two.Sdk.Beta.Be.Scfd.Collection.Fetching;
 
 /// <summary>Applies the same durable politeness policy to typed fetches and a step's raw HTTP client.</summary>
 /// <remarks>A request holds its host's lock from the permission check through the body it reads, redirects and robots included,

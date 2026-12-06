@@ -1,6 +1,6 @@
 using System.Diagnostics.CodeAnalysis;
 
-namespace WoW.Two.Sdk.Beta.Be.Sources.Categories;
+namespace WoW.Two.Sdk.Beta.Be.Scfd.Sources.Categories;
 
 /// <summary>Represents a category tree: nodes keyed by English path, found by key or listed by parent.</summary>
 /// <typeparam name="TNode">The node type, such as a source's own <see cref="SourceCategoryNode"/> or an

@@ -6,11 +6,11 @@ using WoW.Two.Sdk.Beta.Be.Foundation.Results;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module.Readers;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
 using WoW.Two.Sdk.Beta.Be.Scfd.Steps;
-using WoW.Two.Sdk.Beta.Be.Sources.Challenges;
-using WoW.Two.Sdk.Beta.Be.Sources.DependencyInjection;
-using WoW.Two.Sdk.Beta.Be.Sources.Fetching;
-using WoW.Two.Sdk.Beta.Be.Sources.Readers;
-using WoW.Two.Sdk.Beta.Be.Sources.Rendering;
+using WoW.Two.Sdk.Beta.Be.Scfd.Sources.Challenges;
+using WoW.Two.Sdk.Beta.Be.Scfd.Collection.DependencyInjection;
+using WoW.Two.Sdk.Beta.Be.Scfd.Sources.Fetching;
+using WoW.Two.Sdk.Beta.Be.Scfd.Sources.Readers;
+using WoW.Two.Sdk.Beta.Be.Scfd.Sources.Rendering;
 
 namespace Scfd.Tests.Unit.Readers;
 

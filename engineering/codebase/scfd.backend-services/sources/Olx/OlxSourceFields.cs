@@ -1,6 +1,6 @@
 using System.Text.Json;
 
-namespace WoW.Two.Sdk.Beta.Be.Sources.Olx;
+namespace WoW.Two.Sdk.Beta.Be.Scfd.Sources.Olx;
 
 /// <summary>Describes the visible OLX fields and selected provider JSON retained by the reader.</summary>
 public static class OlxSourceFields

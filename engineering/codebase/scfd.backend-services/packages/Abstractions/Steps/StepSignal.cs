@@ -1,4 +1,4 @@
-using WoW.Two.Sdk.Beta.Be.Sources.Challenges;
+using WoW.Two.Sdk.Beta.Be.Scfd.Sources.Challenges;
 
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Steps;
 

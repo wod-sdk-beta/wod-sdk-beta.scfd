@@ -2,7 +2,7 @@ using Npgsql;
 using Npgsql.EntityFrameworkCore.PostgreSQL.Infrastructure;
 using Npgsql.NameTranslation;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
-using WoW.Two.Sdk.Beta.Be.Sources.Fetching;
+using WoW.Two.Sdk.Beta.Be.Scfd.Sources.Fetching;
 
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Persistence;
 

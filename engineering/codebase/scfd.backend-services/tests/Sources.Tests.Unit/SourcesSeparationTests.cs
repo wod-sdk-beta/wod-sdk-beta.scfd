@@ -1,7 +1,7 @@
 using System.Reflection;
 using System.Runtime.CompilerServices;
 using AwesomeAssertions;
-using WoW.Two.Sdk.Beta.Be.Sources.Readers;
+using WoW.Two.Sdk.Beta.Be.Scfd.Sources.Readers;
 
 namespace Sources.Tests.Unit;
 
@@ -9,13 +9,14 @@ namespace Sources.Tests.Unit;
 /// Checks the Sources family's layer rules on the built assemblies (engineering/development/sources-family.md): no
 /// Sources assembly references SCFD, the contract takes the kernel alone, the aggregates take the contract, the kernel
 /// and the be data abstractions, and internals open to Sources.Tests.* only.
-/// Every WoW.Two.Sdk.Beta.Be.Sources.* assembly this tier references is checked, so a new library joins by reference.
+/// Every WoW.Two.Sdk.Beta.Be.Scfd.Sources.* assembly this tier references is checked, so a new library joins by reference.
 /// </summary>
 public sealed class SourcesSeparationTests
 {
-    private const string FamilyPrefix = "WoW.Two.Sdk.Beta.Be.Sources.";
-    private const string ContractName = "WoW.Two.Sdk.Beta.Be.Sources.Abstractions";
-    private const string AggregatesName = "WoW.Two.Sdk.Beta.Be.Sources.Aggregates";
+    private const string FamilyPrefix = "WoW.Two.Sdk.Beta.Be.Scfd.Sources.";
+    private const string ContractName = "WoW.Two.Sdk.Beta.Be.Scfd.Sources.Abstractions";
+    private const string AggregatesName = "WoW.Two.Sdk.Beta.Be.Scfd.Sources.Aggregates";
+    private const string CollectionName = "WoW.Two.Sdk.Beta.Be.Scfd.Collection";
     private const string KernelName = "WoW.Two.Sdk.Beta.Be.Abstractions";
     private const string DataAbstractionsName = "WoW.Two.Sdk.Beta.Be.Data.Abstractions";
     // The SCFD names: its packages and adapters (WoW.Two.Sdk.Beta.Be.Scfd*), its test tiers (Scfd.Tests.*,
@@ -36,7 +37,8 @@ public sealed class SourcesSeparationTests
         {
             var scfd = assembly.GetReferencedAssemblies()
                 .Select(reference => reference.Name ?? "")
-                .Where(name => ScfdPrefixes.Any(prefix => name.StartsWith(prefix, StringComparison.Ordinal)));
+                .Where(name => ScfdPrefixes.Any(prefix => name.StartsWith(prefix, StringComparison.Ordinal)))
+                .Where(name => !name.StartsWith(FamilyPrefix, StringComparison.Ordinal) && name != CollectionName);
 
             scfd.Should().BeEmpty($"{assembly.GetName().Name} belongs to the registry-neutral Sources family");
         }
@@ -87,6 +89,7 @@ public sealed class SourcesSeparationTests
 
     private static IReadOnlyList<Assembly> FamilyAssemblies() =>
         Directory.EnumerateFiles(AppContext.BaseDirectory, FamilyPrefix + "*.dll")
+            .Concat(Directory.EnumerateFiles(AppContext.BaseDirectory, CollectionName + ".dll"))
             .Select(path => Assembly.Load(AssemblyName.GetAssemblyName(path)))
             .OrderBy(assembly => assembly.GetName().Name, StringComparer.Ordinal)
             .ToList();

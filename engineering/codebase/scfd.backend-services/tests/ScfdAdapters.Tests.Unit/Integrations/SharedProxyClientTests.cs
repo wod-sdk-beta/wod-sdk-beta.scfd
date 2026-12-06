@@ -1,7 +1,7 @@
 using System.Net;
 using AwesomeAssertions;
 using Microsoft.Extensions.Options;
-using WoW.Two.Sdk.Beta.Be.Sources.Fetching;
+using WoW.Two.Sdk.Beta.Be.Scfd.Sources.Fetching;
 using WoW.Two.Sdk.Beta.Be.ScfdAdapters.Integrations.Proxy;
 using WoW.Two.Sdk.Beta.Be.ScfdAdapters.Integrations.Routing;
 using WoW.Two.Sdk.Beta.Be.Http.Safety;

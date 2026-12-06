@@ -1,0 +1,42 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    The registry-neutral, store-less collection edge: fetching (robots, pacing, decoding, metering), the in-memory host
+    store and AddSourceCollection. It references the Sources contract and core alone, never an SCFD project
+    (engineering/development/sources-family.md); SCFD plugs its PostgreSQL host repository in through IFetchHostRepository.
+  -->
+  <PropertyGroup>
+    <RootNamespace>WoW.Two.Sdk.Beta.Be.Scfd.Collection</RootNamespace>
+    <Description>Sources collection edge: direct, paced, robots-aware fetching with decoding and metering, an in-memory host repository and AddSourceCollection, free of any registry or SCFD store.</Description>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    <PackageReference Include="WoW2.Sdk.Beta.Be" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Abstractions\WoW.Two.Sdk.Beta.Be.Scfd.Sources.Abstractions.csproj" />
+  </ItemGroup>
+
+  <!-- The seams still live in Scfd.Sources.Abstractions (they move in the sources phase); the Collection types name them
+       without a using each. -->
+  <ItemGroup>
+    <Using Include="WoW.Two.Sdk.Beta.Be.Scfd.Sources.Collection" />
+    <Using Include="WoW.Two.Sdk.Beta.Be.Scfd.Sources.Fetching" />
+    <Using Include="WoW.Two.Sdk.Beta.Be.Scfd.Sources.Challenges" />
+    <Using Include="WoW.Two.Sdk.Beta.Be.Scfd.Sources.Rendering" />
+    <Using Include="WoW.Two.Sdk.Beta.Be.Scfd.Sources.Readers" />
+    <Using Include="WoW.Two.Sdk.Beta.Be.Scfd.Sources.Common" />
+    <Using Include="WoW.Two.Sdk.Beta.Be.Scfd.Collection.Fetching" />
+    <Using Include="WoW.Two.Sdk.Beta.Be.Scfd.Collection.Rendering" />
+    <Using Include="WoW.Two.Sdk.Beta.Be.Scfd.Collection.Pipelines" />
+    <Using Include="WoW.Two.Sdk.Beta.Be.Scfd.Collection.Extensions" />
+    <Using Include="WoW.Two.Sdk.Beta.Be.Scfd.Collection.DependencyInjection" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="Sources.Tests.Unit" />
+  </ItemGroup>
+
+</Project>

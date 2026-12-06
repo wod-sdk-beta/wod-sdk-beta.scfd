@@ -27,7 +27,17 @@
 
   <ItemGroup>
     <Using Include="Xunit" />
-    <Using Include="WoW.Two.Sdk.Beta.Be.Sources.Olx" />
+    <Using Include="WoW.Two.Sdk.Beta.Be.Scfd.Sources.Olx" />
+  </ItemGroup>
+
+  <!-- The Collection family names its own namespaces; the seams stay in Scfd.Sources.* until the sources phase. -->
+  <ItemGroup>
+    <Using Include="WoW.Two.Sdk.Beta.Be.Scfd.Collection" />
+    <Using Include="WoW.Two.Sdk.Beta.Be.Scfd.Collection.Fetching" />
+    <Using Include="WoW.Two.Sdk.Beta.Be.Scfd.Collection.Rendering" />
+    <Using Include="WoW.Two.Sdk.Beta.Be.Scfd.Collection.Pipelines" />
+    <Using Include="WoW.Two.Sdk.Beta.Be.Scfd.Collection.Extensions" />
+    <Using Include="WoW.Two.Sdk.Beta.Be.Scfd.Collection.DependencyInjection" />
   </ItemGroup>
 
 </Project>

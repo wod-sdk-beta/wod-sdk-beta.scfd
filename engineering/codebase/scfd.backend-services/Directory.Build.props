@@ -3,7 +3,8 @@
   <!--
     Solution-wide build defaults for the SCFD domain (.NET 11). The folder decides the role:
       packages/  the NuGet family WoW2.Sdk.Beta.Be.Scfd.* — packable, XML docs, warnings as errors
-      sources/   the registry-neutral NuGet family WoW2.Sdk.Beta.Be.Sources.* (project name WoW.Two.Sdk.Beta.Be.Sources.*)
+      sources/   the registry-neutral NuGet families WoW2.Sdk.Beta.Be.Scfd.Sources.* and WoW2.Sdk.Beta.Be.Scfd.Collection
+                 (project names WoW.Two.Sdk.Beta.Be.Scfd.Sources.* and WoW.Two.Sdk.Beta.Be.Scfd.Collection)
                  — packable like packages/; the other projects there are the source readers and their composition
                  — not packable, built into the image
       service/   the deployable hosts — not packable
@@ -17,7 +18,7 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <IsPackable>false</IsPackable>
     <DomainProjectFolder>$([MSBuild]::MakeRelative($(MSBuildThisFileDirectory), $(MSBuildProjectDirectory)).Replace('\', '/'))</DomainProjectFolder>
-    <IsSourcesFamily Condition="$(MSBuildProjectName.StartsWith('WoW.Two.Sdk.Beta.Be.Sources.')) Or $(MSBuildProjectName.StartsWith('Sources.Tests.'))">true</IsSourcesFamily>
+    <IsSourcesFamily Condition="$(MSBuildProjectName.StartsWith('WoW.Two.Sdk.Beta.Be.Scfd.Sources.')) Or '$(MSBuildProjectName)' == 'WoW.Two.Sdk.Beta.Be.Scfd.Collection' Or $(MSBuildProjectName.StartsWith('Sources.Tests.'))">true</IsSourcesFamily>
     <IsDomainPackage Condition="$(DomainProjectFolder.StartsWith('packages/'))">true</IsDomainPackage>
     <IsDomainPackage Condition="$(DomainProjectFolder.StartsWith('sources/')) And '$(IsSourcesFamily)' == 'true'">true</IsDomainPackage>
     <IsSourceReader Condition="$(DomainProjectFolder.StartsWith('sources/')) And '$(IsSourcesFamily)' != 'true'">true</IsSourceReader>
@@ -32,12 +33,12 @@
     <UsesSourcesContract Condition="'$(IsSourcesFamily)' != 'true' And '$(DomainProjectFolder)' != 'packages/Domain' And '$(DomainProjectFolder)' != 'service/Scfd.Domain' And '$(DomainProjectFolder)' != 'tools/InterfaceDocumentation'">true</UsesSourcesContract>
   </PropertyGroup>
   <ItemGroup Condition="'$(UsesSourcesContract)' == 'true'">
-    <Using Include="WoW.Two.Sdk.Beta.Be.Sources.Readers" />
-    <Using Include="WoW.Two.Sdk.Beta.Be.Sources.Fetching" />
-    <Using Include="WoW.Two.Sdk.Beta.Be.Sources.Challenges" />
-    <Using Include="WoW.Two.Sdk.Beta.Be.Sources.Rendering" />
-    <Using Include="WoW.Two.Sdk.Beta.Be.Sources.Categories" />
-    <Using Include="WoW.Two.Sdk.Beta.Be.Sources.PostPublishers" />
+    <Using Include="WoW.Two.Sdk.Beta.Be.Scfd.Sources.Readers" />
+    <Using Include="WoW.Two.Sdk.Beta.Be.Scfd.Sources.Fetching" />
+    <Using Include="WoW.Two.Sdk.Beta.Be.Scfd.Sources.Challenges" />
+    <Using Include="WoW.Two.Sdk.Beta.Be.Scfd.Sources.Rendering" />
+    <Using Include="WoW.Two.Sdk.Beta.Be.Scfd.Sources.Categories" />
+    <Using Include="WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostPublishers" />
   </ItemGroup>
 
   <PropertyGroup Condition="$(DomainProjectFolder.StartsWith('tests/'))">

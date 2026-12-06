@@ -1,4 +1,4 @@
-namespace WoW.Two.Sdk.Beta.Be.Sources.Challenges;
+namespace WoW.Two.Sdk.Beta.Be.Scfd.Sources.Challenges;
 
 /// <summary>Refers to the kind of check a host put between a request and its content.</summary>
 public enum ChallengeKind

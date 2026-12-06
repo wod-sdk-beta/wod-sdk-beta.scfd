@@ -1,6 +1,6 @@
 using WoW.Two.Sdk.Beta.Be.Foundation.Results;
 
-namespace WoW.Two.Sdk.Beta.Be.Sources.Collection;
+namespace WoW.Two.Sdk.Beta.Be.Scfd.Sources.Collection;
 
 /// <summary>Reads one registry on demand: a catalog page or one ad, with no store and no SCFD type.</summary>
 /// <remarks>A registry ships one broker per mode, keyed by its <see cref="SourceKey"/>; a product injects the key it needs,

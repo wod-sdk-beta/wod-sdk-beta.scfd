@@ -1,4 +1,4 @@
-namespace WoW.Two.Sdk.Beta.Be.Sources.Collection;
+namespace WoW.Two.Sdk.Beta.Be.Scfd.Collection;
 
 /// <summary>The base of a registry's static broker: a direct, paced fetch read by the registry's reader, never a browser.</summary>
 /// <remarks>A registry derives <c>{Registry}StaticSourceCollectionBroker</c> from it, names its key, hosts and readers, and

@@ -1,12 +1,12 @@
 using System.Text.RegularExpressions;
 using WoW.Two.Sdk.Beta.Be.Foundation.Results;
-using WoW.Two.Sdk.Beta.Be.Sources.Categories;
-using WoW.Two.Sdk.Beta.Be.Sources.Collection;
-using WoW.Two.Sdk.Beta.Be.Sources.Fetching;
-using WoW.Two.Sdk.Beta.Be.Sources.Readers;
-using Capture = WoW.Two.Sdk.Beta.Be.Sources.Readers.Capture;
+using WoW.Two.Sdk.Beta.Be.Scfd.Sources.Categories;
+using WoW.Two.Sdk.Beta.Be.Scfd.Sources.Collection;
+using WoW.Two.Sdk.Beta.Be.Scfd.Sources.Fetching;
+using WoW.Two.Sdk.Beta.Be.Scfd.Sources.Readers;
+using Capture = WoW.Two.Sdk.Beta.Be.Scfd.Sources.Readers.Capture;
 
-namespace WoW.Two.Sdk.Beta.Be.Sources.Olx;
+namespace WoW.Two.Sdk.Beta.Be.Scfd.Sources.Olx;
 
 /// <summary>Integrates OLX.uz: reads a catalog page or one ad on demand with a direct, paced fetch, saving
 /// nothing.</summary>

@@ -1,7 +1,7 @@
-using WoW.Two.Sdk.Beta.Be.Sources.Collection;
-using WoW.Two.Sdk.Beta.Be.Sources.Readers;
+using WoW.Two.Sdk.Beta.Be.Scfd.Sources.Collection;
+using WoW.Two.Sdk.Beta.Be.Scfd.Sources.Readers;
 
-namespace WoW.Two.Sdk.Beta.Be.Sources.Pipelines;
+namespace WoW.Two.Sdk.Beta.Be.Scfd.Collection.Pipelines;
 
 /// <summary>Represents one new or changed ad a pipeline hands its handler.</summary>
 /// <param name="Pipeline">The pipeline's name.</param>

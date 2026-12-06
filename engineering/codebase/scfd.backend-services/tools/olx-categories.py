@@ -201,7 +201,7 @@ def write_constants(path, data_path):
              "// </auto-generated>",
              "#nullable enable",
              "",
-             "namespace WoW.Two.Sdk.Beta.Be.Sources.Olx;",
+             "namespace WoW.Two.Sdk.Beta.Be.Scfd.Sources.Olx;",
              "",
              "/// <summary>Holds one constant per category of OLX.uz's own tree, nested as the tree nests, such as",
              f"/// <c>{CONSTANTS_CLASS}.RealEstate.Apartments.Sale</c>.</summary>",

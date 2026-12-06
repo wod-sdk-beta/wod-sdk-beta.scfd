@@ -1,4 +1,4 @@
-namespace WoW.Two.Sdk.Beta.Be.Sources.Pipelines;
+namespace WoW.Two.Sdk.Beta.Be.Scfd.Collection.Pipelines;
 
 /// <summary>Remembers which ads a pipeline handled, by pipeline, external key and summary hash.</summary>
 /// <remarks>The default keeps them in memory for the process; a product that needs them across restarts registers its own

@@ -1,6 +1,6 @@
-using WoW.Two.Sdk.Beta.Be.Sources.Challenges;
+using WoW.Two.Sdk.Beta.Be.Scfd.Sources.Challenges;
 
-namespace WoW.Two.Sdk.Beta.Be.Sources.Fetching;
+namespace WoW.Two.Sdk.Beta.Be.Scfd.Collection.Fetching;
 
 /// <summary>Passes the typed fetch policy through the same handler used by raw step clients.</summary>
 internal sealed record SourceFetchMetadata(FetchOutcome Outcome, ChallengeKind? Challenge = null, TimeSpan? RetryAfter = null, string? Message = null)

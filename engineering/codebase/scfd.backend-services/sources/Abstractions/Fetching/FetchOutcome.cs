@@ -1,4 +1,4 @@
-namespace WoW.Two.Sdk.Beta.Be.Sources.Fetching;
+namespace WoW.Two.Sdk.Beta.Be.Scfd.Sources.Fetching;
 
 /// <summary>Refers to what a host or platform answered a step — the second of the three outcome levels.</summary>
 /// <remarks>A challenge is never a parse failure and never a deletion; only <see cref="Gone"/> from an available source

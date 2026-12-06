@@ -1,4 +1,4 @@
-namespace WoW.Two.Sdk.Beta.Be.Sources.Readers;
+namespace WoW.Two.Sdk.Beta.Be.Scfd.Sources.Readers;
 
 /// <summary>Interprets a source's successful HTTP response as availability evidence for a known link.</summary>
 public interface ILinkAvailabilityReader

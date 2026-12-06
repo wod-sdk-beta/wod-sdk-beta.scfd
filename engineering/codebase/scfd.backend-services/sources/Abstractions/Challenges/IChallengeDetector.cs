@@ -1,4 +1,4 @@
-namespace WoW.Two.Sdk.Beta.Be.Sources.Challenges;
+namespace WoW.Two.Sdk.Beta.Be.Scfd.Sources.Challenges;
 
 /// <summary>Classifies a response as a challenge, a block or a rate limit, so the run records the outcome and backs the
 /// host off — never a parse failure, never a deletion.</summary>

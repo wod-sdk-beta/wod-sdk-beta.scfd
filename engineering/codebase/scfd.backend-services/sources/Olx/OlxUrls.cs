@@ -1,7 +1,7 @@
 using System.Globalization;
 using System.Text.RegularExpressions;
 
-namespace WoW.Two.Sdk.Beta.Be.Sources.Olx;
+namespace WoW.Two.Sdk.Beta.Be.Scfd.Sources.Olx;
 
 /// <summary>Restricts OLX navigation to public routes and preserves the exact saved search across pagination.</summary>
 public static partial class OlxUrls

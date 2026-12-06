@@ -1,5 +1,5 @@
 using System.Net;
-using WoW.Two.Sdk.Beta.Be.Sources.Fetching;
+using WoW.Two.Sdk.Beta.Be.Scfd.Sources.Fetching;
 using WoW.Two.Sdk.Beta.Be.ScfdAdapters.Integrations.Sessions;
 using WoW.Two.Sdk.Beta.Be.Http.Safety;
 

@@ -1,7 +1,7 @@
 using System.Reflection;
 using AwesomeAssertions;
-using WoW.Two.Sdk.Beta.Be.Sources.Categories;
-using WoW.Two.Sdk.Beta.Be.Sources.Olx;
+using WoW.Two.Sdk.Beta.Be.Scfd.Sources.Categories;
+using WoW.Two.Sdk.Beta.Be.Scfd.Sources.Olx;
 
 namespace Sources.Tests.Unit.Olx;
 

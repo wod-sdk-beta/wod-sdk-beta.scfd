@@ -1,8 +1,8 @@
 using AwesomeAssertions;
 using WoW.Two.Sdk.Beta.Be.Foundation.Errors;
-using WoW.Two.Sdk.Beta.Be.Sources.Challenges;
-using WoW.Two.Sdk.Beta.Be.Sources.Collection;
-using WoW.Two.Sdk.Beta.Be.Sources.Fetching;
+using WoW.Two.Sdk.Beta.Be.Scfd.Sources.Challenges;
+using WoW.Two.Sdk.Beta.Be.Scfd.Sources.Collection;
+using WoW.Two.Sdk.Beta.Be.Scfd.Sources.Fetching;
 
 namespace Sources.Tests.Unit.Collection;
 

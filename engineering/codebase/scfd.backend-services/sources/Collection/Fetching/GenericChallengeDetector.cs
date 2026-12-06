@@ -1,7 +1,7 @@
 using System.Globalization;
-using WoW.Two.Sdk.Beta.Be.Sources.Challenges;
+using WoW.Two.Sdk.Beta.Be.Scfd.Sources.Challenges;
 
-namespace WoW.Two.Sdk.Beta.Be.Sources.Fetching;
+namespace WoW.Two.Sdk.Beta.Be.Scfd.Collection.Fetching;
 
 /// <summary>Recognizes generic refusals and interstitials without attempting to clear them.</summary>
 public sealed class GenericChallengeDetector(TimeProvider clock) : IChallengeDetector

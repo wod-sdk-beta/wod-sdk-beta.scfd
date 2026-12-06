@@ -6,7 +6,7 @@
     alone, never Sources.Aggregates: no framework reference, no third-party package, no SCFD project (engineering/development/sources-family.md).
   -->
   <PropertyGroup>
-    <RootNamespace>WoW.Two.Sdk.Beta.Be.Sources</RootNamespace>
+    <RootNamespace>WoW.Two.Sdk.Beta.Be.Scfd.Sources</RootNamespace>
     <Description>Sources contract: the reader, fetch, challenge and render seams, captures, source category trees and the post publisher spec, free of any registry or SCFD store.</Description>
   </PropertyGroup>
 

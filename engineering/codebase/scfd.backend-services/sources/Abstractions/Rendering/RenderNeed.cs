@@ -1,4 +1,4 @@
-namespace WoW.Two.Sdk.Beta.Be.Sources.Rendering;
+namespace WoW.Two.Sdk.Beta.Be.Scfd.Sources.Rendering;
 
 /// <summary>Refers to whether a step needs a rendering browser to show a page's content.</summary>
 /// <remarks>Rendering answers a JavaScript shell, never a challenge, a block or a rate limit.</remarks>

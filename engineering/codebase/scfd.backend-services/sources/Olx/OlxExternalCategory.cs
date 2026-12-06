@@ -1,6 +1,6 @@
-using WoW.Two.Sdk.Beta.Be.Sources.Categories;
+using WoW.Two.Sdk.Beta.Be.Scfd.Sources.Categories;
 
-namespace WoW.Two.Sdk.Beta.Be.Sources.Olx;
+namespace WoW.Two.Sdk.Beta.Be.Scfd.Sources.Olx;
 
 /// <summary>Points at one category of OLX.uz's own tree; every value is a constant of
 /// <see cref="OlxExternalCategories"/>.</summary>

@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Prints the packable projects of the be line, one absolute path per line, sorted: the SCFD family
-# (packages/*/*.csproj) and the registry-neutral Sources family (sources/*/WoW.Two.Sdk.Beta.Be.Sources.*.csproj).
+# (packages/*/*.csproj), the registry-neutral Sources family (sources/*/WoW.Two.Sdk.Beta.Be.Scfd.Sources.*.csproj) and the
+# Collection family (sources/*/WoW.Two.Sdk.Beta.Be.Scfd.Collection.csproj).
 # Directory.Build.props marks the same set packable; publish-packages.yml packs it, verify-release-packages.sh checks it.
 #
 #   packable-projects.sh
@@ -10,6 +11,7 @@ root=$(git rev-parse --show-toplevel)
 backend=("$root"/engineering/codebase/*.backend-services)
 
 shopt -s nullglob
-projects=("${backend[0]}"/packages/*/*.csproj "${backend[0]}"/sources/*/WoW.Two.Sdk.Beta.Be.Sources.*.csproj)
+projects=("${backend[0]}"/packages/*/*.csproj "${backend[0]}"/sources/*/WoW.Two.Sdk.Beta.Be.Scfd.Sources.*.csproj
+  "${backend[0]}"/sources/*/WoW.Two.Sdk.Beta.Be.Scfd.Collection.csproj)
 [ "${#projects[@]}" -gt 0 ] || { echo "::error::no packable project under ${backend[0]}" >&2; exit 1; }
 printf '%s\n' "${projects[@]}" | LC_ALL=C sort

@@ -1,4 +1,4 @@
-namespace WoW.Two.Sdk.Beta.Be.Sources.Pipelines;
+namespace WoW.Two.Sdk.Beta.Be.Scfd.Collection.Pipelines;
 
 /// <summary>Receives each new or changed ad a pipeline collects; the product's own code, resolved once per run.</summary>
 public interface ISourceCollectionHandler

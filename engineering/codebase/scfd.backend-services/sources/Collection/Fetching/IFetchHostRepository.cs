@@ -1,4 +1,4 @@
-namespace WoW.Two.Sdk.Beta.Be.Sources.Fetching;
+namespace WoW.Two.Sdk.Beta.Be.Scfd.Collection.Fetching;
 
 /// <summary>Serializes a host's fetches and keeps the host state the fetcher's politeness policy reads and writes.</summary>
 /// <remarks>A lease holds the host's lock until it is disposed. An unpaced request keeps one lease through its robots read, its

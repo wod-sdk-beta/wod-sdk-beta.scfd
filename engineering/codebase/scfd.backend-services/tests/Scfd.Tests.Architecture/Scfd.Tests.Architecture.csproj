@@ -19,7 +19,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\packages\Module\WoW.Two.Sdk.Beta.Be.Scfd.Module.csproj" />
-    <ProjectReference Include="..\..\sources\Aggregates\WoW.Two.Sdk.Beta.Be.Sources.Aggregates.csproj" />
+    <ProjectReference Include="..\..\sources\Aggregates\WoW.Two.Sdk.Beta.Be.Scfd.Sources.Aggregates.csproj" />
   </ItemGroup>
 
   <ItemGroup>

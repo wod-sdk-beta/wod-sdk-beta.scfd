@@ -1,6 +1,6 @@
-using WoW.Two.Sdk.Beta.Be.Sources.Collection;
+using WoW.Two.Sdk.Beta.Be.Scfd.Sources.Collection;
 
-namespace WoW.Two.Sdk.Beta.Be.Sources.Olx;
+namespace WoW.Two.Sdk.Beta.Be.Scfd.Sources.Olx;
 
 /// <summary>Represents a catalog read of OLX.uz: what picks <see cref="OlxSourceCollectionBroker"/> from the
 /// container.</summary>

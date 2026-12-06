@@ -1,6 +1,6 @@
 using System.Net;
 
-namespace WoW.Two.Sdk.Beta.Be.Sources.Fetching;
+namespace WoW.Two.Sdk.Beta.Be.Scfd.Collection.Fetching;
 
 /// <summary>Provides the default guarded route from the host's own public connection.</summary>
 internal sealed class DirectFetchTransportFactory(IHttpClientFactory clients) : IFetchTransportFactory

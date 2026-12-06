@@ -1,4 +1,4 @@
-namespace WoW.Two.Sdk.Beta.Be.Sources.Fetching;
+namespace WoW.Two.Sdk.Beta.Be.Scfd.Sources.Fetching;
 
 /// <summary>Fetches public pages directly under shared host pacing, robots and conditional-request policies.</summary>
 public interface IPageFetcher

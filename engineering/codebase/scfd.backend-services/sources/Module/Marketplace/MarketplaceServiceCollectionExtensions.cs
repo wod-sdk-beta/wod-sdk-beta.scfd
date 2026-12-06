@@ -15,7 +15,7 @@ using WoW.Two.Sdk.Beta.Be.ScfdAdapters.Etagi;
 using WoW.Two.Sdk.Beta.Be.ScfdAdapters.Uybor;
 using WoW.Two.Sdk.Beta.Be.ScfdAdapters.Joymee;
 using WoW.Two.Sdk.Beta.Be.ScfdAdapters.Olx;
-using WoW.Two.Sdk.Beta.Be.Sources.Olx;
+using WoW.Two.Sdk.Beta.Be.Scfd.Sources.Olx;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module.Registration;
 using WoW.Two.Sdk.Beta.Be.Scfd.Registration;
 

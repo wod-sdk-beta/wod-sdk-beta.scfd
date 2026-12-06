@@ -1,6 +1,6 @@
 using System.Collections.Concurrent;
 
-namespace WoW.Two.Sdk.Beta.Be.Sources.Fetching;
+namespace WoW.Two.Sdk.Beta.Be.Scfd.Collection.Fetching;
 
 /// <summary>Keeps host state in process: one lock and one state per host, and a bounded validator cache.</summary>
 /// <remarks>The default repository of <c>AddSourceCollection</c>. Pacing, pauses and robots last for the process; a restart reads

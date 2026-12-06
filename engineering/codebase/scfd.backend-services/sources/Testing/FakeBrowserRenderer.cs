@@ -1,8 +1,8 @@
 using WoW.Two.Sdk.Beta.Be.Foundation.Errors;
 using WoW.Two.Sdk.Beta.Be.Foundation.Results;
-using WoW.Two.Sdk.Beta.Be.Sources.Rendering;
+using WoW.Two.Sdk.Beta.Be.Scfd.Sources.Rendering;
 
-namespace WoW.Two.Sdk.Beta.Be.Sources.Testing;
+namespace WoW.Two.Sdk.Beta.Be.Scfd.Sources.Testing;
 
 /// <summary>Answers renders from registered pages in memory; an unknown URL renders a <c>404</c>.</summary>
 public sealed class FakeBrowserRenderer : IBrowserRenderer

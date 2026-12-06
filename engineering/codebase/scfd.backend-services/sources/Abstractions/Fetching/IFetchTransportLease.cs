@@ -1,6 +1,6 @@
 using System.Net;
 
-namespace WoW.Two.Sdk.Beta.Be.Sources.Fetching;
+namespace WoW.Two.Sdk.Beta.Be.Scfd.Sources.Fetching;
 
 /// <summary>Holds an explicitly selected route and its isolated session for one fetch operation.</summary>
 public interface IFetchTransportLease : IAsyncDisposable

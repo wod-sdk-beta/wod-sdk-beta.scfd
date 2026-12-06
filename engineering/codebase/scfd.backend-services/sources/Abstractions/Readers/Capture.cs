@@ -1,6 +1,6 @@
 using System.Text.Json;
 
-namespace WoW.Two.Sdk.Beta.Be.Sources.Readers;
+namespace WoW.Two.Sdk.Beta.Be.Scfd.Sources.Readers;
 
 /// <summary>Represents a reader's output: one post as seen at one source URL or id, with the bytes it came from.</summary>
 /// <remarks>The store writes a capture row only when the hash of <see cref="ContentProjection"/> differs from the link's

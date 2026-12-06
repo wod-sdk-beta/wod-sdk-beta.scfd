@@ -1,7 +1,7 @@
-using WoW.Two.Sdk.Beta.Be.Sources.Fetching;
-using WoW.Two.Sdk.Beta.Be.Sources.Readers;
+using WoW.Two.Sdk.Beta.Be.Scfd.Sources.Fetching;
+using WoW.Two.Sdk.Beta.Be.Scfd.Sources.Readers;
 
-namespace WoW.Two.Sdk.Beta.Be.Sources.Collection;
+namespace WoW.Two.Sdk.Beta.Be.Scfd.Sources.Collection;
 
 /// <summary>Represents one catalog page: the ads it lists and the cursor of the next page.</summary>
 /// <param name="RequestUrl">The page that was read.</param>

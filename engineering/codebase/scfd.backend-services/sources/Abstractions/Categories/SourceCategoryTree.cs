@@ -1,6 +1,6 @@
 using System.Diagnostics.CodeAnalysis;
 
-namespace WoW.Two.Sdk.Beta.Be.Sources.Categories;
+namespace WoW.Two.Sdk.Beta.Be.Scfd.Sources.Categories;
 
 /// <summary>Represents a source's own category tree (the external layer): its base URL and its nodes, found by key,
 /// native id or route, or listed by parent.</summary>

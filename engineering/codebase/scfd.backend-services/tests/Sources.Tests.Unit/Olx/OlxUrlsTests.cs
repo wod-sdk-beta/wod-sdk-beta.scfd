@@ -1,5 +1,5 @@
 using AwesomeAssertions;
-using WoW.Two.Sdk.Beta.Be.Sources.Olx;
+using WoW.Two.Sdk.Beta.Be.Scfd.Sources.Olx;
 
 namespace Sources.Tests.Unit.Olx;
 

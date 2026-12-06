@@ -1,6 +1,6 @@
 using WoW.Two.Sdk.Beta.Be.Data.Abstractions;
 
-namespace WoW.Two.Sdk.Beta.Be.Sources.PostPublishers.Entities;
+namespace WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostPublishers.Entities;
 
 /// <summary>Represents a publisher of post sources, whose channels or branches are its sources.</summary>
 public sealed record PostPublisherEntity : IKeyedEntity<Guid>, ICreatedTimeAuditable, IUpdatedTimeAuditable

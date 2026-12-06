@@ -16,15 +16,25 @@
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\..\sources\Abstractions\WoW.Two.Sdk.Beta.Be.Sources.Abstractions.csproj" />
-    <ProjectReference Include="..\..\sources\Aggregates\WoW.Two.Sdk.Beta.Be.Sources.Aggregates.csproj" />
-    <ProjectReference Include="..\..\sources\Collection\WoW.Two.Sdk.Beta.Be.Sources.Collection.csproj" />
-    <ProjectReference Include="..\..\sources\Olx\WoW.Two.Sdk.Beta.Be.Sources.Olx.csproj" />
-    <ProjectReference Include="..\..\sources\Testing\WoW.Two.Sdk.Beta.Be.Sources.Testing.csproj" />
+    <ProjectReference Include="..\..\sources\Abstractions\WoW.Two.Sdk.Beta.Be.Scfd.Sources.Abstractions.csproj" />
+    <ProjectReference Include="..\..\sources\Aggregates\WoW.Two.Sdk.Beta.Be.Scfd.Sources.Aggregates.csproj" />
+    <ProjectReference Include="..\..\sources\Collection\WoW.Two.Sdk.Beta.Be.Scfd.Collection.csproj" />
+    <ProjectReference Include="..\..\sources\Olx\WoW.Two.Sdk.Beta.Be.Scfd.Sources.Olx.csproj" />
+    <ProjectReference Include="..\..\sources\Testing\WoW.Two.Sdk.Beta.Be.Scfd.Sources.Testing.csproj" />
   </ItemGroup>
 
   <ItemGroup>
     <Using Include="Xunit" />
+  </ItemGroup>
+
+  <!-- The Collection family names its own namespaces; the seams stay in Scfd.Sources.* until the sources phase. -->
+  <ItemGroup>
+    <Using Include="WoW.Two.Sdk.Beta.Be.Scfd.Collection" />
+    <Using Include="WoW.Two.Sdk.Beta.Be.Scfd.Collection.Fetching" />
+    <Using Include="WoW.Two.Sdk.Beta.Be.Scfd.Collection.Rendering" />
+    <Using Include="WoW.Two.Sdk.Beta.Be.Scfd.Collection.Pipelines" />
+    <Using Include="WoW.Two.Sdk.Beta.Be.Scfd.Collection.Extensions" />
+    <Using Include="WoW.Two.Sdk.Beta.Be.Scfd.Collection.DependencyInjection" />
   </ItemGroup>
 
 </Project>

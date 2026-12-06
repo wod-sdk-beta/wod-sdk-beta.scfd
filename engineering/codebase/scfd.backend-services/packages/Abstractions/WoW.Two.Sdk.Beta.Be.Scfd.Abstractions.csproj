@@ -17,7 +17,7 @@
     <PackageReference Include="WoW2.Sdk.Beta.Be.Abstractions" />
     <PackageReference Include="WoW2.Sdk.Beta.Be.Ai.Abstractions" />
     <ProjectReference Include="../Domain/WoW.Two.Sdk.Beta.Be.Scfd.Domain.csproj" />
-    <ProjectReference Include="../../sources/Abstractions/WoW.Two.Sdk.Beta.Be.Sources.Abstractions.csproj" />
+    <ProjectReference Include="../../sources/Abstractions/WoW.Two.Sdk.Beta.Be.Scfd.Sources.Abstractions.csproj" />
   </ItemGroup>
 
   <!-- The strict enum converter and the listing's write check are shared with the engine and the fakes, not published. -->

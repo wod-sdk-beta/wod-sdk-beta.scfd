@@ -61,50 +61,50 @@ rejects() { # rejects <expected error> <label>: the packed fixture fails with th
 
 setup packages/Module WoW.Two.Sdk.Beta.Be.Scfd.Module
 pack "WoW2.Sdk.Beta.Be=$core" "WoW2.Sdk.Beta.Be.Scfd.Abstractions=$version" \
-  "WoW2.Sdk.Beta.Be.Sources.Abstractions=$version" "WoW2.Sdk.Beta.Be.Identity.Auth=11.0.0-beta"
+  "WoW2.Sdk.Beta.Be.Scfd.Sources.Abstractions=$version" "WoW2.Sdk.Beta.Be.Identity.Auth=11.0.0-beta"
 accepts 'independent Identity.Auth version is not an SCFD family dependency'
 
 pack "WoW2.Sdk.Beta.Be=$core" "WoW2.Sdk.Beta.Be.Scfd.Abstractions=11.0.0-beta"
 rejects "a family dependency is not at $version" 'mismatched SCFD family dependency is rejected'
 
 pack "WoW2.Sdk.Beta.Be=$core" "WoW2.Sdk.Beta.Be.Scfd.Abstractions=$version" \
-  "WoW2.Sdk.Beta.Be.Sources.Abstractions=11.0.0-beta"
+  "WoW2.Sdk.Beta.Be.Scfd.Sources.Abstractions=11.0.0-beta"
 rejects "a family dependency is not at $version" 'mismatched Sources family dependency is rejected'
 
 pack "WoW2.Sdk.Beta.Be=11.0.0-beta" "WoW2.Sdk.Beta.Be.Scfd.Abstractions=$version"
 rejects "be sdk floor is not the pin $core" 'mismatched core dependency is rejected'
 
-setup sources/Collection WoW.Two.Sdk.Beta.Be.Sources.Collection
-pack "WoW2.Sdk.Beta.Be=$core" "WoW2.Sdk.Beta.Be.Sources.Abstractions=$version"
+setup sources/Collection WoW.Two.Sdk.Beta.Be.Scfd.Collection
+pack "WoW2.Sdk.Beta.Be=$core" "WoW2.Sdk.Beta.Be.Scfd.Sources.Abstractions=$version"
 accepts 'a Sources package on the core and its own family is accepted'
 
-pack "WoW2.Sdk.Beta.Be=$core" "WoW2.Sdk.Beta.Be.Sources.Abstractions=$version" \
+pack "WoW2.Sdk.Beta.Be=$core" "WoW2.Sdk.Beta.Be.Scfd.Sources.Abstractions=$version" \
   "WoW2.Sdk.Beta.Be.Scfd.Abstractions=$version"
-rejects 'a Sources package depends on an SCFD package' 'a Sources package on an SCFD package is rejected'
+rejects 'a Sources or Collection package depends on an SCFD engine package' 'a Sources or Collection package on an SCFD engine package is rejected'
 
-setup sources/Abstractions WoW.Two.Sdk.Beta.Be.Sources.Abstractions
+setup sources/Abstractions WoW.Two.Sdk.Beta.Be.Scfd.Sources.Abstractions
 pack "WoW2.Sdk.Beta.Be.Abstractions=$core"
 accepts 'the Sources contract on the kernel alone is accepted'
 
 pack "WoW2.Sdk.Beta.Be.Abstractions=$core" "Microsoft.Extensions.Options=10.0.0"
 rejects 'the contract depends on more than its allowed contracts' 'the Sources contract on a third-party package is rejected'
 
-pack "WoW2.Sdk.Beta.Be.Abstractions=$core" "WoW2.Sdk.Beta.Be.Sources.Aggregates=$version"
+pack "WoW2.Sdk.Beta.Be.Abstractions=$core" "WoW2.Sdk.Beta.Be.Scfd.Sources.Aggregates=$version"
 rejects 'the contract depends on more than its allowed contracts' 'the Sources contract on the Sources aggregates is rejected'
 
-setup sources/Aggregates WoW.Two.Sdk.Beta.Be.Sources.Aggregates
+setup sources/Aggregates WoW.Two.Sdk.Beta.Be.Scfd.Sources.Aggregates
 pack "WoW2.Sdk.Beta.Be.Abstractions=$core" "WoW2.Sdk.Beta.Be.Data.Abstractions=$core" \
-  "WoW2.Sdk.Beta.Be.Sources.Abstractions=$version"
+  "WoW2.Sdk.Beta.Be.Scfd.Sources.Abstractions=$version"
 accepts 'the Sources aggregates on the contract, the kernel and the data abstractions are accepted'
 
-pack "WoW2.Sdk.Beta.Be.Abstractions=$core" "WoW2.Sdk.Beta.Be.Sources.Collection=$version"
+pack "WoW2.Sdk.Beta.Be.Abstractions=$core" "WoW2.Sdk.Beta.Be.Scfd.Collection=$version"
 rejects 'the Sources aggregates depend on more than their allowed packages' 'the Sources aggregates on a Sources implementation are rejected'
 
 setup packages/Abstractions WoW.Two.Sdk.Beta.Be.Scfd.Abstractions
 pack "WoW2.Sdk.Beta.Be.Abstractions=$core" "WoW2.Sdk.Beta.Be.Scfd.Domain=$version" \
-  "WoW2.Sdk.Beta.Be.Sources.Abstractions=$version"
+  "WoW2.Sdk.Beta.Be.Scfd.Sources.Abstractions=$version"
 accepts 'the SCFD contract on the kernel, its Domain and the Sources contract is accepted'
 
 pack "WoW2.Sdk.Beta.Be.Abstractions=$core" "WoW2.Sdk.Beta.Be.Scfd.Domain=$version" \
-  "WoW2.Sdk.Beta.Be.Sources.Collection=$version"
+  "WoW2.Sdk.Beta.Be.Scfd.Collection=$version"
 rejects 'the contract depends on more than its allowed contracts' 'the SCFD contract on a Sources implementation is rejected'

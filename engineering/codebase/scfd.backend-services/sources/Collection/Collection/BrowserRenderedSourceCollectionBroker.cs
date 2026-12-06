@@ -1,4 +1,4 @@
-namespace WoW.Two.Sdk.Beta.Be.Sources.Collection;
+namespace WoW.Two.Sdk.Beta.Be.Scfd.Collection;
 
 /// <summary>The base of a registry's browser-rendered broker: a render behind the host gate, read by the same reader.</summary>
 /// <remarks>A registry derives <c>{Registry}BrowserRenderedSourceCollectionBroker</c> from it only when its pages show their

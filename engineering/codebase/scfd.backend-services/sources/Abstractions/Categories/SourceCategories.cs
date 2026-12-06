@@ -1,4 +1,4 @@
-namespace WoW.Two.Sdk.Beta.Be.Sources.Categories;
+namespace WoW.Two.Sdk.Beta.Be.Scfd.Sources.Categories;
 
 /// <summary>Holds one source's category layers: its own tree, its internal tree and the map between them, and resolves
 /// a <see cref="SourceCategoryRef"/> against them.</summary>

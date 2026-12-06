@@ -1,4 +1,4 @@
-namespace WoW.Two.Sdk.Beta.Be.Sources.Readers;
+namespace WoW.Two.Sdk.Beta.Be.Scfd.Sources.Readers;
 
 /// <summary>Represents media a capture references, by its stable source URL.</summary>
 public sealed record CaptureMedia

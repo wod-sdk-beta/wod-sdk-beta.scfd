@@ -1,6 +1,6 @@
 using System.Text.Json.Serialization;
 
-namespace WoW.Two.Sdk.Beta.Be.Sources.Categories;
+namespace WoW.Two.Sdk.Beta.Be.Scfd.Sources.Categories;
 
 /// <summary>Names the kind of deal a source's category offers, such as OLX's long-term rent or sale of
 /// apartments.</summary>

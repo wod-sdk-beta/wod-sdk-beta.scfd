@@ -1,4 +1,4 @@
-namespace WoW.Two.Sdk.Beta.Be.Sources.Fetching;
+namespace WoW.Two.Sdk.Beta.Be.Scfd.Sources.Fetching;
 
 /// <summary>Represents a pipeline's own pacing of its requests to a host: when one is set, the request reserves its start
 /// time under the host gate, releases the gate and sends.</summary>

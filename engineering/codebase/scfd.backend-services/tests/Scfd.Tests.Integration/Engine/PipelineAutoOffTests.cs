@@ -3,13 +3,13 @@ using AwesomeAssertions;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using WoW.Two.Sdk.Beta.Be.Foundation.Results;
-using WoW.Two.Sdk.Beta.Be.Sources.Challenges;
+using WoW.Two.Sdk.Beta.Be.Scfd.Sources.Challenges;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module.Engine;
 using WoW.Two.Sdk.Beta.Be.Scfd.Pipelines;
 using WoW.Two.Sdk.Beta.Be.Scfd.Registration;
 using WoW.Two.Sdk.Beta.Be.Scfd.Runs;
 using WoW.Two.Sdk.Beta.Be.Scfd.Steps;
-using FetchResponse = WoW.Two.Sdk.Beta.Be.Sources.Fetching.FetchResponse;
+using FetchResponse = WoW.Two.Sdk.Beta.Be.Scfd.Sources.Fetching.FetchResponse;
 
 namespace Scfd.Tests.Integration.Engine;
 

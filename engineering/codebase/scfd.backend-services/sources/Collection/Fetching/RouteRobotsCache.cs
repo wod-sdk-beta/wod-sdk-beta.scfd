@@ -1,6 +1,6 @@
 using System.Collections.Concurrent;
 
-namespace WoW.Two.Sdk.Beta.Be.Sources.Fetching;
+namespace WoW.Two.Sdk.Beta.Be.Scfd.Collection.Fetching;
 
 /// <summary>Holds the <c>robots.txt</c> a host answered through one fixed route, for the lifetime the direct route uses.</summary>
 /// <remarks>A route that is private (<c>IFetchTransportLease.IsPrivate</c>) keeps no robots in the host's durable state, which a

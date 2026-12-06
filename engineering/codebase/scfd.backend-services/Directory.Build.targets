@@ -1,10 +1,13 @@
 <Project>
 
   <!--
-    The Sources family's layer rules, checked before any reference resolves (engineering/development/sources-family.md):
-      - a WoW.Two.Sdk.Beta.Be.Sources.* or Sources.Tests.* project references no SCFD project (a name starting WoW.Two.Sdk.Beta.Be.Scfd or
-        Scfd - the Scfd.Tests.*, ScfdAdapters.Tests.* and ScfdSources.Tests.* tiers and the Scfd.* hosts) and no
-        WoW2.Sdk.Beta.Be.Scfd.* package (an analyzer, ReferenceOutputAssembly=false, is no reference);
+    The Sources and Collection families' layer rules, checked before any reference resolves
+    (engineering/development/sources-family.md):
+      - a WoW.Two.Sdk.Beta.Be.Scfd.Sources.*, WoW.Two.Sdk.Beta.Be.Scfd.Collection or Sources.Tests.* project references
+        no SCFD engine project (a name starting WoW.Two.Sdk.Beta.Be.Scfd or Scfd, other than the Scfd.Sources.* and
+        Scfd.Collection projects themselves - the Scfd.Tests.*, ScfdAdapters.Tests.* and ScfdSources.Tests.* tiers and
+        the Scfd.* hosts) and no WoW2.Sdk.Beta.Be.Scfd.* engine package (Scfd.Sources.* and Scfd.Collection are the
+        families; an analyzer, ReferenceOutputAssembly=false, is no reference);
       - Sources.Abstractions takes the kernel alone, and Sources.Aggregates Sources.Abstractions, the kernel and the be
         data abstractions alone: no framework reference beyond the runtime, no other package or project;
       - a Sources.* project opens its internals to Sources.Tests.* only.
@@ -13,18 +16,18 @@
   <Target Name="CheckSourcesFamilySeparation"
           BeforeTargets="CollectPackageReferences;ResolveProjectReferences;PrepareForBuild"
           Condition="'$(IsSourcesFamily)' == 'true'">
-    <Error Condition="'%(ProjectReference.ReferenceOutputAssembly)' != 'false' And ($([System.String]::Copy('%(ProjectReference.Filename)').StartsWith('WoW.Two.Sdk.Beta.Be.Scfd')) Or $([System.String]::Copy('%(ProjectReference.Filename)').StartsWith('Scfd')))"
-           Text="$(MSBuildProjectName): the Sources family must not reference the SCFD project %(ProjectReference.Filename) (engineering/development/sources-family.md)." />
-    <Error Condition="$([System.String]::Copy('%(PackageReference.Identity)').StartsWith('WoW2.Sdk.Beta.Be.Scfd'))"
-           Text="$(MSBuildProjectName): the Sources family must not reference the SCFD package %(PackageReference.Identity) (engineering/development/sources-family.md)." />
+    <Error Condition="'%(ProjectReference.ReferenceOutputAssembly)' != 'false' And ($([System.String]::Copy('%(ProjectReference.Filename)').StartsWith('WoW.Two.Sdk.Beta.Be.Scfd')) Or $([System.String]::Copy('%(ProjectReference.Filename)').StartsWith('Scfd'))) And !$([System.String]::Copy('%(ProjectReference.Filename)').StartsWith('WoW.Two.Sdk.Beta.Be.Scfd.Sources.')) And '%(ProjectReference.Filename)' != 'WoW.Two.Sdk.Beta.Be.Scfd.Collection'"
+           Text="$(MSBuildProjectName): the Sources and Collection families must not reference the SCFD engine project %(ProjectReference.Filename) (engineering/development/sources-family.md)." />
+    <Error Condition="$([System.String]::Copy('%(PackageReference.Identity)').StartsWith('WoW2.Sdk.Beta.Be.Scfd')) And !$([System.String]::Copy('%(PackageReference.Identity)').StartsWith('WoW2.Sdk.Beta.Be.Scfd.Sources.')) And '%(PackageReference.Identity)' != 'WoW2.Sdk.Beta.Be.Scfd.Collection'"
+           Text="$(MSBuildProjectName): the Sources and Collection families must not reference the SCFD engine package %(PackageReference.Identity) (engineering/development/sources-family.md)." />
     <Error Condition="'$(MSBuildProjectName)' != 'Sources.Tests.Unit' And '%(InternalsVisibleTo.Identity)' != '' And !$([System.String]::Copy('%(InternalsVisibleTo.Identity)').StartsWith('Sources.Tests.'))"
            Text="$(MSBuildProjectName): a Sources project opens its internals to Sources.Tests.* only, not %(InternalsVisibleTo.Identity)." />
   </Target>
 
   <Target Name="CheckSourcesAggregatesReferences"
           BeforeTargets="CollectPackageReferences;ResolveProjectReferences;PrepareForBuild"
-          Condition="'$(MSBuildProjectName)' == 'WoW.Two.Sdk.Beta.Be.Sources.Aggregates'">
-    <Error Condition="'%(ProjectReference.Identity)' != '' And '%(ProjectReference.ReferenceOutputAssembly)' != 'false' And '%(ProjectReference.Filename)' != 'WoW.Two.Sdk.Beta.Be.Sources.Abstractions'"
+          Condition="'$(MSBuildProjectName)' == 'WoW.Two.Sdk.Beta.Be.Scfd.Sources.Aggregates'">
+    <Error Condition="'%(ProjectReference.Identity)' != '' And '%(ProjectReference.ReferenceOutputAssembly)' != 'false' And '%(ProjectReference.Filename)' != 'WoW.Two.Sdk.Beta.Be.Scfd.Sources.Abstractions'"
            Text="$(MSBuildProjectName): the Sources aggregates take no project reference but Sources.Abstractions: %(ProjectReference.Identity)." />
     <Error Condition="'%(PackageReference.Identity)' != '' And '%(PackageReference.IsImplicitlyDefined)' != 'true' And '%(PackageReference.Identity)' != 'WoW2.Sdk.Beta.Be.Abstractions' And '%(PackageReference.Identity)' != 'WoW2.Sdk.Beta.Be.Data.Abstractions'"
            Text="$(MSBuildProjectName): the Sources aggregates take the kernel and the be data abstractions alone, not %(PackageReference.Identity)." />
@@ -34,7 +37,7 @@
 
   <Target Name="CheckSourcesContractReferences"
           BeforeTargets="CollectPackageReferences;ResolveProjectReferences;PrepareForBuild"
-          Condition="'$(MSBuildProjectName)' == 'WoW.Two.Sdk.Beta.Be.Sources.Abstractions'">
+          Condition="'$(MSBuildProjectName)' == 'WoW.Two.Sdk.Beta.Be.Scfd.Sources.Abstractions'">
     <Error Condition="'%(ProjectReference.Identity)' != '' And '%(ProjectReference.ReferenceOutputAssembly)' != 'false'"
            Text="$(MSBuildProjectName): the Sources contract takes no project reference: %(ProjectReference.Identity)." />
     <Error Condition="'%(PackageReference.Identity)' != '' And '%(PackageReference.IsImplicitlyDefined)' != 'true' And '%(PackageReference.Identity)' != 'WoW2.Sdk.Beta.Be.Abstractions'"

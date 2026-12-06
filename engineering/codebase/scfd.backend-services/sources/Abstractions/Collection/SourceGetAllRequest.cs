@@ -1,6 +1,6 @@
-using WoW.Two.Sdk.Beta.Be.Sources.Categories;
+using WoW.Two.Sdk.Beta.Be.Scfd.Sources.Categories;
 
-namespace WoW.Two.Sdk.Beta.Be.Sources.Collection;
+namespace WoW.Two.Sdk.Beta.Be.Scfd.Sources.Collection;
 
 /// <summary>Represents a catalog read: exactly one of <see cref="Category"/> or <see cref="Url"/>.</summary>
 /// <remarks>A registry's request derives from this one and adds only the registry's filters (<c>OlxGetAllRequest</c>).</remarks>

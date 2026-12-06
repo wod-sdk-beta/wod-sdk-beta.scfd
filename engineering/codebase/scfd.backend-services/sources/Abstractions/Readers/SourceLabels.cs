@@ -1,6 +1,6 @@
 using System.Text.RegularExpressions;
 
-namespace WoW.Two.Sdk.Beta.Be.Sources.Readers;
+namespace WoW.Two.Sdk.Beta.Be.Scfd.Sources.Readers;
 
 /// <summary>Normalizes the labels a source states, such as an attribute name or a currency word.</summary>
 public static partial class SourceLabels

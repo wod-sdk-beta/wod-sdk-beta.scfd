@@ -1,4 +1,4 @@
-namespace WoW.Two.Sdk.Beta.Be.Sources.Common;
+namespace WoW.Two.Sdk.Beta.Be.Scfd.Sources.Common;
 
 /// <summary>Holds the shape of a stored key that code declares.</summary>
 /// <remarks>Not specific to sources: it moves to the SDK kernel later.</remarks>

@@ -1,6 +1,6 @@
-using WoW.Two.Sdk.Beta.Be.Sources.Fetching;
+using WoW.Two.Sdk.Beta.Be.Scfd.Sources.Fetching;
 
-namespace WoW.Two.Sdk.Beta.Be.Sources.Challenges;
+namespace WoW.Two.Sdk.Beta.Be.Scfd.Sources.Challenges;
 
 /// <summary>Represents what a detector found in place of content — a challenge, a block or a rate limit — with the
 /// detector that saw it and the marker that matched.</summary>

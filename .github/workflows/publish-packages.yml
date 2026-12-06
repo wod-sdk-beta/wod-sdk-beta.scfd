@@ -1,5 +1,5 @@
 # Publishes the domain's packages from main, with versions derived from tags — CI never commits a version:
-#   line be  the NuGet families WoW2.Sdk.Beta.Be.Scfd.* and the registry-neutral WoW2.Sdk.Beta.Be.Sources.*, one
+#   line be  the NuGet families WoW2.Sdk.Beta.Be.Scfd.* and the registry-neutral WoW2.Sdk.Beta.Be.Scfd.Sources.* and WoW2.Sdk.Beta.Be.Scfd.Collection, one
 #            line 11.y.z-beta, tag be-v{version}, nuget.org; engineering/scripts/packable-projects.sh lists the projects
 #   line fe  @wow-two-beta/fe-scfd, line 0.0.z, tag fe-v{version}, npm
 #   job unlist  a manual dispatch with `unlist` hides versions on nuget.org instead (engineering/scripts/unlist-packages.sh)

@@ -1,4 +1,4 @@
-namespace WoW.Two.Sdk.Beta.Be.Sources.Categories;
+namespace WoW.Two.Sdk.Beta.Be.Scfd.Sources.Categories;
 
 /// <summary>Represents one node of a category tree, keyed by its English path.</summary>
 /// <remarks>The parent and the depth follow from the key (<see cref="CategoryKey"/>), so a node cannot name a parent

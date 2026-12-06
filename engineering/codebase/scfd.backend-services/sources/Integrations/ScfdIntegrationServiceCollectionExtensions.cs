@@ -1,7 +1,7 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Options;
-using WoW.Two.Sdk.Beta.Be.Sources.Fetching;
+using WoW.Two.Sdk.Beta.Be.Scfd.Sources.Fetching;
 using WoW.Two.Sdk.Beta.Be.ScfdAdapters.Integrations.Captcha;
 using WoW.Two.Sdk.Beta.Be.ScfdAdapters.Integrations.Proxy;
 using WoW.Two.Sdk.Beta.Be.ScfdAdapters.Integrations.Routing;

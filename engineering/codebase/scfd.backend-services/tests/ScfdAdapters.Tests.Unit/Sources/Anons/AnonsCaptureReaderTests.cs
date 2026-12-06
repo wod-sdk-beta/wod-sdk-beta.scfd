@@ -3,7 +3,7 @@ using System.Text;
 using System.Text.Json;
 using AwesomeAssertions;
 using WoW.Two.Sdk.Beta.Be.Foundation.Results;
-using WoW.Two.Sdk.Beta.Be.Sources.Readers;
+using WoW.Two.Sdk.Beta.Be.Scfd.Sources.Readers;
 using WoW.Two.Sdk.Beta.Be.ScfdAdapters.Anons;
 
 namespace ScfdAdapters.Tests.Unit.Sources.Anons;

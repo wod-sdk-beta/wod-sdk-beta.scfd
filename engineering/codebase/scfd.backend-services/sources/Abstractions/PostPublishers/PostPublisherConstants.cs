@@ -1,6 +1,6 @@
-using WoW.Two.Sdk.Beta.Be.Sources.Common;
+using WoW.Two.Sdk.Beta.Be.Scfd.Sources.Common;
 
-namespace WoW.Two.Sdk.Beta.Be.Sources.PostPublishers;
+namespace WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostPublishers;
 
 /// <summary>Holds the bounds and the key shape of a post publisher.</summary>
 public static class PostPublisherConstants

@@ -1,5 +1,5 @@
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
-using WoW.Two.Sdk.Beta.Be.Sources.Olx;
+using WoW.Two.Sdk.Beta.Be.Scfd.Sources.Olx;
 
 namespace WoW.Two.Sdk.Beta.Be.ScfdAdapters.Olx;
 

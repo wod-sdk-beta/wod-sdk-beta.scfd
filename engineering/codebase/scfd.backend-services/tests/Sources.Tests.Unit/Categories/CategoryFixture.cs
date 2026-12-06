@@ -1,4 +1,4 @@
-using WoW.Two.Sdk.Beta.Be.Sources.Categories;
+using WoW.Two.Sdk.Beta.Be.Scfd.Sources.Categories;
 
 namespace Sources.Tests.Unit.Categories;
 

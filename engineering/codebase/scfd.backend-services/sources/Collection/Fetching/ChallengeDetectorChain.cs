@@ -1,6 +1,6 @@
-using WoW.Two.Sdk.Beta.Be.Sources.Challenges;
+using WoW.Two.Sdk.Beta.Be.Scfd.Sources.Challenges;
 
-namespace WoW.Two.Sdk.Beta.Be.Sources.Fetching;
+namespace WoW.Two.Sdk.Beta.Be.Scfd.Collection.Fetching;
 
 /// <summary>Asks each detector in turn and returns the first verdict: the generic detector, then the detectors a registry
 /// library added with <c>AddChallengeDetector</c>, in the order added.</summary>

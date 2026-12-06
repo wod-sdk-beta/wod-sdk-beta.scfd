@@ -1,4 +1,4 @@
-namespace WoW.Two.Sdk.Beta.Be.Sources.Readers;
+namespace WoW.Two.Sdk.Beta.Be.Scfd.Sources.Readers;
 
 /// <summary>Represents a fetched response a reader turns into captures: the bytes as received, with their metadata.</summary>
 public sealed record FetchedDocument

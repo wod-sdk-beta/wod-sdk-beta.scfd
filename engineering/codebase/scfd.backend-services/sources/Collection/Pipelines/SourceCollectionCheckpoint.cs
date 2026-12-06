@@ -1,4 +1,4 @@
-namespace WoW.Two.Sdk.Beta.Be.Sources.Pipelines;
+namespace WoW.Two.Sdk.Beta.Be.Scfd.Collection.Pipelines;
 
 /// <summary>Represents one handled ad of one pipeline.</summary>
 /// <param name="Pipeline">The pipeline's name.</param>

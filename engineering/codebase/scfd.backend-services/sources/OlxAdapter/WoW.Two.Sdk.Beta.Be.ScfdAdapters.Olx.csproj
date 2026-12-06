@@ -3,7 +3,7 @@
     <Description>The SCFD adapter over Sources.Olx: OLX Uzbekistan's sections, source configuration and listing field map.</Description>
   </PropertyGroup>
   <ItemGroup>
-    <ProjectReference Include="../Olx/WoW.Two.Sdk.Beta.Be.Sources.Olx.csproj" />
+    <ProjectReference Include="../Olx/WoW.Two.Sdk.Beta.Be.Scfd.Sources.Olx.csproj" />
     <ProjectReference Include="../../packages/Abstractions/WoW.Two.Sdk.Beta.Be.Scfd.Abstractions.csproj" />
   </ItemGroup>
 </Project>

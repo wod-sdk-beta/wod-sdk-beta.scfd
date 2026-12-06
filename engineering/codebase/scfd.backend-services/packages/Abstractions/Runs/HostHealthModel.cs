@@ -1,6 +1,6 @@
 using System.Text.Json.Serialization;
 using WoW.Two.Sdk.Beta.Be.Scfd.Serialization;
-using WoW.Two.Sdk.Beta.Be.Sources.Challenges;
+using WoW.Two.Sdk.Beta.Be.Scfd.Sources.Challenges;
 
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Runs;
 

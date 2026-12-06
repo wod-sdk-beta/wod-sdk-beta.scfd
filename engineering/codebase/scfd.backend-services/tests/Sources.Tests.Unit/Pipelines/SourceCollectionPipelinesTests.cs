@@ -6,12 +6,12 @@ using Microsoft.Extensions.Hosting;
 using Sources.Tests.Unit.Collection;
 using WoW.Two.Sdk.Beta.Be.Foundation.Errors;
 using WoW.Two.Sdk.Beta.Be.Foundation.Results;
-using WoW.Two.Sdk.Beta.Be.Sources.Collection;
-using WoW.Two.Sdk.Beta.Be.Sources.DependencyInjection;
-using WoW.Two.Sdk.Beta.Be.Sources.Fetching;
-using WoW.Two.Sdk.Beta.Be.Sources.Pipelines;
-using WoW.Two.Sdk.Beta.Be.Sources.Rendering;
-using WoW.Two.Sdk.Beta.Be.Sources.Testing;
+using WoW.Two.Sdk.Beta.Be.Scfd.Sources.Collection;
+using WoW.Two.Sdk.Beta.Be.Scfd.Collection.DependencyInjection;
+using WoW.Two.Sdk.Beta.Be.Scfd.Sources.Fetching;
+using WoW.Two.Sdk.Beta.Be.Scfd.Collection.Pipelines;
+using WoW.Two.Sdk.Beta.Be.Scfd.Sources.Rendering;
+using WoW.Two.Sdk.Beta.Be.Scfd.Sources.Testing;
 
 namespace Sources.Tests.Unit.Pipelines;
 

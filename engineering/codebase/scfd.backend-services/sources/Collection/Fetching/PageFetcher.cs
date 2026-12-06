@@ -1,6 +1,6 @@
-using WoW.Two.Sdk.Beta.Be.Sources.Readers;
+using WoW.Two.Sdk.Beta.Be.Scfd.Sources.Readers;
 
-namespace WoW.Two.Sdk.Beta.Be.Sources.Fetching;
+namespace WoW.Two.Sdk.Beta.Be.Scfd.Collection.Fetching;
 
 /// <summary>Turns guarded HTTP responses into the engine's fetch outcomes.</summary>
 internal sealed class PageFetcher(IFetchClientFactory factory, TimeProvider clock) : IPageFetcher

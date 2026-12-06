@@ -1,7 +1,7 @@
-using WoW.Two.Sdk.Beta.Be.Sources.Fetching;
-using WoW.Two.Sdk.Beta.Be.Sources.Readers;
+using WoW.Two.Sdk.Beta.Be.Scfd.Sources.Fetching;
+using WoW.Two.Sdk.Beta.Be.Scfd.Sources.Readers;
 
-namespace WoW.Two.Sdk.Beta.Be.Sources.Rendering;
+namespace WoW.Two.Sdk.Beta.Be.Scfd.Collection.Rendering;
 
 /// <summary>Passes a page read that is not a direct fetch, such as a browser render, through the same host gate as a fetch.</summary>
 /// <remarks>Before the read: operator permission, a running pause, <c>robots.txt</c>, the host's pace and its

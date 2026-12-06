@@ -1,4 +1,4 @@
-namespace WoW.Two.Sdk.Beta.Be.Sources.Collection;
+namespace WoW.Two.Sdk.Beta.Be.Scfd.Sources.Collection;
 
 /// <summary>Represents an ad read: exactly one of <see cref="Id"/> or <see cref="Url"/>.</summary>
 public record SourceGetByIdRequest

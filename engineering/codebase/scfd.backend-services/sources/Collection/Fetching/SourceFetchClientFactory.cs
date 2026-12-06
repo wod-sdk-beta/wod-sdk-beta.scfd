@@ -1,8 +1,8 @@
 using System.Net;
 using Microsoft.Extensions.Options;
-using WoW.Two.Sdk.Beta.Be.Sources.Challenges;
+using WoW.Two.Sdk.Beta.Be.Scfd.Sources.Challenges;
 
-namespace WoW.Two.Sdk.Beta.Be.Sources.Fetching;
+namespace WoW.Two.Sdk.Beta.Be.Scfd.Collection.Fetching;
 
 /// <summary>Creates isolated direct clients over core's guarded, proxy-free transport.</summary>
 internal sealed class SourceFetchClientFactory(

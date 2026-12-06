@@ -1,4 +1,4 @@
-namespace WoW.Two.Sdk.Beta.Be.Sources.Readers;
+namespace WoW.Two.Sdk.Beta.Be.Scfd.Sources.Readers;
 
 /// <summary>Represents a step's evidence about a known link, which the link state machine applies under its rules.</summary>
 public sealed record LinkObservation

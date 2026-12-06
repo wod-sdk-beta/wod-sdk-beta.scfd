@@ -1,6 +1,6 @@
 using System.Text.Json.Serialization;
 
-namespace WoW.Two.Sdk.Beta.Be.Sources.Categories;
+namespace WoW.Two.Sdk.Beta.Be.Scfd.Sources.Categories;
 
 /// <summary>Points at one category of one source's tree: the source key, the layer and the category key, such as
 /// OLX.uz's internal <c>real-estate/apartments</c>.</summary>

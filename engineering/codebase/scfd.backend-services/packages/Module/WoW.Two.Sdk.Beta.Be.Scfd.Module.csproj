@@ -21,8 +21,8 @@
 
   <ItemGroup>
     <ProjectReference Include="..\Abstractions\WoW.Two.Sdk.Beta.Be.Scfd.Abstractions.csproj" />
-    <ProjectReference Include="..\..\sources\Aggregates\WoW.Two.Sdk.Beta.Be.Sources.Aggregates.csproj" />
-    <ProjectReference Include="..\..\sources\Collection\WoW.Two.Sdk.Beta.Be.Sources.Collection.csproj" />
+    <ProjectReference Include="..\..\sources\Aggregates\WoW.Two.Sdk.Beta.Be.Scfd.Sources.Aggregates.csproj" />
+    <ProjectReference Include="..\..\sources\Collection\WoW.Two.Sdk.Beta.Be.Scfd.Collection.csproj" />
   </ItemGroup>
 
   <!-- SQL migrations ship embedded (logical name "Migrations/NNN-name/Apply.sql"), resolved by the SDK migrator. -->
@@ -57,4 +57,9 @@
     <InternalsVisibleTo Include="Scfd.Infrastructure" />
     <InternalsVisibleTo Include="Scfd.Tests.E2E" />
   </ItemGroup>
+  <!-- The Collection family names its own namespaces; the seams stay in Scfd.Sources.* until the sources phase. -->
+  <ItemGroup>
+    <Using Include="WoW.Two.Sdk.Beta.Be.Scfd.Collection.Fetching" />
+  </ItemGroup>
+
 </Project>

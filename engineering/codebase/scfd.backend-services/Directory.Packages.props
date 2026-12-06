@@ -35,7 +35,7 @@
     <!-- Versioned for the one project that names it: a central entry every project saw would be pinned, and so listed,
          as a direct dependency of every package that reaches it transitively, the contracts included. -->
     <PackageVersion Include="WoW2.Sdk.Beta.Be.Data.Abstractions" Version="$(BackendSdkVersion)"
-                    Condition="'$(MSBuildProjectName)' == 'WoW.Two.Sdk.Beta.Be.Sources.Aggregates'" />
+                    Condition="'$(MSBuildProjectName)' == 'WoW.Two.Sdk.Beta.Be.Scfd.Sources.Aggregates'" />
     <PackageVersion Include="WoW2.Sdk.Beta.Be" Version="$(BackendSdkVersion)" />
     <PackageVersion Include="WoW2.Sdk.Beta.Be.Testing" Version="$(BackendSdkVersion)" />
     <PackageVersion Include="WoW2.Sdk.Beta.Be.Testing.Data" Version="$(BackendSdkVersion)" />

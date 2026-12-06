@@ -1,4 +1,4 @@
-namespace WoW.Two.Sdk.Beta.Be.Sources.Fetching;
+namespace WoW.Two.Sdk.Beta.Be.Scfd.Sources.Fetching;
 
 /// <summary>Restricts a source's page destinations before transport, including every redirect hop.</summary>
 public interface IFetchDestinationPolicy

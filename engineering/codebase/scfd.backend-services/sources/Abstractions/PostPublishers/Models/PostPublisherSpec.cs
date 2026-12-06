@@ -1,4 +1,4 @@
-namespace WoW.Two.Sdk.Beta.Be.Sources.PostPublishers.Models;
+namespace WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostPublishers.Models;
 
 /// <summary>Represents the publisher a host wants declared; declaring a taken key or name returns that publisher
 /// unchanged, the key's holder first. No HTTP route takes it.</summary>

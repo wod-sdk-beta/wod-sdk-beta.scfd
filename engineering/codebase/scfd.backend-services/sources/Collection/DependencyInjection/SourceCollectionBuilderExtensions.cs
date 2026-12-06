@@ -3,10 +3,10 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Options;
-using WoW.Two.Sdk.Beta.Be.Sources.Collection;
-using WoW.Two.Sdk.Beta.Be.Sources.Pipelines;
+using WoW.Two.Sdk.Beta.Be.Scfd.Sources.Collection;
+using WoW.Two.Sdk.Beta.Be.Scfd.Collection.Pipelines;
 
-namespace WoW.Two.Sdk.Beta.Be.Sources.DependencyInjection;
+namespace WoW.Two.Sdk.Beta.Be.Scfd.Collection.DependencyInjection;
 
 /// <summary>Adds registry brokers and named collection pipelines to a Sources registration.</summary>
 public static class SourceCollectionBuilderExtensions

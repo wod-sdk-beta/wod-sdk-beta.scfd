@@ -6,7 +6,7 @@
     (engineering/development/sources-family.md).
   -->
   <PropertyGroup>
-    <RootNamespace>WoW.Two.Sdk.Beta.Be.Sources.Olx</RootNamespace>
+    <RootNamespace>WoW.Two.Sdk.Beta.Be.Scfd.Sources.Olx</RootNamespace>
     <Description>OLX Uzbekistan for the Sources family: collection broker, capture reader, URL rules, category tree; no SCFD type.</Description>
   </PropertyGroup>
 
@@ -15,13 +15,21 @@
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\Abstractions\WoW.Two.Sdk.Beta.Be.Sources.Abstractions.csproj" />
-    <ProjectReference Include="..\Collection\WoW.Two.Sdk.Beta.Be.Sources.Collection.csproj" />
+    <ProjectReference Include="..\Abstractions\WoW.Two.Sdk.Beta.Be.Scfd.Sources.Abstractions.csproj" />
+    <ProjectReference Include="..\Collection\WoW.Two.Sdk.Beta.Be.Scfd.Collection.csproj" />
   </ItemGroup>
 
   <ItemGroup>
     <!-- OLX.uz's category tree; tools/olx-categories.py regenerates it from a fresh read. -->
     <EmbeddedResource Include="olx-uz.categories.json" LogicalName="olx-uz.categories.json" />
+  </ItemGroup>
+
+  <!-- The Collection family names its own namespaces; the seams stay in Scfd.Sources.* until the sources phase. -->
+  <ItemGroup>
+    <Using Include="WoW.Two.Sdk.Beta.Be.Scfd.Collection" />
+    <Using Include="WoW.Two.Sdk.Beta.Be.Scfd.Collection.DependencyInjection" />
+    <Using Include="WoW.Two.Sdk.Beta.Be.Scfd.Collection.Fetching" />
+    <Using Include="WoW.Two.Sdk.Beta.Be.Scfd.Collection.Rendering" />
   </ItemGroup>
 
 </Project>

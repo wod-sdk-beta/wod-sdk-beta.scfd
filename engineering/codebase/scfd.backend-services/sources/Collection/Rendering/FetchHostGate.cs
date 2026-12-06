@@ -1,11 +1,11 @@
 using System.Net;
 using System.Net.Http.Headers;
 using Microsoft.Extensions.Options;
-using WoW.Two.Sdk.Beta.Be.Sources.Challenges;
-using WoW.Two.Sdk.Beta.Be.Sources.Fetching;
-using WoW.Two.Sdk.Beta.Be.Sources.Readers;
+using WoW.Two.Sdk.Beta.Be.Scfd.Sources.Challenges;
+using WoW.Two.Sdk.Beta.Be.Scfd.Sources.Fetching;
+using WoW.Two.Sdk.Beta.Be.Scfd.Sources.Readers;
 
-namespace WoW.Two.Sdk.Beta.Be.Sources.Rendering;
+namespace WoW.Two.Sdk.Beta.Be.Scfd.Collection.Rendering;
 
 /// <summary>Runs a read through the fetch handler itself, so robots, pacing, pauses, detection and backoff are the fetch's own.</summary>
 /// <remarks>The gate hands the handler a route whose client answers the page with the caller's read and passes every

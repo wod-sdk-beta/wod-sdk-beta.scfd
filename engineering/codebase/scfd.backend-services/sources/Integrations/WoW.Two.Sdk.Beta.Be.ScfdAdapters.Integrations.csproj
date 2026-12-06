@@ -9,9 +9,14 @@
   <ItemGroup>
     <ProjectReference Include="../../packages/Abstractions/WoW.Two.Sdk.Beta.Be.Scfd.Abstractions.csproj" />
     <!-- The direct route's named guarded clients (SourceFetchClientNames), which a configured route falls back to. -->
-    <ProjectReference Include="../Collection/WoW.Two.Sdk.Beta.Be.Sources.Collection.csproj" />
+    <ProjectReference Include="../Collection/WoW.Two.Sdk.Beta.Be.Scfd.Collection.csproj" />
   </ItemGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="ScfdAdapters.Tests.Unit" />
   </ItemGroup>
+  <!-- The Collection family names its own namespaces; the seams stay in Scfd.Sources.* until the sources phase. -->
+  <ItemGroup>
+    <Using Include="WoW.Two.Sdk.Beta.Be.Scfd.Collection.Fetching" />
+  </ItemGroup>
+
 </Project>

@@ -1,4 +1,4 @@
-namespace WoW.Two.Sdk.Beta.Be.Sources.Categories;
+namespace WoW.Two.Sdk.Beta.Be.Scfd.Sources.Categories;
 
 /// <summary>Represents one category of a source's internal tree: the curated set a product picks from, each node
 /// merging whole subtrees of the source's own tree, such as apartments merging OLX's apartments.</summary>

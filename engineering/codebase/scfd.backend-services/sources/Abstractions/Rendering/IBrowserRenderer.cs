@@ -1,6 +1,6 @@
 using WoW.Two.Sdk.Beta.Be.Foundation.Results;
 
-namespace WoW.Two.Sdk.Beta.Be.Sources.Rendering;
+namespace WoW.Two.Sdk.Beta.Be.Scfd.Sources.Rendering;
 
 /// <summary>Renders pages that show their content only through JavaScript; declared now, bound once the render companion
 /// exists.</summary>

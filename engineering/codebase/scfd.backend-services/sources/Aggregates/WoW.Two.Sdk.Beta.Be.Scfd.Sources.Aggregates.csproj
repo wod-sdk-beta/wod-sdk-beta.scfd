@@ -7,14 +7,14 @@
     reference, no third-party package, no SCFD project (engineering/development/sources-family.md).
   -->
   <PropertyGroup>
-    <RootNamespace>WoW.Two.Sdk.Beta.Be.Sources</RootNamespace>
+    <RootNamespace>WoW.Two.Sdk.Beta.Be.Scfd.Sources</RootNamespace>
     <Description>Sources aggregates: the entities the Sources family's stores share, free of any registry or SCFD store.</Description>
   </PropertyGroup>
 
   <ItemGroup>
     <PackageReference Include="WoW2.Sdk.Beta.Be.Abstractions" />
     <PackageReference Include="WoW2.Sdk.Beta.Be.Data.Abstractions" />
-    <ProjectReference Include="../Abstractions/WoW.Two.Sdk.Beta.Be.Sources.Abstractions.csproj" />
+    <ProjectReference Include="../Abstractions/WoW.Two.Sdk.Beta.Be.Scfd.Sources.Abstractions.csproj" />
   </ItemGroup>
 
 </Project>

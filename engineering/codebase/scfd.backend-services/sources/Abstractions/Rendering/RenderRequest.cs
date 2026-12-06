@@ -1,4 +1,4 @@
-namespace WoW.Two.Sdk.Beta.Be.Sources.Rendering;
+namespace WoW.Two.Sdk.Beta.Be.Scfd.Sources.Rendering;
 
 /// <summary>Represents a page to render, fetched direct under SCFD's user agent.</summary>
 public sealed record RenderRequest

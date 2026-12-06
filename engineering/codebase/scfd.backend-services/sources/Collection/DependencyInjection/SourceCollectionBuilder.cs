@@ -1,8 +1,8 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
-using WoW.Two.Sdk.Beta.Be.Sources.Fetching;
+using WoW.Two.Sdk.Beta.Be.Scfd.Sources.Fetching;
 
-namespace WoW.Two.Sdk.Beta.Be.Sources.DependencyInjection;
+namespace WoW.Two.Sdk.Beta.Be.Scfd.Collection.DependencyInjection;
 
 /// <summary>Continues a Sources registration: registry libraries and the host's own settings chain from it.</summary>
 /// <param name="services">The host's service collection.</param>

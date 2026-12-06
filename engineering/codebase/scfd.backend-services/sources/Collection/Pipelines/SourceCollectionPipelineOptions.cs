@@ -1,8 +1,8 @@
 using System.Globalization;
 using Microsoft.Extensions.Configuration;
-using WoW.Two.Sdk.Beta.Be.Sources.Collection;
+using WoW.Two.Sdk.Beta.Be.Scfd.Sources.Collection;
 
-namespace WoW.Two.Sdk.Beta.Be.Sources.Pipelines;
+namespace WoW.Two.Sdk.Beta.Be.Scfd.Collection.Pipelines;
 
 /// <summary>Configures one named pipeline: the code's values first, then the section <c>Sources:Pipelines:{name}</c>.</summary>
 /// <remarks>The section sets <see cref="Source"/>, <see cref="MaxPages"/>, <see cref="Details"/> and <see cref="Interval"/>;

@@ -12,8 +12,8 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
 using WoW.Two.Sdk.Beta.Be.Scfd.Steps;
 using WoW.Two.Sdk.Beta.Be.Scfd.Tenants;
 using WoW.Two.Sdk.Beta.Be.Scfd.Tenants.Enums;
-using WoW.Two.Sdk.Beta.Be.Sources.PostPublishers.Models;
-using WoW.Two.Sdk.Beta.Be.Sources.Common;
+using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostPublishers.Models;
+using WoW.Two.Sdk.Beta.Be.Scfd.Sources.Common;
 
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Testing.Registration;
 

@@ -2,12 +2,12 @@ using System.Text.RegularExpressions;
 using AwesomeAssertions;
 using WoW.Two.Sdk.Beta.Be.Foundation.Errors;
 using WoW.Two.Sdk.Beta.Be.Foundation.Results;
-using WoW.Two.Sdk.Beta.Be.Sources.Categories;
-using WoW.Two.Sdk.Beta.Be.Sources.Collection;
-using WoW.Two.Sdk.Beta.Be.Sources.Fetching;
+using WoW.Two.Sdk.Beta.Be.Scfd.Sources.Categories;
+using WoW.Two.Sdk.Beta.Be.Scfd.Sources.Collection;
+using WoW.Two.Sdk.Beta.Be.Scfd.Sources.Fetching;
 using Xunit;
 
-namespace WoW.Two.Sdk.Beta.Be.Sources.Testing;
+namespace WoW.Two.Sdk.Beta.Be.Scfd.Sources.Testing;
 
 /// <summary>The conformance suite of <see cref="ISourceCollectionBroker"/>: one set of rules every registry broker passes.</summary>
 /// <remarks>Derive a test class per broker over fixtures (<see cref="FakePageFetcher"/> for a static broker, a gate and
