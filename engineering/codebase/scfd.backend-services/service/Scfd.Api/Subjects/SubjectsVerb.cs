@@ -100,7 +100,7 @@ public static class SubjectsVerb
     private static async Task<int> ResolveAsync(ISubjectBroker subjects, IReadOnlyDictionary<string, string?> options, TextWriter output,
         TextWriter error, CancellationToken ct)
     {
-        if (!VerbArguments.Only(options, "post", "dry-run") || !TryId(options, "post", out var postId))
+        if (!VerbArguments.HasOnly(options, "post", "dry-run") || !TryId(options, "post", out var postId))
             return await UsageAsync(error);
 
         return await WriteAsync(await subjects.ResolveAsync(postId, options.ContainsKey("dry-run"), ct), output, error);
@@ -109,7 +109,7 @@ public static class SubjectsVerb
     private static async Task<int> BackfillAsync(ISubjectBroker subjects, IReadOnlyDictionary<string, string?> options, TextWriter output,
         TextWriter error, CancellationToken ct)
     {
-        if (!VerbArguments.Only(options, "since", "limit") || !VerbArguments.TrySince(options, out var since)
+        if (!VerbArguments.HasOnly(options, "since", "limit") || !VerbArguments.TrySince(options, out var since)
             || !VerbArguments.TryInt(options, "limit", 1000, out var limit))
             return await UsageAsync(error);
 
@@ -126,7 +126,7 @@ public static class SubjectsVerb
     private static async Task<int> ShowAsync(ISubjectBroker subjects, IReadOnlyDictionary<string, string?> options, TextWriter output,
         TextWriter error, CancellationToken ct)
     {
-        if (!VerbArguments.Only(options, "id") || !TryId(options, "id", out var id))
+        if (!VerbArguments.HasOnly(options, "id") || !TryId(options, "id", out var id))
             return await UsageAsync(error);
 
         return await WriteAsync(await subjects.GetAsync(id, ct), output, error, Document);
@@ -135,7 +135,7 @@ public static class SubjectsVerb
     private static async Task<int> SearchAsync(ISubjectBroker subjects, IReadOnlyDictionary<string, string?> options, TextWriter output,
         TextWriter error, CancellationToken ct)
     {
-        if (!VerbArguments.Only(options, "q", "type", "domain", "limit") || options.GetValueOrDefault("q") is not { } query
+        if (!VerbArguments.HasOnly(options, "q", "type", "domain", "limit") || options.GetValueOrDefault("q") is not { } query
             || !VerbArguments.TryInt(options, "limit", 20, out var limit))
             return await UsageAsync(error);
 
@@ -148,7 +148,7 @@ public static class SubjectsVerb
     private static async Task<int> MergeAsync(ISubjectBroker subjects, IReadOnlyDictionary<string, string?> options, TextWriter output,
         TextWriter error, CancellationToken ct)
     {
-        if (!VerbArguments.Only(options, "from", "into") || !TryId(options, "from", out var from) || !TryId(options, "into", out var into))
+        if (!VerbArguments.HasOnly(options, "from", "into") || !TryId(options, "from", out var from) || !TryId(options, "into", out var into))
             return await UsageAsync(error);
 
         return await WriteAsync(await subjects.MergeAsync(from, into, ct), output, error);
@@ -157,7 +157,7 @@ public static class SubjectsVerb
     private static async Task<int> SplitAsync(ISubjectBroker subjects, IReadOnlyDictionary<string, string?> options, TextWriter output,
         TextWriter error, CancellationToken ct)
     {
-        if (!VerbArguments.Only(options, "a", "b") || !TryId(options, "a", out var left) || !TryId(options, "b", out var right))
+        if (!VerbArguments.HasOnly(options, "a", "b") || !TryId(options, "a", out var left) || !TryId(options, "b", out var right))
             return await UsageAsync(error);
 
         return await WriteAsync(await subjects.SplitAsync(left, right, ct), output, error);
@@ -166,7 +166,7 @@ public static class SubjectsVerb
     private static async Task<int> PostsAsync(ISubjectBroker subjects, IServiceProvider services, IReadOnlyDictionary<string, string?> options,
         TextWriter output, TextWriter error, CancellationToken ct)
     {
-        if (!VerbArguments.Only(options, "id", "year", "role", "limit", "cursor") || !TryId(options, "id", out var id)
+        if (!VerbArguments.HasOnly(options, "id", "year", "role", "limit", "cursor") || !TryId(options, "id", out var id)
             || !VerbArguments.TryInt(options, "limit", SubjectRouteConstants.DefaultPostsLimit, out var limit) || !TryYear(options, out var year))
             return await UsageAsync(error);
 
@@ -187,7 +187,7 @@ public static class SubjectsVerb
     private static async Task<int> CalendarAsync(IServiceProvider services, IReadOnlyDictionary<string, string?> options, TextWriter output,
         TextWriter error, CancellationToken ct)
     {
-        if (!VerbArguments.Only(options, "from", "to", "domain", "type") || !TryDay(options, "from", out var from)
+        if (!VerbArguments.HasOnly(options, "from", "to", "domain", "type") || !TryDay(options, "from", out var from)
             || !TryDay(options, "to", out var to))
             return await UsageAsync(error);
 

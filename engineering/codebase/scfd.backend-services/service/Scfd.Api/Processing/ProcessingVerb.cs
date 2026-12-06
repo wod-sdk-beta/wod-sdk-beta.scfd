@@ -75,7 +75,7 @@ public static class ProcessingVerb
     private static async Task<int> RerunAsync(IPostReprocessingBroker reprocessing, IReadOnlyDictionary<string, string?> options,
         TextWriter output, TextWriter error, CancellationToken ct)
     {
-        if (!VerbArguments.Only(options, "posts", "sources", "all-sources", "use-case", "since", "prompt-before", "dry-run", "by")
+        if (!VerbArguments.HasOnly(options, "posts", "sources", "all-sources", "use-case", "since", "prompt-before", "dry-run", "by")
             || !VerbArguments.TryIds(options, "posts", out var posts) || !VerbArguments.TryIds(options, "sources", out var sources)
             || !VerbArguments.TrySince(options, out var since) || !TryOptionalInt(options, "prompt-before", out var before))
             return await UsageAsync(error);
@@ -98,7 +98,7 @@ public static class ProcessingVerb
     private static async Task<int> StatusAsync(IPostReprocessingBroker reprocessing, IReadOnlyDictionary<string, string?> options,
         TextWriter output, TextWriter error, CancellationToken ct)
     {
-        if (!VerbArguments.Only(options, "run") || !Guid.TryParseExact(options.GetValueOrDefault("run"), "D", out var runId))
+        if (!VerbArguments.HasOnly(options, "run") || !Guid.TryParseExact(options.GetValueOrDefault("run"), "D", out var runId))
             return await UsageAsync(error);
 
         var result = await reprocessing.GetRunAsync(runId, ct);
@@ -114,7 +114,7 @@ public static class ProcessingVerb
     private static async Task<int> BudgetAsync(IProcessingBudget budget, IReadOnlyDictionary<string, string?> options, TextWriter output,
         TextWriter error, CancellationToken ct)
     {
-        if (!VerbArguments.Only(options))
+        if (!VerbArguments.HasOnly(options))
             return await UsageAsync(error);
 
         await output.WriteLineAsync(JsonSerializer.Serialize(await budget.ReadAsync(ct), JsonOptionsConstants.Default));
@@ -125,7 +125,7 @@ public static class ProcessingVerb
     private static async Task<int> EvalSetAsync(IPostReprocessingBroker reprocessing, IReadOnlyDictionary<string, string?> options,
         TextWriter output, TextWriter error, CancellationToken ct)
     {
-        if (!VerbArguments.Only(options, "set", "use-case", "sources", "sample", "seed", "expected", "since", "score-fields", "note")
+        if (!VerbArguments.HasOnly(options, "set", "use-case", "sources", "sample", "seed", "expected", "since", "score-fields", "note")
             || options.GetValueOrDefault("set") is not { } set || options.GetValueOrDefault("use-case") is not { } useCase
             || !VerbArguments.TryIds(options, "sources", out var sources) || !VerbArguments.TryInt(options, "sample", 50, out var sample)
             || !VerbArguments.TryInt(options, "seed", 1, out var seed) || !VerbArguments.TrySince(options, out var since))

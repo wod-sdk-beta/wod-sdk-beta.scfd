@@ -33,7 +33,7 @@ namespace Scfd.Api.Ocharo;
 ///     <c>--publisher</c> skips a publisher the instance turned off and lists its key (<c>ocharo.afisha</c>) under <c>skipped</c>, while
 ///     <c>--publisher &lt;id&gt;</c> turns that publisher on even when it was off
 ///   - stderr carries the report; the last stdout line is one JSON object with the tenant, subscriptions,
-///     with <c>--selector</c> the selector subscription's id and version, queued runs, <c>workerEnabled</c> and the skipped
+///     with <c>--selector</c> the selector subscription's id and version, queued runs, <c>isWorkerEnabled</c> and the skipped
 ///     entries; runs queued on a target whose <c>Scfd:Worker:Enabled</c> is false add a stderr line that they wait for a worker
 ///   - <c>ocharo status [--publisher &lt;id&gt;]... [--tenant &lt;slug&gt;]</c> writes nothing: its last stdout line names
 ///     the tenant and, per channel, each schedule's cadence and next due time and the latest run of its kind, short
@@ -123,8 +123,8 @@ public static class OcharoSetupVerb
         foreach (var entry in value.Skipped)
             await error.WriteLineAsync($"skipped {entry}: the instance turned it off; name it with --publisher to turn it on again");
         await error.WriteLineAsync($"tenant {value.TenantId}, {value.PostSources.Count} subscription(s), {runs.Count} run(s) queued");
-        bool workerEnabled = PipelinesVerb.WorkerEnabled(scope.ServiceProvider);
-        if (runs.Count > 0 && !workerEnabled)
+        bool isWorkerEnabled = PipelinesVerb.IsWorkerEnabled(scope.ServiceProvider);
+        if (runs.Count > 0 && !isWorkerEnabled)
             await error.WriteLineAsync(PipelinesVerb.WorkerOffWarning);
         var result = new OrderedDictionary<string, object?>
         {
@@ -143,7 +143,7 @@ public static class OcharoSetupVerb
             result["selectorVersion"] = value.SelectorVersion;
         }
         result["runs"] = runs;
-        result["isWorkerEnabled"] = workerEnabled;
+        result["isWorkerEnabled"] = isWorkerEnabled;
         result["skipped"] = value.Skipped;
         await output.WriteLineAsync(JsonSerializer.Serialize(result));
 

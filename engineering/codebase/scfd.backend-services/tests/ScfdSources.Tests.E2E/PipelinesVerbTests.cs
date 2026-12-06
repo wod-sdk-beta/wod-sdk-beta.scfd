@@ -730,18 +730,18 @@ public sealed class PipelinesVerbTests(ITestOutputHelper log)
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public async Task Run_says_when_the_targets_worker_is_off_and_prints_worker_enabled(bool workerEnabled)
+    public async Task Run_says_when_the_targets_worker_is_off_and_prints_worker_enabled(bool isWorkerEnabled)
     {
-        await using var host = await StartAsync(workerEnabled);
+        await using var host = await StartAsync(isWorkerEnabled);
         var pipelineId = await PipelineAsync(host.Services);
 
         var run = await Run(host.Services, "run", "--pipeline", pipelineId.ToString("D"));
 
         run.Exit.Should().Be(0, run.Error);
         var line = LastLine(run.Output);
-        line.GetProperty("isWorkerEnabled").GetBoolean().Should().Be(workerEnabled);
+        line.GetProperty("isWorkerEnabled").GetBoolean().Should().Be(isWorkerEnabled);
         line.GetProperty("status").GetString().Should().Be("queued", "the run is queued either way");
-        if (workerEnabled)
+        if (isWorkerEnabled)
             run.Error.Should().NotContain("Scfd:Worker:Enabled");
         else
             run.Error.Should().Contain(PipelinesVerb.WorkerOffWarning);
@@ -1452,7 +1452,7 @@ public sealed class PipelinesVerbTests(ITestOutputHelper log)
     private static T Value<T>(Result<T> result) where T : notnull => Assert.IsType<Result<T>.Success>(result).Value;
 
     /// <summary>Builds and configures the source host without starting it, so no worker runs whatever <paramref name="isWorkerEnabled"/> says.</summary>
-    private static async Task<WebApplication> StartAsync(bool workerEnabled = false)
+    private static async Task<WebApplication> StartAsync(bool isWorkerEnabled = false)
     {
         var builder = WebApplication.CreateBuilder(new WebApplicationOptions
         {
@@ -1463,7 +1463,7 @@ public sealed class PipelinesVerbTests(ITestOutputHelper log)
         {
             ["DatabaseSettings:ConnectionString"] = await PostSourcePostgres.NewDatabaseAsync(),
             ["Scfd:Operator:ApiKey"] = "hv_" + new string('p', 32),
-            ["Scfd:Worker:Enabled"] = workerEnabled ? "true" : "false",
+            ["Scfd:Worker:Enabled"] = isWorkerEnabled ? "true" : "false",
             ["AllowedHosts"] = "localhost",
             ["Logging:LogLevel:Default"] = "Warning",
         });

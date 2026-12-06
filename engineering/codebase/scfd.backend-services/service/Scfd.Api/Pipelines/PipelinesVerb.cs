@@ -30,9 +30,9 @@ namespace Scfd.Api.Pipelines;
 /// <remarks>
 ///   - <c>pipelines run --pipeline &lt;id&gt; [--kind capture|check|refresh|post_preview_capture|post_follow_up_capture]</c> queues one run (capture by
 ///     default) and is refused while the pipeline has a queued or running run of that kind; the last stdout line is
-///     <c>{"pipelineId","runId","kind","status","workerEnabled"}</c>; <c>post_preview_capture</c> and <c>post_follow_up_capture</c> are the pair that walks a whole
+///     <c>{"pipelineId","runId","kind","status","isWorkerEnabled"}</c>; <c>post_preview_capture</c> and <c>post_follow_up_capture</c> are the pair that walks a whole
 ///     catalog, where a <c>capture</c> run restarts at page 1; <c>sweep</c> is a usage error; on a target whose
-///     <c>Scfd:Worker:Enabled</c> is false the run is queued, stderr says it waits for a worker, and <c>workerEnabled</c> is false
+///     <c>Scfd:Worker:Enabled</c> is false the run is queued, stderr says it waits for a worker, and <c>isWorkerEnabled</c> is false
 ///   - <c>pipelines cancel --run &lt;id&gt;</c> cancels a queued, running or paused run and fences its outstanding work; a finished
 ///     or unknown run is refused; the last line is <c>{"runId","pipelineId","kind","status","previousStatus"}</c>
 ///   - <c>pipelines pause|resume --pipeline &lt;id&gt;</c> pauses a pipeline as the operator, or resumes one the operator paused;
@@ -132,7 +132,7 @@ public static partial class PipelinesVerb
     /// <summary>Reads whether the host's engine worker runs queued work: <c>Scfd:Worker:Enabled</c>, on by default.</summary>
     /// <param name="services">The host's services.</param>
     /// <returns>Whether a queued run will be claimed on this target.</returns>
-    public static bool WorkerEnabled(IServiceProvider services) =>
+    public static bool IsWorkerEnabled(IServiceProvider services) =>
         services.GetService<IOptions<ScfdEngineOptions>>()?.Value.Enabled ?? true;
 
     /// <summary>Runs the verb over the host's services.</summary>
@@ -168,7 +168,7 @@ public static partial class PipelinesVerb
         {
             object result = request.Command switch
             {
-                "run" => await QueueAsync(runs, request, WorkerEnabled(scope.ServiceProvider), error, ct),
+                "run" => await QueueAsync(runs, request, IsWorkerEnabled(scope.ServiceProvider), error, ct),
                 "cancel" => await CancelAsync(runs, request, error, ct),
                 "pause" or "resume" => await PauseAsync(runs, request, error, ct),
                 "active" => await ActiveAsync(scope.ServiceProvider, error, ct),
@@ -191,7 +191,7 @@ public static partial class PipelinesVerb
         }
     }
 
-    private static async Task<object> QueueAsync(IRunBroker runs, Request request, bool workerEnabled, TextWriter error, CancellationToken ct)
+    private static async Task<object> QueueAsync(IRunBroker runs, Request request, bool isWorkerEnabled, TextWriter error, CancellationToken ct)
     {
         var pipelineId = request.Pipeline!.Value;
         var kind = request.Kind ?? WorkKind.Capture;
@@ -202,10 +202,10 @@ public static partial class PipelinesVerb
 
         var started = Value(await runs.StartAsync(pipelineId, kind, ct));
         await error.WriteLineAsync($"{Snake(kind)} run {started.Id:D} {Snake(started.Status)} for pipeline {pipelineId:D}");
-        if (!workerEnabled)
+        if (!isWorkerEnabled)
             await error.WriteLineAsync(WorkerOffWarning);
 
-        return new { pipelineId, runId = started.Id, kind = Snake(started.Kind), status = Snake(started.Status), isWorkerEnabled = workerEnabled };
+        return new { pipelineId, runId = started.Id, kind = Snake(started.Kind), status = Snake(started.Status), isWorkerEnabled };
     }
 
     /// <summary>Cancels a queued, running or paused run; a finished one, or one that finishes before the cancel lands, is refused.</summary>
@@ -344,7 +344,7 @@ public static partial class PipelinesVerb
                     host = lane.HostKey,
                     lane = lane.Lane,
                     isPaused = lane.PausedUntilUtc > now
-                        || (Held(lane.HostKey, lane.Lane) && (state.PausedUntil > now || state.RetryAfterUntil > now)),
+                        || (IsHeld(lane.HostKey, lane.Lane) && (state.PausedUntil > now || state.RetryAfterUntil > now)),
                     pausedUntilUtc = lane.PausedUntilUtc,
                     consecutiveFailures = lane.ConsecutiveFailures,
                     lastChallengeKind = lane.LastChallengeKind?.ToString(),
@@ -363,7 +363,7 @@ public static partial class PipelinesVerb
         {
             // The host's pause and Retry-After hold no lane whose work is all Post Content Processing, so a host with only such
             // lanes prints neither, and a host with some names them.
-            string[] exempt = [.. group.Where(lane => !Held(lane.host, lane.lane)).Select(lane => lane.lane)];
+            string[] exempt = [.. group.Where(lane => !IsHeld(lane.host, lane.lane)).Select(lane => lane.lane)];
             if (exempt.Length == group.Count())
                 continue;
 
@@ -380,7 +380,7 @@ public static partial class PipelinesVerb
         return new { hosts };
 
         // A lane the read found no item for is held, as the claim holds any kind but Post Content Processing.
-        bool Held(string hostKey, string lane) => heldByHost.GetValueOrDefault((hostKey, lane), true);
+        bool IsHeld(string hostKey, string lane) => heldByHost.GetValueOrDefault((hostKey, lane), true);
     }
 
     /// <summary>Lifts a host's pause through <see cref="ScfdEngine.UnpauseHostAsync"/>, prints the values it held and names what it
@@ -479,7 +479,7 @@ public static partial class PipelinesVerb
         var pipeline = Value(await registry.GetPipelineAsync(pipelineId, ct));
 
         if (request.Every is null && request.Cron is null && pipeline.Schedules.All(schedule => schedule.Kind != kind))
-            throw new Refusal($"Pipeline {pipelineId:D} has no {Snake(kind)} schedule to turn {(request.Off ? "off" : "on")}; give --every or --cron.");
+            throw new Refusal($"Pipeline {pipelineId:D} has no {Snake(kind)} schedule to turn {(request.IsOff ? "off" : "on")}; give --every or --cron.");
 
         var saved = kind is WorkKind.PostPreviewCapture or WorkKind.PostFollowUpCapture
             ? await SaveStageAsync(registry, stages, pipeline, kind, request, ct)
@@ -515,7 +515,7 @@ public static partial class PipelinesVerb
             _ => row,
         };
 
-        return cadence with { IsEnabled = !request.Off };
+        return cadence with { IsEnabled = !request.IsOff };
     }
 
     /// <summary>Sets a capture, check or refresh row through the pipeline update, which carries every other row as stored.</summary>
@@ -538,9 +538,9 @@ public static partial class PipelinesVerb
     private static async Task<PipelineModel> SaveStageAsync(IRegistrationBroker registry, PipelineStages stages, PipelineModel pipeline,
         WorkKind kind, Request request, CancellationToken ct)
     {
-        bool off = request.Off;
+        bool isOff = request.IsOff;
 
-        if (!off && pipeline.Schedules.FirstOrDefault(schedule => schedule.Kind == WorkKind.Capture) is { IsEnabled: true, Mode: not ScheduleMode.Manual })
+        if (!isOff && pipeline.Schedules.FirstOrDefault(schedule => schedule.Kind == WorkKind.Capture) is { IsEnabled: true, Mode: not ScheduleMode.Manual })
             throw new Refusal($"Pipeline {pipeline.Id:D} has an enabled capture schedule, and a section runs either capture or the Post Preview Capture and "
                 + $"Post FollowUp Capture stages; run `pipelines schedule --pipeline {pipeline.Id:D} --kind capture --off` first.");
 
@@ -552,7 +552,7 @@ public static partial class PipelinesVerb
         {
             BatchSize = request.Batch ?? current.BatchSize,
             Walk = request.Walk ?? current.Walk,
-            GapMs = request.GapHost ? null : request.GapMs ?? current.GapMs,
+            GapMs = request.HasHostGap ? null : request.GapMs ?? current.GapMs,
             Parallel = request.Parallel ?? current.Parallel,
         };
         var stage = Apply(stored is null ? new ScheduleDeclaration { Kind = kind, Mode = ScheduleMode.Interval } : Declare(stored), request)
@@ -803,7 +803,7 @@ public static partial class PipelinesVerb
                 if (!seen.Add(name))
                     return false;
 
-                request.Off |= name == "--off";
+                request.IsOff |= name == "--off";
                 continue;
             }
 
@@ -853,14 +853,14 @@ public static partial class PipelinesVerb
                     request.Parallel = parallel;
                     break;
                 case "--gap-ms" when string.Equals(next, "host", StringComparison.OrdinalIgnoreCase):
-                    request.GapHost = true;
+                    request.HasHostGap = true;
                     break;
                 case "--gap-ms" when int.TryParse(next, NumberStyles.None, CultureInfo.InvariantCulture, out var gapMs):
                     request.GapMs = gapMs;
                     break;
                 case "--after" when TryParseAfter(next, out var after):
                     request.After = after;
-                    request.AfterGiven = true;
+                    request.HasAfter = true;
                     break;
                 case "--runs" when int.TryParse(next, NumberStyles.None, CultureInfo.InvariantCulture, out var runs) && runs <= MaxRuns:
                     request.Runs = runs;
@@ -884,15 +884,15 @@ public static partial class PipelinesVerb
                 && !(seen.Contains("--every") && seen.Contains("--cron")) && (!seen.Contains("--tz") || seen.Contains("--cron"))
                 && !(seen.Contains("--off") && seen.Contains("--on"))
                 && (seen.Contains("--every") || seen.Contains("--cron") || seen.Contains("--off") || seen.Contains("--on"))
-                && FlagsFitKind(request.Kind.Value, seen),
-            "auto-off" => seen.IsSubsetOf(["--pipeline", "--after"]) && request.Pipeline is not null && request.AfterGiven,
+                && HasFlagsFittingKind(request.Kind.Value, seen),
+            "auto-off" => seen.IsSubsetOf(["--pipeline", "--after"]) && request.Pipeline is not null && request.HasAfter,
             _ => seen.IsSubsetOf(["--pipeline", "--runs"]) && request.Pipeline is not null,
         };
     }
 
     /// <summary>Reads whether the stage flags given belong to the kind: <c>--walk</c> to Post Preview Capture, <c>--batch</c> and
     /// <c>--parallel</c> to collect, <c>--gap-ms</c> to either.</summary>
-    private static bool FlagsFitKind(WorkKind kind, HashSet<string> seen) =>
+    private static bool HasFlagsFittingKind(WorkKind kind, HashSet<string> seen) =>
         (!seen.Contains("--walk") || kind == WorkKind.PostPreviewCapture)
         && (!seen.Contains("--batch") || kind == WorkKind.PostFollowUpCapture)
         && (!seen.Contains("--parallel") || kind == WorkKind.PostFollowUpCapture)
@@ -965,14 +965,14 @@ public static partial class PipelinesVerb
         internal string? Lane { get; set; }
         internal int? Ms { get; set; }
         internal TimeSpan? Every { get; set; }
-        internal bool Off { get; set; }
+        internal bool IsOff { get; set; }
         internal int? Runs { get; set; }
         internal int? After { get; set; }
-        internal bool AfterGiven { get; set; }
+        internal bool HasAfter { get; set; }
         internal DiscoveryWalk? Walk { get; set; }
         internal int? Batch { get; set; }
         internal int? GapMs { get; set; }
-        internal bool GapHost { get; set; }
+        internal bool HasHostGap { get; set; }
         internal int? Parallel { get; set; }
     }
 

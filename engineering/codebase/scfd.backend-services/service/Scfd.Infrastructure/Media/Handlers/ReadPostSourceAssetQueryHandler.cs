@@ -32,7 +32,7 @@ internal sealed class ReadPostSourceAssetQueryHandler(IRegistrationBroker regist
             return AppResult<PostSourceAssetDownload>.Fail(AppErrorFactory.NotFound());
         }
 
-        string scope = asset.Favicon ? ScfdScopeConstants.PipelinesRead : ScfdScopeConstants.PostsRead;
+        string scope = asset.IsFavicon ? ScfdScopeConstants.PipelinesRead : ScfdScopeConstants.PostsRead;
         if (!caller.Scopes.Contains(scope))
         {
             return AppResult<PostSourceAssetDownload>.Fail(AppErrorFactory.Forbidden());
@@ -46,7 +46,7 @@ internal sealed class ReadPostSourceAssetQueryHandler(IRegistrationBroker regist
 
         using var serviceCall = FilesClientCalls.AsService();
         var fileId = new FileId(asset.FileId);
-        var response = query.Preset is not null && !asset.Favicon
+        var response = query.Preset is not null && !asset.IsFavicon
             ? await files.OpenImageAsync(fileId, query.Preset, ct)
             : await files.OpenReadAsync(fileId, cancellationToken: ct);
 

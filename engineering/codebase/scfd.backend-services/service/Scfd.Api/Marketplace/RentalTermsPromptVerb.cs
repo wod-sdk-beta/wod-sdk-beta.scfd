@@ -141,7 +141,7 @@ public static partial class RentalTermsPromptVerb
         var existing = await prompts.GetUseCaseAsync(RentalTermsDefinition.UseCase, ct);
 
         if (existing is Result<UseCaseModel>.Success { Value: var useCase })
-            return CompatibleUseCase(useCase);
+            return IsCompatibleUseCase(useCase);
 
         return existing is Result<UseCaseModel>.Failure { Error.Type: AppErrorType.NotFound }
             && await prompts.PutUseCaseAsync(new()
@@ -154,7 +154,7 @@ public static partial class RentalTermsPromptVerb
             }, ct) is Result<UseCaseModel>.Success;
     }
 
-    private static bool CompatibleUseCase(UseCaseModel useCase)
+    private static bool IsCompatibleUseCase(UseCaseModel useCase)
     {
         if (useCase is not
             { PromptMode: PromptMode.Versioned, KeepOutputs: false, Route.Count: 0, OutputSchema: { } schema })

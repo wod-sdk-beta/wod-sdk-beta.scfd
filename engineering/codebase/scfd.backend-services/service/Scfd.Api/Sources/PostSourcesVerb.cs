@@ -83,7 +83,7 @@ public static class PostSourcesVerb
             if (selected.Count == 0)
                 throw new Refusal("No source is selected.");
 
-            if (request.List)
+            if (request.IsList)
             {
                 foreach (var entry in selected)
                     await output.WriteLineAsync($"{entry.PostSource.Id:D} {entry.Label} {Format(entry.PostSource.ModelProcessing)}");
@@ -250,8 +250,8 @@ public static class PostSourcesVerb
                 && !string.IsNullOrWhiteSpace(arguments[index + 1]) ? arguments[index + 1] : null;
             switch (arguments[index])
             {
-                case "--list" when !request.List:
-                    request.List = true;
+                case "--list" when !request.IsList:
+                    request.IsList = true;
                     break;
                 case "--source" when next is not null:
                     request.PostSources.Add(next);
@@ -270,7 +270,7 @@ public static class PostSourcesVerb
             }
         }
 
-        return request.List
+        return request.IsList
             ? request.Mode is null
             : request.Mode is not null && (request.PostSources.Count > 0 || request.PostPublishers.Count > 0);
     }
@@ -284,7 +284,7 @@ public static class PostSourcesVerb
 
     private sealed class Request
     {
-        internal bool List { get; set; }
+        internal bool IsList { get; set; }
         internal List<string> PostSources { get; } = [];
         internal List<string> PostPublishers { get; } = [];
         internal ModelProcessingMode? Mode { get; set; }

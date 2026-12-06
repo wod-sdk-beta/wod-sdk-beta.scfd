@@ -27,7 +27,7 @@ namespace Scfd.Api.Marketplace;
 ///   - every site setup sets up joins the instance's source catalog (<c>sources catalog</c>) and is turned on; a site the instance
 ///     turned off is skipped, and its key (<c>marketplace.olx_uz</c>) is listed under <c>skipped</c>
 ///   - stderr carries the report; the last stdout line is one JSON object with the tenant, searches (source,
-///     pipeline and subscription each), the consumer key, queued runs, <c>workerEnabled</c> and the skipped entries; runs queued
+///     pipeline and subscription each), the consumer key, queued runs, <c>isWorkerEnabled</c> and the skipped entries; runs queued
 ///     on a target whose <c>Scfd:Worker:Enabled</c> is false add a stderr line that they wait for a worker
 ///   - <c>marketplace status --profile &lt;key&gt;</c> writes nothing; its last stdout line names each search's cadence,
 ///     next due time, latest run of its kind and how many events its subscription's first pull page holds
@@ -110,8 +110,8 @@ public static class MarketplaceSetupVerb
             await error.WriteLineAsync($"skipped {entry}: the instance turned it off; turn it on with sources catalog on {entry}");
         await error.WriteLineAsync($"tenant {value.TenantId}, "
             + $"{value.Searches.Count} subscription(s), {key}, {runs.Count} run(s) queued");
-        bool workerEnabled = PipelinesVerb.WorkerEnabled(scope.ServiceProvider);
-        if (runs.Count > 0 && !workerEnabled)
+        bool isWorkerEnabled = PipelinesVerb.IsWorkerEnabled(scope.ServiceProvider);
+        if (runs.Count > 0 && !isWorkerEnabled)
             await error.WriteLineAsync(PipelinesVerb.WorkerOffWarning);
         await output.WriteLineAsync(JsonSerializer.Serialize(new
         {
@@ -129,7 +129,7 @@ public static class MarketplaceSetupVerb
             }),
             consumerKey = value.ConsumerKey is { } issued ? new { id = issued.Id, prefix = issued.Prefix, secret = issued.Secret } : null,
             runs,
-            isWorkerEnabled = workerEnabled,
+            isWorkerEnabled,
             skipped = value.Skipped,
         }));
 

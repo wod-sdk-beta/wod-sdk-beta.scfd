@@ -66,7 +66,7 @@ internal static class ListingInputs
                                 priceText = Text(row, "price"),
                                 postedAtText = Text(row, "posted_at"),
                                 subregion,
-                                location = DistrictLabel(subregion) ? new { districtName = subregion } : null,
+                                location = IsDistrictLabel(subregion) ? new { districtName = subregion } : null,
                                 isNegotiable = Boolean(row, "is_negotiable"),
                                 sellerCategory,
                                 attributes,
@@ -173,7 +173,7 @@ internal static class ListingInputs
         _ => null,
     };
 
-    private static bool DistrictLabel(string? text) =>
+    private static bool IsDistrictLabel(string? text) =>
         text is not null && (text.EndsWith(" район", StringComparison.OrdinalIgnoreCase)
             || text.EndsWith(" tumani", StringComparison.OrdinalIgnoreCase));
 

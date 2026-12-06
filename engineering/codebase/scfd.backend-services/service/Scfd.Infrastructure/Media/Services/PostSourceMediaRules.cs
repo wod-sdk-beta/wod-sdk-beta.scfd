@@ -56,7 +56,7 @@ internal sealed class PostSourceMediaRules(IServiceScopeFactory scopes, IEnumera
             throw new InvalidOperationException("The source media rules could not list the sources.");
 
         var resolved = new Dictionary<Guid, PostSourceMediaRule>();
-        foreach (var source in sources.Where(Copyable))
+        foreach (var source in sources.Where(IsCopyable))
         {
             if (adapters.LastOrDefault(candidate => candidate.CanServe(source))?.Describe(source).Media is not { } media)
                 continue;
@@ -75,7 +75,7 @@ internal sealed class PostSourceMediaRules(IServiceScopeFactory scopes, IEnumera
         && domain.Contains('.') && domain.All(letter => char.IsAsciiLetterOrDigit(letter) || letter is '.' or '-') ? domain : null;
 
     /// <summary>The sources the queue's web branch covers: an active, permitted own-fetch source of a site-like family.</summary>
-    private static bool Copyable(PostSourceModel source) => source.State == PostSourceState.Active
+    private static bool IsCopyable(PostSourceModel source) => source.State == PostSourceState.Active
         && source.Permission is PostSourcePermission.Open or PostSourcePermission.Granted
         && source.Posture == PostSourcePosture.OwnFetch
         && source.Family is PostSourceFamily.Site or PostSourceFamily.Page or PostSourceFamily.Structured or PostSourceFamily.Render

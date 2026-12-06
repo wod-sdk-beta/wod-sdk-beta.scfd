@@ -78,7 +78,7 @@ public static class PostTagsVerb
     private static async Task<int> PromptAsync(IServiceProvider services, IReadOnlyDictionary<string, string?> options, Stream input,
         TextWriter output, TextWriter error, CancellationToken ct)
     {
-        if (!VerbArguments.Only(options, "file", "by") || options.GetValueOrDefault("file") is not { } file)
+        if (!VerbArguments.HasOnly(options, "file", "by") || options.GetValueOrDefault("file") is not { } file)
             return await UsageAsync(error);
 
         string? by = options.GetValueOrDefault("by");
@@ -140,7 +140,7 @@ public static class PostTagsVerb
     private static async Task<int> RunPostAsync(IPostTagsBroker tags, IReadOnlyDictionary<string, string?> options, TextWriter output,
         TextWriter error, CancellationToken ct)
     {
-        if (!VerbArguments.Only(options, "post", "dry-run") || !Guid.TryParseExact(options.GetValueOrDefault("post"), "D", out var postId))
+        if (!VerbArguments.HasOnly(options, "post", "dry-run") || !Guid.TryParseExact(options.GetValueOrDefault("post"), "D", out var postId))
             return await UsageAsync(error);
 
         var result = await tags.RunAsync(postId, options.ContainsKey("dry-run"), ct);
@@ -156,7 +156,7 @@ public static class PostTagsVerb
     private static async Task<int> BackfillAsync(IPostTagsBroker tags, IReadOnlyDictionary<string, string?> options, TextWriter output,
         TextWriter error, CancellationToken ct)
     {
-        if (!VerbArguments.Only(options, "since", "limit", "source") || !VerbArguments.TrySince(options, out var since)
+        if (!VerbArguments.HasOnly(options, "since", "limit", "source") || !VerbArguments.TrySince(options, out var since)
             || !VerbArguments.TryInt(options, "limit", 1000, out var limit))
             return await UsageAsync(error);
 
@@ -181,7 +181,7 @@ public static class PostTagsVerb
     private static async Task<int> ReportAsync(IPostTagsBroker tags, IReadOnlyDictionary<string, string?> options, TextWriter output,
         TextWriter error, CancellationToken ct)
     {
-        if (!VerbArguments.Only(options, "since") || !VerbArguments.TrySince(options, out var since))
+        if (!VerbArguments.HasOnly(options, "since") || !VerbArguments.TrySince(options, out var since))
             return await UsageAsync(error);
 
         var result = await tags.ReportAsync(since, ct);
@@ -199,10 +199,10 @@ public static class PostTagsVerb
     {
         if (VerbArguments.UnknownPlaceholder(draft, PostTagsDefinition.Variables) is not null)
             return $"Use only the post-tags variables: {string.Join(", ", PostTagsDefinition.Variables)}.";
-        if (!VerbArguments.Binds(draft.SystemTemplate, "taxonomy"))
+        if (!VerbArguments.CanBind(draft.SystemTemplate, "taxonomy"))
             return "Include the {{taxonomy}} variable in systemTemplate.";
 
-        return VerbArguments.Binds(draft.UserTemplate, "text") ? null : "Include the {{text}} variable in userTemplate.";
+        return VerbArguments.CanBind(draft.UserTemplate, "text") ? null : "Include the {{text}} variable in userTemplate.";
     }
 
     private static async Task<int> UsageAsync(TextWriter error)

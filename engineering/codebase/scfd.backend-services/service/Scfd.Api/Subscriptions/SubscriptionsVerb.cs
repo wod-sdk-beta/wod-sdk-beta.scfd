@@ -156,9 +156,9 @@ public static partial class SubscriptionsVerb
         request.Tenant = values.GetValueOrDefault("tenant");
         request.By = values.GetValueOrDefault("by");
         request.Against = values.GetValueOrDefault("against");
-        request.CountsOnly = flags.Contains("counts-only");
-        request.Pending = flags.Contains("pending");
-        request.DryRun = flags.Contains("dry-run");
+        request.IsCountsOnly = flags.Contains("counts-only");
+        request.IsPendingIncluded = flags.Contains("pending");
+        request.IsDryRun = flags.Contains("dry-run");
 
         if (values.TryGetValue("since", out var rawSince))
         {
@@ -241,7 +241,7 @@ public static partial class SubscriptionsVerb
             problem = "--since and --by belong to --set.";
             return false;
         }
-        if (request.CountsOnly && (request.Pending || request.Limit is not null))
+        if (request.IsCountsOnly && (request.IsPendingIncluded || request.Limit is not null))
         {
             problem = "--counts-only lists no posts, so it excludes --limit and --pending.";
             return false;
@@ -266,9 +266,9 @@ public static partial class SubscriptionsVerb
         internal int? Samples { get; set; }
         internal Guid? Post { get; set; }
         internal IReadOnlyList<Guid> From { get; set; } = [];
-        internal bool CountsOnly { get; set; }
-        internal bool Pending { get; set; }
-        internal bool DryRun { get; set; }
+        internal bool IsCountsOnly { get; set; }
+        internal bool IsPendingIncluded { get; set; }
+        internal bool IsDryRun { get; set; }
     }
 
     private sealed class Refusal(string message) : Exception(message);
@@ -440,8 +440,8 @@ public static partial class SubscriptionsVerb
                 FilterKey = request.Against!,
                 SinceUtc = request.Since,
                 Limit = request.Limit ?? DefaultDiffLimit,
-                ShouldIncludeItems = !request.CountsOnly,
-                ShouldIncludePending = request.Pending,
+                ShouldIncludeItems = !request.IsCountsOnly,
+                ShouldIncludePending = request.IsPendingIncluded,
             }, ct));
 
             await error.WriteLineAsync($"{diff.Subscription} v{diff.SelectorVersion} against {diff.FilterKey} since {Time(diff.SinceUtc)}: {diff.Posts} posts, "
@@ -486,7 +486,7 @@ public static partial class SubscriptionsVerb
             {
                 IntoSubscriptionId = into.Id,
                 FromSubscriptionIds = request.From,
-                IsDryRun = request.DryRun,
+                IsDryRun = request.IsDryRun,
             }, ct));
 
             await error.WriteLineAsync($"{Label(into)} adopts from {request.From.Count} subscription(s){(adopted.IsDryRun ? " (dry run, nothing written)" : "")}: "

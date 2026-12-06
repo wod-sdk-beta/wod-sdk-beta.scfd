@@ -52,8 +52,8 @@ public sealed partial class PostSourceAssetsTests
         var worker = fixture.Worker();
         var asset = (await fixture.ClaimAssetAsync())!;
 
-        asset.Instagram.Should().BeTrue();
-        asset.Favicon.Should().BeFalse();
+        asset.IsInstagram.Should().BeTrue();
+        asset.IsFavicon.Should().BeFalse();
 
         await worker.CopyAsync(asset, default);
         await worker.CopyAsync((await fixture.ClaimAssetAsync())!, default);
@@ -304,9 +304,9 @@ public sealed partial class PostSourceAssetsTests
     [InlineData("https://127.0.0.1/a.jpg", false)]
     public void Instagram_destination_only_allows_credential_free_Meta_CDN_images(string url, bool allowed)
     {
-        new PostSourceAssetDestination("publisher", instagram: true).IsAllowed(new Uri(url)).Should().Be(allowed);
-        new PostSourceAssetDestination("web.example.test", instagram: false).IsAllowed(new Uri(url)).Should().BeFalse();
-        new PostSourceAssetDestination("web.example.test", instagram: false).IsAllowed(new Uri("https://web.example.test/image.jpg")).Should().BeTrue();
+        new PostSourceAssetDestination("publisher", isInstagram: true).IsAllowed(new Uri(url)).Should().Be(allowed);
+        new PostSourceAssetDestination("web.example.test", isInstagram: false).IsAllowed(new Uri(url)).Should().BeFalse();
+        new PostSourceAssetDestination("web.example.test", isInstagram: false).IsAllowed(new Uri("https://web.example.test/image.jpg")).Should().BeTrue();
     }
 
     [Theory]
@@ -329,11 +329,11 @@ public sealed partial class PostSourceAssetsTests
     [InlineData("https://scontent.example.fbcdn.net/a.jpg", false)]
     public void Web_destination_allows_the_source_host_and_the_declared_domain_family_only(string url, bool allowed)
     {
-        new PostSourceAssetDestination("www.olx.uz", instagram: false, ["olxcdn.com"]).IsAllowed(new Uri(url)).Should().Be(allowed);
+        new PostSourceAssetDestination("www.olx.uz", isInstagram: false, ["olxcdn.com"]).IsAllowed(new Uri(url)).Should().Be(allowed);
         // Undeclared sources keep today's rule: their own host and nothing else.
-        new PostSourceAssetDestination("www.olx.uz", instagram: false).IsAllowed(new Uri(url)).Should().Be(new Uri(url).Host == "www.olx.uz");
+        new PostSourceAssetDestination("www.olx.uz", isInstagram: false).IsAllowed(new Uri(url)).Should().Be(new Uri(url).Host == "www.olx.uz");
         // Declared domains never widen the Instagram branch, which still allows Meta's media CDNs only.
-        new PostSourceAssetDestination("www.olx.uz", instagram: true, ["olxcdn.com"]).IsAllowed(new Uri(url))
+        new PostSourceAssetDestination("www.olx.uz", isInstagram: true, ["olxcdn.com"]).IsAllowed(new Uri(url))
             .Should().Be(url == "https://scontent.example.fbcdn.net/a.jpg");
     }
 

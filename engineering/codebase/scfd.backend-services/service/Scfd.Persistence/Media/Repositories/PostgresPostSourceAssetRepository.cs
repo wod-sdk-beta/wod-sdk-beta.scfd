@@ -134,7 +134,7 @@ public sealed class PostgresPostSourceAssetRepository([FromKeyedServices(ScfdMod
         await command.ExecuteNonQueryAsync(ct);
     }
 
-    public async Task<(Guid FileId, bool Favicon)?> FindAsync(Guid postSourceId, Guid assetId, CancellationToken ct)
+    public async Task<(Guid FileId, bool IsFavicon)?> FindAsync(Guid postSourceId, Guid assetId, CancellationToken ct)
     {
         await using var connection = await database.OpenConnectionAsync(ct);
         await using var command = new NpgsqlCommand("""

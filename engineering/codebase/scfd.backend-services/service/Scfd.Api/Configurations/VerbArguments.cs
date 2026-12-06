@@ -45,7 +45,7 @@ internal static partial class VerbArguments
     }
 
     /// <summary>Whether every given option is one of <paramref name="allowed"/>.</summary>
-    internal static bool Only(IReadOnlyDictionary<string, string?> options, params string[] allowed) =>
+    internal static bool HasOnly(IReadOnlyDictionary<string, string?> options, params string[] allowed) =>
         options.Keys.All(key => allowed.Contains(key, StringComparer.Ordinal));
 
     /// <summary>Reads an optional <c>--since</c> date as UTC.</summary>
@@ -162,7 +162,7 @@ internal static partial class VerbArguments
             .FirstOrDefault(name => !variables.Contains(name, StringComparer.Ordinal));
 
     /// <summary>Whether <paramref name="template"/> binds the variable <paramref name="name"/>.</summary>
-    internal static bool Binds(string template, string name) =>
+    internal static bool CanBind(string template, string name) =>
         Placeholders().Matches(template).Any(match => match.Groups["name"].Value == name);
 
     /// <summary>Writes a refusal's message and returns exit code one.</summary>

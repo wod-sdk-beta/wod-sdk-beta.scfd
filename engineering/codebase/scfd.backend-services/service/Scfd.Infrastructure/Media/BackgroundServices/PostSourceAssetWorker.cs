@@ -66,8 +66,8 @@ internal sealed class PostSourceAssetWorker(
 
     internal async Task CopyAsync(PostSourceAsset asset, CancellationToken ct)
     {
-        var rule = asset.Favicon || asset.Instagram ? null : await mediaRules.FindAsync(asset.PostSourceId, ct);
-        var policy = new PostSourceAssetDestination(asset.Host, asset.Instagram, rule?.Domains);
+        var rule = asset.IsFavicon || asset.IsInstagram ? null : await mediaRules.FindAsync(asset.PostSourceId, ct);
+        var policy = new PostSourceAssetDestination(asset.Host, asset.IsInstagram, rule?.Domains);
 
         if (!Uri.TryCreate(asset.Url, UriKind.Absolute, out Uri? origin) || !policy.IsAllowed(origin))
         {
@@ -79,9 +79,9 @@ internal sealed class PostSourceAssetWorker(
         deadline.CancelAfter(TimeSpan.FromMinutes(2));
         // An image served from a declared domain paces that host by the adapter's gap; the source's own host keeps its pacing.
         TimeSpan? imageDelay = rule is not null && !string.Equals(origin.IdnHost, asset.Host, StringComparison.OrdinalIgnoreCase) ? rule.MinDelay : null;
-        var result = asset.Favicon
+        var result = asset.IsFavicon
             ? await FaviconAsync(origin, policy, deadline.Token)
-            : await ReadAsync(origin, policy, deadline.Token, asset.Instagram ? RobotsPolicy.Ignore : RobotsPolicy.Obey, imageDelay);
+            : await ReadAsync(origin, policy, deadline.Token, asset.IsInstagram ? RobotsPolicy.Ignore : RobotsPolicy.Obey, imageDelay);
         var document = result.Document;
         var format = PostSourceImageFormat.From(document?.ContentType);
         // The first check that fails names the attempt's outcome, in the order the checks run.
@@ -90,7 +90,7 @@ internal sealed class PostSourceAssetWorker(
             : !policy.IsAllowed(document.FinalUrl) ? PostSourceAssetOutcomes.RedirectedOffPolicy
             : format is null ? PostSourceAssetOutcomes.UnsupportedType
             : document.Body.IsEmpty ? PostSourceAssetOutcomes.Empty
-            : document.Body.Length > (asset.Favicon ? 512 * 1024 : 5 * 1024 * 1024) ? PostSourceAssetOutcomes.TooLarge
+            : document.Body.Length > (asset.IsFavicon ? 512 * 1024 : 5 * 1024 * 1024) ? PostSourceAssetOutcomes.TooLarge
             : null;
 
         if (refusal is not null || document is null || format is null)
@@ -104,11 +104,11 @@ internal sealed class PostSourceAssetWorker(
         using var bytes = new MemoryStream(document.Body.ToArray(), writable: false);
         var saved = await uploads.UploadAsync(bytes, new UploadSpec
         {
-            Name = (asset.Favicon ? "favicon" : "post-image") + format.Extension,
+            Name = (asset.IsFavicon ? "favicon" : "post-image") + format.Extension,
             ContentType = format.ContentType,
             Visibility = FileVisibility.Private,
             IdempotencyKey = asset.Id.ToString("D"),
-            VariantPresets = asset.Favicon ? [] : await imagePolicy.ReadAsync(deadline.Token),
+            VariantPresets = asset.IsFavicon ? [] : await imagePolicy.ReadAsync(deadline.Token),
         }, deadline.Token);
         if (saved is Result<FileModel>.Success success)
             await repository.FinishAsync(asset.Id, success.Value.Id.Value, TimeSpan.Zero, PostSourceAssetOutcomes.Copied, document.Body.Length, ct);

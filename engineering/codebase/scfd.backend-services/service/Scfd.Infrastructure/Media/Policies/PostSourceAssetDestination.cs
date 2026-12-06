@@ -6,18 +6,18 @@ namespace Scfd.Infrastructure.Media.Policies;
 /// images to Meta's media CDNs. A declared domain admits its own host and every subdomain, never a look-alike such as
 /// <c>evilolxcdn.com</c> or <c>olxcdn.com.evil.test</c>.
 /// The guarded fetcher still checks public IPs, redirects and host pacing; web images also obey robots rules.</summary>
-internal sealed class PostSourceAssetDestination(string host, bool instagram, IReadOnlyList<string>? domains = null) : IFetchDestinationPolicy
+internal sealed class PostSourceAssetDestination(string host, bool isInstagram, IReadOnlyList<string>? domains = null) : IFetchDestinationPolicy
 {
     public bool IsAllowed(Uri destination) => destination.Scheme == Uri.UriSchemeHttps
         && destination.IsDefaultPort && destination.UserInfo.Length == 0
-        && (instagram
+        && (isInstagram
             ? !destination.Query.Contains("access_token", StringComparison.OrdinalIgnoreCase)
                 && (destination.IdnHost.EndsWith(".cdninstagram.com", StringComparison.OrdinalIgnoreCase)
                     || destination.IdnHost.EndsWith(".fbcdn.net", StringComparison.OrdinalIgnoreCase))
-            : string.Equals(destination.IdnHost, host, StringComparison.OrdinalIgnoreCase) || OnDeclaredDomain(destination.IdnHost));
+            : string.Equals(destination.IdnHost, host, StringComparison.OrdinalIgnoreCase) || IsOnDeclaredDomain(destination.IdnHost));
 
     /// <summary>Tells whether a host is a declared domain or a subdomain of one.</summary>
-    private bool OnDeclaredDomain(string candidate) => domains?.Any(domain =>
+    private bool IsOnDeclaredDomain(string candidate) => domains?.Any(domain =>
         string.Equals(candidate, domain, StringComparison.OrdinalIgnoreCase)
         || candidate.EndsWith("." + domain, StringComparison.OrdinalIgnoreCase)) == true;
 }

@@ -87,7 +87,7 @@ public static class PostExtractionVerb
     private static async Task<int> PromptAsync(IServiceProvider services, IReadOnlyDictionary<string, string?> options, Stream input,
         TextWriter output, TextWriter error, CancellationToken ct)
     {
-        if (!VerbArguments.Only(options, "use-case", "file", "by") || options.GetValueOrDefault("file") is not { } file
+        if (!VerbArguments.HasOnly(options, "use-case", "file", "by") || options.GetValueOrDefault("file") is not { } file
             || !UseCases.TryGetValue(options.GetValueOrDefault("use-case") ?? "", out var useCase))
             return await UsageAsync(error);
         if (services.GetService<IPromptsBroker>() is not { } prompts)
@@ -121,7 +121,7 @@ public static class PostExtractionVerb
 
             return 1;
         }
-        if (!VerbArguments.Binds(draft.UserTemplate, "text"))
+        if (!VerbArguments.CanBind(draft.UserTemplate, "text"))
         {
             await error.WriteLineAsync("Include the {{text}} variable in userTemplate.");
 
@@ -157,7 +157,7 @@ public static class PostExtractionVerb
     private static async Task<int> RunPostAsync(IPostExtractionBroker extraction, IReadOnlyDictionary<string, string?> options,
         TextWriter output, TextWriter error, CancellationToken ct)
     {
-        if (!VerbArguments.Only(options, "post", "dry-run") || !Guid.TryParseExact(options.GetValueOrDefault("post"), "D", out var postId))
+        if (!VerbArguments.HasOnly(options, "post", "dry-run") || !Guid.TryParseExact(options.GetValueOrDefault("post"), "D", out var postId))
             return await UsageAsync(error);
 
         var result = await extraction.RunAsync(postId, options.ContainsKey("dry-run"), ct);
@@ -173,7 +173,7 @@ public static class PostExtractionVerb
     private static async Task<int> BackfillAsync(IPostExtractionBroker extraction, IReadOnlyDictionary<string, string?> options,
         TextWriter output, TextWriter error, CancellationToken ct)
     {
-        if (!VerbArguments.Only(options, "since", "limit") || !VerbArguments.TrySince(options, out var since)
+        if (!VerbArguments.HasOnly(options, "since", "limit") || !VerbArguments.TrySince(options, out var since)
             || !VerbArguments.TryInt(options, "limit", 1000, out var limit))
             return await UsageAsync(error);
 
@@ -190,7 +190,7 @@ public static class PostExtractionVerb
     private static async Task<int> ReportAsync(IPostExtractionBroker extraction, IReadOnlyDictionary<string, string?> options,
         TextWriter output, TextWriter error, CancellationToken ct)
     {
-        if (!VerbArguments.Only(options, "since") || !VerbArguments.TrySince(options, out var since))
+        if (!VerbArguments.HasOnly(options, "since") || !VerbArguments.TrySince(options, out var since))
             return await UsageAsync(error);
 
         var result = await extraction.ReportAsync(since, ct);
