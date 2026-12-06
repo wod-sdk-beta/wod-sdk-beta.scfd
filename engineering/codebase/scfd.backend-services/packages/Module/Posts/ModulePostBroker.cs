@@ -135,7 +135,7 @@ internal sealed partial class ModulePostBroker(
                 ("fields", StoreJson.Write(envelope)), ("tiers", StoreJson.Write(envelope.FieldSources)), ("contacts", StoreJson.Write(envelope.Contacts)));
         }
         if (!changed)
-            await RefreshCaptureEvidenceAsync(connection, transaction, link.PostId, link.Id, envelope,
+            await PostgresLinkRepository.RefreshEvidenceAsync(connection, transaction, link.PostId, link.Id, envelope,
                 capture.CapturedAtUtc, now, cancellationToken);
 
         await connection.ExecuteAsync(transaction, """
