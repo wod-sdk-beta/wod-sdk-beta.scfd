@@ -54,7 +54,7 @@ internal static partial class PostExtractionDemand
 
     /// <summary>Whether <paramref name="node"/> is <paramref name="key"/> or sits under it: <c>style-fashion/womens-fashion</c>
     /// is under <c>style-fashion</c>; <c>style-fashion-x</c> is not.</summary>
-    internal static bool AtOrUnder(string node, string key) =>
+    internal static bool IsAtOrUnder(string node, string key) =>
         node == key || node.Length > key.Length && node.StartsWith(key, StringComparison.Ordinal) && node[key.Length] == '/';
 
     /// <summary>Returns the use case a post's tags qualify for, or null: its subject type must be wanted, in its container
@@ -78,7 +78,7 @@ internal static partial class PostExtractionDemand
 
         var nodes = domains.Select(domain => domain.Node).ToArray();
         return wanted.FirstOrDefault(want => want.SubjectType == subjectType
-            && nodes.Any(node => AtOrUnder(node, want.Domain)));
+            && nodes.Any(node => IsAtOrUnder(node, want.Domain)));
     }
 
     [GeneratedRegex("^[a-z0-9]+(-[a-z0-9]+)*(/[a-z0-9]+(-[a-z0-9]+)*)*$", RegexOptions.CultureInvariant)]
@@ -98,11 +98,11 @@ internal sealed class ConfiguredPostExtractionDemand(IOptionsMonitor<PostExtract
 internal sealed class PostExtractionGate(IServiceProvider services, IServiceProviderIsService registered)
 {
     /// <summary>Gets whether extraction can queue and run in this host.</summary>
-    internal bool Enabled => registered.IsService(typeof(IAiRunner)) && registered.IsService(typeof(IPostExtractionDemand));
+    internal bool IsEnabled => registered.IsService(typeof(IAiRunner)) && registered.IsService(typeof(IPostExtractionDemand));
 
     /// <summary>Lists the normalized wanted pairs; empty when the host does not extract.</summary>
     internal async ValueTask<IReadOnlyList<PostExtractionWant>> WantedAsync(CancellationToken ct) =>
-        Enabled && services.GetService<IPostExtractionDemand>() is { } demand
+        IsEnabled && services.GetService<IPostExtractionDemand>() is { } demand
             ? PostExtractionDemand.Normalize(await demand.WantedAsync(ct))
             : [];
 }

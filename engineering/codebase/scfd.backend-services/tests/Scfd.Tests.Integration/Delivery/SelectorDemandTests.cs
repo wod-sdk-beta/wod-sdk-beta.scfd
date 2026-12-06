@@ -117,7 +117,7 @@ public sealed class SelectorDemandTests
         {
             services.Where(descriptor => descriptor.ServiceType == typeof(IPostExtractionDemand)).Should().ContainSingle()
                 .Which.ImplementationType.Should().Be(typeof(SelectorPostExtractionDemand));
-            services.Where(descriptor => descriptor.ServiceType == typeof(ISelectorChangeHook)).Should().ContainSingle();
+            services.Where(descriptor => descriptor.ServiceType == typeof(ISelectorUpdateHook)).Should().ContainSingle();
         }
     }
 

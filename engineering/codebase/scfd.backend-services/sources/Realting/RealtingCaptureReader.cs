@@ -26,16 +26,16 @@ public sealed partial class RealtingCaptureReader : ICaptureReader, IFetchDestin
     public string Key => "realting-uz";
 
     /// <inheritdoc />
-    public bool Allows(Uri destination) => CatalogPage(destination) is not null || Listing(destination) is not null;
+    public bool IsAllowed(Uri destination) => CatalogPage(destination) is not null || Listing(destination) is not null;
 
     /// <inheritdoc />
     public bool CanRead(FetchedDocument document) => document.StatusCode == 200
-        && document.ContentType?.Contains("html", StringComparison.OrdinalIgnoreCase) == true && Allows(document.FinalUrl);
+        && document.ContentType?.Contains("html", StringComparison.OrdinalIgnoreCase) == true && IsAllowed(document.FinalUrl);
 
     /// <inheritdoc />
     public async Task<Result<CaptureReadResult>> ReadAsync(FetchedDocument document, CancellationToken cancellationToken = default)
     {
-        if (!CanRead(document) || !Allows(document.RequestUrl))
+        if (!CanRead(document) || !IsAllowed(document.RequestUrl))
             return Invalid("Use a public Realting Tashkent catalog page or a property page.");
 
         ListingRef? listing = Listing(document.FinalUrl);

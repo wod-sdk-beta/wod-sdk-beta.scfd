@@ -20,7 +20,7 @@ public sealed partial class BirBirSourceAdapter : ISourceAdapter, IPostSourceCon
     public PostSourceFamily Family => PostSourceFamily.Site;
 
     /// <inheritdoc />
-    public bool Serves(PostSourceModel source) =>
+    public bool CanServe(PostSourceModel source) =>
         source.Handle == Host && source.Family is PostSourceFamily.Site or PostSourceFamily.Manual;
 
     /// <inheritdoc />

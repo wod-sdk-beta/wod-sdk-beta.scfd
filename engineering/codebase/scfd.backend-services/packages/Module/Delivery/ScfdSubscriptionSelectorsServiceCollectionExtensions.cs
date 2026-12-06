@@ -33,7 +33,7 @@ public static class ScfdSubscriptionSelectorsServiceCollectionExtensions
 
         services.AddOptions();
         services.Replace(ServiceDescriptor.Singleton<IPostExtractionDemand, SelectorPostExtractionDemand>());
-        services.TryAddEnumerable(ServiceDescriptor.Scoped<ISelectorChangeHook, SelectorExtractionHook>());
+        services.TryAddEnumerable(ServiceDescriptor.Scoped<ISelectorUpdateHook, SelectorExtractionHook>());
         return services;
     }
 }

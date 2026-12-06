@@ -74,7 +74,7 @@ internal sealed partial class PostSearchService(PostgresPostSearchRepository rep
             var now = time.GetUtcNow();
             var snapshot = new SearchSnapshot(Guid.NewGuid(), criteria,
                 ranked.Method with { SortBy = PostSearchDates.SortBy(criteria) }, now + SnapshotLifetime, pageSize,
-                ranked.Limited, ranked.Matches.Count);
+                ranked.IsLimited, ranked.Matches.Count);
             // An active prompt can change while the model is ranking. Retain the snapshot for paging even if it cannot be reused.
             bool promptMatches = aiConfiguration is null || ranked.Prompt is { } prompt && aiConfiguration.Prompts.Contains(prompt);
             var reusableHash = ranked.Matches.Count > 0 && promptMatches ? requestHash : null;
@@ -119,7 +119,7 @@ internal sealed partial class PostSearchService(PostgresPostSearchRepository rep
     private async Task<Result<SearchRanking>> RankAsync(PostSearchCriteria query, PostSearchMode mode, int pageSize,
         CancellationToken ct)
     {
-        bool allowManual = PostgresPostSearchRepository.AllowsManual(query);
+        bool allowManual = PostgresPostSearchRepository.IsManualAllowed(query);
 
         if (mode == PostSearchMode.Text)
         {
@@ -133,7 +133,7 @@ internal sealed partial class PostSearchService(PostgresPostSearchRepository rep
         int candidateLimit = Math.Max(64, 2 * pageSize);
         // The keyword ranking selects the candidates. The model supplies the final scores.
         var found = await repository.SearchKeywordsAsync(query, modelOnly: true, allowManual, candidateLimit + 1, ct);
-        bool limited = found.Count > candidateLimit;
+        bool isLimited = found.Count > candidateLimit;
         var selected = found.Take(candidateLimit).ToArray();
 
         var evidence = await repository.ReadCandidatesAsync(query, selected, ct);
@@ -145,7 +145,7 @@ internal sealed partial class PostSearchService(PostgresPostSearchRepository rep
         var sort = PostSearchDates.SortBy(query);
         PostSearchModel[] models = scored.Prompt?.Model is { } model ? [model] : [];
         return Result<SearchRanking>.Ok(new(PostSearchDates.Order(scored.Matches, sort).ToArray(), new(PostSearchMode.Ai, "aiRelevance",
-            [PostSearchMode.Text], models, scored.Batches), limited, scored.Prompt));
+            [PostSearchMode.Text], models, scored.Batches), isLimited, scored.Prompt));
     }
 
     private async Task<PostSearchResult> PageAsync(SearchSnapshot snapshot, IndexedPaginationModel pagination,
@@ -211,5 +211,5 @@ internal sealed partial class PostSearchService(PostgresPostSearchRepository rep
         return PostSearchDates.Validate(query.DateFilter);
     }
 
-    private sealed record SearchRanking(IReadOnlyList<SearchMatch> Matches, PostSearchMethod Method, bool Limited = false, AiRankingPrompt? Prompt = null);
+    private sealed record SearchRanking(IReadOnlyList<SearchMatch> Matches, PostSearchMethod Method, bool IsLimited = false, AiRankingPrompt? Prompt = null);
 }

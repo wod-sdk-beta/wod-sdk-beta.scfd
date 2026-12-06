@@ -24,12 +24,12 @@ public sealed partial class CaexCaptureReader : ICaptureReader, IFetchDestinatio
     public string Key => CaexSourceAdapter.AdapterKey;
 
     /// <inheritdoc />
-    public bool Allows(Uri destination) => SameOrigin(destination)
+    public bool IsAllowed(Uri destination) => SameOrigin(destination)
         && destination.AbsolutePath.TrimEnd('/') == CaexSourceAdapter.CalendarPath
         && destination.Query.Length == 0 && destination.Fragment.Length == 0;
 
     /// <inheritdoc />
-    public bool CanRead(FetchedDocument document) => Allows(document.FinalUrl)
+    public bool CanRead(FetchedDocument document) => IsAllowed(document.FinalUrl)
         && (document.ContentType?.Contains("html", StringComparison.OrdinalIgnoreCase) ?? true);
 
     /// <inheritdoc />

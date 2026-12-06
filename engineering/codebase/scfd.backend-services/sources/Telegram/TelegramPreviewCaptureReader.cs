@@ -26,12 +26,12 @@ public sealed partial class TelegramPreviewCaptureReader : ICaptureReader, IFetc
     public string Key => TelegramSourceAdapter.AdapterKey;
 
     /// <inheritdoc />
-    public bool Allows(Uri destination) => TelegramChannels.TryReadPreview(destination, out _, out _);
+    public bool IsAllowed(Uri destination) => TelegramChannels.TryReadPreview(destination, out _, out _);
 
     /// <inheritdoc />
     /// <remarks>Any answer at a preview address is this reader's, so a non-HTML answer fails here rather than reaching a
     /// generic reader.</remarks>
-    public bool CanRead(FetchedDocument document) => Allows(document.FinalUrl);
+    public bool CanRead(FetchedDocument document) => IsAllowed(document.FinalUrl);
 
     /// <inheritdoc />
     public async Task<Result<CaptureReadResult>> ReadAsync(FetchedDocument document, CancellationToken cancellationToken = default)

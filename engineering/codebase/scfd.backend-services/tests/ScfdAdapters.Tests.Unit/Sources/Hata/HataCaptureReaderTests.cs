@@ -65,7 +65,7 @@ public sealed class HataCaptureReaderTests
         var result = await reader.ReadAsync(Page(Listing, detail));
 
         result.Should().BeOfType<Result<CaptureReadResult>.Failure>();
-        reader.Allows(new Uri("https://hata.uz/api/listings")).Should().BeFalse();
+        reader.IsAllowed(new Uri("https://hata.uz/api/listings")).Should().BeFalse();
     }
 
     private static FetchedDocument Page(string url, string html)

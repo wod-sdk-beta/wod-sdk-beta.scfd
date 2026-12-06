@@ -122,7 +122,7 @@ internal static partial class SubjectNames
 
     /// <summary>Whether two place keys name one place: equal, or every word of the shorter one starts or is started by a
     /// word of the other, five letters or more; an empty key never matches.</summary>
-    internal static bool SamePlace(string? left, string? right)
+    internal static bool IsSamePlace(string? left, string? right)
     {
         if (string.IsNullOrEmpty(left) || string.IsNullOrEmpty(right))
             return false;
@@ -132,7 +132,7 @@ internal static partial class SubjectNames
         var a = left.Split(' ');
         var b = right.Split(' ');
         var (shorter, longer) = a.Length <= b.Length ? (a, b) : (b, a);
-        return shorter.All(word => longer.Any(other => Prefixed(word, other)));
+        return shorter.All(word => longer.Any(other => IsPrefixed(word, other)));
     }
 
     /// <summary>Returns the four-digit year a label or name states, or null.</summary>
@@ -145,7 +145,7 @@ internal static partial class SubjectNames
         return match.Success ? int.Parse(match.Value, CultureInfo.InvariantCulture) : null;
     }
 
-    private static bool Prefixed(string word, string other)
+    private static bool IsPrefixed(string word, string other)
     {
         if (word == other)
             return true;

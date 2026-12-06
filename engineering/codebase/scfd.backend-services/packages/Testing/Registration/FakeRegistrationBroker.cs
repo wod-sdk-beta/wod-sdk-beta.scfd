@@ -234,9 +234,9 @@ public sealed partial class FakeRegistrationBroker(TimeProvider? time = null) : 
     /// <inheritdoc />
     public Task<Result<PostSourceModel>> UpdatePostSourceAsync(Guid postSourceId, PostSourceUpdate update, CancellationToken cancellationToken = default)
     {
-        var (mode, modeConflict) = update.ResolveModelProcessing();
+        var (mode, hasModeConflict) = update.ResolveModelProcessing();
 
-        if (modeConflict || mode is { } requested && !Enum.IsDefined(requested))
+        if (hasModeConflict || mode is { } requested && !Enum.IsDefined(requested))
             return Fail<PostSourceModel>(RegistrationErrors.Invalid("Set modelProcessing, or isAiAllowed that agrees with it."));
 
         // A blank name clears the display name; any other name must fit.
@@ -266,8 +266,8 @@ public sealed partial class FakeRegistrationBroker(TimeProvider? time = null) : 
 
             if (update.Name is not null)
                 source = source with { Name = displayName };
-            if (update.IsPaused is { } paused && source.State != (paused ? PostSourceState.Paused : PostSourceState.Active))
-                source = source with { State = paused ? PostSourceState.Paused : PostSourceState.Active, StateSinceUtc = Clock.GetUtcNow() };
+            if (update.IsPaused is { } isPaused && source.State != (isPaused ? PostSourceState.Paused : PostSourceState.Active))
+                source = source with { State = isPaused ? PostSourceState.Paused : PostSourceState.Active, StateSinceUtc = Clock.GetUtcNow() };
             if (mode is { } processing)
                 source = source with { ModelProcessing = processing };
             sources[index] = source;

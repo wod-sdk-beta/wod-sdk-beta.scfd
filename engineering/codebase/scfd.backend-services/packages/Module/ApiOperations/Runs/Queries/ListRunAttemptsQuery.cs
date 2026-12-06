@@ -9,5 +9,5 @@ internal sealed record ListRunAttemptsQuery(
     Guid RunId,
     int Offset,
     int Limit,
-    bool NewestFirst,
+    bool IsNewestFirst,
     Caller? Caller) : IQuery<AppResult<IReadOnlyList<RunAttemptModel>>>;

@@ -18,17 +18,17 @@ internal sealed class DeliveryPostFilters(IEnumerable<IDeliveryPostFilter> filte
 
     private readonly Dictionary<string, IDeliveryPostFilter> byKey = filters.ToDictionary(filter => filter.Key, StringComparer.Ordinal);
 
-    internal bool Contains(string key) => byKey.ContainsKey(key) || DeliveryTagFilter.IsValid(key);
+    internal bool HasMatch(string key) => byKey.ContainsKey(key) || DeliveryTagFilter.IsValid(key);
 
-    internal bool Matches(string? key, PostEnvelope envelope) => Evaluate(key, envelope) == true;
+    internal bool IsMatch(string? key, PostEnvelope envelope) => IsPassing(key, envelope) == true;
 
     /// <summary>Tells whether the post passes, fails, or cannot be judged because the filter is absent or threw.</summary>
-    internal bool? Evaluate(string? key, PostEnvelope envelope)
+    internal bool? IsPassing(string? key, PostEnvelope envelope)
     {
         if (key is null) return true;
-        if (!byKey.TryGetValue(key, out var filter)) return DeliveryTagFilter.IsValid(key) ? DeliveryTagFilter.Matches(key, envelope) : null;
+        if (!byKey.TryGetValue(key, out var filter)) return DeliveryTagFilter.IsValid(key) ? DeliveryTagFilter.IsMatch(key, envelope) : null;
 
-        try { return filter.Matches(envelope); }
+        try { return filter.IsMatch(envelope); }
         catch (Exception exception)
         {
             LogFailure(key, exception);
@@ -37,7 +37,7 @@ internal sealed class DeliveryPostFilters(IEnumerable<IDeliveryPostFilter> filte
     }
 
     /// <summary>Tells whether the filter withholds the <c>post.changed</c> of a revision that only moved the post's tags.</summary>
-    internal bool IgnoresTagOnlyChange(string? key) => key is not null && byKey.TryGetValue(key, out var filter) && filter.IgnoresTagOnlyChange;
+    internal bool ShouldIgnoreTagOnlyUpdate(string? key) => key is not null && byKey.TryGetValue(key, out var filter) && filter.ShouldIgnoreTagOnlyUpdate;
 
     internal static bool IsLifecycle(DeliveryEventType type) => type is DeliveryEventType.LinkState or DeliveryEventType.PostMerged
         or DeliveryEventType.PostUnmerged or DeliveryEventType.PostPurged or DeliveryEventType.PostRelisted

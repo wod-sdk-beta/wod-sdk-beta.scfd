@@ -36,7 +36,7 @@ public sealed class DomtutCaptureReaderTests
     {
         var reader = new DomtutCaptureReader();
 
-        reader.Allows(new Uri(url)).Should().BeFalse();
+        reader.IsAllowed(new Uri(url)).Should().BeFalse();
         reader.CanRead(Document("<html />", url)).Should().BeFalse();
     }
 
@@ -48,7 +48,7 @@ public sealed class DomtutCaptureReaderTests
     [InlineData("https://domtut.uz/nedvizhimost/352592-2komn-kv55")]
     public void Routes_ShouldAcceptTheServerRenderedCatalogAndListingPages(string url)
     {
-        new DomtutCaptureReader().Allows(new Uri(url)).Should().BeTrue();
+        new DomtutCaptureReader().IsAllowed(new Uri(url)).Should().BeTrue();
     }
 
     [Fact]

@@ -39,20 +39,20 @@ internal static class ListingIdentity
     /// <param name="options">The area tolerance and price band.</param>
     internal static double Score(ListingFacts ad, ListingFacts listing, bool sameAuthor, SubjectOptions options)
     {
-        if (!Agree(ad.OfferType, listing.OfferType) || !Path(ad.CategoryPath, listing.CategoryPath))
+        if (!IsAgreeing(ad.OfferType, listing.OfferType) || !IsPathAgreeing(ad.CategoryPath, listing.CategoryPath))
             return 0;
 
         double score = 0;
-        if (Both(ad.City, listing.City))
+        if (HasBoth(ad.City, listing.City))
         {
-            if (!SubjectNames.SamePlace(SubjectNames.PlaceKey(ad.City), SubjectNames.PlaceKey(listing.City)))
+            if (!SubjectNames.IsSamePlace(SubjectNames.PlaceKey(ad.City), SubjectNames.PlaceKey(listing.City)))
                 return 0;
 
             score += 0.05;
         }
-        if (Both(ad.District, listing.District))
+        if (HasBoth(ad.District, listing.District))
         {
-            if (!SubjectNames.SamePlace(SubjectNames.PlaceKey(ad.District), SubjectNames.PlaceKey(listing.District)))
+            if (!SubjectNames.IsSamePlace(SubjectNames.PlaceKey(ad.District), SubjectNames.PlaceKey(listing.District)))
                 return 0;
 
             score += 0.2;
@@ -82,7 +82,7 @@ internal static class ListingIdentity
                      (ad.Building, listing.Building, 0.15),
                  })
         {
-            if (!Both(left, right))
+            if (!HasBoth(left, right))
                 continue;
             if (SubjectNames.Key(left) != SubjectNames.Key(right))
                 return 0;
@@ -104,7 +104,7 @@ internal static class ListingIdentity
     {
         foreach (var price in ad)
         {
-            var same = listing.Where(offer => Same(offer.Currency, price.Currency) && Same(offer.Period, price.Period)).ToArray();
+            var same = listing.Where(offer => IsSame(offer.Currency, price.Currency) && IsSame(offer.Period, price.Period)).ToArray();
 
             if (same.Length == 0 || price.Amount <= 0)
                 continue;
@@ -117,14 +117,14 @@ internal static class ListingIdentity
         return 0;
     }
 
-    private static bool Agree(string? left, string? right) => left is null || right is null || left == right;
+    private static bool IsAgreeing(string? left, string? right) => left is null || right is null || left == right;
 
-    private static bool Both(string? left, string? right) => !string.IsNullOrWhiteSpace(left) && !string.IsNullOrWhiteSpace(right);
+    private static bool HasBoth(string? left, string? right) => !string.IsNullOrWhiteSpace(left) && !string.IsNullOrWhiteSpace(right);
 
-    private static bool Same(string? left, string? right) => string.Equals(left, right, StringComparison.OrdinalIgnoreCase);
+    private static bool IsSame(string? left, string? right) => string.Equals(left, right, StringComparison.OrdinalIgnoreCase);
 
     /// <summary>Whether two category paths agree: either is unknown, or one is a prefix of the other, step by step.</summary>
-    private static bool Path(IReadOnlyList<string> left, IReadOnlyList<string> right)
+    private static bool IsPathAgreeing(IReadOnlyList<string> left, IReadOnlyList<string> right)
     {
         int shared = Math.Min(left.Count, right.Count);
         for (int index = 0; index < shared; index++)

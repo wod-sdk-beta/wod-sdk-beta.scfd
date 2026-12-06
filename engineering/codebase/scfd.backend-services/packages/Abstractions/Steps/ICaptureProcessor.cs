@@ -17,10 +17,10 @@ public interface ICaptureProcessor
     string Label => Key;
 
     /// <summary>Whether this processor may send saved text to a model.</summary>
-    bool RequiresAi => false;
+    bool IsAiRequired => false;
 
     /// <summary>Whether the processor supports this source.</summary>
-    bool Serves(PostSourceModel source) => true;
+    bool CanServe(PostSourceModel source) => true;
 
     /// <summary>Checks readiness without making a model call or changing settings.</summary>
     AppError? ValidateConfiguration(PipelineStageOptions options) => null;

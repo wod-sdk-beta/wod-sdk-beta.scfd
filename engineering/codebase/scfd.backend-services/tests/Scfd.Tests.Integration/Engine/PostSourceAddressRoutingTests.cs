@@ -214,7 +214,7 @@ public sealed class PostSourceAddressRoutingTests
         public string AdapterKey => Key;
         public string StepKey => "profile";
         public PostSourceFamily Family => PostSourceFamily.Instagram;
-        public bool Serves(PostSourceModel source) => source.Family == Family;
+        public bool CanServe(PostSourceModel source) => source.Family == Family;
         public AdapterDescriptor Describe(PostSourceModel source) => new()
         {
             SourceUrl = $"https://{Host}/{source.Handle}/", HostKey = Host,
@@ -232,7 +232,7 @@ public sealed class PostSourceAddressRoutingTests
 
             Calls.Add((context.PostSource.Handle, item.Target, context.Plan.HostKey));
             RequestTimes.Add(context.Clock.GetUtcNow());
-            AllowedDestinations.Add(context.AllowsDestination(new Uri(item.Target)));
+            AllowedDestinations.Add(context.IsDestinationAllowed(new Uri(item.Target)));
             await lease.CompleteAsync(FetchOutcome.Ok, cancellationToken);
 
             return new StepResult

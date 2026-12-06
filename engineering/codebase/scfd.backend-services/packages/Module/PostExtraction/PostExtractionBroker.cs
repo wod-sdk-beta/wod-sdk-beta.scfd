@@ -45,9 +45,9 @@ internal sealed class PostExtractionBroker(
 
         var subject = await PostgresPostTagsRepository.ReadSubjectAsync(dataSource, listingMaps, postId, cancellationToken);
 
-        if (subject is null || !subject.Current)
+        if (subject is null || !subject.IsCurrent)
             return Result<PostExtractionRunModel>.Fail(AppErrorFactory.NotFound("Post not found, or merged or purged."));
-        if (!subject.Explicit)
+        if (!subject.IsExplicit)
             return Result<PostExtractionRunModel>.Fail(AppErrorFactory.Forbidden("A source supplying the post's title or text has model processing off."));
         if (!PostTagsContent.HasContent(subject.Post.Base))
             return Result<PostExtractionRunModel>.Fail(AppErrorFactory.Validation("The post has no title or text to extract."));
@@ -71,7 +71,7 @@ internal sealed class PostExtractionBroker(
         ArgumentNullException.ThrowIfNull(request);
         if (request.Limit is < 1 or > MaxBackfill)
             return Result<int>.Fail(AppErrorFactory.Validation($"The limit must be between 1 and {MaxBackfill}."));
-        if (!gate.Enabled)
+        if (!gate.IsEnabled)
             return Result<int>.Fail(AppErrorFactory.Conflict("Extraction needs the shared AI runner and a demand source in this host."));
 
         var wanted = await gate.WantedAsync(cancellationToken);
@@ -147,7 +147,7 @@ internal sealed class PostExtractionBroker(
                 // The mode is read now: auto for any row, any mode but off for a row an operator named. A re-run's row
                 // was chosen for its use case already; it needs only tags of the use case's subject type, not the demand.
                 // Any other row needs a pair wanted in the post's own container or in every one.
-                if (subject is not { Current: true } || !subject.Allows(claim.IsExplicit) || tags is null || !PostTagsContent.HasContent(subject.Post.Base)
+                if (subject is not { IsCurrent: true } || !subject.IsAllowed(claim.IsExplicit) || tags is null || !PostTagsContent.HasContent(subject.Post.Base)
                     || (claim.RunId is null
                         ? PostExtractionDemand.Match(wanted, tags.SubjectType, tags.Domains)
                         : PostExtractionConstants.UseCaseFor(tags.SubjectType)) != claim.UseCase)
@@ -191,7 +191,7 @@ internal sealed class PostExtractionBroker(
         var revised = await posts.WriteExtractionAsync(new PostExtractionRecord(post.Id, hash, useCase, post.Revision,
             call.Status, call.Reason, model.PromptVersion, final?.PromptHash, model.InferenceId, model.Model, call.Answer, attempts, retry, runId,
             model.CostMicroUsd),
-            queueSubjects: services.GetService<SubjectGate>()?.Enabled == true, ct);
+            queueSubjects: services.GetService<SubjectGate>()?.IsEnabled == true, ct);
 
         return model with { IsStored = true, NewRevision = revised };
     }
@@ -213,7 +213,7 @@ internal sealed class PostExtractionBroker(
             return CallResult.Unavailable(AiFailureReason.BudgetExhausted);
         if (await prompts.GetUseCaseAsync(useCase, ct) is not Result<UseCaseModel>.Success { Value: var registered })
             return CallResult.Unavailable(AiFailureReason.UseCaseMissing);
-        if (!Compatible(registered))
+        if (!IsCompatible(registered))
             return CallResult.Unavailable(AiFailureReason.UseCaseIncompatible);
 
         var post = subject.Post;
@@ -248,7 +248,7 @@ internal sealed class PostExtractionBroker(
     }
 
     /// <summary>Whether the registered use case keeps versions and outputs and answers with the code's schema.</summary>
-    internal static bool Compatible(UseCaseModel useCase)
+    internal static bool IsCompatible(UseCaseModel useCase)
     {
         if (useCase is not { PromptMode: PromptMode.Versioned, KeepOutputs: true, OutputSchema: { } schema }
             || PostExtractionDefinitions.OutputSchema(useCase.Key) is not { } expected)

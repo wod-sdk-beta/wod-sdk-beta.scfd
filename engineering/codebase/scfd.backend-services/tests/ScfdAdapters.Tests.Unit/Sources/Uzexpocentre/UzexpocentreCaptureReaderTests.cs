@@ -208,7 +208,7 @@ public sealed class UzexpocentreCaptureReaderTests
     [InlineData("https://uzexpocentre.uz.attacker.example/en/menu/krgazmalar-rezhasi", false)]
     public void Allows_ShouldKeepFetchesAndRedirectsOnTheCalendarRoute(string url, bool expected)
     {
-        new UzexpocentreCaptureReader().Allows(new Uri(url)).Should().Be(expected);
+        new UzexpocentreCaptureReader().IsAllowed(new Uri(url)).Should().Be(expected);
     }
 
     [Fact]

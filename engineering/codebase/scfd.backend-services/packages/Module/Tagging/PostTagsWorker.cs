@@ -17,7 +17,7 @@ internal sealed class PostTagsWorker(
 {
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
-        if (!gate.Enabled || !engine.Value.Enabled)
+        if (!gate.IsEnabled || !engine.Value.Enabled)
             return;
 
         while (!stoppingToken.IsCancellationRequested)

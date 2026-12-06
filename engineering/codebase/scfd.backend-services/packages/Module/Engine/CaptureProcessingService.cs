@@ -36,7 +36,7 @@ internal static class CaptureProcessingService
 
         // A manual source keeps a run started by hand, but no longer a scheduled one queued before the switch.
         bool automatic = source.ModelProcessing == ModelProcessingMode.Manual
-            && await PostgresProcessingRepository.ScheduledAsync(database, item.RunId, ct);
+            && await PostgresProcessingRepository.IsScheduledAsync(database, item.RunId, ct);
 
         if (CaptureProcessors.Preflight(processor, source, frozen.Stage!, automatic) is { } error)
             return new(new StepResult { Outcome = FetchOutcome.CapabilityUnavailable, Message = error.Message });

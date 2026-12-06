@@ -14,7 +14,7 @@ public interface IListingFieldMap
 
     /// <summary>Gets whether the listing prompt receives the fields' <c>attributes</c> object, one <c>label: value</c> line
     /// per attribute.</summary>
-    bool PromptsAttributes { get; }
+    bool ShouldPromptAttributes { get; }
 
     /// <summary>Reads the site's own account type of the seller for the listing prompt.</summary>
     /// <param name="fields">The native fields, the <c>fields</c> object of the <c>source</c> extra.</param>

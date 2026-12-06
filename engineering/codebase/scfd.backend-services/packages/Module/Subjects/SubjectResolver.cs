@@ -63,14 +63,14 @@ internal sealed class SubjectResolver(NpgsqlConnection connection, NpgsqlTransac
         foreach (var (candidate, nameScore) in await PostgresSubjectRepository.ReadEventCandidatesAsync(connection, transaction, keys,
                      options.CandidateFloor, ct))
         {
-            if (apart.Contains(candidate.Id) || !DomainsOverlap(domains, candidate.PrimaryDomain))
+            if (apart.Contains(candidate.Id) || !HasDomainOverlap(domains, candidate.PrimaryDomain))
                 continue;
 
             double score = nameScore;
             string theirCity = SubjectNames.PlaceKey(SubjectJson.Text(candidate.Facts, "place", "city"));
             if (cityKey.Length > 0 && theirCity.Length > 0)
             {
-                if (!SubjectNames.SamePlace(cityKey, theirCity))
+                if (!SubjectNames.IsSamePlace(cityKey, theirCity))
                     continue;
 
                 score += 0.1;
@@ -111,7 +111,7 @@ internal sealed class SubjectResolver(NpgsqlConnection connection, NpgsqlTransac
         Guid? boundOccurrence = bindings.FirstOrDefault(binding => binding.SubjectId == subject.Id)?.OccurrenceId;
         var (target, changes) = ApplyEvent(post, subject, rows, answer, role, spans, editionYear, boundOccurrence);
         Recompute(subject, rows);
-        if (target is { Deleted: true })
+        if (target is { IsDeleted: true })
             target = null;
         subject.Seen(post);
 
@@ -182,7 +182,7 @@ internal sealed class SubjectResolver(NpgsqlConnection connection, NpgsqlTransac
                         MoveDates(target, span, post.PostId);
                     if (moved is not null)
                         SetStatus(target, moved, post.PostId);
-                    if (changes.Contains("place") && place is not null && !SubjectJson.Same(target.Place, place))
+                    if (changes.Contains("place") && place is not null && !SubjectJson.IsSame(target.Place, place))
                     {
                         target.Record("place", target.Place, place, post.PostId, now);
                         target.Place = place;
@@ -201,7 +201,7 @@ internal sealed class SubjectResolver(NpgsqlConnection connection, NpgsqlTransac
                 else if (target is not null)
                 {
                     if (target.IsPredicted)
-                        Confirm(target, spans.FirstOrDefault(span => Overlaps(target, span)), place, post.PostId);
+                        Confirm(target, spans.FirstOrDefault(span => HasOverlap(target, span)), place, post.PostId);
                     SetStatus(target, "held", post.PostId);
                 }
                 SubjectJson.FillMissing(subject.Facts, facts);
@@ -210,7 +210,7 @@ internal sealed class SubjectResolver(NpgsqlConnection connection, NpgsqlTransac
             default:
                 target = spans.Select(span => Match(rows, span, editionYear)).FirstOrDefault(match => match is not null)
                     ?? (spans.Count == 0 ? ByYear(rows, editionYear) : null)
-                    ?? rows.FirstOrDefault(row => row.Id == boundOccurrence && !row.Deleted);
+                    ?? rows.FirstOrDefault(row => row.Id == boundOccurrence && !row.IsDeleted);
                 break;
         }
 
@@ -239,7 +239,7 @@ internal sealed class SubjectResolver(NpgsqlConnection connection, NpgsqlTransac
             var apart = await PostgresSubjectRepository.ReadKeptApartAsync(connection, transaction, bound, ct);
             var candidates = (await PostgresSubjectRepository.ReadListingCandidatesAsync(connection, transaction, ad.OfferType,
                     Nullable(SubjectNames.PlaceKey(ad.City)), ct))
-                .Where(candidate => !apart.Contains(candidate.Id) && DomainsOverlap(domains, candidate.PrimaryDomain)).ToList();
+                .Where(candidate => !apart.Contains(candidate.Id) && HasDomainOverlap(domains, candidate.PrimaryDomain)).ToList();
             var authored = await PostgresSubjectRepository.ReadAuthoredAsync(connection, transaction, candidates.Select(candidate => candidate.Id).ToArray(),
                 post.AuthorKey, ct);
             var scored = candidates
@@ -275,7 +275,7 @@ internal sealed class SubjectResolver(NpgsqlConnection connection, NpgsqlTransac
         {
             var previous = offers.LastOrDefault(row => row.PostId == post.PostId).Offer
                 ?? offers.LastOrDefault(row => post.AuthorKey is not null && SubjectJson.Text(row.Offer, "authorKey") == post.AuthorKey).Offer;
-            if (previous is not null && !SubjectJson.Same(previous["price"], offer!["price"]))
+            if (previous is not null && !SubjectJson.IsSame(previous["price"], offer!["price"]))
                 changes.Add("price");
             if (role == "update")
                 changes.AddRange((answer.Relation?.Changes ?? []).Select(change => change.ToString().ToLowerInvariant()));
@@ -317,14 +317,14 @@ internal sealed class SubjectResolver(NpgsqlConnection connection, NpgsqlTransac
     /// after today (<see cref="SubjectCadence.Predict"/>), while the cadence predicts; otherwise none.</summary>
     internal void Recompute(SubjectRow subject, List<OccurrenceRow> rows)
     {
-        var real = rows.Where(row => !row.Deleted && !row.IsPredicted).ToList();
+        var real = rows.Where(row => !row.IsDeleted && !row.IsPredicted).ToList();
         var estimate = SubjectCadence.Infer(real.Where(row => row.Certainty == "stated").Select(row => row.Starts), options.Cadence);
         subject.Cadence = estimate.Cadence;
         subject.CadenceConfidence = estimate.Confidence;
-        var predicted = rows.Where(row => !row.Deleted && row.IsPredicted).ToList();
+        var predicted = rows.Where(row => !row.IsDeleted && row.IsPredicted).ToList();
         var last = real.MaxBy(row => row.Starts);
         OccurrenceRow? keep = null;
-        if (last is not null && SubjectCadence.Predicts(estimate, options.Cadence)
+        if (last is not null && SubjectCadence.CanPredict(estimate, options.Cadence)
             && SubjectCadence.Predict(last.Starts, estimate.Cadence, DateOnly.FromDateTime(now.UtcDateTime)) is { } next)
         {
             DateOnly? ends = last.Ends is { } end ? next.AddDays(end.DayNumber - last.Starts.DayNumber) : null;
@@ -338,36 +338,36 @@ internal sealed class SubjectResolver(NpgsqlConnection connection, NpgsqlTransac
                 });
         }
         foreach (var row in predicted.Where(row => row != keep))
-            row.Deleted = true;
+            row.IsDeleted = true;
     }
 
     /// <summary>Matches an overlapping occurrence first. The date window and edition year accommodate an estimate;
     /// disjoint stated spans are separate occurrences.</summary>
     internal OccurrenceRow? Match(IEnumerable<OccurrenceRow> rows, EventSpan span, int? editionYear)
     {
-        var live = rows.Where(row => !row.Deleted).ToList();
-        var exact = Closest(live.Where(row => SubjectDates.Overlap(row.Starts, row.Last, span.Starts, span.Last, 0)), span);
+        var live = rows.Where(row => !row.IsDeleted).ToList();
+        var exact = Closest(live.Where(row => SubjectDates.HasOverlap(row.Starts, row.Last, span.Starts, span.Last, 0)), span);
 
         if (exact is not null)
             return exact;
 
         var uncertain = live.Where(row => row.Certainty != "stated" || span.Certainty != "stated").ToList();
-        return Closest(uncertain.Where(row => Overlaps(row, span)), span) ?? ByYear(uncertain, editionYear);
+        return Closest(uncertain.Where(row => HasOverlap(row, span)), span) ?? ByYear(uncertain, editionYear);
     }
 
     private static OccurrenceRow? Closest(IEnumerable<OccurrenceRow> rows, EventSpan span) =>
         rows.OrderBy(row => row.IsPredicted)
             .ThenBy(row => Math.Abs(row.Starts.DayNumber - span.Starts.DayNumber)).FirstOrDefault();
 
-    private bool Overlaps(OccurrenceRow row, EventSpan span) =>
-        SubjectDates.Overlap(row.Starts, row.Last, span.Starts, span.Last, options.EventDateWindowDays);
+    private bool HasOverlap(OccurrenceRow row, EventSpan span) =>
+        SubjectDates.HasOverlap(row.Starts, row.Last, span.Starts, span.Last, options.EventDateWindowDays);
 
     private static OccurrenceRow? ByYear(IEnumerable<OccurrenceRow> rows, int? year)
     {
         if (year is null)
             return null;
 
-        var same = rows.Where(row => !row.Deleted && (SubjectNames.Year(row.Label) ?? row.Starts.Year) == year).Take(2).ToList();
+        var same = rows.Where(row => !row.IsDeleted && (SubjectNames.Year(row.Label) ?? row.Starts.Year) == year).Take(2).ToList();
         return same.Count == 1 ? same[0] : null;
     }
 
@@ -383,13 +383,13 @@ internal sealed class SubjectResolver(NpgsqlConnection connection, NpgsqlTransac
         if (matched is not null || (report && spans.Any(span => span.Certainty == "stated")))
             return matched;
 
-        var bound = rows.FirstOrDefault(row => row.Id == boundOccurrence && !row.Deleted);
+        var bound = rows.FirstOrDefault(row => row.Id == boundOccurrence && !row.IsDeleted);
 
         if (bound is not null)
             return bound;
 
         var reference = spans.Count > 0 ? spans[0].Starts : post.PostedOn ?? DateOnly.FromDateTime(now.UtcDateTime);
-        var real = rows.Where(row => !row.Deleted && !row.IsPredicted
+        var real = rows.Where(row => !row.IsDeleted && !row.IsPredicted
             && Math.Abs(row.Starts.DayNumber - reference.DayNumber) <= options.UpdateWindowDays).ToList();
 
         if (report)
@@ -403,7 +403,7 @@ internal sealed class SubjectResolver(NpgsqlConnection connection, NpgsqlTransac
     /// <summary>Returns the span an update moves its occurrence to: the first one apart from the occurrence, else the
     /// first with other dates.</summary>
     private EventSpan? NewDates(OccurrenceRow target, List<EventSpan> spans) =>
-        spans.FirstOrDefault(span => !SubjectDates.Overlap(target.Starts, target.Last, span.Starts, span.Last, 0))
+        spans.FirstOrDefault(span => !SubjectDates.HasOverlap(target.Starts, target.Last, span.Starts, span.Last, 0))
         ?? spans.FirstOrDefault(span => span.Starts != target.Starts || span.Ends != target.Ends || span.Precision != target.Precision);
 
     /// <summary>Turns a predicted occurrence real with the post's dates, or refines a real one's dates when the post
@@ -423,18 +423,18 @@ internal sealed class SubjectResolver(NpgsqlConnection connection, NpgsqlTransac
         if (span is null)
             return;
 
-        if (row.Certainty == "estimated" && span.Stated || row.Certainty == span.Certainty && Rank(span.Precision) > Rank(row.Precision))
+        if (row.Certainty == "estimated" && span.IsStated || row.Certainty == span.Certainty && Rank(span.Precision) > Rank(row.Precision))
             MoveDates(row, span, postId);
         if (row.Place is null && place is not null)
         {
             row.Place = place;
-            row.Dirty = true;
+            row.IsDirty = true;
         }
     }
 
     private void MoveDates(OccurrenceRow row, EventSpan span, Guid postId)
     {
-        if (row.Certainty == "stated" && !span.Stated)
+        if (row.Certainty == "stated" && !span.IsStated)
             return;
         if (row.Starts == span.Starts && row.Ends == span.Ends && row.Precision == span.Precision && row.Certainty == span.Certainty)
             return;
@@ -451,7 +451,7 @@ internal sealed class SubjectResolver(NpgsqlConnection connection, NpgsqlTransac
         row.Ends = span.Ends;
         row.Precision = span.Precision;
         row.Certainty = span.Certainty;
-        row.Dirty = true;
+        row.IsDirty = true;
     }
 
     private void SetStatus(OccurrenceRow row, string status, Guid postId)
@@ -470,7 +470,7 @@ internal sealed class SubjectResolver(NpgsqlConnection connection, NpgsqlTransac
 
         var previous = facts.TryGetPropertyValue(key, out var old) ? old : null;
 
-        if (SubjectJson.Same(previous, value))
+        if (SubjectJson.IsSame(previous, value))
             return;
 
         target?.Record($"facts.{key}", previous, value, postId, now);
@@ -727,7 +727,7 @@ internal sealed class SubjectResolver(NpgsqlConnection connection, NpgsqlTransac
 
     /// <summary>Whether a subject's primary domain shares its tier-1 domain with one of the post's nodes; unknown on either
     /// side never rules a candidate out.</summary>
-    internal static bool DomainsOverlap(IReadOnlyList<PostTagsDomain> domains, string? primary)
+    internal static bool HasDomainOverlap(IReadOnlyList<PostTagsDomain> domains, string? primary)
     {
         if (string.IsNullOrEmpty(primary) || domains.Count == 0)
             return true;

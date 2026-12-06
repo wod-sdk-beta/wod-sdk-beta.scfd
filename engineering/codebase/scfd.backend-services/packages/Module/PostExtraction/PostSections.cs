@@ -30,7 +30,7 @@ internal sealed class PostSections(IServiceProvider services)
             return subject.Section;
 
         var source = row.ToModel(null);
-        var adapter = services.GetServices<ISourceAdapter>().LastOrDefault(candidate => candidate.Serves(source));
+        var adapter = services.GetServices<ISourceAdapter>().LastOrDefault(candidate => candidate.CanServe(source));
         return Key(adapter as IPostSourceSectionCatalog, source, address) ?? subject.Section;
     }
 
@@ -39,11 +39,11 @@ internal sealed class PostSections(IServiceProvider services)
     /// <param name="source">The source the post came from.</param>
     /// <param name="address">The pipeline's scope address.</param>
     internal static string? Key(IPostSourceSectionCatalog? catalog, PostSourceModel source, string address) =>
-        catalog?.Sections(source).FirstOrDefault(section => SameSection(section.Url, address))?.Key;
+        catalog?.Sections(source).FirstOrDefault(section => IsSameSection(section.Url, address))?.Key;
 
     /// <summary>Whether two addresses name one section: the same host without <c>www.</c>, the same path and query, a trailing
     /// slash aside.</summary>
-    internal static bool SameSection(string expected, string? actual) =>
+    internal static bool IsSameSection(string expected, string? actual) =>
         Uri.TryCreate(expected, UriKind.Absolute, out var left) && Uri.TryCreate(actual, UriKind.Absolute, out var right)
         && Host(left) == Host(right) && left.PathAndQuery.TrimEnd('/') == right.PathAndQuery.TrimEnd('/');
 

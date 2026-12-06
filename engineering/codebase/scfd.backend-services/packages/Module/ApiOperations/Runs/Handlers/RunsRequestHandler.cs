@@ -29,7 +29,7 @@ internal sealed class RunsRequestHandler(IRunBroker runs, IRegistrationBroker re
     {
         var (pipelineId, limit, resolvedCaller) = message;
 
-        if (!await AllowedAsync(pipelineId, ct, resolvedCaller))
+        if (!await IsAllowedAsync(pipelineId, ct, resolvedCaller))
             return AppResult<IReadOnlyList<RunModel>>.Fail(RegistrationErrors.PipelineNotFound(pipelineId));
 
         return (await runs.ListAsync(pipelineId, limit, ct)).ToAppResult();
@@ -51,7 +51,7 @@ internal sealed class RunsRequestHandler(IRunBroker runs, IRegistrationBroker re
         var (runId, resolvedCaller) = message;
 
         if (await runs.GetAsync(runId, ct) is not Result<RunModel>.Success { Value: var run }
-            || !await AllowedAsync(run.PipelineId, ct, resolvedCaller))
+            || !await IsAllowedAsync(run.PipelineId, ct, resolvedCaller))
             return AppResult<RunModel>.Fail(AppErrorFactory.NotFound("The run was not found."));
 
         return AppResult<RunModel>.Ok(run);
@@ -59,16 +59,16 @@ internal sealed class RunsRequestHandler(IRunBroker runs, IRegistrationBroker re
 
     public async ValueTask<AppResult<IReadOnlyList<RunAttemptModel>>> HandleAsync(ListRunAttemptsQuery message, CancellationToken ct)
     {
-        var (runId, offset, limit, newestFirst, resolvedCaller) = message;
+        var (runId, offset, limit, isNewestFirst, resolvedCaller) = message;
 
         if (await runs.GetAsync(runId, ct) is not Result<RunModel>.Success { Value: var run }
-            || !await AllowedAsync(run.PipelineId, ct, resolvedCaller))
+            || !await IsAllowedAsync(run.PipelineId, ct, resolvedCaller))
             return AppResult<IReadOnlyList<RunAttemptModel>>.Fail(AppErrorFactory.NotFound("The run was not found."));
 
         if (offset < 0 || limit is < 1 or > 200)
             return AppResult<IReadOnlyList<RunAttemptModel>>.Fail(AppErrorFactory.Validation("Use a page size of 1–200 and a nonnegative offset."));
 
-        return AppResult<IReadOnlyList<RunAttemptModel>>.Ok(await stages.AuditAsync(runId, offset, limit, ct, newestFirst));
+        return AppResult<IReadOnlyList<RunAttemptModel>>.Ok(await stages.AuditAsync(runId, offset, limit, ct, isNewestFirst));
     }
 
     public async ValueTask<AppResult<RunModel>> HandleAsync(CancelRunCommand message, CancellationToken ct)
@@ -76,7 +76,7 @@ internal sealed class RunsRequestHandler(IRunBroker runs, IRegistrationBroker re
         var (runId, resolvedCaller) = message;
 
         if (await runs.GetAsync(runId, ct) is not Result<RunModel>.Success { Value: var run }
-            || !await AllowedAsync(run.PipelineId, ct, resolvedCaller))
+            || !await IsAllowedAsync(run.PipelineId, ct, resolvedCaller))
             return AppResult<RunModel>.Fail(AppErrorFactory.NotFound("The run was not found."));
 
         return (await runs.CancelAsync(runId, ct)).ToAppResult();
@@ -84,12 +84,12 @@ internal sealed class RunsRequestHandler(IRunBroker runs, IRegistrationBroker re
 
     public async ValueTask<AppResult<PipelineModel>> HandleAsync(SetPipelinePausedCommand message, CancellationToken ct)
     {
-        var (pipelineId, paused, resolvedCaller) = message;
+        var (pipelineId, isPaused, resolvedCaller) = message;
 
-        if (!await AllowedAsync(pipelineId, ct, resolvedCaller))
+        if (!await IsAllowedAsync(pipelineId, ct, resolvedCaller))
             return AppResult<PipelineModel>.Fail(RegistrationErrors.PipelineNotFound(pipelineId));
 
-        return (await runs.SetPausedAsync(pipelineId, paused, ct)).ToAppResult();
+        return (await runs.SetPausedAsync(pipelineId, isPaused, ct)).ToAppResult();
     }
 
     public async ValueTask<AppResult<IReadOnlyList<HostHealthModel>>> HandleAsync(ListRunHostsQuery message, CancellationToken ct)
@@ -106,14 +106,14 @@ internal sealed class RunsRequestHandler(IRunBroker runs, IRegistrationBroker re
     }
 
     // Route scopes are the only limit; a pipeline the registry does not hold answers as missing.
-    private async Task<bool> AllowedAsync(Guid pipelineId, CancellationToken ct, Caller? resolvedCaller) =>
+    private async Task<bool> IsAllowedAsync(Guid pipelineId, CancellationToken ct, Caller? resolvedCaller) =>
         resolvedCaller is not null && await registry.GetPipelineAsync(pipelineId, ct) is Result<PipelineModel>.Success;
 
     public async ValueTask<AppResult<RunModel>> HandleAsync(StartPipelineRunCommand message, CancellationToken ct)
     {
         var (pipelineId, kind, resolvedCaller) = message;
 
-        if (!await AllowedAsync(pipelineId, ct, resolvedCaller))
+        if (!await IsAllowedAsync(pipelineId, ct, resolvedCaller))
             return AppResult<RunModel>.Fail(RegistrationErrors.PipelineNotFound(pipelineId));
 
         return (await runs.StartAsync(pipelineId, kind, ct)).ToAppResult();

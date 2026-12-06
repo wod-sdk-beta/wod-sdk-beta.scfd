@@ -14,7 +14,7 @@ public sealed partial class OlxSourceAdapter : IListingFieldMap
     public string FieldSchema => OlxSourceFields.Schema;
 
     /// <inheritdoc />
-    public bool PromptsAttributes => true;
+    public bool ShouldPromptAttributes => true;
 
     /// <inheritdoc />
     /// <remarks>Reads <c>business</c> or <c>private</c> from the ad's <c>isBusiness</c> flag, else from the seller badge among its

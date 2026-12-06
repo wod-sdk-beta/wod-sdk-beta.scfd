@@ -69,11 +69,11 @@ public sealed class OcharoRegistryTests
         route.Profile.MaxPages.Should().Be(5);
         route.Channel.PipelineUrl.Should().Be(url);
         route.Profile.Cadence.Should().Be(OcharoPostSourceRegistry.CaptureCadence.Default);
-        route.Profile.Cadence.Declare(enabled: true).Should().BeEquivalentTo(new ScheduleDeclaration
+        route.Profile.Cadence.Declare(isEnabled: true).Should().BeEquivalentTo(new ScheduleDeclaration
         {
             Kind = WorkKind.Capture, Mode = ScheduleMode.Cron, Cron = "0 1,7,13,19 * * *", TimeZone = "Asia/Tashkent", IsEnabled = true,
         });
-        route.Profile.Cadence.Declare(enabled: false).IsEnabled.Should().BeFalse();
+        route.Profile.Cadence.Declare(isEnabled: false).IsEnabled.Should().BeFalse();
     }
 
     [Fact]
@@ -114,7 +114,7 @@ public sealed class OcharoRegistryTests
         var adapters = provider.GetServices<ISourceAdapter>().ToList();
 
         // The engine takes the last adapter that serves the source, so a named adapter wins over a generic one.
-        ISourceAdapter Serving(PostSourceFamily family, string handle) => adapters.Last(adapter => adapter.Serves(PostSource(family, handle)));
+        ISourceAdapter Serving(PostSourceFamily family, string handle) => adapters.Last(adapter => adapter.CanServe(PostSource(family, handle)));
 
         var registry = Registry(
             Channel("feed", "generic-feed", "https://news.example.test/feed.xml"),
@@ -501,7 +501,7 @@ public sealed class OcharoRegistryTests
             && source.RobotsPolicy == RobotsPolicy.Obey && source.Authority == 80 && source.CheckPolicy == "none");
         sources.Select(source => source.Name).Should().BeEquivalentTo(Wave2.Select(row => "@" + row.Username));
         var adapter = new TelegramSourceAdapter();
-        sources.Should().OnlyContain(source => adapter.Serves(source));
+        sources.Should().OnlyContain(source => adapter.CanServe(source));
         foreach (var route in wave)
         {
             var pipeline = Value(await registry.GetPipelineAsync(route.PipelineId));

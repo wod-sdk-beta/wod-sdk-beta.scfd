@@ -39,7 +39,7 @@ internal sealed class SourceFetchHandler(
             ? supplied
             : new FetchRequest { Uri = uri! };
 
-        if (policy.DestinationPolicy is not null && !policy.DestinationPolicy.Allows(uri!))
+        if (policy.DestinationPolicy is not null && !policy.DestinationPolicy.IsAllowed(uri!))
             return Synthetic(request, FetchOutcome.NotApproved, HttpStatusCode.BadRequest, "The source does not permit this page route.");
         if (policy.Pace is { } pace)
             return await SendPacedAsync(request, policy, pace, uri!, resourceUsage, cancellationToken);
@@ -63,7 +63,7 @@ internal sealed class SourceFetchHandler(
 
             await using var route = await transports.AcquireAsync(uri, cookies, PrefixPolicy(request, uri) is not null, cancellationToken);
 
-            if (!route.Allows(uri))
+            if (!route.IsAllowed(uri))
                 return Synthetic(request, FetchOutcome.InvalidRedirect, HttpStatusCode.BadRequest, "Configured route does not allow the destination.");
 
             bool sharedCache = !route.IsPrivate && route.Cookies is null
@@ -93,7 +93,7 @@ internal sealed class SourceFetchHandler(
                     if (rules.CrawlDelay is { } crawlDelay && crawlDelay > gap)
                         gap = crawlDelay;
 
-                    if (!rules.Allows(uri))
+                    if (!rules.IsAllowed(uri))
                         return Synthetic(request, FetchOutcome.RobotsDisallowed, HttpStatusCode.Forbidden, "Host robots policy disallows this path.");
                 }
 
@@ -106,8 +106,8 @@ internal sealed class SourceFetchHandler(
                     Uri? location = response.Headers.Location;
                     Uri? next = location is null ? null : location.IsAbsoluteUri ? location : new Uri(uri, location);
 
-                    if (redirects >= options.MaximumRedirects || !IsSafeRedirect(uri, next) || !route.Allows(next!)
-                        || policy.DestinationPolicy is not null && !policy.DestinationPolicy.Allows(next!))
+                    if (redirects >= options.MaximumRedirects || !IsSafeRedirect(uri, next) || !route.IsAllowed(next!)
+                        || policy.DestinationPolicy is not null && !policy.DestinationPolicy.IsAllowed(next!))
                     {
                         response.Dispose();
                         return Synthetic(request, FetchOutcome.InvalidRedirect, HttpStatusCode.BadGateway, "Redirect left the source host or violated its transport policy.");
@@ -236,8 +236,8 @@ internal sealed class SourceFetchHandler(
                     Uri? location = response.Headers.Location;
                     Uri? next = location is null ? null : location.IsAbsoluteUri ? location : new Uri(uri, location);
 
-                    if (redirects >= options.MaximumRedirects || !IsSafeRedirect(uri, next) || !route.Allows(next!)
-                        || policy.DestinationPolicy is not null && !policy.DestinationPolicy.Allows(next!))
+                    if (redirects >= options.MaximumRedirects || !IsSafeRedirect(uri, next) || !route.IsAllowed(next!)
+                        || policy.DestinationPolicy is not null && !policy.DestinationPolicy.IsAllowed(next!))
                     {
                         response.Dispose();
                         return Synthetic(request, FetchOutcome.InvalidRedirect, HttpStatusCode.BadGateway, "Redirect left the source host or violated its transport policy.");
@@ -336,7 +336,7 @@ internal sealed class SourceFetchHandler(
             held.Route ??= await transports.AcquireAsync(uri, cookies, PrefixPolicy(request, uri) is not null, cancellationToken);
             var route = held.Route;
 
-            if (!route.Allows(uri))
+            if (!route.IsAllowed(uri))
                 return new(Synthetic(request, FetchOutcome.InvalidRedirect, HttpStatusCode.BadRequest, "Configured route does not allow the destination."));
 
             bool sharedCache = !route.IsPrivate && route.Cookies is null
@@ -379,7 +379,7 @@ internal sealed class SourceFetchHandler(
                 if (rules.CrawlDelay is { } crawlDelay && crawlDelay > gap)
                     gap = crawlDelay;
 
-                if (!rules.Allows(uri))
+                if (!rules.IsAllowed(uri))
                     return new(Synthetic(request, FetchOutcome.RobotsDisallowed, HttpStatusCode.Forbidden, "Host robots policy disallows this path."));
             }
 
@@ -532,7 +532,7 @@ internal sealed class SourceFetchHandler(
                     Uri? location = response.Headers.Location;
                     Uri? next = location is null ? null : location.IsAbsoluteUri ? location : new Uri(target, location);
 
-                    if (redirects >= options.MaximumRedirects || !IsSafeRedirect(target, next) || !route.Allows(next!))
+                    if (redirects >= options.MaximumRedirects || !IsSafeRedirect(target, next) || !route.IsAllowed(next!))
                         return (Synthetic(original, FetchOutcome.InvalidRedirect, HttpStatusCode.BadGateway, "Robots redirect left the source host."), false);
 
                     target = next!;
@@ -569,7 +569,7 @@ internal sealed class SourceFetchHandler(
     private async Task<HttpResponseMessage> ReadNetworkAsync(Uri uri, IFetchTransportLease route, HttpMethod method, HttpRequestMessage? original,
         ResponseValidators? validators, IFetchHostLease lease, TimeSpan gap, FetchResourceUsageCounters resourceUsage, CancellationToken cancellationToken)
     {
-        if (!route.Allows(uri))
+        if (!route.IsAllowed(uri))
             throw new FetchTransportUnavailableException("The configured route does not allow this origin.");
 
         TimeSpan wait = lease.State.NextAllowedAt - clock.GetUtcNow();

@@ -32,8 +32,8 @@ public sealed class SharedProxyClientTests
 
             lease.RouteKey.Should().Be("olx-ip-server");
             lease.IsPrivate.Should().BeTrue();
-            lease.Allows(Www).Should().BeTrue();
-            lease.Allows(Source).Should().BeFalse();
+            lease.IsAllowed(Www).Should().BeTrue();
+            lease.IsAllowed(Source).Should().BeFalse();
         }
 
         host.Proxies.Calls.Should().HaveCount(1, "the handler is built once");
@@ -66,7 +66,7 @@ public sealed class SharedProxyClientTests
         {
             await using IFetchTransportLease lease = await host.Routes.AcquireAsync(source);
 
-            lease.Allows(source).Should().BeTrue();
+            lease.IsAllowed(source).Should().BeTrue();
         }
 
         host.Proxies.Calls.Should().HaveCount(2, "www.olx.uz and olx.uz are different origins");

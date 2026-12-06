@@ -77,16 +77,16 @@ internal static partial class PhoneScrub
 
         if (digits is < MinRunDigits or > MaxRunDigits)
             return false;
-        if (AfterCue(input, index))
+        if (IsAfterCue(input, index))
             return true;
-        if (QuantityFollows(input, end))
+        if (HasFollowingQuantity(input, end))
             return false;
 
         string[] groups = Groups(run);
 
         if (groups.Length == 1)
-            return BarePhone(groups[0]);
-        if (ThousandGrouped(run) && !UzbekMobile(DigitsOf(run)))
+            return IsBarePhone(groups[0]);
+        if (IsThousandGrouped(run) && !IsUzbekMobile(DigitsOf(run)))
             return false;
 
         return !DateLike().IsMatch(run) && !groups.All(group => group.Length == 4)
@@ -94,27 +94,27 @@ internal static partial class PhoneScrub
     }
 
     /// <summary>Whether the digits are a 9-digit Uzbek mobile or city number: an operator code, and not a round price.</summary>
-    private static bool UzbekMobile(string digits) => digits.Length == 9 && OperatorCode().IsMatch(digits) && !PriceLike().IsMatch(digits);
+    private static bool IsUzbekMobile(string digits) => digits.Length == 9 && OperatorCode().IsMatch(digits) && !PriceLike().IsMatch(digits);
 
-    private static bool BarePhone(string digits) => digits.Length switch
+    private static bool IsBarePhone(string digits) => digits.Length switch
     {
-        9 => UzbekMobile(digits),
+        9 => IsUzbekMobile(digits),
         11 => digits[0] is '7' or '8' && !PriceLike().IsMatch(digits),
         12 => digits.StartsWith("998", StringComparison.Ordinal),
         _ => false,
     };
 
-    private static bool AfterCue(string input, int index)
+    private static bool IsAfterCue(string input, int index)
     {
         int start = Math.Max(0, index - CueWindow);
         return Cue().IsMatch(input.AsSpan(start, index - start));
     }
 
     /// <summary>Whether a currency or unit word or symbol follows within 3 characters of the number: a quantity, not a phone.</summary>
-    private static bool QuantityFollows(string input, int end) =>
+    private static bool HasFollowingQuantity(string input, int end) =>
         Quantity().IsMatch(input.AsSpan(end, Math.Min(QuantityWindow, input.Length - end)));
 
-    private static bool ThousandGrouped(string value) => ThousandShape().IsMatch(value.Replace("(", "").Replace(")", "").Trim());
+    private static bool IsThousandGrouped(string value) => ThousandShape().IsMatch(value.Replace("(", "").Replace(")", "").Trim());
 
     /// <summary>Splits off the lone digits that trail a number (<c>90 123 45 67 2</c>) while 9 digits or more remain.</summary>
     private static (string Core, string Tail) TrimTail(string value)

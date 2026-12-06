@@ -252,14 +252,14 @@ public sealed class OcharoPostSourceProvisioner
         finally { SetupGate.Release(); }
     }
 
-    private static ScheduleDeclaration InstagramCapture(OcharoPostPublisher publisher, OcharoPostSourceChannel channel, bool enabled)
+    private static ScheduleDeclaration InstagramCapture(OcharoPostPublisher publisher, OcharoPostSourceChannel channel, bool isEnabled)
     {
         int index = publisher.Channels.TakeWhile(row => row.Id != channel.Id).Count();
         int minute = (publisher.Rank * 7 + index) % 60;
         return new()
         {
             Kind = WorkKind.Capture, Mode = ScheduleMode.Cron, Cron = $"{minute} * * * *",
-            TimeZone = "Asia/Tashkent", IsEnabled = enabled,
+            TimeZone = "Asia/Tashkent", IsEnabled = isEnabled,
         };
     }
 

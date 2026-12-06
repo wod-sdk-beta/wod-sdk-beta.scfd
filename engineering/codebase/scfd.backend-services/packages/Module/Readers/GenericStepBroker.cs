@@ -53,7 +53,7 @@ public sealed class GenericStepBroker : IStepBroker
 
         var destinations = new StepDestinationPolicy(context, readers.OfType<IFetchDestinationPolicy>().FirstOrDefault());
 
-        if (!destinations.Allows(uri))
+        if (!destinations.IsAllowed(uri))
             return new() { Outcome = FetchOutcome.NotApproved, Message = "The target is outside the source's supported public routes." };
 
         var response = await context.RunOperationAsync("fetch", () => fetcher.FetchAsync(new FetchRequest
@@ -105,7 +105,7 @@ public sealed class GenericStepBroker : IStepBroker
                     ? [new() { ExternalKey = externalKey, Signal = LinkSignal.StrongNegative, Reason = $"direct_{document.StatusCode}", HttpStatus = document.StatusCode }] : [],
             };
         // A check proves only the page it asked for: a redirect to a listing or the home page says nothing about the link.
-        bool landedElsewhere = document is not null && !SamePage(uri, document.FinalUrl);
+        bool landedElsewhere = document is not null && !IsSamePage(uri, document.FinalUrl);
         if (response.NotModified && (document is null || document.Body.IsEmpty))
         {
             if (StepKey == "check" && landedElsewhere) return Redirected(resourceUsage);
@@ -218,7 +218,7 @@ public sealed class GenericStepBroker : IStepBroker
 
     /// <summary>Tells whether a response landed on the page a step asked for: path and query after normalisation, tracking
     /// parameters, the fragment and a trailing slash ignored. Scheme and host are not compared: redirects stay on the host.</summary>
-    private static bool SamePage(Uri target, Uri landed) => PageKey(target) is { } expected && expected == PageKey(landed);
+    private static bool IsSamePage(Uri target, Uri landed) => PageKey(target) is { } expected && expected == PageKey(landed);
 
     private static string? PageKey(Uri address) =>
         ReaderSupport.Url(address, address.AbsoluteUri) is { } normalized && Uri.TryCreate(normalized, UriKind.Absolute, out var page)
@@ -237,6 +237,6 @@ public sealed class GenericStepBroker : IStepBroker
 
     private sealed record StepDestinationPolicy(IStepContext Context, IFetchDestinationPolicy? Adapter) : IFetchDestinationPolicy
     {
-        public bool Allows(Uri destination) => Context.AllowsDestination(destination) && (Adapter?.Allows(destination) ?? true);
+        public bool IsAllowed(Uri destination) => Context.IsDestinationAllowed(destination) && (Adapter?.IsAllowed(destination) ?? true);
     }
 }

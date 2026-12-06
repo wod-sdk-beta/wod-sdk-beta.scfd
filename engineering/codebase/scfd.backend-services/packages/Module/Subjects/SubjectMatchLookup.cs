@@ -21,7 +21,7 @@ internal static class SubjectMatchLookup
         SubjectAnswer answer;
         await using (var connection = await dataSource.OpenConnectionAsync(ct))
         {
-            if (await PostgresSubjectRepository.ReadPostAsync(connection, null, postId, ct) is not { Current: true } current
+            if (await PostgresSubjectRepository.ReadPostAsync(connection, null, postId, ct) is not { IsCurrent: true } current
                 || (expectedHash is not null && !expectedHash.AsSpan().SequenceEqual(current.ContentHash)))
                 return null;
 

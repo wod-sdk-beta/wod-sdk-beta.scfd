@@ -217,7 +217,7 @@ public sealed class RealtingCaptureReaderTests
     [InlineData("https://realting.com/property/4032963", false)]
     public void Allows_ShouldAdmitOnlyTheTashkentCatalogsAndPropertyPages(string url, bool allowed)
     {
-        reader.Allows(new Uri(url)).Should().Be(allowed);
+        reader.IsAllowed(new Uri(url)).Should().Be(allowed);
     }
 
     [Fact]

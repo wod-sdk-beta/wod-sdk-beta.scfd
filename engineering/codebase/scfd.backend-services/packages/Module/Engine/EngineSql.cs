@@ -13,7 +13,7 @@ internal static class EngineSql
         + "finished_at, discovered, captured, unchanged, failed, pages, requests, bytes, fetch_outcome, completion_reason, message, new_posts, "
         + "trigger";
 
-    /// <summary>Holds <see cref="RunAttention.Matches"/> over a <c>scfd.runs</c> row, unqualified: failed, interrupted, or
+    /// <summary>Holds <see cref="RunAttention.IsMatch"/> over a <c>scfd.runs</c> row, unqualified: failed, interrupted, or
     /// partial for a reason other than the page or item limit. A <c>RunBrokerConformance</c> case ties the two.</summary>
     internal static readonly string RunNeedsAttention = "(status IN ('failed','interrupted') OR (status = 'partial' AND "
         + $"coalesce(completion_reason,'') NOT IN ('{SnakeCaseEnum<RunReason>.ToText(RunReason.PageLimit)}','{SnakeCaseEnum<RunReason>.ToText(RunReason.ItemLimit)}')))";

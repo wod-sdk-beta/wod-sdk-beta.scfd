@@ -113,7 +113,7 @@ internal static class PostgresSubjectRepository
     }
 
     /// <summary>Whether two subjects are kept apart.</summary>
-    internal static async Task<bool> KeptApartAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid left,
+    internal static async Task<bool> WasKeptApartAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid left,
         Guid right, CancellationToken ct) =>
         await PostSql.ScalarAsync(connection, transaction, """
             SELECT 1 FROM scfd.subject_keep_apart WHERE left_subject_id=LEAST(@left,@right)
@@ -263,9 +263,9 @@ internal static class PostgresSubjectRepository
     internal static async Task SaveOccurrencesAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, IEnumerable<OccurrenceRow> occurrences,
         DateTimeOffset now, CancellationToken ct)
     {
-        foreach (var occurrence in occurrences.Where(row => row.Deleted && !row.IsNew))
+        foreach (var occurrence in occurrences.Where(row => row.IsDeleted && !row.IsNew))
             await PostSql.ExecuteAsync(connection, transaction, "DELETE FROM scfd.subject_occurrences WHERE id=@id", ct, ("id", occurrence.Id));
-        foreach (var occurrence in occurrences.Where(row => !row.Deleted && (row.IsNew || row.Dirty)))
+        foreach (var occurrence in occurrences.Where(row => !row.IsDeleted && (row.IsNew || row.IsDirty)))
             await PostSql.ExecuteAsync(connection, transaction, """
                 INSERT INTO scfd.subject_occurrences(id,subject_id,label,starts,ends,precision,certainty,is_predicted,status,place,history,
                     created_at,updated_at)

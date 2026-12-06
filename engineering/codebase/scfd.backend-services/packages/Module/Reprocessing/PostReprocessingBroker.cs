@@ -40,7 +40,7 @@ internal sealed partial class PostReprocessingBroker(
         var useCases = request.UseCases.Count == 0 ? PostReprocessingConstants.UseCases
             : PostReprocessingConstants.UseCases.Where(request.UseCases.Contains).ToArray();
 
-        if (useCases.Contains(PostTagsConstants.UseCase) && !tagging.Enabled)
+        if (useCases.Contains(PostTagsConstants.UseCase) && !tagging.IsEnabled)
             return Result<PostRerunModel>.Fail(AppErrorFactory.Conflict(
                 $"Tagging is off in this host: set {PostTagsConstants.SectionName}:Enabled before re-running post-tags."));
 
@@ -115,7 +115,7 @@ internal sealed partial class PostReprocessingBroker(
         if (request.Expected is not (PostReprocessingConstants.ExpectedEmpty or PostReprocessingConstants.ExpectedCurrent))
             return Invalid<PostEvalSetModel>("Expected answers start empty or current.");
 
-        bool created = false;
+        bool isCreated = false;
         switch (await evals.GetSetAsync(request.Set, cancellationToken))
         {
             case Result<EvalSetModel>.Success { Value: var existing } when existing.UseCase != request.UseCase:
@@ -130,7 +130,7 @@ internal sealed partial class PostReprocessingBroker(
                     }, cancellationToken) is Result<EvalSetModel>.Failure { Error: var putError })
                     return Result<PostEvalSetModel>.Fail(putError);
 
-                created = true;
+                isCreated = true;
                 break;
             case Result<EvalSetModel>.Failure { Error: var error }:
                 return Result<PostEvalSetModel>.Fail(error);
@@ -139,7 +139,7 @@ internal sealed partial class PostReprocessingBroker(
         bool current = request.Expected == PostReprocessingConstants.ExpectedCurrent;
         var sampled = await PostgresReprocessingRepository.SampleAsync(dataSource, request.UseCase, [.. request.PostSourceIds.Distinct()],
             request.SinceUtc?.ToUniversalTime(), request.Sample, request.Seed, current, cancellationToken);
-        var present = created ? new HashSet<string>(StringComparer.Ordinal)
+        var present = isCreated ? new HashSet<string>(StringComparer.Ordinal)
             : (await evals.ListItemsAsync(request.Set, cancellationToken)).Match(
                 items => items.Select(item => item.Subject).OfType<string>().ToHashSet(StringComparer.Ordinal),
                 _ => new HashSet<string>(StringComparer.Ordinal));
@@ -163,7 +163,7 @@ internal sealed partial class PostReprocessingBroker(
 
         return Result<PostEvalSetModel>.Ok(new PostEvalSetModel
         {
-            Set = request.Set, UseCase = request.UseCase, IsCreated = created, Sampled = sampled.Count, Added = added.Count,
+            Set = request.Set, UseCase = request.UseCase, IsCreated = isCreated, Sampled = sampled.Count, Added = added.Count,
             Skipped = sampled.Count - added.Count, ItemIds = added,
         });
     }

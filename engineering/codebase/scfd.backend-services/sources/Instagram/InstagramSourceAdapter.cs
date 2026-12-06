@@ -15,7 +15,7 @@ public sealed class InstagramSourceAdapter(IOptions<InstagramOptions>? options =
     public PostSourceConfigurationModel DescribeConfiguration(PostSourceModel source)
     {
         InstagramOptions settings = options?.Value ?? new();
-        bool configured = Serves(source) && InstagramConfiguration.IsValid(settings);
+        bool configured = CanServe(source) && InstagramConfiguration.IsValid(settings);
         string? postSourceProfile = InstagramPublishers.TryReadPostSourceProfile(source.Handle, out _, out string profile) ? profile : null;
         return new()
         {
@@ -45,7 +45,7 @@ public sealed class InstagramSourceAdapter(IOptions<InstagramOptions>? options =
     /// <inheritdoc />
     public Result ValidatePipeline(PostSourceModel source, PipelineScope scope, PipelineLimits limits)
     {
-        if (!Serves(source) || !InstagramPublishers.TryReadProfile(scope.Url, out _, out var profile)
+        if (!CanServe(source) || !InstagramPublishers.TryReadProfile(scope.Url, out _, out var profile)
             || !InstagramPublishers.MatchesPostSource(source.Handle, profile) || scope.IsRestrictedToPath || scope.Parameters.Count > 0)
             return Result.Fail(RegistrationErrors.Invalid("Instagram pipelines require the source's public publisher profile URL, without query overrides or path restriction."));
         if (limits.PageSize is < 1 or > 50 || limits.MaxPages is < 1 or > PipelineConstants.MaxPagesCap)
@@ -71,7 +71,7 @@ public sealed class InstagramSourceAdapter(IOptions<InstagramOptions>? options =
     /// <inheritdoc />
     public PostSourceFamily Family => PostSourceFamily.Instagram;
     /// <inheritdoc />
-    public bool Serves(PostSourceModel source) => source.Family == Family
+    public bool CanServe(PostSourceModel source) => source.Family == Family
         && (InstagramPublishers.IsLegacyDomain(source.Handle) || InstagramPublishers.TryReadPostSourceProfile(source.Handle, out _, out _));
     /// <inheritdoc />
     public AdapterDescriptor Describe(PostSourceModel source) => new()

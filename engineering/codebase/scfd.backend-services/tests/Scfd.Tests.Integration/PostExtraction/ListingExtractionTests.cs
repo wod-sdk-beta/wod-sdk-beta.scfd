@@ -220,7 +220,7 @@ public sealed class ListingExtractionTests
 
         public PostSourceFamily Family => PostSourceFamily.Site;
 
-        public bool Serves(PostSourceModel source) => source.Family == Family && source.Handle == "olx.uz";
+        public bool CanServe(PostSourceModel source) => source.Family == Family && source.Handle == "olx.uz";
 
         public AdapterDescriptor Describe(PostSourceModel source) => new()
         {

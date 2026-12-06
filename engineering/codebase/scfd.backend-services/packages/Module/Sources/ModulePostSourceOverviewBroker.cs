@@ -62,7 +62,7 @@ internal sealed partial class ModulePostSourceOverviewBroker(
         var served = new Dictionary<Guid, ISourceAdapter?>();
         foreach (var source in sources)
         {
-            var adapter = adapters.LastOrDefault(candidate => candidate.Serves(source));
+            var adapter = adapters.LastOrDefault(candidate => candidate.CanServe(source));
 
             if (PostSourceAddress.Resolve(source, adapter?.Describe(source)) is not { } address)
                 return Result<IReadOnlyList<PostSourceOverviewModel>>.Fail(AppErrorFactory.Validation("The adapter's source address is invalid."));
@@ -145,7 +145,7 @@ internal sealed partial class ModulePostSourceOverviewBroker(
             || await registry.ListPipelinesAsync(cancellationToken) is not Result<IReadOnlyList<PipelineModel>>.Success { Value: var pipelines })
             return Result<PostSourcePostPage>.Fail(RegistrationErrors.PostSourceNotFound(postSourceId));
 
-        var adapter = adapters.LastOrDefault(candidate => candidate.Serves(source)) as IPostSourceConfigurationProvider;
+        var adapter = adapters.LastOrDefault(candidate => candidate.CanServe(source)) as IPostSourceConfigurationProvider;
         var started = PostSourcePostQuerySelection.Start(source, query, time.GetUtcNow(), pipelines, adapter);
 
         if (started is Result<PostSourcePostQuerySelection>.Failure { Error: var error })

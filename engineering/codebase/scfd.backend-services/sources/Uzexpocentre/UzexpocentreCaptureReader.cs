@@ -22,13 +22,13 @@ public sealed partial class UzexpocentreCaptureReader : ICaptureReader, IFetchDe
     public string Key => "uzexpocentre-uz";
 
     /// <inheritdoc />
-    public bool Allows(Uri destination) => destination.IsAbsoluteUri && destination.Scheme is "http" or "https"
+    public bool IsAllowed(Uri destination) => destination.IsAbsoluteUri && destination.Scheme is "http" or "https"
         && destination.IsDefaultPort && destination.UserInfo.Length == 0
         && destination.IdnHost is "uzexpocentre.uz" or "www.uzexpocentre.uz"
         && destination.AbsolutePath.TrimEnd('/') == "/en/menu/krgazmalar-rezhasi";
 
     /// <inheritdoc />
-    public bool CanRead(FetchedDocument document) => Allows(document.FinalUrl)
+    public bool CanRead(FetchedDocument document) => IsAllowed(document.FinalUrl)
         && (document.ContentType?.Contains("html", StringComparison.OrdinalIgnoreCase) ?? true);
 
     /// <inheritdoc />

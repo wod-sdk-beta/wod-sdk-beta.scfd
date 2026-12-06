@@ -208,7 +208,7 @@ public sealed class SelectorRulesTests
     [InlineData("style-fashion", "style-fashion/beauty", false)]
     public void AtOrUnder_ShouldRespectPathBoundaries(string node, string key, bool expected)
     {
-        SelectorRules.AtOrUnder(node, key).Should().Be(expected);
+        SelectorRules.IsAtOrUnder(node, key).Should().Be(expected);
     }
 
     [Theory]

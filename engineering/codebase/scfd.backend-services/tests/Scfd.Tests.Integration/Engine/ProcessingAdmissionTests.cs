@@ -378,7 +378,7 @@ public sealed class ProcessingAdmissionTests
         : ICaptureProcessor
     {
         public string Key => "fixture-model@1";
-        public bool RequiresAi => true;
+        public bool IsAiRequired => true;
         public List<(Guid CaptureId, int? PromptVersion)> Calls { get; } = [];
 
         public Task<AppError?> ValidateConfigurationAsync(PipelineStageOptions options, CancellationToken cancellationToken = default) =>
@@ -392,7 +392,7 @@ public sealed class ProcessingAdmissionTests
                 await beforeAnswer(cancellationToken);
 
             if (rejectedPromptVersion is { } rejected && input.PromptVersion == rejected)
-                return new(new StepResult { Outcome = FetchOutcome.UnexpectedContent }, Retryable: false);
+                return new(new StepResult { Outcome = FetchOutcome.UnexpectedContent }, CanRetry: false);
 
             return new(new StepResult { Outcome = FetchOutcome.Ok },
                 JsonSerializer.SerializeToElement(new { promptVersion = input.PromptVersion }));

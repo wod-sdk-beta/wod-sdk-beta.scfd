@@ -17,7 +17,7 @@ public sealed record PostSourceRunQuery
     public Guid? PipelineId { get; init; }
 
     /// <summary>Gets whether to keep only the runs that need attention (<see langword="true"/>) or only the others
-    /// (<see langword="false"/>); none keeps both. <see cref="RunAttention.Matches"/> decides.</summary>
+    /// (<see langword="false"/>); none keeps both. <see cref="RunAttention.IsMatch"/> decides.</summary>
     public bool? IsAttentionNeeded { get; init; }
 
     /// <summary>Gets the first moment of the half-open range <c>[From, To)</c> the runs finished in; none leaves the range
@@ -70,13 +70,13 @@ public sealed record PostSourceRunCounts(int All, int NeedsAttention, IReadOnlyL
 
     /// <summary>Counts the runs a query's filters keep.</summary>
     /// <param name="pipelineId">The pipeline filter; none keeps every pipeline.</param>
-    /// <param name="needsAttention">The attention filter; none keeps both.</param>
+    /// <param name="isAttentionNeeded">The attention filter; none keeps both.</param>
     /// <returns>The number of matching runs; zero for a pipeline the source does not have.</returns>
-    public int Matching(Guid? pipelineId, bool? needsAttention)
+    public int Matching(Guid? pipelineId, bool? isAttentionNeeded)
     {
         var rows = pipelineId is { } id ? Pipelines.Where(row => row.PipelineId == id) : Pipelines;
 
-        return needsAttention switch
+        return isAttentionNeeded switch
         {
             true => rows.Sum(row => row.NeedsAttention),
             false => rows.Sum(row => row.All - row.NeedsAttention),

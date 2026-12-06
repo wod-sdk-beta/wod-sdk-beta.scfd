@@ -130,7 +130,7 @@ internal static partial class VerbArguments
 
         if (existing is Result<UseCaseModel>.Success { Value: var useCase })
         {
-            if (Compatible(useCase, schema))
+            if (IsCompatible(useCase, schema))
                 return true;
 
             return refreshSchema && useCase is { PromptMode: PromptMode.Versioned, KeepOutputs: true }
@@ -145,7 +145,7 @@ internal static partial class VerbArguments
     }
 
     /// <summary>Whether a registered use case keeps versions and outputs and answers with <paramref name="schema"/>.</summary>
-    internal static bool Compatible(UseCaseModel useCase, string schema)
+    internal static bool IsCompatible(UseCaseModel useCase, string schema)
     {
         if (useCase is not { PromptMode: PromptMode.Versioned, KeepOutputs: true, OutputSchema: { } actual })
             return false;

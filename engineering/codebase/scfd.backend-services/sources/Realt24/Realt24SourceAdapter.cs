@@ -26,7 +26,7 @@ public sealed class Realt24SourceAdapter : ISourceAdapter, IPostSourceConfigurat
     public PostSourceFamily Family => PostSourceFamily.Site;
 
     /// <inheritdoc />
-    public bool Serves(PostSourceModel source)
+    public bool CanServe(PostSourceModel source)
     {
         return source.Family == Family && source.Handle == Host;
     }

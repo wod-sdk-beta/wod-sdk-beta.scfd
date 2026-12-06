@@ -17,7 +17,7 @@ public sealed class ScheduleProvisioningTests
     [Fact]
     public void EnabledCadence_ShouldReturnNull_WhenThePipelineWasTurnedOffAutomatically()
     {
-        var pipeline = Pipeline(Row(WorkKind.Capture, enabled: false), Row(WorkKind.Check, enabled: false)) with
+        var pipeline = Pipeline(Row(WorkKind.Capture, isEnabled: false), Row(WorkKind.Check, isEnabled: false)) with
         {
             AutoOff = new() { AtUtc = DateTimeOffset.UtcNow, RunId = Guid.NewGuid(), Failures = 10, Reason = FetchOutcome.Blocked },
         };
@@ -29,7 +29,7 @@ public sealed class ScheduleProvisioningTests
     [Fact]
     public void EnabledCadence_ShouldTurnOnTheDisabledRowsAndAddTheMissingOnes_WhenThePipelineHasNoAutoOff()
     {
-        var pipeline = Pipeline(Row(WorkKind.Capture, enabled: false));
+        var pipeline = Pipeline(Row(WorkKind.Capture, isEnabled: false));
 
         var cadence = ScheduleProvisioning.EnabledCadence(pipeline, Defaults);
 
@@ -40,7 +40,7 @@ public sealed class ScheduleProvisioningTests
     [Fact]
     public void EnabledCadence_ShouldReturnNull_WhenEveryRowIsAlreadyOn()
     {
-        var pipeline = Pipeline(Row(WorkKind.Capture, enabled: true), Row(WorkKind.Check, enabled: true));
+        var pipeline = Pipeline(Row(WorkKind.Capture, isEnabled: true), Row(WorkKind.Check, isEnabled: true));
 
         ScheduleProvisioning.EnabledCadence(pipeline, Defaults).Should().BeNull();
     }
@@ -48,7 +48,7 @@ public sealed class ScheduleProvisioningTests
     [Fact]
     public void EnabledCadence_ShouldKeepCaptureOff_WhenTheSectionRunsTheStagedPath()
     {
-        var pipeline = Pipeline(Row(WorkKind.Capture, enabled: false), Row(WorkKind.PostPreviewCapture, enabled: true));
+        var pipeline = Pipeline(Row(WorkKind.Capture, isEnabled: false), Row(WorkKind.PostPreviewCapture, isEnabled: true));
 
         var cadence = ScheduleProvisioning.EnabledCadence(pipeline, Defaults);
 
@@ -64,9 +64,9 @@ public sealed class ScheduleProvisioningTests
         Steps = new Dictionary<string, StepOverride>(), Schedules = schedules, CreatedAtUtc = DateTimeOffset.UtcNow,
     };
 
-    private static ScheduleModel Row(WorkKind kind, bool enabled) => new()
+    private static ScheduleModel Row(WorkKind kind, bool isEnabled) => new()
     {
         Id = Guid.NewGuid(), Kind = kind, Mode = ScheduleMode.Interval, Every = TimeSpan.FromHours(1),
-        TimeZone = "Asia/Tashkent", IsEnabled = enabled,
+        TimeZone = "Asia/Tashkent", IsEnabled = isEnabled,
     };
 }

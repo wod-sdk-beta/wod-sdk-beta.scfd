@@ -50,16 +50,16 @@ public sealed class SourceCategoryRefTests
     {
         var categories = new SourceCategories(CategoryFixture.Source, CategoryFixture.Map());
 
-        categories.Contains(new ApartmentsRef()).Should().BeTrue();
-        categories.Contains(new SourceCategoryRef("olx-uz", CategoryLayer.External, "jobs")).Should().BeTrue();
-        categories.Contains(new SourceCategoryRef("olx-uz", CategoryLayer.Internal, "jobs")).Should().BeFalse();
+        categories.HasMatch(new ApartmentsRef()).Should().BeTrue();
+        categories.HasMatch(new SourceCategoryRef("olx-uz", CategoryLayer.External, "jobs")).Should().BeTrue();
+        categories.HasMatch(new SourceCategoryRef("olx-uz", CategoryLayer.Internal, "jobs")).Should().BeFalse();
         categories.Resolve(new ApartmentsRef()).Should().BeOfType<InternalCategoryNode>()
             .Which.Merges.Should().Equal("real-estate/apartments");
         categories.Resolve(new SourceCategoryRef("olx-uz", CategoryLayer.External, "jobs/drivers"))
             .Should().BeOfType<SourceCategoryNode>().Which.Route.Should().Be("/rabota/voditeli/");
 
         var unknown = () => categories.Resolve(new SourceCategoryRef("olx-uz", CategoryLayer.Internal, "jobs"));
-        var foreign = () => categories.Contains(new SourceCategoryRef("birbir", CategoryLayer.Internal, "real-estate"));
+        var foreign = () => categories.HasMatch(new SourceCategoryRef("birbir", CategoryLayer.Internal, "real-estate"));
 
         unknown.Should().Throw<ArgumentException>().WithMessage("*internal tree of 'olx-uz' lacks*'jobs'*");
         foreign.Should().Throw<ArgumentException>().WithMessage("*'birbir'*not 'olx-uz'*");

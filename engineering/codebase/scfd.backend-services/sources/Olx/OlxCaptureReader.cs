@@ -36,7 +36,7 @@ public sealed partial class OlxCaptureReader : ICaptureReader, ILinkAvailability
     public string Key => "olx-uz";
 
     /// <inheritdoc />
-    public bool Allows(Uri destination)
+    public bool IsAllowed(Uri destination)
     {
         return OlxUrls.IsPublic(destination);
     }

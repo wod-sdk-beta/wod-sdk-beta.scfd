@@ -245,7 +245,7 @@ public sealed class EngineIsolationTests
 
         public string StepKey => "enumerate";
 
-        public bool ResumeAfterRateLimit => true;
+        public bool ShouldResumeAfterRateLimit => true;
 
         public Task<StepResult> ExecuteAsync(StepItem item, IStepContext context, CancellationToken cancellationToken = default)
         {

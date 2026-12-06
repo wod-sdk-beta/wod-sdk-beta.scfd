@@ -18,7 +18,7 @@ internal sealed class RentalTermsProcessor(IServiceProvider services) : ICapture
 
     public string Label => "Rental terms";
 
-    public bool RequiresAi => true;
+    public bool IsAiRequired => true;
 
     public AppError? ValidateConfiguration(PipelineStageOptions options) =>
         string.IsNullOrWhiteSpace(options.Model)

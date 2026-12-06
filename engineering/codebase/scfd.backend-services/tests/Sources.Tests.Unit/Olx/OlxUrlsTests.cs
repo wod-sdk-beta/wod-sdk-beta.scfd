@@ -12,7 +12,7 @@ public sealed class OlxUrlsTests
         var tree = OlxCategoryTrees.External;
 
         var refused = tree.Nodes
-            .Where(node => !reader.Allows(new Uri(tree.BaseUrl, node.Route)))
+            .Where(node => !reader.IsAllowed(new Uri(tree.BaseUrl, node.Route)))
             .Select(node => node.Route)
             .ToList();
 

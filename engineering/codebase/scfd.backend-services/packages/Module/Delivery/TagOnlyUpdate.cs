@@ -10,7 +10,7 @@ namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Delivery;
 /// <remarks>The revision is tag-only when its <c>base</c>, once <c>tags</c>, <c>eventKind</c>, <c>extras.postTags</c>
 /// and <c>extras.listingAi</c> are set aside on both sides, equals the received one. Anything else that moved, such as the
 /// title, the text, a price, a date or the media, makes it a content change that goes out.</remarks>
-internal static class TagOnlyChange
+internal static class TagOnlyUpdate
 {
     private const string TagsName = "tags";
     private const string EventKindName = "eventKind";

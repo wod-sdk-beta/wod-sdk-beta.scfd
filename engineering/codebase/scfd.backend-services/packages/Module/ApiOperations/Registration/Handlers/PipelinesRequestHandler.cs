@@ -39,9 +39,9 @@ internal sealed class PipelinesRequestHandler(IRegistrationBroker broker, Pipeli
 
         if (update.Limits is not null && !caller.IsOperator)
             return AppResult<PipelineModel>.Fail(AppErrorFactory.Forbidden("Only the operator sets a pipeline's limits."));
-        if (!caller.IsOperator && update.Schedules is { } schedules && SetsOperatorPacing(schedules, pipeline.Schedules))
+        if (!caller.IsOperator && update.Schedules is { } schedules && IsSettingOperatorPacing(schedules, pipeline.Schedules))
             return AppResult<PipelineModel>.Fail(AppErrorFactory.Forbidden(OperatorPacing));
-        if (!caller.IsOperator && NamesAnotherPort(update.Scope, pipeline.Scope))
+        if (!caller.IsOperator && IsNamingAnotherPort(update.Scope, pipeline.Scope))
             return AppResult<PipelineModel>.Fail(AppErrorFactory.Forbidden(OperatorPort));
 
         return (await broker.UpdatePipelineAsync(pipelineId, update, ct)).ToAppResult();
@@ -86,7 +86,7 @@ internal sealed class PipelinesRequestHandler(IRegistrationBroker broker, Pipeli
         if (await VisibleAsync(pipelineId, ct, resolvedCaller) is not { } scope)
             return AppResult<bool>.Fail(RegistrationErrors.PipelineNotFound(pipelineId));
 
-        if (resolvedCaller is not { IsOperator: true } && SetsOperatorPacing([schedule], scope.Pipeline.Schedules))
+        if (resolvedCaller is not { IsOperator: true } && IsSettingOperatorPacing([schedule], scope.Pipeline.Schedules))
             return AppResult<bool>.Fail(AppErrorFactory.Forbidden(OperatorPacing));
 
         return (await stages.SaveAsync(scope.Pipeline, scope.PostSource, schedule, seedOnly: false, ct)).ToAppResult();
@@ -104,7 +104,7 @@ internal sealed class PipelinesRequestHandler(IRegistrationBroker broker, Pipeli
         return AppResult<IReadOnlyList<PipelineDiscoveryModel>>.Ok(await stages.DiscoveriesAsync(pipelineId, state, offset, limit, ct));
     }
 
-    private static bool SetsOperatorPacing(IReadOnlyList<ScheduleDeclaration> schedules, IReadOnlyList<ScheduleModel> stored) =>
+    private static bool IsSettingOperatorPacing(IReadOnlyList<ScheduleDeclaration> schedules, IReadOnlyList<ScheduleModel> stored) =>
         schedules.Any(schedule =>
         {
             var current = stored.FirstOrDefault(row => row.Kind == schedule.Kind)?.Stage;
@@ -113,7 +113,7 @@ internal sealed class PipelinesRequestHandler(IRegistrationBroker broker, Pipeli
 
     /// <summary>Tells whether a scope URL names a port other than its scheme's default that <paramref name="stored"/> does
     /// not already name for the same scheme and host.</summary>
-    private static bool NamesAnotherPort(PipelineScope? scope, PipelineScope? stored) =>
+    private static bool IsNamingAnotherPort(PipelineScope? scope, PipelineScope? stored) =>
         Uri.TryCreate(scope?.Url?.Trim(), UriKind.Absolute, out var url) && !url.IsDefaultPort
         && !(Uri.TryCreate(stored?.Url?.Trim(), UriKind.Absolute, out var kept) && kept.Scheme == url.Scheme
              && kept.Port == url.Port && string.Equals(kept.IdnHost, url.IdnHost, StringComparison.OrdinalIgnoreCase));
@@ -137,9 +137,9 @@ internal sealed class PipelinesRequestHandler(IRegistrationBroker broker, Pipeli
 
         if (!caller.IsOperator)
         {
-            if (SetsOperatorPacing(declaration.Schedules, []))
+            if (IsSettingOperatorPacing(declaration.Schedules, []))
                 return AppResult<PipelineModel>.Fail(AppErrorFactory.Forbidden(OperatorPacing));
-            if (NamesAnotherPort(declaration.Scope, null))
+            if (IsNamingAnotherPort(declaration.Scope, null))
                 return AppResult<PipelineModel>.Fail(AppErrorFactory.Forbidden(OperatorPort));
         }
 

@@ -82,7 +82,7 @@ public sealed class PipelineStages(
     /// <summary>Reads the three stages for an already authorized source section.</summary>
     public async Task<IReadOnlyList<PipelineStageModel>> ListAsync(PipelineModel pipeline, PostSourceModel source, CancellationToken ct)
     {
-        var adapter = adapters.LastOrDefault(item => item.Serves(source));
+        var adapter = adapters.LastOrDefault(item => item.CanServe(source));
         var descriptor = Describe(adapter, source);
         await using var connection = await database.OpenConnectionAsync(ct);
         var recent = new List<RunModel>();
@@ -226,7 +226,7 @@ public sealed class PipelineStages(
                 if (reader.GetBoolean(2))
                     return seedOnly ? Result<bool>.Ok(false) : Invalid(RegistrationRules.SchedulePathConflict);
                 if (schedule.Kind == WorkKind.PostPreviewCapture
-                    && RunPlanner.DiscoverySection(adapters.LastOrDefault(adapter => adapter.Serves(source)), source, pipeline.Scope) is null)
+                    && RunPlanner.DiscoverySection(adapters.LastOrDefault(adapter => adapter.CanServe(source)), source, pipeline.Scope) is null)
                     return Invalid("This pipeline has no published discovery catalog.");
             }
         }
@@ -294,10 +294,10 @@ public sealed class PipelineStages(
 
     /// <summary>Lists the claims of an authorized run, with the operations inside each attempt.</summary>
     public async Task<IReadOnlyList<RunAttemptModel>> AuditAsync(Guid runId, int offset, int limit, CancellationToken ct,
-        bool newestFirst = false)
+        bool isNewestFirst = false)
     {
         await using var connection = await database.OpenConnectionAsync(ct);
-        string ordering = newestFirst ? "a.started_at DESC,a.work_item_id DESC,a.attempt DESC"
+        string ordering = isNewestFirst ? "a.started_at DESC,a.work_item_id DESC,a.attempt DESC"
             : "a.started_at,a.work_item_id,a.attempt";
         await using var command = EngineSql.Command(connection, null, $"""
             SELECT a.work_item_id,w.step,COALESCE(w.payload->>'url',w.target),a.attempt,a.started_at,a.finished_at,

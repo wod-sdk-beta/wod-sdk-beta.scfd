@@ -8,7 +8,7 @@ namespace Scfd.Infrastructure.Media.Policies;
 /// The guarded fetcher still checks public IPs, redirects and host pacing; web images also obey robots rules.</summary>
 internal sealed class PostSourceAssetDestination(string host, bool instagram, IReadOnlyList<string>? domains = null) : IFetchDestinationPolicy
 {
-    public bool Allows(Uri destination) => destination.Scheme == Uri.UriSchemeHttps
+    public bool IsAllowed(Uri destination) => destination.Scheme == Uri.UriSchemeHttps
         && destination.IsDefaultPort && destination.UserInfo.Length == 0
         && (instagram
             ? !destination.Query.Contains("access_token", StringComparison.OrdinalIgnoreCase)

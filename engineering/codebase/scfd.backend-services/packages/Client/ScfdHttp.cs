@@ -40,12 +40,12 @@ internal static class ScfdHttp
             .LastOrDefault(descriptor => descriptor.ServiceType == typeof(ScfdClientRegistration))
             ?.ImplementationInstance as ScfdClientRegistration;
 
-        return builder.WithCredentials(registration is { UsesIdentity: true }, Options.DefaultName);
+        return builder.WithCredentials(registration is { IsUsingIdentity: true }, Options.DefaultName);
     }
 
-    internal static IHttpClientBuilder WithCredentials(this IHttpClientBuilder builder, bool usesIdentity, string optionsName)
+    internal static IHttpClientBuilder WithCredentials(this IHttpClientBuilder builder, bool isUsingIdentity, string optionsName)
     {
-        if (!usesIdentity)
+        if (!isUsingIdentity)
             return builder;
 
         builder.Services.AddOptions<OAuth2ClientCredentialsOptions>(builder.Name)
@@ -60,5 +60,5 @@ internal static class ScfdHttp
 
 /// <summary>Records, when <c>AddScfdClient</c> runs, whether its settings name an Identity client, so every broker
 /// registered after it takes the same credential.</summary>
-/// <param name="UsesIdentity">Whether the client takes client-credentials tokens.</param>
-internal sealed record ScfdClientRegistration(bool UsesIdentity);
+/// <param name="IsUsingIdentity">Whether the client takes client-credentials tokens.</param>
+internal sealed record ScfdClientRegistration(bool IsUsingIdentity);

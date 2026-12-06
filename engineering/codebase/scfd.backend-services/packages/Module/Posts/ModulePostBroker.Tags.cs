@@ -23,7 +23,7 @@ internal sealed record PostTagsRecord(
     bool IsExplicit = false);
 
 /// <summary>Represents what storing an answer did to the post.</summary>
-internal sealed record PostTagsWriteResult(bool Stored, int? NewRevision);
+internal sealed record PostTagsWriteResult(bool IsStored, int? NewRevision);
 
 internal sealed partial class ModulePostBroker
 {
@@ -156,7 +156,7 @@ internal sealed partial class ModulePostBroker
     private async Task<StoredPostTags?> WriteImpliedTagsAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid postId, WoW.Two.Sdk.Beta.Be.Scfd.Extraction.PostEnvelope resolved, IReadOnlyDictionary<string, Guid> provenance, byte[] contentHash,
         int bump, DateTimeOffset now, CancellationToken ct)
     {
-        if (!tagging.Enabled || !PostTagsContent.HasContent(resolved)
+        if (!tagging.IsEnabled || !PostTagsContent.HasContent(resolved)
             || await PostSql.ScalarAsync(connection, transaction,
                 "SELECT 1 FROM scfd.post_tags WHERE post_id=@post AND content_hash=@hash AND status='done'", ct,
                 ("post", postId), ("hash", contentHash)) is not null)
@@ -189,7 +189,7 @@ internal sealed partial class ModulePostBroker
     /// <returns>Whether the post's current title and text now have tags a rule wrote, so no model need tag them.</returns>
     internal async Task<bool> ApplyImpliedTagsAsync(Guid postId, CancellationToken ct)
     {
-        if (!tagging.Enabled)
+        if (!tagging.IsEnabled)
             return false;
 
         await using var connection = await dataSource.OpenConnectionAsync(ct);
@@ -224,7 +224,7 @@ internal sealed partial class ModulePostBroker
     private async Task QueueTagsAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid postId,
         WoW.Two.Sdk.Beta.Be.Scfd.Extraction.PostEnvelope resolved, byte[] contentHash, DateTimeOffset now, CancellationToken ct)
     {
-        if (!tagging.Enabled || !PostTagsContent.HasContent(resolved))
+        if (!tagging.IsEnabled || !PostTagsContent.HasContent(resolved))
             return;
 
         await PostSql.ExecuteAsync(connection, transaction, $"""

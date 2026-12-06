@@ -281,7 +281,7 @@ public sealed class AnonsCaptureReaderTests
     [InlineData("https://anons.uz.attacker.example/ru/events", false)]
     public void Allows_ShouldKeepFetchesAndRedirectsOnItsKnownPublicRoutes(string url, bool expected)
     {
-        new AnonsCaptureReader().Allows(new Uri(url)).Should().Be(expected);
+        new AnonsCaptureReader().IsAllowed(new Uri(url)).Should().Be(expected);
     }
 
     [Fact]

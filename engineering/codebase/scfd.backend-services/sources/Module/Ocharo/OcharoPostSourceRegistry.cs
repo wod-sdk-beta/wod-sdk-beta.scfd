@@ -190,9 +190,9 @@ public sealed partial record OcharoPostSourceRegistry
         internal static CaptureCadence Default { get; } = new(ScheduleMode.Cron, "0 1,7,13,19 * * *");
 
         /// <summary>Returns the capture schedule row, live or disabled.</summary>
-        internal ScheduleDeclaration Declare(bool enabled) => new()
+        internal ScheduleDeclaration Declare(bool isEnabled) => new()
         {
-            Kind = WorkKind.Capture, Mode = Mode, Cron = Cron, Every = Every, TimeZone = TimeZone, IsEnabled = enabled,
+            Kind = WorkKind.Capture, Mode = Mode, Cron = Cron, Every = Every, TimeZone = TimeZone, IsEnabled = isEnabled,
         };
     }
 

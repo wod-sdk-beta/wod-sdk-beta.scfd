@@ -22,7 +22,7 @@ public sealed partial class HataSourceAdapter : ISourceAdapter, IPostSourceConfi
     public PostSourceFamily Family => PostSourceFamily.Site;
 
     /// <inheritdoc />
-    public bool Serves(PostSourceModel source)
+    public bool CanServe(PostSourceModel source)
     {
         return source.Family == Family && source.Handle == Host;
     }

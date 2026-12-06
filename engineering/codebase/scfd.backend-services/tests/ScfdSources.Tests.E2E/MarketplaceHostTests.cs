@@ -402,7 +402,7 @@ public sealed class MarketplaceHostTests
             var url = request.Uri.AbsoluteUri;
             Requests.Add(url);
             request.RobotsPolicy.Should().Be(RobotsPolicy.Obey);
-            request.DestinationPolicy!.Allows(new Uri(BirBirSourceAdapter.RentalCatalog + "?page=2")).Should().BeFalse();
+            request.DestinationPolicy!.IsAllowed(new Uri(BirBirSourceAdapter.RentalCatalog + "?page=2")).Should().BeFalse();
             var body = url switch
             {
                 BirBirSourceAdapter.RentalCatalog => $"<main><div data-testid='announcements_list'><div data-testid='feed_item-1'><a href='{BirBirListingUrl}'>Rental</a></div></div></main>",

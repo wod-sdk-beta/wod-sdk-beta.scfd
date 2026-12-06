@@ -22,16 +22,16 @@ public sealed partial class BirBirCaptureReader : ICaptureReader, IFetchDestinat
     public string Key => "birbir-uz";
 
     /// <inheritdoc />
-    public bool Allows(Uri destination) =>
+    public bool IsAllowed(Uri destination) =>
         BirBirListingUrls.IsCatalog(destination) || BirBirListingUrls.ListingId(destination) is not null;
 
     /// <inheritdoc />
-    public bool CanRead(FetchedDocument document) => Allows(document.FinalUrl);
+    public bool CanRead(FetchedDocument document) => IsAllowed(document.FinalUrl);
 
     /// <inheritdoc />
     public async Task<Result<CaptureReadResult>> ReadAsync(FetchedDocument document, CancellationToken cancellationToken = default)
     {
-        if (!CanRead(document) || !Allows(document.RequestUrl) || document.StatusCode != 200
+        if (!CanRead(document) || !IsAllowed(document.RequestUrl) || document.StatusCode != 200
             || document.ContentType?.StartsWith("text/html", StringComparison.OrdinalIgnoreCase) != true)
             return Invalid("Expected an HTML response from a BirBir apartment rental page.");
 

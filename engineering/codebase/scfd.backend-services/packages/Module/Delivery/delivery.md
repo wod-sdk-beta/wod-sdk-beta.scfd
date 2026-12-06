@@ -35,9 +35,9 @@
 - every pulled event names its subscription's `pipelineId`; tag, keyword and selector subscriptions leave it null
 - a stored event projection that carries the `mapping` stamp renders again through the current `EventSchemaMapper`, so
   every revision reads with camelCase string enums; a reader's own projection, without the stamp, is sent as stored
-- a filter whose `IDeliveryPostFilter.IgnoresTagOnlyChange` is true (`marketplace-listing-v1`) goes without the `post.changed` of a
+- a filter whose `IDeliveryPostFilter.ShouldIgnoreTagOnlyUpdate` is true (`marketplace-listing-v1`) goes without the `post.changed` of a
   revision that differs from the subscription's newest received snapshot only in `tags`, `eventKind`, `extras.postTags`
-  and `extras.listingAi` (`TagOnlyChange`): whatever wrote the tags, the post's revision rises and nothing is delivered. A
+  and `extras.listingAi` (`TagOnlyUpdate`): whatever wrote the tags, the post's revision rises and nothing is delivered. A
   changed title, text, price, date, media or state still is; selector subscriptions and other filters are untouched
 - a done `extract-listing` answer is delivered as `post.extracted` (`DeliveryEventWriter.AppendExtractedAsync`), written by the
   Posts lane in the answer's transaction: to each active channel subscription that already holds the post (an earlier
@@ -71,5 +71,5 @@ selectors.
 - State: `SetStateAsync` swaps `active` and `suspended`, takes any state to `archived`, and refuses a way out of
   `archived`; only an active subscription receives writes, and an archived one frees its name.
 - Read: `PullAsync` renders `DeliveryEvent.Match` from `matched` and sets the payload's top-level `context` to its stored
-  context, after the schema's render; a registered `ISelectorChangeHook` runs after each committed subscribe or change
+  context, after the schema's render; a registered `ISelectorUpdateHook` runs after each committed subscribe or change
   with the subscription and the window, and a hook that throws is logged and ignored.

@@ -472,7 +472,7 @@ public sealed class SubscriptionOperationsTests
     {
         public string Key => FilterKey;
 
-        public bool Matches(PostEnvelope envelope)
+        public bool IsMatch(PostEnvelope envelope)
         {
             if (envelope.Title?.Contains("explode", StringComparison.OrdinalIgnoreCase) is true)
                 throw new InvalidOperationException("The filter failed.");

@@ -84,7 +84,7 @@ public sealed class SubscriptionSelectorMatcherTests
             Expect(result, SelectorVerdict.Match, "type:event", "topic:" + term);
         else
             Expect(result, SelectorVerdict.NoMatch, "no-subject");
-        SelectorRules.TokenMatch(topic, term).Should().Be(matches);
+        SelectorRules.IsTokenMatch(topic, term).Should().Be(matches);
     }
 
     [Fact]
@@ -287,7 +287,7 @@ public sealed class SubscriptionSelectorMatcherTests
     public void Choose_ShouldAppendPostNew_WhenUnseenAndMatching()
     {
         foreach (DeliveryEventType type in ContentTypes)
-            SubscriptionSelectorMatcher.Choose(type, SelectorVerdict.Match, seen: false, unmatched: false, stateChanged: false)
+            SubscriptionSelectorMatcher.Choose(type, SelectorVerdict.Match, wasSeen: false, isUnmatched: false, isStateUpdated: false)
                 .Should().Be(DeliveryEventType.PostNew, "{0} is a content write", type);
     }
 
@@ -300,7 +300,7 @@ public sealed class SubscriptionSelectorMatcherTests
     public void Choose_ShouldAppendNothing_WhenUnseenAndLifecycle(DeliveryEventType type)
     {
         foreach (var verdict in Enum.GetValues<SelectorVerdict>())
-            SubscriptionSelectorMatcher.Choose(type, verdict, seen: false, unmatched: false, stateChanged: true)
+            SubscriptionSelectorMatcher.Choose(type, verdict, wasSeen: false, isUnmatched: false, isStateUpdated: true)
                 .Should().BeNull($"{type} with {verdict}");
     }
 
@@ -310,7 +310,7 @@ public sealed class SubscriptionSelectorMatcherTests
     public void Choose_ShouldAppendNothing_WhenUnseenAndNotMatching(SelectorVerdict verdict)
     {
         foreach (DeliveryEventType type in ContentTypes.Concat(LifecycleTypes))
-            SubscriptionSelectorMatcher.Choose(type, verdict, seen: false, unmatched: false, stateChanged: true)
+            SubscriptionSelectorMatcher.Choose(type, verdict, wasSeen: false, isUnmatched: false, isStateUpdated: true)
                 .Should().BeNull("an unseen post is not admitted by {0}", type);
     }
 
@@ -319,7 +319,7 @@ public sealed class SubscriptionSelectorMatcherTests
     {
         foreach (DeliveryEventType type in ContentTypes.Concat(LifecycleTypes))
             foreach (bool unmatched in new[] { false, true })
-                SubscriptionSelectorMatcher.Choose(type, SelectorVerdict.Match, seen: true, unmatched, stateChanged: false)
+                SubscriptionSelectorMatcher.Choose(type, SelectorVerdict.Match, wasSeen: true, unmatched, isStateUpdated: false)
                     .Should().Be(type, $"{type}, unmatched {unmatched}");
     }
 
@@ -329,7 +329,7 @@ public sealed class SubscriptionSelectorMatcherTests
         foreach (DeliveryEventType type in LifecycleTypes)
             foreach (var verdict in Enum.GetValues<SelectorVerdict>())
                 foreach (bool unmatched in new[] { false, true })
-                    SubscriptionSelectorMatcher.Choose(type, verdict, seen: true, unmatched, stateChanged: false)
+                    SubscriptionSelectorMatcher.Choose(type, verdict, wasSeen: true, unmatched, isStateUpdated: false)
                         .Should().Be(type, $"{type}, {verdict}, unmatched {unmatched}");
     }
 
@@ -340,7 +340,7 @@ public sealed class SubscriptionSelectorMatcherTests
     {
         foreach (DeliveryEventType type in ContentTypes)
             foreach (bool stateChanged in new[] { false, true })
-                SubscriptionSelectorMatcher.Choose(type, verdict, seen: true, unmatched: true, stateChanged)
+                SubscriptionSelectorMatcher.Choose(type, verdict, wasSeen: true, isUnmatched: true, stateChanged)
                     .Should().BeNull($"{type}, state changed {stateChanged}");
     }
 
@@ -348,7 +348,7 @@ public sealed class SubscriptionSelectorMatcherTests
     public void Choose_ShouldAppendPostUnmatched_WhenAHeldPostStopsMatching()
     {
         foreach (DeliveryEventType type in ContentTypes)
-            SubscriptionSelectorMatcher.Choose(type, SelectorVerdict.NoMatch, seen: true, unmatched: false, stateChanged: false)
+            SubscriptionSelectorMatcher.Choose(type, SelectorVerdict.NoMatch, wasSeen: true, isUnmatched: false, isStateUpdated: false)
                 .Should().Be(DeliveryEventType.PostUnmatched, "{0} fails the selector", type);
     }
 
@@ -357,8 +357,8 @@ public sealed class SubscriptionSelectorMatcherTests
     {
         foreach (DeliveryEventType type in ContentTypes)
         {
-            SubscriptionSelectorMatcher.Choose(type, SelectorVerdict.Pending, seen: true, unmatched: false, stateChanged: true).Should().Be(type);
-            SubscriptionSelectorMatcher.Choose(type, SelectorVerdict.Pending, seen: true, unmatched: false, stateChanged: false).Should().BeNull();
+            SubscriptionSelectorMatcher.Choose(type, SelectorVerdict.Pending, wasSeen: true, isUnmatched: false, isStateUpdated: true).Should().Be(type);
+            SubscriptionSelectorMatcher.Choose(type, SelectorVerdict.Pending, wasSeen: true, isUnmatched: false, isStateUpdated: false).Should().BeNull();
         }
     }
 

@@ -43,7 +43,7 @@ internal static class SubjectEventLog
 {
     /// <summary>Takes the state the feed compares a change against.</summary>
     internal static SubjectSnapshot Take(SubjectRow subject, IEnumerable<OccurrenceRow> rows) =>
-        new(subject.Status, subject.Cadence, Price(subject), rows.Where(row => !row.Deleted).ToDictionary(row => row.Id, Model));
+        new(subject.Status, subject.Cadence, Price(subject), rows.Where(row => !row.IsDeleted).ToDictionary(row => row.Id, Model));
 
     /// <summary>Lists the events a change made, in the order a consumer applies them.</summary>
     /// <param name="before">The state before the change; null for a subject the change created.</param>
@@ -58,7 +58,7 @@ internal static class SubjectEventLog
             events.Add(Event(SubjectEventType.SubjectCreated, subject, postId, at));
 
         var known = before?.Occurrences ?? new Dictionary<Guid, OccurrenceModel>();
-        var live = rows.Where(row => !row.Deleted && row.SubjectId == subject.Id).OrderBy(row => row.Starts).ThenBy(row => row.Id).ToList();
+        var live = rows.Where(row => !row.IsDeleted && row.SubjectId == subject.Id).OrderBy(row => row.Starts).ThenBy(row => row.Id).ToList();
         var liveIds = live.Select(row => row.Id).ToHashSet();
         var withdrawn = new Queue<OccurrenceModel>(known.Values.Where(old => old.IsPredicted && !liveIds.Contains(old.Id))
             .OrderBy(old => old.Starts).ThenBy(old => old.Id));

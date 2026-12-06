@@ -34,7 +34,7 @@ public sealed class OcharoPostSourcesTests
     [InlineData("New designer collection", "New clothes in the shop", false)]
     public void Filter_requires_subject_and_opportunity(string title, string text, bool expected)
     {
-        new OcharoFashionFilter().Matches(Envelope(title, text)).Should().Be(expected);
+        new OcharoFashionFilter().IsMatch(Envelope(title, text)).Should().Be(expected);
     }
 
     [Fact]
@@ -47,8 +47,8 @@ public sealed class OcharoPostSourcesTests
                 ["schemaOrg"] = JsonSerializer.SerializeToElement(new { afisha = new { recordKind = "article" } }),
             },
         };
-        new OcharoFashionFilter().Matches(envelope).Should().BeFalse();
-        new OcharoFashionFilter().Matches(Envelope("Fashion Week", "Fashion show") with { Kind = PostKind.News }).Should().BeFalse();
+        new OcharoFashionFilter().IsMatch(envelope).Should().BeFalse();
+        new OcharoFashionFilter().IsMatch(Envelope("Fashion Week", "Fashion show") with { Kind = PostKind.News }).Should().BeFalse();
     }
 
     [Fact]

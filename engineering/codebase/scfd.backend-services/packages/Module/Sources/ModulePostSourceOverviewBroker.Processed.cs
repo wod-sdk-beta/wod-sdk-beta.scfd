@@ -35,7 +35,7 @@ internal sealed partial class ModulePostSourceOverviewBroker
             || await registry.ListPipelinesAsync(cancellationToken) is not Result<IReadOnlyList<PipelineModel>>.Success { Value: var pipelines })
             return Result<PostSourceProcessedPage>.Fail(RegistrationErrors.PostSourceNotFound(postSourceId));
 
-        var adapter = adapters.LastOrDefault(candidate => candidate.Serves(source)) as IPostSourceConfigurationProvider;
+        var adapter = adapters.LastOrDefault(candidate => candidate.CanServe(source)) as IPostSourceConfigurationProvider;
         var started = PostSourceProcessedQuerySelection.Start(source, query, time.GetUtcNow(), pipelines, adapter);
 
         if (started is Result<PostSourceProcessedQuerySelection>.Failure { Error: var error })

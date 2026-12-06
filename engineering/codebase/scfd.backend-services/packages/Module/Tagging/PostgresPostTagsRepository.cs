@@ -13,16 +13,16 @@ namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Tagging;
 
 /// <summary>Represents a post as the pass reads it: the post, the strictest model-processing mode of the sources supplying
 /// its title and text, and the section hint for <c>sourceCategory</c>.</summary>
-internal sealed record PostTagsSubject(PostModel Post, bool Current, ModelProcessingMode Mode, string? Section, string? SectionUrl = null, Guid? PostSourceId = null)
+internal sealed record PostTagsSubject(PostModel Post, bool IsCurrent, ModelProcessingMode Mode, string? Section, string? SectionUrl = null, Guid? PostSourceId = null)
 {
     /// <summary>Gets whether work nobody named may send the post to a model: every source is <c>auto</c>.</summary>
-    internal bool Automatic => Mode == ModelProcessingMode.Auto;
+    internal bool IsAutomatic => Mode == ModelProcessingMode.Auto;
 
     /// <summary>Gets whether an operator who names the post may send it to a model: no source is <c>off</c>.</summary>
-    internal bool Explicit => Mode != ModelProcessingMode.Off;
+    internal bool IsExplicit => Mode != ModelProcessingMode.Off;
 
     /// <summary>Gets whether a queued row may run: an automatic one needs <c>auto</c>, an explicit one any mode but <c>off</c>.</summary>
-    internal bool Allows(bool explicitRow) => explicitRow ? Explicit : Automatic;
+    internal bool IsAllowed(bool explicitRow) => explicitRow ? IsExplicit : IsAutomatic;
 }
 
 /// <summary>Represents one claimed queue row; a re-run's row carries its run and whether an operator named the post.</summary>

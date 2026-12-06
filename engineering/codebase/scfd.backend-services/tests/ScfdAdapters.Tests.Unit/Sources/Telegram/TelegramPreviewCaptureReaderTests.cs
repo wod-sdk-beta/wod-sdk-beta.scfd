@@ -239,7 +239,7 @@ public sealed class TelegramPreviewCaptureReaderTests
     [InlineData("https://t.me/s/demo_channel#top", false)]
     public void Only_a_channels_preview_page_is_a_supported_destination(string url, bool allowed)
     {
-        Reader.Allows(new Uri(url)).Should().Be(allowed);
+        Reader.IsAllowed(new Uri(url)).Should().Be(allowed);
         Reader.CanRead(Document("<html></html>", url)).Should().Be(allowed);
     }
 

@@ -101,11 +101,11 @@ public sealed class RulesPostExtractor : IPostExtractor
                             author = new() { Name = ReaderSupport.String(seller, "name"), Url = ReaderSupport.Url(new Uri(capture.Url), ReaderSupport.String(seller, "url")) };
                     }
                     var raw = ReaderSupport.String(offer, "price");
-                    if (ExtractionRules.Amount(raw, out var amount))
+                    if (ExtractionRules.IsAmount(raw, out var amount))
                         prices.Add(new() { Amount = amount, Currency = ReaderSupport.String(offer, "priceCurrency"), Free = amount == 0, Raw = raw, Role = hasEvent ? PriceRole.Ticket : PriceRole.Listed });
-                    else if (ExtractionRules.Amount(ReaderSupport.String(offer, "lowPrice"), out var low))
+                    else if (ExtractionRules.IsAmount(ReaderSupport.String(offer, "lowPrice"), out var low))
                     {
-                        var hasHigh = ExtractionRules.Amount(ReaderSupport.String(offer, "highPrice"), out var high);
+                        var hasHigh = ExtractionRules.IsAmount(ReaderSupport.String(offer, "highPrice"), out var high);
                         prices.Add(new() { Min = low, Max = hasHigh ? high : null, Currency = ReaderSupport.String(offer, "priceCurrency"), Role = hasEvent ? PriceRole.Ticket : PriceRole.Listed });
                     }
                     if (ReaderSupport.Url(new Uri(capture.Url), ReaderSupport.String(offer, "url")) is { } offerUrl)

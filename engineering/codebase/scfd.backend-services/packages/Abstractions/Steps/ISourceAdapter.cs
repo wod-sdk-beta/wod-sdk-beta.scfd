@@ -17,7 +17,7 @@ public interface ISourceAdapter
     /// <summary>Tells whether the adapter serves a source; the most specific serving adapter wins.</summary>
     /// <param name="source">The registered source.</param>
     /// <returns><c>true</c> when the adapter can read the source.</returns>
-    bool Serves(PostSourceModel source);
+    bool CanServe(PostSourceModel source);
 
     /// <summary>Declares the adapter's steps and plans for a source.</summary>
     /// <param name="source">The registered source, with its capability policy.</param>

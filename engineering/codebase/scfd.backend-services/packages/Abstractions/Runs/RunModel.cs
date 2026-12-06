@@ -45,7 +45,7 @@ public sealed record RunModel
     public RunReason? CompletionReason { get; init; }
     /// <summary>Gets the latest progress message.</summary>
     public string? Message { get; init; }
-    /// <summary>Gets whether the run needs a person's attention, by <see cref="RunAttention.Matches"/>: it failed, it was
+    /// <summary>Gets whether the run needs a person's attention, by <see cref="RunAttention.IsMatch"/>: it failed, it was
     /// interrupted, or it stopped partway for a reason other than its page or item limit.</summary>
-    public bool IsAttentionNeeded => RunAttention.Matches(Status, CompletionReason);
+    public bool IsAttentionNeeded => RunAttention.IsMatch(Status, CompletionReason);
 }

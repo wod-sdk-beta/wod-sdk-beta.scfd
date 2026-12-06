@@ -40,10 +40,10 @@ internal static class CaptureProcessors
 
     private static AppError? PostSourceError(ICaptureProcessor? processor, PostSourceModel source, bool automatic) =>
         processor is null ? AppErrorFactory.Conflict("The capture processor is unavailable.")
-        : !processor.Serves(source) ? AppErrorFactory.Validation("This processor does not support the selected source.")
-        : processor.RequiresAi && source.ModelProcessing == ModelProcessingMode.Off
+        : !processor.CanServe(source) ? AppErrorFactory.Validation("This processor does not support the selected source.")
+        : processor.IsAiRequired && source.ModelProcessing == ModelProcessingMode.Off
             ? AppErrorFactory.Forbidden("Model processing is disabled for this source.")
-        : processor.RequiresAi && automatic && source.ModelProcessing != ModelProcessingMode.Auto
+        : processor.IsAiRequired && automatic && source.ModelProcessing != ModelProcessingMode.Auto
             ? AppErrorFactory.Forbidden("Model processing is manual for this source: start the Post Content Processing stage by hand.")
         : null;
 
@@ -54,7 +54,7 @@ internal static class CaptureProcessors
     /// <summary>Lists the registered processors by key, each once, with the name the console shows.</summary>
     internal static IReadOnlyDictionary<string, string> PublicLabels(IServiceProvider services, PostSourceModel source) =>
         new SortedDictionary<string, string>(services.GetKeyedServices<ICaptureProcessor>(KeyedService.AnyKey)
-            .Where(processor => processor.Serves(source))
+            .Where(processor => processor.CanServe(source))
             .DistinctBy(processor => processor.Key, StringComparer.Ordinal)
             .ToDictionary(processor => processor.Key, processor => processor.Label, StringComparer.Ordinal), StringComparer.Ordinal);
 

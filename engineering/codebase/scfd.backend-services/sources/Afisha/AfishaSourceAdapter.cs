@@ -57,7 +57,7 @@ public sealed class AfishaSourceAdapter : ISourceAdapter, IPostSourceConfigurati
     public PostSourceFamily Family => PostSourceFamily.Site;
 
     /// <inheritdoc />
-    public bool Serves(PostSourceModel source)
+    public bool CanServe(PostSourceModel source)
     {
         return source.Family == Family && AfishaUrls.IsHost(source.Handle);
     }

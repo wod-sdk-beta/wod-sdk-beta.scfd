@@ -11,7 +11,7 @@ public sealed partial class BirBirSourceAdapter : IListingFieldMap
     public string FieldSchema => BirBirSourceFields.Schema;
 
     /// <inheritdoc />
-    public bool PromptsAttributes => false;
+    public bool ShouldPromptAttributes => false;
 
     /// <inheritdoc />
     public string Seller(JsonElement fields) => "";

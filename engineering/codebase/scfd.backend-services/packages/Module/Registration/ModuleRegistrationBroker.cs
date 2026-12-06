@@ -35,7 +35,7 @@ internal sealed class ModuleRegistrationBroker(ScfdDbContext db, TimeProvider ti
             ? await db.CheckPolicies.AsNoTracking().Where(policy => policy.Id == id).Select(policy => policy.Key).SingleOrDefaultAsync(ct)
             : null;
         PostSourceModel model = source.ToModel(checkPolicy);
-        return adapters.LastOrDefault(adapter => adapter.Serves(model)) is IPostSourcePipelineValidator validator
+        return adapters.LastOrDefault(adapter => adapter.CanServe(model)) is IPostSourcePipelineValidator validator
             ? validator.ValidatePipeline(model, scope, limits) : Result.Ok();
     }
 
@@ -265,12 +265,12 @@ internal sealed class ModuleRegistrationBroker(ScfdDbContext db, TimeProvider ti
             ? await db.CheckPolicies.AsNoTracking().Where(policy => policy.Id == id).Select(policy => policy.Key).SingleOrDefaultAsync(cancellationToken)
             : null;
 
-        return Result<PostSourceModel>.Ok(row.ToModel(checkPolicy, await TurnedOnAsync(row, cancellationToken)));
+        return Result<PostSourceModel>.Ok(row.ToModel(checkPolicy, await IsTurnedOnAsync(row, cancellationToken)));
     }
 
     /// <summary>Reads whether the instance keeps the row's catalog entry on: a row with no key, or an entry with no record or an
     /// <c>on</c> one, is on.</summary>
-    private async Task<bool> TurnedOnAsync(PostSourceRow row, CancellationToken cancellationToken) =>
+    private async Task<bool> IsTurnedOnAsync(PostSourceRow row, CancellationToken cancellationToken) =>
         row.CatalogKey is not { } key || !await db.CatalogRecords.AsNoTracking().AnyAsync(record => record.Key == key && !record.IsTurnedOn, cancellationToken);
 
     /// <inheritdoc />
@@ -289,9 +289,9 @@ internal sealed class ModuleRegistrationBroker(ScfdDbContext db, TimeProvider ti
     /// <inheritdoc />
     public async Task<Result<PostSourceModel>> UpdatePostSourceAsync(Guid postSourceId, PostSourceUpdate update, CancellationToken cancellationToken = default)
     {
-        var (mode, modeConflict) = update.ResolveModelProcessing();
+        var (mode, hasModeConflict) = update.ResolveModelProcessing();
 
-        if (modeConflict)
+        if (hasModeConflict)
             return Result<PostSourceModel>.Fail(RegistrationErrors.Invalid("Set modelProcessing, or isAiAllowed that agrees with it."));
         if (mode is { } requested && !Enum.IsDefined(requested))
             return Result<PostSourceModel>.Fail(RegistrationErrors.Invalid("Model processing is off, manual or auto."));
@@ -334,9 +334,9 @@ internal sealed class ModuleRegistrationBroker(ScfdDbContext db, TimeProvider ti
 
         if (update.Name is not null)
             row.DisplayName = displayName;
-        if (update.IsPaused is { } paused && row.State != (paused ? PostSourceState.Paused : PostSourceState.Active))
+        if (update.IsPaused is { } isPaused && row.State != (isPaused ? PostSourceState.Paused : PostSourceState.Active))
         {
-            row.State = paused ? PostSourceState.Paused : PostSourceState.Active;
+            row.State = isPaused ? PostSourceState.Paused : PostSourceState.Active;
             row.StateSince = Now();
         }
         if (mode is { } processing)
@@ -348,7 +348,7 @@ internal sealed class ModuleRegistrationBroker(ScfdDbContext db, TimeProvider ti
             ? await db.CheckPolicies.AsNoTracking().Where(policy => policy.Id == id).Select(policy => policy.Key).SingleOrDefaultAsync(cancellationToken)
             : null;
 
-        return Result<PostSourceModel>.Ok(row.ToModel(checkPolicy, await TurnedOnAsync(row, cancellationToken)));
+        return Result<PostSourceModel>.Ok(row.ToModel(checkPolicy, await IsTurnedOnAsync(row, cancellationToken)));
     }
 
     /// <inheritdoc />

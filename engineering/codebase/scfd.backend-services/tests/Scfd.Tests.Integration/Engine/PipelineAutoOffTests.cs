@@ -188,7 +188,7 @@ public sealed class PipelineAutoOffTests
 
         using var after = host.Services.CreateScope();
         var service = after.ServiceProvider.GetRequiredService<PipelineAutoOff>();
-        (await service.SetAfterAsync(own.PipelineId, null)).ValueOrThrow().Should().Match<PipelineAutoOffState>(value => value.After == 10 && value.FromDefault);
+        (await service.SetAfterAsync(own.PipelineId, null)).ValueOrThrow().Should().Match<PipelineAutoOffState>(value => value.After == 10 && value.IsFromDefault);
         (await service.SetAfterAsync(own.PipelineId, 1001)).Should().BeOfType<Result<PipelineAutoOffState>.Failure>();
         (await service.SetAfterAsync(own.PipelineId, -1)).Should().BeOfType<Result<PipelineAutoOffState>.Failure>();
         (await service.SetAfterAsync(Guid.NewGuid(), 5)).Should().BeOfType<Result<PipelineAutoOffState>.Failure>();

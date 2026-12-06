@@ -280,17 +280,17 @@ public sealed class MarketplaceProvisioner
     }
 
     /// <summary>The profile's capture and check cadence, switched on only when asked.</summary>
-    private static List<ScheduleDeclaration> Cadence(MarketplaceProfile profile, MarketplaceSite site, bool enabled)
+    private static List<ScheduleDeclaration> Cadence(MarketplaceProfile profile, MarketplaceSite site, bool isEnabled)
     {
         if (site.IsImportOnly)
             return [];
 
         var schedules = new List<ScheduleDeclaration>
         {
-            new() { Kind = WorkKind.Capture, Mode = ScheduleMode.Interval, Every = profile.CaptureEvery, TimeZone = profile.TimeZone, IsEnabled = enabled },
+            new() { Kind = WorkKind.Capture, Mode = ScheduleMode.Interval, Every = profile.CaptureEvery, TimeZone = profile.TimeZone, IsEnabled = isEnabled },
         };
         if (site.CheckPolicy != "none")
-            schedules.Add(new() { Kind = WorkKind.Check, Mode = ScheduleMode.Interval, Every = profile.CheckEvery, TimeZone = profile.TimeZone, IsEnabled = enabled });
+            schedules.Add(new() { Kind = WorkKind.Check, Mode = ScheduleMode.Interval, Every = profile.CheckEvery, TimeZone = profile.TimeZone, IsEnabled = isEnabled });
 
         return schedules;
     }

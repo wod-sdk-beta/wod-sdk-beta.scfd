@@ -100,7 +100,7 @@ public sealed class ScfdWebBrokerFallbackTests
     {
         public string Key => "named";
         public PostSourceFamily Family => PostSourceFamily.Page;
-        public bool Serves(PostSourceModel source) => false;
+        public bool CanServe(PostSourceModel source) => false;
         public AdapterDescriptor Describe(PostSourceModel source) => throw new NotSupportedException("The test never describes the adapter.");
     }
 

@@ -20,8 +20,8 @@ public sealed class OcharoRelevanceFilterTests
         var filter = new OcharoRelevanceFilter();
 
         filter.Key.Should().Be("ocharo-relevance-v1");
-        filter.Matches(Envelope(RulesYesTitle)).Should().BeTrue();
-        filter.Matches(Overlaid(Envelope(RulesYesTitle), "listing", "real-estate", 0.95)).Should().BeTrue();
+        filter.IsMatch(Envelope(RulesYesTitle)).Should().BeTrue();
+        filter.IsMatch(Overlaid(Envelope(RulesYesTitle), "listing", "real-estate", 0.95)).Should().BeTrue();
     }
 
     /// <summary>Each row: the tags' subject type, node, the answer's confidence and tier; the verdict the removed
@@ -44,8 +44,8 @@ public sealed class OcharoRelevanceFilterTests
     {
         var post = Overlaid(Envelope(RulesNoTitle), subjectType, node, confidence, rule);
 
-        new OcharoFashionFilter().Matches(post).Should().BeFalse();
-        new OcharoRelevanceFilter().Matches(post).Should().Be(oldPassed, $"the old verdict was {oldVerdict} at {confidence}");
+        new OcharoFashionFilter().IsMatch(post).Should().BeFalse();
+        new OcharoRelevanceFilter().IsMatch(post).Should().Be(oldPassed, $"the old verdict was {oldVerdict} at {confidence}");
     }
 
     [Fact]
@@ -53,7 +53,7 @@ public sealed class OcharoRelevanceFilterTests
     {
         var filter = new OcharoRelevanceFilter();
 
-        filter.Matches(Envelope(RulesNoTitle) with
+        filter.IsMatch(Envelope(RulesNoTitle) with
         {
             Tags =
             [
@@ -61,7 +61,7 @@ public sealed class OcharoRelevanceFilterTests
                 new PostTag { Tag = "domain:style-fashion", Score = 0.9, Tier = ExtractionTier.Rules },
             ],
         }).Should().BeFalse("only the model tier's tags count");
-        filter.Matches(Envelope(RulesNoTitle) with
+        filter.IsMatch(Envelope(RulesNoTitle) with
         {
             Tags =
             [
@@ -79,7 +79,7 @@ public sealed class OcharoRelevanceFilterTests
     {
         var post = Envelope(title);
 
-        new OcharoRelevanceFilter().Matches(post).Should().Be(new OcharoFashionFilter().Matches(post));
+        new OcharoRelevanceFilter().IsMatch(post).Should().Be(new OcharoFashionFilter().IsMatch(post));
     }
 
     private static PostEnvelope Envelope(string title) => new()

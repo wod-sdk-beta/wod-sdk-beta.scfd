@@ -20,5 +20,5 @@ public interface IFetchTransportLease : IAsyncDisposable
     /// <summary>Gets whether disposing an unread response abandons the body without draining it.</summary>
     bool SupportsEarlyBodyStop => false;
     /// <summary>Checks each robots, content and redirect URL before the client receives it.</summary>
-    bool Allows(Uri destination);
+    bool IsAllowed(Uri destination);
 }

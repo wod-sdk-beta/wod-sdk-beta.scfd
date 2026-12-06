@@ -25,7 +25,7 @@ public sealed class DomtutSourceAdapter : ISourceAdapter, IPostSourceConfigurati
     /// <inheritdoc />
     public PostSourceFamily Family => PostSourceFamily.Site;
     /// <inheritdoc />
-    public bool Serves(PostSourceModel source)
+    public bool CanServe(PostSourceModel source)
     {
         return source.Family == Family && DomtutUrls.IsHost(source.Handle);
     }

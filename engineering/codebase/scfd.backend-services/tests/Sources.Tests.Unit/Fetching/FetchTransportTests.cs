@@ -326,17 +326,17 @@ public sealed class FetchTransportTests
         var factory = new DirectFetchTransportFactory(new NamedClients(new FetchTestHost.ScriptedTransport()));
         await using var secure = await factory.AcquireAsync(new Uri("https://example.com/event"));
 
-        secure.Allows(new Uri("https://example.com/final")).Should().BeTrue();
+        secure.IsAllowed(new Uri("https://example.com/final")).Should().BeTrue();
         foreach (var url in new[] { "https://example.com:8443/final", "https://other.example/final", "http://example.com/final", "https://user:password@example.com/final" })
-            secure.Allows(new Uri(url)).Should().BeFalse();
+            secure.IsAllowed(new Uri(url)).Should().BeFalse();
         await using var plain = await factory.AcquireAsync(new Uri("http://example.com/event"));
 
-        plain.Allows(new Uri("https://example.com/final")).Should().BeTrue();
-        plain.Allows(new Uri("https://example.com:8443/final")).Should().BeFalse();
+        plain.IsAllowed(new Uri("https://example.com/final")).Should().BeTrue();
+        plain.IsAllowed(new Uri("https://example.com:8443/final")).Should().BeFalse();
 
         await using var nonstandard = await factory.AcquireAsync(new Uri("http://example.com:8080/event"));
 
-        nonstandard.Allows(new Uri("https://example.com/final")).Should().BeFalse();
+        nonstandard.IsAllowed(new Uri("https://example.com/final")).Should().BeFalse();
     }
 
     [Fact]
@@ -393,7 +393,7 @@ public sealed class FetchTransportTests
         public bool IsPrivate => isPrivate;
         public string RouteKey => routeKey;
         public bool CachesRobotsByRoute => cachesRobots;
-        public bool Allows(Uri destination) => allows?.Invoke(destination)
+        public bool IsAllowed(Uri destination) => allows?.Invoke(destination)
             ?? destination.GetLeftPart(UriPartial.Authority).Equals(origin.GetLeftPart(UriPartial.Authority), StringComparison.OrdinalIgnoreCase);
         public ValueTask DisposeAsync() { Disposed = true; Client.Dispose(); return ValueTask.CompletedTask; }
     }

@@ -37,7 +37,7 @@ public interface IStepContext
     TimeProvider Clock { get; }
 
     /// <summary>Tells whether a page destination belongs to the run's selected section.</summary>
-    bool AllowsDestination(Uri destination) => true;
+    bool IsDestinationAllowed(Uri destination) => true;
 
     /// <summary>Reserves one provider request under the resolved host's durable permission and pace. Use this for
     /// SDK/provider calls that do not pass through SCFD's already-paced HTTP client.</summary>

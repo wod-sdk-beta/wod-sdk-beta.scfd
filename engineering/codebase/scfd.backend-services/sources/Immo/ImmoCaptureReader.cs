@@ -48,7 +48,7 @@ public sealed partial class ImmoCaptureReader : ICaptureReader, IFetchDestinatio
     public string Key => "immo-uz";
 
     /// <inheritdoc />
-    public bool Allows(Uri destination)
+    public bool IsAllowed(Uri destination)
     {
         return CatalogPage(destination) is not null || ComplexPage(destination) is not null;
     }
@@ -58,7 +58,7 @@ public sealed partial class ImmoCaptureReader : ICaptureReader, IFetchDestinatio
     {
         return document.StatusCode == 200
             && document.ContentType?.Contains("html", StringComparison.OrdinalIgnoreCase) == true
-            && Allows(document.FinalUrl);
+            && IsAllowed(document.FinalUrl);
     }
 
     /// <inheritdoc />
@@ -66,7 +66,7 @@ public sealed partial class ImmoCaptureReader : ICaptureReader, IFetchDestinatio
         FetchedDocument document,
         CancellationToken cancellationToken = default)
     {
-        if (!CanRead(document) || !Allows(document.RequestUrl))
+        if (!CanRead(document) || !IsAllowed(document.RequestUrl))
             return Invalid("Use a public Immo Tashkent apartment catalog, complex catalog or complex page.");
 
         CatalogRef? catalog = CatalogPage(document.FinalUrl);
@@ -147,7 +147,7 @@ public sealed partial class ImmoCaptureReader : ICaptureReader, IFetchDestinatio
                 continue;
 
             string url = ComplexUrl(slug, id);
-            if (seen.Add(id) && Allows(new Uri(url)))
+            if (seen.Add(id) && IsAllowed(new Uri(url)))
                 discovered.Add(new()
                 {
                     Url = url, ExternalKey = ExternalKey(ImmoKind.Complex, id),

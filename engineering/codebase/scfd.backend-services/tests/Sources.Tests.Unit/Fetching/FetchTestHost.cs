@@ -56,7 +56,7 @@ internal sealed class FetchTestHost
             public bool IsPrivate => Cookies is not null;
             public string RouteKey => "test";
             public bool SupportsEarlyBodyStop => supportsEarlyBodyStop;
-            public bool Allows(Uri destination) => destination.IdnHost == origin.IdnHost;
+            public bool IsAllowed(Uri destination) => destination.IdnHost == origin.IdnHost;
             public ValueTask DisposeAsync()
             {
                 Client.Dispose();

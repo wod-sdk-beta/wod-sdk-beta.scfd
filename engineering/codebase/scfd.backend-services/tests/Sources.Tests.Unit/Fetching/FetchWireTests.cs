@@ -193,7 +193,7 @@ public sealed class FetchWireTests
         public bool IsPrivate => true;
         public string RouteKey => "wire";
         public bool SupportsEarlyBodyStop => supportsEarlyBodyStop;
-        public bool Allows(Uri destination) => destination.Authority == origin.Authority;
+        public bool IsAllowed(Uri destination) => destination.Authority == origin.Authority;
         public ValueTask DisposeAsync() => ValueTask.CompletedTask;
     }
 

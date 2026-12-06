@@ -28,7 +28,7 @@ public sealed class OlxSectionImpliedTagsTests
         sections["commercial-rent"].ImpliedTags.Should().Be(new SectionImpliedTags("listing", "real-estate/real-estate-renting-and-leasing"));
         sections["commercial-sale"].ImpliedTags.Should().Be(new SectionImpliedTags("listing", "real-estate/real-estate-buying-and-selling"));
         var reader = new OlxCaptureReader();
-        sections.Values.Should().OnlyContain(section => !section.ShouldRegisterPassivePipeline && reader.Allows(new Uri(section.Url)));
+        sections.Values.Should().OnlyContain(section => !section.ShouldRegisterPassivePipeline && reader.IsAllowed(new Uri(section.Url)));
     }
 
     [Fact]

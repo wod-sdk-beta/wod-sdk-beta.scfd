@@ -13,12 +13,12 @@ namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Delivery;
 /// refused backfill is logged and never fails the selector write.</remarks>
 internal sealed class SelectorExtractionHook(
     IServiceProvider services,
-    ILogger<SelectorExtractionHook> logger) : ISelectorChangeHook
+    ILogger<SelectorExtractionHook> logger) : ISelectorUpdateHook
 {
     private const int BackfillLimit = 1000;
 
     /// <inheritdoc />
-    public async Task OnChangedAsync(Guid subscriptionId, DateTimeOffset? windowSinceUtc, CancellationToken cancellationToken)
+    public async Task OnUpdatedAsync(Guid subscriptionId, DateTimeOffset? windowSinceUtc, CancellationToken cancellationToken)
     {
         if (services.GetService<IPostExtractionDemand>() is SelectorPostExtractionDemand demand)
             demand.Invalidate();

@@ -101,7 +101,7 @@ public static class PostSourceSummaryRules
     /// the console's header shows it. The overview's <see cref="PostSourceOverviewModel.State"/> weighs it, so the two reads
     /// agree.</summary>
     /// <param name="stage">The stage, as <see cref="Stage"/> built it.</param>
-    public static bool NeedsAttention(PostSourceStageSummaryModel stage) => HasFailed(stage);
+    public static bool IsAttentionNeeded(PostSourceStageSummaryModel stage) => HasFailed(stage);
 
     /// <summary>Finds what on a source needs the operator, most severe first, then newest <c>at</c> first (an item without
     /// one last); items that tie keep the order found: each section's stages, then the source's host and runs.</summary>
@@ -110,7 +110,7 @@ public static class PostSourceSummaryRules
     /// <param name="lastSuccessfulPostFollowUpCapture">The source's newest completed or partial details run
     /// (<see cref="PostSourceOverviewModel.LastSuccessfulPostFollowUpCapture"/>).</param>
     /// <param name="runsNeedingAttention">The source's runs that finished in the last <see cref="AttentionDays"/> days and
-    /// need attention (<see cref="RunAttention.Matches"/>).</param>
+    /// need attention (<see cref="RunAttention.IsMatch"/>).</param>
     /// <param name="lastNeedingAttentionAt">When the newest of those runs finished.</param>
     /// <param name="now">The clock's time.</param>
     /// <returns>The items: <list type="bullet">

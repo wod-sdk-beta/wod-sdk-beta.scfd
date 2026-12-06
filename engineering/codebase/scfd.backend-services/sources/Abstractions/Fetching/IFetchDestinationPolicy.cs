@@ -6,5 +6,5 @@ public interface IFetchDestinationPolicy
     /// <summary>Tells whether the source permits fetching this public page destination.</summary>
     /// <param name="destination">The initial or redirected page URL.</param>
     /// <returns>Whether the page belongs to the source's supported public routes.</returns>
-    bool Allows(Uri destination);
+    bool IsAllowed(Uri destination);
 }

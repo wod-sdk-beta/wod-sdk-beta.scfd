@@ -66,7 +66,7 @@ public sealed class PostSourceCatalogSectionsTests
 
         public PostSourceFamily Family => PostSourceFamily.Instagram;
 
-        public bool Serves(PostSourceModel source) => source.Family == Family;
+        public bool CanServe(PostSourceModel source) => source.Family == Family;
 
         public AdapterDescriptor Describe(PostSourceModel source) => new()
         {

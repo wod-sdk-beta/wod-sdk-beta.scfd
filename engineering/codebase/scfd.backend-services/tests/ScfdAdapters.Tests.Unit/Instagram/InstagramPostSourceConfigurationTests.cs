@@ -74,7 +74,7 @@ public sealed class InstagramPostSourceConfigurationTests
         var source = PostSource(username);
         string profile = $"https://www.instagram.com/{username}/";
 
-        adapter.Serves(source).Should().BeTrue();
+        adapter.CanServe(source).Should().BeTrue();
         adapter.Describe(source).SourceUrl.Should().Be(profile);
         adapter.Describe(source).HostKey.Should().Be("www.instagram.com");
         adapter.DescribeConfiguration(source).ScopeSchema.GetProperty("properties").GetProperty("url").GetProperty("const")
@@ -136,8 +136,8 @@ public sealed class InstagramPostSourceConfigurationTests
     public void Invalid_publisher_source_handles_are_not_served(string handle)
     {
         var adapter = new InstagramSourceAdapter();
-        adapter.Serves(PostSource(handle)).Should().BeFalse();
-        adapter.Serves(PostSource() with { Family = PostSourceFamily.Site }).Should().BeFalse();
+        adapter.CanServe(PostSource(handle)).Should().BeFalse();
+        adapter.CanServe(PostSource() with { Family = PostSourceFamily.Site }).Should().BeFalse();
     }
 
     private static PostSourceModel PostSource(string handle = "www.instagram.com") => new()

@@ -22,10 +22,10 @@ public sealed class DeliveryPostFiltersTests
         var logger = new RecordingLogger();
         var filters = new DeliveryPostFilters([new ThrowingFilter(key)], logger, clock);
 
-        filters.Evaluate(key, Envelope).Should().BeNull("a filter that throws decides nothing");
-        filters.Matches(key, Envelope).Should().BeFalse("an undecided post is not admitted");
+        filters.IsPassing(key, Envelope).Should().BeNull("a filter that throws decides nothing");
+        filters.IsMatch(key, Envelope).Should().BeFalse("an undecided post is not admitted");
         clock.Advance(TimeSpan.FromSeconds(59));
-        filters.Evaluate(key, Envelope).Should().BeNull();
+        filters.IsPassing(key, Envelope).Should().BeNull();
 
         var warning = logger.Entries.Should().ContainSingle().Which;
         warning.Level.Should().Be(LogLevel.Warning);
@@ -33,11 +33,11 @@ public sealed class DeliveryPostFiltersTests
         warning.Message.Should().Contain(key);
 
         var otherOwner = new RecordingLogger();
-        new DeliveryPostFilters([new ThrowingFilter(key)], otherOwner, clock).Evaluate(key, Envelope).Should().BeNull();
+        new DeliveryPostFilters([new ThrowingFilter(key)], otherOwner, clock).IsPassing(key, Envelope).Should().BeNull();
         otherOwner.Entries.Should().BeEmpty("another owner within the same minute shares the key's throttle");
 
         clock.Advance(TimeSpan.FromSeconds(1));
-        filters.Evaluate(key, Envelope).Should().BeNull();
+        filters.IsPassing(key, Envelope).Should().BeNull();
         logger.Entries.Should().HaveCount(2, "a minute later the same failure is logged again");
     }
 
@@ -48,9 +48,9 @@ public sealed class DeliveryPostFiltersTests
         var logger = new RecordingLogger();
         var filters = new DeliveryPostFilters([new DecidingFilter(key)], logger, new ManualClock());
 
-        filters.Evaluate(key, Envelope).Should().BeTrue();
-        filters.Evaluate(null, Envelope).Should().BeTrue();
-        filters.Evaluate($"unregistered-{Guid.NewGuid():N}", Envelope).Should().BeNull("an absent filter decides nothing either");
+        filters.IsPassing(key, Envelope).Should().BeTrue();
+        filters.IsPassing(null, Envelope).Should().BeTrue();
+        filters.IsPassing($"unregistered-{Guid.NewGuid():N}", Envelope).Should().BeNull("an absent filter decides nothing either");
         logger.Entries.Should().BeEmpty();
     }
 
@@ -58,14 +58,14 @@ public sealed class DeliveryPostFiltersTests
     {
         public string Key => key;
 
-        public bool Matches(PostEnvelope envelope) => throw new InvalidOperationException("fixture failure");
+        public bool IsMatch(PostEnvelope envelope) => throw new InvalidOperationException("fixture failure");
     }
 
     private sealed class DecidingFilter(string key) : IDeliveryPostFilter
     {
         public string Key => key;
 
-        public bool Matches(PostEnvelope envelope) => true;
+        public bool IsMatch(PostEnvelope envelope) => true;
     }
 
     private sealed class ManualClock : TimeProvider

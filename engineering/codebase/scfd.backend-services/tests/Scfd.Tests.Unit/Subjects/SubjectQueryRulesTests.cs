@@ -24,7 +24,7 @@ public sealed class SubjectQueryRulesTests
     [InlineData(null, "style-fashion", false)]
     [InlineData(null, null, true)]
     public void AtOrUnder_ShouldKeepTheNodeAndItsChildren(string? node, string? key, bool expected) =>
-        SubjectQueryRules.AtOrUnder(node, key).Should().Be(expected);
+        SubjectQueryRules.IsAtOrUnder(node, key).Should().Be(expected);
 
     [Fact]
     public void Rules_ShouldPassAWellFormedRequest()

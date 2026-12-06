@@ -24,18 +24,18 @@ public sealed partial class SalomUyCaptureReader : ICaptureReader, IFetchDestina
     public string Key => SalomUySourceAdapter.PostSourceKey;
 
     /// <inheritdoc />
-    public bool Allows(Uri destination) => CatalogPage(destination) is not null || ListingId(destination) is not null;
+    public bool IsAllowed(Uri destination) => CatalogPage(destination) is not null || ListingId(destination) is not null;
 
     /// <inheritdoc />
     public bool CanRead(FetchedDocument document) =>
         document.StatusCode == 200 && document.ContentType?.Contains("html", StringComparison.OrdinalIgnoreCase) == true
-        && Allows(document.FinalUrl);
+        && IsAllowed(document.FinalUrl);
 
     /// <inheritdoc />
     public async Task<Result<CaptureReadResult>> ReadAsync(
         FetchedDocument document, CancellationToken cancellationToken = default)
     {
-        if (!CanRead(document) || !Allows(document.RequestUrl))
+        if (!CanRead(document) || !IsAllowed(document.RequestUrl))
             return Invalid("Use a public SalomUy Tashkent resale catalog or apartment page.");
 
         IDocument html = await new HtmlParser().ParseDocumentAsync(Encoding.UTF8.GetString(document.Body.Span), cancellationToken);

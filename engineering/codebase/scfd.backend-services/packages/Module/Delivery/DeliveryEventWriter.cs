@@ -20,7 +20,7 @@ internal static class DeliveryEventWriter
     /// filter alone decides its feed. An event names the triggering link and run as the write gave them.</remarks>
     internal static async Task AppendAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, PostModel post, DeliveryEventType type, Guid? runId, Guid? linkId, DateTimeOffset at, DeliveryPostFilters filters, CancellationToken ct)
     {
-        var subscriptions = new List<(Guid Id, string? FilterKey, bool Seen, string? State, bool Unmatched, Guid PostSourceId, PipelineScope Scope, string? Received)>();
+        var subscriptions = new List<(Guid Id, string? FilterKey, bool WasSeen, string? State, bool IsUnmatched, Guid PostSourceId, PipelineScope Scope, string? Received)>();
         await using (var command = PostSql.Command(connection, transaction, """
                          SELECT s.id,s.filter_key,previous.id IS NOT NULL,previous.payload->>'state',COALESCE(revision.type='post.unmatched',false),
                              p.post_source_id,p.scope::text,CASE WHEN CAST(@changed AS boolean) THEN previous.payload->>'base' END
@@ -46,15 +46,15 @@ internal static class DeliveryEventWriter
             foreach (var subscription in subscriptions)
             {
                 bool withinSection = !subscription.Scope.IsRestrictedToPath
-                    || tenant.Links.Any(link => link.PostSourceId == subscription.PostSourceId && subscription.Scope.IncludesUrl(link.Url));
-                var verdict = withinSection ? filters.Evaluate(subscription.FilterKey, tenant.Base) : false;
-                bool stateChanged = subscription.State != post.State.ToString().ToLowerInvariant();
+                    || tenant.Links.Any(link => link.PostSourceId == subscription.PostSourceId && subscription.Scope.HasUrl(link.Url));
+                var verdict = withinSection ? filters.IsPassing(subscription.FilterKey, tenant.Base) : false;
+                bool isStateUpdated = subscription.State != post.State.ToString().ToLowerInvariant();
 
-                if (verdict == true && !stateChanged && !subscription.Unmatched && subscription.Received is { } received
-                    && filters.IgnoresTagOnlyChange(subscription.FilterKey) && TagOnlyChange.Is(received, post.Base))
+                if (verdict == true && !isStateUpdated && !subscription.IsUnmatched && subscription.Received is { } received
+                    && filters.ShouldIgnoreTagOnlyUpdate(subscription.FilterKey) && TagOnlyUpdate.Is(received, post.Base))
                     continue;
 
-                if (Deliverable(type, verdict, subscription.Seen, subscription.Unmatched, stateChanged) is { } delivered)
+                if (Deliverable(type, verdict, subscription.WasSeen, subscription.IsUnmatched, isStateUpdated) is { } delivered)
                     await AppendOneAsync(connection, transaction, subscription.Id, tenant, delivered, runId, linkId, "ingest", at, ct);
             }
         await AppendSelectorsAsync(connection, transaction, post, type, runId, linkId, at, ct);
@@ -99,8 +99,8 @@ internal static class DeliveryEventWriter
             foreach (var holder in holders)
             {
                 bool withinSection = !holder.Scope.IsRestrictedToPath
-                    || tenant.Links.Any(link => link.PostSourceId == holder.PostSourceId && holder.Scope.IncludesUrl(link.Url));
-                if (withinSection && filters.Evaluate(holder.FilterKey, tenant.Base) == true)
+                    || tenant.Links.Any(link => link.PostSourceId == holder.PostSourceId && holder.Scope.HasUrl(link.Url));
+                if (withinSection && filters.IsPassing(holder.FilterKey, tenant.Base) == true)
                     await AppendOneAsync(connection, transaction, holder.Id, tenant, DeliveryEventType.PostExtracted, null, null, "ingest", at, ct,
                         itemSuffix: itemSuffix);
             }
@@ -127,7 +127,7 @@ internal static class DeliveryEventWriter
         foreach (var selector in selectors)
         {
             var evaluation = SubscriptionSelectorMatcher.Evaluate(selector.Selector, facts, scope.Sections, selector.Schema, selector.Context);
-            if (SubscriptionSelectorMatcher.Choose(type, evaluation.Verdict, selector.Seen, selector.Unmatched, selector.State != state) is { } delivered)
+            if (SubscriptionSelectorMatcher.Choose(type, evaluation.Verdict, selector.WasSeen, selector.IsUnmatched, selector.State != state) is { } delivered)
                 await AppendOneAsync(connection, transaction, selector.Id, post, delivered, runId, linkId, "ingest", at, ct,
                     PostgresSelectorRepository.Matched(selector.Version, evaluation), itemSuffix);
         }
@@ -137,20 +137,20 @@ internal static class DeliveryEventWriter
     /// <param name="type">The write's own type.</param>
     /// <param name="verdict">Whether the revision passes the subscription's section and filter; null when an absent or
     /// throwing filter cannot judge it.</param>
-    /// <param name="seen">Whether the subscription already holds the post.</param>
-    /// <param name="unmatched">Whether the subscription's newest revision record for the post is <c>post.unmatched</c>.</param>
-    /// <param name="stateChanged">Whether the post's state differs from the subscription's newest record.</param>
+    /// <param name="wasSeen">Whether the subscription already holds the post.</param>
+    /// <param name="isUnmatched">Whether the subscription's newest revision record for the post is <c>post.unmatched</c>.</param>
+    /// <param name="isStateUpdated">Whether the post's state differs from the subscription's newest record.</param>
     /// <remarks>A passing revision always goes out. A held post keeps its lifecycle events. Its first revision that
     /// fails goes out once as <c>post.unmatched</c>; later failing revisions are withheld, a restore from gone included,
     /// until one passes again as its own type. An undecided filter neither unmatches nor admits, but keeps a held post's
     /// state changes.</remarks>
-    internal static DeliveryEventType? Deliverable(DeliveryEventType type, bool? verdict, bool seen, bool unmatched, bool stateChanged) =>
+    internal static DeliveryEventType? Deliverable(DeliveryEventType type, bool? verdict, bool wasSeen, bool isUnmatched, bool isStateUpdated) =>
         verdict == true ? type
-        : !seen ? null
+        : !wasSeen ? null
         : DeliveryPostFilters.IsLifecycle(type) ? type
-        : unmatched ? null
+        : isUnmatched ? null
         : verdict == false ? DeliveryEventType.PostUnmatched
-        : stateChanged ? type
+        : isStateUpdated ? type
         : null;
 
     /// <summary>Appends one event of a post revision to a subscription's log; a repeat of the same item and type writes nothing.</summary>

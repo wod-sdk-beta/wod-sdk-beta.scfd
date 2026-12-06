@@ -26,7 +26,7 @@ public sealed partial class DomtutCaptureReader : ICaptureReader, ILinkAvailabil
     public string Key => "domtut-uz";
 
     /// <inheritdoc />
-    public bool Allows(Uri destination)
+    public bool IsAllowed(Uri destination)
     {
         return DomtutUrls.IsPublic(destination);
     }

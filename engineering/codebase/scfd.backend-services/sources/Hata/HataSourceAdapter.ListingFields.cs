@@ -11,7 +11,7 @@ public sealed partial class HataSourceAdapter : IListingFieldMap
     public string FieldSchema => "hata.ad.v1";
 
     /// <inheritdoc />
-    public bool PromptsAttributes => true;
+    public bool ShouldPromptAttributes => true;
 
     /// <inheritdoc />
     public string Seller(JsonElement fields) => "";

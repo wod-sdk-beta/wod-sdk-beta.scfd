@@ -137,8 +137,8 @@ public sealed class PostExtractionContentTests
         corpus.Text.Should().Be($"{sent["title"]}\n{sent["text"]}");
         corpus.Text.Should().Contain("Звоните [phone].").And.NotContain("+998");
         corpus.Visible.Should().Be(corpus.Text.Length);
-        RentalTermEvidence.Quoted("Депозит 500 USD", corpus.Text, corpus.Visible).Should().BeTrue();
-        RentalTermEvidence.Quoted("+998 90 123 45 67", corpus.Text, corpus.Visible).Should().BeFalse("a number the prompt never held is no quote");
+        RentalTermEvidence.IsQuoted("Депозит 500 USD", corpus.Text, corpus.Visible).Should().BeTrue();
+        RentalTermEvidence.IsQuoted("+998 90 123 45 67", corpus.Text, corpus.Visible).Should().BeFalse("a number the prompt never held is no quote");
     }
 
     [Fact]

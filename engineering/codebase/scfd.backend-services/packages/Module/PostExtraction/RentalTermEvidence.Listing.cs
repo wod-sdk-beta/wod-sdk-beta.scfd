@@ -36,9 +36,9 @@ internal static partial class RentalTermEvidence
     }
 
     private static bool VerifyCommission(RentalTerm<ListingCommission>? term, string description, int visibleLength) =>
-        Verify(term, description, visibleLength, CommissionCue(), Commission);
+        Verify(term, description, visibleLength, CommissionCue(), IsCommission);
 
-    private static bool Commission(ListingCommission value, string quote, Regex cue)
+    private static bool IsCommission(ListingCommission value, string quote, Regex cue)
     {
         // A keycap is a digit followed by presentation marks. Compare its numeric value without changing the stored quote.
         quote = KeycapDigitSuffix().Replace(quote, string.Empty);
@@ -50,14 +50,14 @@ internal static partial class RentalTermEvidence
 
             var found = PercentValue().Matches(quote);
             return found.All(match => CountOf(match.Groups["count"].Value) == percent)
-                && found.Any(match => Connected(quote, cue, match));
+                && found.Any(match => IsConnected(quote, cue, match));
         }
         if (PercentValue().IsMatch(quote))
             return false;
         if (value is { Amount: null, Currency: null, RentMultiple: null })
             return !Quantity().IsMatch(quote) && (CommissionCharged().IsMatch(quote) || RequiredPayment().IsMatch(quote));
 
-        return Payment(value.Amount, CurrencyName(value.Currency), value.RentMultiple, quote, cue, conventionalUnits: true);
+        return IsPayment(value.Amount, CurrencyName(value.Currency), value.RentMultiple, quote, cue, conventionalUnits: true);
     }
 
     /// <summary>Maps a term's claims to the shared version-2 value types; null when one claim holds a value they cannot read.</summary>

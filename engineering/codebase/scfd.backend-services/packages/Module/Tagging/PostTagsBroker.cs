@@ -44,9 +44,9 @@ internal sealed class PostTagsBroker(
 
         var subject = await PostgresPostTagsRepository.ReadSubjectAsync(dataSource, listingMaps, postId, cancellationToken);
 
-        if (subject is null || !subject.Current)
+        if (subject is null || !subject.IsCurrent)
             return Result<PostTagsRunModel>.Fail(AppErrorFactory.NotFound("Post not found, or merged or purged."));
-        if (!subject.Explicit)
+        if (!subject.IsExplicit)
             return Result<PostTagsRunModel>.Fail(AppErrorFactory.Forbidden("A source supplying the post's title or text has model processing off."));
         if (!PostTagsContent.HasContent(subject.Post.Base))
             return Result<PostTagsRunModel>.Fail(AppErrorFactory.Validation("The post has no title or text to tag."));
@@ -127,7 +127,7 @@ internal sealed class PostTagsBroker(
 
                 // The mode is read now, not when the row was queued: auto for any row, and for a row an operator named
                 // any mode but off.
-                if (subject is null || !subject.Current || !subject.Allows(claim.IsExplicit) || !PostTagsContent.HasContent(subject.Post.Base))
+                if (subject is null || !subject.IsCurrent || !subject.IsAllowed(claim.IsExplicit) || !PostTagsContent.HasContent(subject.Post.Base))
                 {
                     await PostgresPostTagsRepository.DropAsync(dataSource, claim, cancellationToken);
                     continue;
@@ -175,7 +175,7 @@ internal sealed class PostTagsBroker(
             model.PromptVersion, call.Run is { Attempts.Count: > 0 } hashed ? hashed.Final.PromptHash : null, model.InferenceId, model.Model,
             call.Tags, retry, runId, explicitRow), ct);
 
-        return model with { IsStored = write.Stored, NewRevision = write.NewRevision };
+        return model with { IsStored = write.IsStored, NewRevision = write.NewRevision };
     }
 
     private async Task<CallResult> CallAsync(PostTagsSubject subject, CancellationToken ct)
@@ -195,7 +195,7 @@ internal sealed class PostTagsBroker(
             return CallResult.Unavailable(AiFailureReason.BudgetExhausted);
         if (await prompts.GetUseCaseAsync(PostTagsConstants.UseCase, ct) is not Result<UseCaseModel>.Success { Value: var useCase })
             return CallResult.Unavailable(AiFailureReason.UseCaseMissing);
-        if (!Compatible(useCase))
+        if (!IsCompatible(useCase))
             return CallResult.Unavailable(AiFailureReason.UseCaseIncompatible);
 
         taxonomy ??= await PostgresPostTagsRepository.ReadTaxonomyAsync(dataSource, ct);
@@ -227,7 +227,7 @@ internal sealed class PostTagsBroker(
     }
 
     /// <summary>Whether the registered use case keeps versions and outputs and answers with the code's schema.</summary>
-    internal static bool Compatible(UseCaseModel useCase)
+    internal static bool IsCompatible(UseCaseModel useCase)
     {
         if (useCase is not { PromptMode: PromptMode.Versioned, KeepOutputs: true, OutputSchema: { } schema })
             return false;

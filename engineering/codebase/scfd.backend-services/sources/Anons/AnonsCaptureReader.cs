@@ -19,17 +19,17 @@ public sealed partial class AnonsCaptureReader : ICaptureReader, IFetchDestinati
     public string Key => "anons-uz";
 
     /// <inheritdoc />
-    public bool Allows(Uri destination) => destination.IsAbsoluteUri && destination.Scheme is "http" or "https"
+    public bool IsAllowed(Uri destination) => destination.IsAbsoluteUri && destination.Scheme is "http" or "https"
         && destination.IsDefaultPort && destination.UserInfo.Length == 0 && AnonsUrls.IsHost(destination.IdnHost)
         && (AnonsUrls.IsArticle(destination) || AnonsUrls.IsListing(destination));
 
     /// <inheritdoc />
-    public bool CanRead(FetchedDocument document) => Allows(document.FinalUrl)
+    public bool CanRead(FetchedDocument document) => IsAllowed(document.FinalUrl)
         && (document.ContentType?.Contains("html", StringComparison.OrdinalIgnoreCase) == true
             || document.ContentType is null && Encoding.UTF8.GetString(document.Body.Span).TrimStart().StartsWith('<'));
 
     /// <inheritdoc />
-    public bool CanCheck(FetchedDocument document) => Allows(document.RequestUrl) && AnonsUrls.IsArticle(document.RequestUrl);
+    public bool CanCheck(FetchedDocument document) => IsAllowed(document.RequestUrl) && AnonsUrls.IsArticle(document.RequestUrl);
 
     /// <inheritdoc />
     public async Task<LinkObservation?> ReadAvailabilityAsync(FetchedDocument document, string externalKey, CancellationToken cancellationToken = default)
@@ -41,7 +41,7 @@ public sealed partial class AnonsCaptureReader : ICaptureReader, IFetchDestinati
         // another event proves nothing.
         string requested = AnonsUrls.Identity(document.RequestUrl);
 
-        if (!CanCheck(document) || !Allows(document.FinalUrl) || AnonsUrls.Identity(document.FinalUrl) != requested)
+        if (!CanCheck(document) || !IsAllowed(document.FinalUrl) || AnonsUrls.Identity(document.FinalUrl) != requested)
             return null;
         if (document.StatusCode is 404 or 410)
             return new() { ExternalKey = externalKey, Signal = LinkSignal.StrongNegative, Reason = "direct_" + document.StatusCode, HttpStatus = document.StatusCode };

@@ -47,7 +47,7 @@ public sealed class PostSectionsTests
     [InlineData("https://www.olx.uz/a/b", null, false)]
     public void SameSection_ShouldIgnoreWwwAndATrailingSlash_ButNotThePathOrQuery(string expected, string? actual, bool same)
     {
-        PostSections.SameSection(expected, actual).Should().Be(same);
+        PostSections.IsSameSection(expected, actual).Should().Be(same);
     }
 
     private sealed class Catalog : IPostSourceSectionCatalog

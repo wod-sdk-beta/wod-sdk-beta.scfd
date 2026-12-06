@@ -39,7 +39,7 @@ public sealed class MarketplaceProfilesTests
             if (search.Site != MarketplaceSite.Olx)
                 continue;
 
-            reader.Allows(url).Should().BeTrue(search.Key);
+            reader.IsAllowed(url).Should().BeTrue(search.Key);
             Uri.UnescapeDataString(url.Query).Should().Be("?search[order]=created_at:desc", search.Key);
         }
     }
@@ -56,9 +56,9 @@ public sealed class MarketplaceProfilesTests
         haven.Searches.Where(search => search.Site.IsImportOnly).Select(search => search.Site)
             .Should().BeEquivalentTo(new[] { MarketplaceSite.BirBir, MarketplaceSite.Domtut });
         var joymee = haven.Searches.Single(search => search.Site == MarketplaceSite.Joymee);
-        new JoymeeCaptureReader().Allows(new Uri(joymee.Url)).Should().BeTrue();
+        new JoymeeCaptureReader().IsAllowed(new Uri(joymee.Url)).Should().BeTrue();
         var birbir = haven.Searches.Single(search => search.Site == MarketplaceSite.BirBirCollection);
-        new BirBirCaptureReader().Allows(new Uri(birbir.Url)).Should().BeTrue();
+        new BirBirCaptureReader().IsAllowed(new Uri(birbir.Url)).Should().BeTrue();
         MarketplaceProfiles.Find("unknown").Should().BeNull();
     }
 
@@ -82,6 +82,6 @@ public sealed class MarketplaceProfilesTests
             Kind = kind, Title = "2-room flat", Extraction = new() { NormVersion = "test@1", RulesVersion = "test@1" },
         };
 
-        new MarketplaceListingFilter().Matches(envelope).Should().Be(expected);
+        new MarketplaceListingFilter().IsMatch(envelope).Should().Be(expected);
     }
 }

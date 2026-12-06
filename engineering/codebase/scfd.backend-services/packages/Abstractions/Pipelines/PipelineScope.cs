@@ -16,7 +16,7 @@ public sealed record PipelineScope
     public IReadOnlyDictionary<string, string> Parameters { get; init; } = new Dictionary<string, string>();
 
     /// <summary>Checks the destination against an explicit section boundary.</summary>
-    public bool IncludesUrl(string target)
+    public bool HasUrl(string target)
     {
         if (!IsRestrictedToPath) return true;
         if (!Uri.TryCreate(Url, UriKind.Absolute, out var root) || !Uri.TryCreate(target, UriKind.Absolute, out var url)

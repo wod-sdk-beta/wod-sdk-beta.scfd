@@ -12,11 +12,11 @@ public sealed class ScfdAccessAuthorizationHandler(CallerResolver callers, IHttp
         var cancellationToken = contexts.HttpContext?.RequestAborted ?? CancellationToken.None;
         var caller = await callers.ResolveAsync(context.User, cancellationToken);
 
-        if (caller is null || (requirement.RequireOperator && !caller.IsOperator))
+        if (caller is null || (requirement.IsOperatorRequired && !caller.IsOperator))
             return;
 
         if (requirement.Scope is null || caller.Scopes.Contains(requirement.Scope, StringComparer.Ordinal)
-            || (requirement.AllowIdentitySession && caller.IsIdentitySession))
+            || (requirement.IsIdentitySessionAllowed && caller.IsIdentitySession))
             context.Succeed(requirement);
     }
 }

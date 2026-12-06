@@ -19,7 +19,7 @@ public sealed class InstagramStepBroker(IInstagramMediaBroker broker, IOptions<I
     /// <inheritdoc />
     public IReadOnlyList<string> OperationKeys => ["prepare-authentication", "fetch", "map-response", "paginate"];
     /// <inheritdoc />
-    public bool ResumeAfterRateLimit => true;
+    public bool ShouldResumeAfterRateLimit => true;
 
     /// <inheritdoc />
     public async Task<StepResult> ExecuteAsync(StepItem item, IStepContext context, CancellationToken cancellationToken = default)

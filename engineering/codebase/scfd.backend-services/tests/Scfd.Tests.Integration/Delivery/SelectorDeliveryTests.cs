@@ -526,7 +526,7 @@ public sealed class SelectorDeliveryTests
         }
     }
 
-    private static HookScope Open(PostHost host, params ISelectorChangeHook[] hooks)
+    private static HookScope Open(PostHost host, params ISelectorUpdateHook[] hooks)
     {
         var services = new ServiceCollection().AddLogging().AddSingleton<TimeProvider>(host.Clock);
         foreach (var hook in hooks)
@@ -547,11 +547,11 @@ public sealed class SelectorDeliveryTests
     private sealed record HookCall(Guid SubscriptionId, DateTimeOffset? Window, int? StoredVersion);
 
     /// <summary>Records each call with the selector version a separate connection reads, so it proves the change committed first.</summary>
-    private sealed class RecordingHook(string connectionString, bool fail = false) : ISelectorChangeHook
+    private sealed class RecordingHook(string connectionString, bool fail = false) : ISelectorUpdateHook
     {
         internal List<HookCall> Calls { get; } = [];
 
-        public async Task OnChangedAsync(Guid subscriptionId, DateTimeOffset? windowSinceUtc, CancellationToken cancellationToken)
+        public async Task OnUpdatedAsync(Guid subscriptionId, DateTimeOffset? windowSinceUtc, CancellationToken cancellationToken)
         {
             await using var connection = new NpgsqlConnection(connectionString);
             await connection.OpenAsync(cancellationToken);

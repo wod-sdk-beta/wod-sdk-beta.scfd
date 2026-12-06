@@ -293,7 +293,7 @@ public sealed class FetchEncodingTests
         public bool IsPrivate => true;
         public string RouteKey => "olx-ip-server";
         public bool CachesRobotsByRoute => false;
-        public bool Allows(Uri destination) => destination.IdnHost == origin.IdnHost;
+        public bool IsAllowed(Uri destination) => destination.IdnHost == origin.IdnHost;
         public ValueTask DisposeAsync()
         {
             client.Dispose();

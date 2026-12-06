@@ -54,7 +54,7 @@ internal sealed partial class ModulePostBroker
     private async Task QueueExtractionAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid postId,
         byte[] contentHash, DateTimeOffset now, CancellationToken ct, bool explicitRow = false)
     {
-        if (!extraction.Enabled)
+        if (!extraction.IsEnabled)
             return;
 
         var wanted = await extraction.WantedAsync(ct);
@@ -76,15 +76,15 @@ internal sealed partial class ModulePostBroker
     private async Task QueueRerunExtractionAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, PostTagsRecord record, Guid runId,
         bool changed, DateTimeOffset now, CancellationToken ct)
     {
-        if (!extraction.Enabled
+        if (!extraction.IsEnabled
             || await PostgresPostExtractionRepository.ReadTagsAsync(connection, transaction, record.PostId, record.ContentHash, ct) is not { } tags
             || PostExtractionConstants.UseCaseFor(tags.SubjectType) is not { } useCase)
             return;
 
         var wanted = await extraction.WantedAsync(ct);
         bool demanded = PostExtractionDemand.Match(wanted, tags.SubjectType, tags.Domains) == useCase;
-        var (asked, named) = await PostgresReprocessingRepository.AskedAsync(connection, transaction, runId, ct);
-        if (asked.Contains(useCase) && (named || demanded) || changed && demanded)
+        var (asked, isNamed) = await PostgresReprocessingRepository.AskedAsync(connection, transaction, runId, ct);
+        if (asked.Contains(useCase) && (isNamed || demanded) || changed && demanded)
             await PostgresPostExtractionRepository.QueueAsync(connection, transaction, record.PostId, record.ContentHash, useCase, now, ct,
                 runId, record.IsExplicit, force: true);
         else if (demanded)

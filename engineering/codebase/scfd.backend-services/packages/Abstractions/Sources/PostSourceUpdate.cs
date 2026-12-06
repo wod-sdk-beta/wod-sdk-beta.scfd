@@ -25,7 +25,7 @@ public sealed record PostSourceUpdate
     /// <summary>Gets the mode this update sets, or null when it keeps the stored one; a validation error when
     /// <see cref="IsAiAllowed"/> and <see cref="ModelProcessing"/> disagree.</summary>
     /// <returns>The mode, and whether the two switches conflict.</returns>
-    public (ModelProcessingMode? Mode, bool Conflict) ResolveModelProcessing() => (ModelProcessing, IsAiAllowed) switch
+    public (ModelProcessingMode? Mode, bool HasConflict) ResolveModelProcessing() => (ModelProcessing, IsAiAllowed) switch
     {
         ({ } mode, { } allowed) => (mode, allowed != (mode != ModelProcessingMode.Off)),
         ({ } mode, null) => (mode, false),

@@ -17,7 +17,7 @@ public interface IDeliveryBroker
     /// <summary>Replaces a selector subscription's selector and re-judges its window on the same cursor: new matches arrive
     /// as <c>post.new</c>, posts that no longer match as <c>post.unmatched</c>, and posts that match again as
     /// <c>post.changed</c>. A selector equal to the stored one writes nothing.</summary>
-    Task<Result<SelectorUpdateModel>> SetSelectorAsync(Guid subscriptionId, SelectorUpdate change, CancellationToken cancellationToken = default);
+    Task<Result<SelectorUpdateModel>> SetSelectorAsync(Guid subscriptionId, SelectorUpdate update, CancellationToken cancellationToken = default);
     /// <summary>Moves a subscription between <c>active</c> and <c>suspended</c>, or to <c>archived</c>, which is final.</summary>
     Task<Result<SubscriptionModel>> SetStateAsync(Guid subscriptionId, SubscriptionState state, CancellationToken cancellationToken = default);
 }

@@ -74,7 +74,7 @@ internal static partial class ExtractionRules
             var currency = rawCurrency is "$" || rawCurrency.Equals("USD", StringComparison.OrdinalIgnoreCase) ? "USD"
                 : rawCurrency is "€" || rawCurrency.Equals("EUR", StringComparison.OrdinalIgnoreCase) ? "EUR" : "UZS";
 
-            if (!Amount(match.Groups["amount"].Value, out var amount)) continue;
+            if (!IsAmount(match.Groups["amount"].Value, out var amount)) continue;
 
             result.Add(new PostPrice { Amount = amount, Currency = currency, Raw = match.Value });
         }
@@ -83,7 +83,7 @@ internal static partial class ExtractionRules
         return result;
     }
 
-    internal static bool Amount(string? raw, out decimal amount)
+    internal static bool IsAmount(string? raw, out decimal amount)
     {
         amount = 0;
 

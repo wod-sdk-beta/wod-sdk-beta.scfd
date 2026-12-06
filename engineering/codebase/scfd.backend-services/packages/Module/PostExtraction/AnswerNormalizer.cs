@@ -47,7 +47,7 @@ internal sealed class AnswerNormalizer(JsonSerializerOptions wire)
                 NormalizeMinimumStay(root, pass);
             VisitObject(root, wire.GetTypeInfo(answer), "", pass);
 
-            if (!pass.Changed)
+            if (!pass.IsRewritten)
                 return output;
 
             if (pass.Flags.Count > 0)
@@ -141,7 +141,7 @@ internal sealed class AnswerNormalizer(JsonSerializerOptions wire)
             if (!string.Equals(member, text, StringComparison.Ordinal))
             {
                 owner[name] = member;
-                pass.Changed = true;
+                pass.IsRewritten = true;
             }
             return;
         }
@@ -189,24 +189,24 @@ internal sealed class AnswerNormalizer(JsonSerializerOptions wire)
         var map = MapOf(type);
         var kept = new List<string>();
         var flags = new List<(string Field, string Reason, string? Proposed)>();
-        bool changed = false;
+        bool isRewritten = false;
         for (int index = 0; index < texts.Count; index++)
         {
             if (map.Match(texts[index]) is not { } member)
             {
                 flags.Add(($"{path}[{index}]", OutsideList, Proposed(texts[index])));
-                changed = true;
+                isRewritten = true;
                 continue;
             }
 
             if (kept.Contains(member))
-                changed = true;
+                isRewritten = true;
             else
                 kept.Add(member);
-            changed |= !string.Equals(member, texts[index], StringComparison.Ordinal);
+            isRewritten |= !string.Equals(member, texts[index], StringComparison.Ordinal);
         }
 
-        if (!changed)
+        if (!isRewritten)
             return;
 
         list.Clear();
@@ -214,7 +214,7 @@ internal sealed class AnswerNormalizer(JsonSerializerOptions wire)
             list.Add(member);
         foreach (var (field, reason, proposed) in flags)
             pass.Flag(field, reason, proposed);
-        pass.Changed = true;
+        pass.IsRewritten = true;
     }
 
     /// <summary>Returns the text of a JSON string node, or null for any other node.</summary>
@@ -238,13 +238,13 @@ internal sealed class AnswerNormalizer(JsonSerializerOptions wire)
 
     private sealed class Pass
     {
-        internal bool Changed { get; set; }
+        internal bool IsRewritten { get; set; }
 
         internal List<JsonObject> Flags { get; } = [];
 
         internal void Flag(string field, string reason, string? proposed)
         {
-            Changed = true;
+            IsRewritten = true;
             Flags.Add(new JsonObject { ["field"] = field, ["reason"] = reason, ["proposed"] = proposed });
         }
     }

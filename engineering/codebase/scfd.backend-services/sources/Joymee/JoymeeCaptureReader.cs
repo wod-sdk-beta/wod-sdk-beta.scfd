@@ -25,17 +25,17 @@ public sealed class JoymeeCaptureReader : ICaptureReader, IFetchDestinationPolic
     public string Key => "joymee-uz";
 
     /// <inheritdoc />
-    public bool Allows(Uri destination) => Safe(destination)
+    public bool IsAllowed(Uri destination) => Safe(destination)
         && (ListingId(destination) is not null || PageNumber(destination) is not null);
 
     /// <inheritdoc />
-    public bool CanRead(FetchedDocument document) => Allows(document.FinalUrl) && document.StatusCode == 200;
+    public bool CanRead(FetchedDocument document) => IsAllowed(document.FinalUrl) && document.StatusCode == 200;
 
     /// <inheritdoc />
     public Task<Result<CaptureReadResult>> ReadAsync(FetchedDocument document, CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        if (!CanRead(document) || !Allows(document.RequestUrl))
+        if (!CanRead(document) || !IsAllowed(document.RequestUrl))
             return Task.FromResult(Invalid("Use the public Joymee rental catalog or one of its listings."));
 
         try

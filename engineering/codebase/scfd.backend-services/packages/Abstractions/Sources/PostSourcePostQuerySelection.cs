@@ -43,14 +43,14 @@ public sealed class PostSourcePostQuerySelection
 
     /// <summary>Counts a stored summary across facets and retains it when it belongs to the current page.</summary>
     /// <param name="post">The next source post.</param>
-    /// <param name="searchHit">Whether the store matched the search over title and text; null matches the title here.</param>
-    public void Add(PostSourcePostModel post, bool? searchHit = null)
+    /// <param name="isSearchHit">Whether the store matched the search over title and text; null matches the title here.</param>
+    public void Add(PostSourcePostModel post, bool? isSearchHit = null)
     {
         ArgumentNullException.ThrowIfNull(post);
 
         core.Add(post, new(post.PostId, post.Title, post.FirstSeenAt, PostSourcePostDates.Boundary(post.PostedAt, timeZone), post.GoneAt,
             post.Kind.ToString().ToLowerInvariant(), post.Language ?? sections.Locale(post.PipelineId), sections.Value(post, AsOf),
-            post.State == PostState.Gone, searchHit));
+            post.State == PostState.Gone, isSearchHit));
     }
 
     /// <summary>Returns the page with counts, each item timed by <see cref="Timing"/>. Storage may hydrate the retained
@@ -114,8 +114,8 @@ public sealed class PostSourceProcessedQuerySelection
 
     /// <summary>Counts a processed post across facets and retains it when it belongs to the current page.</summary>
     /// <param name="post">The next processed post.</param>
-    /// <param name="searchHit">Whether the store matched the search over title and text; null matches the title here.</param>
-    public void Add(PostSourceProcessedPostModel post, bool? searchHit = null)
+    /// <param name="isSearchHit">Whether the store matched the search over title and text; null matches the title here.</param>
+    public void Add(PostSourceProcessedPostModel post, bool? isSearchHit = null)
     {
         ArgumentNullException.ThrowIfNull(post);
 
@@ -126,7 +126,7 @@ public sealed class PostSourceProcessedQuerySelection
         };
         core.Add(post, new(post.PostId, post.Title, post.FirstSeenAt, PostSourcePostDates.Boundary(post.PostedAt, timeZone), post.GoneAt,
             post.Tags.SubjectType?.ToString().ToLowerInvariant(), post.Language ?? sections.Locale(post.PipelineId), sections.Value(summary, core.AsOf),
-            post.State == PostState.Gone, searchHit));
+            post.State == PostState.Gone, isSearchHit));
     }
 
     /// <summary>Returns the page with counts; storage prices the retained answers afterwards.</summary>
@@ -140,7 +140,7 @@ public sealed class PostSourceProcessedQuerySelection
 
 /// <summary>The facts the general filter set reads from one post of either tab.</summary>
 internal sealed record PostSourceQueryFacts(Guid PostId, string Title, DateTimeOffset FirstSeenAt, DateTimeOffset? PostedAt,
-    DateTimeOffset? GoneAt, string? Type, string? Language, string? Section, bool Gone, bool? SearchHit);
+    DateTimeOffset? GoneAt, string? Type, string? Language, string? Section, bool IsGone, bool? IsSearchHit);
 
 /// <summary>Resolves a source's sections: the Post FollowUp Capture sections, or the adapter's publisher categories where it declares them.</summary>
 internal sealed class PostSourceQuerySections
@@ -158,7 +158,7 @@ internal sealed class PostSourceQuerySections
         this.provider = provider;
         catalog = [.. (provider as IPostSourceSectionCatalog)?.Sections(source) ?? []];
         this.pipelines = pipelines.Where(pipeline => pipeline.PostSourceId == source.Id).ToDictionary(pipeline => pipeline.Id, pipeline =>
-            catalog.FirstOrDefault(section => SameSection(section.Url, pipeline.Scope.Url))
+            catalog.FirstOrDefault(section => IsSameSection(section.Url, pipeline.Scope.Url))
             ?? new(pipeline.Scope.Url is null ? "Whole source" : pipeline.Name ?? "Section", pipeline.Scope.Url ?? "", "") { Key = pipeline.Id.ToString() });
         categories = provider?.DescribeConfiguration(source).PostFilters.FirstOrDefault(definition => definition.Key == PublisherCategory);
     }
@@ -188,7 +188,7 @@ internal sealed class PostSourceQuerySections
 
     private static string SectionValue(PostSourceSectionDefinition section) => section.Key ?? section.Label;
 
-    private static bool SameSection(string expected, string? actual) =>
+    private static bool IsSameSection(string expected, string? actual) =>
         Uri.TryCreate(expected, UriKind.Absolute, out var left)
         && Uri.TryCreate(actual, UriKind.Absolute, out var right)
         && Host(left) == Host(right)
@@ -294,17 +294,17 @@ internal sealed class PostSourceQuerySelection<TItem>
 
         total++;
 
-        if (!(facts.SearchHit ?? facts.Title.Contains(search, StringComparison.OrdinalIgnoreCase)))
+        if (!(facts.IsSearchHit ?? facts.Title.Contains(search, StringComparison.OrdinalIgnoreCase)))
             return;
 
         values[0] = facts.Type;
         values[1] = facts.Section;
         values[2] = facts.Language;
-        values[3] = facts.Gone ? "gone" : "live";
+        values[3] = facts.IsGone ? "gone" : "live";
         var failed = -1;
         for (var index = 0; index < facets.Length; index++)
         {
-            if (facets[index].Passes(values[index])) continue;
+            if (facets[index].IsPassing(values[index])) continue;
 
             failed = failed == -1 ? index : -2;
 
@@ -340,8 +340,8 @@ internal sealed class PostSourceQuerySelection<TItem>
         var (group, date) = sort switch
         {
             PostSourcePostSort.Collected => (0, -facts.FirstSeenAt.UtcTicks),
-            PostSourcePostSort.Deleted when facts.Gone && facts.GoneAt is { } gone => (0, -gone.UtcTicks),
-            PostSourcePostSort.Deleted when facts.Gone => (1, posted),
+            PostSourcePostSort.Deleted when facts.IsGone && facts.GoneAt is { } gone => (0, -gone.UtcTicks),
+            PostSourcePostSort.Deleted when facts.IsGone => (1, posted),
             PostSourcePostSort.Deleted => (2, posted),
             _ => (0, posted),
         };
@@ -376,7 +376,7 @@ internal sealed class PostSourceQuerySelection<TItem>
 
         internal string Key => definition.Key;
 
-        internal bool Passes(string? value) => selected.Length == 0 || (value is not null && selected.Contains(value, StringComparer.Ordinal));
+        internal bool IsPassing(string? value) => selected.Length == 0 || (value is not null && selected.Contains(value, StringComparer.Ordinal));
 
         internal void Count(string value) => counts[value] = counts.GetValueOrDefault(value) + 1;
 

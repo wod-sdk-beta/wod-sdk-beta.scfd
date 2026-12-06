@@ -322,7 +322,7 @@ input: selector, post facts (envelope, links [linkId, postSourceId, postPublishe
        sections (pipelineId → postSourceId, PipelineScope), schema, subscription context
 1  schema == "wow2.event.v1" and envelope.Kind != Event          → noMatch [no-schema]
 2  ref matches link: publisher = link.postPublisherId | source = link.postSourceId
-                     | section: section.postSourceId = link.postSourceId and section.scope.IncludesUrl(link.url)
+                     | section: section.postSourceId = link.postSourceId and section.scope.HasUrl(link.url)
    eligible = links where (include empty or some include ref matches) and no exclude ref matches
    eligible empty                                                → noMatch [no-post-source]
 3  context link = primaryLinkId if eligible, else first eligible link (post.Links order)
@@ -745,7 +745,7 @@ each mirrored by a `processing` verb, and mounts the AI module's own API
   and marketplace setup and imports. Listing posts skip the fashion-event filter. The filter passes a listing and asks to go
   without tag-only revisions: a `post.changed` whose revision differs from the one the subscription last received only in
   `tags`, `eventKind`, `extras.postTags` and `extras.listingAi` is not delivered (a model's tags, a backfill's rule tags);
-  a changed title, text, price, date, media or state still is (`IDeliveryPostFilter.IgnoresTagOnlyChange`).
+  a changed title, text, price, date, media or state still is (`IDeliveryPostFilter.ShouldIgnoreTagOnlyUpdate`).
 - A marketplace profile (`MarketplaceProfiles`) names a consumer's tenant, saved searches, cadence,
   run budget and key name. Setup applies it idempotently, like Ocharo's, through the `marketplace setup|status` verb
   and operator routes (`internal` only):

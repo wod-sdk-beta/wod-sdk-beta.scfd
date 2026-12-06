@@ -218,7 +218,7 @@ public sealed class UyborCaptureReaderTests
     [InlineData("http://api.uybor.uz/api/v1/listings?operationType__eq=rent&category__eq=7&region__eq=13&limit=20&page=1", false)]
     public void AllowsOnlyTheTwoTashkentCatalogs(string url, bool allowed)
     {
-        reader.Allows(new Uri(url)).Should().Be(allowed);
+        reader.IsAllowed(new Uri(url)).Should().Be(allowed);
     }
 
     [Fact]

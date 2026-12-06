@@ -26,7 +26,7 @@ public sealed partial class SalomUySourceAdapter : ISourceAdapter, IPostSourceCo
     public PostSourceFamily Family => PostSourceFamily.Site;
 
     /// <inheritdoc />
-    public bool Serves(PostSourceModel source) => source.Family == Family && source.Handle == Host;
+    public bool CanServe(PostSourceModel source) => source.Family == Family && source.Handle == Host;
 
     /// <inheritdoc />
     public PostSourceConfigurationModel DescribeConfiguration(PostSourceModel source)

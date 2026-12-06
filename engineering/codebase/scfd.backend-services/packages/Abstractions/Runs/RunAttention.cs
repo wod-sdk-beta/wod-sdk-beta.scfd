@@ -10,7 +10,7 @@ public static class RunAttention
     /// <param name="status">The run's state.</param>
     /// <param name="completionReason">Why the run stopped; none while it runs or when it never said.</param>
     /// <returns><see langword="true"/> when the run needs attention.</returns>
-    public static bool Matches(RunStatus status, RunReason? completionReason) => status switch
+    public static bool IsMatch(RunStatus status, RunReason? completionReason) => status switch
     {
         RunStatus.Failed or RunStatus.Interrupted => true,
         RunStatus.Partial => completionReason is not (RunReason.PageLimit or RunReason.ItemLimit),

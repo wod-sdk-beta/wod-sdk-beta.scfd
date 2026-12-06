@@ -118,7 +118,7 @@ internal sealed class GateHost
             public CookieContainer? Cookies => null;
             public bool IsPrivate => false;
             public string RouteKey => "test";
-            public bool Allows(Uri destination) => destination.IdnHost == origin.IdnHost;
+            public bool IsAllowed(Uri destination) => destination.IdnHost == origin.IdnHost;
 
             public ValueTask DisposeAsync()
             {

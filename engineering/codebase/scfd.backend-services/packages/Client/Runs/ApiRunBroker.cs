@@ -57,8 +57,8 @@ internal sealed class ApiRunBroker(HttpClient http) : IRunBroker
         ScfdDataHttp.SendAsync<RunModel>(http, HttpMethod.Post, $"{Runs}/{runId}/cancel", null, cancellationToken);
 
     /// <inheritdoc />
-    public Task<Result<PipelineModel>> SetPausedAsync(Guid pipelineId, bool paused, CancellationToken cancellationToken = default) =>
-        ScfdDataHttp.SendAsync<PipelineModel>(http, HttpMethod.Post, $"api/pipelines/{pipelineId}/pause", new { IsPaused = paused }, cancellationToken);
+    public Task<Result<PipelineModel>> SetPausedAsync(Guid pipelineId, bool isPaused, CancellationToken cancellationToken = default) =>
+        ScfdDataHttp.SendAsync<PipelineModel>(http, HttpMethod.Post, $"api/pipelines/{pipelineId}/pause", new { IsPaused = isPaused }, cancellationToken);
 
     /// <inheritdoc />
     public Task<Result<IReadOnlyList<HostHealthModel>>> HostsAsync(CancellationToken cancellationToken = default) =>

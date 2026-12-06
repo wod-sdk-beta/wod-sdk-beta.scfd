@@ -221,12 +221,12 @@ internal sealed class ModuleRunBroker(
         return await GetAsync(runId, cancellationToken);
     }
 
-    public async Task<Result<PipelineModel>> SetPausedAsync(Guid pipelineId, bool paused, CancellationToken cancellationToken = default)
+    public async Task<Result<PipelineModel>> SetPausedAsync(Guid pipelineId, bool isPaused, CancellationToken cancellationToken = default)
     {
         if (await registry.GetPipelineAsync(pipelineId, cancellationToken) is not Result<PipelineModel>.Success { Value: var pipeline })
             return Result<PipelineModel>.Fail(RegistrationErrors.PipelineNotFound(pipelineId));
         // A resume of a section whose source the instance turned off is refused, as a manual run is.
-        if (!paused && await registry.GetPostSourceAsync(pipeline.PostSourceId, cancellationToken) is Result<PostSourceModel>.Success { Value.IsTurnedOn: false })
+        if (!isPaused && await registry.GetPostSourceAsync(pipeline.PostSourceId, cancellationToken) is Result<PostSourceModel>.Success { Value.IsTurnedOn: false })
             return Result<PipelineModel>.Fail(PostSourceCatalogConstants.TurnedOff());
 
         await using NpgsqlConnection connection = await database.OpenConnectionAsync(cancellationToken);
@@ -236,8 +236,8 @@ internal sealed class ModuleRunBroker(
             FROM scfd.post_sources s WHERE p.id=@id AND s.id=p.post_source_id
               AND (p.state='active' OR (p.state='paused' AND p.pause_reason='operator'))
               AND (@paused OR (s.permission IN ('open','granted') AND s.state='active' AND NOT {CatalogGate.PostSourceOff}))
-            """, cancellationToken, ("id", pipelineId), ("paused", paused), ("state", paused ? "paused" : "active"),
-            ("reason", paused ? "operator" : null), ("now", clock.GetUtcNow()));
+            """, cancellationToken, ("id", pipelineId), ("paused", isPaused), ("state", isPaused ? "paused" : "active"),
+            ("reason", isPaused ? "operator" : null), ("now", clock.GetUtcNow()));
 
         if (changed == 0)
             return Result<PipelineModel>.Fail(AppErrorFactory.Conflict("The pipeline cannot change state with its current source permission."));
@@ -277,7 +277,7 @@ internal sealed class ModuleRunBroker(
         if (await registry.GetPostSourceAsync(postSourceId, cancellationToken) is not Result<PostSourceModel>.Success { Value: var source })
             return Result<PostSourceHealthModel>.Fail(RegistrationErrors.PostSourceNotFound(postSourceId));
 
-        var descriptor = adapters.LastOrDefault(adapter => adapter.Serves(source))?.Describe(source);
+        var descriptor = adapters.LastOrDefault(adapter => adapter.CanServe(source))?.Describe(source);
 
         if (PostSourceAddress.Resolve(source, descriptor) is not { } address)
             return Result<PostSourceHealthModel>.Fail(AppErrorFactory.Validation("The adapter's source address is invalid."));

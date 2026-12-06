@@ -123,7 +123,7 @@ internal sealed class SubjectBroker(
             return Result<SubjectMergeModel>.Fail(((Result<(SubjectRow, SubjectRow)>.Failure)pair).Error);
         if (from.SubjectType != into.SubjectType)
             return Result<SubjectMergeModel>.Fail(AppErrorFactory.Validation("Only subjects of one type merge."));
-        if (await PostgresSubjectRepository.KeptApartAsync(connection, transaction, from.Id, into.Id, cancellationToken))
+        if (await PostgresSubjectRepository.WasKeptApartAsync(connection, transaction, from.Id, into.Id, cancellationToken))
             return Result<SubjectMergeModel>.Fail(AppErrorFactory.Conflict("The subjects are kept apart."));
 
         var now = time.GetUtcNow();
@@ -138,7 +138,7 @@ internal sealed class SubjectBroker(
         {
             if (row.IsPredicted)
             {
-                row.Deleted = true;
+                row.IsDeleted = true;
                 continue;
             }
 
@@ -149,17 +149,17 @@ internal sealed class SubjectBroker(
             {
                 Fold(row, match, now);
                 repoint.Add((row.Id, match.Id));
-                row.Deleted = true;
+                row.IsDeleted = true;
                 continue;
             }
 
             if (match is { IsPredicted: true })
             {
                 repoint.Add((match.Id, row.Id));
-                match.Deleted = true;
+                match.IsDeleted = true;
             }
             row.SubjectId = into.Id;
-            row.Dirty = true;
+            row.IsDirty = true;
             intoRows.Add(row);
         }
         foreach (var (old, replacement) in repoint)
@@ -332,7 +332,7 @@ internal sealed class SubjectBroker(
     {
         var post = await PostgresSubjectRepository.ReadPostAsync(connection, transaction, postId, ct);
 
-        if (post is null || !post.Current)
+        if (post is null || !post.IsCurrent)
             return Result<SubjectResolveModel>.Fail(AppErrorFactory.NotFound("Post not found, or merged or purged."));
         if (expectedHash is not null && !expectedHash.AsSpan().SequenceEqual(post.ContentHash))
             return Result<SubjectResolveModel>.Fail(AppErrorFactory.Conflict("The post's content moved on since it was queued."));
@@ -394,7 +394,7 @@ internal sealed class SubjectBroker(
             ["field"] = "merged", ["from"] = from.Id.ToString("D"), ["to"] = into.Id.ToString("D"),
             ["at"] = now.ToUniversalTime().ToString("O", System.Globalization.CultureInfo.InvariantCulture),
         });
-        into.Dirty = true;
+        into.IsDirty = true;
     }
 
     private static SubjectModel Model(SubjectRow subject) => new()

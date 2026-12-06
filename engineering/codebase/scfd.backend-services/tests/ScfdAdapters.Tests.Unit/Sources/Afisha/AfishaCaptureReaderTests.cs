@@ -416,7 +416,7 @@ public sealed class AfishaCaptureReaderTests
     [InlineData("https://www.afisha.uz/russian/fashion/2026/10/14/fashline-26", false)]
     public void Allows_ShouldRestrictFetchesToTheRussianEdition(string url, bool expected)
     {
-        new AfishaCaptureReader().Allows(new Uri(url)).Should().Be(expected);
+        new AfishaCaptureReader().IsAllowed(new Uri(url)).Should().Be(expected);
     }
 
     [Fact]

@@ -4,14 +4,14 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Extraction;
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.PostExtraction;
 
 /// <summary>Holds the stored event format, first occurrence and whether the answer identifies a current event.</summary>
-internal sealed record StoredEventExtraction(string? Format, EventOccurrence? First, bool IdentifiesCurrentEvent)
+internal sealed record StoredEventExtraction(string? Format, EventOccurrence? First, bool IsIdentifyingCurrentEvent)
 {
     /// <summary>Reads the stored columns, or returns null when no answer exists.</summary>
     /// <param name="exists">Whether a done answer exists.</param>
     /// <param name="format">The answer's <c>format</c>.</param>
     /// <param name="first">The answer's first occurrence as JSON, or null.</param>
-    /// <param name="identifiesCurrentEvent">Whether the current answer names an event the post announces, updates or reports on.</param>
-    internal static StoredEventExtraction? Read(bool exists, string? format, string? first, bool identifiesCurrentEvent = false)
+    /// <param name="isIdentifyingCurrentEvent">Whether the current answer names an event the post announces, updates or reports on.</param>
+    internal static StoredEventExtraction? Read(bool exists, string? format, string? first, bool isIdentifyingCurrentEvent = false)
     {
         if (!exists)
             return null;
@@ -29,7 +29,7 @@ internal sealed record StoredEventExtraction(string? Format, EventOccurrence? Fi
             }
         }
 
-        return new(format, occurrence, identifiesCurrentEvent);
+        return new(format, occurrence, isIdentifyingCurrentEvent);
     }
 }
 
@@ -50,7 +50,7 @@ internal static class PostExtractionOverlay
         if (stored?.First is not { Starts.Length: > 0 } occurrence)
             return resolved;
 
-        if (resolved.Kind is null && stored.IdentifiesCurrentEvent)
+        if (resolved.Kind is null && stored.IsIdentifyingCurrentEvent)
             resolved = resolved with { Kind = PostKind.Event };
 
         if (resolved.Dates.Any(date => date.Role == DateRole.Start))

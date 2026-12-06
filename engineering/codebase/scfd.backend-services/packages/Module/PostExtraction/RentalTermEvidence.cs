@@ -73,7 +73,7 @@ internal static partial class RentalTermEvidence
 
     /// <summary>Whether <paramref name="evidence"/> appears verbatim in the first <paramref name="visibleLength"/>
     /// characters of <paramref name="text"/>, starting and ending on token boundaries: the check every quote passes.</summary>
-    internal static bool Quoted(string? evidence, string text, int visibleLength)
+    internal static bool IsQuoted(string? evidence, string text, int visibleLength)
     {
         if (string.IsNullOrWhiteSpace(evidence) || evidence.Length > text.Length)
             return false;
@@ -84,7 +84,7 @@ internal static partial class RentalTermEvidence
 
     /// <summary>Whether <paramref name="quote"/> states <paramref name="amount"/>: one of its numbers, scaled by a following
     /// thousand or million word (<c>тыс</c>, <c>ming</c>, <c>млн</c>, <c>k</c>), equals it.</summary>
-    internal static bool StatesAmount(string quote, decimal amount)
+    internal static bool HasStatedAmount(string quote, decimal amount)
     {
         string normalized = Normalize(quote);
         foreach (Match number in Quantity().Matches(normalized))
@@ -106,7 +106,7 @@ internal static partial class RentalTermEvidence
     /// <paramref name="precision"/>: a number equal to its year (a year), or to its month or a month name in Uzbek, Russian or
     /// English (a month), or to its day, its month number or a month name (a day or finer). A light check: it reads no
     /// weekday, relative phrase or spelled-out number, and it does not read the quote as a whole sentence.</summary>
-    internal static bool StatesDate(string quote, string value, DatePrecision precision)
+    internal static bool HasStatedDate(string quote, string value, DatePrecision precision)
     {
         if (value.Length < 4 || !int.TryParse(value.AsSpan(0, 4), NumberStyles.None, CultureInfo.InvariantCulture, out int year))
             return false;
@@ -121,17 +121,17 @@ internal static partial class RentalTermEvidence
         foreach (Match number in QuoteNumber().Matches(normalized))
             numbers.Add(int.Parse(number.Value, NumberStyles.None, CultureInfo.InvariantCulture));
 
-        bool Month(int expected) => numbers.Contains(expected) || NamesMonth(normalized, expected);
+        bool IsMonth(int expected) => numbers.Contains(expected) || HasMonthName(normalized, expected);
 
         return precision switch
         {
             DatePrecision.Year => numbers.Contains(year),
-            DatePrecision.Month => month is { } expected && Month(expected),
-            _ => (day is { } stated && numbers.Contains(stated)) || (month is { } expected && Month(expected)),
+            DatePrecision.Month => month is { } expected && IsMonth(expected),
+            _ => (day is { } stated && numbers.Contains(stated)) || (month is { } expected && IsMonth(expected)),
         };
     }
 
-    private static bool NamesMonth(string normalized, int month)
+    private static bool HasMonthName(string normalized, int month)
     {
         string group = "m" + month.ToString(CultureInfo.InvariantCulture);
         foreach (Match word in MonthName().Matches(normalized))
@@ -151,16 +151,16 @@ internal static partial class RentalTermEvidence
     }
 
     private static bool VerifyDeposit(RentalTerm<RentalDeposit>? term, string description, int visibleLength, bool conventionalUnits) =>
-        Verify(term, description, visibleLength, DepositCue(), (value, quote, cue) => Deposit(value, quote, cue, conventionalUnits));
+        Verify(term, description, visibleLength, DepositCue(), (value, quote, cue) => IsDeposit(value, quote, cue, conventionalUnits));
 
     private static bool VerifyMinimumStay(RentalTerm<RentalDuration>? term, string description, int visibleLength) =>
-        Verify(term, description, visibleLength, MinimumCue(), Duration);
+        Verify(term, description, visibleLength, MinimumCue(), IsDuration);
 
     private static bool VerifyAdvanceRent(RentalTerm<RentalAdvance>? term, string description, int visibleLength, bool conventionalUnits) =>
-        Verify(term, description, visibleLength, AdvanceCue(), (value, quote, cue) => Advance(value, quote, cue, conventionalUnits));
+        Verify(term, description, visibleLength, AdvanceCue(), (value, quote, cue) => IsAdvance(value, quote, cue, conventionalUnits));
 
     private static bool VerifyUtilities(RentalTerm<RentalUtilities>? term, string description, int visibleLength) =>
-        Verify(term, description, visibleLength, UtilitiesCue(), Utilities, ambiguousExclusion: true);
+        Verify(term, description, visibleLength, UtilitiesCue(), IsUtilities, ambiguousExclusion: true);
 
     private static bool Verify<T>(RentalTerm<T>? term, string description, int visibleLength, Regex cue, Func<T, string, Regex, bool> agrees,
         bool ambiguousExclusion = false)
@@ -176,7 +176,7 @@ internal static partial class RentalTermEvidence
         var distinctValues = new HashSet<T?>();
         foreach (var claim in term.Claims)
         {
-            if (string.IsNullOrWhiteSpace(claim?.Evidence) || !Quoted(claim.Evidence, description, visibleLength))
+            if (string.IsNullOrWhiteSpace(claim?.Evidence) || !IsQuoted(claim.Evidence, description, visibleLength))
                 return false;
 
             // The quote fits in the model's input. Token and clause checks use the saved description.
@@ -189,8 +189,8 @@ internal static partial class RentalTermEvidence
             string clause = Normalize(Clause(description, offset, claim.Evidence.Length));
             string statement = Normalize(Clause(description, offset, claim.Evidence.Length, stopAtComma: false));
 
-            if (Uncertain().IsMatch(statement) || (claim.Value is null ? !Negated(cue, quote, ambiguousExclusion)
-                : Negated(cue, clause, ambiguousExclusion) || !agrees(claim.Value, quote, cue)
+            if (Uncertain().IsMatch(statement) || (claim.Value is null ? !IsNegated(cue, quote, ambiguousExclusion)
+                : IsNegated(cue, clause, ambiguousExclusion) || !agrees(claim.Value, quote, cue)
                     || !agrees(claim.Value, ambiguousExclusion ? statement : clause, cue)))
                 return false;
             if (!distinctValues.Add(claim.Value))
@@ -206,25 +206,25 @@ internal static partial class RentalTermEvidence
         };
     }
 
-    private static bool Deposit(RentalDeposit value, string quote, Regex cue, bool conventionalUnits) =>
-        Payment(value.Amount, value.Currency, value.RentMultiple, quote, cue, conventionalUnits);
+    private static bool IsDeposit(RentalDeposit value, string quote, Regex cue, bool conventionalUnits) =>
+        IsPayment(value.Amount, value.Currency, value.RentMultiple, quote, cue, conventionalUnits);
 
-    private static bool Advance(RentalAdvance value, string quote, Regex cue, bool conventionalUnits) => value.Duration is { } duration
-        ? value.Amount is null && value.Currency is null && value.RentMultiple is null && Duration(duration, quote, cue)
-        : Payment(value.Amount, value.Currency, value.RentMultiple, quote, cue, conventionalUnits);
+    private static bool IsAdvance(RentalAdvance value, string quote, Regex cue, bool conventionalUnits) => value.Duration is { } duration
+        ? value.Amount is null && value.Currency is null && value.RentMultiple is null && IsDuration(duration, quote, cue)
+        : IsPayment(value.Amount, value.Currency, value.RentMultiple, quote, cue, conventionalUnits);
 
-    private static bool Payment(decimal? amount, string? currency, decimal? rentMultiple, string quote, Regex cue, bool conventionalUnits)
+    private static bool IsPayment(decimal? amount, string? currency, decimal? rentMultiple, string quote, Regex cue, bool conventionalUnits)
     {
         var currencyName = conventionalUnits ? CurrencyOrUnitName() : CurrencyName();
 
         if (amount is null && currency is null && rentMultiple is null)
             return !Quantity().IsMatch(quote) && !currencyName.IsMatch(quote) && !DurationNumber().IsMatch(quote)
-                && !RentMultiple().IsMatch(quote) && RequiredPayment().Matches(quote).Any(requirement => Connected(quote, cue, requirement));
+                && !RentMultiple().IsMatch(quote) && RequiredPayment().Matches(quote).Any(requirement => IsConnected(quote, cue, requirement));
         if (rentMultiple is > 0 && amount is null && currency is null)
         {
             var times = RentMultiple().Matches(quote);
             return times.Count == 1 && Quantity().Matches(quote).Count <= 1
-                && CountOf(times[0].Groups["count"].Value) == rentMultiple && Connected(quote, cue, times[0]);
+                && CountOf(times[0].Groups["count"].Value) == rentMultiple && IsConnected(quote, cue, times[0]);
         }
 
         if (amount is not > 0 || rentMultiple is not null || DurationNumber().IsMatch(quote))
@@ -232,10 +232,10 @@ internal static partial class RentalTermEvidence
 
         var numbers = Quantity().Matches(quote);
         var currencies = currencyName.Matches(quote);
-        return numbers.Count == 1 && MatchesMoney(quote, cue, numbers[0], currencies, amount.Value, currency);
+        return numbers.Count == 1 && IsMoneyMatch(quote, cue, numbers[0], currencies, amount.Value, currency);
     }
 
-    private static bool MatchesMoney(string quote, Regex cue, Match number, MatchCollection currencies, decimal expected, string? currency)
+    private static bool IsMoneyMatch(string quote, Regex cue, Match number, MatchCollection currencies, decimal expected, string? currency)
     {
         int end = number.Index + number.Length;
         var scale = MoneyScale().Match(quote[end..]);
@@ -244,7 +244,7 @@ internal static partial class RentalTermEvidence
         int scaledEnd = end + scale.Length;
 
         if (CountOf(number.Value) is not { } count || count <= 0m || count > decimal.MaxValue / multiplier || count * multiplier != expected
-            || !Connected(quote, cue, number.Index, scaledEnd))
+            || !IsConnected(quote, cue, number.Index, scaledEnd))
             return false;
 
         if (currencies.Count == 0)
@@ -256,21 +256,21 @@ internal static partial class RentalTermEvidence
         return string.IsNullOrWhiteSpace(Between(quote, number.Index, scaledEnd, stated.Index, stated.Index + stated.Length));
     }
 
-    private static bool Duration(RentalDuration duration, string quote, Regex cue)
+    private static bool IsDuration(RentalDuration duration, string quote, Regex cue)
     {
         var terms = DurationNumber().Matches(quote);
         return duration.Count > 0 && terms.Count == 1 && Quantity().Matches(quote).Count <= 1
             && CountOf(terms[0].Groups["count"].Value) == duration.Count
-            && UnitOf(terms[0].Groups["unit"].Value) == duration.Unit && Connected(quote, cue, terms[0]);
+            && UnitOf(terms[0].Groups["unit"].Value) == duration.Unit && IsConnected(quote, cue, terms[0]);
     }
 
-    private static bool Utilities(RentalUtilities utilities, string quote, Regex cue)
+    private static bool IsUtilities(RentalUtilities utilities, string quote, Regex cue)
     {
         if (InclusionOutsideRent().IsMatch(quote))
             return false;
 
-        bool separate = UtilitySeparate().Matches(quote).Any(value => Connected(quote, cue, value));
-        bool included = UtilityIncluded().Matches(quote).Any(value => Connected(quote, cue, value));
+        bool separate = UtilitySeparate().Matches(quote).Any(value => IsConnected(quote, cue, value));
+        bool included = UtilityIncluded().Matches(quote).Any(value => IsConnected(quote, cue, value));
         bool partial = UtilityPartial().IsMatch(quote);
         return utilities.Billing switch
         {
@@ -281,10 +281,10 @@ internal static partial class RentalTermEvidence
         };
     }
 
-    private static bool Connected(string quote, Regex cue, Match value) =>
-        Connected(quote, cue, value.Index, value.Index + value.Length);
+    private static bool IsConnected(string quote, Regex cue, Match value) =>
+        IsConnected(quote, cue, value.Index, value.Index + value.Length);
 
-    private static bool Connected(string quote, Regex cue, int start, int end)
+    private static bool IsConnected(string quote, Regex cue, int start, int end)
     {
         foreach (Match label in cue.Matches(quote))
         {
@@ -308,42 +308,42 @@ internal static partial class RentalTermEvidence
     private static bool HasWholeTokens(string text, int start, int length)
     {
         int end = start + length;
-        return (start == 0 || !SplitsToken(text, start))
-            && (end == text.Length || !SplitsToken(text, end));
+        return (start == 0 || !IsSplittingToken(text, start))
+            && (end == text.Length || !IsSplittingToken(text, end));
     }
 
-    private static bool SplitsToken(string text, int boundary) =>
-        TokenCharacter(text[boundary - 1]) && TokenCharacter(text[boundary])
-        || (text[boundary] is '.' or ',' && NumericPunctuation(text, boundary))
-        || (text[boundary - 1] is '.' or ',' && NumericPunctuation(text, boundary - 1));
+    private static bool IsSplittingToken(string text, int boundary) =>
+        IsTokenCharacter(text[boundary - 1]) && IsTokenCharacter(text[boundary])
+        || (text[boundary] is '.' or ',' && IsNumericPunctuation(text, boundary))
+        || (text[boundary - 1] is '.' or ',' && IsNumericPunctuation(text, boundary - 1));
 
-    private static bool TokenCharacter(char character) => char.IsLetterOrDigit(character)
+    private static bool IsTokenCharacter(char character) => char.IsLetterOrDigit(character)
         || char.GetUnicodeCategory(character) is UnicodeCategory.NonSpacingMark or UnicodeCategory.SpacingCombiningMark;
 
     private static string Clause(string text, int start, int length, bool stopAtComma = true)
     {
         int left = start;
         int right = start + length;
-        while (left > 0 && !ClauseBreak(text, left - 1, stopAtComma))
+        while (left > 0 && !IsClauseBreak(text, left - 1, stopAtComma))
             left--;
-        while (right < text.Length && !ClauseBreak(text, right, stopAtComma))
+        while (right < text.Length && !IsClauseBreak(text, right, stopAtComma))
             right++;
 
         return text[left..right];
     }
 
-    private static bool ClauseBreak(string text, int index, bool stopAtComma) => text[index] switch
+    private static bool IsClauseBreak(string text, int index, bool stopAtComma) => text[index] switch
     {
-        '.' => !NumericPunctuation(text, index),
-        ',' => stopAtComma && !NumericPunctuation(text, index),
+        '.' => !IsNumericPunctuation(text, index),
+        ',' => stopAtComma && !IsNumericPunctuation(text, index),
         ';' or '!' or '?' or '\n' or '\r' => true,
         _ => false,
     };
 
-    private static bool NumericPunctuation(string text, int index) =>
+    private static bool IsNumericPunctuation(string text, int index) =>
         index > 0 && index + 1 < text.Length && char.IsAsciiDigit(text[index - 1]) && char.IsAsciiDigit(text[index + 1]);
 
-    private static bool Negated(Regex cue, string text, bool ambiguousExclusion)
+    private static bool IsNegated(Regex cue, string text, bool ambiguousExclusion)
     {
         foreach (Match occurrence in cue.Matches(text))
         {

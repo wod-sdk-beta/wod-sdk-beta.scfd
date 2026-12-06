@@ -117,10 +117,10 @@ internal static partial class PostExtractionContent
     }
 
     /// <summary>Renders the post's own listing attributes, one <c>label: value</c> line each in the source's order and language,
-    /// phone-scrubbed, when the site's map has the prompt read them (<see cref="IListingFieldMap.PromptsAttributes"/>).</summary>
+    /// phone-scrubbed, when the site's map has the prompt read them (<see cref="IListingFieldMap.ShouldPromptAttributes"/>).</summary>
     internal static string Attributes(PostEnvelope envelope, ListingFieldMaps maps)
     {
-        if (maps.Find(envelope) is not { Map.PromptsAttributes: true } found
+        if (maps.Find(envelope) is not { Map.ShouldPromptAttributes: true } found
             || !found.Fields.TryGetProperty("attributes", out var attributes) || attributes.ValueKind != JsonValueKind.Object)
             return "";
 

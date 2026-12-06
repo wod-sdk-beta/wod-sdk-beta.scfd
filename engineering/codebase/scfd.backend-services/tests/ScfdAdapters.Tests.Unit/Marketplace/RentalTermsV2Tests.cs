@@ -94,7 +94,7 @@ public sealed class RentalTermsV2Tests
 
         result.StepResult.Outcome.Should().Be(FetchOutcome.UnexpectedContent);
         result.Output.Should().BeNull();
-        result.Retryable.Should().BeFalse();
+        result.CanRetry.Should().BeFalse();
         result.StepResult.ResourceUsage.EstimatedUsd.Should().Be(0.000123m);
         result.StepResult.Message.Should().Contain(model.InferenceId.ToString("D")).And.NotContain("not exposed");
     }
@@ -110,7 +110,7 @@ public sealed class RentalTermsV2Tests
         model.Requests.Should().ContainSingle().Which.Variables["description"].Should().Be(prefix);
         result.StepResult.Outcome.Should().Be(FetchOutcome.UnexpectedContent);
         result.Output.Should().BeNull();
-        result.Retryable.Should().BeFalse();
+        result.CanRetry.Should().BeFalse();
     }
 
     [Fact]
@@ -332,7 +332,7 @@ public sealed class RentalTermsV2Tests
 
         result.StepResult.Outcome.Should().Be(FetchOutcome.CapabilityUnavailable);
         result.Output.Should().BeNull();
-        result.Retryable.Should().BeTrue();
+        result.CanRetry.Should().BeTrue();
         model.Requests.Should().BeEmpty();
     }
 
@@ -380,7 +380,7 @@ public sealed class RentalTermsV2Tests
         model.Requests.Should().BeEmpty();
         result.StepResult.Outcome.Should().Be(FetchOutcome.CapabilityUnavailable);
         result.Output.Should().BeNull();
-        result.Retryable.Should().BeTrue("the next window allows it");
+        result.CanRetry.Should().BeTrue("the next window allows it");
         result.StepResult.Message.Should().StartWith("budgetExhausted: The AI spend limit for this window is reached (")
             .And.Contain("raise Scfd:Processing:Budget:LimitUsd");
         trace.Operations.Should().Equal("resolve-model", "resolve-prompt", "call-model");

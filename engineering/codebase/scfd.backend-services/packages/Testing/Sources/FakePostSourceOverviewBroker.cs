@@ -80,7 +80,7 @@ public sealed class FakePostSourceOverviewBroker(
                 : health.PausedUntil is not null ? PostSourceCollectionState.NeedsAttention
                 : postSourceRuns.Any(run => run.Status is RunStatus.Queued or RunStatus.Running) ? PostSourceCollectionState.Collecting
                 : health.ConsecutiveFailures >= 3 || lastCollection?.Status == RunStatus.Failed
-                    || own.Any(pipeline => Stages(pipeline, source, postSourceRuns, null, now).Any(PostSourceSummaryRules.NeedsAttention))
+                    || own.Any(pipeline => Stages(pipeline, source, postSourceRuns, null, now).Any(PostSourceSummaryRules.IsAttentionNeeded))
                     ? PostSourceCollectionState.NeedsAttention
                 : sections.Any(section => section.IsCollecting) ? PostSourceCollectionState.Healthy : PostSourceCollectionState.Idle;
             overviews.Add(new PostSourceOverviewModel
@@ -155,7 +155,7 @@ public sealed class FakePostSourceOverviewBroker(
             && PostSourceCollectionSelection.IsSuccessful(run.Status)));
         var since = now.AddDays(-PostSourceSummaryRules.AttentionDays);
         var needing = postSourceRuns.Where(run => run.FinishedAtUtc is { } finished && finished >= since
-            && RunAttention.Matches(run.Status, run.CompletionReason)).ToList();
+            && RunAttention.IsMatch(run.Status, run.CompletionReason)).ToList();
 
         return Result<PostSourceSummaryModel>.Ok(new PostSourceSummaryModel
         {
@@ -330,14 +330,14 @@ public sealed class FakePostSourceOverviewBroker(
             && PipelineStageKinds.StageOf(run.Kind) == stage && statuses.Contains(run.Status));
 
         return [.. PipelineStageKinds.All
-            .Where(kind => StageAvailable(pipeline, source, kind) && !PostSourceSummaryRules.IsDisabled(pipeline, kind))
+            .Where(kind => IsStageAvailable(pipeline, source, kind) && !PostSourceSummaryRules.IsDisabled(pipeline, kind))
             .Select(kind => PostSourceSummaryRules.Stage(pipeline, kind, PostFollowUpCaptureOf(Newest(kind, PostSourceSummaryRules.Finished)),
                 PostFollowUpCaptureOf(Newest(kind, PostSourceSummaryRules.Active)), waiting?.Pending, waiting?.Failed, now))];
     }
 
     /// <summary>Tells whether a section can run a stage as the module's generic adapters would plan it: a readable source and
     /// an active pipeline; Post FollowUp Capture on a generic family; discovery on a whole-site section, whose catalog is the sitemap.</summary>
-    private static bool StageAvailable(PipelineModel pipeline, PostSourceModel source, WorkKind stage)
+    private static bool IsStageAvailable(PipelineModel pipeline, PostSourceModel source, WorkKind stage)
     {
         if (pipeline.State != PipelineState.Active || !PostSourceCollectionSelection.CanRead(source))
             return false;
@@ -360,18 +360,18 @@ public sealed class FakePostSourceOverviewBroker(
     {
         var first = PostSourceSummaryRules.FirstDay(now);
         var last = DateOnly.FromDateTime(now.UtcDateTime);
-        bool Inside(DateOnly day) => day >= first && day <= last;
+        bool IsInside(DateOnly day) => day >= first && day <= last;
 
         var finished = postSourceRuns
             .Where(run => PostSourceSummaryRules.Finished.Contains(run.Status) && run.FinishedAtUtc is not null && PipelineStageKinds.StageOf(run.Kind) is not null)
             .Select(run => (Day: DateOnly.FromDateTime(run.FinishedAtUtc!.Value.UtcDateTime), Stage: PipelineStageKinds.StageOf(run.Kind)!.Value, run.Status))
-            .Where(run => Inside(run.Day))
+            .Where(run => IsInside(run.Day))
             .ToList();
         List<DateOnly> seen;
 
         lock (posts.Gate)
             seen = [.. posts.Links().Where(link => link.PostSourceId == source.Id)
-                .Select(link => DateOnly.FromDateTime(link.FirstSeen.UtcDateTime)).Where(Inside)];
+                .Select(link => DateOnly.FromDateTime(link.FirstSeen.UtcDateTime)).Where(IsInside)];
 
         return [.. finished.Select(run => run.Day).Concat(seen).Distinct().Order().Select(day => new PostSourceDayActivityModel
         {

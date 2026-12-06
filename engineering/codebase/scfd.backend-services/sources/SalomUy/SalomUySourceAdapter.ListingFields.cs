@@ -11,7 +11,7 @@ public sealed partial class SalomUySourceAdapter : IListingFieldMap
     public string FieldSchema => SalomUyListingFields.Schema;
 
     /// <inheritdoc />
-    public bool PromptsAttributes => false;
+    public bool ShouldPromptAttributes => false;
 
     /// <inheritdoc />
     public string Seller(JsonElement fields) => "";

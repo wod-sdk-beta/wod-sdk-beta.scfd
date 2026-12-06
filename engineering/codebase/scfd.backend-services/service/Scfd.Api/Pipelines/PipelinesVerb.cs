@@ -583,7 +583,7 @@ public static partial class PipelinesVerb
     {
         var pipelineId = request.Pipeline!.Value;
         var state = Value(await autoOff.SetAfterAsync(pipelineId, request.After, ct));
-        string origin = state.FromDefault ? " (host default)" : "";
+        string origin = state.IsFromDefault ? " (host default)" : "";
         await error.WriteLineAsync(state.After == 0
             ? $"pipeline {pipelineId:D} never turns its collecting schedules off{origin}; {state.Failures} so far"
             : $"pipeline {pipelineId:D} turns its collecting schedules off after {state.After} failed runs in a row{origin}; {state.Failures} so far");
@@ -593,7 +593,7 @@ public static partial class PipelinesVerb
 
     private static object DescribeAutoOff(PipelineAutoOffState state) => new
     {
-        after = state.After, isFromDefault = state.FromDefault, failures = state.Failures,
+        after = state.After, isFromDefault = state.IsFromDefault, failures = state.Failures,
         off = state.Off is { } off ? new { atUtc = off.AtUtc, runId = off.RunId, failures = off.Failures, reason = off.Reason is { } outcome ? Camel(outcome) : null } : null,
     };
 

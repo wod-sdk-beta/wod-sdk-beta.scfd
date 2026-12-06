@@ -12,7 +12,7 @@ public static class DeliveryTagFilter
         && key.Length <= 200 && !string.IsNullOrWhiteSpace(key[Prefix.Length..]);
 
     /// <summary>Matches an exact normalized or source tag, ignoring case.</summary>
-    public static bool Matches(string key, PostEnvelope post)
+    public static bool IsMatch(string key, PostEnvelope post)
     {
         if (!IsValid(key)) return false;
 

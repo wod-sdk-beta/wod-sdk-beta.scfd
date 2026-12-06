@@ -62,7 +62,7 @@ public static partial class SubjectQueryRules
     /// is under <c>style-fashion</c>; <c>style-fashion-x</c> is not. A null key keeps every node.</summary>
     /// <param name="node">A subject's primary domain.</param>
     /// <param name="key">The normalized filter.</param>
-    public static bool AtOrUnder(string? node, string? key) =>
+    public static bool IsAtOrUnder(string? node, string? key) =>
         key is null || node is not null && (node == key || node.Length > key.Length && node.StartsWith(key, StringComparison.Ordinal) && node[key.Length] == '/');
 
     /// <summary>Checks a search; null when it is valid.</summary>

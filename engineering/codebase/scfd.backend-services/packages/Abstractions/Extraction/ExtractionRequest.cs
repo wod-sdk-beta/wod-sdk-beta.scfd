@@ -18,7 +18,7 @@ public sealed record ExtractionRequest
     public bool IsAiAllowed { get; init; }
 
     /// <summary>Gets whether a budget still allows model calls.</summary>
-    public bool BudgetAllowsAi { get; init; }
+    public bool IsAiWithinBudget { get; init; }
 
     /// <summary>Gets the kind the source defaults to, such as <see cref="PostKind.Event"/> for an events site.</summary>
     public PostKind? DefaultKind { get; init; }

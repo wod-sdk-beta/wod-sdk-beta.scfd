@@ -68,7 +68,7 @@ internal sealed class FetchHostGate(
         public bool CachesRobotsByRoute => route.CachesRobotsByRoute;
 
         /// <inheritdoc />
-        public bool Allows(Uri destination) => route.Allows(destination);
+        public bool IsAllowed(Uri destination) => route.IsAllowed(destination);
 
         /// <inheritdoc />
         public async ValueTask DisposeAsync()

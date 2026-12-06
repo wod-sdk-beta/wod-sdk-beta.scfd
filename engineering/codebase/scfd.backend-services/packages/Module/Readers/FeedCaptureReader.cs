@@ -17,7 +17,7 @@ public sealed class FeedCaptureReader : ICaptureReader
     /// <inheritdoc />
     public bool CanRead(FetchedDocument document)
     {
-        if (AdvertisesJsonFeed(document)) return true;
+        if (IsAdvertisingJsonFeed(document)) return true;
 
         string body = ReaderSupport.Decode(document);
         if (IsGenericJsonObject(document, body))
@@ -40,7 +40,7 @@ public sealed class FeedCaptureReader : ICaptureReader
         cancellationToken.ThrowIfCancellationRequested();
 
         string body = ReaderSupport.Decode(document);
-        if (AdvertisesJsonFeed(document) || IsGenericJsonObject(document, body))
+        if (IsAdvertisingJsonFeed(document) || IsGenericJsonObject(document, body))
             return Task.FromResult(ReadJsonFeed(document, body, cancellationToken));
 
         try
@@ -96,7 +96,7 @@ public sealed class FeedCaptureReader : ICaptureReader
         catch (XmlException) { return Task.FromResult(ReaderSupport.Invalid("RSS or Atom")); }
     }
 
-    private static bool AdvertisesJsonFeed(FetchedDocument document) =>
+    private static bool IsAdvertisingJsonFeed(FetchedDocument document) =>
         string.Equals(document.ContentType, JsonFeedMediaType, StringComparison.OrdinalIgnoreCase);
 
     private static bool IsGenericJsonObject(FetchedDocument document, string body) =>

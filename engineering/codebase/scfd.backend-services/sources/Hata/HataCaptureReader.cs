@@ -20,7 +20,7 @@ public sealed class HataCaptureReader : ICaptureReader, IFetchDestinationPolicy
     public string Key => "hata-uz";
 
     /// <inheritdoc />
-    public bool Allows(Uri destination)
+    public bool IsAllowed(Uri destination)
     {
         return IsPublic(destination) && (CatalogPage(destination) is not null || ListingId(destination) is not null);
     }
@@ -30,7 +30,7 @@ public sealed class HataCaptureReader : ICaptureReader, IFetchDestinationPolicy
     {
         return document.StatusCode == 200
             && document.ContentType?.Contains("html", StringComparison.OrdinalIgnoreCase) == true
-            && Allows(document.FinalUrl);
+            && IsAllowed(document.FinalUrl);
     }
 
     /// <inheritdoc />
@@ -38,7 +38,7 @@ public sealed class HataCaptureReader : ICaptureReader, IFetchDestinationPolicy
         FetchedDocument document,
         CancellationToken cancellationToken = default)
     {
-        if (!CanRead(document) || !Allows(document.RequestUrl))
+        if (!CanRead(document) || !IsAllowed(document.RequestUrl))
             return Invalid("Use the public HATA apartment rental catalog or a listing detail page.");
 
         string? id = ListingId(document.FinalUrl);

@@ -19,7 +19,7 @@ public sealed partial class JoymeeSourceAdapter : ISourceAdapter, IPostSourceCon
     public PostSourceFamily Family => PostSourceFamily.Site;
 
     /// <inheritdoc />
-    public bool Serves(PostSourceModel source) => source.Family == Family && source.Handle == Host;
+    public bool CanServe(PostSourceModel source) => source.Family == Family && source.Handle == Host;
 
     /// <inheritdoc />
     public PostSourceConfigurationModel DescribeConfiguration(PostSourceModel source) => new()

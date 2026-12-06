@@ -26,7 +26,7 @@ public sealed class FakePostBroker(IRegistrationBroker registry, TimeProvider? c
     private readonly Dictionary<Guid, (Guid PostSource, Guid Pipeline)> runs = [];
     private readonly Dictionary<Guid, List<PostRevisionModel>> revisions = [];
     internal object Gate { get; } = new();
-    internal event Action<PostModel, DeliveryEventType, Guid?, Guid?>? Changed;
+    internal event Action<PostModel, DeliveryEventType, Guid?, Guid?>? Updated;
 
     /// <summary>Registers a fake run so capture and observation calls can validate their run reference.</summary>
     public void RegisterRun(Guid runId, Guid postSourceId, Guid pipelineId)
@@ -39,14 +39,14 @@ public sealed class FakePostBroker(IRegistrationBroker registry, TimeProvider? c
     {
         cancellationToken.ThrowIfCancellationRequested();
         if (capture is null || envelope?.Extraction is null || capture.ContentProjection is null || string.IsNullOrWhiteSpace(capture.ExternalKey)
-            || !Web(capture.Url) || !Web(capture.RequestUrl) || !Web(capture.FinalUrl) || capture.CapturedAtUtc.Offset != TimeSpan.Zero)
+            || !IsWeb(capture.Url) || !IsWeb(capture.RequestUrl) || !IsWeb(capture.FinalUrl) || capture.CapturedAtUtc.Offset != TimeSpan.Zero)
             return Invalid<CaptureSaveResult>("A capture requires its identity, HTTP(S) URLs, UTC timestamp and extraction stamp.");
         if (await registry.GetPostSourceAsync(postSourceId, cancellationToken) is not Result<PostSourceModel>.Success { Value: var source })
             return Missing<CaptureSaveResult>("Source not found.");
 
         lock (Gate)
         {
-            if (!ValidRun(runId, postSourceId)) return Invalid<CaptureSaveResult>("The run must belong to its source.");
+            if (!IsValidRun(runId, postSourceId)) return Invalid<CaptureSaveResult>("The run must belong to its source.");
 
             var now = time.GetUtcNow();
             var entry = links.Values.SingleOrDefault(link => link.PostSourceId == postSourceId && link.Key == capture.ExternalKey);
@@ -66,7 +66,7 @@ public sealed class FakePostBroker(IRegistrationBroker registry, TimeProvider? c
                     posts[postId] = new PostModel { Id = postId, State = PostState.Live, Revision = 1,
                         Base = envelope, FirstSeenAtUtc = now, LastUpdatedAtUtc = now };
                 entry = new LinkEntry { Id = Guid.CreateVersion7(now), PostId = postId, PostSourceId = postSourceId, Key = capture.ExternalKey,
-                    Url = capture.Url, State = LinkState.Live, StateSince = now, Role = capture.Role, Envelope = envelope, Authority = source.Authority, Checkable = source.CheckPolicy != "none",
+                    Url = capture.Url, State = LinkState.Live, StateSince = now, Role = capture.Role, Envelope = envelope, Authority = source.Authority, IsCheckable = source.CheckPolicy != "none",
                     FirstSeen = now, FirstRun = runId };
                 links.Add(entry.Id, entry);
             }
@@ -91,7 +91,7 @@ public sealed class FakePostBroker(IRegistrationBroker registry, TimeProvider? c
             if (changed || restored || isNew)
             {
                 Resolve(entry.PostId, !isNewPost);
-                Changed?.Invoke(Read(entry.PostId), isNewPost ? DeliveryEventType.PostNew : DeliveryEventType.PostChanged, runId, entry.Id);
+                Updated?.Invoke(Read(entry.PostId), isNewPost ? DeliveryEventType.PostNew : DeliveryEventType.PostChanged, runId, entry.Id);
             }
 
             return Result<CaptureSaveResult>.Ok(new CaptureSaveResult { Post = Read(entry.PostId), LinkId = entry.Id, CaptureId = captureId, IsUpdated = changed, IsPostCreated = isNewPost });
@@ -111,8 +111,8 @@ public sealed class FakePostBroker(IRegistrationBroker registry, TimeProvider? c
             var entry = links.Values.SingleOrDefault(link => link.PostSourceId == postSourceId && link.Key == observation.ExternalKey);
 
             if (entry is null) return Missing<PostModel>("Link not found in the source.");
-            if (!ValidRun(runId, postSourceId)) return Invalid<PostModel>("The run must belong to its source.");
-            if (observation.Signal != LinkSignal.Present && (!entry.Checkable || postSourceResult is not Result<PostSourceModel>.Success { Value.State: PostSourceState.Active }))
+            if (!IsValidRun(runId, postSourceId)) return Invalid<PostModel>("The run must belong to its source.");
+            if (observation.Signal != LinkSignal.Present && (!entry.IsCheckable || postSourceResult is not Result<PostSourceModel>.Success { Value.State: PostSourceState.Active }))
                 return Result<PostModel>.Ok(Read(entry.PostId));
             if (runId is { } run && !observed.Add((entry.Id, run))) return Result<PostModel>.Ok(Read(entry.PostId));
 
@@ -136,7 +136,7 @@ public sealed class FakePostBroker(IRegistrationBroker registry, TimeProvider? c
             if (entry.State != next)
             {
                 entry.State = next; entry.StateSince = time.GetUtcNow(); Resolve(entry.PostId, true);
-                Changed?.Invoke(Read(entry.PostId), DeliveryEventType.LinkState, runId, entry.Id);
+                Updated?.Invoke(Read(entry.PostId), DeliveryEventType.LinkState, runId, entry.Id);
             }
 
             return Result<PostModel>.Ok(Read(entry.PostId));
@@ -182,7 +182,7 @@ public sealed class FakePostBroker(IRegistrationBroker registry, TimeProvider? c
             Resolve(survivorId, true);
             var merge = new PostMergeModel { Id = Guid.CreateVersion7(time.GetUtcNow()), SurvivorId = survivorId, LoserId = loserId, IsUndone = false };
             merges.Add(merge.Id, (merge, ids));
-            Changed?.Invoke(Read(loserId), DeliveryEventType.PostMerged, null, null); Changed?.Invoke(Read(survivorId), DeliveryEventType.PostChanged, null, null);
+            Updated?.Invoke(Read(loserId), DeliveryEventType.PostMerged, null, null); Updated?.Invoke(Read(survivorId), DeliveryEventType.PostChanged, null, null);
             return Task.FromResult(Result<PostMergeModel>.Ok(merge));
         }
     }
@@ -202,7 +202,7 @@ public sealed class FakePostBroker(IRegistrationBroker registry, TimeProvider? c
             keptApart.Add(state.Merge.SurvivorId); keptApart.Add(state.Merge.LoserId);
             Resolve(state.Merge.SurvivorId, true); Resolve(state.Merge.LoserId, true);
             var undone = state.Merge with { IsUndone = true }; merges[mergeId] = (undone, state.Links);
-            Changed?.Invoke(Read(undone.SurvivorId), DeliveryEventType.PostUnmerged, null, null); Changed?.Invoke(Read(undone.LoserId), DeliveryEventType.PostUnmerged, null, null);
+            Updated?.Invoke(Read(undone.SurvivorId), DeliveryEventType.PostUnmerged, null, null); Updated?.Invoke(Read(undone.LoserId), DeliveryEventType.PostUnmerged, null, null);
             return Task.FromResult(Result<PostMergeModel>.Ok(undone));
         }
     }
@@ -244,11 +244,11 @@ public sealed class FakePostBroker(IRegistrationBroker registry, TimeProvider? c
         list.Add(new PostRevisionModel
         {
             Revision = post.Revision, At = time.GetUtcNow(),
-            UpdatedFields = before is null ? [PostRevisionConstants.Created] : ChangedFields(before, post.Base),
+            UpdatedFields = before is null ? [PostRevisionConstants.Created] : UpdatedFields(before, post.Base),
         });
     }
 
-    private static string[] ChangedFields(PostEnvelope before, PostEnvelope after)
+    private static string[] UpdatedFields(PostEnvelope before, PostEnvelope after)
     {
         var previous = JsonSerializer.SerializeToElement(before, TestWireJson.Options);
         var next = JsonSerializer.SerializeToElement(after, TestWireJson.Options);
@@ -282,7 +282,7 @@ public sealed class FakePostBroker(IRegistrationBroker registry, TimeProvider? c
                 if (row.Envelope.FieldSources.TryGetValue(field.Name, out var extractionSource)) extractionSources[field.Name] = extractionSource;
             }
         fields["fieldSources"] = JsonSerializer.SerializeToElement(extractionSources, TestWireJson.Options);
-        var checkable = rows.Where(row => row.Checkable).ToArray();
+        var checkable = rows.Where(row => row.IsCheckable).ToArray();
         posts[postId] = posts[postId] with
         {
             Base = JsonSerializer.Deserialize<PostEnvelope>(JsonSerializer.Serialize(fields), TestWireJson.Options)!, FieldSources = provenance,
@@ -293,8 +293,8 @@ public sealed class FakePostBroker(IRegistrationBroker registry, TimeProvider? c
         Record(postId, bump ? before : null);
     }
 
-    private bool ValidRun(Guid? runId, Guid postSourceId) => runId is null || runs.TryGetValue(runId.Value, out var run) && run.PostSource == postSourceId;
-    private static bool Web(string value) => Uri.TryCreate(value, UriKind.Absolute, out var uri) && uri.Scheme is "http" or "https" && string.IsNullOrEmpty(uri.UserInfo);
+    private bool IsValidRun(Guid? runId, Guid postSourceId) => runId is null || runs.TryGetValue(runId.Value, out var run) && run.PostSource == postSourceId;
+    private static bool IsWeb(string value) => Uri.TryCreate(value, UriKind.Absolute, out var uri) && uri.Scheme is "http" or "https" && string.IsNullOrEmpty(uri.UserInfo);
     private static Result<T> Invalid<T>(string message) where T : notnull => Result<T>.Fail(AppErrorFactory.Validation(message));
     private static Result<T> Missing<T>(string message) where T : notnull => Result<T>.Fail(AppErrorFactory.NotFound(message));
     private static Result<T> Conflict<T>(string message) where T : notnull => Result<T>.Fail(AppErrorFactory.Conflict(message));
@@ -307,7 +307,7 @@ public sealed class FakePostBroker(IRegistrationBroker registry, TimeProvider? c
         internal string? Hash, Origin;
         internal required PostEnvelope Envelope;
         internal int Authority, Missing;
-        internal bool Checkable;
+        internal bool IsCheckable;
         internal LinkState State;
         internal LinkRole Role;
         internal Guid? CaptureId;

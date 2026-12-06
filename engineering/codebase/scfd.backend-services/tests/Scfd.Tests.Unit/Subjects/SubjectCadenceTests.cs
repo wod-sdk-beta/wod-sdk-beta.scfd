@@ -41,8 +41,8 @@ public sealed class SubjectCadenceTests
         three.Confidence.Should().BeGreaterThan(two.Confidence);
         loose.Cadence.Should().Be("annual");
         loose.Confidence.Should().BeLessThan(two.Confidence);
-        SubjectCadence.Predicts(two, Defaults).Should().BeTrue();
-        SubjectCadence.Predicts(loose, Defaults).Should().BeFalse("a gap near the tolerance's edge is not sure enough to predict");
+        SubjectCadence.CanPredict(two, Defaults).Should().BeTrue();
+        SubjectCadence.CanPredict(loose, Defaults).Should().BeFalse("a gap near the tolerance's edge is not sure enough to predict");
     }
 
     [Fact]
@@ -53,7 +53,7 @@ public sealed class SubjectCadenceTests
         SubjectCadence.Infer(starts, new SubjectCadenceOptions { AnnualDays = 20 }).Cadence.Should().Be("irregular");
         SubjectCadence.Infer(starts, new SubjectCadenceOptions { AnnualDays = 120 }).Confidence
             .Should().BeGreaterThan(SubjectCadence.Infer(starts, Defaults).Confidence);
-        SubjectCadence.Predicts(SubjectCadence.Infer([new DateOnly(2025, 10, 20), new DateOnly(2026, 10, 20)], Defaults),
+        SubjectCadence.CanPredict(SubjectCadence.Infer([new DateOnly(2025, 10, 20), new DateOnly(2026, 10, 20)], Defaults),
             new SubjectCadenceOptions { PredictMinConfidence = 0.9 }).Should().BeFalse();
     }
 

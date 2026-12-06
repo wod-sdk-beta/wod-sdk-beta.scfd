@@ -22,8 +22,8 @@ public sealed class TelegramSourceAdapterTests
     [InlineData(PostSourceFamily.Telegram, "t.me", false)]
     [InlineData(PostSourceFamily.Site, "tg:demo_channel", false)]
     [InlineData(PostSourceFamily.Instagram, "demo_channel", false)]
-    public void Serves_only_a_telegram_source_with_the_registry_handle_of_a_channel(PostSourceFamily family, string handle, bool serves) =>
-        Adapter.Serves(PostSource(family, handle)).Should().Be(serves);
+    public void Serves_only_a_telegram_source_with_the_registry_handle_of_a_channel(PostSourceFamily family, string handle, bool canServe) =>
+        Adapter.CanServe(PostSource(family, handle)).Should().Be(canServe);
 
     [Fact]
     public void Every_channel_shares_the_t_me_lane_and_waits_ten_seconds_between_requests()
@@ -100,9 +100,9 @@ public sealed class TelegramSourceAdapterTests
         using var provider = new ServiceCollection().AddScfdReaders().AddOcharoEventPostSources().BuildServiceProvider();
         var adapters = provider.GetServices<ISourceAdapter>().ToList();
 
-        adapters.Last(adapter => adapter.Serves(PostSource(PostSourceFamily.Telegram, "tg:demo_channel"))).Key.Should().Be("telegram-preview");
-        adapters.Where(adapter => adapter.Serves(PostSource(PostSourceFamily.Telegram, "tg:demo_channel"))).Should().ContainSingle();
-        adapters.Where(adapter => adapter.Key == "telegram-preview" && adapter.Serves(PostSource(PostSourceFamily.Site, "t.me"))).Should().BeEmpty();
+        adapters.Last(adapter => adapter.CanServe(PostSource(PostSourceFamily.Telegram, "tg:demo_channel"))).Key.Should().Be("telegram-preview");
+        adapters.Where(adapter => adapter.CanServe(PostSource(PostSourceFamily.Telegram, "tg:demo_channel"))).Should().ContainSingle();
+        adapters.Where(adapter => adapter.Key == "telegram-preview" && adapter.CanServe(PostSource(PostSourceFamily.Site, "t.me"))).Should().BeEmpty();
     }
 
     [Theory]

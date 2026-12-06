@@ -237,12 +237,12 @@ public sealed class DeliveryFilterTests
     private sealed class TitleFilter : IDeliveryPostFilter
     {
         public string Key => FilterKey;
-        public bool Matches(PostEnvelope envelope) => envelope.Title?.Contains("fashion", StringComparison.OrdinalIgnoreCase) is true;
+        public bool IsMatch(PostEnvelope envelope) => envelope.Title?.Contains("fashion", StringComparison.OrdinalIgnoreCase) is true;
     }
 
     private sealed class ThrowingFilter : IDeliveryPostFilter
     {
         public string Key => FilterKey;
-        public bool Matches(PostEnvelope envelope) => throw new InvalidOperationException("Filter failed.");
+        public bool IsMatch(PostEnvelope envelope) => throw new InvalidOperationException("Filter failed.");
     }
 }

@@ -51,7 +51,7 @@ public sealed partial class EtagiCaptureReader : ICaptureReader, IFetchDestinati
     public string Key => "etagi-tashkent";
 
     /// <inheritdoc />
-    public bool Allows(Uri destination)
+    public bool IsAllowed(Uri destination)
     {
         return CatalogPage(destination) is not null || AdPage(destination) is not null;
     }
@@ -61,7 +61,7 @@ public sealed partial class EtagiCaptureReader : ICaptureReader, IFetchDestinati
     {
         return document.StatusCode == 200
             && document.ContentType?.Contains("html", StringComparison.OrdinalIgnoreCase) == true
-            && Allows(document.FinalUrl);
+            && IsAllowed(document.FinalUrl);
     }
 
     /// <inheritdoc />
@@ -69,7 +69,7 @@ public sealed partial class EtagiCaptureReader : ICaptureReader, IFetchDestinati
         FetchedDocument document,
         CancellationToken cancellationToken = default)
     {
-        if (!CanRead(document) || !Allows(document.RequestUrl))
+        if (!CanRead(document) || !IsAllowed(document.RequestUrl))
             return Invalid("Use a public Etagi Tashkent apartment catalog or ad page.");
 
         AdRef? ad = AdPage(document.FinalUrl);

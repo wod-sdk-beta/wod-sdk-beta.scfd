@@ -60,7 +60,7 @@ internal static class RunPlanner
                 return Result<Guid>.Ok(existing);
         }
 
-        ISourceAdapter? adapter = adapters.LastOrDefault(candidate => candidate.Serves(source));
+        ISourceAdapter? adapter = adapters.LastOrDefault(candidate => candidate.CanServe(source));
         AdapterDescriptor descriptor = adapter?.Describe(source) ?? new AdapterDescriptor { Steps = [], Plans = new Dictionary<WorkKind, IReadOnlyList<string>>() };
 
         if (PostSourceAddress.Resolve(source, descriptor) is null)
@@ -79,12 +79,12 @@ internal static class RunPlanner
         // no_items runs; the scheduler passes the slot without stamping it. A Post FollowUp Capture that fails at queue time still records its
         // failure, and a manual Post FollowUp Capture still records no_items.
         if (kind == WorkKind.PostFollowUpCapture && scheduleId is not null && available
-            && !await PostgresDiscoveryRepository.AnyDueAsync(connection, transaction, pipeline, source, now, ct))
+            && !await PostgresDiscoveryRepository.HasAnyDueAsync(connection, transaction, pipeline, source, now, ct))
             return Result<Guid>.Fail(AppErrorFactory.Conflict("Nothing is due to collect."));
         // A scheduled Post Content Processing slot with no reading to process passes the same way; a run started by hand still
         // records no_items.
         if (kind == WorkKind.PostContentProcessing && scheduleId is not null && available
-            && !await PostgresProcessingRepository.AnyDueAsync(connection, transaction, pipeline, source, stage!, now, ct))
+            && !await PostgresProcessingRepository.HasAnyDueAsync(connection, transaction, pipeline, source, stage!, now, ct))
             return Result<Guid>.Fail(AppErrorFactory.Conflict("Nothing is due to process."));
 
         string? initialTarget = null;
@@ -93,7 +93,7 @@ internal static class RunPlanner
             initialTarget = catalog?.Url ?? pipeline.Scope.Url
                 ?? descriptor.SourceUrl ?? $"https://{source.Handle}/{(steps[0] == "enumerate" ? "sitemap.xml" : "")}";
 
-            if (!InScope(initialTarget, source, pipeline.Scope, descriptor))
+            if (!IsInScope(initialTarget, source, pipeline.Scope, descriptor))
                 return Result<Guid>.Fail(AppErrorFactory.Validation("The pipeline URL must remain on its registered source host."));
 
             if (pipeline.Scope.Parameters.Count > 0)
@@ -147,8 +147,8 @@ internal static class RunPlanner
                 ? "This pipeline has no published discovery catalog." : "No registered adapter offers this work kind."));
         if (outcome is not null)
         {
-            outcome.Created = inserted == 1;
-            outcome.Failed = inserted == 1 && !available;
+            outcome.IsCreated = inserted == 1;
+            outcome.HasFailed = inserted == 1 && !available;
         }
 
         await using (NpgsqlCommand actual = EngineSql.Command(connection, transaction,
@@ -194,7 +194,7 @@ internal static class RunPlanner
 
             foreach ((Guid linkId, string url, string externalKey) in links)
             {
-                if (!InScope(url, source, pipeline.Scope, descriptor))
+                if (!IsInScope(url, source, pipeline.Scope, descriptor))
                     continue;
 
                 await EnqueueAsync(connection, transaction, frozen, runId,
@@ -241,7 +241,7 @@ internal static class RunPlanner
             return null;
 
         var descriptor = adapter.Describe(source);
-        var sections = registry.Sections(source).Where(section => InScope(section.Url, source, scope, descriptor)).ToArray();
+        var sections = registry.Sections(source).Where(section => IsInScope(section.Url, source, scope, descriptor)).ToArray();
 
         if (scope.Url is null)
             return sections.Length == 1 ? sections[0] : null;
@@ -251,13 +251,13 @@ internal static class RunPlanner
             RegistrationRules.CanonicalScopeKey(new PipelineScope { Url = section.Url }).ScopeKey == key);
     }
 
-    internal static bool InScope(string target, PostSourceModel source, PipelineScope scope, AdapterDescriptor? descriptor = null)
+    internal static bool IsInScope(string target, PostSourceModel source, PipelineScope scope, AdapterDescriptor? descriptor = null)
     {
         if (PostSourceAddress.Resolve(source, descriptor) is not { } address
-            || !Uri.TryCreate(target, UriKind.Absolute, out Uri? uri) || !address.IncludesOrigin(uri))
+            || !Uri.TryCreate(target, UriKind.Absolute, out Uri? uri) || !address.HasOrigin(uri))
             return false;
         if (Uri.TryCreate(scope.Url, UriKind.Absolute, out Uri? root))
-            return address.IncludesOrigin(root) && uri.Scheme == root.Scheme && uri.Port == root.Port && scope.IncludesUrl(target);
+            return address.HasOrigin(root) && uri.Scheme == root.Scheme && uri.Port == root.Port && scope.HasUrl(target);
 
         return !scope.IsRestrictedToPath && uri.IsDefaultPort;
     }
@@ -275,7 +275,7 @@ internal static class RunPlanner
         var postSourceAddress = PostSourceAddress.Resolve(frozen.PostSource, frozen.Adapter);
 
         if (step is null || postSourceAddress is null
-            || (frozen.Kind != WorkKind.PostContentProcessing && !InScope(target.Target, frozen.PostSource, frozen.Pipeline.Scope, frozen.Adapter)))
+            || (frozen.Kind != WorkKind.PostContentProcessing && !IsInScope(target.Target, frozen.PostSource, frozen.Pipeline.Scope, frozen.Adapter)))
             return EnqueueResult.Skipped;
 
         frozen.Pipeline.Steps.TryGetValue(step.Key, out StepOverride? change);
@@ -475,10 +475,10 @@ internal static class RunPlanner
     internal sealed class QueueOutcome
     {
         /// <summary>Gets or sets whether the call inserted a new run row; false when it returned a run already active or failed.</summary>
-        internal bool Created { get; set; }
+        internal bool IsCreated { get; set; }
 
         /// <summary>Gets or sets whether the call inserted a run that failed at once, because no adapter offers the kind or the
         /// pipeline has no published catalog.</summary>
-        internal bool Failed { get; set; }
+        internal bool HasFailed { get; set; }
     }
 }

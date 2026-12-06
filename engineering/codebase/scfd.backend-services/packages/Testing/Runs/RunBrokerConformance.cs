@@ -123,7 +123,7 @@ public abstract class RunBrokerConformance
         foreign.TotalCount.Should().Be(0);
     }
 
-    /// <summary>The attention filter keeps exactly the runs <see cref="RunAttention.Matches"/> keeps, for every status and
+    /// <summary>The attention filter keeps exactly the runs <see cref="RunAttention.IsMatch"/> keeps, for every status and
     /// every completion reason, so a store's own predicate never drifts from the contract's.</summary>
     [Fact]
     public async Task ListByPostSource_ShouldFilterAttentionAsRunAttentionMatches_ForEveryStatusAndReason()
@@ -155,7 +155,7 @@ public abstract class RunBrokerConformance
             return ids;
         }
 
-        var matches = seeds.Where(run => RunAttention.Matches(run.Status, run.CompletionReason)).Select(run => run.Id).ToArray();
+        var matches = seeds.Where(run => RunAttention.IsMatch(run.Status, run.CompletionReason)).Select(run => run.Id).ToArray();
 
         (await ReadAllAsync(true)).Should().BeEquivalentTo(matches);
         (await ReadAllAsync(false)).Should().BeEquivalentTo(seeds.Select(run => run.Id).Except(matches));

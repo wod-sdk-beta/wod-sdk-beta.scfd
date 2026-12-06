@@ -81,7 +81,7 @@ public sealed class FakePageFetcher(TimeProvider? clock = null) : IPageFetcher
         lock (gate)
         {
             requests.Add(request);
-            if (request.DestinationPolicy is { } policy && !policy.Allows(request.Uri))
+            if (request.DestinationPolicy is { } policy && !policy.IsAllowed(request.Uri))
                 return Task.FromResult(Refusal(request.Uri, FetchOutcome.NotApproved, null));
             if (everyRead is { } every)
                 return Task.FromResult(Refusal(request.Uri, every.Outcome, every.RetryAfter));

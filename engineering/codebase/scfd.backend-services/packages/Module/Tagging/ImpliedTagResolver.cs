@@ -70,8 +70,8 @@ internal sealed class ImpliedTagResolver(IServiceProvider services)
 
             var source = row.ToModel(null);
 
-            if (adapters.LastOrDefault(adapter => adapter.Serves(source)) is not IPostSourceSectionCatalog catalog
-                || catalog.Sections(source).FirstOrDefault(section => PostSections.SameSection(section.Url, address))?.ImpliedTags is not { } implied)
+            if (adapters.LastOrDefault(adapter => adapter.CanServe(source)) is not IPostSourceSectionCatalog catalog
+                || catalog.Sections(source).FirstOrDefault(section => PostSections.IsSameSection(section.Url, address))?.ImpliedTags is not { } implied)
                 return null;
 
             declared.Add(implied);

@@ -56,7 +56,7 @@ internal static partial class PostExtractionValidation
         {
             var levelWord = level == ListingSpaceLevel.Basement ? BasementName() : SemiBasementName();
             if (space.LevelEvidence is not { Length: > 0 and <= MaxEvidence } quote || !levelWord.IsMatch(quote)
-                || !(visible.Split('\n').Any(line => RentalTermEvidence.Quoted(quote, line, line.Length)
+                || !(visible.Split('\n').Any(line => RentalTermEvidence.IsQuoted(quote, line, line.Length)
                         && !AccessoryLevel().Matches(line).Any(match => levelWord.IsMatch(match.Value)))
                     || corpus.Attributes?.Split('\n').Any(line => line == quote && LevelAttribute().IsMatch(line)) == true))
             {
@@ -120,7 +120,7 @@ internal static partial class PostExtractionValidation
             return rate;
 
         // The sidebar may omit the area basis. When the quote comes from there, look for the same rate in the ad.
-        bool captured = corpus.Prices is { } prices && RentalTermEvidence.Quoted(evidence, prices, prices.Length);
+        bool captured = corpus.Prices is { } prices && RentalTermEvidence.IsQuoted(evidence, prices, prices.Length);
         string? requiredQuote = captured || ask.Basis is not null ? null : evidence;
         return RateIn(corpus.Text[..Math.Min(corpus.Visible, corpus.Text.Length)], ask.Amount, requiredQuote)
             ?? RateIn(corpus.Attributes, ask.Amount, requiredQuote);
@@ -129,8 +129,8 @@ internal static partial class PostExtractionValidation
     private static string? RateIn(string? source, decimal amount, string? quote = null) => source is null
         ? null
         : PerAreaPrice().Matches(source).FirstOrDefault(match =>
-            RentalTermEvidence.StatesAmount(match.Groups["amount"].Value, amount)
-            && (quote is null || RentalTermEvidence.Quoted(quote, match.Value, match.Length)))?.Value;
+            RentalTermEvidence.HasStatedAmount(match.Groups["amount"].Value, amount)
+            && (quote is null || RentalTermEvidence.IsQuoted(quote, match.Value, match.Length)))?.Value;
 
     [GeneratedRegex(BasementWord, ListingRegex)]
     private static partial Regex BasementName();

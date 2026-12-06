@@ -65,9 +65,9 @@ public sealed partial class PostSourceAssetsTests
         fixture.Fetcher.Requests.Should().HaveCount(2).And.OnlyContain(request => !request.CacheResponse && request.Cookies == null && request.RobotsPolicy == RobotsPolicy.Ignore);
         foreach (var request in fixture.Fetcher.Requests)
         {
-            request.DestinationPolicy!.Allows(new Uri(SecondImage)).Should().BeTrue();
-            request.DestinationPolicy.Allows(new Uri("https://127.0.0.1/private")).Should().BeFalse();
-            request.DestinationPolicy.Allows(new Uri("https://untrusted.example/image.jpg")).Should().BeFalse();
+            request.DestinationPolicy!.IsAllowed(new Uri(SecondImage)).Should().BeTrue();
+            request.DestinationPolicy.IsAllowed(new Uri("https://127.0.0.1/private")).Should().BeFalse();
+            request.DestinationPolicy.IsAllowed(new Uri("https://untrusted.example/image.jpg")).Should().BeFalse();
         }
 
         JsonElement posts = await DataAsync(await fixture.Client.GetAsync($"/api/post-sources/{lane.PostSource}/posts"));
@@ -167,8 +167,8 @@ public sealed partial class PostSourceAssetsTests
         fixture.Fetcher.Requests.Single(request => request.Uri.Host == "web.example.test").RobotsPolicy.Should().Be(RobotsPolicy.Obey);
         foreach (var request in fixture.Fetcher.Requests)
         {
-            request.DestinationPolicy!.Allows(new Uri("https://www.instagram.com/document")).Should().BeFalse();
-            request.DestinationPolicy.Allows(new Uri("https://scontent.example.cdninstagram.com.evil.test/image.jpg")).Should().BeFalse();
+            request.DestinationPolicy!.IsAllowed(new Uri("https://www.instagram.com/document")).Should().BeFalse();
+            request.DestinationPolicy.IsAllowed(new Uri("https://scontent.example.cdninstagram.com.evil.test/image.jpg")).Should().BeFalse();
         }
         JsonElement posts = await DataAsync(await fixture.Client.GetAsync($"/api/post-sources/{instagram.PostSource}/posts"));
         string[] images = posts.EnumerateArray().Single().GetProperty("imageUrls").EnumerateArray().Select(value => value.GetString()!).ToArray();
@@ -304,9 +304,9 @@ public sealed partial class PostSourceAssetsTests
     [InlineData("https://127.0.0.1/a.jpg", false)]
     public void Instagram_destination_only_allows_credential_free_Meta_CDN_images(string url, bool allowed)
     {
-        new PostSourceAssetDestination("publisher", instagram: true).Allows(new Uri(url)).Should().Be(allowed);
-        new PostSourceAssetDestination("web.example.test", instagram: false).Allows(new Uri(url)).Should().BeFalse();
-        new PostSourceAssetDestination("web.example.test", instagram: false).Allows(new Uri("https://web.example.test/image.jpg")).Should().BeTrue();
+        new PostSourceAssetDestination("publisher", instagram: true).IsAllowed(new Uri(url)).Should().Be(allowed);
+        new PostSourceAssetDestination("web.example.test", instagram: false).IsAllowed(new Uri(url)).Should().BeFalse();
+        new PostSourceAssetDestination("web.example.test", instagram: false).IsAllowed(new Uri("https://web.example.test/image.jpg")).Should().BeTrue();
     }
 
     [Theory]
@@ -329,11 +329,11 @@ public sealed partial class PostSourceAssetsTests
     [InlineData("https://scontent.example.fbcdn.net/a.jpg", false)]
     public void Web_destination_allows_the_source_host_and_the_declared_domain_family_only(string url, bool allowed)
     {
-        new PostSourceAssetDestination("www.olx.uz", instagram: false, ["olxcdn.com"]).Allows(new Uri(url)).Should().Be(allowed);
+        new PostSourceAssetDestination("www.olx.uz", instagram: false, ["olxcdn.com"]).IsAllowed(new Uri(url)).Should().Be(allowed);
         // Undeclared sources keep today's rule: their own host and nothing else.
-        new PostSourceAssetDestination("www.olx.uz", instagram: false).Allows(new Uri(url)).Should().Be(new Uri(url).Host == "www.olx.uz");
+        new PostSourceAssetDestination("www.olx.uz", instagram: false).IsAllowed(new Uri(url)).Should().Be(new Uri(url).Host == "www.olx.uz");
         // Declared domains never widen the Instagram branch, which still allows Meta's media CDNs only.
-        new PostSourceAssetDestination("www.olx.uz", instagram: true, ["olxcdn.com"]).Allows(new Uri(url))
+        new PostSourceAssetDestination("www.olx.uz", instagram: true, ["olxcdn.com"]).IsAllowed(new Uri(url))
             .Should().Be(url == "https://scontent.example.fbcdn.net/a.jpg");
     }
 
@@ -384,12 +384,12 @@ public sealed partial class PostSourceAssetsTests
             && request.RobotsPolicy == RobotsPolicy.Obey && !request.CacheResponse && request.Cookies == null);
         foreach (var request in fixture.Fetcher.Requests)
         {
-            request.DestinationPolicy!.Allows(new Uri("https://other.cdn.example/x.jpg")).Should().BeTrue();
-            request.DestinationPolicy.Allows(new Uri("https://shop.example.test/x.jpg")).Should().BeTrue();
-            request.DestinationPolicy.Allows(new Uri("https://cdn.example.evil.test/x.jpg")).Should().BeFalse();
-            request.DestinationPolicy.Allows(new Uri("https://evilcdn.example/x.jpg")).Should().BeFalse();
-            request.DestinationPolicy.Allows(new Uri("https://img.cdn.example:8443/x.jpg")).Should().BeFalse();
-            request.DestinationPolicy.Allows(new Uri("https://127.0.0.1/x.jpg")).Should().BeFalse();
+            request.DestinationPolicy!.IsAllowed(new Uri("https://other.cdn.example/x.jpg")).Should().BeTrue();
+            request.DestinationPolicy.IsAllowed(new Uri("https://shop.example.test/x.jpg")).Should().BeTrue();
+            request.DestinationPolicy.IsAllowed(new Uri("https://cdn.example.evil.test/x.jpg")).Should().BeFalse();
+            request.DestinationPolicy.IsAllowed(new Uri("https://evilcdn.example/x.jpg")).Should().BeFalse();
+            request.DestinationPolicy.IsAllowed(new Uri("https://img.cdn.example:8443/x.jpg")).Should().BeFalse();
+            request.DestinationPolicy.IsAllowed(new Uri("https://127.0.0.1/x.jpg")).Should().BeFalse();
         }
 
         JsonElement posts = await DataAsync(await fixture.Client.GetAsync($"/api/post-sources/{lane.PostSource}/posts"));
@@ -444,7 +444,7 @@ public sealed partial class PostSourceAssetsTests
 
         fixture.Fetcher.Requests.Should().ContainSingle().Which.MinDelay.Should().BeNull();
         fixture.Fetcher.Requests.Single().RobotsPolicy.Should().Be(RobotsPolicy.Obey);
-        fixture.Fetcher.Requests.Single().DestinationPolicy!.Allows(new Uri("https://img.cdn.example/1.jpg")).Should().BeFalse();
+        fixture.Fetcher.Requests.Single().DestinationPolicy!.IsAllowed(new Uri("https://img.cdn.example/1.jpg")).Should().BeFalse();
     }
 
     [Fact]
@@ -620,7 +620,7 @@ public sealed partial class PostSourceAssetsTests
     {
         public string Key { get; } = "media-fixture-" + Guid.NewGuid().ToString("N");
         public PostSourceFamily Family => PostSourceFamily.Site;
-        public bool Serves(PostSourceModel source) => source.Family == Family && source.Handle == handle;
+        public bool CanServe(PostSourceModel source) => source.Family == Family && source.Handle == handle;
         public AdapterDescriptor Describe(PostSourceModel source) => new()
         {
             Media = media, Steps = [], Plans = new Dictionary<WorkKind, IReadOnlyList<string>>(),

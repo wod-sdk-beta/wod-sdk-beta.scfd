@@ -10,7 +10,7 @@ namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Subjects;
 internal sealed record SubjectPost(
     Guid PostId,
     byte[] ContentHash,
-    bool Current,
+    bool IsCurrent,
     DateTimeOffset FirstSeenAt,
     DateTimeOffset LastUpdatedAt,
     DateOnly? PostedOn,
@@ -85,8 +85,8 @@ internal sealed class OccurrenceRow
     internal JsonObject? Place { get; set; }
     internal JsonArray History { get; set; } = new();
     internal bool IsNew { get; init; }
-    internal bool Dirty { get; set; }
-    internal bool Deleted { get; set; }
+    internal bool IsDirty { get; set; }
+    internal bool IsDeleted { get; set; }
 
     /// <summary>Gets the last day the occurrence covers: its end, else the end of its start's year or month at that
     /// precision, else its start.</summary>
@@ -100,7 +100,7 @@ internal sealed class OccurrenceRow
             ["field"] = field, ["from"] = from?.DeepClone(), ["to"] = to?.DeepClone(), ["postId"] = postId.ToString("D"),
             ["at"] = at.ToUniversalTime().ToString("O", CultureInfo.InvariantCulture),
         });
-        Dirty = true;
+        IsDirty = true;
     }
 
     /// <summary>Returns the occurrence's dates as one JSON value for its history.</summary>
@@ -118,7 +118,7 @@ internal sealed record EventSpan(DateOnly Starts, DateOnly? Ends, string Precisi
     internal DateOnly Last => Ends ?? SubjectDates.Cover(Starts, Precision);
 
     /// <summary>Gets whether a source stated the dates.</summary>
-    internal bool Stated => Certainty == "stated";
+    internal bool IsStated => Certainty == "stated";
 }
 
 /// <summary>Reads and writes the dates subject rows keep.</summary>
@@ -153,7 +153,7 @@ internal static class SubjectDates
     internal static string Format(DateOnly date) => date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
 
     /// <summary>Whether two spans overlap once the first is widened by <paramref name="windowDays"/> on each side.</summary>
-    internal static bool Overlap(DateOnly starts, DateOnly last, DateOnly otherStarts, DateOnly otherLast, int windowDays) =>
+    internal static bool HasOverlap(DateOnly starts, DateOnly last, DateOnly otherStarts, DateOnly otherLast, int windowDays) =>
         starts.AddDays(-windowDays) <= otherLast && otherStarts <= last.AddDays(windowDays);
 }
 
@@ -200,7 +200,7 @@ internal static class SubjectJson
     }
 
     /// <summary>Whether two JSON values hold the same data.</summary>
-    internal static bool Same(JsonNode? left, JsonNode? right) => JsonNode.DeepEquals(left, right);
+    internal static bool IsSame(JsonNode? left, JsonNode? right) => JsonNode.DeepEquals(left, right);
 
     /// <summary>Turns a value into a JSON node with the web options.</summary>
     internal static JsonNode? Node<T>(T value) => JsonSerializer.SerializeToNode(value, Options);

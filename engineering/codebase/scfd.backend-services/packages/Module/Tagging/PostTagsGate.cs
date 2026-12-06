@@ -10,5 +10,5 @@ internal sealed class PostTagsGate(IOptions<PostTagsOptions> options, IServicePr
     private readonly Lazy<bool> runner = new(() => services.IsService(typeof(IAiRunner)));
 
     /// <summary>Gets whether tagging is on in this host.</summary>
-    internal bool Enabled => options.Value.Enabled && runner.Value;
+    internal bool IsEnabled => options.Value.Enabled && runner.Value;
 }

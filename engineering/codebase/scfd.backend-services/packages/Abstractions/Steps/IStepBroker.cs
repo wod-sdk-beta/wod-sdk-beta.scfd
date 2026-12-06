@@ -16,7 +16,7 @@ public interface IStepBroker
 
     /// <summary>Gets whether a serial capture may resume this work item after the host's rate-limit cooldown.
     /// The run's duration budget then counts work attempts, excluding time queued between them.</summary>
-    bool ResumeAfterRateLimit => false;
+    bool ShouldResumeAfterRateLimit => false;
 
     /// <summary>Executes the step for one claimed item.</summary>
     /// <param name="item">The claimed item.</param>

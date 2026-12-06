@@ -127,15 +127,15 @@ public static partial class HostConfiguration
             options.AddPolicy(AccessPolicies.AnyCaller, policy => policy.AddAuthenticationSchemes(ApiAuthenticationScheme)
                 .RequireAuthenticatedUser().AddRequirements(new ScfdAccessRequirement()));
             options.AddPolicy(AccessPolicies.Operator, policy => policy.AddAuthenticationSchemes(ApiAuthenticationScheme)
-                .RequireAuthenticatedUser().AddRequirements(new ScfdAccessRequirement(RequireOperator: true)));
+                .RequireAuthenticatedUser().AddRequirements(new ScfdAccessRequirement(IsOperatorRequired: true)));
             options.AddPolicy(AccessPolicies.TenantsRead, policy => policy.AddAuthenticationSchemes(ApiAuthenticationScheme)
                 .RequireAuthenticatedUser().AddRequirements(new ScfdAccessRequirement(
-                    ScfdScopeConstants.TenantsManage, AllowIdentitySession: true)));
+                    ScfdScopeConstants.TenantsManage, IsIdentitySessionAllowed: true)));
             options.AddPolicy(AccessPolicies.ManageStorage, policy => policy.AddAuthenticationSchemes(ApiAuthenticationScheme)
-                .RequireAuthenticatedUser().AddRequirements(new ScfdAccessRequirement(RequireOperator: true)));
+                .RequireAuthenticatedUser().AddRequirements(new ScfdAccessRequirement(IsOperatorRequired: true)));
             options.AddPolicy(AccessPolicies.ManagePostSources, policy => policy.AddAuthenticationSchemes(ApiAuthenticationScheme)
                 .RequireAuthenticatedUser().AddRequirements(new ScfdAccessRequirement(
-                    ScfdScopeConstants.PostSourcesManage, RequireOperator: true)));
+                    ScfdScopeConstants.PostSourcesManage, IsOperatorRequired: true)));
             foreach (var scope in ScfdScopeConstants.All)
                 options.AddPolicy(scope, policy => policy.AddAuthenticationSchemes(ApiAuthenticationScheme)
                     .RequireAuthenticatedUser().AddRequirements(new ScfdAccessRequirement(scope)));

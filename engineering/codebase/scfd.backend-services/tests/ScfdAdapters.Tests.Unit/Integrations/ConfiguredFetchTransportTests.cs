@@ -43,7 +43,7 @@ public sealed class ConfiguredFetchTransportTests
         full.Client.Should().BeSameAs(fullAgain.Client);
         prefix.RouteKey.Should().Be(full.RouteKey);
         prefix.CachesRobotsByRoute.Should().BeTrue();
-        prefix.Allows(Source).Should().BeFalse();
+        prefix.IsAllowed(Source).Should().BeFalse();
         await Assert.ThrowsAnyAsync<HttpRequestException>(async () => await prefix.Client.GetAsync(Source));
     }
 
@@ -93,9 +93,9 @@ public sealed class ConfiguredFetchTransportTests
         await using IFetchTransportLease lease = await host.Routes.AcquireAsync(Source);
 
         lease.RouteKey.Should().Be("direct"); lease.IsPrivate.Should().BeFalse();
-        lease.Allows(Source).Should().BeTrue();
-        lease.Allows(new Uri("https://source.example.test:444/event")).Should().BeFalse();
-        lease.Allows(new Uri("http://source.example.test/event")).Should().BeFalse();
+        lease.IsAllowed(Source).Should().BeTrue();
+        lease.IsAllowed(new Uri("https://source.example.test:444/event")).Should().BeFalse();
+        lease.IsAllowed(new Uri("http://source.example.test/event")).Should().BeFalse();
         host.Proxies.Calls.Should().BeEmpty(); host.Http.Calls.Should().BeEmpty();
         host.Http.Clients.Should().Equal("Sources.Direct");
     }
@@ -124,8 +124,8 @@ public sealed class ConfiguredFetchTransportTests
             await using IFetchTransportLease lease = await host.Routes.AcquireAsync(source);
 
             lease.IsPrivate.Should().BeTrue();
-            lease.Allows(source).Should().BeTrue();
-            lease.Allows(Source).Should().BeFalse();
+            lease.IsAllowed(source).Should().BeTrue();
+            lease.IsAllowed(Source).Should().BeFalse();
         }
 
         host.Proxies.Calls.Select(uri => uri.Host).Should().Equal(
@@ -191,7 +191,7 @@ public sealed class ConfiguredFetchTransportTests
         first.Cookies!.GetCookieHeader(Source).Should().Be("session=secret-a");
         second.Cookies!.GetCookieHeader(Source).Should().Be("session=secret-b");
         first.Cookies.GetCookieHeader(new Uri("https://foreign.example.test/")).Should().BeEmpty();
-        first.Allows(new Uri("https://source.example.test:444/event")).Should().BeFalse();
+        first.IsAllowed(new Uri("https://source.example.test:444/event")).Should().BeFalse();
         first.IsPrivate.Should().BeTrue();
         await Assert.ThrowsAsync<FetchTransportUnavailableException>(async () => await host.Routes.AcquireAsync(Source));
 
@@ -200,7 +200,7 @@ public sealed class ConfiguredFetchTransportTests
         await using IFetchTransportLease reused = await host.Routes.AcquireAsync(Source);
 
         reused.Cookies.Should().BeSameAs(first.Cookies);
-        first.Allows(Source).Should().BeFalse();
+        first.IsAllowed(Source).Should().BeFalse();
     }
 
     [Fact]
@@ -210,7 +210,7 @@ public sealed class ConfiguredFetchTransportTests
         host.AddSession("account", "private-cookie", TimeSpan.FromMinutes(1));
         await using IFetchTransportLease lease = await host.Routes.AcquireAsync(Source);
         host.Clock.Advance(TimeSpan.FromMinutes(2));
-        lease.Allows(Source).Should().BeFalse();
+        lease.IsAllowed(Source).Should().BeFalse();
         await Assert.ThrowsAsync<FetchTransportUnavailableException>(async () => await host.Routes.AcquireAsync(Source));
     }
 

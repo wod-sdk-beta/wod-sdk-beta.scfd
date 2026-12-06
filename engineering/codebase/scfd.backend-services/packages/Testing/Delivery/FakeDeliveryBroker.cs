@@ -35,7 +35,7 @@ public sealed class FakeDeliveryBroker : IDeliveryBroker
     {
         this.posts = posts; this.registry = registry; time = clock ?? TimeProvider.System;
         postFilters = (filters ?? []).ToDictionary(filter => filter.Key, StringComparer.Ordinal);
-        posts.Changed += Observe;
+        posts.Updated += Observe;
     }
 
     /// <inheritdoc />
@@ -45,7 +45,7 @@ public sealed class FakeDeliveryBroker : IDeliveryBroker
         if (declaration.Selector is not null) return await SubscribeSelectorAsync(declaration, cancellationToken);
         if (declaration.PipelineId is not { } pipelineId) return Invalid<SubscriptionModel>("A channel subscription needs its pipeline.");
         if (declaration.Name is not null) return Invalid<SubscriptionModel>("Only a selector subscription has a name.");
-        if (Malformed(declaration)) return Invalid<SubscriptionModel>("The subscription is malformed.");
+        if (IsMalformed(declaration)) return Invalid<SubscriptionModel>("The subscription is malformed.");
         if (declaration.FilterKey is { } filterKey && (string.IsNullOrWhiteSpace(filterKey) || filterKey.Length > 200
             || !(postFilters.ContainsKey(filterKey) || DeliveryTagFilter.IsValid(filterKey))))
             return Invalid<SubscriptionModel>("The requested post filter is not registered or its key is invalid.");
@@ -67,7 +67,7 @@ public sealed class FakeDeliveryBroker : IDeliveryBroker
             subscriptions.Add(subscription.Id, entry);
             if (declaration.Backfill != BackfillMode.None)
                 foreach (var post in posts.Snapshot().Where(post => post.State == PostState.Live && post.MergedInto is null
-                             && post.Links.Any(link => link.PostSourceId == pipeline.PostSourceId && pipeline.Scope.IncludesUrl(link.Url))
+                             && post.Links.Any(link => link.PostSourceId == pipeline.PostSourceId && pipeline.Scope.HasUrl(link.Url))
                              && (declaration.BackfillSinceUtc is null || post.FirstSeenAtUtc >= declaration.BackfillSinceUtc)))
                     AppendChannel(entry, post, DeliveryEventType.PostNew, null, null, "backfill");
 
@@ -113,11 +113,11 @@ public sealed class FakeDeliveryBroker : IDeliveryBroker
     }
 
     /// <inheritdoc />
-    public async Task<Result<SelectorUpdateModel>> SetSelectorAsync(Guid subscriptionId, SelectorUpdate change, CancellationToken cancellationToken = default)
+    public async Task<Result<SelectorUpdateModel>> SetSelectorAsync(Guid subscriptionId, SelectorUpdate update, CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        if (change?.Selector is null) return Invalid<SelectorUpdateModel>("A selector change needs its selector.");
-        if (change.UpdatedBy is { Length: > 200 }) return Invalid<SelectorUpdateModel>("The changer's name is too long.");
+        if (update?.Selector is null) return Invalid<SelectorUpdateModel>("A selector change needs its selector.");
+        if (update.UpdatedBy is { Length: > 200 }) return Invalid<SelectorUpdateModel>("The changer's name is too long.");
 
         Entry? found;
 
@@ -127,7 +127,7 @@ public sealed class FakeDeliveryBroker : IDeliveryBroker
         if (found.Subscription.Kind != SubscriptionKind.Selector) return Invalid<SelectorUpdateModel>("Only a selector subscription has a selector.");
         if (found.Subscription.State == SubscriptionState.Archived) return Conflict<SelectorUpdateModel>("An archived subscription cannot change its selector.");
 
-        var selector = SelectorRules.Normalize(change.Selector);
+        var selector = SelectorRules.Normalize(update.Selector);
 
         if (SelectorRules.Validate(selector) is { } shape) return Invalid<SelectorUpdateModel>(shape);
         if (await RefsProblemAsync(registry, selector, cancellationToken) is { } problem) return Invalid<SelectorUpdateModel>(problem);
@@ -139,12 +139,12 @@ public sealed class FakeDeliveryBroker : IDeliveryBroker
             if (entry.Subscription.State == SubscriptionState.Archived) return Conflict<SelectorUpdateModel>("An archived subscription cannot change its selector.");
 
             var now = time.GetUtcNow();
-            var window = change.WindowSinceUtc?.ToUniversalTime() ?? now.AddDays(-SelectorRules.DefaultWindowDays);
+            var window = update.WindowSinceUtc?.ToUniversalTime() ?? now.AddDays(-SelectorRules.DefaultWindowDays);
 
             if (window > now) return Invalid<SelectorUpdateModel>("The window's lower bound cannot be in the future.");
             if (window < now.AddDays(-SelectorRules.MaxWindowDays))
                 return Invalid<SelectorUpdateModel>($"The window cannot reach back more than {SelectorRules.MaxWindowDays} days.");
-            if (Same(selector, entry.Subscription.Selector!))
+            if (IsSame(selector, entry.Subscription.Selector!))
                 return Result<SelectorUpdateModel>.Ok(new SelectorUpdateModel { Subscription = entry.Subscription, IsUpdated = false });
 
             var candidates = posts.Snapshot().Where(post => post.MergedInto is null
@@ -166,8 +166,8 @@ public sealed class FakeDeliveryBroker : IDeliveryBroker
 
                 if (evaluation.Verdict == SelectorVerdict.Pending) { pending++; continue; }
 
-                var (seen, wasUnmatched, _) = History(entry, post);
-                var (type, reason) = !seen ? (evaluation.Verdict == SelectorVerdict.Match ? DeliveryEventType.PostNew : (DeliveryEventType?)null, "backfill")
+                var (wasSeen, wasUnmatched, _) = History(entry, post);
+                var (type, reason) = !wasSeen ? (evaluation.Verdict == SelectorVerdict.Match ? DeliveryEventType.PostNew : (DeliveryEventType?)null, "backfill")
                     : !wasUnmatched ? (evaluation.Verdict == SelectorVerdict.NoMatch ? DeliveryEventType.PostUnmatched : (DeliveryEventType?)null, "resync")
                     : (evaluation.Verdict == SelectorVerdict.Match ? DeliveryEventType.PostChanged : (DeliveryEventType?)null, "resync");
 
@@ -214,7 +214,7 @@ public sealed class FakeDeliveryBroker : IDeliveryBroker
         if (declaration.FilterKey is not null) return Invalid<SubscriptionModel>("A selector subscription takes no filter key; its selector is the filter.");
         if (!SelectorRules.IsName(declaration.Name))
             return Invalid<SubscriptionModel>("A selector subscription needs a name: a lowercase letter or digit, then up to 63 letters, digits or hyphens.");
-        if (Malformed(declaration)) return Invalid<SubscriptionModel>("The subscription is malformed.");
+        if (IsMalformed(declaration)) return Invalid<SubscriptionModel>("The subscription is malformed.");
 
         var selector = SelectorRules.Normalize(declaration.Selector!);
 
@@ -223,14 +223,14 @@ public sealed class FakeDeliveryBroker : IDeliveryBroker
             return Missing<SubscriptionModel>("Active tenant not found.");
 
         lock (posts.Gate)
-            if (NameTaken(declaration.TenantId, declaration.Name!))
+            if (IsNameTaken(declaration.TenantId, declaration.Name!))
                 return Conflict<SubscriptionModel>($"The tenant already has a subscription named '{declaration.Name}'.");
 
         if (await RefsProblemAsync(registry, selector, cancellationToken) is { } problem) return Invalid<SubscriptionModel>(problem);
 
         lock (posts.Gate)
         {
-            if (NameTaken(declaration.TenantId, declaration.Name!))
+            if (IsNameTaken(declaration.TenantId, declaration.Name!))
                 return Conflict<SubscriptionModel>($"The tenant already has a subscription named '{declaration.Name}'.");
 
             var now = time.GetUtcNow();
@@ -259,7 +259,7 @@ public sealed class FakeDeliveryBroker : IDeliveryBroker
         }
     }
 
-    private bool NameTaken(Guid tenantId, string name) => subscriptions.Values.Any(entry => entry.Subscription.TenantId == tenantId
+    private bool IsNameTaken(Guid tenantId, string name) => subscriptions.Values.Any(entry => entry.Subscription.TenantId == tenantId
         && entry.Subscription.Name == name && entry.Subscription.State != SubscriptionState.Archived);
 
     private void Observe(PostModel post, DeliveryEventType type, Guid? runId, Guid? linkId)
@@ -282,8 +282,8 @@ public sealed class FakeDeliveryBroker : IDeliveryBroker
             foreach (var entry in selectors)
             {
                 var evaluation = SubscriptionSelectorMatcher.Evaluate(entry.Subscription.Selector!, facts, scope.Sections, entry.Subscription.Schema, entry.Subscription.Context);
-                var (seen, unmatched, stateChanged) = History(entry, post);
-                if (SubscriptionSelectorMatcher.Choose(type, evaluation.Verdict, seen, unmatched, stateChanged) is { } delivered)
+                var (wasSeen, isUnmatched, isStateUpdated) = History(entry, post);
+                if (SubscriptionSelectorMatcher.Choose(type, evaluation.Verdict, wasSeen, isUnmatched, isStateUpdated) is { } delivered)
                     AppendSelector(entry, post, delivered, runId, linkId, "ingest", entry.Subscription.SelectorVersion!.Value, evaluation, string.Empty);
             }
         }
@@ -299,7 +299,7 @@ public sealed class FakeDeliveryBroker : IDeliveryBroker
             or DeliveryEventType.PostChanged or DeliveryEventType.PostExtracted or DeliveryEventType.PostUnmatched);
         var lifecycle = type is DeliveryEventType.LinkState or DeliveryEventType.PostMerged or DeliveryEventType.PostUnmerged
             or DeliveryEventType.PostPurged or DeliveryEventType.PostRelisted or DeliveryEventType.PostUnmatched;
-        var verdict = Evaluate(entry.Subscription.FilterKey, post.Base);
+        var verdict = IsPassing(entry.Subscription.FilterKey, post.Base);
         DeliveryEventType? delivered = verdict == true ? type
             : previous is null ? null
             : lifecycle ? type
@@ -346,7 +346,7 @@ public sealed class FakeDeliveryBroker : IDeliveryBroker
     /// <summary>Reads what the log holds about a post, as the module's <c>previous</c> and <c>revision</c> laterals do: whether
     /// it holds any event of it, whether its newest content event is <c>post.unmatched</c>, and whether the post's state
     /// differs from the one its newest event carried.</summary>
-    private static (bool Seen, bool Unmatched, bool StateChanged) History(Entry entry, PostModel post)
+    private static (bool WasSeen, bool IsUnmatched, bool IsStateUpdated) History(Entry entry, PostModel post)
     {
         var previous = entry.Events.LastOrDefault(item => item.PostId == post.Id);
         var revision = entry.Events.LastOrDefault(item => item.PostId == post.Id && item.Type is DeliveryEventType.PostNew
@@ -355,16 +355,16 @@ public sealed class FakeDeliveryBroker : IDeliveryBroker
             previous?.Data?.GetProperty("state").GetString() != post.State.ToString().ToLowerInvariant());
     }
 
-    private bool? Evaluate(string? key, PostEnvelope envelope)
+    private bool? IsPassing(string? key, PostEnvelope envelope)
     {
         if (key is null) return true;
-        if (!postFilters.TryGetValue(key, out var filter)) return DeliveryTagFilter.IsValid(key) ? DeliveryTagFilter.Matches(key, envelope) : null;
+        if (!postFilters.TryGetValue(key, out var filter)) return DeliveryTagFilter.IsValid(key) ? DeliveryTagFilter.IsMatch(key, envelope) : null;
 
-        try { return filter.Matches(envelope); }
+        try { return filter.IsMatch(envelope); }
         catch (Exception) { return null; }
     }
 
-    private bool Malformed(SubscriptionDeclaration declaration) =>
+    private bool IsMalformed(SubscriptionDeclaration declaration) =>
         !Enum.IsDefined(declaration.Backfill) || (declaration.Backfill == BackfillMode.Since) != declaration.BackfillSinceUtc.HasValue
         || declaration.BackfillSinceUtc > time.GetUtcNow() || declaration.Schema is { Length: > 200 }
         || declaration.Context.Count > 64 || declaration.Context.Any(pair => string.IsNullOrWhiteSpace(pair.Key) || pair.Key.Length > 256 || pair.Value is null || pair.Value.Length > 4096);
@@ -375,7 +375,7 @@ public sealed class FakeDeliveryBroker : IDeliveryBroker
     private static string ItemId(PostModel post, DeliveryEventType type, string suffix) =>
         Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes($"{post.Id:N}:{post.Revision}:{JsonSerializer.SerializeToElement(type).GetString()}{suffix}"))).ToLowerInvariant();
 
-    private static bool Same(SubscriptionSelector left, SubscriptionSelector right) =>
+    private static bool IsSame(SubscriptionSelector left, SubscriptionSelector right) =>
         JsonElement.DeepEquals(JsonSerializer.SerializeToElement(left, TestWireJson.Options), JsonSerializer.SerializeToElement(right, TestWireJson.Options));
 
     /// <summary>Returns the event as a pull reads it: the payload rendered for the subscription's schema and, for a selector

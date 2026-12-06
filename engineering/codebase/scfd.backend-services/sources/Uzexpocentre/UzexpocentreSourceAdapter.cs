@@ -25,7 +25,7 @@ public sealed class UzexpocentreSourceAdapter : ISourceAdapter, IPostSourceConfi
     /// <inheritdoc />
     public PostSourceFamily Family => PostSourceFamily.Site;
     /// <inheritdoc />
-    public bool Serves(PostSourceModel source) => source.Family == Family && source.Handle is "uzexpocentre.uz" or "www.uzexpocentre.uz";
+    public bool CanServe(PostSourceModel source) => source.Family == Family && source.Handle is "uzexpocentre.uz" or "www.uzexpocentre.uz";
     /// <inheritdoc />
     public AdapterDescriptor Describe(PostSourceModel source) => new()
     {

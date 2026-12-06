@@ -66,7 +66,7 @@ internal static partial class PostExtractionValidation
                 ends = null;
             }
 
-            if (occurrence.Certainty == DateCertainty.Stated && !DateQuoted(evidence, occurrence.Starts, ends, occurrence.Precision, corpus))
+            if (occurrence.Certainty == DateCertainty.Stated && !IsDateQuoted(evidence, occurrence.Starts, ends, occurrence.Precision, corpus))
             {
                 flags.Add(new("occurrences", DateNotQuoted, Clip(occurrence.Starts, 40)));
                 continue;
@@ -95,7 +95,7 @@ internal static partial class PostExtractionValidation
         Unsure(answer.Status == EventStatus.Unsure, "status", flags);
 
         FashionDetails? fashion = null;
-        if (answer.Fashion is { } details && Under(tags.Primary, PostExtractionConstants.FashionDomain))
+        if (answer.Fashion is { } details && IsUnder(tags.Primary, PostExtractionConstants.FashionDomain))
         {
             var segments = (details.Segments ?? []).Distinct().ToList();
             var exhibitors = (details.ExhibitorProfile ?? []).Distinct().ToList();
@@ -230,7 +230,7 @@ internal static partial class PostExtractionValidation
 
         ListingRentalTerms? terms = null;
         if (answer.RentalTerms is { } stated && answer.OfferType == ListingOfferType.Rent
-            && Under(tags.Primary, PostExtractionConstants.RealEstateDomain))
+            && IsUnder(tags.Primary, PostExtractionConstants.RealEstateDomain))
         {
             var (source, visible) = corpus.TermSource();
             var (checkedTerms, rejected) = RentalTermEvidence.CheckListingTerms(stated, source, visible);
@@ -274,7 +274,7 @@ internal static partial class PostExtractionValidation
         if (evidence is null && corpus.ListedPrice is { } listed
             && listed.Amount == ask.Amount && ask.Currency != ListingCurrency.Unsure
             && string.Equals(listed.Currency?.Trim(), ask.Currency.ToString(), StringComparison.OrdinalIgnoreCase)
-            && corpus.Prices is { } listedEvidence && RentalTermEvidence.StatesAmount(listedEvidence, ask.Amount))
+            && corpus.Prices is { } listedEvidence && RentalTermEvidence.HasStatedAmount(listedEvidence, ask.Amount))
         {
             evidence = listedEvidence;
             flags.RemoveRange(priorFlagCount, flags.Count - priorFlagCount);
@@ -412,8 +412,8 @@ internal static partial class PostExtractionValidation
             flags.Add(new(field, QuoteTooLong, null));
             return null;
         }
-        if (RentalTermEvidence.Quoted(quote, corpus.Text, corpus.Visible)
-            || corpus.Structured.Any(render => RentalTermEvidence.Quoted(quote, render, render.Length)))
+        if (RentalTermEvidence.IsQuoted(quote, corpus.Text, corpus.Visible)
+            || corpus.Structured.Any(render => RentalTermEvidence.IsQuoted(quote, render, render.Length)))
             return quote;
 
         flags.Add(new(field, QuoteNotFound, null));
@@ -422,17 +422,17 @@ internal static partial class PostExtractionValidation
 
     /// <summary>Whether a stated date is backed: its quote states the date or its end, or the source's own <c>dates</c> hold
     /// the value (the prompt may tell the model to quote the title for a date found only there).</summary>
-    private static bool DateQuoted(string quote, string value, string? end, DatePrecision precision, ExtractionCorpus corpus) =>
-        RentalTermEvidence.StatesDate(quote, value, precision)
-        || (end is not null && RentalTermEvidence.StatesDate(quote, end, precision))
-        || (corpus.Dates is { } dates && (RentalTermEvidence.Quoted(value, dates, dates.Length)
-            || (end is not null && RentalTermEvidence.Quoted(end, dates, dates.Length))));
+    private static bool IsDateQuoted(string quote, string value, string? end, DatePrecision precision, ExtractionCorpus corpus) =>
+        RentalTermEvidence.HasStatedDate(quote, value, precision)
+        || (end is not null && RentalTermEvidence.HasStatedDate(quote, end, precision))
+        || (corpus.Dates is { } dates && (RentalTermEvidence.IsQuoted(value, dates, dates.Length)
+            || (end is not null && RentalTermEvidence.IsQuoted(end, dates, dates.Length))));
 
     private static string? Price(decimal? amount, string? quote, ExtractionCorpus corpus, string field, List<PostTagsFlag> flags)
     {
         if (Evidence(quote, corpus, field, flags) is not { } evidence)
             return null;
-        if (amount is { } value && (value < 0 || !RentalTermEvidence.StatesAmount(evidence, value)))
+        if (amount is { } value && (value < 0 || !RentalTermEvidence.HasStatedAmount(evidence, value)))
         {
             flags.Add(new(field, AmountNotQuoted, value.ToString(CultureInfo.InvariantCulture)));
             return null;
@@ -450,7 +450,7 @@ internal static partial class PostExtractionValidation
             flags.Add(new(field, BadDate, Clip(date.Value, 40)));
             return null;
         }
-        if (!DateQuoted(evidence, date.Value, null, date.Precision, corpus))
+        if (!IsDateQuoted(evidence, date.Value, null, date.Precision, corpus))
         {
             flags.Add(new(field, DateNotQuoted, Clip(date.Value, 40)));
             return null;
@@ -527,7 +527,7 @@ internal static partial class PostExtractionValidation
 
     private static int? Range(int? value, int min, int max) => value is { } number && number >= min && number <= max ? number : null;
 
-    private static bool Under(string? node, string key) => node is not null && PostExtractionDemand.AtOrUnder(node, key);
+    private static bool IsUnder(string? node, string key) => node is not null && PostExtractionDemand.IsAtOrUnder(node, key);
 
     private static string Name(SubjectRole role) => role.ToString().ToLowerInvariant();
 

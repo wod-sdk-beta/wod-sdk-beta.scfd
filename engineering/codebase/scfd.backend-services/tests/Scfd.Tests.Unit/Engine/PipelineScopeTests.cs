@@ -15,7 +15,7 @@ public sealed class PipelineScopeTests
     {
         var scope = new PipelineScope { Url = "https://www.afisha.uz/ru/concerts/", IsRestrictedToPath = true };
 
-        scope.IncludesUrl(url).Should().Be(expected);
-        (scope with { IsRestrictedToPath = false }).IncludesUrl(url).Should().BeTrue();
+        scope.HasUrl(url).Should().Be(expected);
+        (scope with { IsRestrictedToPath = false }).HasUrl(url).Should().BeTrue();
     }
 }

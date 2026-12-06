@@ -7,5 +7,5 @@ namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.ApiOperations.Delivery.Commands;
 
 internal sealed record SetSubscriptionStateCommand(
     Guid SubscriptionId,
-    SubscriptionStateUpdate Change,
+    SubscriptionStateUpdate Update,
     Caller? Caller) : ICommand<AppResult<SubscriptionModel>>;

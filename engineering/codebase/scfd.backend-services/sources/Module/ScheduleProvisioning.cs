@@ -22,12 +22,12 @@ internal static class ScheduleProvisioning
         foreach (var row in pipeline.Schedules)
         {
             bool requested = missing.Remove(row.Kind);
-            bool enabled = !(staged && row.Kind == WorkKind.Capture) && (row.IsEnabled || requested);
-            changed |= enabled != row.IsEnabled;
+            bool isEnabled = !(staged && row.Kind == WorkKind.Capture) && (row.IsEnabled || requested);
+            changed |= isEnabled != row.IsEnabled;
             cadence.Add(new()
             {
                 Kind = row.Kind, Mode = row.Mode, Every = row.Every, MaxEvery = row.MaxEvery, Cron = row.Cron,
-                TimeZone = row.TimeZone, Window = row.Window, IsEnabled = enabled, Stage = row.Stage,
+                TimeZone = row.TimeZone, Window = row.Window, IsEnabled = isEnabled, Stage = row.Stage,
             });
         }
         cadence.AddRange(missing.Values);

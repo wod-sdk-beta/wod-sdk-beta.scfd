@@ -65,7 +65,7 @@ internal static class SubjectCadence
     }
 
     /// <summary>Whether a cadence predicts: regular, and at least as sure as the configured confidence.</summary>
-    internal static bool Predicts(CadenceEstimate estimate, SubjectCadenceOptions options) =>
+    internal static bool CanPredict(CadenceEstimate estimate, SubjectCadenceOptions options) =>
         estimate.PeriodDays is not null && (double)estimate.Confidence >= options.PredictMinConfidence;
 
     private static DateOnly? Step(DateOnly last, string cadence, int periods) => cadence switch

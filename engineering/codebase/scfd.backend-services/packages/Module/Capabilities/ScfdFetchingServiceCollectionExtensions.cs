@@ -24,10 +24,10 @@ public static class ScfdFetchingServiceCollectionExtensions
         var builder = services.AddSourceCollection(options => options.UserAgent = DefaultUserAgent).Fetch;
         if (configure is not null)
             builder.Configure(configure);
-        return builder.Validate(options => NamesScfd(options.UserAgent), "SCFD fetch UserAgent must identify SCFD and be a valid HTTP user agent.");
+        return builder.Validate(options => IsNamingScfd(options.UserAgent), "SCFD fetch UserAgent must identify SCFD and be a valid HTTP user agent.");
     }
 
-    private static bool NamesScfd(string value)
+    private static bool IsNamingScfd(string value)
     {
         if (string.IsNullOrWhiteSpace(value) || !value.Contains("SCFD", StringComparison.OrdinalIgnoreCase))
             return false;

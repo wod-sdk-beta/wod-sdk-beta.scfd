@@ -11,13 +11,13 @@ namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Reprocessing;
 internal sealed record RerunScope(IReadOnlyList<Guid>? PostIds, IReadOnlyList<Guid>? PostSourceIds, DateTimeOffset? SinceUtc, int? PromptBefore)
 {
     /// <summary>Gets whether an operator named the posts: extraction then takes any post tagged with its subject type.</summary>
-    internal bool Named => PostIds is { Count: > 0 };
+    internal bool IsNamed => PostIds is { Count: > 0 };
 
     /// <summary>Gets whether an operator named the posts or listed the sources: a <c>manual</c> source's posts run.</summary>
-    internal bool Explicit => Named || PostSourceIds is { Count: > 0 };
+    internal bool IsExplicit => IsNamed || PostSourceIds is { Count: > 0 };
 
     /// <summary>Gets the scope's name: <c>posts</c>, <c>sources</c> or <c>all</c>.</summary>
-    internal string Name => Named ? PostReprocessingConstants.PostsScope
+    internal string Name => IsNamed ? PostReprocessingConstants.PostsScope
         : PostSourceIds is { Count: > 0 } ? PostReprocessingConstants.PostSourcesScope : PostReprocessingConstants.AllScope;
 }
 
@@ -29,7 +29,7 @@ internal sealed record SampledPost(Guid PostId, int Revision, string? Current);
 internal static class PostgresReprocessingRepository
 {
     /// <summary>Reads the use cases a run asked for and whether it named posts; none for an unknown run.</summary>
-    internal static async Task<(IReadOnlyList<string> UseCases, bool Named)> AskedAsync(NpgsqlConnection connection, NpgsqlTransaction? transaction,
+    internal static async Task<(IReadOnlyList<string> UseCases, bool IsNamed)> AskedAsync(NpgsqlConnection connection, NpgsqlTransaction? transaction,
         Guid runId, CancellationToken ct)
     {
         await using var command = PostSql.Command(connection, transaction, "SELECT use_cases,scope FROM scfd.processing_runs WHERE id=@run",
@@ -71,7 +71,7 @@ internal static class PostgresReprocessingRepository
         bool tagging = useCase == PostTagsConstants.UseCase;
         var parameters = new List<(string, object?)>
         {
-            ("run", runId), ("kind", useCase), ("now", now), ("explicit", scope.Explicit), ("since", scope.SinceUtc),
+            ("run", runId), ("kind", useCase), ("now", now), ("explicit", scope.IsExplicit), ("since", scope.SinceUtc),
             ("posts", scope.PostIds is { Count: > 0 } posts ? posts.ToArray() : null), ("sources", scope.PostSourceIds is { Count: > 0 } sources ? sources.ToArray() : null),
             ("before", scope.PromptBefore),
         };
@@ -95,7 +95,7 @@ internal static class PostgresReprocessingRepository
             follows = """
                 AND NOT EXISTS(SELECT 1 FROM scfd.post_work w WHERE w.post_id=p.id AND w.kind='post-tags' AND w.run_id=@run)
                 """;
-            if (!scope.Named)
+            if (!scope.IsNamed)
             {
                 parameters.Add(("types", wanted.Select(want => want.SubjectType).ToArray()));
                 parameters.Add(("domains", wanted.Select(want => want.Domain).ToArray()));
@@ -134,7 +134,7 @@ internal static class PostgresReprocessingRepository
         await reader.ReadAsync(ct);
         long queued = reader.GetInt64(0), eligible = reader.GetInt64(1), manual = reader.GetInt64(2), refused = reader.GetInt64(3),
             found = reader.GetInt64(4);
-        long notEligible = scope.Named ? Math.Max(0, scope.PostIds!.Count - found) : 0;
+        long notEligible = scope.IsNamed ? Math.Max(0, scope.PostIds!.Count - found) : 0;
         return new PostRerunCounts
         {
             Queued = queued, InFlight = eligible - queued, Manual = manual, NotEligible = notEligible,

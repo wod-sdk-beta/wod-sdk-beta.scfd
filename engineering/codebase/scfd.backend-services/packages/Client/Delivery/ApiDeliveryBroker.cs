@@ -21,8 +21,8 @@ internal sealed class ApiDeliveryBroker(HttpClient http) : IDeliveryBroker
         ScfdDataHttp.SendAsync<CursorPage<DeliveryEvent>>(http, HttpMethod.Get,
             $"{DeliveryRouteConstants.Subscriptions}/{subscriptionId}/events?limit={limit}" + (cursor is null ? string.Empty : $"&cursor={Uri.EscapeDataString(cursor)}"), null, cancellationToken);
     /// <inheritdoc />
-    public Task<Result<SelectorUpdateModel>> SetSelectorAsync(Guid subscriptionId, SelectorUpdate change, CancellationToken cancellationToken = default) =>
-        ScfdDataHttp.SendAsync<SelectorUpdateModel>(http, HttpMethod.Put, DeliveryRouteConstants.Selector(subscriptionId), change, cancellationToken);
+    public Task<Result<SelectorUpdateModel>> SetSelectorAsync(Guid subscriptionId, SelectorUpdate update, CancellationToken cancellationToken = default) =>
+        ScfdDataHttp.SendAsync<SelectorUpdateModel>(http, HttpMethod.Put, DeliveryRouteConstants.Selector(subscriptionId), update, cancellationToken);
     /// <inheritdoc />
     public Task<Result<SubscriptionModel>> SetStateAsync(Guid subscriptionId, SubscriptionState state, CancellationToken cancellationToken = default) =>
         ScfdDataHttp.SendAsync<SubscriptionModel>(http, HttpMethod.Put, DeliveryRouteConstants.State(subscriptionId), new SubscriptionStateUpdate { State = state }, cancellationToken);

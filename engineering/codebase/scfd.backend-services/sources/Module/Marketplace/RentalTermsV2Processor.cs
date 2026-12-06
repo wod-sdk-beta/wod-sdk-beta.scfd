@@ -29,9 +29,9 @@ internal sealed class RentalTermsV2Processor(IServiceProvider services, IOptions
 
     public string Label => "Rental terms with evidence";
 
-    public bool RequiresAi => true;
+    public bool IsAiRequired => true;
 
-    public bool Serves(PostSourceModel source) =>
+    public bool CanServe(PostSourceModel source) =>
         source.Family == PostSourceFamily.Site && source.Handle is "www.olx.uz" or "olx.uz";
 
     public IReadOnlyList<string> OperationKeys => ["resolve-model", "resolve-prompt", "call-model", "validate-result"];
@@ -107,9 +107,9 @@ internal sealed class RentalTermsV2Processor(IServiceProvider services, IOptions
         }, cancellationToken), DescribeCall);
 
         if (response is not Result<AiRunModel>.Success { Value: var run })
-            return Failure(FetchOutcome.CapabilityUnavailable, "The pinned rental-terms prompt or model is unavailable.", retryable: false);
+            return Failure(FetchOutcome.CapabilityUnavailable, "The pinned rental-terms prompt or model is unavailable.", canRetry: false);
         if (run.Outcome != AiOutcome.Succeeded)
-            return Failure(FailedOutcome(run), CallFailure(run), run, retryable: false);
+            return Failure(FailedOutcome(run), CallFailure(run), run, canRetry: false);
 
         var validated = await input.Trace.RunOperationAsync("validate-result", () => Task.FromResult(
             IsPinned(run, route, version, promptHash)
@@ -120,14 +120,14 @@ internal sealed class RentalTermsV2Processor(IServiceProvider services, IOptions
 
         return validated.Item1 is { } answer
             ? Complete(input, answer, truncated, run)
-            : Failure(FetchOutcome.UnexpectedContent, validated.Item2!, run, retryable: false);
+            : Failure(FetchOutcome.UnexpectedContent, validated.Item2!, run, canRetry: false);
     }
 
     private AppError? ValidateInput(CaptureProcessInput input)
     {
         if (!input.PostSource.IsAiAllowed)
             return AppErrorFactory.Forbidden("Model processing is disabled for this source.");
-        if (!Serves(input.PostSource) || ExplicitNonRental(input))
+        if (!CanServe(input.PostSource) || ExplicitNonRental(input))
             return AppErrorFactory.Validation("The rental-terms processor requires an OLX rental reading.");
 
         return ConfigurationError(input.Model, input.PromptVersion);
@@ -237,12 +237,12 @@ internal sealed class RentalTermsV2Processor(IServiceProvider services, IOptions
         },
     };
 
-    private static CaptureProcessResult Failure(FetchOutcome outcome, string message, AiRunModel? run = null, bool retryable = true)
+    private static CaptureProcessResult Failure(FetchOutcome outcome, string message, AiRunModel? run = null, bool canRetry = true)
     {
         if (run?.Attempts.LastOrDefault()?.Id is { } inferenceId && inferenceId != Guid.Empty)
             message += $" AI inference {inferenceId:D}.";
 
-        return new(new StepResult { Outcome = outcome, Message = message, ResourceUsage = ResourceUsage(run) }, Retryable: retryable);
+        return new(new StepResult { Outcome = outcome, Message = message, ResourceUsage = ResourceUsage(run) }, CanRetry: canRetry);
     }
 
     private CaptureProcessResult Complete(CaptureProcessInput input, RentalTermsAnswer answer, bool truncated, AiRunModel? run)

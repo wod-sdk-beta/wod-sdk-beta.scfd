@@ -58,7 +58,7 @@ public sealed class FakeSubjectsBroker(IRegistrationBroker registry, IPostBroker
             return Result<IReadOnlyList<SubjectSummaryModel>>.Fail(invalid);
 
         var hits = Snapshot()
-            .Where(subject => Matches(type, subject.SubjectType) && SubjectQueryRules.AtOrUnder(subject.PrimaryDomain, key))
+            .Where(subject => IsMatch(type, subject.SubjectType) && SubjectQueryRules.IsAtOrUnder(subject.PrimaryDomain, key))
             .Select(subject => (Subject: subject, Score: Score(text, subject)))
             .Where(hit => hit.Score is null or >= MinScore)
             .OrderByDescending(hit => hit.Score ?? -1).ThenByDescending(hit => hit.Subject.SeenAtUtc).ThenBy(hit => hit.Subject.Id.ToString("N"), StringComparer.Ordinal)
@@ -121,9 +121,9 @@ public sealed class FakeSubjectsBroker(IRegistrationBroker registry, IPostBroker
             return Result<CursorPage<SubjectPostModel>>.Fail(SubjectErrors.InvalidCursor());
 
         var ordered = (await PostsAsync(subject, cancellationToken))
-            .Where(post => (year is null || post.Model.Year == year) && Matches(kept, post.Model.Role))
+            .Where(post => (year is null || post.Model.Year == year) && IsMatch(kept, post.Model.Role))
             .OrderByDescending(post => post.SortKey, StringComparer.Ordinal).ThenByDescending(post => post.Model.PostId.ToString("N"), StringComparer.Ordinal)
-            .Where(post => afterKey is null || Before(post, afterKey, afterPost))
+            .Where(post => afterKey is null || IsBefore(post, afterKey, afterPost))
             .ToList();
         var page = ordered.Take(limit).ToList();
         string next = page.Count == 0 ? cursor ?? "" : PostsCursor(subject.Id, page[^1].Model.PostId, page[^1].SortKey);
@@ -143,7 +143,7 @@ public sealed class FakeSubjectsBroker(IRegistrationBroker registry, IPostBroker
             return Result<IReadOnlyList<SubjectCalendarEntryModel>>.Fail(invalid);
 
         var entries = new List<SubjectCalendarEntryModel>();
-        foreach (var subject in Snapshot().Where(subject => Matches(type, subject.SubjectType) && SubjectQueryRules.AtOrUnder(subject.PrimaryDomain, key)))
+        foreach (var subject in Snapshot().Where(subject => IsMatch(type, subject.SubjectType) && SubjectQueryRules.IsAtOrUnder(subject.PrimaryDomain, key)))
         {
             var bound = await PostsAsync(subject, cancellationToken);
             foreach (var occurrence in subject.Occurrences.Where(occurrence => occurrence.Starts <= to && Last(occurrence) >= from))
@@ -172,8 +172,8 @@ public sealed class FakeSubjectsBroker(IRegistrationBroker registry, IPostBroker
         List<(long Sequence, SubjectEvent Event)> rows;
 
         lock (gate)
-            rows = [.. log.Where(row => row.Sequence > after && Matches(type, row.Event.SubjectType)
-                && SubjectQueryRules.AtOrUnder(row.Event.PrimaryDomain, key))];
+            rows = [.. log.Where(row => row.Sequence > after && IsMatch(type, row.Event.SubjectType)
+                && SubjectQueryRules.IsAtOrUnder(row.Event.PrimaryDomain, key))];
 
         var page = rows.Take(limit).ToList();
         string next = page.Count == 0 ? cursor ?? FeedCursor(after) : FeedCursor(page[^1].Sequence);
@@ -281,10 +281,10 @@ public sealed class FakeSubjectsBroker(IRegistrationBroker registry, IPostBroker
         _ => occurrence.Starts,
     };
 
-    private static bool Matches<TEnum>(string? wanted, TEnum value) where TEnum : struct, Enum =>
+    private static bool IsMatch<TEnum>(string? wanted, TEnum value) where TEnum : struct, Enum =>
         wanted is null || string.Equals(wanted, value.ToString(), StringComparison.OrdinalIgnoreCase);
 
-    private static bool Before(BoundPost post, string key, Guid postId)
+    private static bool IsBefore(BoundPost post, string key, Guid postId)
     {
         int order = string.CompareOrdinal(post.SortKey, key);
         return order < 0 || order == 0 && string.CompareOrdinal(post.Model.PostId.ToString("N"), postId.ToString("N")) < 0;

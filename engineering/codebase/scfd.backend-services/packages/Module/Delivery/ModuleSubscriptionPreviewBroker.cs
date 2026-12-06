@@ -69,15 +69,15 @@ internal sealed class ModuleSubscriptionPreviewBroker(
 
         var sections = await ReadSectionsAsync(connection, transaction, selector, cancellationToken);
         var sources = await ReadPostSourcesAsync(connection, transaction, cancellationToken);
-        var (read, truncated) = await ReadPostsAsync(connection, transaction, since, cancellationToken);
+        var (read, isTruncated) = await ReadPostsAsync(connection, transaction, since, cancellationToken);
         var links = await ReadLinksAsync(connection, transaction, read, sources, cancellationToken);
         await transaction.CommitAsync(cancellationToken);
 
-        return Result<SubscriptionPreviewModel>.Ok(Judge(selector, request, since, [.. read], truncated, links, sections, sources));
+        return Result<SubscriptionPreviewModel>.Ok(Judge(selector, request, since, [.. read], isTruncated, links, sections, sources));
     }
 
     private static SubscriptionPreviewModel Judge(SubscriptionSelector selector, SubscriptionPreviewRequest request, DateTimeOffset since,
-        IReadOnlyList<PostRow> posts, bool truncated, IReadOnlyDictionary<Guid, List<SelectorLink>> links,
+        IReadOnlyList<PostRow> posts, bool isTruncated, IReadOnlyDictionary<Guid, List<SelectorLink>> links,
         IReadOnlyDictionary<Guid, SelectorSection> sections, IReadOnlyDictionary<Guid, PostSourceRow> sources)
     {
         var relaxations = Relaxations(selector);
@@ -137,7 +137,7 @@ internal sealed class ModuleSubscriptionPreviewBroker(
         return new SubscriptionPreviewModel
         {
             SinceUtc = since, Considered = posts.Count, Tagged = tagged, Matched = matched, NoMatch = noMatch, Pending = pending,
-            IsTruncated = truncated,
+            IsTruncated = isTruncated,
             PostSources = [.. perPostSource.OrderByDescending(pair => pair.Value[0]).ThenBy(pair => pair.Key)
                 .Select(pair => new PreviewPostSourceCount
                 {
@@ -297,7 +297,7 @@ internal sealed class ModuleSubscriptionPreviewBroker(
     }
 
     /// <summary>Reads the window's live posts, newest first, one more than the cap so a longer window is noticed.</summary>
-    private static async Task<(IReadOnlyList<PostRow> Posts, bool Truncated)> ReadPostsAsync(NpgsqlConnection connection,
+    private static async Task<(IReadOnlyList<PostRow> Posts, bool IsTruncated)> ReadPostsAsync(NpgsqlConnection connection,
         NpgsqlTransaction transaction, DateTimeOffset since, CancellationToken ct)
     {
         var posts = new List<PostRow>();

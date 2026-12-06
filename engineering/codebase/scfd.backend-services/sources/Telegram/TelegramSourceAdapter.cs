@@ -29,7 +29,7 @@ public sealed class TelegramSourceAdapter : ISourceAdapter, IPostSourceConfigura
     public PostSourceFamily Family => PostSourceFamily.Telegram;
 
     /// <inheritdoc />
-    public bool Serves(PostSourceModel source) => source.Family == Family && TelegramChannels.TryReadHandle(source.Handle, out _);
+    public bool CanServe(PostSourceModel source) => source.Family == Family && TelegramChannels.TryReadHandle(source.Handle, out _);
 
     /// <inheritdoc />
     public AdapterDescriptor Describe(PostSourceModel source) => new()

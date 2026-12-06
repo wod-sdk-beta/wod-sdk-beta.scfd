@@ -38,7 +38,7 @@ public sealed class Realt24CaptureReader : ICaptureReader, IFetchDestinationPoli
     public string Key => "realt24-uz";
 
     /// <inheritdoc />
-    public bool Allows(Uri destination)
+    public bool IsAllowed(Uri destination)
     {
         return CatalogPage(destination) is not null || ListingId(destination) is not null;
     }
@@ -48,7 +48,7 @@ public sealed class Realt24CaptureReader : ICaptureReader, IFetchDestinationPoli
     {
         return document.StatusCode == 200
             && document.ContentType?.Contains("html", StringComparison.OrdinalIgnoreCase) == true
-            && Allows(document.FinalUrl);
+            && IsAllowed(document.FinalUrl);
     }
 
     /// <inheritdoc />
@@ -56,7 +56,7 @@ public sealed class Realt24CaptureReader : ICaptureReader, IFetchDestinationPoli
         FetchedDocument document,
         CancellationToken cancellationToken = default)
     {
-        if (!CanRead(document) || !Allows(document.RequestUrl))
+        if (!CanRead(document) || !IsAllowed(document.RequestUrl))
             return Invalid("Use a public Realt24 Tashkent apartment catalog or ad page.");
 
         string? id = ListingId(document.FinalUrl);

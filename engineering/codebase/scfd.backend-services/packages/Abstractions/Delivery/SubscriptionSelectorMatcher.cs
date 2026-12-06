@@ -36,14 +36,14 @@ public static class SubscriptionSelectorMatcher
 
         var include = selector.PostSources.Include;
         var exclude = selector.PostSources.Exclude;
-        var eligible = post.Links.Where(link => (include.Count == 0 || include.Any(reference => Matches(reference, link, sections)))
-            && !exclude.Any(reference => Matches(reference, link, sections))).ToList();
+        var eligible = post.Links.Where(link => (include.Count == 0 || include.Any(reference => IsMatch(reference, link, sections)))
+            && !exclude.Any(reference => IsMatch(reference, link, sections))).ToList();
 
         if (eligible.Count == 0)
             return Verdict(SelectorVerdict.NoMatch, "no-post-source");
 
         var contextLink = eligible.FirstOrDefault(link => link.LinkId == post.PrimaryLinkId) ?? eligible[0];
-        var context = MergeContext(subscriptionContext, include.Where(reference => Matches(reference, contextLink, sections)).ToList());
+        var context = MergeContext(subscriptionContext, include.Where(reference => IsMatch(reference, contextLink, sections)).ToList());
 
         if (!SelectorRules.HasTagClause(selector))
             return new(SelectorVerdict.Match, ["postSources"], context);
@@ -58,18 +58,18 @@ public static class SubscriptionSelectorMatcher
         {
             if (type is null)
                 return new(SelectorVerdict.Pending, ["unsure-type"], context);
-            if (!Holds(selector.SubjectTypes, type))
+            if (!IsHolding(selector.SubjectTypes, type))
                 return new(SelectorVerdict.NoMatch, [$"no-type:{type}"], context);
         }
 
         var nodes = SelectorRules.MostSpecific(Values(small, DomainPrefix));
         var topics = Values(small, TopicPrefix).ToList();
 
-        if (selector.ExcludeDomains.FirstOrDefault(key => nodes.Any(node => SelectorRules.AtOrUnder(node, key))) is { } excludedDomain)
+        if (selector.ExcludeDomains.FirstOrDefault(key => nodes.Any(node => SelectorRules.IsAtOrUnder(node, key))) is { } excludedDomain)
             return new(SelectorVerdict.NoMatch, [$"exclude-domain:{excludedDomain}"], context);
-        if (selector.ExcludeTopics.FirstOrDefault(term => topics.Any(topic => SelectorRules.TokenMatch(topic, term))) is { } excludedTopic)
+        if (selector.ExcludeTopics.FirstOrDefault(term => topics.Any(topic => SelectorRules.IsTokenMatch(topic, term))) is { } excludedTopic)
             return new(SelectorVerdict.NoMatch, [$"exclude-topic:{excludedTopic}"], context);
-        if (Values(small, TimeframePrefix).FirstOrDefault() is { } timeframe && Holds(selector.ExcludeTimeframes, timeframe))
+        if (Values(small, TimeframePrefix).FirstOrDefault() is { } timeframe && IsHolding(selector.ExcludeTimeframes, timeframe))
             return new(SelectorVerdict.NoMatch, [$"exclude-timeframe:{timeframe}"], context);
 
         string[] typeClause = selector.SubjectTypes.Count > 0 ? [TypePrefix + type] : [];
@@ -81,14 +81,14 @@ public static class SubscriptionSelectorMatcher
         var blocked = new List<string>();
         foreach (var domain in selector.Domains)
         {
-            var under = nodes.Where(node => SelectorRules.AtOrUnder(node, domain.Key)).ToList();
-            if (under.Any(node => !domain.Except.Any(except => SelectorRules.AtOrUnder(node, except))))
+            var under = nodes.Where(node => SelectorRules.IsAtOrUnder(node, domain.Key)).ToList();
+            if (under.Any(node => !domain.Except.Any(except => SelectorRules.IsAtOrUnder(node, except))))
                 hits.Add(DomainPrefix + domain.Key);
             else
-                blocked.AddRange(domain.Except.Where(except => under.Any(node => SelectorRules.AtOrUnder(node, except)))
+                blocked.AddRange(domain.Except.Where(except => under.Any(node => SelectorRules.IsAtOrUnder(node, except)))
                     .Select(except => $"except:{except}"));
         }
-        hits.AddRange(selector.Topics.Where(term => topics.Any(topic => SelectorRules.TokenMatch(topic, term))).Select(term => TopicPrefix + term));
+        hits.AddRange(selector.Topics.Where(term => topics.Any(topic => SelectorRules.IsTokenMatch(topic, term))).Select(term => TopicPrefix + term));
 
         if (hits.Count > 0)
             return new(SelectorVerdict.Match, [.. typeClause, .. hits], context);
@@ -100,25 +100,25 @@ public static class SubscriptionSelectorMatcher
     /// are <c>post.new</c>, <c>post.changed</c> and <c>post.extracted</c>; every other type is a lifecycle write.</summary>
     /// <param name="type">The type of the write.</param>
     /// <param name="verdict">The selector's verdict on the post's revision.</param>
-    /// <param name="seen">Whether the subscription already holds an event of the post.</param>
-    /// <param name="unmatched">Whether the subscription's newest content event of the post is <c>post.unmatched</c>.</param>
-    /// <param name="stateChanged">Whether the post's state differs from the one its last event carried.</param>
-    public static DeliveryEventType? Choose(DeliveryEventType type, SelectorVerdict verdict, bool seen, bool unmatched, bool stateChanged)
+    /// <param name="wasSeen">Whether the subscription already holds an event of the post.</param>
+    /// <param name="isUnmatched">Whether the subscription's newest content event of the post is <c>post.unmatched</c>.</param>
+    /// <param name="isStateUpdated">Whether the post's state differs from the one its last event carried.</param>
+    public static DeliveryEventType? Choose(DeliveryEventType type, SelectorVerdict verdict, bool wasSeen, bool isUnmatched, bool isStateUpdated)
     {
         bool content = type is DeliveryEventType.PostNew or DeliveryEventType.PostChanged or DeliveryEventType.PostExtracted;
 
-        if (!seen)
+        if (!wasSeen)
             return content && verdict == SelectorVerdict.Match ? DeliveryEventType.PostNew : null;
         if (!content || verdict == SelectorVerdict.Match)
             return type;
-        if (unmatched)
+        if (isUnmatched)
             return null;
 
-        return verdict == SelectorVerdict.NoMatch ? DeliveryEventType.PostUnmatched : stateChanged ? type : null;
+        return verdict == SelectorVerdict.NoMatch ? DeliveryEventType.PostUnmatched : isStateUpdated ? type : null;
     }
 
     /// <summary>Tells whether the tag value names one of the selector's values.</summary>
-    private static bool Holds<TEnum>(IReadOnlyList<TEnum> values, string tag) where TEnum : struct, Enum =>
+    private static bool IsHolding<TEnum>(IReadOnlyList<TEnum> values, string tag) where TEnum : struct, Enum =>
         values.Any(value => JsonNamingPolicy.CamelCase.ConvertName(value.ToString()) == tag);
 
     private static SelectorEvaluation Verdict(SelectorVerdict verdict, string clause) =>
@@ -127,11 +127,11 @@ public static class SubscriptionSelectorMatcher
     private static IEnumerable<string> Values(IEnumerable<string> tags, string prefix) =>
         tags.Where(tag => tag.StartsWith(prefix, StringComparison.Ordinal)).Select(tag => tag[prefix.Length..]);
 
-    private static bool Matches(SelectorPostSourceRef reference, SelectorLink link, IReadOnlyDictionary<Guid, SelectorSection> sections) =>
+    private static bool IsMatch(SelectorPostSourceRef reference, SelectorLink link, IReadOnlyDictionary<Guid, SelectorSection> sections) =>
         reference.PostPublisherId is { } publisher ? link.PostPublisherId == publisher
         : reference.PostSourceId is { } source ? link.PostSourceId == source
         : reference.PipelineId is { } pipeline && sections.TryGetValue(pipeline, out var section)
-            && section.PostSourceId == link.PostSourceId && section.Scope.IncludesUrl(link.Url);
+            && section.PostSourceId == link.PostSourceId && section.Scope.HasUrl(link.Url);
 
     private static IReadOnlyDictionary<string, string> MergeContext(IReadOnlyDictionary<string, string> subscriptionContext,
         IReadOnlyList<SelectorPostSourceRef> matched)

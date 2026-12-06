@@ -23,7 +23,7 @@ internal sealed class ModuleDeliveryBroker(
     [FromKeyedServices(ScfdModuleConstants.ServiceKey)] NpgsqlDataSource dataSource,
     TimeProvider time,
     IEnumerable<IDeliveryPostFilter> filters,
-    IEnumerable<ISelectorChangeHook> hooks,
+    IEnumerable<ISelectorUpdateHook> hooks,
     ListingFieldMaps listingMaps,
     ILogger<ModuleDeliveryBroker> logger) : IDeliveryBroker
 {
@@ -37,7 +37,7 @@ internal sealed class ModuleDeliveryBroker(
         if (declaration.PipelineId is null) return Invalid<SubscriptionModel>("A channel subscription needs its pipeline.");
         if (declaration.Name is not null) return Invalid<SubscriptionModel>("Only a selector subscription has a name.");
         if (CommonProblem(declaration) is { } problem) return Invalid<SubscriptionModel>(problem);
-        if (declaration.FilterKey is { } filterKey && (string.IsNullOrWhiteSpace(filterKey) || filterKey.Length > 200 || !postFilters.Contains(filterKey)))
+        if (declaration.FilterKey is { } filterKey && (string.IsNullOrWhiteSpace(filterKey) || filterKey.Length > 200 || !postFilters.HasMatch(filterKey)))
             return Invalid<SubscriptionModel>("The requested post filter is not registered or its key is invalid.");
 
         await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
@@ -74,12 +74,12 @@ internal sealed class ModuleDeliveryBroker(
                              """, ("pipeline", declaration.PipelineId), ("since", declaration.BackfillSinceUtc?.ToUniversalTime())))
             await using (var reader = await command.ExecuteReaderAsync(cancellationToken))
                 while (await reader.ReadAsync(cancellationToken))
-                    if (scope.IncludesUrl(reader.GetString(1)))
+                    if (scope.HasUrl(reader.GetString(1)))
                         posts.Add(reader.GetGuid(0));
             foreach (var postId in posts)
             {
                 var post = (await ModulePostBroker.ReadPostAsync(listingMaps, connection, transaction, postId, cancellationToken))!;
-                if (postFilters.Matches(declaration.FilterKey, post.Base))
+                if (postFilters.IsMatch(declaration.FilterKey, post.Base))
                     await DeliveryEventWriter.AppendOneAsync(connection, transaction, id, post, DeliveryEventType.PostNew, null, null, "backfill", now, cancellationToken);
             }
         }
@@ -164,10 +164,10 @@ internal sealed class ModuleDeliveryBroker(
     }
 
     /// <inheritdoc />
-    public async Task<Result<SelectorUpdateModel>> SetSelectorAsync(Guid subscriptionId, SelectorUpdate change, CancellationToken cancellationToken = default)
+    public async Task<Result<SelectorUpdateModel>> SetSelectorAsync(Guid subscriptionId, SelectorUpdate update, CancellationToken cancellationToken = default)
     {
-        if (change?.Selector is null) return Invalid<SelectorUpdateModel>("A selector change needs its selector.");
-        if (change.UpdatedBy is { Length: > 200 }) return Invalid<SelectorUpdateModel>("The changer's name is too long.");
+        if (update?.Selector is null) return Invalid<SelectorUpdateModel>("A selector change needs its selector.");
+        if (update.UpdatedBy is { Length: > 200 }) return Invalid<SelectorUpdateModel>("The changer's name is too long.");
 
         await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
         await using var transaction = await connection.BeginTransactionAsync(cancellationToken);
@@ -191,13 +191,13 @@ internal sealed class ModuleDeliveryBroker(
         if (kind != "selector" || storedVersion is not { } version) return Invalid<SelectorUpdateModel>("Only a selector subscription has a selector.");
         if (state == "archived") return Conflict<SelectorUpdateModel>("An archived subscription cannot change its selector.");
 
-        var selector = SelectorRules.Normalize(change.Selector);
+        var selector = SelectorRules.Normalize(update.Selector);
 
         if (await PostgresSelectorRepository.ValidateAsync(connection, transaction, selector, cancellationToken) is { } problem)
             return Invalid<SelectorUpdateModel>(problem);
 
         var now = Now();
-        var window = change.WindowSinceUtc?.ToUniversalTime() ?? now.AddDays(-SelectorRules.DefaultWindowDays);
+        var window = update.WindowSinceUtc?.ToUniversalTime() ?? now.AddDays(-SelectorRules.DefaultWindowDays);
 
         if (window > now) return Invalid<SelectorUpdateModel>("The window's lower bound cannot be in the future.");
         if (window < now.AddDays(-SelectorRules.MaxWindowDays))
@@ -231,8 +231,8 @@ internal sealed class ModuleDeliveryBroker(
 
             if (evaluation.Verdict == SelectorVerdict.Pending) { pending++; continue; }
 
-            var (type, reason) = !candidate.Seen ? (evaluation.Verdict == SelectorVerdict.Match ? DeliveryEventType.PostNew : (DeliveryEventType?)null, "backfill")
-                : !candidate.Unmatched ? (evaluation.Verdict == SelectorVerdict.NoMatch ? DeliveryEventType.PostUnmatched : (DeliveryEventType?)null, "resync")
+            var (type, reason) = !candidate.WasSeen ? (evaluation.Verdict == SelectorVerdict.Match ? DeliveryEventType.PostNew : (DeliveryEventType?)null, "backfill")
+                : !candidate.IsUnmatched ? (evaluation.Verdict == SelectorVerdict.NoMatch ? DeliveryEventType.PostUnmatched : (DeliveryEventType?)null, "resync")
                 : (evaluation.Verdict == SelectorVerdict.Match ? DeliveryEventType.PostChanged : (DeliveryEventType?)null, "resync");
 
             if (type is not { } appended) continue;
@@ -243,7 +243,7 @@ internal sealed class ModuleDeliveryBroker(
             else if (type == DeliveryEventType.PostUnmatched) unmatched++;
             else rematched++;
         }
-        await InsertSelectorVersionAsync(connection, transaction, subscriptionId, next, json, window, (considered, newMatches, unmatched, rematched, pending), change.UpdatedBy, now, cancellationToken);
+        await InsertSelectorVersionAsync(connection, transaction, subscriptionId, next, json, window, (considered, newMatches, unmatched, rematched, pending), update.UpdatedBy, now, cancellationToken);
         var model = (await ReadSubscriptionAsync(connection, transaction, subscriptionId, cancellationToken))!;
         await transaction.CommitAsync(cancellationToken);
         await RunHooksAsync(subscriptionId, window, cancellationToken);
@@ -379,7 +379,7 @@ internal sealed class ModuleDeliveryBroker(
         {
             try
             {
-                await hook.OnChangedAsync(subscriptionId, windowSinceUtc, cancellationToken);
+                await hook.OnUpdatedAsync(subscriptionId, windowSinceUtc, cancellationToken);
             }
             catch (Exception exception)
             {

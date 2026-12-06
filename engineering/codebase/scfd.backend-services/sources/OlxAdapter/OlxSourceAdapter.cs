@@ -65,7 +65,7 @@ public sealed partial class OlxSourceAdapter : ISourceAdapter, IPostSourceConfig
     /// <inheritdoc />
     public PostSourceFamily Family => PostSourceFamily.Site;
     /// <inheritdoc />
-    public bool Serves(PostSourceModel source)
+    public bool CanServe(PostSourceModel source)
     {
         return source.Family == Family && OlxUrls.IsHost(source.Handle);
     }

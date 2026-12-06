@@ -139,7 +139,7 @@ public sealed class OcharoRegistryHostTests
             Calls++;
             request.Uri.AbsoluteUri.Should().Be("https://caexuzbekistan.com/events-calendar/");
             request.RobotsPolicy.Should().Be(RobotsPolicy.Obey);
-            request.DestinationPolicy!.Allows(new Uri("https://titf.uz/")).Should().BeFalse();
+            request.DestinationPolicy!.IsAllowed(new Uri("https://titf.uz/")).Should().BeFalse();
             byte[] bytes = Encoding.UTF8.GetBytes($"""
                 <li><div class="caex-event-row">
                     <h3 class="wp-block-post-title"><a href="/2026/09/02/titf-2026/">TITF 2026</a></h3>

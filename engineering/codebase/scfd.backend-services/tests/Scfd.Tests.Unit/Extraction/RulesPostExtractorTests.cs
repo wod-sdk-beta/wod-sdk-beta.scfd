@@ -199,7 +199,7 @@ public sealed class RulesPostExtractorTests
             """, "https://voyage.uz/event/1"));
         var result = await new RulesPostExtractor().ExtractAsync(read.Data().Captures[0], new()
         {
-            Family = PostSourceFamily.Page, Ai = AiMode.Full, IsAiAllowed = false, BudgetAllowsAi = false,
+            Family = PostSourceFamily.Page, Ai = AiMode.Full, IsAiAllowed = false, IsAiWithinBudget = false,
         });
         var post = result.Data();
         post.Contacts.Should().Contain(contact => contact.Kind == ContactKind.Phone && contact.Value == "+998901234567");

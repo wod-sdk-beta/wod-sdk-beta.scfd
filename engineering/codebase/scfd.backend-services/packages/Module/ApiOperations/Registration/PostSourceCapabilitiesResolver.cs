@@ -10,7 +10,7 @@ public sealed class PostSourceCapabilitiesResolver(IEnumerable<ISourceAdapter> a
     /// <summary>Returns safe local capabilities for an already-authorized source.</summary>
     public PostSourceCapabilitiesModel Describe(PostSourceModel source)
     {
-        ISourceAdapter? adapter = adapters.LastOrDefault(candidate => candidate.Serves(source));
+        ISourceAdapter? adapter = adapters.LastOrDefault(candidate => candidate.CanServe(source));
         PostSourceConfigurationModel configuration = adapter is IPostSourceConfigurationProvider provider
             ? provider.DescribeConfiguration(source)
             : new()

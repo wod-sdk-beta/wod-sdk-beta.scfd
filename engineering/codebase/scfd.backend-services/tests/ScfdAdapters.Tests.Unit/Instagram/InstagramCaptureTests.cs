@@ -42,7 +42,7 @@ public sealed class InstagramCaptureTests
         var envelope = ((WoW.Two.Sdk.Beta.Be.Foundation.Results.Result<PostEnvelope>.Success)result).Value;
         envelope.Kind.Should().Be(PostKind.Event);
         envelope.Dates.Should().BeEmpty();
-        new OcharoFashionFilter().Matches(envelope).Should().BeTrue();
+        new OcharoFashionFilter().IsMatch(envelope).Should().BeTrue();
         envelope.Extras["schemaOrg"].GetProperty("instagram").GetProperty("requiresReview").GetBoolean().Should().BeTrue();
         Encoding.UTF8.GetString(capture.Body.Span).Should().NotContain("access_token").And.NotContain("like_count").And.NotContain("paging");
     }
@@ -76,7 +76,7 @@ public sealed class InstagramCaptureTests
         var capture = InstagramCaptureReader.Read(Media(caption, 1), "teplofest", "https://www.instagram.com/teplofest/", DateTimeOffset.UtcNow)!;
         var result = await new RulesPostExtractor().ExtractAsync(capture, new() { Family = PostSourceFamily.Instagram });
 
-        new OcharoFashionFilter().Matches(((WoW.Two.Sdk.Beta.Be.Foundation.Results.Result<PostEnvelope>.Success)result).Value).Should().BeFalse();
+        new OcharoFashionFilter().IsMatch(((WoW.Two.Sdk.Beta.Be.Foundation.Results.Result<PostEnvelope>.Success)result).Value).Should().BeFalse();
     }
 
     internal static JsonElement Media(string caption, int likes) => JsonSerializer.SerializeToElement(new

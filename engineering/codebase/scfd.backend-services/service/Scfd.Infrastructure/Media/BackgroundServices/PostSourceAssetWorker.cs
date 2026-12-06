@@ -69,7 +69,7 @@ internal sealed class PostSourceAssetWorker(
         var rule = asset.Favicon || asset.Instagram ? null : await mediaRules.FindAsync(asset.PostSourceId, ct);
         var policy = new PostSourceAssetDestination(asset.Host, asset.Instagram, rule?.Domains);
 
-        if (!Uri.TryCreate(asset.Url, UriKind.Absolute, out Uri? origin) || !policy.Allows(origin))
+        if (!Uri.TryCreate(asset.Url, UriKind.Absolute, out Uri? origin) || !policy.IsAllowed(origin))
         {
             await repository.FinishAsync(asset.Id, null, TimeSpan.FromDays(7), PostSourceAssetOutcomes.Rejected, null, ct);
             return;
@@ -87,7 +87,7 @@ internal sealed class PostSourceAssetWorker(
         // The first check that fails names the attempt's outcome, in the order the checks run.
         string? refusal = result.Outcome != FetchOutcome.Ok ? PostSourceAssetOutcomes.Fetch(result.Outcome)
             : document is null ? PostSourceAssetOutcomes.Empty
-            : !policy.Allows(document.FinalUrl) ? PostSourceAssetOutcomes.RedirectedOffPolicy
+            : !policy.IsAllowed(document.FinalUrl) ? PostSourceAssetOutcomes.RedirectedOffPolicy
             : format is null ? PostSourceAssetOutcomes.UnsupportedType
             : document.Body.IsEmpty ? PostSourceAssetOutcomes.Empty
             : document.Body.Length > (asset.Favicon ? 512 * 1024 : 5 * 1024 * 1024) ? PostSourceAssetOutcomes.TooLarge
@@ -135,7 +135,7 @@ internal sealed class PostSourceAssetWorker(
             foreach (var link in html.QuerySelectorAll("link[rel~='icon'],link[rel='apple-touch-icon']"))
             {
                 if (string.IsNullOrWhiteSpace(link.GetAttribute("href")) || link.GetAttribute("type") == "image/svg+xml"
-                    || !Uri.TryCreate(document.FinalUrl, link.GetAttribute("href"), out Uri? icon) || !policy.Allows(icon)
+                    || !Uri.TryCreate(document.FinalUrl, link.GetAttribute("href"), out Uri? icon) || !policy.IsAllowed(icon)
                     || icon.AbsolutePath.EndsWith(".svg", StringComparison.OrdinalIgnoreCase))
                     continue;
 

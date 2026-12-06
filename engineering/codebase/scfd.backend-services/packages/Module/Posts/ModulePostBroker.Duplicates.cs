@@ -75,7 +75,7 @@ internal sealed partial class ModulePostBroker
         if (chars < normalized.Length && char.IsHighSurrogate(normalized[chars - 1]))
             chars--;
         string prefix = normalized[..chars];
-        var candidates = new List<(Guid Id, PostEnvelope Envelope, bool ExactProjection)>();
+        var candidates = new List<(Guid Id, PostEnvelope Envelope, bool IsExactProjection)>();
         await using (var command = PostSql.Command(connection, transaction, """
             WITH incoming AS MATERIALIZED (
                 SELECT id,url_key,post_id,latest_content_hash
@@ -115,7 +115,7 @@ internal sealed partial class ModulePostBroker
         (Guid LinkId, float Score)? best = null;
         foreach (var candidate in candidates)
         {
-            float score = ContentSimilarity(incoming, normalized, candidate.Envelope, candidate.ExactProjection);
+            float score = ContentSimilarity(incoming, normalized, candidate.Envelope, candidate.IsExactProjection);
             if (score >= SimilarityFloor && (best is null || score > best.Value.Score))
                 best = (candidate.Id, score);
 
@@ -126,14 +126,14 @@ internal sealed partial class ModulePostBroker
         return best;
     }
 
-    private static float ContentSimilarity(PostEnvelope incoming, string normalized, PostEnvelope candidate, bool exactProjection)
+    private static float ContentSimilarity(PostEnvelope incoming, string normalized, PostEnvelope candidate, bool isExactProjection)
     {
         if (!NumberSignature(incoming).AsSpan().SequenceEqual(NumberSignature(candidate))
             || !string.Equals(StoreJson.Write(incoming.Contacts), StoreJson.Write(candidate.Contacts), StringComparison.Ordinal)
             || incoming.Media.Count != candidate.Media.Count
-            || !incoming.Media.Zip(candidate.Media, SameMedia).All(same => same))
+            || !incoming.Media.Zip(candidate.Media, IsSameMedia).All(same => same))
             return 0;
-        if (exactProjection)
+        if (isExactProjection)
             return 1;
 
         string reference = NormalizeText(candidate);
@@ -154,7 +154,7 @@ internal sealed partial class ModulePostBroker
         return total == 0 ? 0 : Math.Min(.999f, (float)shared / total);
     }
 
-    private static bool SameMedia(PostMedia first, PostMedia second)
+    private static bool IsSameMedia(PostMedia first, PostMedia second)
     {
         if (first.Kind != second.Kind)
             return false;

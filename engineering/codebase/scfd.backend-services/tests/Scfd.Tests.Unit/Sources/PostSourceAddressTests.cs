@@ -33,7 +33,7 @@ public sealed class PostSourceAddressTests
         address!.HostKey.Should().Be("www.instagram.com");
         PostSourceAddress.Resolve(Publisher, Profile with { HostKey = null }).Should().Be(address);
         Publisher.Handle.Should().Be("teplofest");
-        RunPlanner.InScope("https://www.instagram.com/p/123/", Publisher, new(), Profile).Should().BeTrue();
+        RunPlanner.IsInScope("https://www.instagram.com/p/123/", Publisher, new(), Profile).Should().BeTrue();
     }
 
     [Theory]
@@ -43,8 +43,8 @@ public sealed class PostSourceAddressTests
     [InlineData("https://user@www.instagram.com/teplofest/")]
     public void Explicit_origin_rejects_host_scheme_port_and_credential_changes(string target)
     {
-        RunPlanner.InScope(target, Publisher, new(), Profile).Should().BeFalse();
-        RunPlanner.InScope(target, Publisher, new() { Url = target }, Profile).Should().BeFalse();
+        RunPlanner.IsInScope(target, Publisher, new(), Profile).Should().BeFalse();
+        RunPlanner.IsInScope(target, Publisher, new() { Url = target }, Profile).Should().BeFalse();
     }
 
     [Theory]
@@ -60,7 +60,7 @@ public sealed class PostSourceAddressTests
     {
         var descriptor = Profile with { SourceUrl = url, HostKey = host };
         PostSourceAddress.Resolve(Publisher, descriptor).Should().BeNull();
-        RunPlanner.InScope(Profile.SourceUrl!, Publisher, new(), descriptor).Should().BeFalse();
+        RunPlanner.IsInScope(Profile.SourceUrl!, Publisher, new(), descriptor).Should().BeFalse();
     }
 
     [Fact]
@@ -68,19 +68,19 @@ public sealed class PostSourceAddressTests
     {
         var source = Publisher with { Family = PostSourceFamily.Site, Handle = "example.test" };
         PostSourceAddress.Resolve(source, null)!.HostKey.Should().Be("example.test");
-        RunPlanner.InScope("http://example.test/path", source, new()).Should().BeTrue();
-        RunPlanner.InScope("https://example.test:8443/path", source, new()).Should().BeFalse();
-        RunPlanner.InScope("https://example.test:8443/path", source,
+        RunPlanner.IsInScope("http://example.test/path", source, new()).Should().BeTrue();
+        RunPlanner.IsInScope("https://example.test:8443/path", source, new()).Should().BeFalse();
+        RunPlanner.IsInScope("https://example.test:8443/path", source,
             new() { Url = "https://example.test:8443/start" }).Should().BeTrue();
-        RunPlanner.InScope("https://evil.example/path", source, new()).Should().BeFalse();
+        RunPlanner.IsInScope("https://evil.example/path", source, new()).Should().BeFalse();
     }
 
     [Fact]
     public void Path_restriction_remains_separate_from_the_declared_origin()
     {
         var scope = new PipelineScope { Url = Profile.SourceUrl, IsRestrictedToPath = true };
-        RunPlanner.InScope("https://www.instagram.com/teplofest/page2", Publisher, scope, Profile).Should().BeTrue();
-        RunPlanner.InScope("https://www.instagram.com/teplostore_2022/", Publisher, scope, Profile).Should().BeFalse();
-        RunPlanner.InScope(Profile.SourceUrl!, Publisher, new() { Url = "https://evil.example/" }, Profile).Should().BeFalse();
+        RunPlanner.IsInScope("https://www.instagram.com/teplofest/page2", Publisher, scope, Profile).Should().BeTrue();
+        RunPlanner.IsInScope("https://www.instagram.com/teplostore_2022/", Publisher, scope, Profile).Should().BeFalse();
+        RunPlanner.IsInScope(Profile.SourceUrl!, Publisher, new() { Url = "https://evil.example/" }, Profile).Should().BeFalse();
     }
 }

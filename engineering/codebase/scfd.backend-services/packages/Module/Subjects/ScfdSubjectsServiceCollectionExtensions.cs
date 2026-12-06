@@ -66,5 +66,5 @@ public static class ScfdSubjectsServiceCollectionExtensions
 internal sealed class SubjectGate(IOptionsMonitor<SubjectOptions> options)
 {
     /// <summary>Gets whether the subject layer is enabled.</summary>
-    internal bool Enabled => options.CurrentValue.Enabled;
+    internal bool IsEnabled => options.CurrentValue.Enabled;
 }

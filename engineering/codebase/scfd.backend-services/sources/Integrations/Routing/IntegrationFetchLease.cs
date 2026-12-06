@@ -29,7 +29,7 @@ internal sealed class IntegrationFetchLease(
     public bool CachesRobotsByRoute { get; } = cachesRobotsByRoute;
     public bool SupportsEarlyBodyStop { get; } = supportsEarlyBodyStop;
 
-    public bool Allows(Uri destination)
+    public bool IsAllowed(Uri destination)
     {
         return Volatile.Read(ref disposed) == 0 && IntegrationValidation.SameOrigin(origin, destination)
             && (account is null || account.ExpiresAtUtc > clock.GetUtcNow())

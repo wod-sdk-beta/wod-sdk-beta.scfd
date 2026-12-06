@@ -48,7 +48,7 @@ internal sealed class PostSourceSectionRegistration(ScfdDbContext db, IEnumerabl
         if (sections.Count == 0)
             return;
 
-        var descriptor = adapters.LastOrDefault(adapter => adapter.Serves(source))?.Describe(source);
+        var descriptor = adapters.LastOrDefault(adapter => adapter.CanServe(source))?.Describe(source);
         var address = PostSourceAddress.Resolve(source, descriptor)
             ?? throw new InvalidOperationException("The adapter's source address is invalid.");
         var scopes = await db.Pipelines.AsNoTracking().Where(row => row.PostSourceId == source.Id)
@@ -60,7 +60,7 @@ internal sealed class PostSourceSectionRegistration(ScfdDbContext db, IEnumerabl
         {
             if (!Uri.TryCreate(section.Url, UriKind.Absolute, out Uri? url) || url.Scheme != Uri.UriSchemeHttps
                 || !url.IsDefaultPort || url.UserInfo.Length != 0
-                || !address.IncludesOrigin(url))
+                || !address.HasOrigin(url))
                 throw new InvalidOperationException("The adapter's section must be on the registered source host.");
             if (!urls.Add(section.Url.TrimEnd('/')))
                 continue;
@@ -87,7 +87,7 @@ internal sealed class PostSourceSectionRegistration(ScfdDbContext db, IEnumerabl
     }
 
     private IReadOnlyList<PostSourceSectionDefinition> PassiveSections(PostSourceModel source) =>
-        adapters.LastOrDefault(adapter => adapter.Serves(source)) is IPostSourceSectionCatalog catalog
+        adapters.LastOrDefault(adapter => adapter.CanServe(source)) is IPostSourceSectionCatalog catalog
             ? catalog.Sections(source).Where(section => section.ShouldRegisterPassivePipeline).ToArray() : [];
 }
 

@@ -22,7 +22,7 @@ internal static class PostSourceOverviewRules
     /// <summary>Decides a source's state: needing attention while its host is paused, even with a run queued, since that
     /// run waits for the pause to end; else collecting while a run is queued or running; else needing attention when its
     /// host has failed <see cref="AttentionFailures"/> or more times in a row, its last Post FollowUp Capture failed, or a section stage
-    /// needs attention (<see cref="PostSourceSummaryRules.NeedsAttention"/>: the stage's newest finished run failed — the
+    /// needs attention (<see cref="PostSourceSummaryRules.IsAttentionNeeded"/>: the stage's newest finished run failed — the
     /// summary's <c>stageFailed</c> item; a late schedule does not count); else healthy when a section is collecting; else
     /// idle.</summary>
     /// <param name="runActive">Whether any of the source's runs is queued or running.</param>
@@ -39,7 +39,7 @@ internal static class PostSourceOverviewRules
         if (runActive)
             return PostSourceCollectionState.Collecting;
         if (health.ConsecutiveFailures >= AttentionFailures || lastPostFollowUpCapture?.Status == RunStatus.Failed
-            || stages.Any(PostSourceSummaryRules.NeedsAttention))
+            || stages.Any(PostSourceSummaryRules.IsAttentionNeeded))
             return PostSourceCollectionState.NeedsAttention;
 
         return sections.Any(section => section.IsCollecting) ? PostSourceCollectionState.Healthy : PostSourceCollectionState.Idle;

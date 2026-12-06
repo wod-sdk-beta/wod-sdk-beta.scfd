@@ -486,7 +486,7 @@ public sealed class PostExtractionValidationTests
     [InlineData("Kirish bepul", 0, false)]
     public void StatesAmount_ShouldReadScaledNumbers(string quote, decimal amount, bool expected)
     {
-        RentalTermEvidence.StatesAmount(quote, amount).Should().Be(expected);
+        RentalTermEvidence.HasStatedAmount(quote, amount).Should().Be(expected);
     }
 
     [Theory]
@@ -508,7 +508,7 @@ public sealed class PostExtractionValidationTests
     [InlineData("800 mingdan", 800_000_000, false)]
     public void StatesAmount_ShouldReadUzbekSuffixedAndBillionScaleWords_AndRefuseWordsThatOnlyStartLikeThem(string quote, decimal amount, bool expected)
     {
-        RentalTermEvidence.StatesAmount(quote, amount).Should().Be(expected);
+        RentalTermEvidence.HasStatedAmount(quote, amount).Should().Be(expected);
     }
 
     [Fact]
@@ -809,7 +809,7 @@ public sealed class PostExtractionValidationTests
     [InlineData("kun maydonida", "2026-12", DatePrecision.Month, false)]
     public void StatesDate_ShouldNeedADayOrMonthNumberOrNameThatMatches(string quote, string value, DatePrecision precision, bool expected)
     {
-        RentalTermEvidence.StatesDate(quote, value, precision).Should().Be(expected);
+        RentalTermEvidence.HasStatedDate(quote, value, precision).Should().Be(expected);
     }
 
     [Fact]

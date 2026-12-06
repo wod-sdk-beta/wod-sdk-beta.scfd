@@ -21,7 +21,7 @@ internal static class PageReading
         if (!IsWebUrl(request.Url))
             return new() { Outcome = FetchOutcome.UnexpectedContent, Message = "The target is not an absolute HTTP URL." };
 
-        return destinations is not null && !destinations.Allows(request.Url)
+        return destinations is not null && !destinations.IsAllowed(request.Url)
             ? new() { Outcome = FetchOutcome.NotApproved, Message = "The target is outside the source's supported public routes." }
             : null;
     }

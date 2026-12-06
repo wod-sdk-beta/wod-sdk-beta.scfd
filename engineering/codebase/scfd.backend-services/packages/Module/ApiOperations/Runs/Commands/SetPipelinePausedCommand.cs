@@ -7,5 +7,5 @@ namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.ApiOperations.Runs.Commands;
 
 internal sealed record SetPipelinePausedCommand(
     Guid PipelineId,
-    bool Paused,
+    bool IsPaused,
     Caller? Caller) : ICommand<AppResult<PipelineModel>>;

@@ -27,7 +27,7 @@ public sealed class AnonsSourceAdapter : ISourceAdapter, IPostSourceConfiguratio
     public PostSourceFamily Family => PostSourceFamily.Site;
 
     /// <inheritdoc />
-    public bool Serves(PostSourceModel source) => source.Family == Family && AnonsUrls.IsHost(source.Handle);
+    public bool CanServe(PostSourceModel source) => source.Family == Family && AnonsUrls.IsHost(source.Handle);
 
     /// <inheritdoc />
     public AdapterDescriptor Describe(PostSourceModel source)

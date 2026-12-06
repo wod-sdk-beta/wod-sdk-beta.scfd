@@ -58,7 +58,7 @@ internal sealed class PostSourceMediaRules(IServiceScopeFactory scopes, IEnumera
         var resolved = new Dictionary<Guid, PostSourceMediaRule>();
         foreach (var source in sources.Where(Copyable))
         {
-            if (adapters.LastOrDefault(candidate => candidate.Serves(source))?.Describe(source).Media is not { } media)
+            if (adapters.LastOrDefault(candidate => candidate.CanServe(source))?.Describe(source).Media is not { } media)
                 continue;
 
             string[] domains = [.. media.Domains.Select(Domain).OfType<string>().Distinct()];

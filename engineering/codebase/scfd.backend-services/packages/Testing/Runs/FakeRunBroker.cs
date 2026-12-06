@@ -126,7 +126,7 @@ public sealed class FakeRunBroker(FakeRegistrationBroker registry, TimeProvider?
         // A range keeps the runs that finished in [From, To), as the summary's activity grid counts its days.
         bool ranged = query.From is not null || query.To is not null;
         var matching = history.Where(run => (query.PipelineId is not { } pipelineId || run.PipelineId == pipelineId)
-            && (query.IsAttentionNeeded is not { } needsAttention || run.IsAttentionNeeded == needsAttention)
+            && (query.IsAttentionNeeded is not { } isAttentionNeeded || run.IsAttentionNeeded == isAttentionNeeded)
             && (!ranged || run.FinishedAtUtc is { } finished && (query.From is not { } from || finished >= from)
                 && (query.To is not { } to || finished < to))).ToList();
         var request = new TokenPageApiRequest
@@ -172,7 +172,7 @@ public sealed class FakeRunBroker(FakeRegistrationBroker registry, TimeProvider?
     }
 
     /// <inheritdoc />
-    public async Task<Result<PipelineModel>> SetPausedAsync(Guid pipelineId, bool paused, CancellationToken cancellationToken = default)
+    public async Task<Result<PipelineModel>> SetPausedAsync(Guid pipelineId, bool isPaused, CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
         if (await registry.GetPipelineAsync(pipelineId, cancellationToken) is not Result<PipelineModel>.Success { Value: var pipeline })
@@ -180,15 +180,15 @@ public sealed class FakeRunBroker(FakeRegistrationBroker registry, TimeProvider?
 
         var source = await registry.GetPostSourceAsync(pipeline.PostSourceId, cancellationToken);
 
-        if (!paused && source is Result<PostSourceModel>.Success { Value.IsTurnedOn: false })
+        if (!isPaused && source is Result<PostSourceModel>.Success { Value.IsTurnedOn: false })
             return Result<PipelineModel>.Fail(PostSourceCatalogConstants.TurnedOff());
         if (pipeline.State is not (PipelineState.Active or PipelineState.Paused)
             || pipeline.State == PipelineState.Paused && pipeline.PauseReason != PipelinePauseReason.Operator
-            || !paused && source is not Result<PostSourceModel>.Success { Value: { State: PostSourceState.Active, Permission: PostSourcePermission.Open or PostSourcePermission.Granted } })
+            || !isPaused && source is not Result<PostSourceModel>.Success { Value: { State: PostSourceState.Active, Permission: PostSourcePermission.Open or PostSourcePermission.Granted } })
             return Result<PipelineModel>.Fail(AppErrorFactory.Conflict("The pipeline cannot change state with its current source permission."));
 
-        return registry.SetPipelineState(pipelineId, paused ? PipelineState.Paused : PipelineState.Active,
-            paused ? PipelinePauseReason.Operator : null);
+        return registry.SetPipelineState(pipelineId, isPaused ? PipelineState.Paused : PipelineState.Active,
+            isPaused ? PipelinePauseReason.Operator : null);
     }
 
     /// <inheritdoc />

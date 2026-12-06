@@ -78,7 +78,7 @@ internal static class PostgresDiscoveryRepository
             await RunPlanner.EnqueueAsync(connection, transaction, frozen, run, page, now, ct);
     }
 
-    internal static async Task<(int Found, bool PageLimit)> CompleteCatalogAsync(NpgsqlConnection connection,
+    internal static async Task<(int Found, bool IsPageLimit)> CompleteCatalogAsync(NpgsqlConnection connection,
         NpgsqlTransaction transaction, FrozenRun frozen, StepItem item, IReadOnlyList<StepTarget> next,
         DateTimeOffset now, CancellationToken ct)
     {
@@ -86,12 +86,12 @@ internal static class PostgresDiscoveryRepository
             UPDATE scfd.catalog_pages SET completed_at=@now WHERE pipeline_id=@pipeline AND target_key=@key
             """, ct, ("pipeline", item.PipelineId), ("key", Key(item.Target)), ("now", now));
         int found = 0;
-        bool pageLimit = false;
+        bool isPageLimit = false;
         bool anyNew = false;
         // Listings go first, so a walk that stops at a page with nothing new knows it before it queues the next page.
         foreach (var target in next)
         {
-            if (!RunPlanner.InScope(target.Target, frozen.PostSource, frozen.Pipeline.Scope, frozen.Adapter))
+            if (!RunPlanner.IsInScope(target.Target, frozen.PostSource, frozen.Pipeline.Scope, frozen.Adapter))
                 continue;
 
             var role = frozen.Adapter.Steps.FirstOrDefault(step => step.Key == target.StepKey)?.Role;
@@ -104,11 +104,11 @@ internal static class PostgresDiscoveryRepository
         }
 
         if (frozen.Stage?.Walk == DiscoveryWalk.New && !anyNew)
-            return (found, pageLimit);
+            return (found, isPageLimit);
 
         foreach (var target in next)
         {
-            if (!RunPlanner.InScope(target.Target, frozen.PostSource, frozen.Pipeline.Scope, frozen.Adapter))
+            if (!RunPlanner.IsInScope(target.Target, frozen.PostSource, frozen.Pipeline.Scope, frozen.Adapter))
                 continue;
 
             string address = Address(target.Target);
@@ -123,11 +123,11 @@ internal static class PostgresDiscoveryRepository
                 """, ct, ("pipeline", item.PipelineId), ("key", Key(address)), ("target", address),
                 ("payload", target.Payload?.GetRawText()), ("entry", frozen.CatalogEntry), ("now", now));
             if (added > 0)
-                pageLimit |= await RunPlanner.EnqueueAsync(connection, transaction, frozen, item.RunId,
+                isPageLimit |= await RunPlanner.EnqueueAsync(connection, transaction, frozen, item.RunId,
                     target with { Target = address }, now, ct) == RunPlanner.EnqueueResult.PageLimit;
         }
 
-        return (found, pageLimit);
+        return (found, isPageLimit);
     }
 
     /// <summary>Saves one listing and reports whether it is new: saved <c>pending</c> for the first time, or put back to
@@ -218,7 +218,7 @@ internal static class PostgresDiscoveryRepository
 
     /// <summary>Reads whether <see cref="SeedDetailsAsync"/> would queue at least one detail now: a pending or failed discovery of
     /// the pipeline whose next detail time has come and that no queued, running or paused run holds. A parked one's never comes.</summary>
-    internal static async Task<bool> AnyDueAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, PipelineModel pipeline,
+    internal static async Task<bool> HasAnyDueAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, PipelineModel pipeline,
         PostSourceModel source, DateTimeOffset now, CancellationToken ct)
     {
         await using var command = EngineSql.Command(connection, transaction, """

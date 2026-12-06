@@ -132,7 +132,7 @@ public sealed class PageFetcherTests
 
     private sealed class CatalogPolicy : IFetchDestinationPolicy
     {
-        public bool Allows(Uri destination) => destination.AbsolutePath.StartsWith("/catalog/", StringComparison.Ordinal);
+        public bool IsAllowed(Uri destination) => destination.AbsolutePath.StartsWith("/catalog/", StringComparison.Ordinal);
     }
 
     [Fact]

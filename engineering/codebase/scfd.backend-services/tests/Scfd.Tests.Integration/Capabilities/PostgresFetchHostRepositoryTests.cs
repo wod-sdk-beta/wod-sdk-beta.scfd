@@ -181,7 +181,7 @@ public sealed class PostgresFetchHostRepositoryTests
         public System.Net.CookieContainer? Cookies => null;
         public bool IsPrivate => false;
         public string RouteKey => "test-route";
-        public bool Allows(Uri destination) => destination.IdnHost == origin.IdnHost;
+        public bool IsAllowed(Uri destination) => destination.IdnHost == origin.IdnHost;
         public ValueTask DisposeAsync()
         {
             client.Dispose();

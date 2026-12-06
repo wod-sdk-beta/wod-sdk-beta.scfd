@@ -13,11 +13,11 @@ namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Delivery;
 /// <param name="Selector">The stored, normalized selector.</param>
 /// <param name="Schema">The consumer schema the subscription asked for.</param>
 /// <param name="Context">The subscription's own routing context.</param>
-/// <param name="Seen">Whether the log holds any event of the post.</param>
+/// <param name="WasSeen">Whether the log holds any event of the post.</param>
 /// <param name="State">The post state the log's newest event of the post carried, or null when none.</param>
-/// <param name="Unmatched">Whether the log's newest content event of the post is <c>post.unmatched</c>.</param>
+/// <param name="IsUnmatched">Whether the log's newest content event of the post is <c>post.unmatched</c>.</param>
 internal sealed record SelectorSubscription(Guid Id, int Version, SubscriptionSelector Selector, string? Schema,
-    IReadOnlyDictionary<string, string> Context, bool Seen, string? State, bool Unmatched);
+    IReadOnlyDictionary<string, string> Context, bool WasSeen, string? State, bool IsUnmatched);
 
 /// <summary>Represents what a selector needs of the store to judge a post: the publisher of each source and the pipelines its
 /// section refs name.</summary>
@@ -27,9 +27,9 @@ internal sealed record SelectorScope(IReadOnlyDictionary<Guid, Guid> PostPublish
 
 /// <summary>Represents a post a selector change re-judges, with what the subscription's log holds about it.</summary>
 /// <param name="PostId">The post.</param>
-/// <param name="Seen">Whether the log holds any event of the post.</param>
-/// <param name="Unmatched">Whether the log's newest content event of the post is <c>post.unmatched</c>.</param>
-internal sealed record SelectorCandidate(Guid PostId, bool Seen, bool Unmatched);
+/// <param name="WasSeen">Whether the log holds any event of the post.</param>
+/// <param name="IsUnmatched">Whether the log's newest content event of the post is <c>post.unmatched</c>.</param>
+internal sealed record SelectorCandidate(Guid PostId, bool WasSeen, bool IsUnmatched);
 
 /// <summary>Represents the verdict as <c>scfd.subscription_event.matched</c> stores it.</summary>
 /// <param name="SelectorVersion">The version of the selector that judged the revision.</param>

@@ -20,7 +20,7 @@ internal sealed class PostExtractionWorker(
             return;
 
         await using (var probe = scopes.CreateAsyncScope())
-            if (!probe.ServiceProvider.GetRequiredService<PostExtractionGate>().Enabled)
+            if (!probe.ServiceProvider.GetRequiredService<PostExtractionGate>().IsEnabled)
                 return;
         while (!stoppingToken.IsCancellationRequested)
         {

@@ -32,7 +32,7 @@ internal sealed partial class ModulePostSourceOverviewBroker
             || await registry.ListPipelinesAsync(cancellationToken) is not Result<IReadOnlyList<PipelineModel>>.Success { Value: var listed })
             return Result<PostSourceSummaryModel>.Fail(RegistrationErrors.PostSourceNotFound(postSourceId));
 
-        var adapter = adapters.LastOrDefault(candidate => candidate.Serves(source));
+        var adapter = adapters.LastOrDefault(candidate => candidate.CanServe(source));
         if (PostSourceAddress.Resolve(source, adapter?.Describe(source)) is not { } address)
             return Result<PostSourceSummaryModel>.Fail(AppErrorFactory.Validation("The adapter's source address is invalid."));
 
@@ -87,7 +87,7 @@ internal sealed partial class ModulePostSourceOverviewBroker
     /// <param name="backlog">The section's Post FollowUp Capture backlog, queued and failed; none where only the stage's state matters.</param>
     /// <param name="now">The clock's time.</param>
     private static List<PostSourceStageSummaryModel> SectionStages(ISourceAdapter? adapter, PostSourceModel source, AdapterDescriptor descriptor,
-        PipelineModel pipeline, IReadOnlyDictionary<(Guid Pipeline, WorkKind Stage, bool Active), PostSourcePostFollowUpCaptureModel> stageRuns,
+        PipelineModel pipeline, IReadOnlyDictionary<(Guid Pipeline, WorkKind Stage, bool IsActive), PostSourcePostFollowUpCaptureModel> stageRuns,
         (long Pending, long Failed)? backlog, DateTimeOffset now)
     {
         var catalog = RunPlanner.DiscoverySection(adapter, source, pipeline.Scope);
@@ -100,7 +100,7 @@ internal sealed partial class ModulePostSourceOverviewBroker
 
     /// <summary>Reads each section stage's newest finished run and its active run: one indexed lookup per pipeline, stage and
     /// state, in one query; the overview asks it once for every listed source's pipelines.</summary>
-    private static async Task<Dictionary<(Guid Pipeline, WorkKind Stage, bool Active), PostSourcePostFollowUpCaptureModel>> StageRunsAsync(
+    private static async Task<Dictionary<(Guid Pipeline, WorkKind Stage, bool IsActive), PostSourcePostFollowUpCaptureModel>> StageRunsAsync(
         NpgsqlConnection connection, Guid[] pipelines, CancellationToken ct)
     {
         var runs = new Dictionary<(Guid, WorkKind, bool), PostSourcePostFollowUpCaptureModel>();
@@ -144,7 +144,7 @@ internal sealed partial class ModulePostSourceOverviewBroker
         return counts;
     }
 
-    /// <summary>Reads the source's runs that need attention in the window (<see cref="RunAttention.Matches"/>, as the store
+    /// <summary>Reads the source's runs that need attention in the window (<see cref="RunAttention.IsMatch"/>, as the store
     /// repeats it) and its last successful details run, the overview's <c>lastSuccessfulPostFollowUpCapture</c>.</summary>
     private static async Task<SummaryRuns> SummaryRunsAsync(NpgsqlConnection connection, Guid[] pipelines, DateTimeOffset now,
         CancellationToken ct)

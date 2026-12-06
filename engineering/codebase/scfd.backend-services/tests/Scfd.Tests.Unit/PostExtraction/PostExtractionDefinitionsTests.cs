@@ -37,16 +37,16 @@ public sealed class PostExtractionDefinitionsTests
         {
             Key = "extract-event", PromptMode = PromptMode.Versioned, KeepOutputs = true, OutputSchema = schema.ToJsonString(),
         };
-        PostExtractionBroker.Compatible(useCase).Should().BeTrue();
+        PostExtractionBroker.IsCompatible(useCase).Should().BeTrue();
 
         schema["properties"]!.AsObject().Remove("fieldEvidence");
-        PostExtractionBroker.Compatible(useCase with { OutputSchema = schema.ToJsonString() }).Should().BeTrue();
+        PostExtractionBroker.IsCompatible(useCase with { OutputSchema = schema.ToJsonString() }).Should().BeTrue();
 
         schema["properties"]!.AsObject().Remove("languages");
-        PostExtractionBroker.Compatible(useCase with { OutputSchema = schema.ToJsonString() }).Should().BeTrue();
+        PostExtractionBroker.IsCompatible(useCase with { OutputSchema = schema.ToJsonString() }).Should().BeTrue();
 
         schema["properties"]!.AsObject().Remove("format");
-        PostExtractionBroker.Compatible(useCase with { OutputSchema = schema.ToJsonString() }).Should().BeFalse();
+        PostExtractionBroker.IsCompatible(useCase with { OutputSchema = schema.ToJsonString() }).Should().BeFalse();
     }
 
     [Fact]
@@ -173,16 +173,16 @@ public sealed class PostExtractionDefinitionsTests
             Key = PostExtractionConstants.ListingUseCase, Description = "Listings", PromptMode = PromptMode.Versioned,
             KeepOutputs = true, OutputSchema = schema.ToJsonString(),
         };
-        PostExtractionBroker.Compatible(useCase).Should().BeTrue();
+        PostExtractionBroker.IsCompatible(useCase).Should().BeTrue();
 
         properties.Remove("space");
         properties["price"]!["properties"]!.AsObject().Remove("basis");
         var kinds = properties["propertyKind"]!["enum"]!.AsArray();
         kinds.Remove(kinds.Single(kind => kind?.GetValue<string>() == "basement"));
-        PostExtractionBroker.Compatible(useCase with { OutputSchema = schema.ToJsonString() }).Should().BeTrue();
+        PostExtractionBroker.IsCompatible(useCase with { OutputSchema = schema.ToJsonString() }).Should().BeTrue();
 
         properties.Remove("offerType");
-        PostExtractionBroker.Compatible(useCase with { OutputSchema = schema.ToJsonString() }).Should().BeFalse();
+        PostExtractionBroker.IsCompatible(useCase with { OutputSchema = schema.ToJsonString() }).Should().BeFalse();
     }
 
     [Fact]

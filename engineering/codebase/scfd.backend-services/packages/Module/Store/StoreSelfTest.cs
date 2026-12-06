@@ -36,7 +36,7 @@ internal static class StoreSelfTest
         var failures = new List<string>();
         if (!string.Equals(probe.Encoding, "UTF8", StringComparison.OrdinalIgnoreCase))
             failures.Add($"the database encoding is {probe.Encoding}, not UTF8 — create it with ENCODING 'UTF8' and a UTF-8 locale");
-        if (!probe.TrigramAvailable)
+        if (!probe.IsTrigramAvailable)
             failures.Add("the server does not offer the pg_trgm extension — install PostgreSQL's contrib modules");
         if (probe.TrigramCount is 0)
             failures.Add($"show_trgm('{CyrillicProbe}') returned no trigrams — the database locale skips non-ASCII letters; use a UTF-8 locale such as en_US.utf8");

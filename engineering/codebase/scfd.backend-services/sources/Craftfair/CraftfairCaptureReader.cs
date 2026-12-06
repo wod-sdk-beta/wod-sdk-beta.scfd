@@ -22,16 +22,16 @@ public sealed partial class CraftfairCaptureReader : ICaptureReader, IFetchDesti
     public string Key => "craftfair-uz";
 
     /// <inheritdoc />
-    public bool Allows(Uri destination) => destination.IsAbsoluteUri && destination.Scheme is "http" or "https"
+    public bool IsAllowed(Uri destination) => destination.IsAbsoluteUri && destination.Scheme is "http" or "https"
         && destination.IsDefaultPort && destination.UserInfo.Length == 0
         && destination.IdnHost is "craftfair.uz" or "www.craftfair.uz" && EventPath().IsMatch(destination.AbsolutePath);
 
     /// <inheritdoc />
-    public bool CanRead(FetchedDocument document) => Allows(document.FinalUrl)
+    public bool CanRead(FetchedDocument document) => IsAllowed(document.FinalUrl)
         && (document.ContentType?.Contains("html", StringComparison.OrdinalIgnoreCase) ?? true);
 
     /// <inheritdoc />
-    public bool CanCheck(FetchedDocument document) => Allows(document.RequestUrl) && !IsListing(document.RequestUrl);
+    public bool CanCheck(FetchedDocument document) => IsAllowed(document.RequestUrl) && !IsListing(document.RequestUrl);
 
     /// <inheritdoc />
     public async Task<LinkObservation?> ReadAvailabilityAsync(FetchedDocument document, string externalKey, CancellationToken cancellationToken = default)
@@ -41,7 +41,7 @@ public sealed partial class CraftfairCaptureReader : ICaptureReader, IFetchDesti
         // The evidence is about the requested call, whatever key the item carries (a link's canonical URL, a listing's
         // `?lang=en` target or a discovery's url:<sha>). Only its own page answers for it; a redirect to the events list,
         // the home page or another call proves nothing.
-        if (!CanCheck(document) || !Allows(document.FinalUrl) || Page(document.FinalUrl) != Page(document.RequestUrl))
+        if (!CanCheck(document) || !IsAllowed(document.FinalUrl) || Page(document.FinalUrl) != Page(document.RequestUrl))
             return null;
         if (document.StatusCode is 404 or 410)
             return new() { ExternalKey = externalKey, Signal = LinkSignal.StrongNegative, Reason = "direct_" + document.StatusCode, HttpStatus = document.StatusCode };

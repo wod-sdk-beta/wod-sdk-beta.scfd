@@ -11,7 +11,7 @@ public sealed partial class JoymeeSourceAdapter : IListingFieldMap
     public string FieldSchema => JoymeeSourceFields.Schema;
 
     /// <inheritdoc />
-    public bool PromptsAttributes => true;
+    public bool ShouldPromptAttributes => true;
 
     /// <inheritdoc />
     /// <remarks>Reads <c>owner</c> for <c>advertiserType</c> 1, <c>agent</c> for 2, else <c>unknown</c>; a badge among the

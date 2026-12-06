@@ -25,7 +25,7 @@ public sealed class CraftfairSourceAdapter : ISourceAdapter, IPostSourceConfigur
     /// <inheritdoc />
     public PostSourceFamily Family => PostSourceFamily.Site;
     /// <inheritdoc />
-    public bool Serves(PostSourceModel source) => source.Family == Family && source.Handle is "craftfair.uz" or "www.craftfair.uz";
+    public bool CanServe(PostSourceModel source) => source.Family == Family && source.Handle is "craftfair.uz" or "www.craftfair.uz";
     /// <inheritdoc />
     public AdapterDescriptor Describe(PostSourceModel source) => new()
     {

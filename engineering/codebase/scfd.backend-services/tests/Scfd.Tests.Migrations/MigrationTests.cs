@@ -822,7 +822,7 @@ public sealed class MigrationTests : IAsyncLifetime
             """;
         const string RecordVersions = "SELECT string_agg(event_id::text || array_to_string(path, '.') || ':' || xmin::text, ',' ORDER BY event_id, path) FROM scfd.stage_kind_rewrites";
         const string TableGone = "SELECT to_regclass('scfd.stage_kind_rewrites') IS NULL";
-        Task<bool> Holds(string item, string payload) =>
+        Task<bool> IsHolding(string item, string payload) =>
             ScalarAsync<bool>($"SELECT payload = '{payload}'::jsonb FROM scfd.subscription_event WHERE item_id = '{item}'");
         var before = await ScalarAsync<string>(Stored);
         FluentActions.Invoking(() => Links(before)).Should().Throw<JsonException>("no work kind has an old name");
@@ -834,7 +834,7 @@ public sealed class MigrationTests : IAsyncLifetime
         links.Select(link => link.LastCheckRunKind).Should().Equal(
             WorkKind.PostPreviewCapture, WorkKind.PostFollowUpCapture, WorkKind.PostContentProcessing, WorkKind.Capture, null);
         links.Select(link => link.ExternalKey).Should().Equal("0", "1", "2", "3", "4");
-        (await Holds("old", renamed)).Should().BeTrue("only the links' run kinds change");
+        (await IsHolding("old", renamed)).Should().BeTrue("only the links' run kinds change");
         (await ScalarAsync<string>(Untouched)).Should().Be(untouched, "an event without an old value is not rewritten");
         (await ScalarAsync<string>(Records)).Should().Be(
             "mixed links.1.lastCheckRunKind=harvest, "
@@ -851,14 +851,14 @@ public sealed class MigrationTests : IAsyncLifetime
 
         Unwrap(await Runner.RollbackAsync(targetOrdinal: 65, CancellationToken.None)).Should().Equal("070-stored-predicate-and-update-names", "069-predicate-and-update-keys", "068-subject-type-values", "067-flag-and-update-names", migration);
 
-        (await Holds("old", old)).Should().BeTrue();
-        (await Holds("mixed", mixed)).Should().BeTrue("only the recorded path takes its old name");
-        (await Holds("renamed", renamed)).Should().BeTrue("Apply did not change it");
-        (await Holds("later", renamed)).Should().BeTrue("Apply did not change it");
+        (await IsHolding("old", old)).Should().BeTrue();
+        (await IsHolding("mixed", mixed)).Should().BeTrue("only the recorded path takes its old name");
+        (await IsHolding("renamed", renamed)).Should().BeTrue("Apply did not change it");
+        (await IsHolding("later", renamed)).Should().BeTrue("Apply did not change it");
         Links(await ScalarAsync<string>("SELECT payload::text FROM scfd.subscription_event WHERE item_id = 'later'"))
             .Select(link => link.LastCheckRunKind).Should().Equal(
                 WorkKind.PostPreviewCapture, WorkKind.PostFollowUpCapture, WorkKind.PostContentProcessing, WorkKind.Capture, null);
-        (await Holds("settled", settled)).Should().BeTrue();
+        (await IsHolding("settled", settled)).Should().BeTrue();
         (await ScalarAsync<long>("SELECT count(*) FROM scfd.subscription_event WHERE item_id = 'purged'")).Should().Be(0);
         (await ScalarAsync<bool>(TableGone)).Should().BeTrue();
         var restored = await ScalarAsync<string>(Versions);

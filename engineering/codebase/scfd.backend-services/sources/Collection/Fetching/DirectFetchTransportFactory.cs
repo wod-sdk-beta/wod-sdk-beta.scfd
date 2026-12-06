@@ -30,7 +30,7 @@ internal sealed class DirectFetchTransportFactory(IHttpClientFactory clients) : 
         public string RouteKey => "direct";
         public bool SupportsEarlyBodyStop => allowPrefix;
 
-        public bool Allows(Uri destination)
+        public bool IsAllowed(Uri destination)
         {
             return destination.Scheme is "http" or "https" && destination.UserInfo.Length == 0
                 && destination.IdnHost.Equals(origin.IdnHost, StringComparison.OrdinalIgnoreCase)

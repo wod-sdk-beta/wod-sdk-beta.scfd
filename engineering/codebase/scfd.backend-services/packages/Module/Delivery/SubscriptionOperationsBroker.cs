@@ -45,7 +45,7 @@ internal sealed class SubscriptionOperationsBroker(
     public async Task<Result<SelectorDiffModel>> DiffAsync(SelectorDiffRequest request, CancellationToken cancellationToken = default)
     {
         if (request is null) return Invalid<SelectorDiffModel>("A diff needs its request.");
-        if (string.IsNullOrWhiteSpace(request.FilterKey) || request.FilterKey.Length > 200 || !postFilters.Contains(request.FilterKey))
+        if (string.IsNullOrWhiteSpace(request.FilterKey) || request.FilterKey.Length > 200 || !postFilters.HasMatch(request.FilterKey))
             return Invalid<SelectorDiffModel>("The requested post filter is not registered or its key is invalid.");
         if (request.Limit is < 1 or > MaxDiffItems) return Invalid<SelectorDiffModel>($"The limit must be between 1 and {MaxDiffItems}.");
 
@@ -104,7 +104,7 @@ internal sealed class SubscriptionOperationsBroker(
                 Guid? primary = provenance.TryGetValue("title", out var titleLink) ? titleLink : null;
                 var evaluation = SubscriptionSelectorMatcher.Evaluate(selector,
                     new SelectorPostFacts { Envelope = envelope, Links = postLinks, PrimaryLinkId = primary }, scope.Sections, subscription.Schema, subscription.Context);
-                bool? filter = postFilters.Evaluate(request.FilterKey, envelope);
+                bool? filter = postFilters.IsPassing(request.FilterKey, envelope);
                 bool selectorPasses = evaluation.Verdict == SelectorVerdict.Match;
 
                 if (evaluation.Verdict == SelectorVerdict.Pending)
@@ -199,7 +199,7 @@ internal sealed class SubscriptionOperationsBroker(
                 return Invalid<SelectorAdoptModel>("Every subscription of an adoption belongs to one tenant.");
         }
 
-        var candidates = new List<(Guid PostId, bool Held)>();
+        var candidates = new List<(Guid PostId, bool IsHeld)>();
         await using (var command = PostSql.Command(connection, transaction, $"""
                          SELECT p.id,EXISTS(SELECT 1 FROM scfd.subscription_event h WHERE h.subscription_id=@into AND h.post_id=p.id)
                          FROM scfd.posts p
@@ -218,13 +218,13 @@ internal sealed class SubscriptionOperationsBroker(
         var now = Now();
         string suffix = $":s{version}";
         int considered = 0, alreadyHeld = 0, unmatched = 0, added = 0, pending = 0;
-        foreach (var (postId, held) in candidates)
+        foreach (var (postId, isHeld) in candidates)
         {
             if (await ModulePostBroker.ReadPostAsync(listingMaps, connection, transaction, postId, cancellationToken) is not { } post) continue;
 
             considered++;
 
-            if (held)
+            if (isHeld)
             {
                 alreadyHeld++;
                 continue;

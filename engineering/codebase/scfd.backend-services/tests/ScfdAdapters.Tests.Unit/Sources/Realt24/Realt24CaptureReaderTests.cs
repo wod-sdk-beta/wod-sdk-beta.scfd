@@ -177,7 +177,7 @@ public sealed class Realt24CaptureReaderTests
     [InlineData("https://example.org/listing/25682/", false)]
     public void AllowsOnlyTheTwoCatalogsAndAdPages(string url, bool allowed)
     {
-        reader.Allows(new Uri(url)).Should().Be(allowed);
+        reader.IsAllowed(new Uri(url)).Should().Be(allowed);
     }
 
     private static FetchedDocument Page(string url, string html)

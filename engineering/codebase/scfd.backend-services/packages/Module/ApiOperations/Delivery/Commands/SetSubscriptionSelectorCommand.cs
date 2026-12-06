@@ -7,5 +7,5 @@ namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.ApiOperations.Delivery.Commands;
 
 internal sealed record SetSubscriptionSelectorCommand(
     Guid SubscriptionId,
-    SelectorUpdate Change,
+    SelectorUpdate Update,
     Caller? Caller) : ICommand<AppResult<SelectorUpdateModel>>;

@@ -17,12 +17,12 @@ internal sealed class RobotsRules
 
     internal TimeSpan? CrawlDelay { get; }
 
-    internal bool Allows(Uri uri)
+    internal bool IsAllowed(Uri uri)
     {
         string path = NormalizePath(uri.GetComponents(UriComponents.PathAndQuery, UriFormat.UriEscaped));
         if (!path.StartsWith('/'))
             path = "/" + path;
-        var matched = _rules.Where(rule => rule.Matches(path)).OrderByDescending(rule => rule.Length).ThenByDescending(rule => rule.Allow).FirstOrDefault();
+        var matched = _rules.Where(rule => rule.IsMatch(path)).OrderByDescending(rule => rule.Length).ThenByDescending(rule => rule.Allow).FirstOrDefault();
         return matched is null || matched.Allow;
     }
 
@@ -121,6 +121,6 @@ internal sealed class RobotsRules
 
         internal bool Allow { get; } = allow;
         internal int Length { get; } = pattern.Count(character => character is not '*' and not '$');
-        internal bool Matches(string path) => _pattern.IsMatch(path);
+        internal bool IsMatch(string path) => _pattern.IsMatch(path);
     }
 }

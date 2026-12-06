@@ -148,12 +148,12 @@ public static partial class SelectorRules
     public static bool IsName(string? name) => name is not null && NamePattern().IsMatch(name);
 
     /// <summary>Tells whether <paramref name="node"/> is <paramref name="key"/> or sits under it.</summary>
-    public static bool AtOrUnder(string node, string key) =>
+    public static bool IsAtOrUnder(string node, string key) =>
         node == key || node.StartsWith(key + "/", StringComparison.Ordinal);
 
     /// <summary>Tells whether the term's hyphen tokens occur as one run of the topic's hyphen tokens, so <c>clothing</c>
     /// matches <c>designer-clothing</c> and neither <c>clothingstore</c> nor <c>textiles</c> matches <c>textile</c>.</summary>
-    public static bool TokenMatch(string topic, string term)
+    public static bool IsTokenMatch(string topic, string term)
     {
         if (topic.Length == 0 || term.Length == 0)
             return false;

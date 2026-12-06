@@ -235,7 +235,7 @@ public sealed class PipelineAutoOff(
 
 /// <summary>Holds a pipeline's failed-run threshold, its failed runs in a row so far and the turn-off in force.</summary>
 /// <param name="After">The failed runs in a row that turn its collecting schedules off; <c>0</c> never does.</param>
-/// <param name="FromDefault">Whether <paramref name="After"/> is the host's value, because the pipeline has none of its own.</param>
+/// <param name="IsFromDefault">Whether <paramref name="After"/> is the host's value, because the pipeline has none of its own.</param>
 /// <param name="Failures">The failed runs in a row so far.</param>
 /// <param name="Off">The turn-off in force, or null when there is none.</param>
-public sealed record PipelineAutoOffState(int After, bool FromDefault, int Failures, PipelineAutoOffModel? Off);
+public sealed record PipelineAutoOffState(int After, bool IsFromDefault, int Failures, PipelineAutoOffModel? Off);

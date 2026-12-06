@@ -24,7 +24,7 @@ internal sealed record PostSourceAddress(string HostKey, Uri? Origin)
         return new(host.ToLowerInvariant(), origin);
     }
 
-    internal bool IncludesOrigin(Uri target) =>
+    internal bool HasOrigin(Uri target) =>
         target.Scheme is "http" or "https" && target.UserInfo.Length == 0
         && string.Equals(target.IdnHost, HostKey, StringComparison.OrdinalIgnoreCase)
         && (Origin is null || target.Scheme == Origin.Scheme && target.Port == Origin.Port);

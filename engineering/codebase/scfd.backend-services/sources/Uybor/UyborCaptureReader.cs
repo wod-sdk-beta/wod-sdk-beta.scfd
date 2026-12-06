@@ -32,7 +32,7 @@ public sealed class UyborCaptureReader : ICaptureReader, IFetchDestinationPolicy
     public string Key => "uybor-uz";
 
     /// <inheritdoc />
-    public bool Allows(Uri destination)
+    public bool IsAllowed(Uri destination)
     {
         return CatalogPage(destination) is not null;
     }
@@ -40,14 +40,14 @@ public sealed class UyborCaptureReader : ICaptureReader, IFetchDestinationPolicy
     /// <inheritdoc />
     public bool CanRead(FetchedDocument document)
     {
-        return document.StatusCode == 200 && Allows(document.FinalUrl);
+        return document.StatusCode == 200 && IsAllowed(document.FinalUrl);
     }
 
     /// <inheritdoc />
     public Task<Result<CaptureReadResult>> ReadAsync(FetchedDocument document, CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        if (!CanRead(document) || !Allows(document.RequestUrl))
+        if (!CanRead(document) || !IsAllowed(document.RequestUrl))
             return Task.FromResult(Invalid("Use a public Uybor Tashkent apartment catalog page."));
 
         CatalogRef catalog = CatalogPage(document.FinalUrl)!.Value;
@@ -82,7 +82,7 @@ public sealed class UyborCaptureReader : ICaptureReader, IFetchDestinationPolicy
                 continue;
 
             identified++;
-            if (!seen.Add(id) || !InScope(item, catalog.Operation))
+            if (!seen.Add(id) || !IsInScope(item, catalog.Operation))
                 continue;
 
             captures.Add(ReadListing(document, item, id.ToString(CultureInfo.InvariantCulture), catalog.Operation));
@@ -101,7 +101,7 @@ public sealed class UyborCaptureReader : ICaptureReader, IFetchDestinationPolicy
 
     // The Tashkent gate: the catalog filter is on the request, and each item must still say Tashkent city, apartments and
     // the catalog's own operation.
-    private static bool InScope(JsonElement item, string operation)
+    private static bool IsInScope(JsonElement item, string operation)
     {
         return Integer(item, "regionId") == Tashkent && Integer(item, "categoryId") == Apartments
             && Scalar(item, "operationType") == operation;

@@ -499,9 +499,9 @@ public sealed class SectionImpliedTagsTests
 
         public string Key => FilterKey;
 
-        public bool Matches(PostEnvelope envelope) => envelope.Kind == PostKind.Listing;
+        public bool IsMatch(PostEnvelope envelope) => envelope.Kind == PostKind.Listing;
 
-        public bool IgnoresTagOnlyChange => true;
+        public bool ShouldIgnoreTagOnlyUpdate => true;
     }
 
     /// <summary>Stands in for the OLX adapter: it serves <c>olx.uz</c> and declares four sections, two of which imply tags, one
@@ -512,7 +512,7 @@ public sealed class SectionImpliedTagsTests
 
         public PostSourceFamily Family => PostSourceFamily.Site;
 
-        public bool Serves(PostSourceModel source) => source.Family == Family && source.Handle == "olx.uz";
+        public bool CanServe(PostSourceModel source) => source.Family == Family && source.Handle == "olx.uz";
 
         public AdapterDescriptor Describe(PostSourceModel source) => new()
         {

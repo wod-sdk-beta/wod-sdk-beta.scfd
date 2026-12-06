@@ -102,7 +102,7 @@ public sealed class ProcessingSlotTests
     private sealed class RecordingProcessor : ICaptureProcessor
     {
         public string Key => "fixture-slot@1";
-        public bool RequiresAi => true;
+        public bool IsAiRequired => true;
         public List<Guid> Calls { get; } = [];
 
         public Task<CaptureProcessResult> ProcessAsync(CaptureProcessInput input, CancellationToken cancellationToken = default)

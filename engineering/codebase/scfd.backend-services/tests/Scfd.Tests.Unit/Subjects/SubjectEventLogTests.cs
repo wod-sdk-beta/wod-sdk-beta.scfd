@@ -62,7 +62,7 @@ public sealed class SubjectEventLogTests
         var subject = Subject();
         var old = Row(subject, new DateOnly(2026, 10, 19), predicted: true);
         var before = SubjectEventLog.Take(subject, [old]);
-        old.Deleted = true;
+        old.IsDeleted = true;
         var moved = Row(subject, new DateOnly(2026, 11, 2), predicted: true);
 
         var replaced = SubjectEventLog.Diff(before, subject, [old, moved], Post, At);

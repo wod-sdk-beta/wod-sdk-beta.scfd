@@ -24,7 +24,7 @@ public sealed class GenericSourceAdapter : ISourceAdapter, IPostSourceSectionCat
     public PostSourceFamily Family { get; }
 
     /// <inheritdoc />
-    public bool Serves(PostSourceModel source) => source.Family == Family;
+    public bool CanServe(PostSourceModel source) => source.Family == Family;
 
     /// <inheritdoc />
     public IReadOnlyList<PostSourceSectionDefinition> Sections(PostSourceModel source) => Family == PostSourceFamily.Site

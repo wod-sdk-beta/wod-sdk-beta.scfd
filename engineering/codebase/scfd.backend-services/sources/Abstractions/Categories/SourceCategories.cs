@@ -47,7 +47,7 @@ public sealed class SourceCategories
     /// <param name="category">A ref for this source.</param>
     /// <returns>Whether the tree the ref names has its key.</returns>
     /// <exception cref="ArgumentException">The ref names another source.</exception>
-    public bool Contains(SourceCategoryRef category)
+    public bool HasMatch(SourceCategoryRef category)
     {
         return Find(category) is not null;
     }

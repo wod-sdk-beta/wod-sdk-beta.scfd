@@ -21,7 +21,7 @@ public sealed partial class AfishaCaptureReader : ICaptureReader, IFetchDestinat
     public string Key => "afisha-uz";
 
     /// <inheritdoc />
-    public bool Allows(Uri destination) =>
+    public bool IsAllowed(Uri destination) =>
         destination.IsAbsoluteUri && destination.Scheme is ("http" or "https")
         && destination.IsDefaultPort && destination.UserInfo.Length == 0
         && AfishaUrls.IsHost(destination.IdnHost) && AfishaUrls.IsRussianPath(destination)
@@ -31,7 +31,7 @@ public sealed partial class AfishaCaptureReader : ICaptureReader, IFetchDestinat
     /// <inheritdoc />
     public bool CanRead(FetchedDocument document)
     {
-        return Allows(document.FinalUrl)
+        return IsAllowed(document.FinalUrl)
             && (document.ContentType?.Contains("html", StringComparison.OrdinalIgnoreCase) == true
                 || document.ContentType is null && Encoding.UTF8.GetString(document.Body.Span).TrimStart().StartsWith('<'));
     }
@@ -39,7 +39,7 @@ public sealed partial class AfishaCaptureReader : ICaptureReader, IFetchDestinat
     /// <inheritdoc />
     public bool CanCheck(FetchedDocument document)
     {
-        return Allows(document.RequestUrl) && AfishaUrls.IsArticle(document.RequestUrl);
+        return IsAllowed(document.RequestUrl) && AfishaUrls.IsArticle(document.RequestUrl);
     }
 
     /// <inheritdoc />
@@ -52,7 +52,7 @@ public sealed partial class AfishaCaptureReader : ICaptureReader, IFetchDestinat
         // article proves nothing.
         string requested = AfishaUrls.Identity(document.RequestUrl);
 
-        if (!CanCheck(document) || !Allows(document.FinalUrl) || AfishaUrls.Identity(document.FinalUrl) != requested)
+        if (!CanCheck(document) || !IsAllowed(document.FinalUrl) || AfishaUrls.Identity(document.FinalUrl) != requested)
             return null;
         if (document.StatusCode is 404 or 410)
             return new() { ExternalKey = externalKey, Signal = LinkSignal.StrongNegative, Reason = "direct_" + document.StatusCode, HttpStatus = document.StatusCode };

@@ -54,10 +54,10 @@ public sealed class CaexCaptureReaderTests
     public async Task Ignores_unrelated_or_offsite_links_and_fails_on_unrecognized_pages()
     {
         var reader = new CaexCaptureReader();
-        reader.Allows(Calendar).Should().BeTrue();
-        reader.Allows(new("https://titf.uz/")).Should().BeFalse();
-        reader.Allows(new("https://caexuzbekistan.com/wp-json/")).Should().BeFalse();
-        reader.Allows(new("https://caexuzbekistan.com:444/events-calendar/")).Should().BeFalse();
+        reader.IsAllowed(Calendar).Should().BeTrue();
+        reader.IsAllowed(new("https://titf.uz/")).Should().BeFalse();
+        reader.IsAllowed(new("https://caexuzbekistan.com/wp-json/")).Should().BeFalse();
+        reader.IsAllowed(new("https://caexuzbekistan.com:444/events-calendar/")).Should().BeFalse();
         string html = Row("November 25–27, 2026").Replace("href='/2026/09/02/titf-2026/'", "href='https://titf.uz/2026/09/02/other/'");
         (await reader.ReadAsync(Document(html))).Should().BeOfType<Result<CaptureReadResult>.Failure>();
         (await reader.ReadAsync(Document("<html><title>Verify your browser</title></html>")))

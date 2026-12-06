@@ -14,7 +14,7 @@ public sealed partial class OcharoFashionFilter : IDeliveryPostFilter
     public string Key => FilterKey;
 
     /// <inheritdoc />
-    public bool Matches(PostEnvelope envelope)
+    public bool IsMatch(PostEnvelope envelope)
     {
         if (envelope.Kind != PostKind.Event)
             return false;

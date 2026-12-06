@@ -297,7 +297,7 @@ public sealed class EtagiCaptureReaderTests
     [InlineData("https://www.etagi.com/realty/14889707/", false)]
     public void AllowsOnlyTheTwoCatalogsAndAdPages(string url, bool allowed)
     {
-        reader.Allows(new Uri(url)).Should().Be(allowed);
+        reader.IsAllowed(new Uri(url)).Should().Be(allowed);
     }
 
     private static IEnumerable<string> Strings(JsonElement node)

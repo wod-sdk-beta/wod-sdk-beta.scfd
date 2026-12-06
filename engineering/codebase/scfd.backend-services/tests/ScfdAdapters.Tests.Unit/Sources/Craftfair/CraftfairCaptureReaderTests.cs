@@ -92,7 +92,7 @@ public sealed class CraftfairCaptureReaderTests
     [InlineData("https://craftfair.uz.attacker.example/events", false)]
     public void Allows_ShouldKeepFetchesAndRedirectsOnTheEventRoutes(string url, bool expected)
     {
-        new CraftfairCaptureReader().Allows(new Uri(url)).Should().Be(expected);
+        new CraftfairCaptureReader().IsAllowed(new Uri(url)).Should().Be(expected);
     }
 
     [Fact]

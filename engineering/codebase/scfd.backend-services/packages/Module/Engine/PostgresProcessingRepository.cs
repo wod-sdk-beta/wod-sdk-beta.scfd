@@ -33,7 +33,7 @@ internal static class PostgresProcessingRepository
 
     /// <summary>Reads whether <see cref="SeedAsync"/> would find at least one reading to process now: its predicate with
     /// <c>LIMIT 1</c>.</summary>
-    internal static async Task<bool> AnyDueAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, PipelineModel pipeline,
+    internal static async Task<bool> HasAnyDueAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, PipelineModel pipeline,
         PostSourceModel source, PipelineStageOptions stage, DateTimeOffset now, CancellationToken ct)
     {
         await using var command = EngineSql.Command(connection, transaction, $"SELECT 1 {DueReadings} LIMIT 1",
@@ -85,7 +85,7 @@ internal static class PostgresProcessingRepository
         }
     }
 
-    internal static async Task<bool> ScheduledAsync(NpgsqlDataSource database, Guid runId, CancellationToken ct)
+    internal static async Task<bool> IsScheduledAsync(NpgsqlDataSource database, Guid runId, CancellationToken ct)
     {
         await using var connection = await database.OpenConnectionAsync(ct);
         await using var command = EngineSql.Command(connection, null, "SELECT trigger='schedule' FROM scfd.runs WHERE id=@run", ("run", runId));
@@ -142,7 +142,7 @@ internal static class PostgresProcessingRepository
     }
 
     internal static async Task<int> CompleteAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, FrozenRun frozen,
-        StepItem item, JsonElement? output, DateTimeOffset now, CancellationToken ct, bool retryable)
+        StepItem item, JsonElement? output, DateTimeOffset now, CancellationToken ct, bool canRetry)
     {
         var (capture, link) = InputIds(item);
         // Recheck after the model returns; a purge or retired link must not regain derived text.
@@ -160,7 +160,7 @@ internal static class PostgresProcessingRepository
                 processed_at=CASE WHEN @result::jsonb IS NULL THEN NULL ELSE @now END,
                 next_ready_at=CASE WHEN @retryable THEN @retry ELSE 'infinity'::timestamptz END
             WHERE capture_id=@capture AND processor=@processor AND run_id=@run AND result IS NULL
-            """, ct, ("result", output?.GetRawText()), ("now", now), ("retry", now.AddMinutes(5)), ("retryable", retryable),
+            """, ct, ("result", output?.GetRawText()), ("now", now), ("retry", now.AddMinutes(5)), ("retryable", canRetry),
             ("capture", capture), ("processor", CaptureProcessors.ResultKey(frozen.Stage)), ("run", item.RunId));
     }
 
