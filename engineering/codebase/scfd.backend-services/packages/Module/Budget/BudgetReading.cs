@@ -51,7 +51,7 @@ public sealed record BudgetReading
     public bool HasReadFailed { get; init; }
 
     /// <summary>Gets the window's attempts and cost per use case and model, in key order.</summary>
-    public IReadOnlyList<BudgetUsageRow> Rows { get; init; } = [];
+    public IReadOnlyList<BudgetUsageModel> Rows { get; init; } = [];
 
     /// <summary>Gets <see cref="SpentMicroUsd"/> in USD, four places.</summary>
     public decimal SpentUsd => Usd(SpentMicroUsd);
@@ -91,7 +91,7 @@ public sealed record BudgetReading
 }
 
 /// <summary>Represents the attempts and cost of one use case on one model in the window.</summary>
-public sealed record BudgetUsageRow
+public sealed record BudgetUsageModel
 {
     /// <summary>Gets the use case key.</summary>
     public required string UseCase { get; init; }

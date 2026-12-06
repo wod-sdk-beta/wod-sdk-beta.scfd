@@ -60,8 +60,8 @@ internal static class BudgetCalculator
 
     /// <summary>Turns the log's per use case and model sums into rows.</summary>
     /// <param name="totals">The sums the inference log answered.</param>
-    internal static IReadOnlyList<BudgetUsageRow> Rows(IEnumerable<InferenceTotals> totals) =>
-        [.. totals.Select(total => new BudgetUsageRow
+    internal static IReadOnlyList<BudgetUsageModel> Rows(IEnumerable<InferenceTotals> totals) =>
+        [.. totals.Select(total => new BudgetUsageModel
         {
             UseCase = total.UseCase, Model = $"{total.Provider}/{total.Model}", Attempts = total.Attempts, CostMicroUsd = total.CostMicroUsd,
         })];
@@ -70,7 +70,7 @@ internal static class BudgetCalculator
     /// <param name="options">The guard's settings.</param>
     /// <param name="now">The time of the reading.</param>
     /// <param name="rows">The window's attempts and cost per use case and model.</param>
-    internal static BudgetReading Compose(ProcessingBudgetOptions options, DateTimeOffset now, IReadOnlyList<BudgetUsageRow> rows)
+    internal static BudgetReading Compose(ProcessingBudgetOptions options, DateTimeOffset now, IReadOnlyList<BudgetUsageModel> rows)
     {
         var window = Window(options, now);
         long spent = rows.Sum(row => row.CostMicroUsd);

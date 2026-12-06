@@ -63,7 +63,7 @@ internal sealed class ProcessingBudget(
 
         var to = now.AddSeconds(1);
         var start = BudgetCalculator.Window(settings, now).Start;
-        IReadOnlyList<BudgetUsageRow> rows = [];
+        IReadOnlyList<BudgetUsageModel> rows = [];
         // A window that starts later (a future SinceUtc) has no spend and no period the log would accept.
         if (start < to)
         {

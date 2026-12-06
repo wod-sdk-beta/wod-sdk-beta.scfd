@@ -132,8 +132,8 @@ public sealed class BudgetCalculatorTests
     {
         var reading = BudgetCalculator.Compose(new ProcessingBudgetOptions { LimitUsd = 1m }, Nov19,
         [
-            new BudgetUsageRow { UseCase = "post-tags", Model = "anthropic/claude-haiku-5-5", Attempts = 3, CostMicroUsd = 120 },
-            new BudgetUsageRow { UseCase = "extract-listing", Model = "anthropic/claude-sonnet-5-5", Attempts = 1, CostMicroUsd = 3_000 },
+            new BudgetUsageModel { UseCase = "post-tags", Model = "anthropic/claude-haiku-5-5", Attempts = 3, CostMicroUsd = 120 },
+            new BudgetUsageModel { UseCase = "extract-listing", Model = "anthropic/claude-sonnet-5-5", Attempts = 1, CostMicroUsd = 3_000 },
         ]);
 
         reading.SpentMicroUsd.Should().Be(3_120);
@@ -165,7 +165,7 @@ public sealed class BudgetCalculatorTests
     public void Reading_ShouldWriteCamelCaseWithAmountsInMicroUsdAndInUsdWithFourPlaces()
     {
         var reading = BudgetCalculator.Compose(new ProcessingBudgetOptions { LimitUsd = 10m, SoftShare = 0.5m },
-            new DateTimeOffset(2026, 11, 11, 0, 0, 0, TimeSpan.Zero), [new BudgetUsageRow
+            new DateTimeOffset(2026, 11, 11, 0, 0, 0, TimeSpan.Zero), [new BudgetUsageModel
             {
                 UseCase = "post-tags", Model = "anthropic/claude-haiku-5-5", Attempts = 4, CostMicroUsd = 5_000_000,
             }]);
@@ -197,8 +197,8 @@ public sealed class BudgetCalculatorTests
         document.RootElement.TryGetProperty("projectedUsd", out _).Should().BeFalse();
     }
 
-    private static BudgetUsageRow[] Rows(long cost) =>
-        [new BudgetUsageRow { UseCase = "post-tags", Model = "anthropic/claude-haiku-5-5", Attempts = 1, CostMicroUsd = cost }];
+    private static BudgetUsageModel[] Rows(long cost) =>
+        [new BudgetUsageModel { UseCase = "post-tags", Model = "anthropic/claude-haiku-5-5", Attempts = 1, CostMicroUsd = cost }];
 
     private static BudgetReading Reading(BudgetState state) => BudgetCalculator.Compose(new ProcessingBudgetOptions { LimitUsd = 10m }, Nov19, [])
         with { State = state };
