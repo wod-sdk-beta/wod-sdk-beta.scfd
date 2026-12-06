@@ -68,3 +68,17 @@ describe('source runs client', () => {
     expect(PostSourceRunLimits).toEqual({ default: 30, max: 100 });
   });
 });
+
+describe('run audit client', () => {
+  it('asks for the newest attempts first by the query name the backend binds', async () => {
+    const fetch = vi.fn<typeof globalThis.fetch>(async () => Response.json({ data: [] }));
+    const api = createScfdClient({ fetch });
+
+    await api.pipelineStages!.audit('r1', 0, 20, undefined, true);
+    await api.pipelineStages!.audit('r1', 20, 20);
+
+    const asked = fetch.mock.calls.map((call) => new URL(String(call[0]), 'https://console.example/'));
+    expect(Object.fromEntries(asked[0]!.searchParams)).toEqual({ offset: '0', limit: '20', isNewestFirst: 'true' });
+    expect(Object.fromEntries(asked[1]!.searchParams)).toEqual({ offset: '20', limit: '20' });
+  });
+});

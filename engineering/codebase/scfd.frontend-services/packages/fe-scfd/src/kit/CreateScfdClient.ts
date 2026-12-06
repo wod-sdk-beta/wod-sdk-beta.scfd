@@ -120,7 +120,7 @@ export interface PipelineStagesClient {
     offset: number,
     limit: number,
     signal?: AbortSignal,
-    newestFirst?: boolean,
+    isNewestFirst?: boolean,
   ): Promise<Result<readonly RunAttemptModel[], ApiFailure>>;
 }
 
@@ -592,9 +592,9 @@ export function createScfdClient(options: RegistryClientOptions = {}): ScfdClien
           ...signalOf(signal),
           decode: objectWhere<RunModel>(hasRunShape),
         }),
-      audit: (id, offset, limit, signal, newestFirst) =>
+      audit: (id, offset, limit, signal, isNewestFirst) =>
         api.get(ScfdRoute.runsAudit(id), {
-          query: { offset: String(offset), limit: String(limit), ...(newestFirst ? { newestFirst: 'true' } : {}) },
+          query: { offset: String(offset), limit: String(limit), ...(isNewestFirst ? { isNewestFirst: 'true' } : {}) },
           ...signalOf(signal),
           decode: list<RunAttemptModel>,
         }),
