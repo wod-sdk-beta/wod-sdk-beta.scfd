@@ -23,7 +23,8 @@ The code lives in `scfd.backend-services/` (.NET) and `scfd.frontend-services/` 
   `Catalog/` (which registered sources the instance turns on), `Search/` (post search and the SCFD reads) and
   `ApiOperations/` (the mediator handlers behind the HTTP API), each with its lead doc (`Store/` and `ApiKeys/` are
   named in `Persistence/persistence.md`, which also says a lane's raw-SQL read shapes sit in its `ReadProjections/`
-  folder beside the repository). `Client/Subjects/`,
+  folder beside the repository, and that `Subjects/Entities/` holds the subject, occurrence and subject event
+  entities, which EF does not map). `Client/Subjects/`,
   `Hosting/Subjects/` and `Testing/Subjects/` hold the subject reads' HTTP form, routes, fake and conformance suite.
 - `sources/` holds the packable Sources family `Abstractions`, `Aggregates`, `Collection`, `Olx` and `Testing`
   (`WoW2.Sdk.Beta.Be.Sources.*`, `engineering/development/sources-family.md`), the 17 named source readers

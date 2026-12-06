@@ -23,6 +23,11 @@ consumers reach the store through the contract's brokers. Lanes that need other 
 - A raw-SQL read shape that is not a table row (a join, a count, a computed column) lives in a `ReadProjections/`
   folder beside the repository that reads it (`Posts/`, `Delivery/`, `Sources/`, `Subjects/`): an `internal sealed
   record` of data only, named `{Shape}ReadProjection`. It maps no table, so the table above does not list it.
+- A lane that reads and writes its tables in hand-written SQL still names its table rows entities: `Subjects/Entities/`
+  holds `SubjectEntity` and `OccurrenceEntity` (keyed, with the created and updated time traits; the SQL stamps both
+  columns, the reads fill them) and `SubjectEventEntity` (keyed only, append-only). EF maps none of them, so the table
+  above does not list them. Which occurrences a resolution or a merge added, changed or removed is the lane's
+  `OccurrenceChanges`, not a flag on the entity.
 - Two small folders beside it:
   - `Store/`: the boot self-test (`StoreSelfTest`, `StoreProbe`), run by `ScfdStoreStartupExtensions`. Before
     migrating it reads the database encoding and whether `pg_trgm` is available; after, it checks that trigrams see

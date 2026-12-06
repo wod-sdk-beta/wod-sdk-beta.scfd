@@ -12,6 +12,11 @@ never writes the post and never calls a model.
 
 - Owns: `scfd.subjects`, `scfd.subject_occurrences`, `scfd.subject_relations`, `scfd.subject_keep_apart`,
   `scfd.subject_flags` and the `subject-resolve` kind of `scfd.post_work` (014); `scfd.subject_events` (015).
+- Entities (`Entities/`): `SubjectEntity` and `OccurrenceEntity` (rows of `scfd.subjects` and `scfd.subject_occurrences`)
+  and `SubjectEventEntity` (a row of `scfd.subject_events`) hold data only. What resolution does to them is
+  `SubjectEntityRules` (aliases, the seen window, an occurrence's last day, dates and history record), and which
+  occurrences a resolution or merge added, changed or removed is `OccurrenceChanges`, held by the `SubjectResolver`
+  and read by `SaveOccurrencesAsync` and the change feed's `Diff`.
 - Change feed (`SubjectEventLog`): resolution, `merge` and `split` append one row per change in their transaction — a
   snapshot taken before the change is compared with the rows after it (`subject.created`, `occurrence.added`,
   `.confirmed`, `.updated`, `.predicted`, `.removed`, `subject.updated`; `subject.merged`, `subject.split`). Reads
