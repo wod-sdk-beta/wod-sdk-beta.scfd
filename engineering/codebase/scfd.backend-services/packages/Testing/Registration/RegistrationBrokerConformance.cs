@@ -652,7 +652,7 @@ public abstract class RegistrationBrokerConformance
     {
         var source = await PostSourceAsync();
 
-        source.ModelProcessing.Should().Be(ModelProcessingMode.Auto, "a source registers with automatic processing by default");
+        source.ModelProcessing.Should().Be(ModelProcessingMode.Auto, "a declared source starts with automatic processing");
 
         var manual = Value(await Broker.UpdatePostSourceAsync(source.Id, new PostSourceUpdate { ModelProcessing = ModelProcessingMode.Manual }));
 

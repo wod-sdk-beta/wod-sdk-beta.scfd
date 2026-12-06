@@ -17,8 +17,8 @@ namespace Scfd.Api.Marketplace;
 ///   - <c>--schedules</c> enables the profile's capture and check cadences, on existing pipelines too, keeping a tuned
 ///     interval; <c>--run</c> queues one bounded capture run per search for the running worker
 ///   - <c>--model-processing off|manual|auto</c> sets that mode on every collected source of the profile, as
-///     <c>ocharo setup --model-processing</c> does: new sources register with it and existing ones are updated; without it new
-///     sources register <c>off</c> and existing ones keep their mode. Import-only sources stay <c>off</c>
+///     <c>ocharo setup --model-processing</c> does: new sources are declared with it and existing ones are updated; without it new
+///     sources are declared <c>off</c> and existing ones keep their mode. Import-only sources stay <c>off</c>
 ///   - <c>--allow-ai</c> is the older switch: it opens the collected sources that are <c>off</c> to <c>auto</c>, so a Process
 ///     stage or the extraction pass can use them, and leaves a <c>manual</c> or <c>auto</c> one alone; it cannot be combined
 ///     with <c>--model-processing</c>

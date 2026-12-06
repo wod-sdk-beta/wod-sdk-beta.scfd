@@ -39,7 +39,7 @@ internal sealed class PostSourceRow : IUpdatedTimeAuditable
     /// <summary>Gets or sets the jsonb capability policy.</summary>
     public required string CapabilityPolicy { get; set; }
 
-    /// <summary>Gets or sets the catalog entry the source was set up for (019); null for a source registered by hand.</summary>
+    /// <summary>Gets or sets the catalog entry the source was set up for (019); null for a source declared without one.</summary>
     public string? CatalogKey { get; set; }
 
     public required PostSourceState State { get; set; }

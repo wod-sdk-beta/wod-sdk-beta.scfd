@@ -17,8 +17,8 @@ namespace Scfd.Api.Ocharo;
 ///     the owning tenant, <c>ocharo</c> by default, such as a second tenant for an isolation check
 ///   - <c>--instagram</c> includes the registry's supported Instagram routes, keeping their schedules off; it cannot
 ///     be combined with <c>--refresh</c>, because Instagram captures recent media and does not refresh known posts
-///   - <c>--model-processing off|manual|auto</c> sets that mode on every selected source: new sources register with it and
-///     existing ones are updated; without it new sources register <c>off</c> and existing ones keep their mode
+///   - <c>--model-processing off|manual|auto</c> sets that mode on every selected source: new sources are declared with it and
+///     existing ones are updated; without it new sources are declared <c>off</c> and existing ones keep their mode
 ///   - <c>--selector</c> also provisions the tenant's <c>ocharo-events</c> selector subscription from the shipped selector
 ///     file: created when missing, kept as it is when it exists, so a client's edits survive; every publisher the file lists
 ///     must already have a post publisher, else the verb refuses and names the <c>--publisher</c> to add;

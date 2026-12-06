@@ -45,8 +45,8 @@ public sealed class OcharoPostSourceProvisioner
     /// <remarks>Repeat calls reuse identities. Call setup through one operator host at a time; the registry rejects conflicting creates.
     /// <paramref name="tenantSlug"/> names the owning tenant, <c>ocharo</c> by default; another slug gives that tenant its own
     /// subscriptions over the same shared pool, such as an isolation probe.
-    /// <paramref name="modelProcessing"/> sets the mode of every selected source: a new source registers with it and an existing one
-    /// is updated. Without it a new source registers <see cref="ModelProcessingMode.Off"/> and an existing source keeps the mode it
+    /// <paramref name="modelProcessing"/> sets the mode of every selected source: a new source is declared with it and an existing one
+    /// is updated. Without it a new source is declared <see cref="ModelProcessingMode.Off"/> and an existing source keeps the mode it
     /// has, so a source an operator switched to <c>manual</c> or <c>auto</c> never makes a later setup refuse.
     /// <paramref name="selector"/> binds the shipped selector file to the instance's post publishers and creates the tenant's
     /// <c>ocharo-events</c> subscription over it, live from now on; one that already exists, whatever its state short of
