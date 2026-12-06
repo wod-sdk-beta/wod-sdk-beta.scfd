@@ -58,7 +58,7 @@ own HttpClient.
 
 ## Pins
 
-- Core pin: `BackendSdkVersion` `11.0.4-beta`; Identity `11.0.0-beta` supplies API-key auth and the BFF client.
+- Core pin: `BackendSdkVersion` `11.0.5-beta`; Identity `11.0.0-beta` supplies API-key auth and the BFF client.
 - Files pin: `FilesSdkVersion` `11.0.0-beta` — `Files.Client` in `service/Scfd.Api` and `service/Scfd.Infrastructure`.
 - AI pin: `AiSdkVersion` `11.0.0-beta` — `Ai.Abstractions` in Module, `Ai.Module`, `Ai.Providers` and `Ai.Hosting`
   (the `api/ai` routes, operators only) in the host,
