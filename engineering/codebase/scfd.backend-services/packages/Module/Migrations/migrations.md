@@ -199,6 +199,8 @@ pair; a change takes the next free number. Source readers add no schema.
   the `evidence[].path` and `unknownValues[].path` that name those. It first records each rename in
   `scfd.copied_listing_rewrites` (`capture_id`, `processor`, `path`, `new_name`, a renamed value's `old_name`). Its
   Rollback restores only what is recorded, skips a result that is gone and drops the table. Decided 2026-12-06.
+- A link reading has no `ai` column (`073-drop-link-reading-ai`): drops `scfd.link_readings.ai`, which the baseline made
+  and no code wrote or read. Its Rollback adds it back empty.
 - A new table is created as `scfd.<plain name>`. The unified listings table will be `scfd.residential`; it does not
   exist yet.
 - No plain name is a Postgres reserved word, so every object kept its old name minus `harvest_`.
