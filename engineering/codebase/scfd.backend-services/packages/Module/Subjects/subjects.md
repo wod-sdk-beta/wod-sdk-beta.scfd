@@ -17,6 +17,7 @@ never writes the post and never calls a model.
   `.confirmed`, `.updated`, `.predicted`, `.removed`, `subject.updated`; `subject.merged`, `subject.split`). Reads
   (`PostgresSubjectReadRepository`) page it on `(tx, id)` below the snapshot horizon; cursors (`SubjectCursors`) bind to their container
   or subject. Subscription delivery never reads it.
+  On a shared server, feed delivery waits for the oldest open write anywhere, so any database's long write delays it.
 - Queue: `PostgresPostExtractionRepository.WriteAsync` queues `subject-resolve` for the answer's content in its own transaction when
   `Scfd:Subjects:Enabled` is set (`SubjectGate`), carrying a re-run's `run_id` so its status follows the resolution; a
   re-run re-arms the row even for unchanged content, and a row a worker holds keeps its lease while its `queued_at`
