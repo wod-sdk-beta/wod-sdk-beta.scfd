@@ -92,7 +92,7 @@ public sealed class PostSourceRunPagesTests
     {
         await using var connection = new NpgsqlConnection(connectionString);
         await connection.OpenAsync();
-        await using var command = connection.Command(null, "EXPLAIN (FORMAT JSON) " + ModuleRunBroker.PostSourceRunPageSql,
+        await using var command = connection.Command(null, "EXPLAIN (FORMAT JSON) " + PostgresRunRepository.PostSourceRunPageSql,
             ("source", postSourceId), ("pipeline", null), ("attention", attention), ("queued", after?.QueuedAtUtc), ("after", after?.Id),
             ("take", PostSourceRunQuery.DefaultPageSize + 1));
         using var plan = JsonDocument.Parse((string)(await command.ExecuteScalarAsync())!);
