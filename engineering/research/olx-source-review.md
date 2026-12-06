@@ -88,9 +88,10 @@ HARVEST_API_KEY='<local operator key>' python3 tools/verify-olx-live.py \
   --output /tmp/harvest-olx-live-result.json
 ```
 
-The script creates or reuses its own private verification tenant/container, reuses an existing site source (its
-`POST /api/post-sources` fallback no longer works: the API creates no sources, so the script fails when the host has
-no declared `olx.uz` source) and creates a manual pipeline, subscribes to ordinary post delivery, starts a bounded run, and saves results and evidence. It rejects remote API
+The script creates or reuses its own private verification tenant/container and requires the host to have the `olx.uz`
+site source declared in code (`GET /api/post-sources` lists it, handle `olx.uz` or `www.olx.uz`); it posts no source,
+and exits non-zero with a message naming the missing source when the host does not declare it. It creates a manual
+pipeline, subscribes to ordinary post delivery, starts a bounded run, and saves results and evidence. It rejects remote API
 targets, enabled schedules, AI-enabled settings or unexpected limits; credentials are read from the environment and
 never written into the artifact. A repeated source filter reuses its pipeline. It does not change an existing
 tenant's Ocharo setup or ListingShelf data.

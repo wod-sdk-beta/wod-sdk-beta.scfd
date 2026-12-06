@@ -13,6 +13,9 @@ from pathlib import Path
 
 
 
+OLX_HANDLES = {"olx.uz", "www.olx.uz"}
+
+
 class NoRedirect(urllib.request.HTTPRedirectHandler):
     """Keep operator credentials on the explicitly selected local API origin."""
 
@@ -67,14 +70,13 @@ def main():
     tenant = next((row for row in request("/api/tenants") if row["slug"] == args.tenant), None)
     if tenant is None:
         tenant = request("/api/tenants", {"slug": args.tenant, "name": "OLX verification"})
+    # Sources come only from code: the host declares olx.uz itself and this script creates none.
     source = next((row for row in request("/api/post-sources")
-                   if row["handle"] == source_url.hostname and row["family"] == "site"), None)
+                   if row["family"] == "site" and row["handle"] in OLX_HANDLES), None)
     if source is None:
-        source = request("/api/post-sources", {
-            "family": "site", "handle": source_url.hostname,
-            "posture": "ownFetch", "permission": "open",
-            "isAiAllowed": False, "robotsPolicy": "obey", "checkPolicy": "web-direct",
-        })
+        raise SystemExit("The host has no declared olx.uz source (family site, handle olx.uz or www.olx.uz). "
+                         "Sources are declared in code and this script creates none: declare olx.uz in the host's "
+                         "marketplace profile, restart the host and run the script again.")
     if source["isAiAllowed"] or source["robotsPolicy"] != "obey":
         raise RuntimeError("Existing source settings differ from the verification setup.")
     pipeline = next((row for row in request("/api/pipelines")
