@@ -6,7 +6,7 @@ using WoW.Two.Sdk.Beta.Be.Foundation.Errors;
 using WoW.Two.Sdk.Beta.Be.Foundation.Results;
 using WoW.Two.Sdk.Beta.Be.Scfd.Delivery;
 using WoW.Two.Sdk.Beta.Be.Scfd.Extraction;
-using WoW.Two.Sdk.Beta.Be.Scfd.Module.Delivery.ReadProjections;
+using WoW.Two.Sdk.Beta.Be.Scfd.Module.Delivery.Models;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module.Persistence;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module.Tagging;
 using WoW.Two.Sdk.Beta.Be.Scfd.Pipelines;
@@ -76,8 +76,8 @@ internal sealed class ModuleSubscriptionPreviewBroker(
     }
 
     private static SubscriptionPreviewModel Judge(SubscriptionSelector selector, SubscriptionPreviewRequest request, DateTimeOffset since,
-        IReadOnlyList<PreviewPostReadProjection> posts, bool isTruncated, IReadOnlyDictionary<Guid, List<SelectorLink>> links,
-        IReadOnlyDictionary<Guid, SelectorSection> sections, IReadOnlyDictionary<Guid, PreviewPostSourceReadProjection> sources)
+        IReadOnlyList<PreviewPostModel> posts, bool isTruncated, IReadOnlyDictionary<Guid, List<SelectorLink>> links,
+        IReadOnlyDictionary<Guid, SelectorSection> sections, IReadOnlyDictionary<Guid, PreviewPostSourceModel> sources)
     {
         var relaxations = Relaxations(selector);
         bool anyPostSourceClause = selector.PostSources.Include.Count > 0 || selector.PostSources.Exclude.Count > 0;
@@ -211,7 +211,7 @@ internal sealed class ModuleSubscriptionPreviewBroker(
             || clause.StartsWith(ExcludeTopicPrefix, StringComparison.Ordinal) || clause.StartsWith(ExcludeTimeframePrefix, StringComparison.Ordinal) ? clause
         : null;
 
-    private static PreviewPost Named(PreviewPostReadProjection post, SelectorVerdict verdict, IReadOnlyList<string> clauses) => new()
+    private static PreviewPost Named(PreviewPostModel post, SelectorVerdict verdict, IReadOnlyList<string> clauses) => new()
     {
         PostId = post.Id, Revision = post.Revision, Title = post.Title, TitleEn = post.TitleEn, Verdict = verdict,
         Clauses = [.. clauses], LastUpdatedAtUtc = post.LastUpdatedAtUtc,

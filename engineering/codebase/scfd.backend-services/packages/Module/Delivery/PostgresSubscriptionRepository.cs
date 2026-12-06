@@ -2,7 +2,7 @@ using System.Globalization;
 using Npgsql;
 using WoW.Two.Sdk.Beta.Be.Scfd.Delivery;
 using WoW.Two.Sdk.Beta.Be.Scfd.Delivery.Enums;
-using WoW.Two.Sdk.Beta.Be.Scfd.Module.Delivery.ReadProjections;
+using WoW.Two.Sdk.Beta.Be.Scfd.Module.Delivery.Models;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module.Persistence;
 
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Delivery;
@@ -122,10 +122,10 @@ internal static class PostgresSubscriptionRepository
 
     /// <summary>Reads a page of a subscription's events past the cursor, <paramref name="take"/> at most, from the committed
     /// transactions below the snapshot horizon.</summary>
-    internal static async Task<List<SubscriptionEventReadProjection>> ReadEventsAsync(NpgsqlConnection connection, Guid subscriptionId, ulong transactionId,
+    internal static async Task<List<SubscriptionEventModel>> ReadEventsAsync(NpgsqlConnection connection, Guid subscriptionId, ulong transactionId,
         long rowId, int take, CancellationToken ct)
     {
-        var rows = new List<SubscriptionEventReadProjection>();
+        var rows = new List<SubscriptionEventModel>();
         await using var command = connection.Command(null, """
             SELECT e.tx::text,e.id,e.event_id,e.item_id,e.type,e.occurred_at,e.post_id,e.revision,e.link_id,e.run_id,e.reason,e.payload::text,e.matched::text
             FROM scfd.subscription_event e WHERE e.subscription_id=@subscription
@@ -135,11 +135,15 @@ internal static class PostgresSubscriptionRepository
             """, ("subscription", subscriptionId), ("tx", transactionId.ToString(CultureInfo.InvariantCulture)), ("row", rowId), ("limit", take));
         await using var reader = await command.ExecuteReaderAsync(ct);
         while (await reader.ReadAsync(ct))
-            rows.Add(new SubscriptionEventReadProjection(ulong.Parse(reader.GetString(0), CultureInfo.InvariantCulture), reader.GetInt64(1), reader.GetGuid(2),
-                reader.GetString(3), reader.GetString(4), reader.GetFieldValue<DateTimeOffset>(5), reader.IsDBNull(6) ? null : reader.GetGuid(6),
-                reader.IsDBNull(7) ? null : reader.GetInt32(7), reader.IsDBNull(8) ? null : reader.GetGuid(8), reader.IsDBNull(9) ? null : reader.GetGuid(9),
-                reader.IsDBNull(10) ? null : reader.GetString(10), reader.IsDBNull(11) ? null : reader.GetString(11),
-                reader.IsDBNull(12) ? null : reader.GetString(12)));
+            rows.Add(new SubscriptionEventModel
+            {
+                TransactionId = ulong.Parse(reader.GetString(0), CultureInfo.InvariantCulture), Id = reader.GetInt64(1), EventId = reader.GetGuid(2),
+                ItemId = reader.GetString(3), Type = reader.GetString(4), OccurredAt = reader.GetFieldValue<DateTimeOffset>(5),
+                PostId = reader.IsDBNull(6) ? null : reader.GetGuid(6), Revision = reader.IsDBNull(7) ? null : reader.GetInt32(7),
+                LinkId = reader.IsDBNull(8) ? null : reader.GetGuid(8), RunId = reader.IsDBNull(9) ? null : reader.GetGuid(9),
+                Reason = reader.IsDBNull(10) ? null : reader.GetString(10), Payload = reader.IsDBNull(11) ? null : reader.GetString(11),
+                Matched = reader.IsDBNull(12) ? null : reader.GetString(12),
+            });
 
         return rows;
     }
@@ -190,7 +194,7 @@ internal static class PostgresSubscriptionRepository
             ("id", id), ("state", state));
 
     /// <summary>Reads the fields an operation needs of one subscription, or null when none has the id.</summary>
-    internal static async Task<SubscriptionReadProjection?> ReadRowAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid id, CancellationToken ct)
+    internal static async Task<SelectorSubscriptionModel?> ReadRowAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid id, CancellationToken ct)
     {
         await using var command = connection.Command(transaction, """
             SELECT id,tenant_id,kind,state,name,selector::text,selector_version,schema,context::text
@@ -198,10 +202,14 @@ internal static class PostgresSubscriptionRepository
             """, ("id", id));
         await using var reader = await command.ExecuteReaderAsync(ct);
 
-        return !await reader.ReadAsync(ct) ? null : new SubscriptionReadProjection(reader.GetGuid(0), reader.GetGuid(1), reader.GetString(2), reader.GetString(3),
-            reader.IsDBNull(4) ? null : reader.GetString(4), reader.IsDBNull(5) ? null : PostgresSelectorRepository.ReadSelector(reader.GetString(5)),
-            reader.IsDBNull(6) ? null : reader.GetInt32(6), reader.IsDBNull(7) ? null : reader.GetString(7),
-            StoreJson.Read(reader.GetString(8), new Dictionary<string, string>()));
+        return !await reader.ReadAsync(ct) ? null : new SelectorSubscriptionModel
+        {
+            Id = reader.GetGuid(0), TenantId = reader.GetGuid(1), Kind = reader.GetString(2), State = reader.GetString(3),
+            Name = reader.IsDBNull(4) ? null : reader.GetString(4),
+            Selector = reader.IsDBNull(5) ? null : PostgresSelectorRepository.ReadSelector(reader.GetString(5)),
+            Version = reader.IsDBNull(6) ? null : reader.GetInt32(6), Schema = reader.IsDBNull(7) ? null : reader.GetString(7),
+            Context = StoreJson.Read(reader.GetString(8), new Dictionary<string, string>()),
+        };
     }
 
     /// <summary>Reads the tenants of the given subscriptions in one query, keyed by subscription id; a missing id is absent.</summary>
