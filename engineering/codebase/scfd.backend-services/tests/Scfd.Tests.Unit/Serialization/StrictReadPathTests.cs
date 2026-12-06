@@ -66,7 +66,7 @@ public sealed class StrictReadPathTests
     [InlineData("Event", PostKind.Event)]
     [InlineData("listing,event", PostKind.Other)]
     public void StoredKind_ShouldReadOneName_AndCombinedNamesAsOther(string stored, PostKind expected) =>
-        ModulePostSourceOverviewBroker.StoredKind(stored).Should().Be(expected);
+        ProcessedAnswerText.StoredKind(stored).Should().Be(expected);
 
     private static JsonElement Listing(string kind) => JsonSerializer.SerializeToElement(new
     {

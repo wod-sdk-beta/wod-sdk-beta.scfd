@@ -30,7 +30,7 @@ internal sealed record SummaryRuns(PostSourcePostFollowUpCaptureModel? LastSucce
 /// the console's Sources area counts and lists (<c>scfd.runs</c>, <c>scfd.posts</c>, <c>scfd.post_links</c>, <c>scfd.post_tags</c>,
 /// <c>scfd.subscriptions</c>, <c>scfd.source_assets</c>, <c>scfd.host_state</c>, <c>scfd.post_revisions</c>); the broker keeps the rules,
 /// the registry reads and the mapping into the console's models.</summary>
-internal static class PostgresPostSourceOverviewReadRepository
+internal static partial class PostgresPostSourceOverviewReadRepository
 {
     /// <summary>The column of <see cref="ReadPosts"/> that tells whether the post's title or text holds the search.</summary>
     internal const int SearchHitColumn = 24;
@@ -172,16 +172,20 @@ internal static class PostgresPostSourceOverviewReadRepository
         SnakeCaseEnum<RunTrigger>.Parse(reader.GetString(offset + 8)));
 
     /// <summary>Reads each pipeline's newest run of any kind.</summary>
-    internal static async Task<Dictionary<Guid, RunReadProjection>> LastRunsAsync(NpgsqlConnection connection, CancellationToken ct)
+    internal static async Task<Dictionary<Guid, PostSourceSectionRunModel>> LastRunsAsync(NpgsqlConnection connection, CancellationToken ct)
     {
-        var runs = new Dictionary<Guid, RunReadProjection>();
+        var runs = new Dictionary<Guid, PostSourceSectionRunModel>();
         await using var command = connection.Command(null,
             $"SELECT DISTINCT ON (r.pipeline_id) {RunColumns} FROM scfd.runs r  ORDER BY r.pipeline_id,r.queued_at DESC,r.id DESC");
         await using var reader = await command.ExecuteReaderAsync(ct);
         while (await reader.ReadAsync(ct))
         {
             var run = ReadRun(reader, 0);
-            runs[run.PipelineId] = run;
+            runs[run.PipelineId] = new PostSourceSectionRunModel
+            {
+                RunId = run.Id, Kind = run.Kind, Trigger = run.Trigger, At = run.At, Status = run.Status, Reason = run.Reason,
+                NewPosts = run.Captured, Found = run.Discovered,
+            };
         }
 
         return runs;

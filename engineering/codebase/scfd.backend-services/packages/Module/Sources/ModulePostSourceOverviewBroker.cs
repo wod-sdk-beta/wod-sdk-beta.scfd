@@ -10,12 +10,12 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Module.Engine;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module.Extraction;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module.Persistence;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module.Posts;
-using WoW.Two.Sdk.Beta.Be.Scfd.Module.Sources.ReadProjections;
 using WoW.Two.Sdk.Beta.Be.Scfd.Pipelines;
 using WoW.Two.Sdk.Beta.Be.Scfd.Posts;
 using WoW.Two.Sdk.Beta.Be.Scfd.Registration;
 using WoW.Two.Sdk.Beta.Be.Scfd.Runs;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
+using static WoW.Two.Sdk.Beta.Be.Scfd.Module.Sources.ProcessedAnswerText;
 using WoW.Two.Sdk.Beta.Be.Scfd.Steps;
 
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Sources;
@@ -245,14 +245,13 @@ internal sealed partial class ModulePostSourceOverviewBroker(
         return Result<IReadOnlyList<PostRevisionModel>>.Ok(revisions);
     }
 
-    private static PostSourceSectionModel Section(PipelineModel pipeline, PostSourceModel source, IReadOnlyDictionary<Guid, RunReadProjection> lastRuns,
+    private static PostSourceSectionModel Section(PipelineModel pipeline, PostSourceModel source, IReadOnlyDictionary<Guid, PostSourceSectionRunModel> lastRuns,
         IReadOnlyDictionary<Guid, int> posts, IReadOnlyDictionary<Guid, int> subscribers)
     {
         var readable = PostSourceCollectionSelection.CanRead(source);
         var collecting = readable && PostSourceOverviewRules.IsCollecting(pipeline);
         var next = collecting ? PostSourceCollectionSelection.Automatic(pipeline).Where(schedule => schedule.NextDueAtUtc is not null)
             .OrderBy(schedule => schedule.NextDueAtUtc).FirstOrDefault() : null;
-        var run = lastRuns.GetValueOrDefault(pipeline.Id);
         return new PostSourceSectionModel
         {
             PipelineId = pipeline.Id,
@@ -265,11 +264,7 @@ internal sealed partial class ModulePostSourceOverviewBroker(
             CaptureEvery = PostSourceOverviewRules.Enabled(pipeline, WorkKind.Capture)?.Every,
             CheckEvery = PostSourceOverviewRules.Enabled(pipeline, WorkKind.Check)?.Every,
             MaxPages = pipeline.Limits.MaxPages,
-            LastRun = run is null ? null : new PostSourceSectionRunModel
-            {
-                RunId = run.Id, Kind = run.Kind, Trigger = run.Trigger, At = run.At, Status = run.Status, Reason = run.Reason,
-                NewPosts = run.Captured, Found = run.Discovered,
-            },
+            LastRun = lastRuns.GetValueOrDefault(pipeline.Id),
             NextDueAt = next?.NextDueAtUtc,
             Posts = posts.GetValueOrDefault(pipeline.Id),
             Subscribers = subscribers.GetValueOrDefault(pipeline.Id),
