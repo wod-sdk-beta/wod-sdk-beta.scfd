@@ -122,7 +122,7 @@ internal sealed class SubscriptionOperationsBroker(
 
         return Result<SelectorDiffModel>.Ok(new SelectorDiffModel
         {
-            Subscription = subscription.Label, SelectorVersion = version, FilterKey = request.FilterKey, SinceUtc = since,
+            Subscription = subscription.Name ?? subscription.Id.ToString(), SelectorVersion = version, FilterKey = request.FilterKey, SinceUtc = since,
             Posts = posts, OutOfScope = outOfScope, Both = both, FilterOnly = filterOnly, SelectorOnly = selectorOnly, Neither = neither,
             Pending = pending, FilterUndecided = undecided,
             Items = [.. InPostOrder(filterOnlyItems).Concat(InPostOrder(selectorOnlyItems)).Concat(InPostOrder(pendingItems)).Take(request.ShouldIncludeItems ? request.Limit : 0)],
