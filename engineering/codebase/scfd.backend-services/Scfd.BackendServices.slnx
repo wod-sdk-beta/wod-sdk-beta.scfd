@@ -1,19 +1,17 @@
 <Solution>
-  <Folder Name="/Packages/">
-    <Project Path="packages/Hosting/WoW.Two.Sdk.Beta.Be.Scfd.Hosting.csproj" />
-    <Project Path="packages/Abstractions/WoW.Two.Sdk.Beta.Be.Scfd.Abstractions.csproj" />
-    <Project Path="packages/Client/WoW.Two.Sdk.Beta.Be.Scfd.Client.csproj" />
-    <Project Path="packages/Domain/WoW.Two.Sdk.Beta.Be.Scfd.Domain.csproj" />
-    <Project Path="packages/Module/WoW.Two.Sdk.Beta.Be.Scfd.Module.csproj" />
-    <Project Path="packages/Testing/WoW.Two.Sdk.Beta.Be.Scfd.Testing.csproj" />
-  </Folder>
-  <Folder Name="/Sources/">
+  <Folder Name="/Packages/Sources/">
     <Project Path="sources/Abstractions/WoW.Two.Sdk.Beta.Be.Sources.Abstractions.csproj" />
     <Project Path="sources/Aggregates/WoW.Two.Sdk.Beta.Be.Sources.Aggregates.csproj" />
-    <Project Path="sources/Collection/WoW.Two.Sdk.Beta.Be.Sources.Collection.csproj" />
     <Project Path="sources/Testing/WoW.Two.Sdk.Beta.Be.Sources.Testing.csproj" />
   </Folder>
-  <Folder Name="/Registries/">
+  <Folder Name="/Packages/Sources/Tests/">
+    <Project Path="tests/Sources.Tests.Unit/Sources.Tests.Unit.csproj" />
+  </Folder>
+  <Folder Name="/Packages/Collection/">
+    <Project Path="sources/Collection/WoW.Two.Sdk.Beta.Be.Sources.Collection.csproj" />
+  </Folder>
+  <Folder Name="/Packages/Collection/Tests/" />
+  <Folder Name="/Packages/Registries/">
     <Project Path="sources/Afisha/WoW.Two.Sdk.Beta.Be.ScfdAdapters.Afisha.csproj" />
     <Project Path="sources/Anons/WoW.Two.Sdk.Beta.Be.ScfdAdapters.Anons.csproj" />
     <Project Path="sources/BirBir/WoW.Two.Sdk.Beta.Be.ScfdAdapters.BirBir.csproj" />
@@ -36,25 +34,38 @@
     <Project Path="sources/Uybor/WoW.Two.Sdk.Beta.Be.ScfdAdapters.Uybor.csproj" />
     <Project Path="sources/Uzexpocentre/WoW.Two.Sdk.Beta.Be.ScfdAdapters.Uzexpocentre.csproj" />
   </Folder>
-  <Folder Name="/Services/">
+  <Folder Name="/Packages/Registries/Tests/">
+    <Project Path="tests/ScfdAdapters.Tests.Integration/ScfdAdapters.Tests.Integration.csproj" />
+    <Project Path="tests/ScfdAdapters.Tests.Unit/ScfdAdapters.Tests.Unit.csproj" />
+  </Folder>
+  <Folder Name="/Packages/Scfd/">
+    <Project Path="packages/Abstractions/WoW.Two.Sdk.Beta.Be.Scfd.Abstractions.csproj" />
+    <Project Path="packages/Client/WoW.Two.Sdk.Beta.Be.Scfd.Client.csproj" />
+    <Project Path="packages/Domain/WoW.Two.Sdk.Beta.Be.Scfd.Domain.csproj" />
+    <Project Path="packages/Hosting/WoW.Two.Sdk.Beta.Be.Scfd.Hosting.csproj" />
+    <Project Path="packages/Module/WoW.Two.Sdk.Beta.Be.Scfd.Module.csproj" />
+    <Project Path="packages/Testing/WoW.Two.Sdk.Beta.Be.Scfd.Testing.csproj" />
+  </Folder>
+  <Folder Name="/Packages/Scfd/Tests/">
+    <Project Path="tests/Scfd.Tests.Architecture/Scfd.Tests.Architecture.csproj" />
+    <Project Path="tests/Scfd.Tests.Conformance/Scfd.Tests.Conformance.csproj" />
+    <Project Path="tests/Scfd.Tests.Integration/Scfd.Tests.Integration.csproj" />
+    <Project Path="tests/Scfd.Tests.Migrations/Scfd.Tests.Migrations.csproj" />
+    <Project Path="tests/Scfd.Tests.Unit/Scfd.Tests.Unit.csproj" />
+  </Folder>
+  <Folder Name="/Services/Scfd/">
     <Project Path="service/Scfd.Domain/Scfd.Domain.csproj" />
     <Project Path="service/Scfd.Application/Scfd.Application.csproj" />
     <Project Path="service/Scfd.Infrastructure/Scfd.Infrastructure.csproj" />
     <Project Path="service/Scfd.Persistence/Scfd.Persistence.csproj" />
     <Project Path="service/Scfd.Api/Scfd.Api.csproj" />
-    <Project Path="service/Scfd.RealEstate.Api/Scfd.RealEstate.Api.csproj" />
   </Folder>
-  <Folder Name="/Tests/">
-    <Project Path="tests/Scfd.Tests.Architecture/Scfd.Tests.Architecture.csproj" />
-    <Project Path="tests/Scfd.Tests.Conformance/Scfd.Tests.Conformance.csproj" />
+  <Folder Name="/Services/Scfd/Tests/">
     <Project Path="tests/Scfd.Tests.E2E/Scfd.Tests.E2E.csproj" />
-    <Project Path="tests/Scfd.Tests.Integration/Scfd.Tests.Integration.csproj" />
-    <Project Path="tests/Scfd.Tests.Migrations/Scfd.Tests.Migrations.csproj" />
-    <Project Path="tests/Scfd.Tests.Unit/Scfd.Tests.Unit.csproj" />
-    <Project Path="tests/ScfdAdapters.Tests.Integration/ScfdAdapters.Tests.Integration.csproj" />
-    <Project Path="tests/ScfdAdapters.Tests.Unit/ScfdAdapters.Tests.Unit.csproj" />
     <Project Path="tests/ScfdSources.Tests.E2E/ScfdSources.Tests.E2E.csproj" />
-    <Project Path="tests/Sources.Tests.Unit/Sources.Tests.Unit.csproj" />
+  </Folder>
+  <Folder Name="/Services/RealEstate/">
+    <Project Path="service/Scfd.RealEstate.Api/Scfd.RealEstate.Api.csproj" />
   </Folder>
   <Folder Name="/Tools/">
     <Project Path="tools/InterfaceDocumentation/Scfd.InterfaceDocumentation.csproj" />
