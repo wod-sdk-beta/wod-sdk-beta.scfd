@@ -7,6 +7,7 @@ using WoW.Two.Sdk.Beta.Be.Ai.Inferences;
 using WoW.Two.Sdk.Beta.Be.Foundation.Results;
 using WoW.Two.Sdk.Beta.Be.Foundation.Serialization;
 using WoW.Two.Sdk.Beta.Be.Scfd.Extraction;
+using WoW.Two.Sdk.Beta.Be.Scfd.Module.Sources.ReadProjections;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module.Tagging;
 using WoW.Two.Sdk.Beta.Be.Scfd.Pipelines;
 using WoW.Two.Sdk.Beta.Be.Scfd.Posts;
@@ -50,7 +51,7 @@ internal sealed partial class ModulePostSourceOverviewBroker
     /// <summary>Reads a processed page in two phases over one snapshot: <see cref="PostgresPostSourceOverviewReadRepository.ProcessedScanSql"/> gives the general
     /// filter set every processed post's filter, sort and facet fields, then <see cref="PostgresPostSourceOverviewReadRepository.ProcessedSql"/> reads the page's
     /// posts in full, in the page's order.</summary>
-    private async Task<(PostSourceProcessedPage Page, List<ProcessedRow> Shown)> ReadProcessedPageAsync(PostSourceModel source,
+    private async Task<(PostSourceProcessedPage Page, List<ProcessedReadProjection> Shown)> ReadProcessedPageAsync(PostSourceModel source,
         PostSourceProcessedQuerySelection selection, string search, CancellationToken cancellationToken)
     {
         await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
@@ -78,7 +79,7 @@ internal sealed partial class ModulePostSourceOverviewBroker
         if (await registry.GetPostSourceAsync(postSourceId, cancellationToken) is not Result<PostSourceModel>.Success { Value: var source })
             return Result<PostSourceProcessedPostDetailsModel>.Fail(RegistrationErrors.PostSourceNotFound(postSourceId));
 
-        List<ProcessedRow> rows;
+        List<ProcessedReadProjection> rows;
         await using (var connection = await dataSource.OpenConnectionAsync(cancellationToken))
             rows = await ReadProcessedRowsAsync(connection, null, source, [postId], cancellationToken);
 
@@ -113,11 +114,11 @@ internal sealed partial class ModulePostSourceOverviewBroker
 
     /// <summary>Runs <see cref="PostgresPostSourceOverviewReadRepository.ProcessedSql"/> for the named posts of a source; a post the source does not hold, or one not
     /// processed, has no row.</summary>
-    private static async Task<List<ProcessedRow>> ReadProcessedRowsAsync(NpgsqlConnection connection, NpgsqlTransaction? transaction,
+    private static async Task<List<ProcessedReadProjection>> ReadProcessedRowsAsync(NpgsqlConnection connection, NpgsqlTransaction? transaction,
         PostSourceModel source, Guid[] ids, CancellationToken cancellationToken)
     {
         await using var command = PostgresPostSourceOverviewReadRepository.ProcessedRows(connection, transaction, source.Id, ids);
-        var rows = new List<ProcessedRow>();
+        var rows = new List<ProcessedReadProjection>();
         await using var reader = await command.ExecuteReaderAsync(cancellationToken);
         while (await reader.ReadAsync(cancellationToken))
             rows.Add(ReadProcessed(reader));
@@ -161,7 +162,7 @@ internal sealed partial class ModulePostSourceOverviewBroker
     };
 
     /// <summary>Returns the row's post with each answer priced from the inference log.</summary>
-    private static PostSourceProcessedPostModel Priced(ProcessedRow row, IReadOnlyDictionary<Guid, InferenceModel> attempts) =>
+    private static PostSourceProcessedPostModel Priced(ProcessedReadProjection row, IReadOnlyDictionary<Guid, InferenceModel> attempts) =>
         row.Post with
         {
             Tags = row.Post.Tags with { Answer = Priced(row.Post.Tags.Answer, row.TagsInference, attempts) },
@@ -170,7 +171,7 @@ internal sealed partial class ModulePostSourceOverviewBroker
                 : null,
         };
 
-    private static ProcessedRow ReadProcessed(NpgsqlDataReader reader)
+    private static ProcessedReadProjection ReadProcessed(NpgsqlDataReader reader)
     {
         string? Text(int index) => reader.IsDBNull(index) ? null : reader.GetString(index);
         int? Number(int index) => reader.IsDBNull(index) ? null : reader.GetInt32(index);
@@ -231,7 +232,7 @@ internal sealed partial class ModulePostSourceOverviewBroker
 
     /// <summary>Reads the inference log's rows for each post revision the answers name, one read per revision; empty when
     /// the host composes no inference log.</summary>
-    private async Task<IReadOnlyDictionary<string, IReadOnlyList<InferenceModel>>> SubjectsAsync(IReadOnlyList<ProcessedRow> rows,
+    private async Task<IReadOnlyDictionary<string, IReadOnlyList<InferenceModel>>> SubjectsAsync(IReadOnlyList<ProcessedReadProjection> rows,
         CancellationToken ct)
     {
         var found = new Dictionary<string, IReadOnlyList<InferenceModel>>(StringComparer.Ordinal);
@@ -379,10 +380,4 @@ internal sealed partial class ModulePostSourceOverviewBroker
         : Child(parent, name) is { ValueKind: JsonValueKind.String } text
           && decimal.TryParse(text.GetString(), NumberStyles.Number, CultureInfo.InvariantCulture, out var parsed) ? parsed
         : null;
-
-    /// <summary>Names one answer's attempt: the inference log's subject for the post revision it answered, and the
-    /// attempt's id.</summary>
-    private sealed record AttemptKey(string Subject, Guid InferenceId);
-
-    private sealed record ProcessedRow(PostSourceProcessedPostModel Post, AttemptKey? TagsInference, AttemptKey? ExtractionInference, string? ExtractionAnswer);
 }
