@@ -6,7 +6,7 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Search;
 
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Search;
 
-internal sealed partial class PostSearchStore
+internal sealed partial class PostgresPostSearchRepository
 {
     private static readonly string WithEventDate = $"""
         JOIN LATERAL (

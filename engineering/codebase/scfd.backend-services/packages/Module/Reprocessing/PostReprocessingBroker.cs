@@ -55,11 +55,12 @@ internal sealed partial class PostReprocessingBroker(
         await using (var transaction = await connection.BeginTransactionAsync(cancellationToken))
         {
             string? by = string.IsNullOrWhiteSpace(request.RequestedBy) ? null : request.RequestedBy.Trim()[..Math.Min(100, request.RequestedBy.Trim().Length)];
-            await ReprocessingStore.InsertRunAsync(connection, transaction, runId, useCases, scope, by, now, cancellationToken);
+            await PostgresReprocessingRepository.InsertRunAsync(connection, transaction, runId, useCases, scope, by, now, cancellationToken);
             // Tags first: an extraction of the same run leaves out the posts queued for tags, whose extraction follows them.
             foreach (var useCase in useCases)
-                counts[useCase] = await ReprocessingStore.QueueAsync(connection, transaction, runId, scope, useCase, wanted, now, cancellationToken);
-            await ReprocessingStore.SaveCountsAsync(connection, transaction, runId, counts, cancellationToken);
+                counts[useCase] = await PostgresReprocessingRepository.QueueAsync(connection, transaction, runId, scope, useCase, wanted, now,
+                    cancellationToken);
+            await PostgresReprocessingRepository.SaveCountsAsync(connection, transaction, runId, counts, cancellationToken);
             // A dry run takes the same path and rolls it back, so its counts are exactly what a run would queue.
             if (request.DryRun)
                 await transaction.RollbackAsync(cancellationToken);
@@ -83,10 +84,10 @@ internal sealed partial class PostReprocessingBroker(
     /// <inheritdoc />
     public async Task<Result<PostRerunStatusModel>> GetRunAsync(Guid runId, CancellationToken cancellationToken = default)
     {
-        if (await ReprocessingStore.ReadRunAsync(dataSource, runId, cancellationToken) is not { } run)
+        if (await PostgresReprocessingRepository.ReadRunAsync(dataSource, runId, cancellationToken) is not { } run)
             return Result<PostRerunStatusModel>.Fail(AppErrorFactory.NotFound("The re-run was not found."));
 
-        var remaining = await ReprocessingStore.ProgressAsync(dataSource, runId, time.GetUtcNow(), cancellationToken);
+        var remaining = await PostgresReprocessingRepository.ProgressAsync(dataSource, runId, time.GetUtcNow(), cancellationToken);
 
         return Result<PostRerunStatusModel>.Ok(new PostRerunStatusModel
         {
@@ -136,7 +137,7 @@ internal sealed partial class PostReprocessingBroker(
         }
 
         bool current = request.Expected == PostReprocessingConstants.ExpectedCurrent;
-        var sampled = await ReprocessingStore.SampleAsync(dataSource, request.UseCase, [.. request.PostSourceIds.Distinct()],
+        var sampled = await PostgresReprocessingRepository.SampleAsync(dataSource, request.UseCase, [.. request.PostSourceIds.Distinct()],
             request.SinceUtc?.ToUniversalTime(), request.Sample, request.Seed, current, cancellationToken);
         var present = created ? new HashSet<string>(StringComparer.Ordinal)
             : (await evals.ListItemsAsync(request.Set, cancellationToken)).Match(

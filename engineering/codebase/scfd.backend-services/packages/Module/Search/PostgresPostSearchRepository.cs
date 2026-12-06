@@ -17,7 +17,7 @@ internal sealed record SearchMatch(Guid PostId, Guid LinkId, int Revision, Guid 
 
 internal sealed record SearchEvidence(int Position, PostSearchHit? Hit);
 
-internal sealed partial class PostSearchStore([FromKeyedServices(ScfdModuleConstants.ServiceKey)] NpgsqlDataSource dataSource,
+internal sealed partial class PostgresPostSearchRepository([FromKeyedServices(ScfdModuleConstants.ServiceKey)] NpgsqlDataSource dataSource,
     ListingFieldMaps listingMaps)
 {
     private const string EvidenceFields = "'title','text','tags','location','dates','kind','postedAt'";
@@ -85,7 +85,7 @@ internal sealed partial class PostSearchStore([FromKeyedServices(ScfdModuleConst
 
     private static string EligibleSql(bool content) => $"""
         p.state = 'live' AND p.merged_into IS NULL AND p.purged_at IS NULL
-        AND (NOT @modelOnly OR {PostTagsStore.ModeSql} IN ('auto', CASE WHEN @allowManual THEN 'manual' ELSE 'auto' END))
+        AND (NOT @modelOnly OR {PostgresPostTagsRepository.ModeSql} IN ('auto', CASE WHEN @allowManual THEN 'manual' ELSE 'auto' END))
         AND NOT EXISTS (
             SELECT 1 FROM jsonb_each_text(p.field_prov) f
             WHERE (f.key IN ({EvidenceFields}) OR (@listingType IS NOT NULL AND f.key = 'extras'))

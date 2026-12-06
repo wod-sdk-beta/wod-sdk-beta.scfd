@@ -366,6 +366,7 @@ ChatGPT builds these in the pull order of wow-two-ws `system/sessions/events-int
 |---|---|---|
 | Retire legacy paths | decision | `WorkKind.Capture` (52 references, documented as legacy), rental terms v1 registered beside v2, and the undeployed `Scfd.RealEstate.Api`: retire or keep each |
 | Backend structure | engineering | split the files past 500 lines (`ScfdEngine`, `PipelinesVerb`, `ModuleRegistrationBroker`, `SubjectResolver`); move the rule logic out of `packages/Abstractions` into a rules package |
+| Subject read repository | engineering | `PostgresSubjectReadRepository` is a second repository over the subject aggregate, and conventions constructs § Repository allows one per aggregate root: fold it into `PostgresSubjectRepository`, or make it a named read model |
 | Lease queues → SDK messaging | engineering | the engine's SKIP LOCKED claims, post work and the subject worker onto the be SDK's claim repository |
 | Pipeline tooling → SDK | engineering | the schedule calculator, queue claim, step trace and auto-off; its own Adoption version, validated on Haven first |
 | Backend test gaps | engineering | the subject worker, post search and selector store have no tests |

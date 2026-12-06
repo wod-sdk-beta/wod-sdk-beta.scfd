@@ -193,7 +193,7 @@ internal sealed class ModuleDeliveryBroker(
 
         var selector = SelectorRules.Normalize(change.Selector);
 
-        if (await SelectorStore.ValidateAsync(connection, transaction, selector, cancellationToken) is { } problem)
+        if (await PostgresSelectorRepository.ValidateAsync(connection, transaction, selector, cancellationToken) is { } problem)
             return Invalid<SelectorChangeModel>(problem);
 
         var now = Now();
@@ -209,7 +209,8 @@ internal sealed class ModuleDeliveryBroker(
                 cancellationToken, ("id", subscriptionId), ("selector", json)) is true)
             return Result<SelectorChangeModel>.Ok(new SelectorChangeModel { Subscription = (await ReadSubscriptionAsync(connection, transaction, subscriptionId, cancellationToken))!, Changed = false });
 
-        var candidates = await SelectorStore.ReadWindowAsync(connection, transaction, subscriptionId, window, SelectorRules.MaxWindowPosts + 1, cancellationToken);
+        var candidates = await PostgresSelectorRepository.ReadWindowAsync(connection, transaction, subscriptionId, window,
+            SelectorRules.MaxWindowPosts + 1, cancellationToken);
 
         if (candidates.Count > SelectorRules.MaxWindowPosts)
             return Invalid<SelectorChangeModel>($"The window holds more than {SelectorRules.MaxWindowPosts} posts; narrow it.");
@@ -217,7 +218,7 @@ internal sealed class ModuleDeliveryBroker(
         var next = version + 1;
         await PostSql.ExecuteAsync(connection, transaction, "UPDATE scfd.subscriptions SET selector=CAST(@selector AS jsonb),selector_version=@version WHERE id=@id",
             cancellationToken, ("id", subscriptionId), ("selector", json), ("version", next));
-        var scope = await SelectorStore.ReadScopeAsync(connection, transaction, [selector], cancellationToken);
+        var scope = await PostgresSelectorRepository.ReadScopeAsync(connection, transaction, [selector], cancellationToken);
         string suffix = $":s{next}";
         int considered = 0, newMatches = 0, unmatched = 0, rematched = 0, pending = 0;
         foreach (var candidate in candidates)
@@ -225,7 +226,8 @@ internal sealed class ModuleDeliveryBroker(
             if (await ModulePostBroker.ReadPostAsync(listingMaps, connection, transaction, candidate.PostId, cancellationToken) is not { } post) continue;
 
             considered++;
-            var evaluation = SubscriptionSelectorMatcher.Evaluate(selector, SelectorStore.Facts(post, scope.PostPublishers), scope.Sections, schema, context);
+            var evaluation = SubscriptionSelectorMatcher.Evaluate(
+                selector, PostgresSelectorRepository.Facts(post, scope.PostPublishers), scope.Sections, schema, context);
 
             if (evaluation.Verdict == SelectorVerdict.Pending) { pending++; continue; }
 
@@ -235,7 +237,7 @@ internal sealed class ModuleDeliveryBroker(
 
             if (type is not { } appended) continue;
             if (await DeliveryEventWriter.AppendOneAsync(connection, transaction, subscriptionId, post, appended, null, null, reason, now, cancellationToken,
-                    SelectorStore.Matched(next, evaluation), suffix) == 0) continue;
+                    PostgresSelectorRepository.Matched(next, evaluation), suffix) == 0) continue;
 
             if (type == DeliveryEventType.PostNew) newMatches++;
             else if (type == DeliveryEventType.PostUnmatched) unmatched++;
@@ -303,7 +305,7 @@ internal sealed class ModuleDeliveryBroker(
         if (await PostSql.ScalarAsync(connection, transaction, "SELECT 1 FROM scfd.subscriptions WHERE tenant_id=@tenant AND name=@name AND state<>'archived'",
                 cancellationToken, ("tenant", declaration.TenantId), ("name", declaration.Name)) is not null)
             return Conflict<SubscriptionModel>($"The tenant already has a subscription named '{declaration.Name}'.");
-        if (await SelectorStore.ValidateAsync(connection, transaction, selector, cancellationToken) is { } problem)
+        if (await PostgresSelectorRepository.ValidateAsync(connection, transaction, selector, cancellationToken) is { } problem)
             return Invalid<SubscriptionModel>(problem);
 
         var now = Now();
@@ -328,7 +330,7 @@ internal sealed class ModuleDeliveryBroker(
 
         if (declaration.Backfill != BackfillMode.None)
         {
-            var scope = await SelectorStore.ReadScopeAsync(connection, transaction, [selector], cancellationToken);
+            var scope = await PostgresSelectorRepository.ReadScopeAsync(connection, transaction, [selector], cancellationToken);
             var posts = new List<Guid>();
             await using (var command = PostSql.Command(connection, transaction, """
                              SELECT p.id FROM scfd.posts p
@@ -343,11 +345,12 @@ internal sealed class ModuleDeliveryBroker(
                 if (await ModulePostBroker.ReadPostAsync(listingMaps, connection, transaction, postId, cancellationToken) is not { } post) continue;
 
                 considered++;
-                var evaluation = SubscriptionSelectorMatcher.Evaluate(selector, SelectorStore.Facts(post, scope.PostPublishers), scope.Sections, declaration.Schema, declaration.Context);
+                var evaluation = SubscriptionSelectorMatcher.Evaluate(
+                    selector, PostgresSelectorRepository.Facts(post, scope.PostPublishers), scope.Sections, declaration.Schema, declaration.Context);
                 if (evaluation.Verdict == SelectorVerdict.Pending) pending++;
                 else if (evaluation.Verdict == SelectorVerdict.Match
                          && await DeliveryEventWriter.AppendOneAsync(connection, transaction, id, post, DeliveryEventType.PostNew, null, null, "backfill", now,
-                             cancellationToken, SelectorStore.Matched(1, evaluation)) > 0)
+                             cancellationToken, PostgresSelectorRepository.Matched(1, evaluation)) > 0)
                     newMatches++;
             }
         }
@@ -422,7 +425,7 @@ internal sealed class ModuleDeliveryBroker(
             State = Enum.Parse<SubscriptionState>(reader.GetString(6), true), CreatedAtUtc = reader.GetFieldValue<DateTimeOffset>(7),
             FilterKey = reader.IsDBNull(8) ? null : reader.GetString(8),
             Name = reader.IsDBNull(10) ? null : reader.GetString(10),
-            Selector = reader.IsDBNull(11) ? null : SelectorStore.ReadSelector(reader.GetString(11)),
+            Selector = reader.IsDBNull(11) ? null : PostgresSelectorRepository.ReadSelector(reader.GetString(11)),
             SelectorVersion = reader.IsDBNull(12) ? null : reader.GetInt32(12),
         };
     }

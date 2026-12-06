@@ -12,7 +12,7 @@ public static class ScfdPostSearchServiceCollectionExtensions
     /// <summary>Registers search without making provider requests.</summary>
     public static OptionsBuilder<PostSearchOptions> AddScfdPostSearch(this IServiceCollection services)
     {
-        services.TryAddScoped<PostSearchStore>();
+        services.TryAddScoped<PostgresPostSearchRepository>();
         services.TryAddScoped<PostSearchAi>();
         services.TryAddScoped<IPostSearchService, PostSearchService>();
         services.AddScfdProcessingBudget();

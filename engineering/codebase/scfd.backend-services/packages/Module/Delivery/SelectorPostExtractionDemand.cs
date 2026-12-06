@@ -63,7 +63,7 @@ public sealed class SelectorPostExtractionDemand(
         await using (var reader = await command.ExecuteReaderAsync(ct))
             while (await reader.ReadAsync(ct))
             {
-                foreach (var (subjectType, domain) in SelectorRules.Pairs(SelectorStore.ReadSelector(reader.GetString(0))))
+                foreach (var (subjectType, domain) in SelectorRules.Pairs(PostgresSelectorRepository.ReadSelector(reader.GetString(0))))
                     pairs.Add(new PostExtractionWant { SubjectType = subjectType, Domain = domain });
             }
         var read = (IReadOnlyList<PostExtractionWant>)[.. pairs.Distinct()];

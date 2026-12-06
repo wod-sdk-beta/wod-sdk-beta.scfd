@@ -9,7 +9,7 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Search;
 
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Search;
 
-internal sealed partial class PostSearchService(PostSearchStore store, PostSearchAi ai, TimeProvider time,
+internal sealed partial class PostSearchService(PostgresPostSearchRepository repository, PostSearchAi ai, TimeProvider time,
     IRegistrationBroker registry) : IPostSearchService
 {
     private static readonly string InvalidPagination = FormattableString.Invariant(
@@ -54,7 +54,7 @@ internal sealed partial class PostSearchService(PostSearchStore store, PostSearc
             ? null : PostSearchRequestHash.Create(criteria, tenantId, pageSize, aiConfiguration);
         PostSearchResult? page = null;
 
-        if (requestHash is not null && await store.FindReusableSnapshotAsync(
+        if (requestHash is not null && await repository.FindReusableSnapshotAsync(
                 requestHash, tenantId, time.GetUtcNow(), cancellationToken) is { } saved)
         {
             var cachedPage = await PageAsync(saved, query.Pagination, cancellationToken);
@@ -79,7 +79,7 @@ internal sealed partial class PostSearchService(PostSearchStore store, PostSearc
             bool promptMatches = aiConfiguration is null || ranked.Prompt is { } prompt && aiConfiguration.Prompts.Contains(prompt);
             var reusableHash = ranked.Matches.Count > 0 && promptMatches ? requestHash : null;
             DateTimeOffset? reusableUntil = reusableHash is not null ? now + RankingReuseWindow : null;
-            await store.SaveSnapshotAsync(snapshot, tenantId, ranked.Matches, reusableHash, reusableUntil, now, cancellationToken);
+            await repository.SaveSnapshotAsync(snapshot, tenantId, ranked.Matches, reusableHash, reusableUntil, now, cancellationToken);
 
             page = await PageAsync(snapshot, query.Pagination, cancellationToken);
         }
@@ -105,7 +105,7 @@ internal sealed partial class PostSearchService(PostSearchStore store, PostSearc
             return Result<PostSearchResult>.Fail(AppErrorFactory.Validation(
                 "Read a saved search with its search ID, page token and optional page size."));
 
-        var saved = await store.ReadSnapshotAsync(query.SearchId, tenantId, time.GetUtcNow(), cancellationToken);
+        var saved = await repository.ReadSnapshotAsync(query.SearchId, tenantId, time.GetUtcNow(), cancellationToken);
 
         if (saved is null || saved.Criteria.RealEstate?.Type != query.ListingType)
             return Result<PostSearchResult>.Fail(AppErrorFactory.Validation("The search ID is invalid or expired for this scope."));
@@ -119,11 +119,11 @@ internal sealed partial class PostSearchService(PostSearchStore store, PostSearc
     private async Task<Result<SearchRanking>> RankAsync(PostSearchCriteria query, PostSearchMode mode, int pageSize,
         CancellationToken ct)
     {
-        bool allowManual = PostSearchStore.AllowsManual(query);
+        bool allowManual = PostgresPostSearchRepository.AllowsManual(query);
 
         if (mode == PostSearchMode.Text)
         {
-            var matches = await store.SearchKeywordsAsync(query, modelOnly: false, allowManual, limit: null, ct);
+            var matches = await repository.SearchKeywordsAsync(query, modelOnly: false, allowManual, limit: null, ct);
 
             var algorithm = query.SearchText.Length == 0 ? "listingBrowse" : "weightedFullText";
 
@@ -132,11 +132,11 @@ internal sealed partial class PostSearchService(PostSearchStore store, PostSearc
 
         int candidateLimit = Math.Max(64, 2 * pageSize);
         // The keyword ranking selects the candidates. The model supplies the final scores.
-        var found = await store.SearchKeywordsAsync(query, modelOnly: true, allowManual, candidateLimit + 1, ct);
+        var found = await repository.SearchKeywordsAsync(query, modelOnly: true, allowManual, candidateLimit + 1, ct);
         bool limited = found.Count > candidateLimit;
         var selected = found.Take(candidateLimit).ToArray();
 
-        var evidence = await store.ReadCandidatesAsync(query, selected, ct);
+        var evidence = await repository.ReadCandidatesAsync(query, selected, ct);
         var scored = await ai.RankAsync(query, selected, evidence, ct);
 
         if (scored is null)
@@ -157,7 +157,7 @@ internal sealed partial class PostSearchService(PostSearchStore store, PostSearc
         // Each page owns a fixed range of saved ranks, even when some posts no longer qualify.
         PostSearchHit[] hits = after >= snapshot.LastPosition
             ? []
-            : (await store.ReadPageAsync(snapshot, (int)after, (int)Math.Min(through, snapshot.LastPosition), ct))
+            : (await repository.ReadPageAsync(snapshot, (int)after, (int)Math.Min(through, snapshot.LastPosition), ct))
                 .Select(item => item.Hit).OfType<PostSearchHit>().ToArray();
         bool more = through < snapshot.LastPosition;
 

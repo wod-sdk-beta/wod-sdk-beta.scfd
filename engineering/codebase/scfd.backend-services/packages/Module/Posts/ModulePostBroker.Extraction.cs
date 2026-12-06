@@ -22,7 +22,7 @@ internal sealed partial class ModulePostBroker
         await using var transaction = await connection.BeginTransactionAsync(ct);
         await PostSql.LockAsync(connection, transaction, ct);
         var now = Now();
-        await PostExtractionStore.WriteAsync(connection, transaction, record, now, queueSubjects, ct);
+        await PostgresPostExtractionRepository.WriteAsync(connection, transaction, record, now, queueSubjects, ct);
         int? revised = null;
         if (record is { Status: "done", Answer: not null, UseCase: PostExtractionConstants.EventUseCase }
             && await ReadPostAsync(listingMaps, connection, transaction, record.PostId, ct) is { MergedInto: null } post
@@ -60,11 +60,11 @@ internal sealed partial class ModulePostBroker
         var wanted = await extraction.WantedAsync(ct);
 
         if (wanted.Count == 0
-            || await PostExtractionStore.ReadTagsAsync(connection, transaction, postId, contentHash, ct) is not { } tags)
+            || await PostgresPostExtractionRepository.ReadTagsAsync(connection, transaction, postId, contentHash, ct) is not { } tags)
             return;
 
         if (PostExtractionDemand.Match(wanted, tags.SubjectType, tags.Domains) is { } useCase)
-            await PostExtractionStore.QueueAsync(connection, transaction, postId, contentHash, useCase, now, ct,
+            await PostgresPostExtractionRepository.QueueAsync(connection, transaction, postId, contentHash, useCase, now, ct,
                 explicitRow: explicitRow);
     }
 
@@ -77,18 +77,18 @@ internal sealed partial class ModulePostBroker
         bool changed, DateTimeOffset now, CancellationToken ct)
     {
         if (!extraction.Enabled
-            || await PostExtractionStore.ReadTagsAsync(connection, transaction, record.PostId, record.ContentHash, ct) is not { } tags
+            || await PostgresPostExtractionRepository.ReadTagsAsync(connection, transaction, record.PostId, record.ContentHash, ct) is not { } tags
             || PostExtractionConstants.UseCaseFor(tags.SubjectType) is not { } useCase)
             return;
 
         var wanted = await extraction.WantedAsync(ct);
         bool demanded = PostExtractionDemand.Match(wanted, tags.SubjectType, tags.Domains) == useCase;
-        var (asked, named) = await ReprocessingStore.AskedAsync(connection, transaction, runId, ct);
+        var (asked, named) = await PostgresReprocessingRepository.AskedAsync(connection, transaction, runId, ct);
         if (asked.Contains(useCase) && (named || demanded) || changed && demanded)
-            await PostExtractionStore.QueueAsync(connection, transaction, record.PostId, record.ContentHash, useCase, now, ct,
+            await PostgresPostExtractionRepository.QueueAsync(connection, transaction, record.PostId, record.ContentHash, useCase, now, ct,
                 runId, record.IsExplicit, force: true);
         else if (demanded)
-            await PostExtractionStore.QueueAsync(connection, transaction, record.PostId, record.ContentHash, useCase, now, ct,
+            await PostgresPostExtractionRepository.QueueAsync(connection, transaction, record.PostId, record.ContentHash, useCase, now, ct,
                 runId, record.IsExplicit);
     }
 }

@@ -21,12 +21,12 @@ internal static class SubjectMatchLookup
         SubjectAnswer answer;
         await using (var connection = await dataSource.OpenConnectionAsync(ct))
         {
-            if (await SubjectStore.ReadPostAsync(connection, null, postId, ct) is not { Current: true } current
+            if (await PostgresSubjectRepository.ReadPostAsync(connection, null, postId, ct) is not { Current: true } current
                 || (expectedHash is not null && !expectedHash.AsSpan().SequenceEqual(current.ContentHash)))
                 return null;
 
             post = current;
-            var answers = await SubjectStore.ReadAnswersAsync(connection, null, postId, post.ContentHash, ct);
+            var answers = await PostgresSubjectRepository.ReadAnswersAsync(connection, null, postId, post.ContentHash, ct);
             var saved = answers.FirstOrDefault(row => row.UseCase == PostExtractionConstants.EventUseCase);
 
             if (saved is null || PostExtractionDefinitions.Parse<ExtractEventAnswer>(saved.Json) is not { } extract)

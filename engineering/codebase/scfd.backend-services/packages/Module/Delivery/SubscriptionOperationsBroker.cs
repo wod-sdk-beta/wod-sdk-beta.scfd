@@ -71,7 +71,7 @@ internal sealed class SubscriptionOperationsBroker(
         if (windowPosts > SelectorRules.MaxWindowPosts)
             return Invalid<SelectorDiffModel>($"The window holds more than {SelectorRules.MaxWindowPosts} posts; narrow it.");
 
-        var scope = await SelectorStore.ReadScopeAsync(connection, transaction, [selector], cancellationToken);
+        var scope = await PostgresSelectorRepository.ReadScopeAsync(connection, transaction, [selector], cancellationToken);
         var sources = await ReadPostSourceNamesAsync(connection, transaction, cancellationToken);
         var links = await ReadWindowLinksAsync(connection, transaction, since, scope.PostPublishers, cancellationToken);
         var postSourceOnly = new SubscriptionSelector { PostSources = selector.PostSources };
@@ -150,8 +150,9 @@ internal sealed class SubscriptionOperationsBroker(
         if (await ModulePostBroker.ReadPostAsync(listingMaps, connection, transaction, postId, cancellationToken) is not { } post)
             return Missing<SelectorExplainModel>("Post not found in the subscription's container.");
 
-        var scope = await SelectorStore.ReadScopeAsync(connection, transaction, [selector], cancellationToken);
-        var evaluation = SubscriptionSelectorMatcher.Evaluate(selector, SelectorStore.Facts(post, scope.PostPublishers), scope.Sections, subscription.Schema, subscription.Context);
+        var scope = await PostgresSelectorRepository.ReadScopeAsync(connection, transaction, [selector], cancellationToken);
+        var evaluation = SubscriptionSelectorMatcher.Evaluate(
+            selector, PostgresSelectorRepository.Facts(post, scope.PostPublishers), scope.Sections, subscription.Schema, subscription.Context);
         var newest = await PostSql.ScalarAsync(connection, transaction, $"""
             SELECT type FROM scfd.subscription_event WHERE subscription_id=@subscription AND post_id=@post AND type IN ({ContentTypes})
             ORDER BY id DESC LIMIT 1
@@ -213,7 +214,7 @@ internal sealed class SubscriptionOperationsBroker(
             while (await reader.ReadAsync(cancellationToken))
                 candidates.Add((reader.GetGuid(0), reader.GetBoolean(1)));
 
-        var scope = await SelectorStore.ReadScopeAsync(connection, transaction, [selector], cancellationToken);
+        var scope = await PostgresSelectorRepository.ReadScopeAsync(connection, transaction, [selector], cancellationToken);
         var now = Now();
         string suffix = $":s{version}";
         int considered = 0, alreadyHeld = 0, unmatched = 0, added = 0, pending = 0;
@@ -229,7 +230,8 @@ internal sealed class SubscriptionOperationsBroker(
                 continue;
             }
 
-            var evaluation = SubscriptionSelectorMatcher.Evaluate(selector, SelectorStore.Facts(post, scope.PostPublishers), scope.Sections, into.Schema, into.Context);
+            var evaluation = SubscriptionSelectorMatcher.Evaluate(
+                selector, PostgresSelectorRepository.Facts(post, scope.PostPublishers), scope.Sections, into.Schema, into.Context);
 
             if (evaluation.Verdict == SelectorVerdict.Pending)
             {
@@ -240,7 +242,7 @@ internal sealed class SubscriptionOperationsBroker(
             var (type, reason) = evaluation.Verdict == SelectorVerdict.NoMatch ? (DeliveryEventType.PostUnmatched, "resync") : (DeliveryEventType.PostNew, "backfill");
 
             if (await DeliveryEventWriter.AppendOneAsync(connection, transaction, into.Id, post, type, null, null, reason, now, cancellationToken,
-                    SelectorStore.Matched(version, evaluation), suffix) == 0) continue;
+                    PostgresSelectorRepository.Matched(version, evaluation), suffix) == 0) continue;
 
             if (type == DeliveryEventType.PostNew) added++;
             else unmatched++;
@@ -354,7 +356,7 @@ internal sealed class SubscriptionOperationsBroker(
         await using var reader = await command.ExecuteReaderAsync(ct);
 
         return !await reader.ReadAsync(ct) ? null : new SubscriptionRow(reader.GetGuid(0), reader.GetGuid(1), reader.GetString(2), reader.GetString(3),
-            reader.IsDBNull(4) ? null : reader.GetString(4), reader.IsDBNull(5) ? null : SelectorStore.ReadSelector(reader.GetString(5)),
+            reader.IsDBNull(4) ? null : reader.GetString(4), reader.IsDBNull(5) ? null : PostgresSelectorRepository.ReadSelector(reader.GetString(5)),
             reader.IsDBNull(6) ? null : reader.GetInt32(6), reader.IsDBNull(7) ? null : reader.GetString(7),
             StoreJson.Read(reader.GetString(8), new Dictionary<string, string>()));
     }

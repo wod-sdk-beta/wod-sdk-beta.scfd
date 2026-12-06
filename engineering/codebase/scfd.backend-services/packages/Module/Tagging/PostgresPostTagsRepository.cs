@@ -29,7 +29,7 @@ internal sealed record PostTagsSubject(PostModel Post, bool Current, ModelProces
 internal sealed record PostTagsClaim(Guid PostId, byte[] ContentHash, int Attempts, Guid? RunId = null, bool IsExplicit = false);
 
 /// <summary>Holds the pass's SQL over <c>scfd.post_work</c>, <c>scfd.post_tags</c> and <c>scfd.taxonomy_nodes</c>.</summary>
-internal static class PostTagsStore
+internal static class PostgresPostTagsRepository
 {
     /// <summary>The condition, over post alias <c>p</c>, that the links supplying the title and text exist and that
     /// every one of their sources processes automatically (<c>auto</c>): what any queue nobody named needs. A source in

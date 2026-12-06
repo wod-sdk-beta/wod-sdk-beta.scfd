@@ -8,7 +8,7 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Search;
 
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Search;
 
-internal sealed partial class PostSearchStore
+internal sealed partial class PostgresPostSearchRepository
 {
     /// <summary>The source-fields schema of a BirBir ad, whose native fields mark an apartment rental.</summary>
     private const string BirBirSchema = "birbir.ad.v1";

@@ -15,9 +15,9 @@ never writes the post and never calls a model.
 - Change feed (`SubjectEventLog`): resolution, `merge` and `split` append one row per change in their transaction — a
   snapshot taken before the change is compared with the rows after it (`subject.created`, `occurrence.added`,
   `.confirmed`, `.changed`, `.predicted`, `.removed`, `subject.changed`; `subject.merged`, `subject.split`). Reads
-  (`SubjectReadStore`) page it on `(tx, id)` below the snapshot horizon; cursors (`SubjectCursors`) bind to their container
+  (`PostgresSubjectReadRepository`) page it on `(tx, id)` below the snapshot horizon; cursors (`SubjectCursors`) bind to their container
   or subject. Subscription delivery never reads it.
-- Queue: `PostExtractionStore.WriteAsync` queues `subject-resolve` for the answer's content in its own transaction when
+- Queue: `PostgresPostExtractionRepository.WriteAsync` queues `subject-resolve` for the answer's content in its own transaction when
   `Scfd:Subjects:Enabled` is set (`SubjectGate`), carrying a re-run's `run_id` so its status follows the resolution; a
   re-run re-arms the row even for unchanged content, and a row a worker holds keeps its lease while its `queued_at`
   moves on. `subjects backfill` queues answered posts with neither a relation nor a flag. The worker re-checks the post

@@ -36,13 +36,13 @@ internal sealed class PostTagsSubjectSource(
         if (!tagging && !PostExtractionConstants.UseCases.Contains(useCase) || !TryParse(subject, out var postId, out var revision))
             return null;
 
-        var post = await PostTagsStore.ReadSubjectAsync(dataSource, listingMaps, postId, cancellationToken);
+        var post = await PostgresPostTagsRepository.ReadSubjectAsync(dataSource, listingMaps, postId, cancellationToken);
 
         if (post is not { Explicit: true })
             return null;
 
         var envelope = revision is null || revision == post.Post.Revision ? post.Post.Base
-            : await PostTagsStore.ReadDeliveredBaseAsync(dataSource, postId, revision.Value, cancellationToken);
+            : await PostgresPostTagsRepository.ReadDeliveredBaseAsync(dataSource, postId, revision.Value, cancellationToken);
 
         if (envelope is null)
             return null;
@@ -51,12 +51,12 @@ internal sealed class PostTagsSubjectSource(
 
         if (tagging)
         {
-            var taxonomy = await PostTagsStore.ReadTaxonomyAsync(dataSource, cancellationToken);
+            var taxonomy = await PostgresPostTagsRepository.ReadTaxonomyAsync(dataSource, cancellationToken);
 
             return PostTagsContent.Variables(envelope, category, taxonomy.Rendered, options.Value.MaxTextChars, post.Post.FirstSeenAtUtc);
         }
 
-        var tags = await PostExtractionStore.ReadTagsAsync(dataSource, postId, PostTagsContent.Hash(envelope), cancellationToken);
+        var tags = await PostgresPostExtractionRepository.ReadTagsAsync(dataSource, postId, PostTagsContent.Hash(envelope), cancellationToken);
 
         return tags is not null && PostExtractionConstants.UseCaseFor(tags.SubjectType) == useCase
             ? PostExtractionContent.VariablesFor(useCase, envelope, listingMaps, category, tags, extraction.Value.MaxTextChars, post.Post.FirstSeenAtUtc,

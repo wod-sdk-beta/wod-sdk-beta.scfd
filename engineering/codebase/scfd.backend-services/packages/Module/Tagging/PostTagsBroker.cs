@@ -42,7 +42,7 @@ internal sealed class PostTagsBroker(
         if (await budget.ReadAsync(cancellationToken) is { State: BudgetState.Hard } exhausted)
             return Result<PostTagsRunModel>.Fail(AppErrorFactory.Conflict(exhausted.RefusalMessage()));
 
-        var subject = await PostTagsStore.ReadSubjectAsync(dataSource, listingMaps, postId, cancellationToken);
+        var subject = await PostgresPostTagsRepository.ReadSubjectAsync(dataSource, listingMaps, postId, cancellationToken);
 
         if (subject is null || !subject.Current)
             return Result<PostTagsRunModel>.Fail(AppErrorFactory.NotFound("Post not found, or merged or purged."));
@@ -61,7 +61,7 @@ internal sealed class PostTagsBroker(
         if (request.Limit is < 1 or > MaxBackfill)
             return Result<int>.Fail(AppErrorFactory.Validation($"The limit must be between 1 and {MaxBackfill}."));
 
-        return Result<int>.Ok(await PostTagsStore.BackfillAsync(dataSource, request.SinceUtc?.ToUniversalTime(), request.Limit,
+        return Result<int>.Ok(await PostgresPostTagsRepository.BackfillAsync(dataSource, request.SinceUtc?.ToUniversalTime(), request.Limit,
             request.PostSourceId, time.GetUtcNow(), cancellationToken));
     }
 
@@ -74,7 +74,7 @@ internal sealed class PostTagsBroker(
         if (since >= now)
             return Result<PostTagsReportModel>.Fail(AppErrorFactory.Validation("The report must start before now."));
 
-        var report = await PostTagsStore.CountAsync(dataSource, since, cancellationToken);
+        var report = await PostgresPostTagsRepository.CountAsync(dataSource, since, cancellationToken);
         var (attempts, cost, p95, sampled) = await InferenceStatsAsync(since, now, cancellationToken);
 
         return Result<PostTagsReportModel>.Ok(report with { Attempts = attempts, CostMicroUsd = cost, P95LatencyMs = p95, LatencySample = sampled });
@@ -117,24 +117,25 @@ internal sealed class PostTagsBroker(
 
         var settings = options.Value;
         string owner = $"{Environment.MachineName}:{Environment.ProcessId}:{Guid.NewGuid():N}";
-        var claims = await PostTagsStore.ClaimAsync(dataSource, owner, time.GetUtcNow(), settings.LeaseDuration, settings.BatchSize, cancellationToken);
+        var claims = await PostgresPostTagsRepository.ClaimAsync(dataSource, owner, time.GetUtcNow(), settings.LeaseDuration, settings.BatchSize,
+            cancellationToken);
         foreach (var claim in claims)
         {
             try
             {
-                var subject = await PostTagsStore.ReadSubjectAsync(dataSource, listingMaps, claim.PostId, cancellationToken);
+                var subject = await PostgresPostTagsRepository.ReadSubjectAsync(dataSource, listingMaps, claim.PostId, cancellationToken);
 
                 // The mode is read now, not when the row was queued: auto for any row, and for a row an operator named
                 // any mode but off.
                 if (subject is null || !subject.Current || !subject.Allows(claim.IsExplicit) || !PostTagsContent.HasContent(subject.Post.Base))
                 {
-                    await PostTagsStore.DropAsync(dataSource, claim, cancellationToken);
+                    await PostgresPostTagsRepository.DropAsync(dataSource, claim, cancellationToken);
                     continue;
                 }
                 // A post whose source sections imply its tags gets them in code, not from a model, unless an operator named it.
                 if (!claim.IsExplicit && await posts.ApplyImpliedTagsAsync(claim.PostId, cancellationToken))
                 {
-                    await PostTagsStore.DropAsync(dataSource, claim, cancellationToken);
+                    await PostgresPostTagsRepository.DropAsync(dataSource, claim, cancellationToken);
                     continue;
                 }
 
@@ -162,7 +163,7 @@ internal sealed class PostTagsBroker(
             Model = call.Run is { Attempts.Count: > 0 } run ? $"{run.Final.Provider}/{run.Final.Model}" : null,
             PromptVersion = call.Run is { Attempts.Count: > 0 } versioned ? versioned.Final.PromptVersion : null,
             FromCache = call.Run?.FromCache ?? false, CostMicroUsd = call.Run is { FromCache: false } paid ? paid.CostMicroUsd : 0,
-            Answer = call.Tags is null ? null : PostTagsStore.Element(call.Tags),
+            Answer = call.Tags is null ? null : PostgresPostTagsRepository.Element(call.Tags),
         };
 
         if (dryRun)
@@ -197,7 +198,7 @@ internal sealed class PostTagsBroker(
         if (!Compatible(useCase))
             return CallResult.Unavailable(AiFailureReason.UseCaseIncompatible);
 
-        taxonomy ??= await PostTagsStore.ReadTaxonomyAsync(dataSource, ct);
+        taxonomy ??= await PostgresPostTagsRepository.ReadTaxonomyAsync(dataSource, ct);
         var post = subject.Post;
         var response = await runner.RunAsync(new AiRunRequest
         {

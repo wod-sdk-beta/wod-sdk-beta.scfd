@@ -106,7 +106,8 @@ public sealed class PostTagsTests
         await using var host = await TagsHost.StartAsync();
         var saved = await host.SaveAsync("requeued", "Tashkent Fashion Week", "Moda haftaligi dekabrda bo'ladi.");
         await using var dataSource = NpgsqlDataSource.Create(host.ConnectionString);
-        var claim = (await PostTagsStore.ClaimAsync(dataSource, "owner", host.Clock.GetUtcNow(), TimeSpan.FromMinutes(5), 10, CancellationToken.None))
+        var claim = (await PostgresPostTagsRepository.ClaimAsync(dataSource, "owner", host.Clock.GetUtcNow(), TimeSpan.FromMinutes(5), 10,
+            CancellationToken.None))
             .Should().ContainSingle().Subject;
         var newer = Enumerable.Repeat((byte)0xab, 32).ToArray();
 
@@ -115,13 +116,13 @@ public sealed class PostTagsTests
             WITH moved AS (UPDATE scfd.post_work SET content_hash=@hash WHERE post_id=@post AND kind='post-tags' RETURNING 1) SELECT count(*) FROM moved
             """, ("hash", newer), ("post", saved.Post.Id))).Should().Be(1);
 
-        await PostTagsStore.DropAsync(dataSource, claim, CancellationToken.None);
+        await PostgresPostTagsRepository.DropAsync(dataSource, claim, CancellationToken.None);
 
         (await host.ScalarAsync<long>(WorkCount, ("post", saved.Post.Id))).Should().Be(1, "the newer content still waits for its answer");
         (await host.ScalarAsync<bool>("SELECT lease_owner IS NULL AND lease_until IS NULL FROM scfd.post_work WHERE post_id=@post AND kind='post-tags'",
             ("post", saved.Post.Id))).Should().BeTrue("the claim's lease is released so the newer content runs next");
 
-        await PostTagsStore.DropAsync(dataSource, claim with { ContentHash = newer }, CancellationToken.None);
+        await PostgresPostTagsRepository.DropAsync(dataSource, claim with { ContentHash = newer }, CancellationToken.None);
 
         (await host.ScalarAsync<long>(WorkCount, ("post", saved.Post.Id))).Should().Be(0, "a drop for the row's own content removes it");
     }

@@ -43,7 +43,7 @@ internal sealed class PostExtractionBroker(
         if (await budget.ReadAsync(cancellationToken) is { State: BudgetState.Hard } exhausted)
             return Result<PostExtractionRunModel>.Fail(AppErrorFactory.Conflict(exhausted.RefusalMessage()));
 
-        var subject = await PostTagsStore.ReadSubjectAsync(dataSource, listingMaps, postId, cancellationToken);
+        var subject = await PostgresPostTagsRepository.ReadSubjectAsync(dataSource, listingMaps, postId, cancellationToken);
 
         if (subject is null || !subject.Current)
             return Result<PostExtractionRunModel>.Fail(AppErrorFactory.NotFound("Post not found, or merged or purged."));
@@ -54,7 +54,7 @@ internal sealed class PostExtractionBroker(
 
         var hash = PostTagsContent.Hash(subject.Post.Base);
 
-        if (await PostExtractionStore.ReadTagsAsync(dataSource, postId, hash, cancellationToken) is not { } tags)
+        if (await PostgresPostExtractionRepository.ReadTagsAsync(dataSource, postId, hash, cancellationToken) is not { } tags)
             return Result<PostExtractionRunModel>.Fail(AppErrorFactory.Conflict("Tag the post first: its current title and text have no done post-tags answer."));
         if (PostExtractionConstants.UseCaseFor(tags.SubjectType) is not { } useCase)
             return Result<PostExtractionRunModel>.Fail(AppErrorFactory.Validation("The post's tags name neither an event nor a listing."));
@@ -76,7 +76,7 @@ internal sealed class PostExtractionBroker(
 
         var wanted = await gate.WantedAsync(cancellationToken);
 
-        return Result<int>.Ok(await PostExtractionStore.BackfillAsync(dataSource, wanted, request.SinceUtc?.ToUniversalTime(),
+        return Result<int>.Ok(await PostgresPostExtractionRepository.BackfillAsync(dataSource, wanted, request.SinceUtc?.ToUniversalTime(),
             request.Limit, time.GetUtcNow(), cancellationToken));
     }
 
@@ -89,7 +89,7 @@ internal sealed class PostExtractionBroker(
         if (since >= now)
             return Result<PostExtractionReportModel>.Fail(AppErrorFactory.Validation("The report must start before now."));
 
-        var counts = await PostExtractionStore.CountAsync(dataSource, since, cancellationToken);
+        var counts = await PostgresPostExtractionRepository.CountAsync(dataSource, since, cancellationToken);
         if (services.GetService<IInferencesBroker>() is { } inferences)
         {
             IReadOnlyList<InferenceTotals>? totals =
@@ -128,7 +128,8 @@ internal sealed class PostExtractionBroker(
 
         var settings = options.Value;
         string owner = $"{Environment.MachineName}:{Environment.ProcessId}:{Guid.NewGuid():N}";
-        var claims = await PostExtractionStore.ClaimAsync(dataSource, owner, time.GetUtcNow(), settings.LeaseDuration, settings.BatchSize, cancellationToken);
+        var claims = await PostgresPostExtractionRepository.ClaimAsync(dataSource, owner, time.GetUtcNow(), settings.LeaseDuration,
+            settings.BatchSize, cancellationToken);
 
         if (claims.Count == 0)
             return 0;
@@ -138,10 +139,10 @@ internal sealed class PostExtractionBroker(
         {
             try
             {
-                var subject = await PostTagsStore.ReadSubjectAsync(dataSource, listingMaps, claim.PostId, cancellationToken);
+                var subject = await PostgresPostTagsRepository.ReadSubjectAsync(dataSource, listingMaps, claim.PostId, cancellationToken);
                 var hash = subject is null ? null : PostTagsContent.Hash(subject.Post.Base);
                 var tags = hash is not null && hash.AsSpan().SequenceEqual(claim.ContentHash)
-                    ? await PostExtractionStore.ReadTagsAsync(dataSource, claim.PostId, hash, cancellationToken) : null;
+                    ? await PostgresPostExtractionRepository.ReadTagsAsync(dataSource, claim.PostId, hash, cancellationToken) : null;
 
                 // The mode is read now: auto for any row, any mode but off for a row an operator named. A re-run's row
                 // was chosen for its use case already; it needs only tags of the use case's subject type, not the demand.
@@ -151,7 +152,7 @@ internal sealed class PostExtractionBroker(
                         ? PostExtractionDemand.Match(wanted, tags.SubjectType, tags.Domains)
                         : PostExtractionConstants.UseCaseFor(tags.SubjectType)) != claim.UseCase)
                 {
-                    await PostExtractionStore.DropAsync(dataSource, claim, cancellationToken);
+                    await PostgresPostExtractionRepository.DropAsync(dataSource, claim, cancellationToken);
                     continue;
                 }
 

@@ -26,7 +26,7 @@ internal sealed record SampledPost(Guid PostId, int Revision, string? Current);
 
 /// <summary>Holds the SQL of operator re-runs over <c>scfd.processing_runs</c> and the run's rows in
 /// <c>scfd.post_work</c>, and of eval-set samples; never post text beyond a stored answer.</summary>
-internal static class ReprocessingStore
+internal static class PostgresReprocessingRepository
 {
     /// <summary>Reads the use cases a run asked for and whether it named posts; none for an unknown run.</summary>
     internal static async Task<(IReadOnlyList<string> UseCases, bool Named)> AskedAsync(NpgsqlConnection connection, NpgsqlTransaction? transaction,
@@ -52,7 +52,7 @@ internal static class ReprocessingStore
     internal static Task SaveCountsAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid runId,
         IReadOnlyDictionary<string, PostRerunCounts> counts, CancellationToken ct) =>
         PostSql.ExecuteAsync(connection, transaction, "UPDATE scfd.processing_runs SET counts=CAST(@counts AS jsonb) WHERE id=@run", ct,
-            ("run", runId), ("counts", PostTagsStore.Json(counts)));
+            ("run", runId), ("counts", PostgresPostTagsRepository.Json(counts)));
 
     /// <summary>Queues one use case's posts in a run inside its transaction and counts them.</summary>
     /// <remarks>
@@ -110,7 +110,7 @@ internal static class ReprocessingStore
 
         await using var command = PostSql.Command(connection, transaction, $"""
             WITH scope AS (
-                SELECT p.id,{hash} AS hash,{PostTagsStore.ModeSql} AS mode FROM scfd.posts p {join}
+                SELECT p.id,{hash} AS hash,{PostgresPostTagsRepository.ModeSql} AS mode FROM scfd.posts p {join}
                 WHERE p.merged_into IS NULL AND p.purged_at IS NULL
                   AND (btrim(COALESCE(p.base->>'title',''))<>'' OR btrim(COALESCE(p.base->>'text',''))<>'')
                   AND (CAST(@posts AS uuid[]) IS NULL OR p.id=ANY(CAST(@posts AS uuid[])))
@@ -241,7 +241,7 @@ internal static class ReprocessingStore
             SELECT p.id,p.revision,{expected} FROM scfd.posts p {join}
             WHERE p.merged_into IS NULL AND p.purged_at IS NULL
               AND (btrim(COALESCE(p.base->>'title',''))<>'' OR btrim(COALESCE(p.base->>'text',''))<>'')
-              AND {PostTagsStore.ModeSql}<>'off'
+              AND {PostgresPostTagsRepository.ModeSql}<>'off'
               AND (CAST(@sources AS uuid[]) IS NULL OR EXISTS(SELECT 1 FROM scfd.post_links l
                    WHERE l.post_id=p.id AND l.post_source_id=ANY(CAST(@sources AS uuid[])) AND l.retired_at IS NULL))
               AND (CAST(@since AS timestamptz) IS NULL OR p.last_updated_at>=@since)

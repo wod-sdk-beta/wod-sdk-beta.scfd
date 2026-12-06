@@ -17,7 +17,7 @@ internal sealed record SubjectCounts(long Occurrences, DateOnly? Predicted, long
 
 /// <summary>Holds the read SQL of <see cref="ISubjectsBroker"/> over the subject layer's tables and the change feed
 /// (<c>scfd.subject_events</c>). A bound post counts while it survives: neither merged into another post nor purged.</summary>
-internal static class SubjectReadStore
+internal static class PostgresSubjectReadRepository
 {
     /// <summary>Joins a relation <c>r</c> to its surviving post <c>p</c>.</summary>
     private const string LivePost = "JOIN scfd.posts p ON p.id=r.post_id AND p.merged_into IS NULL AND p.purged_at IS NULL";
@@ -39,9 +39,9 @@ internal static class SubjectReadStore
     /// <summary>Reads a subject, following merges to the one that stays; null when there is no such subject.</summary>
     internal static async Task<SubjectRow?> ResolveAsync(NpgsqlConnection connection, Guid subjectId, CancellationToken ct)
     {
-        var subject = await SubjectStore.ReadSubjectAsync(connection, null, subjectId, ct);
+        var subject = await PostgresSubjectRepository.ReadSubjectAsync(connection, null, subjectId, ct);
         for (int hop = 0; subject?.MergedInto is { } into && hop < 10; hop++)
-            subject = await SubjectStore.ReadSubjectAsync(connection, null, into, ct);
+            subject = await PostgresSubjectRepository.ReadSubjectAsync(connection, null, into, ct);
 
         return subject is { MergedInto: null } ? subject : null;
     }

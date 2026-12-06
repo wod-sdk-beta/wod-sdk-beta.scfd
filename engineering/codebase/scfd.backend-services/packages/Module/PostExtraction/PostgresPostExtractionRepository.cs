@@ -32,7 +32,7 @@ internal sealed record PostExtractionRecord(
 
 /// <summary>Holds the extraction's SQL over <c>scfd.post_extractions</c>, its <c>scfd.post_work</c> kinds and the
 /// done <c>scfd.post_tags</c> answers it reads.</summary>
-internal static class PostExtractionStore
+internal static class PostgresPostExtractionRepository
 {
     /// <summary>Reads the done tags for a post's content, or null when that content has none.</summary>
     internal static async Task<ExtractionTags?> ReadTagsAsync(NpgsqlConnection connection, NpgsqlTransaction? transaction, Guid postId,
@@ -47,7 +47,7 @@ internal static class PostExtractionStore
         if (!await reader.ReadAsync(ct))
             return null;
 
-        return new ExtractionTags(reader.GetString(0), PostTagsStore.Read(reader.GetString(1), new List<PostTagsDomain>()),
+        return new ExtractionTags(reader.GetString(0), PostgresPostTagsRepository.Read(reader.GetString(1), new List<PostTagsDomain>()),
             reader.IsDBNull(2) ? null : reader.GetString(2), reader.IsDBNull(3) ? null : reader.GetString(3),
             reader.IsDBNull(4) ? null : reader.GetString(4));
     }
@@ -79,7 +79,7 @@ internal static class PostExtractionStore
             WHERE p.id=@post AND p.merged_into IS NULL AND p.purged_at IS NULL
               AND (@force OR NOT EXISTS(SELECT 1 FROM scfd.post_extractions e
                   WHERE e.post_id=p.id AND e.content_hash=@hash AND e.use_case=@kind AND e.status='done'))
-              AND (@explicit AND {PostTagsStore.ModeSql}<>'off' OR NOT @explicit AND {PostTagsStore.AutoSql})
+              AND (@explicit AND {PostgresPostTagsRepository.ModeSql}<>'off' OR NOT @explicit AND {PostgresPostTagsRepository.AutoSql})
             ON CONFLICT (post_id,kind) DO UPDATE SET content_hash=EXCLUDED.content_hash,queued_at=EXCLUDED.queued_at,
                 not_before=EXCLUDED.not_before,attempts=0,last_error=NULL,run_id=COALESCE(EXCLUDED.run_id,scfd.post_work.run_id),
                 is_explicit=scfd.post_work.is_explicit OR EXCLUDED.is_explicit
@@ -144,7 +144,7 @@ internal static class PostExtractionStore
             """, ct, ("post", record.PostId), ("hash", record.ContentHash), ("useCase", record.UseCase), ("revision", record.Revision), ("promptVersion", record.PromptVersion), ("promptHash", record.PromptHash),
             ("inference", record.InferenceId), ("model", record.Model), ("role", done ? record.Answer!.Role : null),
             ("answer", done ? record.Answer!.Answer.GetRawText() : null),
-            ("flags", PostTagsStore.Json(done ? record.Answer!.Flags : Array.Empty<PostTagsFlag>())), ("status", record.Status),
+            ("flags", PostgresPostTagsRepository.Json(done ? record.Answer!.Flags : Array.Empty<PostTagsFlag>())), ("status", record.Status),
             ("error", record.Error), ("attempts", Math.Max(1, record.Attempts)), ("now", now));
         await PostSql.ExecuteAsync(connection, transaction, """
             UPDATE scfd.post_work SET lease_owner=NULL,lease_until=NULL WHERE post_id=@post AND kind=@kind;
@@ -154,7 +154,7 @@ internal static class PostExtractionStore
             """, ct, ("post", record.PostId), ("kind", record.UseCase), ("hash", record.ContentHash), ("done", done),
             ("retry", record.RetryAtUtc), ("error", record.Error));
         if (done && queueSubjects)
-            await SubjectStore.QueueAsync(connection, transaction, record.PostId, record.ContentHash, now, ct, record.RunId);
+            await PostgresSubjectRepository.QueueAsync(connection, transaction, record.PostId, record.ContentHash, now, ct, record.RunId);
     }
 
     /// <summary>Queues stored posts whose current title and text have done tags matching a wanted pair and no done answer for that use case; a waiting row is re-armed unless a worker holds it.</summary>
@@ -174,7 +174,7 @@ internal static class PostExtractionStore
                 JOIN scfd.post_tags t ON t.post_id=p.id AND t.content_hash={hash} AND t.status='done'
                 WHERE p.merged_into IS NULL AND p.purged_at IS NULL
                   AND (CAST(@since AS timestamptz) IS NULL OR p.last_updated_at>=@since)
-                  AND {PostTagsStore.AutoSql}
+                  AND {PostgresPostTagsRepository.AutoSql}
                   AND EXISTS(SELECT 1 FROM wanted w,jsonb_array_elements(t.domains) d WHERE w.subject_type=t.subject_type
                       AND (d->>'node'=w.domain OR left(d->>'node',length(w.domain)+1)=w.domain || '/'))
                   AND NOT EXISTS(SELECT 1 FROM scfd.post_extractions e WHERE e.post_id=p.id AND e.content_hash=t.content_hash

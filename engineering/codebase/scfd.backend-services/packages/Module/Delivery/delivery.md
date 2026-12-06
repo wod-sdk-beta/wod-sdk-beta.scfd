@@ -52,7 +52,7 @@
 
 A selector subscription (`kind='selector'`, with `name`, `selector jsonb` and `selector_version`, migration
 `018-subscription-selectors`) follows Layer 1 tags and sources over one container instead of one pipeline.
-`SelectorStore` reads and writes what it needs; the rules live in `engineering/architecture/contract.md` § Subscription
+`PostgresSelectorRepository` reads and writes what it needs; the rules live in `engineering/architecture/contract.md` § Subscription
 selectors.
 
 - Every write: `DeliveryEventWriter.AppendAsync` runs the channel loop, then judges the revision against each active
@@ -60,7 +60,7 @@ selectors.
   selector whatever run caused it. The verdict, the selector version, the clauses and the merged ref context are stored in
   `scfd.subscription_event.matched`; a pending post (no tags yet) writes nothing until the tags' own `post.changed`.
 - Subscribe: a declaration with `selector` needs a free `name` (unique per tenant among non-archived subscriptions) and
-  refuses `pipelineId` and `filterKey`; the selector is normalized, then validated by `SelectorStore.ValidateAsync`
+  refuses `pipelineId` and `filterKey`; the selector is normalized, then validated by `PostgresSelectorRepository.ValidateAsync`
   (`SelectorRules.Validate`, then every domain, `except` and `excludeDomains` key an active taxonomy node, and every ref
   a group, source or pipeline of the container). Backfill `Live` or `Since` appends `post.new` (`backfill`) for each live
   match under the container lock, and version 1 enters `scfd.subscription_selectors`.

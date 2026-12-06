@@ -14,7 +14,7 @@ internal sealed record SubjectClaim(Guid PostId, byte[] ContentHash, int Attempt
 /// <summary>Holds the subject layer's SQL over <c>scfd.subjects</c>, <c>scfd.subject_occurrences</c>,
 /// <c>scfd.subject_relations</c>, <c>scfd.subject_keep_apart</c>, <c>scfd.subject_flags</c> and the
 /// <c>subject-resolve</c> kind of <c>scfd.post_work</c>.</summary>
-internal static class SubjectStore
+internal static class PostgresSubjectRepository
 {
     private const string SubjectColumns = """
         e.id,e.subject_type,e.name,e.name_key,e.aliases,e.alias_keys,e.primary_domain,e.facts::text,e.status,e.cadence,

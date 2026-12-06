@@ -55,12 +55,12 @@ internal sealed class SubjectResolver(NpgsqlConnection connection, NpgsqlTransac
         var spans = Spans(answer.Occurrences);
         int? editionYear = SubjectNames.Year(answer.EditionLabel);
         string cityKey = SubjectNames.PlaceKey(answer.Place?.City);
-        var bindings = await SubjectStore.ReadBindingsAsync(connection, transaction, post.PostId, EventUseCase, ct);
+        var bindings = await PostgresSubjectRepository.ReadBindingsAsync(connection, transaction, post.PostId, EventUseCase, ct);
         var bound = bindings.Select(binding => binding.SubjectId).ToHashSet();
-        var apart = await SubjectStore.ReadKeptApartAsync(connection, transaction, bound, ct);
+        var apart = await PostgresSubjectRepository.ReadKeptApartAsync(connection, transaction, bound, ct);
 
         var scored = new List<Candidate>();
-        foreach (var (candidate, nameScore) in await SubjectStore.ReadEventCandidatesAsync(connection, transaction, keys,
+        foreach (var (candidate, nameScore) in await PostgresSubjectRepository.ReadEventCandidatesAsync(connection, transaction, keys,
                      options.CandidateFloor, ct))
         {
             if (apart.Contains(candidate.Id) || !DomainsOverlap(domains, candidate.PrimaryDomain))
@@ -75,7 +75,7 @@ internal sealed class SubjectResolver(NpgsqlConnection connection, NpgsqlTransac
 
                 score += 0.1;
             }
-            var occurrences = await SubjectStore.ReadOccurrencesAsync(connection, transaction, candidate.Id, ct);
+            var occurrences = await PostgresSubjectRepository.ReadOccurrencesAsync(connection, transaction, candidate.Id, ct);
             if (spans.Any(span => Match(occurrences, span, editionYear) is not null))
                 score += 0.1;
             scored.Add(new(candidate, occurrences, score));
@@ -115,10 +115,11 @@ internal sealed class SubjectResolver(NpgsqlConnection connection, NpgsqlTransac
             target = null;
         subject.Seen(post);
 
-        await SubjectStore.SaveSubjectAsync(connection, transaction, subject, now, ct);
-        await SubjectStore.SaveOccurrencesAsync(connection, transaction, rows, now, ct);
+        await PostgresSubjectRepository.SaveSubjectAsync(connection, transaction, subject, now, ct);
+        await PostgresSubjectRepository.SaveOccurrencesAsync(connection, transaction, rows, now, ct);
         decimal confidence = created ? 1m : Confidence(decision.Candidate!.Score);
-        await SubjectStore.BindAsync(connection, transaction, post, EventUseCase, subject.Id, target?.Id, role, changes, null, confidence, now, ct);
+        await PostgresSubjectRepository.BindAsync(connection, transaction, post, EventUseCase, subject.Id, target?.Id, role, changes, null,
+            confidence, now, ct);
         await SubjectEventLog.AppendAsync(connection, transaction, SubjectEventLog.Diff(before, subject, rows, post.PostId, now), ct);
 
         return new SubjectResolveOutcome
@@ -135,10 +136,10 @@ internal sealed class SubjectResolver(NpgsqlConnection connection, NpgsqlTransac
             SELECT 1 FROM scfd.subjects WHERE id=@id AND subject_type='event'
                 AND merged_into IS NULL AND updated_at=@version
             """, ct, ("id", candidateId), ("version", stamp)) is null
-            || await SubjectStore.ReadSubjectAsync(connection, transaction, candidateId, ct) is not { } subject)
+            || await PostgresSubjectRepository.ReadSubjectAsync(connection, transaction, candidateId, ct) is not { } subject)
             return null;
 
-        return new(subject, await SubjectStore.ReadOccurrencesAsync(connection, transaction, candidateId, ct), options.MinMatchConfidence);
+        return new(subject, await PostgresSubjectRepository.ReadOccurrencesAsync(connection, transaction, candidateId, ct), options.MinMatchConfidence);
     }
 
     private (OccurrenceRow? Target, List<string> Changes) ApplyEvent(SubjectPost post, SubjectRow subject, List<OccurrenceRow> rows,
@@ -220,26 +221,26 @@ internal sealed class SubjectResolver(NpgsqlConnection connection, NpgsqlTransac
         IReadOnlyList<PostTagsDomain> domains, CancellationToken ct)
     {
         var ad = ListingFactsOf(answer);
-        var bindings = await SubjectStore.ReadBindingsAsync(connection, transaction, post.PostId, ListingUseCase, ct);
+        var bindings = await PostgresSubjectRepository.ReadBindingsAsync(connection, transaction, post.PostId, ListingUseCase, ct);
         var bound = bindings.Select(binding => binding.SubjectId).ToHashSet();
         Guid? linked = bindings.FirstOrDefault()?.SubjectId
-            ?? await SubjectStore.ReadListingByLinkAsync(connection, transaction, post.PostSourceId, post.ExternalKey, post.PostId, ct);
+            ?? await PostgresSubjectRepository.ReadListingByLinkAsync(connection, transaction, post.PostSourceId, post.ExternalKey, post.PostId, ct);
 
         SubjectRow? subject = null;
         bool created = false, sameAuthor = false;
         decimal confidence = 1m;
-        if (linked is { } id && await SubjectStore.ReadSubjectAsync(connection, transaction, id, ct) is { MergedInto: null } existing)
+        if (linked is { } id && await PostgresSubjectRepository.ReadSubjectAsync(connection, transaction, id, ct) is { MergedInto: null } existing)
         {
             subject = existing;
             sameAuthor = true;
         }
         else
         {
-            var apart = await SubjectStore.ReadKeptApartAsync(connection, transaction, bound, ct);
-            var candidates = (await SubjectStore.ReadListingCandidatesAsync(connection, transaction, ad.OfferType,
+            var apart = await PostgresSubjectRepository.ReadKeptApartAsync(connection, transaction, bound, ct);
+            var candidates = (await PostgresSubjectRepository.ReadListingCandidatesAsync(connection, transaction, ad.OfferType,
                     Nullable(SubjectNames.PlaceKey(ad.City)), ct))
                 .Where(candidate => !apart.Contains(candidate.Id) && DomainsOverlap(domains, candidate.PrimaryDomain)).ToList();
-            var authored = await SubjectStore.ReadAuthoredAsync(connection, transaction, candidates.Select(candidate => candidate.Id).ToArray(),
+            var authored = await PostgresSubjectRepository.ReadAuthoredAsync(connection, transaction, candidates.Select(candidate => candidate.Id).ToArray(),
                 post.AuthorKey, ct);
             var scored = candidates
                 .Select(candidate => new Candidate(candidate, [], ListingIdentity.Score(ad, ListingFactsOf(candidate.Facts),
@@ -267,7 +268,7 @@ internal sealed class SubjectResolver(NpgsqlConnection connection, NpgsqlTransac
         subject.PrimaryDomain ??= Primary(domains);
 
         string effective = role is "mention" or "unsure" ? role : !created && sameAuthor ? "update" : "announcement";
-        List<(Guid PostId, JsonObject Offer)> offers = created ? [] : await SubjectStore.ReadOffersAsync(connection, transaction, subject.Id, ct);
+        List<(Guid PostId, JsonObject Offer)> offers = created ? [] : await PostgresSubjectRepository.ReadOffersAsync(connection, transaction, subject.Id, ct);
         var offer = effective is "announcement" or "update" ? Offer(post, answer) : null;
         var changes = new List<string>();
         if (effective == "update")
@@ -300,8 +301,9 @@ internal sealed class SubjectResolver(NpgsqlConnection connection, NpgsqlTransac
         subject.Facts["priceSpread"] = Spread(offers);
         subject.Seen(post);
 
-        await SubjectStore.SaveSubjectAsync(connection, transaction, subject, now, ct);
-        await SubjectStore.BindAsync(connection, transaction, post, ListingUseCase, subject.Id, null, effective, changes, offer, confidence, now, ct);
+        await PostgresSubjectRepository.SaveSubjectAsync(connection, transaction, subject, now, ct);
+        await PostgresSubjectRepository.BindAsync(connection, transaction, post, ListingUseCase, subject.Id, null, effective, changes, offer,
+            confidence, now, ct);
         await SubjectEventLog.AppendAsync(connection, transaction, SubjectEventLog.Diff(before, subject, [], post.PostId, now), ct);
 
         return new SubjectResolveOutcome
@@ -508,7 +510,7 @@ internal sealed class SubjectResolver(NpgsqlConnection connection, NpgsqlTransac
     private async Task<SubjectResolveOutcome> UnsureAsync(SubjectPost post, string useCase, string field, string reason, Guid? candidate,
         decimal? confidence, CancellationToken ct)
     {
-        await SubjectStore.FlagAsync(connection, transaction, post, useCase, field, reason, candidate, confidence, now, ct);
+        await PostgresSubjectRepository.FlagAsync(connection, transaction, post, useCase, field, reason, candidate, confidence, now, ct);
 
         return new SubjectResolveOutcome { UseCase = useCase, Outcome = "unsure", SubjectId = candidate, Confidence = confidence, Reason = reason };
     }

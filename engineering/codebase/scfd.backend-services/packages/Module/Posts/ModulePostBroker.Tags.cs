@@ -69,10 +69,11 @@ internal sealed partial class ModulePostBroker
             WHERE scfd.post_tags.status<>'done' OR EXCLUDED.status='done'
             """, ct, ("post", record.PostId), ("hash", record.ContentHash), ("revision", record.Revision),
             ("promptVersion", record.PromptVersion), ("promptHash", record.PromptHash), ("inference", record.InferenceId), ("model", record.Model),
-            ("subject", done ? tags!.SubjectType : null), ("domains", PostTagsStore.Json(done ? tags!.Domains : Array.Empty<PostTagsDomain>())),
+            ("subject", done ? tags!.SubjectType : null), ("domains", PostgresPostTagsRepository.Json(done ? tags!.Domains : Array.Empty<PostTagsDomain>())),
             ("topics", done ? tags!.Topics.ToArray() : Array.Empty<string>()), ("about", tags?.About), ("timeframe", done ? tags!.Timeframe : null),
             ("items", tags?.Items), ("language", tags?.Language), ("confidence", tags?.Confidence), ("titleEn", tags?.TitleEn),
-            ("flags", PostTagsStore.Json(done ? tags!.Flags : Array.Empty<PostTagsFlag>())), ("status", record.Status), ("error", record.Error), ("now", now));
+            ("flags", PostgresPostTagsRepository.Json(done ? tags!.Flags : Array.Empty<PostTagsFlag>())),
+                ("status", record.Status), ("error", record.Error), ("now", now));
 
         int? revised = null;
         bool current = post.MergedInto is null && PostTagsContent.Hash(post.Base).AsSpan().SequenceEqual(record.ContentHash);
@@ -122,7 +123,7 @@ internal sealed partial class ModulePostBroker
         if (!await reader.ReadAsync(ct))
             return (null, null);
 
-        var tags = new StoredPostTags(reader.GetString(0), PostTagsStore.Read(reader.GetString(1), new List<PostTagsDomain>()),
+        var tags = new StoredPostTags(reader.GetString(0), PostgresPostTagsRepository.Read(reader.GetString(1), new List<PostTagsDomain>()),
             reader.GetFieldValue<string[]>(2), reader.IsDBNull(3) ? null : reader.GetString(3),
             reader.IsDBNull(4) ? null : reader.GetDecimal(4), reader.IsDBNull(5) ? null : reader.GetInt32(5),
             reader.IsDBNull(6) ? null : reader.GetString(6), reader.IsDBNull(10) ? null : reader.GetString(10),
@@ -177,7 +178,7 @@ internal sealed partial class ModulePostBroker
             WHERE scfd.post_tags.status<>'done'
             """, ct, ("post", postId), ("hash", contentHash), ("bump", bump),
             ("rule", PostTagsConstants.RuleHashPrefix + PostTagsConstants.SectionRule), ("subject", tags.SubjectType),
-            ("domains", PostTagsStore.Json(tags.ToStored().Domains)), ("timeframe", tags.ToStored().Timeframe), ("now", now));
+            ("domains", PostgresPostTagsRepository.Json(tags.ToStored().Domains)), ("timeframe", tags.ToStored().Timeframe), ("now", now));
 
         return tags.ToStored();
     }
@@ -231,7 +232,7 @@ internal sealed partial class ModulePostBroker
             SELECT p.id,@kind,@hash,@now,@now FROM scfd.posts p
             WHERE p.id=@post AND p.merged_into IS NULL AND p.purged_at IS NULL
               AND NOT EXISTS(SELECT 1 FROM scfd.post_tags t WHERE t.post_id=p.id AND t.content_hash=@hash AND t.status='done')
-              AND {PostTagsStore.AutoSql}
+              AND {PostgresPostTagsRepository.AutoSql}
             ON CONFLICT (post_id,kind) DO UPDATE SET content_hash=EXCLUDED.content_hash,queued_at=EXCLUDED.queued_at,
                 not_before=EXCLUDED.not_before,attempts=0,last_error=NULL
             WHERE scfd.post_work.content_hash<>EXCLUDED.content_hash

@@ -10,7 +10,7 @@ namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Search;
 internal sealed record SearchSnapshot(Guid Id, PostSearchCriteria Criteria, PostSearchMethod Method, DateTimeOffset ExpiresAt,
     int PageSize, bool IsCandidateLimitReached, int LastPosition);
 
-internal sealed partial class PostSearchStore
+internal sealed partial class PostgresPostSearchRepository
 {
     private const string SnapshotSelect = """
         SELECT s.id, s.criteria::text, s.method::text, s.expires_at, s.page_size, s.is_candidate_limit_reached,

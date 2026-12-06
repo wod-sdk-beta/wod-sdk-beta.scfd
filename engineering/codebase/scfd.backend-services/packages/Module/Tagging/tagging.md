@@ -14,7 +14,7 @@ tags subscriptions and later steps rely on — subject type, IAB domains, open E
   as `extension` rows.
 - Queue: a post write whose title or text has no `done` answer queues `post-tags` in `scfd.post_work`, inside the
   write's transaction — only when `Scfd:Processing:Tags:Enabled` is set, the host composes the AI module, and every
-  source supplying the title and text is in `auto` mode (`PostTagsStore.AutoSql`). `post-tags backfill` queues stored
+  source supplying the title and text is in `auto` mode (`PostgresPostTagsRepository.AutoSql`). `post-tags backfill` queues stored
   posts the same way. A re-run's row (Reprocessing lane) carries `run_id` and `is_explicit`; an explicit row (named posts,
   listed sources, `run --post`) also runs under `manual`. The worker reads the strictest mode (`ModeSql`) when it claims a row.
 - Re-run cascade: a done answer for a row with a run compares what extraction reads (subject type, domains, about,

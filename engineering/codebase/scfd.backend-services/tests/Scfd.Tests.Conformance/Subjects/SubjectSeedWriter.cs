@@ -33,8 +33,8 @@ internal static class SubjectSeedWriter
                 ? new JsonObject { ["venue"] = place.Venue, ["city"] = place.City, ["country"] = place.Country } : null,
             IsNew = true,
         }).ToList();
-        await SubjectStore.SaveSubjectAsync(connection, transaction, subject, seed.SeenAtUtc, CancellationToken.None);
-        await SubjectStore.SaveOccurrencesAsync(connection, transaction, rows, seed.SeenAtUtc, CancellationToken.None);
+        await PostgresSubjectRepository.SaveSubjectAsync(connection, transaction, subject, seed.SeenAtUtc, CancellationToken.None);
+        await PostgresSubjectRepository.SaveOccurrencesAsync(connection, transaction, rows, seed.SeenAtUtc, CancellationToken.None);
         foreach (var relation in seed.Relations)
         {
             await using var command = new NpgsqlCommand("""

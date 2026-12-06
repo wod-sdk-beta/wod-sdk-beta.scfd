@@ -50,7 +50,7 @@ internal sealed class SubjectBroker(
         if (!options.CurrentValue.Enabled)
             return Result<int>.Fail(AppErrorFactory.Conflict($"Enable {SubjectConstants.SectionName}:Enabled so the worker resolves what a backfill queues."));
 
-        return Result<int>.Ok(await SubjectStore.BackfillAsync(dataSource, request.SinceUtc?.ToUniversalTime(), request.Limit, time.GetUtcNow(),
+        return Result<int>.Ok(await PostgresSubjectRepository.BackfillAsync(dataSource, request.SinceUtc?.ToUniversalTime(), request.Limit, time.GetUtcNow(),
             cancellationToken));
     }
 
@@ -58,15 +58,15 @@ internal sealed class SubjectBroker(
     public async Task<Result<SubjectDetailModel>> GetAsync(Guid subjectId, CancellationToken cancellationToken = default)
     {
         await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
-        var subject = await SubjectStore.ReadSubjectAsync(connection, null, subjectId, cancellationToken);
+        var subject = await PostgresSubjectRepository.ReadSubjectAsync(connection, null, subjectId, cancellationToken);
         for (int hop = 0; subject?.MergedInto is { } into && hop < MaxMergeHops; hop++)
-            subject = await SubjectStore.ReadSubjectAsync(connection, null, into, cancellationToken);
+            subject = await PostgresSubjectRepository.ReadSubjectAsync(connection, null, into, cancellationToken);
 
         if (subject is null)
             return Result<SubjectDetailModel>.Fail(AppErrorFactory.NotFound("Subject not found."));
 
-        var occurrences = await SubjectStore.ReadOccurrencesAsync(connection, null, subject.Id, cancellationToken);
-        var relations = await SubjectStore.ReadRelationsAsync(connection, subject.Id, cancellationToken);
+        var occurrences = await PostgresSubjectRepository.ReadOccurrencesAsync(connection, null, subject.Id, cancellationToken);
+        var relations = await PostgresSubjectRepository.ReadRelationsAsync(connection, subject.Id, cancellationToken);
 
         return Result<SubjectDetailModel>.Ok(new SubjectDetailModel
         {
@@ -103,7 +103,7 @@ internal sealed class SubjectBroker(
             return Result<IReadOnlyList<SubjectSearchHitModel>>.Fail(AppErrorFactory.Validation("The domain is a taxonomy key such as style-fashion."));
 
         string key = SubjectNames.Key(text);
-        IReadOnlyList<SubjectSearchHitModel> hits = await SubjectStore.SearchAsync(dataSource, key.Length > 0 ? [key] : [], text, type, domain,
+        IReadOnlyList<SubjectSearchHitModel> hits = await PostgresSubjectRepository.SearchAsync(dataSource, key.Length > 0 ? [key] : [], text, type, domain,
             request.Limit, cancellationToken);
 
         return Result<IReadOnlyList<SubjectSearchHitModel>>.Ok(hits);
@@ -123,14 +123,14 @@ internal sealed class SubjectBroker(
             return Result<SubjectMergeModel>.Fail(((Result<(SubjectRow, SubjectRow)>.Failure)pair).Error);
         if (from.SubjectType != into.SubjectType)
             return Result<SubjectMergeModel>.Fail(AppErrorFactory.Validation("Only subjects of one type merge."));
-        if (await SubjectStore.KeptApartAsync(connection, transaction, from.Id, into.Id, cancellationToken))
+        if (await PostgresSubjectRepository.KeptApartAsync(connection, transaction, from.Id, into.Id, cancellationToken))
             return Result<SubjectMergeModel>.Fail(AppErrorFactory.Conflict("The subjects are kept apart."));
 
         var now = time.GetUtcNow();
         var settings = options.CurrentValue;
         var resolver = new SubjectResolver(connection, transaction, settings, now);
-        var fromRows = await SubjectStore.ReadOccurrencesAsync(connection, transaction, from.Id, cancellationToken);
-        var intoRows = await SubjectStore.ReadOccurrencesAsync(connection, transaction, into.Id, cancellationToken);
+        var fromRows = await PostgresSubjectRepository.ReadOccurrencesAsync(connection, transaction, from.Id, cancellationToken);
+        var intoRows = await PostgresSubjectRepository.ReadOccurrencesAsync(connection, transaction, into.Id, cancellationToken);
         var intoBefore = SubjectEventLog.Take(into, intoRows);
         var repoint = new List<(Guid From, Guid To)>();
         int moved = 0;
@@ -189,14 +189,15 @@ internal sealed class SubjectBroker(
         into.FirstSeenAt = from.FirstSeenAt < into.FirstSeenAt ? from.FirstSeenAt : into.FirstSeenAt;
         into.LastSeenAt = from.LastSeenAt > into.LastSeenAt ? from.LastSeenAt : into.LastSeenAt;
         if (into.SubjectType == SubjectConstants.ListingType)
-            into.Facts["priceSpread"] = SubjectResolver.Spread(await SubjectStore.ReadOffersAsync(connection, transaction, into.Id, cancellationToken));
+            into.Facts["priceSpread"] = SubjectResolver.Spread(
+                await PostgresSubjectRepository.ReadOffersAsync(connection, transaction, into.Id, cancellationToken));
         else
             resolver.Recompute(into, intoRows);
         from.MergedInto = into.Id;
 
-        await SubjectStore.SaveOccurrencesAsync(connection, transaction, intoRows.Concat(fromRows).Distinct(), now, cancellationToken);
-        await SubjectStore.SaveSubjectAsync(connection, transaction, into, now, cancellationToken);
-        await SubjectStore.SaveSubjectAsync(connection, transaction, from, now, cancellationToken);
+        await PostgresSubjectRepository.SaveOccurrencesAsync(connection, transaction, intoRows.Concat(fromRows).Distinct(), now, cancellationToken);
+        await PostgresSubjectRepository.SaveSubjectAsync(connection, transaction, into, now, cancellationToken);
+        await PostgresSubjectRepository.SaveSubjectAsync(connection, transaction, from, now, cancellationToken);
         await SubjectEventLog.AppendAsync(connection, transaction,
             [SubjectEventLog.Merged(from, into.Id, now), .. SubjectEventLog.Diff(intoBefore, into, intoRows, null, now)], cancellationToken);
         await transaction.CommitAsync(cancellationToken);
@@ -237,7 +238,7 @@ internal sealed class SubjectBroker(
 
     /// <inheritdoc />
     public async Task<Result<SubjectReportModel>> ReportAsync(CancellationToken cancellationToken = default) =>
-        Result<SubjectReportModel>.Ok(await SubjectStore.CountAsync(dataSource, cancellationToken));
+        Result<SubjectReportModel>.Ok(await PostgresSubjectRepository.CountAsync(dataSource, cancellationToken));
 
     /// <inheritdoc />
     public async Task<int> ProcessDueAsync(CancellationToken cancellationToken = default)
@@ -245,7 +246,7 @@ internal sealed class SubjectBroker(
         var settings = options.CurrentValue;
         string owner = $"{Environment.MachineName}:{Environment.ProcessId}:{Guid.NewGuid():N}";
         int batch = advisor is null ? settings.BatchSize : Math.Min(settings.BatchSize, 3);
-        var claims = await SubjectStore.ClaimAsync(dataSource, owner, time.GetUtcNow(), settings.LeaseDuration, batch, cancellationToken);
+        var claims = await PostgresSubjectRepository.ClaimAsync(dataSource, owner, time.GetUtcNow(), settings.LeaseDuration, batch, cancellationToken);
         foreach (var claim in claims)
         {
             try
@@ -258,13 +259,13 @@ internal sealed class SubjectBroker(
                 await transaction.CommitAsync(cancellationToken);
                 if (result is Result<SubjectResolveModel>.Failure { Error: var error })
                     logger.LogDebug("Subject resolution of post {PostId} dropped: {Reason}", claim.PostId, error.Message);
-                await SubjectStore.SettleAsync(dataSource, claim, done: true, null, null, cancellationToken);
+                await PostgresSubjectRepository.SettleAsync(dataSource, claim, done: true, null, null, cancellationToken);
             }
             catch (Exception error) when (error is not OperationCanceledException)
             {
                 logger.LogError(error, "Subject resolution failed for post {PostId}; it retries later", claim.PostId);
                 var retry = time.GetUtcNow() + TimeSpan.FromTicks(Math.Min(MaxRetryDelay.Ticks, settings.RetryDelay.Ticks * Math.Max(1, claim.Attempts)));
-                await SubjectStore.SettleAsync(dataSource, claim, done: false, retry, error.GetType().Name, cancellationToken);
+                await PostgresSubjectRepository.SettleAsync(dataSource, claim, done: false, retry, error.GetType().Name, cancellationToken);
             }
         }
 
@@ -298,14 +299,14 @@ internal sealed class SubjectBroker(
         {
             await using var connection = await dataSource.OpenConnectionAsync(ct);
             await using var transaction = await connection.BeginTransactionAsync(ct);
-            if (await SubjectStore.ReadSubjectAsync(connection, transaction, subjectId, ct) is not { MergedInto: null } found)
+            if (await PostgresSubjectRepository.ReadSubjectAsync(connection, transaction, subjectId, ct) is not { MergedInto: null } found)
                 continue;
 
-            await SubjectStore.LockAsync(connection, transaction, ct);
-            if (await SubjectStore.ReadSubjectAsync(connection, transaction, subjectId, ct) is not { MergedInto: null } subject)
+            await PostgresSubjectRepository.LockAsync(connection, transaction, ct);
+            if (await PostgresSubjectRepository.ReadSubjectAsync(connection, transaction, subjectId, ct) is not { MergedInto: null } subject)
                 continue;
 
-            var rows = await SubjectStore.ReadOccurrencesAsync(connection, transaction, subjectId, ct);
+            var rows = await PostgresSubjectRepository.ReadOccurrencesAsync(connection, transaction, subjectId, ct);
             var before = SubjectEventLog.Take(subject, rows);
             var (cadence, confidence) = (subject.Cadence, subject.CadenceConfidence);
             new SubjectResolver(connection, transaction, options, now).Recompute(subject, rows);
@@ -313,9 +314,9 @@ internal sealed class SubjectBroker(
             if (events.Count == 0)
                 continue;
 
-            await SubjectStore.SaveOccurrencesAsync(connection, transaction, rows, now, ct);
+            await PostgresSubjectRepository.SaveOccurrencesAsync(connection, transaction, rows, now, ct);
             if (subject.Cadence != cadence || subject.CadenceConfidence != confidence)
-                await SubjectStore.SaveSubjectAsync(connection, transaction, subject, now, ct);
+                await PostgresSubjectRepository.SaveSubjectAsync(connection, transaction, subject, now, ct);
             await SubjectEventLog.AppendAsync(connection, transaction, events, ct);
             await transaction.CommitAsync(ct);
             changed++;
@@ -329,21 +330,21 @@ internal sealed class SubjectBroker(
     private async Task<Result<SubjectResolveModel>> ResolveAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid postId,
         byte[]? expectedHash, CancellationToken ct, EventMatchSuggestion? advice)
     {
-        var post = await SubjectStore.ReadPostAsync(connection, transaction, postId, ct);
+        var post = await PostgresSubjectRepository.ReadPostAsync(connection, transaction, postId, ct);
 
         if (post is null || !post.Current)
             return Result<SubjectResolveModel>.Fail(AppErrorFactory.NotFound("Post not found, or merged or purged."));
         if (expectedHash is not null && !expectedHash.AsSpan().SequenceEqual(post.ContentHash))
             return Result<SubjectResolveModel>.Fail(AppErrorFactory.Conflict("The post's content moved on since it was queued."));
 
-        await SubjectStore.LockAsync(connection, transaction, ct);
-        var answers = await SubjectStore.ReadAnswersAsync(connection, transaction, postId, post.ContentHash, ct);
+        await PostgresSubjectRepository.LockAsync(connection, transaction, ct);
+        var answers = await PostgresSubjectRepository.ReadAnswersAsync(connection, transaction, postId, post.ContentHash, ct);
 
         if (answers.Count == 0)
             return Result<SubjectResolveModel>.Fail(AppErrorFactory.Conflict(
                 "Extract the post first: its current title and text have no done extraction answer."));
 
-        var tags = await PostExtractionStore.ReadTagsAsync(connection, transaction, postId, post.ContentHash, ct);
+        var tags = await PostgresPostExtractionRepository.ReadTagsAsync(connection, transaction, postId, post.ContentHash, ct);
         IReadOnlyList<PostTagsDomain> domains = tags?.Domains ?? [];
         var resolver = new SubjectResolver(connection, transaction, options.CurrentValue, time.GetUtcNow(), advice);
         var outcomes = new List<SubjectResolveOutcome>();
@@ -356,15 +357,15 @@ internal sealed class SubjectBroker(
     private static async Task<Result<(SubjectRow, SubjectRow)>> PairAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid leftId,
         Guid rightId, CancellationToken ct)
     {
-        var left = await SubjectStore.ReadSubjectAsync(connection, transaction, leftId, ct);
-        var right = await SubjectStore.ReadSubjectAsync(connection, transaction, rightId, ct);
+        var left = await PostgresSubjectRepository.ReadSubjectAsync(connection, transaction, leftId, ct);
+        var right = await PostgresSubjectRepository.ReadSubjectAsync(connection, transaction, rightId, ct);
 
         if (left is null || right is null)
             return Result<(SubjectRow, SubjectRow)>.Fail(AppErrorFactory.NotFound("Both subjects must exist."));
 
-        await SubjectStore.LockAsync(connection, transaction, ct);
-        left = (await SubjectStore.ReadSubjectAsync(connection, transaction, leftId, ct))!;
-        right = (await SubjectStore.ReadSubjectAsync(connection, transaction, rightId, ct))!;
+        await PostgresSubjectRepository.LockAsync(connection, transaction, ct);
+        left = (await PostgresSubjectRepository.ReadSubjectAsync(connection, transaction, leftId, ct))!;
+        right = (await PostgresSubjectRepository.ReadSubjectAsync(connection, transaction, rightId, ct))!;
 
         if (left.MergedInto is not null || right.MergedInto is not null)
             return Result<(SubjectRow, SubjectRow)>.Fail(AppErrorFactory.Conflict("A merged subject takes no further merge or split."));

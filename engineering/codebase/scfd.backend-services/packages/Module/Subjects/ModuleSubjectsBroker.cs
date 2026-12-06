@@ -24,11 +24,11 @@ internal sealed class ModuleSubjectsBroker([FromKeyedServices(ScfdModuleConstant
         await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
 
         string nameKey = text is null ? "" : SubjectNames.Key(text);
-        var hits = await SubjectReadStore.SearchAsync(connection, nameKey.Length > 0 ? [nameKey] : [], text, type, key, limit,
+        var hits = await PostgresSubjectReadRepository.SearchAsync(connection, nameKey.Length > 0 ? [nameKey] : [], text, type, key, limit,
             cancellationToken);
         var ids = hits.Select(hit => hit.Id).ToArray();
-        var years = await SubjectReadStore.YearsAsync(connection, ids, cancellationToken);
-        var counts = await SubjectReadStore.CountsAsync(connection, ids, cancellationToken);
+        var years = await PostgresSubjectReadRepository.YearsAsync(connection, ids, cancellationToken);
+        var counts = await PostgresSubjectReadRepository.CountsAsync(connection, ids, cancellationToken);
 
         return Result<IReadOnlyList<SubjectSummaryModel>>.Ok([.. hits.Select(hit => new SubjectSummaryModel
         {
@@ -43,12 +43,13 @@ internal sealed class ModuleSubjectsBroker([FromKeyedServices(ScfdModuleConstant
     {
         await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
 
-        if (await SubjectReadStore.ResolveAsync(connection, subjectId, cancellationToken) is not { } subject)
+        if (await PostgresSubjectReadRepository.ResolveAsync(connection, subjectId, cancellationToken) is not { } subject)
             return Result<SubjectTimelineModel>.Fail(SubjectErrors.SubjectNotFound(subjectId));
 
-        var occurrences = (await SubjectStore.ReadOccurrencesAsync(connection, null, subject.Id, cancellationToken)).Select(SubjectEventLog.Model).ToList();
-        var years = (await SubjectReadStore.YearsAsync(connection, [subject.Id], cancellationToken))[subject.Id];
-        var counts = (await SubjectReadStore.CountsAsync(connection, [subject.Id], cancellationToken))[subject.Id];
+        var occurrences = (await PostgresSubjectRepository.ReadOccurrencesAsync(connection, null, subject.Id, cancellationToken))
+            .Select(SubjectEventLog.Model).ToList();
+        var years = (await PostgresSubjectReadRepository.YearsAsync(connection, [subject.Id], cancellationToken))[subject.Id];
+        var counts = (await PostgresSubjectReadRepository.CountsAsync(connection, [subject.Id], cancellationToken))[subject.Id];
 
         return Result<SubjectTimelineModel>.Ok(new SubjectTimelineModel
         {
@@ -76,12 +77,12 @@ internal sealed class ModuleSubjectsBroker([FromKeyedServices(ScfdModuleConstant
 
         await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
 
-        if (await SubjectReadStore.ResolveAsync(connection, subjectId, cancellationToken) is not { } subject)
+        if (await PostgresSubjectReadRepository.ResolveAsync(connection, subjectId, cancellationToken) is not { } subject)
             return Result<CursorPage<SubjectPostModel>>.Fail(SubjectErrors.SubjectNotFound(subjectId));
         if (!SubjectCursors.TryPosts(subject.Id, cursor, out var afterKey, out var afterPost))
             return Result<CursorPage<SubjectPostModel>>.Fail(SubjectErrors.InvalidCursor());
 
-        var rows = await SubjectReadStore.PostsAsync(connection, subject.Id, year, kept, limit + 1, afterKey, afterPost, cancellationToken);
+        var rows = await PostgresSubjectReadRepository.PostsAsync(connection, subject.Id, year, kept, limit + 1, afterKey, afterPost, cancellationToken);
         bool hasMore = rows.Count > limit;
         if (hasMore)
             rows.RemoveAt(rows.Count - 1);
@@ -104,7 +105,7 @@ internal sealed class ModuleSubjectsBroker([FromKeyedServices(ScfdModuleConstant
         await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
 
         return Result<IReadOnlyList<SubjectCalendarEntryModel>>.Ok(
-            await SubjectReadStore.CalendarAsync(connection, from, to, type, key, cancellationToken));
+            await PostgresSubjectReadRepository.CalendarAsync(connection, from, to, type, key, cancellationToken));
     }
 
     /// <inheritdoc />
@@ -120,7 +121,7 @@ internal sealed class ModuleSubjectsBroker([FromKeyedServices(ScfdModuleConstant
 
         await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
 
-        var rows = await SubjectReadStore.EventsAsync(connection, transactionId, rowId, limit + 1, type, key, cancellationToken);
+        var rows = await PostgresSubjectReadRepository.EventsAsync(connection, transactionId, rowId, limit + 1, type, key, cancellationToken);
         bool hasMore = rows.Count > limit;
         if (hasMore)
             rows.RemoveAt(rows.Count - 1);

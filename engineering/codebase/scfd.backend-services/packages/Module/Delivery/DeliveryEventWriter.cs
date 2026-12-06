@@ -115,21 +115,21 @@ internal static class DeliveryEventWriter
     private static async Task AppendSelectorsAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, PostModel post, DeliveryEventType type, Guid? runId, Guid? linkId,
         DateTimeOffset at, CancellationToken ct, string? itemSuffix = null)
     {
-        var selectors = await SelectorStore.ReadSelectorsAsync(connection, transaction, post.Id, ct);
+        var selectors = await PostgresSelectorRepository.ReadSelectorsAsync(connection, transaction, post.Id, ct);
 
         if (selectors.Count == 0)
             return;
 
-        var scope = await SelectorStore.ReadScopeAsync(connection, transaction, selectors.Select(selector => selector.Selector), ct);
+        var scope = await PostgresSelectorRepository.ReadScopeAsync(connection, transaction, selectors.Select(selector => selector.Selector), ct);
 
-        var facts = SelectorStore.Facts(post, scope.PostPublishers);
+        var facts = PostgresSelectorRepository.Facts(post, scope.PostPublishers);
         string state = post.State.ToString().ToLowerInvariant();
         foreach (var selector in selectors)
         {
             var evaluation = SubscriptionSelectorMatcher.Evaluate(selector.Selector, facts, scope.Sections, selector.Schema, selector.Context);
             if (SubscriptionSelectorMatcher.Choose(type, evaluation.Verdict, selector.Seen, selector.Unmatched, selector.State != state) is { } delivered)
                 await AppendOneAsync(connection, transaction, selector.Id, post, delivered, runId, linkId, "ingest", at, ct,
-                    SelectorStore.Matched(selector.Version, evaluation), itemSuffix);
+                    PostgresSelectorRepository.Matched(selector.Version, evaluation), itemSuffix);
         }
     }
 
@@ -156,7 +156,7 @@ internal static class DeliveryEventWriter
     /// <summary>Appends one event of a post revision to a subscription's log; a repeat of the same item and type writes nothing.</summary>
     /// <remarks>It writes nothing, an unmatch included, for a post whose every link is a source the instance turned off in its
     /// source catalog: this is the one insert every delivery write reaches, ingest, extraction, backfill, selector change and adopt.
-    /// A selector subscription's event carries its verdict json (<see cref="SelectorStore.Matched"/>) in <c>matched</c>.
+    /// A selector subscription's event carries its verdict json (<see cref="PostgresSelectorRepository.Matched"/>) in <c>matched</c>.
     /// The payload is written as given. An item suffix such as <c>:s2</c>, a selector change's
     /// version, joins the item hash input so a second unmatch or re-match at the same revision stays a distinct item.</remarks>
     internal static Task<int> AppendOneAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid subscriptionId, PostModel post, DeliveryEventType type, Guid? runId, Guid? linkId, string reason, DateTimeOffset at, CancellationToken ct,

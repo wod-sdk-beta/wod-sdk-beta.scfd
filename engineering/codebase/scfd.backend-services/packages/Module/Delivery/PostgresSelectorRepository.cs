@@ -40,7 +40,7 @@ internal sealed record StoredMatch(int SelectorVersion, SelectorVerdict Verdict,
     IReadOnlyDictionary<string, string> Context);
 
 /// <summary>Reads and writes what selector subscriptions need of the store, inside the caller's transaction.</summary>
-internal static class SelectorStore
+internal static class PostgresSelectorRepository
 {
     /// <summary>Reads the container's active selector subscriptions with, for one post, the same <c>previous</c> and
     /// <c>revision</c> laterals <see cref="DeliveryEventWriter.AppendAsync"/> reads for a channel.</summary>
