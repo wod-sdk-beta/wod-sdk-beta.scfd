@@ -20,6 +20,9 @@ consumers reach the store through the contract's brokers. Lanes that need other 
   and a SQL insert of a publisher states both times.
 - `ScfdEnumMappings` maps the native enum types (054) on the module's data source and on EF; those columns take no
   converter.
+- A raw-SQL read shape that is not a table row (a join, a count, a computed column) lives in a `ReadProjections/`
+  folder beside the repository that reads it (`Posts/`, `Delivery/`, `Sources/`, `Subjects/`): an `internal sealed
+  record` of data only, named `{Shape}ReadProjection`. It maps no table, so the table above does not list it.
 - Two small folders beside it:
   - `Store/`: the boot self-test (`StoreSelfTest`, `StoreProbe`), run by `ScfdStoreStartupExtensions`. Before
     migrating it reads the database encoding and whether `pg_trgm` is available; after, it checks that trigrams see
