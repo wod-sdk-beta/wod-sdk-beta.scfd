@@ -353,7 +353,7 @@ internal sealed class ModuleRegistrationBroker(ScfdDbContext db, TimeProvider ti
             if (await FindPublisherAsync(key!, name!, cancellationToken) is { } existing)
                 return Result<PostPublisherModel>.Ok(existing.ToModel());
 
-            var publisher = new PostPublisher
+            var publisher = new PostPublisherEntity
             {
                 Id = Guid.CreateVersion7(Now()),
                 Key = key!,
@@ -613,7 +613,7 @@ internal sealed class ModuleRegistrationBroker(ScfdDbContext db, TimeProvider ti
 
     /// <summary>Finds the publisher holding the key, else the one holding the name, whatever its case, with the
     /// unique index's own <c>lower</c>.</summary>
-    private async Task<PostPublisher?> FindPublisherAsync(string key, string name, CancellationToken cancellationToken)
+    private async Task<PostPublisherEntity?> FindPublisherAsync(string key, string name, CancellationToken cancellationToken)
     {
         if (await db.PostPublishers.AsNoTracking().SingleOrDefaultAsync(row => row.Key == key, cancellationToken) is { } keyed)
             return keyed;

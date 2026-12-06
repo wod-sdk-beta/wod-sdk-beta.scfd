@@ -6,7 +6,7 @@ The package takes `WoW2.Sdk.Beta.Be.Sources.Abstractions`, the kernel `WoW2.Sdk.
 
 | Namespace | Holds |
 |---|---|
-| `PostPublishers.Entities` | `PostPublisher` — a publisher whose channels or branches are its post sources |
+| `PostPublishers.Entities` | `PostPublisherEntity` — a publisher whose channels or branches are its post sources |
 
 ```bash
 dotnet add package WoW2.Sdk.Beta.Be.Sources.Aggregates --prerelease

@@ -14,6 +14,6 @@ public sealed class EntityNamingTests : EntityNamingTestBase
     protected override IEnumerable<Assembly> Assemblies =>
     [
         typeof(ScfdDbContext).Assembly,
-        typeof(PostPublisher).Assembly,
+        typeof(PostPublisherEntity).Assembly,
     ];
 }

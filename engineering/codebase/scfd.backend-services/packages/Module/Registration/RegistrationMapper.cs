@@ -62,7 +62,7 @@ internal static class RegistrationMapper
         CreatedAtUtc = row.CreatedAt,
     };
 
-    public static PostPublisherModel ToModel(this PostPublisher publisher) => new()
+    public static PostPublisherModel ToModel(this PostPublisherEntity publisher) => new()
     {
         Id = publisher.Id,
         Key = publisher.Key,

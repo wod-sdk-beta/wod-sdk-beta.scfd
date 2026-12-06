@@ -19,7 +19,7 @@ internal sealed class ScfdDbContext(DbContextOptions<ScfdDbContext> options) : D
     /// <summary>Holds the Postgres schema every SCFD table lives in (032-scfd-schema).</summary>
     public const string Schema = "scfd";
 
-    /// <summary>Holds the table of the Sources family's <see cref="PostPublisher"/>.</summary>
+    /// <summary>Holds the table of the Sources family's <see cref="PostPublisherEntity"/>.</summary>
     private const string PostPublishersTable = "post_publishers";
 
     public DbSet<TenantRow> Tenants => Set<TenantRow>();
@@ -30,7 +30,7 @@ internal sealed class ScfdDbContext(DbContextOptions<ScfdDbContext> options) : D
 
     public DbSet<PostSourceRow> PostSources => Set<PostSourceRow>();
 
-    public DbSet<PostPublisher> PostPublishers => Set<PostPublisher>();
+    public DbSet<PostPublisherEntity> PostPublishers => Set<PostPublisherEntity>();
 
     public DbSet<CatalogRecordRow> CatalogRecords => Set<CatalogRecordRow>();
 
@@ -58,7 +58,7 @@ internal sealed class ScfdDbContext(DbContextOptions<ScfdDbContext> options) : D
         source.Property(row => row.ModelProcessing).HasConversion(Text<ModelProcessingMode>());
         Jsonb(source.Property(row => row.CapabilityPolicy));
 
-        var publisher = modelBuilder.Entity<PostPublisher>().ToTable(PostPublishersTable);
+        var publisher = modelBuilder.Entity<PostPublisherEntity>().ToTable(PostPublishersTable);
         publisher.HasKey(row => row.Id);
 
         var catalog = modelBuilder.Entity<CatalogRecordRow>().ToTable(CatalogRecordRow.TableName);
