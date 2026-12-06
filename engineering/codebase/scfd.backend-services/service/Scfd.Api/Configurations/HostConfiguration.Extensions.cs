@@ -1,4 +1,5 @@
 using Scfd.Infrastructure.Media.Services;
+using Scfd.Infrastructure.Media.Settings;
 using Scfd.Infrastructure.Media.BackgroundServices;
 using Scfd.Persistence.Media.Repositories;
 using Scfd.Application.Media.Repositories;
@@ -72,6 +73,15 @@ public static partial class HostConfiguration
         builder.Services.AddFilesClient(options => configuration.Bind(options))
             .ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler { AllowAutoRedirect = false });
         builder.Services.AddSingleton<PostSourceMediaRules>();
+        builder.Services.AddValidatedOptions<PostSourceAssetWorkerOptions>(null, rules => rules
+            .ValidateSetting(nameof(PostSourceAssetWorkerOptions.ScanInterval), "range", options => options.ScanInterval > TimeSpan.Zero, "must be greater than zero")
+            .ValidateSetting(nameof(PostSourceAssetWorkerOptions.IdleDelay), "range", options => options.IdleDelay > TimeSpan.Zero, "must be greater than zero")
+            .ValidateSetting(nameof(PostSourceAssetWorkerOptions.FailureDelay), "range", options => options.FailureDelay > TimeSpan.Zero, "must be greater than zero")
+            .ValidateSetting(nameof(PostSourceAssetWorkerOptions.CopyDeadline), "range", options => options.CopyDeadline > TimeSpan.Zero, "must be greater than zero")
+            .ValidateSetting(nameof(PostSourceAssetWorkerOptions.RejectedWait), "range", options => options.RejectedWait > TimeSpan.Zero, "must be greater than zero")
+            .ValidateSetting(nameof(PostSourceAssetWorkerOptions.RefusedWait), "range", options => options.RefusedWait > TimeSpan.Zero, "must be greater than zero")
+            .ValidateSetting(nameof(PostSourceAssetWorkerOptions.FetchRetryWait), "range", options => options.FetchRetryWait > TimeSpan.Zero, "must be greater than zero")
+            .ValidateSetting(nameof(PostSourceAssetWorkerOptions.FilesDeclinedWait), "range", options => options.FilesDeclinedWait > TimeSpan.Zero, "must be greater than zero"));
         builder.Services.AddSingleton<IPostSourceAssetRepository, PostgresPostSourceAssetRepository>();
         builder.Services.AddHostedService<PostSourceAssetWorker>();
         return builder;

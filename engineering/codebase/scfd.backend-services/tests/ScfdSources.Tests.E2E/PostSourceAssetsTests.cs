@@ -3,6 +3,7 @@ using Scfd.Infrastructure.Media.Services;
 using Scfd.Application.Media.Repositories;
 using Scfd.Infrastructure.Media.Policies;
 using Scfd.Infrastructure.Media.BackgroundServices;
+using Scfd.Infrastructure.Media.Settings;
 using System.Net;
 using System.Net.Http.Json;
 using System.Security.Cryptography;
@@ -102,6 +103,23 @@ public sealed partial class PostSourceAssetsTests
         await fixture.QueueAssetsAsync();
 
         (await fixture.ClaimAssetAsync()).Should().BeNull();
+    }
+
+    [Fact]
+    public async Task The_worker_keeps_its_default_waits_and_deadline()
+    {
+        await using var fixture = await Fixture.CreateAsync();
+
+        var options = fixture.Host.Services.GetRequiredService<PostSourceAssetWorkerOptions>();
+
+        options.ScanInterval.Should().Be(TimeSpan.FromMinutes(1));
+        options.IdleDelay.Should().Be(TimeSpan.FromSeconds(5));
+        options.FailureDelay.Should().Be(TimeSpan.FromSeconds(15));
+        options.CopyDeadline.Should().Be(TimeSpan.FromMinutes(2));
+        options.RejectedWait.Should().Be(TimeSpan.FromDays(7));
+        options.RefusedWait.Should().Be(TimeSpan.FromDays(1));
+        options.FetchRetryWait.Should().Be(TimeSpan.FromHours(1));
+        options.FilesDeclinedWait.Should().Be(TimeSpan.FromMinutes(15));
     }
 
     [Fact]
@@ -547,7 +565,7 @@ public sealed partial class PostSourceAssetsTests
 
         public PostSourceAssetWorker Worker() => new(Host.Services.GetRequiredService<IPostSourceAssetRepository>(),
             Host.Services.GetRequiredService<IPostSourceImagePolicyRepository>(), Host.Services.GetRequiredService<PostSourceMediaRules>(),
-            Fetcher, Files, TimeProvider.System, NullLogger<PostSourceAssetWorker>.Instance);
+            Fetcher, Files, TimeProvider.System, new PostSourceAssetWorkerOptions(), NullLogger<PostSourceAssetWorker>.Instance);
 
         public async Task<Lane> PostSourceAsync(string family, string handle, string posture)
         {
