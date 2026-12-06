@@ -191,7 +191,7 @@ describe('trail crumb rules', () => {
 describe('console trail glyphs', () => {
   it('prints the label beside the glyph, titles the crumb, and keeps a click on the glyph going through the router', async () => {
     const items = [
-      { label: 'Sources', href: '/sources' },
+      { label: 'Post sources', href: '/sources' },
       { label: 'Website', title: 'Afisha.uz', href: '/sources/afisha-site', glyph: 'site' as const },
       { label: 'Posts' },
     ];
@@ -215,10 +215,10 @@ describe('console trail on a tablet or desktop', () => {
   it('starts at the page crumb and drops the section on every page', async () => {
     seedWorld();
     expect(crumbsOf(await frameAt('/'))).toEqual([{ text: 'Home', glyph: false }]);
-    expect(crumbsOf(await frameAt('/sources'))).toEqual([{ text: 'Sources', glyph: false }]);
+    expect(crumbsOf(await frameAt('/sources'))).toEqual([{ text: 'Post sources', glyph: false }]);
     expect(crumbsOf(await frameAt('/pipelines')).map((crumb) => crumb.text)).toEqual(['Pipelines']);
     const source = crumbsOf(await frameAt('/sources/afisha-site/posts')).map((crumb) => crumb.text);
-    expect(source[0]).toBe('Sources');
+    expect(source[0]).toBe('Post sources');
     expect(source).not.toContain('Collect');
   });
 
@@ -226,7 +226,7 @@ describe('console trail on a tablet or desktop', () => {
     seedWorld();
     const wrapper = await frameAt('/sources/afisha-site/posts');
     expect(crumbsOf(wrapper)).toEqual([
-      { text: 'Sources', glyph: false },
+      { text: 'Post sources', glyph: false },
       { text: 'Afisha Media Group', glyph: true, title: 'Afisha Media Group' },
       { text: 'Website', glyph: true, title: 'Afisha.uz' },
       { text: 'Posts', glyph: false },
@@ -245,7 +245,7 @@ describe('console trail on a tablet or desktop', () => {
     seedWorld();
     const wrapper = await frameAt('/sources/teplo-cafe/posts');
     expect(crumbsOf(wrapper)).toEqual([
-      { text: 'Sources', glyph: false },
+      { text: 'Post sources', glyph: false },
       // A long label shortens with an ellipsis, so every glyph crumb keeps its full words as its hover title.
       { text: 'Teplo Home Bakery', glyph: true, title: 'Teplo Home Bakery' },
       { text: 'teplo.cafe', glyph: true, title: 'teplo.cafe' },
@@ -267,7 +267,7 @@ describe('console trail on a tablet or desktop', () => {
     seedWorld();
     const wrapper = await frameAt('/sources/haven-wiki/posts');
     expect(crumbsOf(wrapper)).toEqual([
-      { text: 'Sources', glyph: false },
+      { text: 'Post sources', glyph: false },
       { text: 'Haven Wiki', glyph: true, title: 'Haven Wiki' },
       { text: 'Posts', glyph: false },
     ]);
@@ -280,14 +280,14 @@ describe('console trail on a tablet or desktop', () => {
     seedWorld();
     const wrapper = await frameAt('/sources/lost-site/posts');
     expect(crumbsOf(wrapper)).toEqual([
-      { text: 'Sources', glyph: false },
+      { text: 'Post sources', glyph: false },
       { text: 'Lost Site', glyph: true, title: 'Lost Site' },
       { text: 'Posts', glyph: false },
     ]);
     expect(wrapper.find('a[href="/sources#publisher-other"]').exists()).toBe(false);
     expect(wrapper.find('a[href="/sources#publisher-deleted-group"]').exists()).toBe(false);
     expect(crumbsOf(await frameAt('/sources/lost-site'))).toEqual([
-      { text: 'Sources', glyph: false },
+      { text: 'Post sources', glyph: false },
       { text: 'Lost Site', glyph: true, title: 'Lost Site' },
     ]);
   });
@@ -296,7 +296,7 @@ describe('console trail on a tablet or desktop', () => {
     seedWorld();
     const wrapper = await frameAt('/sources/afisha-site');
     expect(crumbsOf(wrapper)).toEqual([
-      { text: 'Sources', glyph: false },
+      { text: 'Post sources', glyph: false },
       { text: 'Afisha Media Group', glyph: true, title: 'Afisha Media Group' },
       { text: 'Website', glyph: true, title: 'Afisha.uz' },
     ]);
@@ -323,6 +323,6 @@ describe('console trail on a phone', () => {
   it('titles the pages that have no source with the page name', async () => {
     seedWorld();
     expect(phoneTitleOf(await frameAt('/')).text()).toBe('Home');
-    expect(phoneTitleOf(await frameAt('/sources')).text()).toBe('Sources');
+    expect(phoneTitleOf(await frameAt('/sources')).text()).toBe('Post sources');
   });
 });

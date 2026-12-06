@@ -385,10 +385,8 @@ watch(overviewState, () => void restoreView());
         <p>Showing the last source list. The latest refresh failed.</p>
         <Button :variant="ButtonVariant.Outline" @click="session.refresh">Retry sources</Button>
       </div>
-      <!-- `relative` anchors the sr-only heading: unanchored, it sits at its static place against the page root and,
-           below the fold, makes the whole document scroll (WebKit, 15px at phone sizes). -->
-      <section v-if="!single" aria-labelledby="post-publishers-heading" class="relative flex min-w-0 flex-col gap-3">
-        <h2 id="post-publishers-heading" class="sr-only">Publishers</h2>
+      <h2 v-if="shown.length" id="post-publishers-heading" class="text-lg font-semibold">Post Publishers</h2>
+      <section v-if="!single" aria-labelledby="post-publishers-heading" class="flex min-w-0 flex-col gap-3">
         <ul class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4" aria-labelledby="post-publishers-heading">
           <li v-for="entry in shown" :key="entry.publisher.key" class="flex min-w-0">
             <PostPublisherTile

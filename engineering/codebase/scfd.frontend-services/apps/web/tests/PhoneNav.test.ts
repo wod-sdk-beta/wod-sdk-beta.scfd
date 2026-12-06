@@ -52,7 +52,7 @@ describe('phone navigation', () => {
     expect(wrapper.find('[aria-label="Console"]').exists()).toBe(true);
     expect(wrapper.findAll('li').map((item) => item.text())).toEqual([
       'Home',
-      'Sources',
+      'Post sources',
       'Pipelines',
       'Subjects',
       'More',
@@ -61,7 +61,7 @@ describe('phone navigation', () => {
   });
 
   it('counts a source tab as Sources and a pipeline stage as Pipelines', async () => {
-    expect(current(await renderAt('source-posts'))).toEqual(['Sources']);
+    expect(current(await renderAt('source-posts'))).toEqual(['Post sources']);
     expect(current(await renderAt('pipeline-stage'))).toEqual(['Pipelines']);
   });
 

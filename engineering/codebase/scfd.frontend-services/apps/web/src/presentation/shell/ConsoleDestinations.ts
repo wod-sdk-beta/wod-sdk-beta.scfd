@@ -52,7 +52,7 @@ export const ConsoleSections: readonly ConsoleSection[] = [
   {
     label: 'Collect',
     destinations: [
-      { label: 'Sources', route: RouteName.Sources, icon: ConsoleIconKey.Sources, within: PostSourceRoutes },
+      { label: 'Post sources', route: RouteName.Sources, icon: ConsoleIconKey.Sources, within: PostSourceRoutes },
       { label: 'Available', route: RouteName.Available, icon: ConsoleIconKey.Available, operatorOnly: true },
       { label: 'Pipelines', route: RouteName.Pipelines, icon: ConsoleIconKey.Pipelines, within: PipelineRoutes },
       { label: 'Subjects', route: RouteName.Subjects, icon: ConsoleIconKey.Subjects, within: [RouteName.Subject] },

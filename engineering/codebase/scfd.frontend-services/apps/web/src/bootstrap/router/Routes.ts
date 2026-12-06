@@ -74,7 +74,7 @@ export const routes: RouteConfig = [
         path: 'sources',
         id: RouteName.Sources,
         handle: {
-          title: 'Sources',
+          title: 'Post sources',
           description: 'The sources we can read, by publisher. Open one for its sections and posts.',
         },
         lazy: lazyPage(
