@@ -103,13 +103,13 @@ internal sealed class ModuleDeliveryBroker(
     public async Task<Result<IReadOnlyList<SubscriptionModel>>> ListSubscriptionsAsync(Guid? tenantId = null, CancellationToken cancellationToken = default)
     {
         await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
-        var ids = new List<Guid>();
-        await using (var command = connection.Command(null,
-                         "SELECT id FROM scfd.subscriptions WHERE CAST(@tenant AS uuid) IS NULL OR tenant_id=@tenant ORDER BY created_at,id", ("tenant", tenantId)))
-        await using (var reader = await command.ExecuteReaderAsync(cancellationToken))
-            while (await reader.ReadAsync(cancellationToken)) ids.Add(reader.GetGuid(0));
         var subscriptions = new List<SubscriptionModel>();
-        foreach (var id in ids) subscriptions.Add((await ReadSubscriptionAsync(connection, null, id, cancellationToken))!);
+        await using var command = connection.Command(null, $"""
+            SELECT {SubscriptionColumns} FROM scfd.subscriptions
+            WHERE CAST(@tenant AS uuid) IS NULL OR tenant_id=@tenant ORDER BY created_at,id
+            """, ("tenant", tenantId));
+        await using var reader = await command.ExecuteReaderAsync(cancellationToken);
+        while (await reader.ReadAsync(cancellationToken)) subscriptions.Add(MapSubscription(reader));
 
         return Result<IReadOnlyList<SubscriptionModel>>.Ok(subscriptions);
     }
@@ -408,27 +408,30 @@ internal sealed class ModuleDeliveryBroker(
         return now.AddTicks(-(now.Ticks % 10));
     }
 
+    private const string SubscriptionColumns =
+        "id,tenant_id,pipeline_id,context::text,schema,backfill,state,created_at,filter_key,kind,name,selector::text,selector_version";
+
     private static async Task<SubscriptionModel?> ReadSubscriptionAsync(NpgsqlConnection connection, NpgsqlTransaction? transaction, Guid id, CancellationToken ct)
     {
-        await using var command = connection.Command(transaction, """
-            SELECT id,tenant_id,pipeline_id,context::text,schema,backfill,state,created_at,filter_key,kind,name,selector::text,selector_version
-            FROM scfd.subscriptions WHERE id=@id
-            """, ("id", id));
+        await using var command = connection.Command(transaction, $"SELECT {SubscriptionColumns} FROM scfd.subscriptions WHERE id=@id", ("id", id));
         await using var reader = await command.ExecuteReaderAsync(ct);
 
-        return !await reader.ReadAsync(ct) ? null : new SubscriptionModel
-        {
-            Id = reader.GetGuid(0), TenantId = reader.GetGuid(1), PipelineId = reader.IsDBNull(2) ? null : reader.GetGuid(2),
-            Kind = Enum.Parse<SubscriptionKind>(reader.GetString(9), true),
-            Mode = DeliveryMode.Pull, Context = StoreJson.Read(reader.GetString(3), new Dictionary<string, string>()),
-            Schema = reader.IsDBNull(4) ? null : reader.GetString(4), Backfill = Enum.Parse<BackfillMode>(reader.GetString(5), true),
-            State = Enum.Parse<SubscriptionState>(reader.GetString(6), true), CreatedAtUtc = reader.GetFieldValue<DateTimeOffset>(7),
-            FilterKey = reader.IsDBNull(8) ? null : reader.GetString(8),
-            Name = reader.IsDBNull(10) ? null : reader.GetString(10),
-            Selector = reader.IsDBNull(11) ? null : PostgresSelectorRepository.ReadSelector(reader.GetString(11)),
-            SelectorVersion = reader.IsDBNull(12) ? null : reader.GetInt32(12),
-        };
+        return !await reader.ReadAsync(ct) ? null : MapSubscription(reader);
     }
+
+    /// <summary>Maps the current row of a <see cref="SubscriptionColumns"/> read.</summary>
+    private static SubscriptionModel MapSubscription(NpgsqlDataReader reader) => new()
+    {
+        Id = reader.GetGuid(0), TenantId = reader.GetGuid(1), PipelineId = reader.IsDBNull(2) ? null : reader.GetGuid(2),
+        Kind = Enum.Parse<SubscriptionKind>(reader.GetString(9), true),
+        Mode = DeliveryMode.Pull, Context = StoreJson.Read(reader.GetString(3), new Dictionary<string, string>()),
+        Schema = reader.IsDBNull(4) ? null : reader.GetString(4), Backfill = Enum.Parse<BackfillMode>(reader.GetString(5), true),
+        State = Enum.Parse<SubscriptionState>(reader.GetString(6), true), CreatedAtUtc = reader.GetFieldValue<DateTimeOffset>(7),
+        FilterKey = reader.IsDBNull(8) ? null : reader.GetString(8),
+        Name = reader.IsDBNull(10) ? null : reader.GetString(10),
+        Selector = reader.IsDBNull(11) ? null : PostgresSelectorRepository.ReadSelector(reader.GetString(11)),
+        SelectorVersion = reader.IsDBNull(12) ? null : reader.GetInt32(12),
+    };
 
     private static string EncodeCursor(Guid subscriptionId, ulong transactionId, long rowId) =>
         Convert.ToBase64String(Encoding.UTF8.GetBytes($"{subscriptionId:N}:{transactionId}:{rowId}"));

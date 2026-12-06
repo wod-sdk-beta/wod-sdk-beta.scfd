@@ -191,12 +191,11 @@ internal sealed class SubscriptionOperationsBroker(
             return Invalid<SelectorAdoptModel>("Only a selector subscription adopts posts.");
         if (into.State != "active") return Conflict<SelectorAdoptModel>("Only an active selector subscription adopts posts.");
 
+        var sources = await ReadSubscriptionTenantsAsync(connection, transaction, from, cancellationToken);
         foreach (var id in from)
         {
-            var source = await ReadSubscriptionAsync(connection, transaction, id, cancellationToken);
-
-            if (source is null) return Missing<SelectorAdoptModel>($"Subscription {id} not found.");
-            if (source.TenantId != into.TenantId)
+            if (!sources.TryGetValue(id, out var sourceTenantId)) return Missing<SelectorAdoptModel>($"Subscription {id} not found.");
+            if (sourceTenantId != into.TenantId)
                 return Invalid<SelectorAdoptModel>("Every subscription of an adoption belongs to one tenant.");
         }
 
@@ -360,6 +359,17 @@ internal sealed class SubscriptionOperationsBroker(
             reader.IsDBNull(4) ? null : reader.GetString(4), reader.IsDBNull(5) ? null : PostgresSelectorRepository.ReadSelector(reader.GetString(5)),
             reader.IsDBNull(6) ? null : reader.GetInt32(6), reader.IsDBNull(7) ? null : reader.GetString(7),
             StoreJson.Read(reader.GetString(8), new Dictionary<string, string>()));
+    }
+
+    /// <summary>Reads the tenants of the given subscriptions in one query, keyed by subscription id; a missing id is absent.</summary>
+    private static async Task<Dictionary<Guid, Guid>> ReadSubscriptionTenantsAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid[] ids, CancellationToken ct)
+    {
+        var tenants = new Dictionary<Guid, Guid>();
+        await using var command = connection.Command(transaction, "SELECT id,tenant_id FROM scfd.subscriptions WHERE id=ANY(CAST(@ids AS uuid[]))", ("ids", ids));
+        await using var reader = await command.ExecuteReaderAsync(ct);
+        while (await reader.ReadAsync(ct)) tenants[reader.GetGuid(0)] = reader.GetGuid(1);
+
+        return tenants;
     }
 
     private sealed record SubscriptionRow(Guid Id, Guid TenantId, string Kind, string State, string? Name, SubscriptionSelector? Selector,
