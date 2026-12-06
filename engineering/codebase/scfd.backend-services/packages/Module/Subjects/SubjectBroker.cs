@@ -7,8 +7,8 @@ using Npgsql;
 using WoW.Two.Sdk.Beta.Be.Foundation.Errors;
 using WoW.Two.Sdk.Beta.Be.Foundation.Results;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module.PostExtraction;
-using WoW.Two.Sdk.Beta.Be.Scfd.Module.Posts;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module.Tagging;
+using WoW.Two.Sdk.Beta.Be.Scfd.Module.Persistence;
 
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Subjects;
 
@@ -163,14 +163,14 @@ internal sealed class SubjectBroker(
             intoRows.Add(row);
         }
         foreach (var (old, replacement) in repoint)
-            await PostSql.ExecuteAsync(connection, transaction, "UPDATE scfd.subject_relations SET occurrence_id=@to WHERE occurrence_id=@from",
+            await connection.ExecuteAsync(transaction, "UPDATE scfd.subject_relations SET occurrence_id=@to WHERE occurrence_id=@from",
                 cancellationToken, ("from", old), ("to", replacement));
 
-        int relations = await PostSql.ExecuteAsync(connection, transaction, """
+        int relations = await connection.ExecuteAsync(transaction, """
             DELETE FROM scfd.subject_relations WHERE subject_id=@from AND post_id IN (SELECT post_id FROM scfd.subject_relations WHERE subject_id=@into);
             UPDATE scfd.subject_relations SET subject_id=@into WHERE subject_id=@from
             """, cancellationToken, ("from", from.Id), ("into", into.Id));
-        await PostSql.ExecuteAsync(connection, transaction, """
+        await connection.ExecuteAsync(transaction, """
             UPDATE scfd.subject_flags SET candidate_id=@into WHERE candidate_id=@from;
             INSERT INTO scfd.subject_keep_apart(left_subject_id,right_subject_id,created_at)
             SELECT LEAST(@into,other),GREATEST(@into,other),@now FROM (
@@ -219,11 +219,11 @@ internal sealed class SubjectBroker(
             return Result<SubjectKeepApartModel>.Fail(((Result<(SubjectRow, SubjectRow)>.Failure)pair).Error);
 
         var now = time.GetUtcNow();
-        int created = await PostSql.ExecuteAsync(connection, transaction, """
+        int created = await connection.ExecuteAsync(transaction, """
             INSERT INTO scfd.subject_keep_apart(left_subject_id,right_subject_id,created_at)
             VALUES(LEAST(@left,@right),GREATEST(@left,@right),@now) ON CONFLICT DO NOTHING
             """, cancellationToken, ("left", leftId), ("right", rightId), ("now", now));
-        var low = (Guid)(await PostSql.ScalarAsync(connection, transaction, "SELECT LEAST(CAST(@left AS uuid),CAST(@right AS uuid))",
+        var low = (Guid)(await connection.ScalarAsync(transaction, "SELECT LEAST(CAST(@left AS uuid),CAST(@right AS uuid))",
             cancellationToken, ("left", leftId), ("right", rightId)))!;
         if (created > 0)
             await SubjectEventLog.AppendAsync(connection, transaction,
@@ -285,7 +285,7 @@ internal sealed class SubjectBroker(
         var today = DateOnly.FromDateTime(now.UtcDateTime);
         var stale = new List<Guid>();
         await using (var connection = await dataSource.OpenConnectionAsync(ct))
-        await using (var command = PostSql.Command(connection, null, """
+        await using (var command = connection.Command(null, """
                          SELECT DISTINCT o.subject_id FROM scfd.subject_occurrences o JOIN scfd.subjects e ON e.id=o.subject_id
                          WHERE o.is_predicted AND o.starts<@today AND e.merged_into IS NULL AND e.subject_type=@type
                          ORDER BY o.subject_id

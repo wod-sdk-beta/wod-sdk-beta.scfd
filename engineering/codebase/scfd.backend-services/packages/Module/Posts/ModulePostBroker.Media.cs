@@ -9,7 +9,7 @@ internal sealed partial class ModulePostBroker
     /// <summary>Refreshes source warnings and expiring media references within the current content revision.</summary>
     private static Task RefreshCaptureEvidenceAsync(NpgsqlConnection connection, NpgsqlTransaction transaction,
         Guid postId, Guid linkId, PostEnvelope envelope, DateTimeOffset capturedAt,
-        DateTimeOffset now, CancellationToken ct) => PostSql.ExecuteAsync(connection, transaction, """
+        DateTimeOffset now, CancellationToken ct) => connection.ExecuteAsync(transaction, """
             WITH fresh_warnings AS (
                 SELECT r.link_id,
                     CAST(@warnings AS jsonb) || (

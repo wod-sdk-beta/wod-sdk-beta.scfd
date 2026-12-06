@@ -28,7 +28,7 @@ internal sealed class ModuleRunBroker(
 
         await using NpgsqlConnection connection = await database.OpenConnectionAsync(cancellationToken);
         await using NpgsqlTransaction transaction = await connection.BeginTransactionAsync(cancellationToken);
-        await EngineSql.ExecuteAsync(connection, transaction,
+        await connection.ExecuteAsync(transaction,
             AdvisoryLocks.LockScheduler, cancellationToken);
 
         if (await registry.GetPipelineAsync(pipelineId, cancellationToken) is not Result<PipelineModel>.Success { Value: var pipeline })
@@ -50,11 +50,11 @@ internal sealed class ModuleRunBroker(
     public async Task<Result<RunModel>> GetAsync(Guid runId, CancellationToken cancellationToken = default)
     {
         await using NpgsqlConnection connection = await database.OpenConnectionAsync(cancellationToken);
-        await using NpgsqlCommand command = EngineSql.Command(connection, null,
-            $"SELECT {EngineSql.RunColumns} FROM scfd.runs WHERE id=@id", ("id", runId));
+        await using NpgsqlCommand command = connection.Command(null,
+            $"SELECT {RunSqlConstants.Columns} FROM scfd.runs WHERE id=@id", ("id", runId));
         await using NpgsqlDataReader reader = await command.ExecuteReaderAsync(cancellationToken);
 
-        return await reader.ReadAsync(cancellationToken) ? Result<RunModel>.Ok(EngineSql.Run(reader))
+        return await reader.ReadAsync(cancellationToken) ? Result<RunModel>.Ok(RunMapper.ToModel(reader))
             : Result<RunModel>.Fail(AppErrorFactory.NotFound("The run was not found."));
     }
 
@@ -67,9 +67,9 @@ internal sealed class ModuleRunBroker(
             return Result<IReadOnlyList<RunModel>>.Fail(RegistrationErrors.PipelineNotFound(pipelineId));
 
         await using NpgsqlConnection connection = await database.OpenConnectionAsync(cancellationToken);
-        await using NpgsqlCommand command = EngineSql.Command(connection, null,
+        await using NpgsqlCommand command = connection.Command(null,
             $"""
-            SELECT {EngineSql.RunColumns}
+            SELECT {RunSqlConstants.Columns}
             FROM scfd.runs
             WHERE pipeline_id=@id
             ORDER BY queued_at DESC,id DESC
@@ -79,7 +79,7 @@ internal sealed class ModuleRunBroker(
         await using NpgsqlDataReader reader = await command.ExecuteReaderAsync(cancellationToken);
         var runs = new List<RunModel>();
         while (await reader.ReadAsync(cancellationToken))
-            runs.Add(EngineSql.Run(reader));
+            runs.Add(RunMapper.ToModel(reader));
 
         return Result<IReadOnlyList<RunModel>>.Ok(runs);
     }
@@ -108,7 +108,7 @@ internal sealed class ModuleRunBroker(
             SELECT count(*) AS n
             FROM scfd.runs
             WHERE pipeline_id = p.id AND {RunRangeSql}
-              AND (@attention::boolean IS NULL OR {EngineSql.RunNeedsAttention} = @attention::boolean)) c
+              AND (@attention::boolean IS NULL OR {RunSqlConstants.NeedsAttention} = @attention::boolean)) c
         WHERE p.post_source_id = @source AND (@pipeline::uuid IS NULL OR p.id = @pipeline::uuid)
         """;
 
@@ -116,10 +116,10 @@ internal sealed class ModuleRunBroker(
         SELECT r.*
         FROM scfd.pipelines p
         CROSS JOIN LATERAL (
-            SELECT {EngineSql.RunColumns}
+            SELECT {RunSqlConstants.Columns}
             FROM scfd.runs
             WHERE pipeline_id = p.id{(ranged ? " AND " + RunRangeSql : "")}
-              AND (@attention::boolean IS NULL OR {EngineSql.RunNeedsAttention} = @attention::boolean)
+              AND (@attention::boolean IS NULL OR {RunSqlConstants.NeedsAttention} = @attention::boolean)
               AND (@queued::timestamptz IS NULL OR (queued_at, id) < (@queued::timestamptz, @after::uuid))
             ORDER BY queued_at DESC, id DESC
             LIMIT @take) r
@@ -133,7 +133,7 @@ internal sealed class ModuleRunBroker(
         SELECT p.id, c.total, c.attention
         FROM scfd.pipelines p
         CROSS JOIN LATERAL (
-            SELECT count(*)::int AS total, (count(*) FILTER (WHERE {EngineSql.RunNeedsAttention}))::int AS attention
+            SELECT count(*)::int AS total, (count(*) FILTER (WHERE {RunSqlConstants.NeedsAttention}))::int AS attention
             FROM scfd.runs WHERE pipeline_id = p.id) c
         WHERE p.post_source_id = @source
         ORDER BY p.id
@@ -165,7 +165,7 @@ internal sealed class ModuleRunBroker(
         int size = PageSizeMapper.Clamp(query.PageSize ?? PostSourceRunQuery.DefaultPageSize, PostSourceRunQuery.MaxPageSize);
         await using NpgsqlConnection connection = await database.OpenConnectionAsync(cancellationToken);
         var pipelines = new List<PostSourceRunPipelineCount>();
-        await using (NpgsqlCommand command = EngineSql.Command(connection, null, PostSourceRunCountsSql, ("source", postSourceId)))
+        await using (NpgsqlCommand command = connection.Command(null, PostSourceRunCountsSql, ("source", postSourceId)))
         await using (NpgsqlDataReader reader = await command.ExecuteReaderAsync(cancellationToken))
         {
             while (await reader.ReadAsync(cancellationToken))
@@ -173,19 +173,19 @@ internal sealed class ModuleRunBroker(
         }
 
         var runs = new List<RunModel>(size + 1);
-        await using (NpgsqlCommand command = EngineSql.Command(connection, null, ranged ? PostSourceRunRangePageSql : PostSourceRunPageSql,
+        await using (NpgsqlCommand command = connection.Command(null, ranged ? PostSourceRunRangePageSql : PostSourceRunPageSql,
             ("source", postSourceId), ("pipeline", query.PipelineId), ("attention", query.IsAttentionNeeded),
             ("queued", after?.QueuedAt), ("after", after?.Id), ("take", size + 1), ("from", from), ("to", to)))
         await using (NpgsqlDataReader reader = await command.ExecuteReaderAsync(cancellationToken))
         {
             while (await reader.ReadAsync(cancellationToken))
-                runs.Add(EngineSql.Run(reader));
+                runs.Add(RunMapper.ToModel(reader));
         }
 
         int? rangedTotal = null;
         if (ranged)
         {
-            await using NpgsqlCommand command = EngineSql.Command(connection, null, PostSourceRunRangeCountSql, ("source", postSourceId),
+            await using NpgsqlCommand command = connection.Command(null, PostSourceRunRangeCountSql, ("source", postSourceId),
                 ("pipeline", query.PipelineId), ("attention", query.IsAttentionNeeded), ("from", from), ("to", to));
             rangedTotal = (int)(await command.ExecuteScalarAsync(cancellationToken))!;
         }
@@ -207,7 +207,7 @@ internal sealed class ModuleRunBroker(
     {
         await using NpgsqlConnection connection = await database.OpenConnectionAsync(cancellationToken);
         await using NpgsqlTransaction transaction = await connection.BeginTransactionAsync(cancellationToken);
-        await EngineSql.ExecuteAsync(connection, transaction,
+        await connection.ExecuteAsync(transaction,
             """
             UPDATE scfd.runs SET status='cancelled',is_cancellation_requested=true,finished_at=@now,completion_reason='cancelled'
             WHERE id=@id AND status IN ('queued','running','paused');
@@ -230,7 +230,7 @@ internal sealed class ModuleRunBroker(
             return Result<PipelineModel>.Fail(PostSourceCatalogConstants.TurnedOff());
 
         await using NpgsqlConnection connection = await database.OpenConnectionAsync(cancellationToken);
-        int changed = await EngineSql.ExecuteAsync(connection, null,
+        int changed = await connection.ExecuteAsync(null,
             $"""
             UPDATE scfd.pipelines p SET state=@state,pause_reason=@reason,state_since=@now
             FROM scfd.post_sources s WHERE p.id=@id AND s.id=p.post_source_id
@@ -248,7 +248,7 @@ internal sealed class ModuleRunBroker(
     public async Task<Result<IReadOnlyList<HostHealthModel>>> HostsAsync(CancellationToken cancellationToken = default)
     {
         await using NpgsqlConnection connection = await database.OpenConnectionAsync(cancellationToken);
-        await using NpgsqlCommand command = EngineSql.Command(connection, null,
+        await using NpgsqlCommand command = connection.Command(null,
             """
             SELECT l.host_key,l.lane,l.paused_until,l.consecutive_failures,l.last_challenge_kind,
               count(*) FILTER(WHERE w.state='queued')::int,count(*) FILTER(WHERE w.state='running')::int
@@ -285,7 +285,7 @@ internal sealed class ModuleRunBroker(
         await using NpgsqlConnection connection = await database.OpenConnectionAsync(cancellationToken);
         var now = clock.GetUtcNow();
         // The host's row is shared by every source and container on the host; the planner creates it the same way.
-        await EngineSql.ExecuteAsync(connection, null,
+        await connection.ExecuteAsync(null,
             """
             INSERT INTO scfd.host_state(host_key,min_delay_ms,next_allowed_at,updated_at) VALUES(@host,@delay,@now,@now)
             ON CONFLICT(host_key) DO UPDATE SET min_delay_ms=EXCLUDED.min_delay_ms,updated_at=EXCLUDED.updated_at

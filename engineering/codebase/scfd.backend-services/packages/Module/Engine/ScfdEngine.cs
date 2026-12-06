@@ -64,7 +64,7 @@ public sealed class ScfdEngine(
         DateTimeOffset now = clock.GetUtcNow();
         await using NpgsqlConnection connection = await database.OpenConnectionAsync(cancellationToken);
         await using NpgsqlTransaction transaction = await connection.BeginTransactionAsync(cancellationToken);
-        await using (NpgsqlCommand gate = EngineSql.Command(connection, transaction,
+        await using (NpgsqlCommand gate = connection.Command(transaction,
             AdvisoryLocks.TryLockScheduler))
         {
             if (await gate.ExecuteScalarAsync(cancellationToken) is not true)
@@ -72,7 +72,7 @@ public sealed class ScfdEngine(
         }
 
         var candidates = new List<(Guid Id, Guid PipelineId, DateTimeOffset? Due, string Kind)>();
-        await using (NpgsqlCommand query = EngineSql.Command(connection, transaction,
+        await using (NpgsqlCommand query = connection.Command(transaction,
             $"""
             SELECT s.id,s.pipeline_id,s.next_due_at,s.kind FROM scfd.schedules s
             JOIN scfd.pipelines p ON p.id=s.pipeline_id JOIN scfd.post_sources src ON src.id=p.post_source_id
@@ -116,7 +116,7 @@ public sealed class ScfdEngine(
                 logger.LogWarning(error, "The {ScheduleKind} schedule {ScheduleId} could not queue its run; it is tried again after {RetryAfter}",
                     KindName(kind), id, FailedScheduleRetry);
                 // The row's next slot moves on, so it stops sorting first and the rows behind it are reached.
-                await EngineSql.ExecuteAsync(connection, transaction,
+                await connection.ExecuteAsync(transaction,
                     "UPDATE scfd.schedules SET next_due_at=@next WHERE id=@id", cancellationToken, ("id", id), ("next", now + FailedScheduleRetry));
             }
         }
@@ -145,7 +145,7 @@ public sealed class ScfdEngine(
         catch (Exception error) when (error is ArgumentException or Cronos.CronFormatException or TimeZoneNotFoundException)
         {
             logger.LogWarning(error, "Disabling invalid {ScheduleKind} schedule {ScheduleId}", KindName(schedule.Kind), id);
-            await EngineSql.ExecuteAsync(connection, transaction,
+            await connection.ExecuteAsync(transaction,
                 "UPDATE scfd.schedules SET is_enabled=false WHERE id=@id", cancellationToken, ("id", id));
             return false;
         }
@@ -159,7 +159,7 @@ public sealed class ScfdEngine(
                 schedule.Kind, now, id, due, cancellationToken, outcome);
             inserted = result is Result<Guid>.Success;
         }
-        await EngineSql.ExecuteAsync(connection, transaction,
+        await connection.ExecuteAsync(transaction,
             "UPDATE scfd.schedules SET next_due_at=@next,last_queued_at=CASE WHEN @ran THEN @now ELSE last_queued_at END WHERE id=@id",
             cancellationToken, ("id", id), ("next", next), ("ran", outcome.IsCreated), ("now", now));
         // The scheduler's lock and this pipeline's row are already held; only a run that failed at queue time asks.
@@ -410,7 +410,7 @@ public sealed class ScfdEngine(
               """;
         await using NpgsqlConnection connection = await database.OpenConnectionAsync(ct);
         await using NpgsqlTransaction transaction = await connection.BeginTransactionAsync(ct);
-        await using NpgsqlCommand command = EngineSql.Command(connection, transaction,
+        await using NpgsqlCommand command = connection.Command(transaction,
             $"""
             SELECT w.id,w.run_id,w.pipeline_id,w.step,w.lane,w.host_key,w.target,w.payload,w.attempts,w.plan_ref,r.frozen,
               (SELECT count(*)::int FROM scfd.step_attempts ga
@@ -482,7 +482,7 @@ public sealed class ScfdEngine(
             return (null, true);
         }
 
-        await EngineSql.ExecuteAsync(connection, transaction,
+        await connection.ExecuteAsync(transaction,
             """
             UPDATE scfd.work_item SET state='running',attempts=attempts+1,lease_owner=@owner,lease_until=@until,
               outcome=NULL,last_error=NULL WHERE id=@id;
@@ -527,7 +527,7 @@ public sealed class ScfdEngine(
     private static async Task<string?> FailUnrunnableAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid itemId,
         Guid runId, string message, DateTimeOffset now, CancellationToken ct)
     {
-        await EngineSql.ExecuteAsync(connection, transaction,
+        await connection.ExecuteAsync(transaction,
             """
             UPDATE scfd.step_attempts SET finished_at=@now,outcome='interrupted',message='Worker lease expired.'
               WHERE work_item_id=@id AND finished_at IS NULL;
@@ -535,7 +535,7 @@ public sealed class ScfdEngine(
               WHERE id=@id;
             UPDATE scfd.runs SET failed=failed+1,message=@message WHERE id=@run
             """, ct, ("id", itemId), ("run", runId), ("now", now), ("message", message));
-        await using NpgsqlCommand finish = EngineSql.Command(connection, transaction,
+        await using NpgsqlCommand finish = connection.Command(transaction,
             $"""
             UPDATE scfd.runs r SET status=CASE WHEN completion_reason IS NOT NULL THEN 'partial'
                 WHEN failed=0 THEN 'completed' WHEN captured+unchanged>0 THEN 'partial' ELSE 'failed' END,
@@ -564,7 +564,7 @@ public sealed class ScfdEngine(
         await using NpgsqlConnection connection = await database.OpenConnectionAsync(ct);
         await using NpgsqlTransaction transaction = await connection.BeginTransactionAsync(ct);
         // Lock the run before its claim, matching cancellation's lock order. A cancelled or expired result writes nothing.
-        await using (NpgsqlCommand fence = EngineSql.Command(connection, transaction,
+        await using (NpgsqlCommand fence = connection.Command(transaction,
             """
             SELECT r.id FROM scfd.runs r WHERE r.id=@run AND r.status IN ('queued','running')
               AND NOT r.is_cancellation_requested FOR UPDATE
@@ -574,7 +574,7 @@ public sealed class ScfdEngine(
                 return false;
         }
 
-        await using (NpgsqlCommand fence = EngineSql.Command(connection, transaction,
+        await using (NpgsqlCommand fence = connection.Command(transaction,
             """
             SELECT id FROM scfd.work_item WHERE id=@id AND state='running' AND lease_owner=@owner
               AND lease_until>@now FOR UPDATE
@@ -593,7 +593,7 @@ public sealed class ScfdEngine(
         var savedKeys = new HashSet<string>(StringComparer.Ordinal);
         if (limit is null && result.Outcome == FetchOutcome.Ok)
         {
-            await using NpgsqlCommand count = EngineSql.Command(connection, transaction,
+            await using NpgsqlCommand count = connection.Command(transaction,
                 "SELECT captured+unchanged FROM scfd.runs WHERE id=@run", ("run", claim.Item.RunId));
             int used = (int)(await count.ExecuteScalarAsync(ct))!;
             int remaining = claim.Frozen.Kind == WorkKind.PostPreviewCapture ? readings.Count
@@ -656,7 +656,7 @@ public sealed class ScfdEngine(
                 claim.Item, result.Next, now, ct);
             discovered = found;
             if (isPageLimit)
-                await EngineSql.ExecuteAsync(connection, transaction,
+                await connection.ExecuteAsync(transaction,
                     "UPDATE scfd.runs SET completion_reason=COALESCE(completion_reason,@reason),is_enumeration_complete=false WHERE id=@id",
                     ct, ("id", claim.Item.RunId), ("reason", SnakeCaseEnum<RunReason>.ToText(RunReason.PageLimit)));
         }
@@ -664,7 +664,7 @@ public sealed class ScfdEngine(
         {
             int max = (claim.Frozen.Pipeline.Limits.MaxItems ?? options.Value.MaxItems)
                 + (claim.Frozen.Pipeline.Limits.MaxPages ?? 100);
-            await using NpgsqlCommand count = EngineSql.Command(connection, transaction,
+            await using NpgsqlCommand count = connection.Command(transaction,
                 "SELECT count(*)::int FROM scfd.work_item WHERE run_id=@run", ("run", claim.Item.RunId));
             int existing = (int)(await count.ExecuteScalarAsync(ct))!;
             bool isPageLimit = false;
@@ -674,7 +674,7 @@ public sealed class ScfdEngine(
             {
                 if (existing >= max)
                 {
-                    await EngineSql.ExecuteAsync(connection, transaction,
+                    await connection.ExecuteAsync(transaction,
                         "UPDATE scfd.runs SET completion_reason=@reason,is_enumeration_complete=false WHERE id=@id", ct,
                         ("id", claim.Item.RunId), ("reason", SnakeCaseEnum<RunReason>.ToText(RunReason.ItemLimit)));
                     break;
@@ -690,7 +690,7 @@ public sealed class ScfdEngine(
                 }
             }
             if (isPageLimit)
-                await EngineSql.ExecuteAsync(connection, transaction,
+                await connection.ExecuteAsync(transaction,
                     "UPDATE scfd.runs SET completion_reason=coalesce(completion_reason,@reason),is_enumeration_complete=false WHERE id=@id",
                     ct, ("id", claim.Item.RunId), ("reason", SnakeCaseEnum<RunReason>.ToText(RunReason.PageLimit)));
         }
@@ -722,7 +722,7 @@ public sealed class ScfdEngine(
             trace.End(index, withinLimits || claim.Frozen.Kind == WorkKind.PostContentProcessing
                 ? measurement : new(StepOperationStatus.Skipped, Message: "The run reached its limit before saving."));
         }
-        await EngineSql.ExecuteAsync(connection, transaction,
+        await connection.ExecuteAsync(transaction,
             """
             UPDATE scfd.work_item SET state=@state,outcome=@outcome,last_error=@message,
               finished_at=CASE WHEN @deferred THEN NULL ELSE @now END,
@@ -753,7 +753,7 @@ public sealed class ScfdEngine(
             if (units <= 0)
                 continue;
 
-            await EngineSql.ExecuteAsync(connection, transaction,
+            await connection.ExecuteAsync(transaction,
                 """
                 INSERT INTO scfd.resource_usage(id,at,run_id,work_item_id,pipeline_id,tenant_id,host_key,lane,resource,units,source)
                 VALUES (@id,@now,@run,@item,@pipeline,NULL,@host,@lane,@resource,@units,'estimate')
@@ -762,7 +762,7 @@ public sealed class ScfdEngine(
                 ("lane", claim.Item.Lane), ("resource", resource), ("units", units));
         }
 
-        await using (NpgsqlCommand pending = EngineSql.Command(connection, transaction,
+        await using (NpgsqlCommand pending = connection.Command(transaction,
             "SELECT EXISTS(SELECT 1 FROM scfd.work_item WHERE run_id=@run AND state IN ('queued','running'))", ("run", claim.Item.RunId)))
         {
             if (await pending.ExecuteScalarAsync(ct) is true)
@@ -773,12 +773,12 @@ public sealed class ScfdEngine(
         string? verdict;
         if (stopForHost || limit is not null)
         {
-            await EngineSql.ExecuteAsync(connection, transaction,
+            await connection.ExecuteAsync(transaction,
                 """
                 UPDATE scfd.work_item SET state='blocked',finished_at=@now,last_error=@message,lease_owner=NULL,lease_until=NULL
                   WHERE run_id=@run AND state IN ('queued','running')
                 """, ct, ("run", claim.Item.RunId), ("now", now), ("message", result.Message ?? "Run limit reached."));
-            await using NpgsqlCommand finish = EngineSql.Command(connection, transaction,
+            await using NpgsqlCommand finish = connection.Command(transaction,
                 $"""
                 UPDATE scfd.runs r SET status='partial',finished_at=@now,completion_reason=@reason,
                   is_enumeration_complete=false WHERE r.id=@run RETURNING {PipelineAutoOff.Verdict}
@@ -788,7 +788,7 @@ public sealed class ScfdEngine(
         }
         else if (deferred)
         {
-            await EngineSql.ExecuteAsync(connection, transaction,
+            await connection.ExecuteAsync(transaction,
                 """
                 UPDATE scfd.runs SET status='paused',message='Capture resumes after the provider cooldown.' WHERE id=@id
                 """, ct, ("id", claim.Item.RunId));
@@ -796,7 +796,7 @@ public sealed class ScfdEngine(
         }
         else
         {
-            await using NpgsqlCommand finish = EngineSql.Command(connection, transaction,
+            await using NpgsqlCommand finish = connection.Command(transaction,
                 $"""
                 UPDATE scfd.runs r SET status=CASE WHEN completion_reason IS NOT NULL THEN 'partial'
                     WHEN failed=0 THEN 'completed' WHEN captured+unchanged>0 THEN 'partial' ELSE 'failed' END,
@@ -820,7 +820,7 @@ public sealed class ScfdEngine(
         CancellationToken ct,
         bool resumableCapture)
     {
-        await using NpgsqlCommand command = EngineSql.Command(connection, transaction,
+        await using NpgsqlCommand command = connection.Command(transaction,
             """
             SELECT captured+unchanged,requests,bytes,
               CASE WHEN @resumable THEN COALESCE((
@@ -850,7 +850,7 @@ public sealed class ScfdEngine(
     private static async Task<DateTimeOffset?> RateLimitedCaptureResumeAtAsync(NpgsqlConnection connection,
         NpgsqlTransaction transaction, WorkClaim claim, TimeSpan? delay, bool gated, DateTimeOffset now, CancellationToken ct)
     {
-        await using var command = EngineSql.Command(connection, transaction, """
+        await using var command = connection.Command(transaction, """
             SELECT GREATEST(h.paused_until,h.retry_after_until,l.paused_until,@retry::timestamptz)
             FROM scfd.host_state h JOIN scfd.host_lane l ON l.host_key=h.host_key
             WHERE h.host_key=@host AND l.lane=@lane AND (@gated OR (
@@ -875,7 +875,7 @@ public sealed class ScfdEngine(
         DateTimeOffset now,
         CancellationToken ct)
     {
-        await EngineSql.ExecuteAsync(connection, transaction,
+        await connection.ExecuteAsync(transaction,
             """
             UPDATE scfd.host_lane SET consecutive_failures=consecutive_failures+1,last_challenge_kind=@challenge,
               paused_until=greatest(coalesce(paused_until,@now),@now+greatest(@retry,
@@ -894,7 +894,7 @@ public sealed class ScfdEngine(
         DateTimeOffset now,
         CancellationToken ct)
     {
-        return EngineSql.ExecuteAsync(connection, transaction,
+        return connection.ExecuteAsync(transaction,
             """
             UPDATE scfd.host_lane SET consecutive_failures=0,last_challenge_kind=NULL,updated_at=@now
             WHERE host_key=@host AND lane=@lane AND (consecutive_failures<>0 OR last_challenge_kind IS NOT NULL)
@@ -924,11 +924,11 @@ public sealed class ScfdEngine(
         // The host's fetch lock (PostgresFetchHostRepository's key) comes first, so the wait for a fetch in flight holds no scheduler
         // lock; the scheduler's gate second. No code holding the fetch lease takes the scheduler lock, so this order cannot
         // deadlock, and the scheduler is held only for the short reads and writes below.
-        await EngineSql.ExecuteAsync(connection, transaction, AdvisoryLocks.LockFetchHost, ct, ("host", hostKey));
-        await EngineSql.ExecuteAsync(connection, transaction, AdvisoryLocks.LockScheduler, ct);
+        await connection.ExecuteAsync(transaction, AdvisoryLocks.LockFetchHost, ct, ("host", hostKey));
+        await connection.ExecuteAsync(transaction, AdvisoryLocks.LockScheduler, ct);
 
         (DateTimeOffset? PausedUntil, DateTimeOffset? RetryAfterUntil, string? Reason)? host = null;
-        await using (NpgsqlCommand read = EngineSql.Command(connection, transaction,
+        await using (NpgsqlCommand read = connection.Command(transaction,
             "SELECT paused_until,retry_after_until,pause_reason FROM scfd.host_state WHERE host_key=@host FOR UPDATE", ("host", hostKey)))
         await using (NpgsqlDataReader reader = await read.ExecuteReaderAsync(ct))
         {
@@ -938,7 +938,7 @@ public sealed class ScfdEngine(
         }
 
         var lanes = new List<HostLaneUnpause>();
-        await using (NpgsqlCommand read = EngineSql.Command(connection, transaction,
+        await using (NpgsqlCommand read = connection.Command(transaction,
             """
             SELECT lane,paused_until,consecutive_failures,last_challenge_kind FROM scfd.host_lane
             WHERE host_key=@host AND (@lane::text IS NULL OR lane=@lane) ORDER BY lane FOR UPDATE
@@ -955,7 +955,7 @@ public sealed class ScfdEngine(
         if (lane is not null && lanes.Count == 0)
             return Result<HostUnpause>.Fail(AppErrorFactory.NotFound($"Host '{hostKey}' has no lane '{lane}'."));
 
-        await EngineSql.ExecuteAsync(connection, transaction,
+        await connection.ExecuteAsync(transaction,
             """
             UPDATE scfd.host_lane SET paused_until=NULL,consecutive_failures=0,updated_at=@now
             WHERE host_key=@host AND (@lane::text IS NULL OR lane=@lane) AND (paused_until IS NOT NULL OR consecutive_failures<>0);
@@ -971,7 +971,7 @@ public sealed class ScfdEngine(
     private static async Task<bool> HasLanesAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, string hostKey,
         CancellationToken ct)
     {
-        await using NpgsqlCommand command = EngineSql.Command(connection, transaction,
+        await using NpgsqlCommand command = connection.Command(transaction,
             "SELECT EXISTS(SELECT 1 FROM scfd.host_lane WHERE host_key=@host)", ("host", hostKey));
 
         return await command.ExecuteScalarAsync(ct) is true;

@@ -2,10 +2,10 @@ using System.Globalization;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Npgsql;
-using WoW.Two.Sdk.Beta.Be.Scfd.Module.Posts;
 using WoW.Two.Sdk.Beta.Be.Scfd.Extraction;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module.PostExtraction;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module.Tagging;
+using WoW.Two.Sdk.Beta.Be.Scfd.Module.Persistence;
 
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Subjects;
 
@@ -132,7 +132,7 @@ internal sealed class SubjectResolver(NpgsqlConnection connection, NpgsqlTransac
     private async Task<Candidate?> ReadConfirmedCandidateAsync(Guid candidateId, DateTimeOffset? version,
         CancellationToken ct)
     {
-        if (version is not { } stamp || await PostSql.ScalarAsync(connection, transaction, """
+        if (version is not { } stamp || await connection.ScalarAsync(transaction, """
             SELECT 1 FROM scfd.subjects WHERE id=@id AND subject_type='event'
                 AND merged_into IS NULL AND updated_at=@version
             """, ct, ("id", candidateId), ("version", stamp)) is null

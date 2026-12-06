@@ -11,6 +11,7 @@ consumers reach the store through the contract's brokers. Lanes that need other 
 | `CatalogRecordRow` | `scfd.catalog_sources` (`019-source-catalog`) |
 
 - `AdvisoryLocks` holds every advisory lock key and statement; a new lock is declared there.
+- `SqlExtensions` is the one helper for hand-written SQL: parameterized commands on a connection and the pool lock.
 - `StoreJson` writes and reads the jsonb columns in the SDK's wire shape; `SnakeCaseEnum` maps an enum to the
   snake_case text the schema's CHECK constraints name.
 - The context runs the be sdk's `AuditInterceptor`: a row that is `IModificationAuditable` (`PostSourceRow`,

@@ -5,6 +5,7 @@ using Npgsql;
 using WoW.Two.Sdk.Beta.Be.Scfd.Pipelines;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
 using WoW.Two.Sdk.Beta.Be.Scfd.Steps;
+using WoW.Two.Sdk.Beta.Be.Scfd.Module.Persistence;
 
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Engine;
 
@@ -48,12 +49,12 @@ internal static class PostgresDiscoveryRepository
     internal static async Task SeedCatalogAsync(NpgsqlConnection connection, NpgsqlTransaction transaction,
         FrozenRun frozen, Guid run, string step, string entry, bool restart, DateTimeOffset now, CancellationToken ct)
     {
-        await EngineSql.ExecuteAsync(connection, transaction, """
+        await connection.ExecuteAsync(transaction, """
             DELETE FROM scfd.catalog_pages
             WHERE pipeline_id=@pipeline AND (@restart OR entry_url<>@entry OR NOT EXISTS (
                 SELECT 1 FROM scfd.catalog_pages WHERE pipeline_id=@pipeline AND entry_url=@entry AND completed_at IS NULL));
             """, ct, ("pipeline", frozen.Pipeline.Id), ("entry", entry), ("restart", restart));
-        await EngineSql.ExecuteAsync(connection, transaction, """
+        await connection.ExecuteAsync(transaction, """
             INSERT INTO scfd.catalog_pages(pipeline_id,target_key,target,entry_url,queued_at)
             SELECT @pipeline,@key,@entry,@entry,@now WHERE NOT EXISTS (
                 SELECT 1 FROM scfd.catalog_pages WHERE pipeline_id=@pipeline AND completed_at IS NULL)
@@ -61,7 +62,7 @@ internal static class PostgresDiscoveryRepository
             """, ct, ("pipeline", frozen.Pipeline.Id), ("key", Key(entry)), ("entry", entry), ("now", now));
 
         var pages = new List<StepTarget>();
-        await using (var command = EngineSql.Command(connection, transaction, """
+        await using (var command = connection.Command(transaction, """
             SELECT target,payload FROM scfd.catalog_pages WHERE pipeline_id=@pipeline AND completed_at IS NULL
             ORDER BY queued_at,target_key
             """, ("pipeline", frozen.Pipeline.Id)))
@@ -82,7 +83,7 @@ internal static class PostgresDiscoveryRepository
         NpgsqlTransaction transaction, FrozenRun frozen, StepItem item, IReadOnlyList<StepTarget> next,
         DateTimeOffset now, CancellationToken ct)
     {
-        await EngineSql.ExecuteAsync(connection, transaction, """
+        await connection.ExecuteAsync(transaction, """
             UPDATE scfd.catalog_pages SET completed_at=@now WHERE pipeline_id=@pipeline AND target_key=@key
             """, ct, ("pipeline", item.PipelineId), ("key", Key(item.Target)), ("now", now));
         int found = 0;
@@ -117,7 +118,7 @@ internal static class PostgresDiscoveryRepository
             if (role != StepRole.Enumerate)
                 continue;
 
-            int added = await EngineSql.ExecuteAsync(connection, transaction, """
+            int added = await connection.ExecuteAsync(transaction, """
                 INSERT INTO scfd.catalog_pages(pipeline_id,target_key,target,payload,entry_url,queued_at)
                 VALUES(@pipeline,@key,@target,@payload::jsonb,@entry,@now) ON CONFLICT DO NOTHING
                 """, ct, ("pipeline", item.PipelineId), ("key", Key(address)), ("target", address),
@@ -139,7 +140,7 @@ internal static class PostgresDiscoveryRepository
     {
         var observation = target.Discovery;
         string externalKey = observation?.ExternalKey is { Length: > 0 and <= 500 } id ? id : "url:" + Key(address);
-        await using var command = EngineSql.Command(connection, transaction, $$"""
+        await using var command = connection.Command(transaction, $$"""
             WITH known AS (
                 SELECT id FROM scfd.post_links
                 WHERE post_source_id=@source AND external_key=@external
@@ -188,7 +189,7 @@ internal static class PostgresDiscoveryRepository
         Guid run, string step, DateTimeOffset now, CancellationToken ct)
     {
         var candidates = new List<(Guid Id, string Url, string ExternalKey, long Revision)>();
-        await using (var command = EngineSql.Command(connection, transaction, """
+        await using (var command = connection.Command(transaction, """
             SELECT d.id,d.url,d.external_key,d.revision FROM scfd.discoveries d
             JOIN scfd.discovery_scopes s ON s.discovery_id=d.id AND s.pipeline_id=@pipeline
             WHERE d.post_source_id=@source AND d.detail_state IN ('pending','failed')
@@ -211,7 +212,7 @@ internal static class PostgresDiscoveryRepository
                     WoW.Two.Sdk.Beta.Be.Foundation.Serialization.JsonOptionsConstants.Default),
             };
             if (await RunPlanner.EnqueueAsync(connection, transaction, frozen, run, target, now, ct) == RunPlanner.EnqueueResult.Enqueued)
-                await EngineSql.ExecuteAsync(connection, transaction,
+                await connection.ExecuteAsync(transaction,
                     "UPDATE scfd.discoveries SET reserved_run_id=@run WHERE id=@id", ct, ("run", run), ("id", candidate.Id));
         }
     }
@@ -221,7 +222,7 @@ internal static class PostgresDiscoveryRepository
     internal static async Task<bool> HasAnyDueAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, PipelineModel pipeline,
         PostSourceModel source, DateTimeOffset now, CancellationToken ct)
     {
-        await using var command = EngineSql.Command(connection, transaction, """
+        await using var command = connection.Command(transaction, """
             SELECT EXISTS (
                 SELECT 1 FROM scfd.discoveries d
                 JOIN scfd.discovery_scopes s ON s.discovery_id=d.id AND s.pipeline_id=@pipeline
@@ -251,7 +252,7 @@ internal static class PostgresDiscoveryRepository
             FetchOutcome.Gone => "gone",
             _ => "failed",
         };
-        return EngineSql.ExecuteAsync(connection, transaction, """
+        return connection.ExecuteAsync(transaction, """
             UPDATE scfd.discoveries
             SET detail_state=CASE WHEN revision=@revision THEN @state ELSE 'pending' END,
                 link_id=COALESCE(@link,link_id),

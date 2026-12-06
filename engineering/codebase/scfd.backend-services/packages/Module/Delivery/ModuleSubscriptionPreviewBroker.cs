@@ -7,7 +7,6 @@ using WoW.Two.Sdk.Beta.Be.Foundation.Results;
 using WoW.Two.Sdk.Beta.Be.Scfd.Delivery;
 using WoW.Two.Sdk.Beta.Be.Scfd.Extraction;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module.Persistence;
-using WoW.Two.Sdk.Beta.Be.Scfd.Module.Posts;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module.Tagging;
 using WoW.Two.Sdk.Beta.Be.Scfd.Pipelines;
 
@@ -61,7 +60,7 @@ internal sealed class ModuleSubscriptionPreviewBroker(
         await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
         await using var transaction = await connection.BeginTransactionAsync(IsolationLevel.RepeatableRead, cancellationToken);
 
-        if (await PostSql.ScalarAsync(connection, transaction,
+        if (await connection.ScalarAsync(transaction,
                 "SELECT 1 FROM scfd.tenants WHERE id=@id AND state='active'", cancellationToken, ("id", request.TenantId)) is null)
             return Missing("Active tenant not found.");
         if (await ValidateStoreAsync(connection, transaction, selector, cancellationToken) is { } refusal)
@@ -227,7 +226,7 @@ internal sealed class ModuleSubscriptionPreviewBroker(
         if (keys.Length > 0)
         {
             var known = new HashSet<string>(StringComparer.Ordinal);
-            await using (var command = PostSql.Command(connection, transaction,
+            await using (var command = connection.Command(transaction,
                              "SELECT key FROM scfd.taxonomy_nodes WHERE is_active AND key = ANY(@keys)", ("keys", keys)))
             await using (var reader = await command.ExecuteReaderAsync(ct))
                 while (await reader.ReadAsync(ct)) known.Add(reader.GetString(0));
@@ -247,7 +246,7 @@ internal sealed class ModuleSubscriptionPreviewBroker(
             if (ids.Length == 0) continue;
 
             var present = new HashSet<Guid>();
-            await using var command = PostSql.Command(connection, transaction,
+            await using var command = connection.Command(transaction,
                 $"SELECT id FROM {table} WHERE id = ANY(@ids)", ("ids", ids));
             await using var reader = await command.ExecuteReaderAsync(ct);
             while (await reader.ReadAsync(ct)) present.Add(reader.GetGuid(0));
@@ -270,7 +269,7 @@ internal sealed class ModuleSubscriptionPreviewBroker(
 
         if (ids.Length == 0) return sections;
 
-        await using var command = PostSql.Command(connection, transaction,
+        await using var command = connection.Command(transaction,
             "SELECT id,post_source_id,scope::text FROM scfd.pipelines WHERE id = ANY(@ids)",
             ("ids", ids));
         await using var reader = await command.ExecuteReaderAsync(ct);
@@ -286,7 +285,7 @@ internal sealed class ModuleSubscriptionPreviewBroker(
         CancellationToken ct)
     {
         var sources = new Dictionary<Guid, PostSourceRow>();
-        await using var command = PostSql.Command(connection, transaction, """
+        await using var command = connection.Command(transaction, """
             SELECT id,post_publisher_id,display_name FROM scfd.post_sources
             """);
         await using var reader = await command.ExecuteReaderAsync(ct);
@@ -301,7 +300,7 @@ internal sealed class ModuleSubscriptionPreviewBroker(
         NpgsqlTransaction transaction, DateTimeOffset since, CancellationToken ct)
     {
         var posts = new List<PostRow>();
-        await using var command = PostSql.Command(connection, transaction, """
+        await using var command = connection.Command(transaction, """
             SELECT id,revision,base::text,field_prov::text,last_updated_at
             FROM scfd.posts
             WHERE merged_into IS NULL AND purged_at IS NULL AND state='live' AND last_updated_at >= @since
@@ -337,7 +336,7 @@ internal sealed class ModuleSubscriptionPreviewBroker(
 
         if (posts.Count == 0) return links;
 
-        await using var command = PostSql.Command(connection, transaction, """
+        await using var command = connection.Command(transaction, """
             SELECT post_id,id,post_source_id,url FROM scfd.post_links
             WHERE post_id = ANY(@ids) AND retired_at IS NULL
             ORDER BY post_id,first_seen_at,id

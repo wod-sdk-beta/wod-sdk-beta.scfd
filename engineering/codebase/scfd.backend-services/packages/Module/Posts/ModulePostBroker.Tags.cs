@@ -3,6 +3,7 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Delivery.Enums;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module.Delivery;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module.PostExtraction;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module.Tagging;
+using WoW.Two.Sdk.Beta.Be.Scfd.Module.Persistence;
 
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Posts;
 
@@ -41,7 +42,7 @@ internal sealed partial class ModulePostBroker
     {
         await using var connection = await dataSource.OpenConnectionAsync(ct);
         await using var transaction = await connection.BeginTransactionAsync(ct);
-        await PostSql.LockAsync(connection, transaction, ct);
+        await connection.LockPostsAsync(transaction, ct);
         var post = await ReadPostAsync(listingMaps, connection, transaction, record.PostId, ct);
 
         if (post is null)
@@ -56,7 +57,7 @@ internal sealed partial class ModulePostBroker
         var tags = record.Tags;
         string? before = done && record.RunId is not null
             ? await ExtractionInputsAsync(connection, transaction, record.PostId, record.ContentHash, ct) : null;
-        await PostSql.ExecuteAsync(connection, transaction, """
+        await connection.ExecuteAsync(transaction, """
             INSERT INTO scfd.post_tags(post_id,content_hash,revision,prompt_version,prompt_hash,inference_id,model,
                 subject_type,domains,topics,about,timeframe,items,language,confidence,title_en,flags,status,error,created_at)
             VALUES(@post,@hash,@revision,@promptVersion,@promptHash,@inference,@model,@subject,CAST(@domains AS jsonb),@topics,
@@ -88,7 +89,7 @@ internal sealed partial class ModulePostBroker
                 before != await ExtractionInputsAsync(connection, transaction, record.PostId, record.ContentHash, ct), now, ct);
         else if (done && current)
             await QueueExtractionAsync(connection, transaction, record.PostId, record.ContentHash, now, ct, record.IsExplicit);
-        await PostSql.ExecuteAsync(connection, transaction, """
+        await connection.ExecuteAsync(transaction, """
             UPDATE scfd.post_work SET lease_owner=NULL,lease_until=NULL WHERE post_id=@post AND kind=@kind;
             DELETE FROM scfd.post_work WHERE post_id=@post AND kind=@kind AND content_hash=@hash AND @done;
             UPDATE scfd.post_work SET not_before=COALESCE(CAST(@retry AS timestamptz),not_before),last_error=@error
@@ -107,7 +108,7 @@ internal sealed partial class ModulePostBroker
     private static async Task<(StoredPostTags? Tags, StoredEventExtraction? Event)> ReadStoredAnswersAsync(NpgsqlConnection connection,
         NpgsqlTransaction transaction, Guid postId, byte[] contentHash, CancellationToken ct)
     {
-        await using var command = PostSql.Command(connection, transaction, """
+        await using var command = connection.Command(transaction, """
             SELECT t.subject_type,t.domains::text,t.topics,t.title_en,t.confidence,t.prompt_version,t.model,
                 e.post_id IS NOT NULL,e.answer->>'format',(e.answer->'occurrences'->0)::text,t.timeframe,t.prompt_hash,
                 COALESCE(e.content_hash=@hash AND e.role IN ('announcement','update','report')
@@ -137,7 +138,7 @@ internal sealed partial class ModulePostBroker
     /// title — as one comparable text, or null when the content has no done answer.</summary>
     private static async Task<string?> ExtractionInputsAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid postId,
         byte[] contentHash, CancellationToken ct) =>
-        await PostSql.ScalarAsync(connection, transaction, """
+        await connection.ScalarAsync(transaction, """
             SELECT jsonb_build_array(subject_type,domains,about,timeframe,title_en)::text FROM scfd.post_tags
             WHERE post_id=@post AND content_hash=@hash AND status='done'
             """, ct, ("post", postId), ("hash", contentHash)) as string;
@@ -157,7 +158,7 @@ internal sealed partial class ModulePostBroker
         int bump, DateTimeOffset now, CancellationToken ct)
     {
         if (!tagging.IsEnabled || !PostTagsContent.HasContent(resolved)
-            || await PostSql.ScalarAsync(connection, transaction,
+            || await connection.ScalarAsync(transaction,
                 "SELECT 1 FROM scfd.post_tags WHERE post_id=@post AND content_hash=@hash AND status='done'", ct,
                 ("post", postId), ("hash", contentHash)) is not null)
             return null;
@@ -167,7 +168,7 @@ internal sealed partial class ModulePostBroker
         if (await implied.ResolveAsync(connection, transaction, links, ct) is not { } tags)
             return null;
 
-        await PostSql.ExecuteAsync(connection, transaction, """
+        await connection.ExecuteAsync(transaction, """
             INSERT INTO scfd.post_tags(post_id,content_hash,revision,prompt_hash,subject_type,domains,topics,timeframe,flags,status,created_at)
             SELECT p.id,@hash,p.revision+@bump,@rule,@subject,CAST(@domains AS jsonb),ARRAY[]::text[],@timeframe,'[]'::jsonb,'done',@now
             FROM scfd.posts p WHERE p.id=@post
@@ -194,7 +195,7 @@ internal sealed partial class ModulePostBroker
 
         await using var connection = await dataSource.OpenConnectionAsync(ct);
         await using var transaction = await connection.BeginTransactionAsync(ct);
-        await PostSql.LockAsync(connection, transaction, ct);
+        await connection.LockPostsAsync(transaction, ct);
         var post = await ReadPostAsync(listingMaps, connection, transaction, postId, ct);
         var links = post is null ? [] : new[] { "title", "text" }.Where(post.FieldSources.ContainsKey).Select(field => post.FieldSources[field]).Distinct().ToArray();
 
@@ -211,7 +212,7 @@ internal sealed partial class ModulePostBroker
             await DeliveryEventWriter.AppendAsync(connection, transaction,
                 (await ReadPostAsync(listingMaps, connection, transaction, postId, ct))!, DeliveryEventType.PostChanged, null, null, now, postFilters, ct);
         var current = (await ReadPostAsync(listingMaps, connection, transaction, postId, ct))!;
-        bool ruleTagged = await PostSql.ScalarAsync(connection, transaction, """
+        bool ruleTagged = await connection.ScalarAsync(transaction, """
             SELECT 1 FROM scfd.post_tags WHERE post_id=@post AND content_hash=@hash AND status='done' AND left(prompt_hash,5)=@rule
             """, ct, ("post", postId), ("hash", PostTagsContent.Hash(current.Base)), ("rule", PostTagsConstants.RuleHashPrefix)) is not null;
         await transaction.CommitAsync(ct);
@@ -227,7 +228,7 @@ internal sealed partial class ModulePostBroker
         if (!tagging.IsEnabled || !PostTagsContent.HasContent(resolved))
             return;
 
-        await PostSql.ExecuteAsync(connection, transaction, $"""
+        await connection.ExecuteAsync(transaction, $"""
             INSERT INTO scfd.post_work(post_id,kind,content_hash,queued_at,not_before)
             SELECT p.id,@kind,@hash,@now,@now FROM scfd.posts p
             WHERE p.id=@post AND p.merged_into IS NULL AND p.purged_at IS NULL

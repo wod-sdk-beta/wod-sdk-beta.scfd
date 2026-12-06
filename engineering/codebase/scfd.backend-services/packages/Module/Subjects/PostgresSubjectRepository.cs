@@ -3,7 +3,6 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json.Nodes;
 using Npgsql;
-using WoW.Two.Sdk.Beta.Be.Scfd.Module.Posts;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module.Tagging;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module.Persistence;
 
@@ -27,13 +26,13 @@ internal static class PostgresSubjectRepository
 
     /// <summary>Serializes resolution and operator changes within a container.</summary>
     internal static Task LockAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, CancellationToken ct) =>
-        PostSql.ScalarAsync(connection, transaction, AdvisoryLocks.LockSubjects,
+        connection.ScalarAsync(transaction, AdvisoryLocks.LockSubjects,
             ct);
 
     /// <summary>Reads a post as resolution needs it, or null when it does not exist.</summary>
     internal static async Task<SubjectPost?> ReadPostAsync(NpgsqlConnection connection, NpgsqlTransaction? transaction, Guid postId, CancellationToken ct)
     {
-        await using var command = PostSql.Command(connection, transaction, $"""
+        await using var command = connection.Command(transaction, $"""
             SELECT p.merged_into IS NULL AND p.purged_at IS NULL,{PostTagsContent.SqlHash("p.base")},p.first_seen_at,
                 p.last_updated_at,p.base->'postedAt'->>'value',l.post_source_id,COALESCE(s.display_name,s.handle),l.external_key,l.url,
                 COALESCE(NULLIF(btrim(p.base->'author'->>'url'),''),NULLIF(btrim(p.base->'author'->>'handle'),''),
@@ -67,7 +66,7 @@ internal static class PostgresSubjectRepository
         byte[] contentHash, CancellationToken ct)
     {
         var answers = new List<SubjectAnswer>();
-        await using var command = PostSql.Command(connection, transaction, """
+        await using var command = connection.Command(transaction, """
             SELECT use_case,role,answer::text,updated_at FROM scfd.post_extractions
             WHERE post_id=@post AND content_hash=@hash AND status='done' ORDER BY use_case
             """, ("post", postId), ("hash", contentHash));
@@ -83,7 +82,7 @@ internal static class PostgresSubjectRepository
         string useCase, CancellationToken ct)
     {
         var bindings = new List<SubjectBinding>();
-        await using var command = PostSql.Command(connection, transaction, """
+        await using var command = connection.Command(transaction, """
             SELECT subject_id,occurrence_id,content_hash FROM scfd.subject_relations WHERE post_id=@post AND use_case=@useCase
             ORDER BY created_at,subject_id
             """, ("post", postId), ("useCase", useCase));
@@ -102,7 +101,7 @@ internal static class PostgresSubjectRepository
         if (subjectIds.Count == 0)
             return apart;
 
-        await using var command = PostSql.Command(connection, transaction, """
+        await using var command = connection.Command(transaction, """
             SELECT CASE WHEN left_subject_id=ANY(@ids) THEN right_subject_id ELSE left_subject_id END FROM scfd.subject_keep_apart
             WHERE (left_subject_id=ANY(@ids) OR right_subject_id=ANY(@ids))
             """, ("ids", subjectIds.ToArray()));
@@ -116,7 +115,7 @@ internal static class PostgresSubjectRepository
     /// <summary>Whether two subjects are kept apart.</summary>
     internal static async Task<bool> WasKeptApartAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid left,
         Guid right, CancellationToken ct) =>
-        await PostSql.ScalarAsync(connection, transaction, """
+        await connection.ScalarAsync(transaction, """
             SELECT 1 FROM scfd.subject_keep_apart WHERE left_subject_id=LEAST(@left,@right)
               AND right_subject_id=GREATEST(@left,@right)
             """, ct, ("left", left), ("right", right)) is not null;
@@ -127,7 +126,7 @@ internal static class PostgresSubjectRepository
         NpgsqlTransaction transaction, IReadOnlyList<string> keys, double floor, CancellationToken ct)
     {
         var candidates = new List<(SubjectRow, double)>();
-        await using var command = PostSql.Command(connection, transaction, $"""
+        await using var command = connection.Command(transaction, $"""
             SELECT * FROM (
                 SELECT {SubjectColumns},GREATEST(
                     (SELECT max(similarity(e.name_key,k)) FROM unnest(CAST(@keys AS text[])) k),
@@ -149,7 +148,7 @@ internal static class PostgresSubjectRepository
         string? offerType, string? cityKey, CancellationToken ct)
     {
         var candidates = new List<SubjectRow>();
-        await using var command = PostSql.Command(connection, transaction, $"""
+        await using var command = connection.Command(transaction, $"""
             SELECT {SubjectColumns} FROM scfd.subjects e
             WHERE e.subject_type='listing' AND e.merged_into IS NULL
               AND (CAST(@offer AS text) IS NULL OR e.facts->>'offerType' IS NULL OR e.facts->>'offerType'=@offer)
@@ -169,7 +168,7 @@ internal static class PostgresSubjectRepository
         if (postSourceId is null || externalKey is null)
             return null;
 
-        return await PostSql.ScalarAsync(connection, transaction, """
+        return await connection.ScalarAsync(transaction, """
             SELECT r.subject_id FROM scfd.subject_relations r JOIN scfd.subjects e ON e.id=r.subject_id
             WHERE r.offer->>'postSourceId'=@source AND r.offer->>'externalKey'=@key AND r.post_id<>@post
               AND e.merged_into IS NULL
@@ -186,7 +185,7 @@ internal static class PostgresSubjectRepository
         if (authorKey is null || subjectIds.Count == 0)
             return authored;
 
-        await using var command = PostSql.Command(connection, transaction, """
+        await using var command = connection.Command(transaction, """
             SELECT DISTINCT subject_id FROM scfd.subject_relations WHERE subject_id=ANY(@ids) AND offer->>'authorKey'=@author
             """, ("ids", subjectIds.ToArray()), ("author", authorKey));
         await using var reader = await command.ExecuteReaderAsync(ct);
@@ -202,7 +201,7 @@ internal static class PostgresSubjectRepository
         Guid subjectId, CancellationToken ct)
     {
         var offers = new List<(Guid, JsonObject)>();
-        await using var command = PostSql.Command(connection, transaction, """
+        await using var command = connection.Command(transaction, """
             SELECT post_id,offer::text FROM scfd.subject_relations WHERE subject_id=@subject AND offer IS NOT NULL ORDER BY updated_at,post_id
             """, ("subject", subjectId));
         await using var reader = await command.ExecuteReaderAsync(ct);
@@ -215,7 +214,7 @@ internal static class PostgresSubjectRepository
     /// <summary>Reads a subject, or null.</summary>
     internal static async Task<SubjectRow?> ReadSubjectAsync(NpgsqlConnection connection, NpgsqlTransaction? transaction, Guid subjectId, CancellationToken ct)
     {
-        await using var command = PostSql.Command(connection, transaction, $"SELECT {SubjectColumns} FROM scfd.subjects e WHERE e.id=@id",
+        await using var command = connection.Command(transaction, $"SELECT {SubjectColumns} FROM scfd.subjects e WHERE e.id=@id",
             ("id", subjectId));
         await using var reader = await command.ExecuteReaderAsync(ct);
 
@@ -227,7 +226,7 @@ internal static class PostgresSubjectRepository
         CancellationToken ct)
     {
         var occurrences = new List<OccurrenceRow>();
-        await using var command = PostSql.Command(connection, transaction,
+        await using var command = connection.Command(transaction,
             $"SELECT {OccurrenceColumns} FROM scfd.subject_occurrences o WHERE o.subject_id=@subject ORDER BY o.starts,o.id", ("subject", subjectId));
         await using var reader = await command.ExecuteReaderAsync(ct);
         while (await reader.ReadAsync(ct))
@@ -245,7 +244,7 @@ internal static class PostgresSubjectRepository
     /// <summary>Inserts or updates a subject row.</summary>
     internal static Task SaveSubjectAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, SubjectRow subject, DateTimeOffset now,
         CancellationToken ct) =>
-        PostSql.ExecuteAsync(connection, transaction, """
+        connection.ExecuteAsync(transaction, """
             INSERT INTO scfd.subjects(id,subject_type,name,name_key,aliases,alias_keys,primary_domain,facts,status,cadence,
                 cadence_confidence,first_seen_at,last_seen_at,merged_into,created_at,updated_at)
             VALUES(@id,@type,@name,@key,@aliases,@aliasKeys,@domain,CAST(@facts AS jsonb),@status,@cadence,@confidence,@first,@last,
@@ -265,9 +264,9 @@ internal static class PostgresSubjectRepository
         DateTimeOffset now, CancellationToken ct)
     {
         foreach (var occurrence in occurrences.Where(row => row.IsDeleted && !row.IsNew))
-            await PostSql.ExecuteAsync(connection, transaction, "DELETE FROM scfd.subject_occurrences WHERE id=@id", ct, ("id", occurrence.Id));
+            await connection.ExecuteAsync(transaction, "DELETE FROM scfd.subject_occurrences WHERE id=@id", ct, ("id", occurrence.Id));
         foreach (var occurrence in occurrences.Where(row => !row.IsDeleted && (row.IsNew || row.IsDirty)))
-            await PostSql.ExecuteAsync(connection, transaction, """
+            await connection.ExecuteAsync(transaction, """
                 INSERT INTO scfd.subject_occurrences(id,subject_id,label,starts,ends,precision,certainty,is_predicted,status,place,history,
                     created_at,updated_at)
                 VALUES(@id,@subject,@label,@starts,@ends,@precision,@certainty,@predicted,@status,CAST(@place AS jsonb),CAST(@history AS jsonb),
@@ -285,7 +284,7 @@ internal static class PostgresSubjectRepository
     internal static async Task BindAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, SubjectPost post, string useCase, Guid subjectId,
         Guid? occurrenceId, string role, IReadOnlyList<string> updates, JsonObject? offer, decimal confidence, DateTimeOffset now, CancellationToken ct)
     {
-        await PostSql.ExecuteAsync(connection, transaction, """
+        await connection.ExecuteAsync(transaction, """
             INSERT INTO scfd.subject_relations(post_id,subject_id,content_hash,use_case,occurrence_id,role,updates,offer,confidence,
                 created_at,updated_at)
             VALUES(@post,@subject,@hash,@useCase,@occurrence,@role,@updates,CAST(@offer AS jsonb),@confidence,@now,@now)
@@ -302,7 +301,7 @@ internal static class PostgresSubjectRepository
     /// <summary>Records an unsure resolution for review; the post's existing bindings stay.</summary>
     internal static Task FlagAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, SubjectPost post, string useCase, string field,
         string reason, Guid? candidateId, decimal? confidence, DateTimeOffset now, CancellationToken ct) =>
-        PostSql.ExecuteAsync(connection, transaction, """
+        connection.ExecuteAsync(transaction, """
             INSERT INTO scfd.subject_flags(post_id,content_hash,use_case,field,reason,candidate_id,confidence,created_at)
             VALUES(@post,@hash,@useCase,@field,@reason,@candidate,@confidence,@now)
             ON CONFLICT (post_id,content_hash,use_case,field) DO UPDATE SET reason=EXCLUDED.reason,candidate_id=EXCLUDED.candidate_id,
@@ -319,7 +318,7 @@ internal static class PostgresSubjectRepository
     /// </remarks>
     internal static Task<int> QueueAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid postId,
         byte[] contentHash, DateTimeOffset now, CancellationToken ct, Guid? runId = null) =>
-        PostSql.ExecuteAsync(connection, transaction, """
+        connection.ExecuteAsync(transaction, """
             INSERT INTO scfd.post_work(post_id,kind,content_hash,queued_at,not_before,run_id)
             SELECT p.id,@kind,@hash,@now,@now,CAST(@run AS uuid) FROM scfd.posts p
             WHERE p.id=@post AND p.merged_into IS NULL AND p.purged_at IS NULL
@@ -336,7 +335,7 @@ internal static class PostgresSubjectRepository
     {
         var claims = new List<SubjectClaim>();
         await using var connection = await dataSource.OpenConnectionAsync(ct);
-        await using var command = PostSql.Command(connection, null, """
+        await using var command = connection.Command(null, """
             UPDATE scfd.post_work w SET lease_owner=@owner,lease_until=@until,attempts=w.attempts+1
             FROM (SELECT post_id FROM scfd.post_work
                   WHERE kind=@kind AND not_before<=@now AND (lease_until IS NULL OR lease_until<@now)
@@ -359,7 +358,7 @@ internal static class PostgresSubjectRepository
         CancellationToken ct)
     {
         await using var connection = await dataSource.OpenConnectionAsync(ct);
-        await PostSql.ExecuteAsync(connection, null, """
+        await connection.ExecuteAsync(null, """
             DELETE FROM scfd.post_work WHERE post_id=@post AND kind=@kind AND lease_owner=@owner AND queued_at=@queued
                 AND content_hash=@hash AND @done;
             UPDATE scfd.post_work SET not_before=COALESCE(CAST(@retry AS timestamptz),not_before),last_error=@error
@@ -376,7 +375,7 @@ internal static class PostgresSubjectRepository
         await using var connection = await dataSource.OpenConnectionAsync(ct);
         string hash = PostTagsContent.SqlHash("p.base");
 
-        return await PostSql.ExecuteAsync(connection, null, $"""
+        return await connection.ExecuteAsync(null, $"""
             WITH due AS (
                 SELECT p.id,{hash} AS content_hash,max(x.updated_at) AS answered FROM scfd.posts p
                 JOIN scfd.post_extractions x ON x.post_id=p.id AND x.content_hash={hash} AND x.status='done'
@@ -398,7 +397,7 @@ internal static class PostgresSubjectRepository
     internal static async Task<List<SubjectRelationModel>> ReadRelationsAsync(NpgsqlConnection connection, Guid subjectId, CancellationToken ct)
     {
         var relations = new List<SubjectRelationModel>();
-        await using var command = PostSql.Command(connection, null, """
+        await using var command = connection.Command(null, """
             SELECT r.post_id,r.role,r.updates,r.occurrence_id,r.confidence,r.offer::text,r.created_at,
                 (SELECT COALESCE(s.display_name,s.handle) FROM scfd.post_links l JOIN scfd.post_sources s ON s.id=l.post_source_id
                  WHERE l.post_id=r.post_id ORDER BY l.retired_at IS NULL DESC,l.first_seen_at,l.id LIMIT 1)
@@ -423,7 +422,7 @@ internal static class PostgresSubjectRepository
     {
         var hits = new List<SubjectSearchHitModel>();
         await using var connection = await dataSource.OpenConnectionAsync(ct);
-        await using var command = PostSql.Command(connection, null, """
+        await using var command = connection.Command(null, """
             SELECT * FROM (
                 SELECT e.id,e.subject_type,e.name,e.primary_domain,e.cadence,e.status,GREATEST(
                     COALESCE((SELECT max(GREATEST(similarity(e.name_key,k),word_similarity(k,e.name_key))) FROM unnest(CAST(@keys AS text[])) k),0),
@@ -457,7 +456,7 @@ internal static class PostgresSubjectRepository
     {
         await using var connection = await dataSource.OpenConnectionAsync(ct);
         var flags = new List<SubjectFlagCount>();
-        await using (var command = PostSql.Command(connection, null, """
+        await using (var command = connection.Command(null, """
                          SELECT field,reason,count(*) FROM scfd.subject_flags WHERE resolved_at IS NULL GROUP BY 1,2 ORDER BY 3 DESC,1,2
                          """))
         await using (var reader = await command.ExecuteReaderAsync(ct))
@@ -474,9 +473,9 @@ internal static class PostgresSubjectRepository
                 "SELECT CASE WHEN is_predicted THEN 'predicted' ELSE status END,count(*) FROM scfd.subject_occurrences GROUP BY 1", ct),
             Roles = await CountByAsync(connection, "SELECT role,count(*) FROM scfd.subject_relations GROUP BY 1", ct),
             Flags = flags,
-            Merged = (long)(await PostSql.ScalarAsync(connection, null, "SELECT count(*) FROM scfd.subjects WHERE merged_into IS NOT NULL", ct))!,
-            KeptApart = (long)(await PostSql.ScalarAsync(connection, null, "SELECT count(*) FROM scfd.subject_keep_apart", ct))!,
-            Queued = (long)(await PostSql.ScalarAsync(connection, null, "SELECT count(*) FROM scfd.post_work WHERE kind=@kind", ct,
+            Merged = (long)(await connection.ScalarAsync(null, "SELECT count(*) FROM scfd.subjects WHERE merged_into IS NOT NULL", ct))!,
+            KeptApart = (long)(await connection.ScalarAsync(null, "SELECT count(*) FROM scfd.subject_keep_apart", ct))!,
+            Queued = (long)(await connection.ScalarAsync(null, "SELECT count(*) FROM scfd.post_work WHERE kind=@kind", ct,
                 ("kind", SubjectConstants.WorkKind)))!,
         };
     }
@@ -484,7 +483,7 @@ internal static class PostgresSubjectRepository
     private static async Task<SortedDictionary<string, long>> CountByAsync(NpgsqlConnection connection, string sql, CancellationToken ct)
     {
         var counts = new SortedDictionary<string, long>(StringComparer.Ordinal);
-        await using var command = PostSql.Command(connection, null, sql);
+        await using var command = connection.Command(null, sql);
         await using var reader = await command.ExecuteReaderAsync(ct);
         while (await reader.ReadAsync(ct))
             counts[reader.GetString(0)] = reader.GetInt64(1);

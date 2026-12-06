@@ -1,5 +1,6 @@
 using Npgsql;
 using WoW.Two.Sdk.Beta.Be.Scfd.Posts;
+using WoW.Two.Sdk.Beta.Be.Scfd.Module.Persistence;
 
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Posts;
 
@@ -11,7 +12,7 @@ internal static class PostRevisionLog
     /// <summary>Reads a post's stored base and revision before a write changes them.</summary>
     internal static async Task<(string Base, int Revision)?> ReadAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid postId, CancellationToken ct)
     {
-        await using var command = PostSql.Command(connection, transaction,
+        await using var command = connection.Command(transaction,
             "SELECT base::text,revision FROM scfd.posts WHERE id=@post",
             ("post", postId));
         await using var reader = await command.ExecuteReaderAsync(ct);
@@ -29,7 +30,7 @@ internal static class PostRevisionLog
     /// <param name="ct">The token that cancels the call.</param>
     internal static Task<int> RecordAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid postId,
         (string Base, int Revision)? previous, DateTimeOffset now, CancellationToken ct) =>
-        PostSql.ExecuteAsync(connection, transaction, """
+        connection.ExecuteAsync(transaction, """
             INSERT INTO scfd.post_revisions(post_id,revision,at,updated_fields)
             SELECT p.id,p.revision,@now,
                 CASE WHEN @created THEN ARRAY[CAST(@createdName AS text)] ELSE ARRAY(

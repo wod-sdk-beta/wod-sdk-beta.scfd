@@ -6,6 +6,7 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Module.Engine;
 using WoW.Two.Sdk.Beta.Be.Scfd.Pipelines;
 using WoW.Two.Sdk.Beta.Be.Scfd.Registration;
 using WoW.Two.Sdk.Beta.Be.Scfd.Runs;
+using WoW.Two.Sdk.Beta.Be.Scfd.Module.Persistence;
 
 namespace Scfd.Tests.Integration.Engine;
 
@@ -91,7 +92,7 @@ public sealed class PostSourceRunPagesTests
     {
         await using var connection = new NpgsqlConnection(connectionString);
         await connection.OpenAsync();
-        await using var command = EngineSql.Command(connection, null, "EXPLAIN (FORMAT JSON) " + ModuleRunBroker.PostSourceRunPageSql,
+        await using var command = connection.Command(null, "EXPLAIN (FORMAT JSON) " + ModuleRunBroker.PostSourceRunPageSql,
             ("source", postSourceId), ("pipeline", null), ("attention", attention), ("queued", after?.QueuedAtUtc), ("after", after?.Id),
             ("take", PostSourceRunQuery.DefaultPageSize + 1));
         using var plan = JsonDocument.Parse((string)(await command.ExecuteScalarAsync())!);

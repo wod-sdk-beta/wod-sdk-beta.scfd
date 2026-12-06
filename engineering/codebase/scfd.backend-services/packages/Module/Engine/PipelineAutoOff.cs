@@ -61,7 +61,7 @@ public sealed class PipelineAutoOff(
     {
         int? own;
         DateTimeOffset? since;
-        await using (NpgsqlCommand lockRow = EngineSql.Command(connection, transaction,
+        await using (NpgsqlCommand lockRow = connection.Command(transaction,
             "SELECT auto_off_after,failures_since FROM scfd.pipelines WHERE id=@pipeline FOR UPDATE", ("pipeline", pipelineId)))
         {
             await using NpgsqlDataReader reader = await lockRow.ExecuteReaderAsync(ct);
@@ -81,7 +81,7 @@ public sealed class PipelineAutoOff(
         Guid newest = Guid.Empty;
         string? reason = null;
         int seen = 0;
-        await using (NpgsqlCommand runs = EngineSql.Command(connection, transaction,
+        await using (NpgsqlCommand runs = connection.Command(transaction,
             $"""
             SELECT v.id,v.verdict,v.fetch_outcome FROM (
                 SELECT r.id,r.queued_at,r.fetch_outcome,r.status,{Verdict} AS verdict
@@ -107,7 +107,7 @@ public sealed class PipelineAutoOff(
             return false;
 
         var kinds = new List<string>();
-        await using (NpgsqlCommand off = EngineSql.Command(connection, transaction,
+        await using (NpgsqlCommand off = connection.Command(transaction,
             $"""
             UPDATE scfd.schedules SET is_enabled=false,next_due_at=NULL
             WHERE pipeline_id=@pipeline AND kind IN ({Kinds}) AND is_enabled AND mode<>'manual' RETURNING kind
@@ -121,7 +121,7 @@ public sealed class PipelineAutoOff(
         if (kinds.Count == 0)
             return false;
 
-        await EngineSql.ExecuteAsync(connection, transaction,
+        await connection.ExecuteAsync(transaction,
             """
             UPDATE scfd.pipelines SET auto_off_at=@now,auto_off_run_id=@run,auto_off_failures=@failures,auto_off_reason=@reason
             WHERE id=@pipeline
@@ -141,7 +141,7 @@ public sealed class PipelineAutoOff(
         await using NpgsqlConnection connection = await database.OpenConnectionAsync(ct);
         await using NpgsqlTransaction transaction = await connection.BeginTransactionAsync(ct);
         // The scheduler's gate comes first, as in the stage save and the pipeline update, and nothing is held before it.
-        await EngineSql.ExecuteAsync(connection, transaction, AdvisoryLocks.LockScheduler, ct);
+        await connection.ExecuteAsync(transaction, AdvisoryLocks.LockScheduler, ct);
         await TurnOffIfDueAsync(connection, transaction, pipelineId, clock.GetUtcNow(), ct);
         await transaction.CommitAsync(ct);
     }
@@ -155,7 +155,7 @@ public sealed class PipelineAutoOff(
     /// <returns>A task that completes when the row is written.</returns>
     internal static Task ResumeAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid pipelineId, DateTimeOffset now,
         CancellationToken ct) =>
-        EngineSql.ExecuteAsync(connection, transaction,
+        connection.ExecuteAsync(transaction,
             """
             UPDATE scfd.pipelines SET failures_since=@now,auto_off_at=NULL,auto_off_run_id=NULL,auto_off_failures=NULL,auto_off_reason=NULL
             WHERE id=@pipeline
@@ -171,7 +171,7 @@ public sealed class PipelineAutoOff(
         int? own;
         DateTimeOffset? since;
         PipelineAutoOffModel? record = null;
-        await using (NpgsqlCommand row = EngineSql.Command(connection, null,
+        await using (NpgsqlCommand row = connection.Command(null,
             """
             SELECT auto_off_after,failures_since,auto_off_at,auto_off_run_id,auto_off_failures,auto_off_reason
             FROM scfd.pipelines WHERE id=@pipeline
@@ -194,7 +194,7 @@ public sealed class PipelineAutoOff(
         }
 
         int failures = 0;
-        await using (NpgsqlCommand runs = EngineSql.Command(connection, null,
+        await using (NpgsqlCommand runs = connection.Command(null,
             $"""
             SELECT v.verdict FROM (
                 SELECT r.queued_at,r.id,{Verdict} AS verdict
@@ -222,7 +222,7 @@ public sealed class PipelineAutoOff(
 
         await using (NpgsqlConnection connection = await database.OpenConnectionAsync(ct))
         {
-            if (await EngineSql.ExecuteAsync(connection, null, "UPDATE scfd.pipelines SET auto_off_after=@after WHERE id=@pipeline", ct,
+            if (await connection.ExecuteAsync(null, "UPDATE scfd.pipelines SET auto_off_after=@after WHERE id=@pipeline", ct,
                 ("after", after), ("pipeline", pipelineId)) == 0)
                 return Result<PipelineAutoOffState>.Fail(RegistrationErrors.PipelineNotFound(pipelineId));
         }

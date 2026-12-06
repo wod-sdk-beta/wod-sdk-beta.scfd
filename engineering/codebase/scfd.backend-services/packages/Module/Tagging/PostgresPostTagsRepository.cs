@@ -65,7 +65,7 @@ internal static class PostgresPostTagsRepository
         var keys = new HashSet<string>(StringComparer.Ordinal);
         var lines = new List<string>();
         await using var connection = await dataSource.OpenConnectionAsync(ct);
-        await using var command = PostSql.Command(connection, null,
+        await using var command = connection.Command(null,
             "SELECT key,label FROM scfd.taxonomy_nodes WHERE is_active ORDER BY key COLLATE \"C\"");
         await using var reader = await command.ExecuteReaderAsync(ct);
         while (await reader.ReadAsync(ct))
@@ -85,7 +85,7 @@ internal static class PostgresPostTagsRepository
         ModelProcessingMode mode;
         string? section, sectionUrl;
         Guid? postSourceId;
-        await using (var command = PostSql.Command(connection, null, $"""
+        await using (var command = connection.Command(null, $"""
                          SELECT p.merged_into IS NULL AND p.purged_at IS NULL,{ModeSql},section.name,section.url,section.post_source_id
                          FROM scfd.posts p
                          LEFT JOIN LATERAL (
@@ -119,7 +119,7 @@ internal static class PostgresPostTagsRepository
     internal static async Task<PostEnvelope?> ReadDeliveredBaseAsync(NpgsqlDataSource dataSource, Guid postId, int revision, CancellationToken ct)
     {
         await using var connection = await dataSource.OpenConnectionAsync(ct);
-        var json = await PostSql.ScalarAsync(connection, null, """
+        var json = await connection.ScalarAsync(null, """
             SELECT (payload->'base')::text FROM scfd.subscription_event
             WHERE post_id=@post AND revision=@revision AND payload->'base' IS NOT NULL ORDER BY id LIMIT 1
             """, ct, ("post", postId), ("revision", revision));
@@ -133,7 +133,7 @@ internal static class PostgresPostTagsRepository
     {
         var claims = new List<PostTagsClaim>();
         await using var connection = await dataSource.OpenConnectionAsync(ct);
-        await using var command = PostSql.Command(connection, null, """
+        await using var command = connection.Command(null, """
             UPDATE scfd.post_work w SET lease_owner=@owner,lease_until=@until,attempts=w.attempts+1
             FROM (SELECT post_id FROM scfd.post_work
                   WHERE kind=@kind AND not_before<=@now AND (lease_until IS NULL OR lease_until<@now)
@@ -154,7 +154,7 @@ internal static class PostgresPostTagsRepository
     internal static async Task DropAsync(NpgsqlDataSource dataSource, PostTagsClaim claim, CancellationToken ct)
     {
         await using var connection = await dataSource.OpenConnectionAsync(ct);
-        await PostSql.ExecuteAsync(connection, null, """
+        await connection.ExecuteAsync(null, """
             DELETE FROM scfd.post_work WHERE post_id=@post AND kind=@kind AND content_hash=@hash;
             UPDATE scfd.post_work SET lease_owner=NULL,lease_until=NULL WHERE post_id=@post AND kind=@kind
             """, ct, ("post", claim.PostId), ("kind", PostTagsConstants.WorkKind), ("hash", claim.ContentHash));
@@ -167,7 +167,7 @@ internal static class PostgresPostTagsRepository
         await using var connection = await dataSource.OpenConnectionAsync(ct);
         string hash = PostTagsContent.SqlHash("p.base");
 
-        return await PostSql.ExecuteAsync(connection, null, $"""
+        return await connection.ExecuteAsync(null, $"""
             INSERT INTO scfd.post_work(post_id,kind,content_hash,queued_at,not_before)
             SELECT p.id,@kind,{hash},@now,@now FROM scfd.posts p
             WHERE p.merged_into IS NULL AND p.purged_at IS NULL
@@ -201,7 +201,7 @@ internal static class PostgresPostTagsRepository
             WHERE t.status='done' AND t.created_at>=@since AND (d->>'primary')::boolean AND COALESCE(t.prompt_hash,'') NOT LIKE 'rule:%' GROUP BY 1
             """, since, ct);
         var flags = new List<PostTagsFlagCount>();
-        await using (var command = PostSql.Command(connection, null, """
+        await using (var command = connection.Command(null, """
                          SELECT f->>'field',f->>'proposed',count(*) FROM scfd.post_tags t,jsonb_array_elements(t.flags) f
                          WHERE t.status='done' AND t.created_at>=@since AND COALESCE(t.prompt_hash,'') NOT LIKE 'rule:%' GROUP BY 1,2 ORDER BY 3 DESC,1,2 LIMIT 50
                          """, ("since", since)))
@@ -211,7 +211,7 @@ internal static class PostgresPostTagsRepository
                 {
                     Field = reader.GetString(0), Proposed = reader.IsDBNull(1) ? null : reader.GetString(1), Count = reader.GetInt64(2),
                 });
-        var queued = (long)(await PostSql.ScalarAsync(connection, null, "SELECT count(*) FROM scfd.post_work WHERE kind=@kind", ct,
+        var queued = (long)(await connection.ScalarAsync(null, "SELECT count(*) FROM scfd.post_work WHERE kind=@kind", ct,
             ("kind", PostTagsConstants.WorkKind)))!;
 
         return new PostTagsReportModel
@@ -229,7 +229,7 @@ internal static class PostgresPostTagsRepository
     private static async Task<IReadOnlyDictionary<string, long>> CountByAsync(NpgsqlConnection connection, string sql, DateTimeOffset since, CancellationToken ct)
     {
         var counts = new SortedDictionary<string, long>(StringComparer.Ordinal);
-        await using var command = PostSql.Command(connection, null, sql, ("since", since));
+        await using var command = connection.Command(null, sql, ("since", since));
         await using var reader = await command.ExecuteReaderAsync(ct);
         while (await reader.ReadAsync(ct))
             counts[reader.IsDBNull(0) ? "none" : reader.GetString(0)] = reader.GetInt64(1);

@@ -192,7 +192,7 @@ internal sealed partial class ModulePostSourceOverviewBroker(
     /// <summary>Turns JIT compilation off for the rest of the transaction: a list scan's estimate passes the JIT thresholds,
     /// and compiling it costs more than the scan it speeds up.</summary>
     private static Task<int> WithoutJitAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, CancellationToken ct) =>
-        PostSql.ExecuteAsync(connection, transaction, "SET LOCAL jit = off", ct);
+        connection.ExecuteAsync(transaction, "SET LOCAL jit = off", ct);
 
     /// <summary>The column of <see cref="ReadPosts"/> that tells whether the post's title or text holds the search.</summary>
     private const int SearchHitColumn = 24;
@@ -232,7 +232,7 @@ internal sealed partial class ModulePostSourceOverviewBroker(
     /// places are left out.</summary>
     private static NpgsqlCommand ReadPosts(NpgsqlConnection connection, NpgsqlTransaction? transaction, PostSourceModel source,
         int limit, Guid[] ids, Guid? exact, string search, DateTimeOffset asOf, bool media, bool listing) =>
-        PostSql.Command(connection, transaction, ids.Length == 0 && exact is null && !media ? ScanPostsSql : PostsSql,
+        connection.Command(transaction, ids.Length == 0 && exact is null && !media ? ScanPostsSql : PostsSql,
             ("source", source.Id), ("limit", limit), ("images", PostSourceConstants.MaxPostImages),
             ("asset_prefix", $"/api/post-sources/{source.Id:D}/{PostSourceRouteConstants.Assets}/"), ("as_of", asOf),
             ("ids", ids), ("exact", exact.HasValue), ("post_id", exact ?? Guid.Empty), ("search", search), ("media", media), ("listing", listing));
@@ -351,7 +351,7 @@ internal sealed partial class ModulePostSourceOverviewBroker(
     private static async Task<Dictionary<Guid, Guid>> FaviconsAsync(NpgsqlConnection connection, CancellationToken ct)
     {
         var icons = new Dictionary<Guid, Guid>();
-        await using var command = PostSql.Command(connection, null, """
+        await using var command = connection.Command(null, """
             SELECT a.post_source_id,a.id FROM scfd.source_assets a JOIN scfd.post_sources s ON s.id=a.post_source_id
             WHERE a.kind='favicon' AND a.file_id IS NOT NULL
             """);
@@ -367,11 +367,11 @@ internal sealed partial class ModulePostSourceOverviewBroker(
     {
         await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
 
-        if (await PostSql.ScalarAsync(connection, null, "SELECT 1 FROM scfd.posts WHERE id=@post",
+        if (await connection.ScalarAsync(null, "SELECT 1 FROM scfd.posts WHERE id=@post",
                 cancellationToken, ("post", postId)) is null)
             return Result<IReadOnlyList<PostRevisionModel>>.Fail(AppErrorFactory.NotFound("Post not found in the container."));
 
-        await using var command = PostSql.Command(connection, null,
+        await using var command = connection.Command(null,
             "SELECT revision,at,updated_fields FROM scfd.post_revisions WHERE post_id=@post ORDER BY revision DESC",
             ("post", postId));
         var revisions = new List<PostRevisionModel>();
@@ -430,7 +430,7 @@ internal sealed partial class ModulePostSourceOverviewBroker(
     private static async Task<Dictionary<Guid, RunRow>> LastRunsAsync(NpgsqlConnection connection, CancellationToken ct)
     {
         var runs = new Dictionary<Guid, RunRow>();
-        await using var command = PostSql.Command(connection, null,
+        await using var command = connection.Command(null,
             $"SELECT DISTINCT ON (r.pipeline_id) {RunColumns} FROM scfd.runs r  ORDER BY r.pipeline_id,r.queued_at DESC,r.id DESC");
         await using var reader = await command.ExecuteReaderAsync(ct);
         while (await reader.ReadAsync(ct))
@@ -451,7 +451,7 @@ internal sealed partial class ModulePostSourceOverviewBroker(
     private static async Task<Dictionary<Guid, PostSourcePostFollowUpCaptureModel>> LastPostFollowUpCapturesAsync(NpgsqlConnection connection, IEnumerable<WorkKind> kinds, bool successful, CancellationToken ct)
     {
         var collects = new Dictionary<Guid, PostSourcePostFollowUpCaptureModel>();
-        await using var command = PostSql.Command(connection, null, $"""
+        await using var command = connection.Command(null, $"""
             SELECT DISTINCT ON (p.post_source_id) p.post_source_id,{RunColumns}
             FROM scfd.runs r JOIN scfd.pipelines p ON p.id=r.pipeline_id
             WHERE r.kind=ANY(@kinds)
@@ -476,7 +476,7 @@ internal sealed partial class ModulePostSourceOverviewBroker(
     private static async Task<HashSet<Guid>> ActivePostSourcesAsync(NpgsqlConnection connection, CancellationToken ct)
     {
         var sources = new HashSet<Guid>();
-        await using var command = PostSql.Command(connection, null, """
+        await using var command = connection.Command(null, """
             SELECT DISTINCT p.post_source_id FROM scfd.runs r JOIN scfd.pipelines p ON p.id=r.pipeline_id
             WHERE r.status IN ('queued','running','paused')
             """);
@@ -492,7 +492,7 @@ internal sealed partial class ModulePostSourceOverviewBroker(
     {
         var start = PostSourceOverviewRules.SeriesStart(now);
         var counts = new Dictionary<Guid, Dictionary<DateOnly, int>>();
-        await using var command = PostSql.Command(connection, null, """
+        await using var command = connection.Command(null, """
             SELECT post_source_id,CAST(first_seen_at AT TIME ZONE 'UTC' AS date),count(*)::int FROM scfd.post_links
             WHERE first_seen_at>=@from AND first_seen_at<@to
             GROUP BY 1,2
@@ -513,7 +513,7 @@ internal sealed partial class ModulePostSourceOverviewBroker(
     private static async Task<(Dictionary<Guid, int> PostSources, Dictionary<Guid, int> Sections)> PostCountsAsync(
         NpgsqlConnection connection, CancellationToken ct)
     {
-        await using var command = PostSql.Command(connection, null, """
+        await using var command = connection.Command(null, """
             SELECT f.post_source_id,r.pipeline_id,count(*)::int FROM (
                 SELECT DISTINCT ON (l.post_id,l.post_source_id) l.post_id,l.post_source_id,c.run_id
                 FROM scfd.post_links l LEFT JOIN scfd.captures c ON c.link_id=l.id
@@ -540,7 +540,7 @@ internal sealed partial class ModulePostSourceOverviewBroker(
     /// non-merged posts with a completed <c>scfd.post_tags</c> row.</summary>
     private static async Task<Dictionary<Guid, int>> ProcessedCountsAsync(NpgsqlConnection connection, CancellationToken ct)
     {
-        await using var command = PostSql.Command(connection, null, """
+        await using var command = connection.Command(null, """
             SELECT l.post_source_id,count(DISTINCT l.post_id)::int
             FROM scfd.post_links l
             JOIN scfd.posts p ON p.id=l.post_id AND p.merged_into IS NULL
@@ -554,7 +554,7 @@ internal sealed partial class ModulePostSourceOverviewBroker(
     /// <summary>Counts each pipeline's active subscriptions.</summary>
     private static async Task<Dictionary<Guid, int>> SubscribersAsync(NpgsqlConnection connection, CancellationToken ct)
     {
-        await using var command = PostSql.Command(connection, null, """
+        await using var command = connection.Command(null, """
             SELECT pipeline_id,count(*)::int FROM scfd.subscriptions
             WHERE state='active' AND pipeline_id IS NOT NULL GROUP BY pipeline_id
             """);

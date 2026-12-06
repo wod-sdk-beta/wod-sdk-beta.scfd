@@ -1,7 +1,7 @@
 using Npgsql;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module.PostExtraction;
-using WoW.Two.Sdk.Beta.Be.Scfd.Module.Posts;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module.Tagging;
+using WoW.Two.Sdk.Beta.Be.Scfd.Module.Persistence;
 
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Reprocessing;
 
@@ -32,7 +32,7 @@ internal static class PostgresReprocessingRepository
     internal static async Task<(IReadOnlyList<string> UseCases, bool IsNamed)> AskedAsync(NpgsqlConnection connection, NpgsqlTransaction? transaction,
         Guid runId, CancellationToken ct)
     {
-        await using var command = PostSql.Command(connection, transaction, "SELECT use_cases,scope FROM scfd.processing_runs WHERE id=@run",
+        await using var command = connection.Command(transaction, "SELECT use_cases,scope FROM scfd.processing_runs WHERE id=@run",
             ("run", runId));
         await using var reader = await command.ExecuteReaderAsync(ct);
 
@@ -42,7 +42,7 @@ internal static class PostgresReprocessingRepository
     /// <summary>Records a run before its rows queue.</summary>
     internal static Task InsertRunAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid runId, IReadOnlyList<string> useCases,
         RerunScope scope, string? requestedBy, DateTimeOffset now, CancellationToken ct) =>
-        PostSql.ExecuteAsync(connection, transaction, """
+        connection.ExecuteAsync(transaction, """
             INSERT INTO scfd.processing_runs(id,use_cases,scope,post_source_ids,post_ids,since,prompt_before,requested_by,created_at)
             VALUES(@run,@useCases,@scope,@sources,@posts,@since,@before,@by,@now)
             """, ct, ("run", runId), ("useCases", useCases.ToArray()), ("scope", scope.Name), ("sources", (scope.PostSourceIds ?? []).ToArray()),
@@ -51,7 +51,7 @@ internal static class PostgresReprocessingRepository
     /// <summary>Stores the counts a run queued with.</summary>
     internal static Task SaveCountsAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid runId,
         IReadOnlyDictionary<string, PostRerunCounts> counts, CancellationToken ct) =>
-        PostSql.ExecuteAsync(connection, transaction, "UPDATE scfd.processing_runs SET counts=CAST(@counts AS jsonb) WHERE id=@run", ct,
+        connection.ExecuteAsync(transaction, "UPDATE scfd.processing_runs SET counts=CAST(@counts AS jsonb) WHERE id=@run", ct,
             ("run", runId), ("counts", PostgresPostTagsRepository.Json(counts)));
 
     /// <summary>Queues one use case's posts in a run inside its transaction and counts them.</summary>
@@ -108,7 +108,7 @@ internal static class PostgresReprocessingRepository
             }
         }
 
-        await using var command = PostSql.Command(connection, transaction, $"""
+        await using var command = connection.Command(transaction, $"""
             WITH scope AS (
                 SELECT p.id,{hash} AS hash,{PostgresPostTagsRepository.ModeSql} AS mode FROM scfd.posts p {join}
                 WHERE p.merged_into IS NULL AND p.purged_at IS NULL
@@ -147,7 +147,7 @@ internal static class PostgresReprocessingRepository
         ReadRunAsync(NpgsqlDataSource dataSource, Guid runId, CancellationToken ct)
     {
         await using var connection = await dataSource.OpenConnectionAsync(ct);
-        await using var command = PostSql.Command(connection, null, """
+        await using var command = connection.Command(null, """
             SELECT scope,use_cases,since,prompt_before,requested_by,created_at,counts::text FROM scfd.processing_runs WHERE id=@run
             """, ("run", runId));
         await using var reader = await command.ExecuteReaderAsync(ct);
@@ -167,7 +167,7 @@ internal static class PostgresReprocessingRepository
     {
         await using var connection = await dataSource.OpenConnectionAsync(ct);
         var errors = new Dictionary<string, Dictionary<string, long>>(StringComparer.Ordinal);
-        await using (var command = PostSql.Command(connection, null, """
+        await using (var command = connection.Command(null, """
                          SELECT kind,last_error,count(*) FROM scfd.post_work
                          WHERE run_id=@run AND last_error IS NOT NULL AND (lease_owner IS NULL OR lease_until<@now)
                          GROUP BY 1,2 ORDER BY 3 DESC,2 LIMIT 50
@@ -181,7 +181,7 @@ internal static class PostgresReprocessingRepository
             }
 
         var progress = new SortedDictionary<string, PostRerunProgress>(StringComparer.Ordinal);
-        await using (var command = PostSql.Command(connection, null, """
+        await using (var command = connection.Command(null, """
                          SELECT kind,
                              count(*) FILTER (WHERE (lease_owner IS NULL OR lease_until<@now) AND last_error IS NULL),
                              count(*) FILTER (WHERE lease_owner IS NOT NULL AND lease_until>=@now),
@@ -237,7 +237,7 @@ internal static class PostgresReprocessingRepository
 
         var posts = new List<SampledPost>();
         await using var connection = await dataSource.OpenConnectionAsync(ct);
-        await using var command = PostSql.Command(connection, null, $"""
+        await using var command = connection.Command(null, $"""
             SELECT p.id,p.revision,{expected} FROM scfd.posts p {join}
             WHERE p.merged_into IS NULL AND p.purged_at IS NULL
               AND (btrim(COALESCE(p.base->>'title',''))<>'' OR btrim(COALESCE(p.base->>'text',''))<>'')

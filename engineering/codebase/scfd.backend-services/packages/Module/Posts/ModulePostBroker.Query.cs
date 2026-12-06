@@ -35,7 +35,7 @@ internal sealed partial class ModulePostBroker
         await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
 
         var ids = new List<Guid>();
-        await using (var command = PostSql.Command(connection, null,
+        await using (var command = connection.Command(null,
                          "SELECT id FROM scfd.posts WHERE merged_into IS NULL ORDER BY last_updated_at DESC,id DESC LIMIT @limit",
                          ("limit", limit)))
         await using (var reader = await command.ExecuteReaderAsync(cancellationToken))
@@ -46,7 +46,7 @@ internal sealed partial class ModulePostBroker
 
         // The page's posts and their links in two reads, put back in the order the first read chose.
         var rows = new Dictionary<Guid, PostModel>(ids.Count);
-        await using (var command = PostSql.Command(connection, null, $"{PostColumns} WHERE id=ANY(@posts)",
+        await using (var command = connection.Command(null, $"{PostColumns} WHERE id=ANY(@posts)",
                          ("posts", ids.ToArray())))
         await using (var reader = await command.ExecuteReaderAsync(cancellationToken))
             while (await reader.ReadAsync(cancellationToken))
@@ -55,7 +55,7 @@ internal sealed partial class ModulePostBroker
                 rows[row.Id] = row;
             }
         var links = ids.ToDictionary(id => id, _ => new List<PostLinkModel>());
-        await using (var command = PostSql.Command(connection, null,
+        await using (var command = connection.Command(null,
                          $"{LinkColumns} WHERE l.post_id=ANY(@posts) AND l.retired_at IS NULL ORDER BY l.first_seen_at,l.id",
                          ("posts", ids.ToArray())))
         await using (var reader = await command.ExecuteReaderAsync(cancellationToken))
@@ -71,7 +71,7 @@ internal sealed partial class ModulePostBroker
     internal static async Task<PostModel?> ReadPostAsync(ListingFieldMaps maps, NpgsqlConnection connection, NpgsqlTransaction? transaction, Guid postId, CancellationToken ct)
     {
         PostModel post;
-        await using (var command = PostSql.Command(connection, transaction, $"{PostColumns} WHERE id=@post",
+        await using (var command = connection.Command(transaction, $"{PostColumns} WHERE id=@post",
                          ("post", postId)))
         await using (var reader = await command.ExecuteReaderAsync(ct))
         {
@@ -80,7 +80,7 @@ internal sealed partial class ModulePostBroker
             post = ReadPostRow(reader);
         }
         var links = new List<PostLinkModel>();
-        await using (var command = PostSql.Command(connection, transaction,
+        await using (var command = connection.Command(transaction,
                          $"{LinkColumns} WHERE l.post_id=@post AND l.retired_at IS NULL ORDER BY l.first_seen_at,l.id",
                          ("post", postId)))
         await using (var reader = await command.ExecuteReaderAsync(ct))
@@ -155,7 +155,7 @@ internal sealed partial class ModulePostBroker
 
         var normalized = NormalizeText(envelope);
         var candidates = new List<Guid>();
-        await using var command = PostSql.Command(connection, transaction, """
+        await using var command = connection.Command(transaction, """
             SELECT DISTINCT p.id FROM scfd.posts p JOIN scfd.post_links l ON l.post_id=p.id
             LEFT JOIN scfd.post_texts t ON t.post_id=p.id
             LEFT JOIN scfd.link_readings r ON r.link_id=l.id
@@ -190,7 +190,7 @@ internal sealed partial class ModulePostBroker
         bool onlyIfChanged = false)
     {
         var readings = new List<(Guid LinkId, PostEnvelope Envelope)>();
-        await using (var command = PostSql.Command(connection, transaction, """
+        await using (var command = connection.Command(transaction, """
                          SELECT l.id,r.fields::text FROM scfd.post_links l JOIN scfd.post_sources s ON s.id=l.post_source_id
                          JOIN scfd.link_readings r ON r.link_id=l.id
                          WHERE l.post_id=@post AND l.retired_at IS NULL
@@ -212,7 +212,7 @@ internal sealed partial class ModulePostBroker
         resolved = PostTagsOverlay.Apply(resolved, stored.Tags);
         resolved = PostExtractionOverlay.Apply(resolved, stored.Event);
 
-        if (onlyIfChanged && await PostSql.ScalarAsync(connection, transaction,
+        if (onlyIfChanged && await connection.ScalarAsync(transaction,
                 "SELECT base=CAST(@base AS jsonb) FROM scfd.posts WHERE id=@post", ct,
                 ("base", StoreJson.Write(resolved)), ("post", postId)) is true)
             return false;
@@ -221,7 +221,7 @@ internal sealed partial class ModulePostBroker
         int matchLength = Math.Min(1000, normalizedText.Length);
         if (matchLength < normalizedText.Length && char.IsHighSurrogate(normalizedText[matchLength - 1]))
             matchLength--;
-        await PostSql.ExecuteAsync(connection, transaction, """
+        await connection.ExecuteAsync(transaction, """
             WITH rollup AS (SELECT CASE
                 WHEN NOT EXISTS(SELECT 1 FROM scfd.post_links WHERE post_id=@post AND retired_at IS NULL AND check_capability<>'none') THEN 'live'
                 WHEN EXISTS(SELECT 1 FROM scfd.post_links WHERE post_id=@post AND retired_at IS NULL AND check_capability<>'none' AND state IN ('live','relisted')) THEN 'live'
@@ -230,7 +230,7 @@ internal sealed partial class ModulePostBroker
             UPDATE scfd.posts p SET state_since=CASE WHEN p.state<>rollup.state THEN @now ELSE p.state_since END,
                 state=rollup.state FROM rollup WHERE p.id=@post
             """, ct, ("post", postId), ("now", now));
-        await PostSql.ExecuteAsync(connection, transaction, """
+        await connection.ExecuteAsync(transaction, """
             UPDATE scfd.posts SET base=CAST(@base AS jsonb),field_prov=CAST(@prov AS jsonb),kind=@kind,
                 revision=revision+@bump,last_updated_at=@now,dedup_state='settled',primary_locale=@locale
             WHERE id=@post;

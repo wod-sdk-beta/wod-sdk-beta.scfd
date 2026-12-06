@@ -2,9 +2,9 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using Npgsql;
 using WoW.Two.Sdk.Beta.Be.Scfd.Subjects;
-using WoW.Two.Sdk.Beta.Be.Scfd.Module.Posts;
 using WoW.Two.Sdk.Beta.Be.Scfd.Extraction;
 using WoW.Two.Sdk.Beta.Be.Scfd.Subjects.Enums;
+using WoW.Two.Sdk.Beta.Be.Scfd.Module.Persistence;
 
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Subjects;
 
@@ -114,7 +114,7 @@ internal static class SubjectEventLog
         CancellationToken ct)
     {
         foreach (var row in events)
-            await PostSql.ExecuteAsync(connection, transaction, """
+            await connection.ExecuteAsync(transaction, """
                 INSERT INTO scfd.subject_events(event_id,subject_id,subject_type,domain,type,occurrence_id,post_id,occurred_at,payload)
                 VALUES(@event,@subject,@subjectType,@domain,@type,@occurrence,@post,@at,CAST(@payload AS jsonb))
                 """, ct, ("event", row.EventId), ("subject", row.SubjectId), ("subjectType", row.SubjectType),

@@ -3,7 +3,6 @@ using WoW.Two.Sdk.Beta.Be.Foundation.Errors;
 using WoW.Two.Sdk.Beta.Be.Foundation.Results;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module.Engine;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module.Persistence;
-using WoW.Two.Sdk.Beta.Be.Scfd.Module.Posts;
 using WoW.Two.Sdk.Beta.Be.Scfd.Pipelines;
 using WoW.Two.Sdk.Beta.Be.Scfd.Registration;
 using WoW.Two.Sdk.Beta.Be.Scfd.Runs;
@@ -104,7 +103,7 @@ internal sealed partial class ModulePostSourceOverviewBroker
         NpgsqlConnection connection, Guid[] pipelines, CancellationToken ct)
     {
         var runs = new Dictionary<(Guid, WorkKind, bool), PostSourcePostFollowUpCaptureModel>();
-        await using var command = PostSql.Command(connection, null, $"""
+        await using var command = connection.Command(null, $"""
             SELECT r.active,{RunColumns}
             FROM unnest(@pipelines) p(id) CROSS JOIN unnest(@kinds) k(kind)
             CROSS JOIN LATERAL (
@@ -132,7 +131,7 @@ internal sealed partial class ModulePostSourceOverviewBroker
         Guid[] pipelines, CancellationToken ct)
     {
         var counts = new Dictionary<Guid, (long, long, int)>();
-        await using var command = PostSql.Command(connection, null, $"""
+        await using var command = connection.Command(null, $"""
             SELECT p.id,backlog.pending,backlog.failed,
                 (SELECT count(*)::int FROM scfd.subscriptions sub WHERE sub.pipeline_id=p.id AND sub.state='active')
             FROM unnest(@pipelines) p(id) CROSS JOIN LATERAL {PipelineStages.PostFollowUpCaptureBacklog("p.id")} backlog
@@ -149,10 +148,10 @@ internal sealed partial class ModulePostSourceOverviewBroker
     private static async Task<SummaryRuns> SummaryRunsAsync(NpgsqlConnection connection, Guid[] pipelines, DateTimeOffset now,
         CancellationToken ct)
     {
-        await using var command = PostSql.Command(connection, null, $"""
+        await using var command = connection.Command(null, $"""
             SELECT a.n,a.at,{RunColumns}
             FROM (SELECT count(*)::int AS n,max(finished_at) AS at FROM scfd.runs
-                  WHERE pipeline_id=ANY(@pipelines) AND finished_at>=@since AND {EngineSql.RunNeedsAttention}) a
+                  WHERE pipeline_id=ANY(@pipelines) AND finished_at>=@since AND {RunSqlConstants.NeedsAttention}) a
             LEFT JOIN LATERAL (
                 SELECT x.* FROM scfd.runs x
                 WHERE x.pipeline_id=ANY(@pipelines) AND x.kind=ANY(@details) AND x.status IN ('completed','partial')
@@ -175,7 +174,7 @@ internal sealed partial class ModulePostSourceOverviewBroker
         var first = PostSourceSummaryRules.FirstDay(now);
         var from = new DateTimeOffset(first.ToDateTime(TimeOnly.MinValue), TimeSpan.Zero);
         var days = new SortedDictionary<DateOnly, (Dictionary<WorkKind, int> Runs, int Failed, int NewPosts)>();
-        await using var command = PostSql.Command(connection, null, $"""
+        await using var command = connection.Command(null, $"""
             SELECT CAST(r.finished_at AT TIME ZONE 'UTC' AS date),r.kind,count(*)::int,(count(*) FILTER (WHERE r.status='failed'))::int,0
             FROM scfd.runs r
             WHERE r.pipeline_id=ANY(@pipelines) AND r.finished_at>=@from AND r.finished_at<@to AND r.kind=ANY(@kinds)

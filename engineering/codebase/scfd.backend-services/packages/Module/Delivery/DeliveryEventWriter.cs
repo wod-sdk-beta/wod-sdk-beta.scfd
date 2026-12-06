@@ -6,7 +6,6 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Delivery;
 using WoW.Two.Sdk.Beta.Be.Scfd.Delivery.Enums;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module.Catalog;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module.Persistence;
-using WoW.Two.Sdk.Beta.Be.Scfd.Module.Posts;
 using WoW.Two.Sdk.Beta.Be.Scfd.Posts;
 using WoW.Two.Sdk.Beta.Be.Scfd.Pipelines;
 
@@ -21,7 +20,7 @@ internal static class DeliveryEventWriter
     internal static async Task AppendAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, PostModel post, DeliveryEventType type, Guid? runId, Guid? linkId, DateTimeOffset at, DeliveryPostFilters filters, CancellationToken ct)
     {
         var subscriptions = new List<(Guid Id, string? FilterKey, bool WasSeen, string? State, bool IsUnmatched, Guid PostSourceId, PipelineScope Scope, string? Received)>();
-        await using (var command = PostSql.Command(connection, transaction, """
+        await using (var command = connection.Command(transaction, """
                          SELECT s.id,s.filter_key,previous.id IS NOT NULL,previous.payload->>'state',COALESCE(revision.type='post.unmatched',false),
                              p.post_source_id,p.scope::text,CASE WHEN CAST(@changed AS boolean) THEN previous.payload->>'base' END
                          FROM scfd.subscriptions s JOIN scfd.pipelines p ON p.id=s.pipeline_id
@@ -83,7 +82,7 @@ internal static class DeliveryEventWriter
             },
         };
         var holders = new List<(Guid Id, string? FilterKey, Guid PostSourceId, PipelineScope Scope)>();
-        await using (var command = PostSql.Command(connection, transaction, """
+        await using (var command = connection.Command(transaction, """
                          SELECT s.id,s.filter_key,p.post_source_id,p.scope::text
                          FROM scfd.subscriptions s JOIN scfd.pipelines p ON p.id=s.pipeline_id
                          WHERE s.state='active' AND EXISTS(
@@ -161,7 +160,7 @@ internal static class DeliveryEventWriter
     /// version, joins the item hash input so a second unmatch or re-match at the same revision stays a distinct item.</remarks>
     internal static Task<int> AppendOneAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid subscriptionId, PostModel post, DeliveryEventType type, Guid? runId, Guid? linkId, string reason, DateTimeOffset at, CancellationToken ct,
         string? matched = null, string? itemSuffix = null) =>
-        PostSql.ExecuteAsync(connection, transaction, $"""
+        connection.ExecuteAsync(transaction, $"""
             INSERT INTO scfd.subscription_event(subscription_id,event_id,item_id,type,post_id,post_key,revision,link_id,run_id,reason,occurred_at,payload,matched)
             SELECT @subscription,@event,@item,@type,@post,@key,@revision,@link,@run,@reason,@at,CAST(@payload AS jsonb),CAST(@matched AS jsonb)
             WHERE NOT {CatalogGate.PostOff}

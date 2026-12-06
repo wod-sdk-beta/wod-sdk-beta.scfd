@@ -1,7 +1,7 @@
 using Npgsql;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module.Subjects;
-using WoW.Two.Sdk.Beta.Be.Scfd.Module.Posts;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module.Tagging;
+using WoW.Two.Sdk.Beta.Be.Scfd.Module.Persistence;
 
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.PostExtraction;
 
@@ -38,7 +38,7 @@ internal static class PostgresPostExtractionRepository
     internal static async Task<ExtractionTags?> ReadTagsAsync(NpgsqlConnection connection, NpgsqlTransaction? transaction, Guid postId,
         byte[] contentHash, CancellationToken ct)
     {
-        await using var command = PostSql.Command(connection, transaction, """
+        await using var command = connection.Command(transaction, """
             SELECT subject_type,domains::text,about,timeframe,title_en FROM scfd.post_tags
             WHERE post_id=@post AND content_hash=@hash AND status='done'
             """, ("post", postId), ("hash", contentHash));
@@ -73,7 +73,7 @@ internal static class PostgresPostExtractionRepository
     internal static Task<int> QueueAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid postId,
         byte[] contentHash, string useCase, DateTimeOffset now, CancellationToken ct, Guid? runId = null, bool explicitRow = false,
         bool force = false) =>
-        PostSql.ExecuteAsync(connection, transaction, $"""
+        connection.ExecuteAsync(transaction, $"""
             INSERT INTO scfd.post_work(post_id,kind,content_hash,queued_at,not_before,run_id,is_explicit)
             SELECT p.id,@kind,@hash,@now,@now,CAST(@run AS uuid),@explicit FROM scfd.posts p
             WHERE p.id=@post AND p.merged_into IS NULL AND p.purged_at IS NULL
@@ -94,7 +94,7 @@ internal static class PostgresPostExtractionRepository
     {
         var claims = new List<PostExtractionClaim>();
         await using var connection = await dataSource.OpenConnectionAsync(ct);
-        await using var command = PostSql.Command(connection, null, """
+        await using var command = connection.Command(null, """
             UPDATE scfd.post_work w SET lease_owner=@owner,lease_until=@until,attempts=w.attempts+1
             FROM (SELECT post_id,kind FROM scfd.post_work
                   WHERE kind=ANY(@kinds) AND not_before<=@now AND (lease_until IS NULL OR lease_until<@now)
@@ -115,7 +115,7 @@ internal static class PostgresPostExtractionRepository
     internal static async Task DropAsync(NpgsqlDataSource dataSource, PostExtractionClaim claim, CancellationToken ct)
     {
         await using var connection = await dataSource.OpenConnectionAsync(ct);
-        await PostSql.ExecuteAsync(connection, null, """
+        await connection.ExecuteAsync(null, """
             DELETE FROM scfd.post_work WHERE post_id=@post AND kind=@kind AND content_hash=@hash;
             UPDATE scfd.post_work SET lease_owner=NULL,lease_until=NULL WHERE post_id=@post AND kind=@kind
             """, ct, ("post", claim.PostId), ("kind", claim.UseCase), ("hash", claim.ContentHash));
@@ -130,7 +130,7 @@ internal static class PostgresPostExtractionRepository
         DateTimeOffset now, bool queueSubjects, CancellationToken ct)
     {
         bool done = record.Status == "done" && record.Answer is not null;
-        await PostSql.ExecuteAsync(connection, transaction, """
+        await connection.ExecuteAsync(transaction, """
             INSERT INTO scfd.post_extractions(post_id,content_hash,use_case,revision,prompt_version,prompt_hash,
                 inference_id,model,role,answer,flags,status,error,attempts,created_at,updated_at)
             SELECT p.id,@hash,@useCase,@revision,@promptVersion,@promptHash,@inference,@model,@role,
@@ -146,7 +146,7 @@ internal static class PostgresPostExtractionRepository
             ("answer", done ? record.Answer!.Answer.GetRawText() : null),
             ("flags", PostgresPostTagsRepository.Json(done ? record.Answer!.Flags : Array.Empty<PostTagsFlag>())), ("status", record.Status),
             ("error", record.Error), ("attempts", Math.Max(1, record.Attempts)), ("now", now));
-        await PostSql.ExecuteAsync(connection, transaction, """
+        await connection.ExecuteAsync(transaction, """
             UPDATE scfd.post_work SET lease_owner=NULL,lease_until=NULL WHERE post_id=@post AND kind=@kind;
             DELETE FROM scfd.post_work WHERE post_id=@post AND kind=@kind AND content_hash=@hash AND @done;
             UPDATE scfd.post_work SET not_before=COALESCE(CAST(@retry AS timestamptz),not_before),last_error=@error
@@ -166,7 +166,7 @@ internal static class PostgresPostExtractionRepository
         await using var connection = await dataSource.OpenConnectionAsync(ct);
         string hash = PostTagsContent.SqlHash("p.base");
 
-        return await PostSql.ExecuteAsync(connection, null, $"""
+        return await connection.ExecuteAsync(null, $"""
             WITH wanted AS (SELECT * FROM unnest(CAST(@types AS text[]),CAST(@domains AS text[]))
                 AS w(subject_type,domain)),
             due AS (
@@ -203,7 +203,7 @@ internal static class PostgresPostExtractionRepository
             SELECT use_case,role,count(*) FROM scfd.post_extractions WHERE status='done' AND updated_at>=@since GROUP BY 1,2
             """, since, ct);
         var flags = PostExtractionConstants.UseCases.ToDictionary(useCase => useCase, _ => new List<PostTagsFlagCount>(), StringComparer.Ordinal);
-        await using (var command = PostSql.Command(connection, null, """
+        await using (var command = connection.Command(null, """
                          SELECT e.use_case,f->>'field',f->>'proposed',count(*) FROM scfd.post_extractions e,jsonb_array_elements(e.flags) f
                          WHERE e.status='done' AND e.updated_at>=@since GROUP BY 1,2,3 ORDER BY 4 DESC,1,2,3 LIMIT 100
                          """, ("since", since)))
@@ -215,7 +215,7 @@ internal static class PostgresPostExtractionRepository
                         Field = reader.GetString(1), Proposed = reader.IsDBNull(2) ? null : reader.GetString(2), Count = reader.GetInt64(3),
                     });
         var queued = new Dictionary<string, long>(StringComparer.Ordinal);
-        await using (var command = PostSql.Command(connection, null, "SELECT kind,count(*) FROM scfd.post_work WHERE kind=ANY(@kinds) GROUP BY 1",
+        await using (var command = connection.Command(null, "SELECT kind,count(*) FROM scfd.post_work WHERE kind=ANY(@kinds) GROUP BY 1",
                          ("kinds", PostExtractionConstants.UseCases.ToArray())))
         await using (var reader = await command.ExecuteReaderAsync(ct))
             while (await reader.ReadAsync(ct))
@@ -234,7 +234,7 @@ internal static class PostgresPostExtractionRepository
         DateTimeOffset since, CancellationToken ct)
     {
         var counts = new Dictionary<string, SortedDictionary<string, long>>(StringComparer.Ordinal);
-        await using var command = PostSql.Command(connection, null, sql, ("since", since));
+        await using var command = connection.Command(null, sql, ("since", since));
         await using var reader = await command.ExecuteReaderAsync(ct);
         while (await reader.ReadAsync(ct))
         {

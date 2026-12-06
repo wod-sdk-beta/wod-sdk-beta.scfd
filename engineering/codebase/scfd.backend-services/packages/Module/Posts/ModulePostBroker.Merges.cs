@@ -3,6 +3,7 @@ using WoW.Two.Sdk.Beta.Be.Foundation.Results;
 using WoW.Two.Sdk.Beta.Be.Scfd.Delivery.Enums;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module.Delivery;
 using WoW.Two.Sdk.Beta.Be.Scfd.Posts;
+using WoW.Two.Sdk.Beta.Be.Scfd.Module.Persistence;
 
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Posts;
 
@@ -15,14 +16,14 @@ internal sealed partial class ModulePostBroker
 
         await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
         await using var transaction = await connection.BeginTransactionAsync(cancellationToken);
-        await PostSql.LockAsync(connection, transaction, cancellationToken);
+        await connection.LockPostsAsync(transaction, cancellationToken);
         var survivor = await ReadPostAsync(listingMaps, connection, transaction, survivorId, cancellationToken);
         var loser = await ReadPostAsync(listingMaps, connection, transaction, loserId, cancellationToken);
 
         if (survivor is null || loser is null) return Missing<PostMergeModel>("Both posts must belong to the specified container.");
         if (survivor.MergedInto is not null || loser.MergedInto is not null)
             return Conflict<PostMergeModel>("A merged post must be unmerged before another merge.");
-        if (await PostSql.ScalarAsync(connection, transaction, """
+        if (await connection.ScalarAsync(transaction, """
                 SELECT 1 FROM scfd.post_merges WHERE undone_at IS NULL
                 AND (survivor_id=ANY(@posts) OR loser_id=ANY(@posts)) LIMIT 1
                 """, cancellationToken, ("posts", new[] { survivorId, loserId })) is not null)
@@ -31,7 +32,7 @@ internal sealed partial class ModulePostBroker
         var now = Now();
         var mergeId = Guid.CreateVersion7(now);
         var loserBefore = await PostRevisionLog.ReadAsync(connection, transaction, loserId, cancellationToken);
-        await PostSql.ExecuteAsync(connection, transaction, """
+        await connection.ExecuteAsync(transaction, """
             INSERT INTO scfd.post_merges(id,survivor_id,loser_id,link_ids,created_at)
             SELECT @merge,@survivor,@loser,array_agg(id),@now FROM scfd.post_links WHERE post_id=@loser;
             UPDATE scfd.post_links SET post_id=@survivor WHERE post_id=@loser;
@@ -54,11 +55,11 @@ internal sealed partial class ModulePostBroker
     {
         await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
         await using var transaction = await connection.BeginTransactionAsync(cancellationToken);
-        await PostSql.LockAsync(connection, transaction, cancellationToken);
+        await connection.LockPostsAsync(transaction, cancellationToken);
         Guid survivorId, loserId;
         Guid[] links;
         bool undone;
-        await using (var command = PostSql.Command(connection, transaction,
+        await using (var command = connection.Command(transaction,
                          "SELECT survivor_id,loser_id,link_ids,undone_at IS NOT NULL FROM scfd.post_merges WHERE id=@id",
                          ("id", mergeId)))
         await using (var reader = await command.ExecuteReaderAsync(cancellationToken))
@@ -76,7 +77,7 @@ internal sealed partial class ModulePostBroker
         }
 
         var now = Now();
-        await PostSql.ExecuteAsync(connection, transaction, """
+        await connection.ExecuteAsync(transaction, """
             UPDATE scfd.post_links SET post_id=@loser WHERE id=ANY(@links);
             UPDATE scfd.posts SET merged_into=NULL WHERE id=@loser;
             UPDATE scfd.post_merges SET undone_at=@now WHERE id=@merge;

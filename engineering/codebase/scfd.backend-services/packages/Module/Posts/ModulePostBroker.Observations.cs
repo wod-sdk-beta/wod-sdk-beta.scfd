@@ -4,6 +4,7 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Delivery.Enums;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module.Delivery;
 using WoW.Two.Sdk.Beta.Be.Scfd.Posts;
 using WoW.Two.Sdk.Beta.Be.Scfd.Steps;
+using WoW.Two.Sdk.Beta.Be.Scfd.Module.Persistence;
 
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Posts;
 
@@ -23,17 +24,17 @@ internal sealed partial class ModulePostBroker
 
         await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
         await using var transaction = await connection.BeginTransactionAsync(cancellationToken);
-        await PostSql.LockAsync(connection, transaction, cancellationToken);
+        await connection.LockPostsAsync(transaction, cancellationToken);
         var link = await FindLinkAsync(connection, transaction, postSourceId, observation.ExternalKey, cancellationToken);
 
         if (link is null) return Missing<PostModel>("Link not found in the source and container.");
-        if (runId is not null && await PostSql.ScalarAsync(connection, transaction,
+        if (runId is not null && await connection.ScalarAsync(transaction,
                 "SELECT 1 FROM scfd.runs r JOIN scfd.pipelines p ON p.id=r.pipeline_id WHERE r.id=@run AND p.post_source_id=@source", cancellationToken,
                 ("run", runId), ("source", postSourceId)) is null)
             return Invalid<PostModel>("The observation's run must belong to its source and container.");
 
         var now = Now();
-        var checkable = await PostSql.ScalarAsync(connection, transaction, """
+        var checkable = await connection.ScalarAsync(transaction, """
             SELECT 1 FROM scfd.post_links l JOIN scfd.post_sources s ON s.id=l.post_source_id
             WHERE l.id=@link AND l.check_capability<>'none' AND l.retired_at IS NULL AND s.state='active' AND s.permission IN ('open','granted')
             """, cancellationToken, ("link", link.Id)) is not null;
@@ -46,7 +47,7 @@ internal sealed partial class ModulePostBroker
             return Result<PostModel>.Ok(abstained);
         }
 
-        var logged = await PostSql.ExecuteAsync(connection, transaction, """
+        var logged = await connection.ExecuteAsync(transaction, """
             INSERT INTO scfd.link_check_log(id,link_id,checked_at,method,outcome,http_status,run_id,evidence)
             VALUES(@id,@link,@now,'direct_fetch',@outcome,@status,@run,jsonb_build_object('reason',CAST(@reason AS text)))
             ON CONFLICT(link_id,run_id) WHERE run_id IS NOT NULL DO NOTHING
@@ -62,7 +63,7 @@ internal sealed partial class ModulePostBroker
             return Result<PostModel>.Ok(replay);
         }
 
-        var missing = Convert.ToInt32(await PostSql.ScalarAsync(connection, transaction, """
+        var missing = Convert.ToInt32(await connection.ScalarAsync(transaction, """
             UPDATE scfd.link_schedule SET last_checked_at=@now,check_count=check_count+1,
                 consecutive_missing=CASE WHEN @present THEN 0 ELSE consecutive_missing+1 END,last_outcome=@outcome,
                 last_seen_at=CASE WHEN @present THEN @now ELSE last_seen_at END,next_check_at=@next,is_due=true
@@ -97,7 +98,7 @@ internal sealed partial class ModulePostBroker
     }
 
     private static Task<int> SetLinkStateAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, LinkRow link, LinkState next, string reason, Guid? runId, DateTimeOffset now, CancellationToken ct) =>
-        PostSql.ExecuteAsync(connection, transaction, """
+        connection.ExecuteAsync(transaction, """
             UPDATE scfd.post_links SET state=@state,state_since=@now,last_updated_at=@now,
                 gone_at=CASE WHEN @state='gone' THEN @now ELSE NULL END,
                 relist_count=relist_count+CASE WHEN @state='relisted' THEN 1 ELSE 0 END WHERE id=@link;

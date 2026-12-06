@@ -5,6 +5,7 @@ using WoW.Two.Sdk.Beta.Be.Foundation.Serialization;
 using WoW.Two.Sdk.Beta.Be.Scfd.Pipelines;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
 using WoW.Two.Sdk.Beta.Be.Scfd.Steps;
+using WoW.Two.Sdk.Beta.Be.Scfd.Module.Persistence;
 
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Engine;
 
@@ -36,7 +37,7 @@ internal static class PostgresProcessingRepository
     internal static async Task<bool> HasAnyDueAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, PipelineModel pipeline,
         PostSourceModel source, PipelineStageOptions stage, DateTimeOffset now, CancellationToken ct)
     {
-        await using var command = EngineSql.Command(connection, transaction, $"SELECT 1 {DueReadings} LIMIT 1",
+        await using var command = connection.Command(transaction, $"SELECT 1 {DueReadings} LIMIT 1",
             DueParameters(pipeline, source, stage, now));
 
         return await command.ExecuteScalarAsync(ct) is not null;
@@ -57,7 +58,7 @@ internal static class PostgresProcessingRepository
         var stage = frozen.Stage!;
         var inputs = new List<(Guid Capture, Guid Link, string Url)>();
         string processor = CaptureProcessors.ResultKey(frozen.Stage);
-        await using (var command = EngineSql.Command(connection, transaction,
+        await using (var command = connection.Command(transaction,
             $"SELECT reading.capture_id,link.id,link.url {DueReadings} ORDER BY reading.captured_at,reading.capture_id LIMIT @batch",
             [.. DueParameters(frozen.Pipeline, frozen.PostSource, stage, now), ("batch", stage.BatchSize)]))
         await using (var reader = await command.ExecuteReaderAsync(ct))
@@ -77,7 +78,7 @@ internal static class PostgresProcessingRepository
             if (await RunPlanner.EnqueueAsync(connection, transaction, frozen, run, target, now, ct) != RunPlanner.EnqueueResult.Enqueued)
                 continue;
 
-            await EngineSql.ExecuteAsync(connection, transaction, """
+            await connection.ExecuteAsync(transaction, """
                 INSERT INTO scfd.processing_results(capture_id,processor,link_id,run_id,next_ready_at)
                 VALUES(@capture,@processor,@link,@run,@now)
                 ON CONFLICT(capture_id,processor) DO UPDATE SET run_id=excluded.run_id WHERE scfd.processing_results.result IS NULL
@@ -88,7 +89,7 @@ internal static class PostgresProcessingRepository
     internal static async Task<bool> IsScheduledAsync(NpgsqlDataSource database, Guid runId, CancellationToken ct)
     {
         await using var connection = await database.OpenConnectionAsync(ct);
-        await using var command = EngineSql.Command(connection, null, "SELECT trigger='schedule' FROM scfd.runs WHERE id=@run", ("run", runId));
+        await using var command = connection.Command(null, "SELECT trigger='schedule' FROM scfd.runs WHERE id=@run", ("run", runId));
 
         return await command.ExecuteScalarAsync(ct) is true;
     }
@@ -97,7 +98,7 @@ internal static class PostgresProcessingRepository
         StepItem item, Guid capture, Guid link, CancellationToken ct)
     {
         await using var connection = await database.OpenConnectionAsync(ct);
-        await using var command = EngineSql.Command(connection, null, """
+        await using var command = connection.Command(null, """
             SELECT link.post_id,reading.fields::text FROM scfd.link_readings reading
             JOIN scfd.post_links link ON link.id=reading.link_id
             JOIN scfd.posts post ON post.id=link.post_id AND post.purged_at IS NULL
@@ -125,7 +126,7 @@ internal static class PostgresProcessingRepository
             Processor = processor, Model = input.Model, PromptVersion = input.PromptVersion,
         });
         await using var connection = await database.OpenConnectionAsync(ct);
-        await using var command = EngineSql.Command(connection, null, """
+        await using var command = connection.Command(null, """
             SELECT result.result::text FROM scfd.captures capture
             JOIN scfd.processing_results result ON result.capture_id=capture.id AND result.processor=@processor
             WHERE capture.link_id=@link AND capture.id<>@capture
@@ -146,7 +147,7 @@ internal static class PostgresProcessingRepository
     {
         var (capture, link) = InputIds(item);
         // Recheck after the model returns; a purge or retired link must not regain derived text.
-        await using (var visibility = EngineSql.Command(connection, transaction, """
+        await using (var visibility = connection.Command(transaction, """
             SELECT 1 FROM scfd.post_links link
             JOIN scfd.posts post ON post.id=link.post_id
             WHERE link.id=@link AND link.retired_at IS NULL AND post.purged_at IS NULL
@@ -155,7 +156,7 @@ internal static class PostgresProcessingRepository
             if (await visibility.ExecuteScalarAsync(ct) is null)
                 return 0;
 
-        return await EngineSql.ExecuteAsync(connection, transaction, """
+        return await connection.ExecuteAsync(transaction, """
             UPDATE scfd.processing_results SET result=@result::jsonb,
                 processed_at=CASE WHEN @result::jsonb IS NULL THEN NULL ELSE @now END,
                 next_ready_at=CASE WHEN @retryable THEN @retry ELSE 'infinity'::timestamptz END

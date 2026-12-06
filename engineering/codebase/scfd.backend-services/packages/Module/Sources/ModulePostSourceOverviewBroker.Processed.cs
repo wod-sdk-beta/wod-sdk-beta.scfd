@@ -7,7 +7,6 @@ using WoW.Two.Sdk.Beta.Be.Ai.Inferences;
 using WoW.Two.Sdk.Beta.Be.Foundation.Results;
 using WoW.Two.Sdk.Beta.Be.Foundation.Serialization;
 using WoW.Two.Sdk.Beta.Be.Scfd.Extraction;
-using WoW.Two.Sdk.Beta.Be.Scfd.Module.Posts;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module.Tagging;
 using WoW.Two.Sdk.Beta.Be.Scfd.Pipelines;
 using WoW.Two.Sdk.Beta.Be.Scfd.Posts;
@@ -16,6 +15,7 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
 using WoW.Two.Sdk.Beta.Be.Scfd.Posts.Enums;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources.Enums;
 using WoW.Two.Sdk.Beta.Be.Scfd.Subjects.Enums;
+using WoW.Two.Sdk.Beta.Be.Scfd.Module.Persistence;
 
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Sources;
 
@@ -56,7 +56,7 @@ internal sealed partial class ModulePostSourceOverviewBroker
         await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
         await using var transaction = await connection.BeginTransactionAsync(IsolationLevel.RepeatableRead, cancellationToken);
         await WithoutJitAsync(connection, transaction, cancellationToken);
-        await using (var scan = PostSql.Command(connection, transaction, ProcessedScanSql,
+        await using (var scan = connection.Command(transaction, ProcessedScanSql,
             ("source", source.Id), ("search", search)))
         await using (var reader = await scan.ExecuteReaderAsync(cancellationToken))
             while (await reader.ReadAsync(cancellationToken))
@@ -117,7 +117,7 @@ internal sealed partial class ModulePostSourceOverviewBroker
     private static async Task<List<ProcessedRow>> ReadProcessedRowsAsync(NpgsqlConnection connection, NpgsqlTransaction? transaction,
         PostSourceModel source, Guid[] ids, CancellationToken cancellationToken)
     {
-        await using var command = PostSql.Command(connection, transaction, ProcessedSql,
+        await using var command = connection.Command(transaction, ProcessedSql,
             ("source", source.Id), ("ids", ids), ("tagsCase", PostTagsConstants.UseCase),
             ("asset_prefix", $"/api/post-sources/{source.Id:D}/{PostSourceRouteConstants.Assets}/"));
         var rows = new List<ProcessedRow>();

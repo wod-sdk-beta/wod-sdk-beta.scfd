@@ -1,6 +1,5 @@
 using Npgsql;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module.Persistence;
-using WoW.Two.Sdk.Beta.Be.Scfd.Module.Posts;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
 using WoW.Two.Sdk.Beta.Be.Scfd.Steps;
 
@@ -17,7 +16,7 @@ internal static class PostSourceHealthSql
         IReadOnlyCollection<string> hosts, CancellationToken ct)
     {
         var states = new Dictionary<string, PostSourceOverviewRules.HostState>(StringComparer.Ordinal);
-        await using var command = PostSql.Command(connection, null, """
+        await using var command = connection.Command(null, """
             SELECT h.host_key,h.min_delay_ms,h.paused_until,h.pause_reason,h.consecutive_failures,
                 l.paused_until,l.reason,COALESCE(l.failures,0)
             FROM scfd.host_state h
@@ -50,7 +49,7 @@ internal static class PostSourceHealthSql
         IReadOnlyCollection<Guid> sources, CancellationToken ct)
     {
         var refusals = new Dictionary<Guid, PostSourceRefusalModel>();
-        await using var command = PostSql.Command(connection, null, """
+        await using var command = connection.Command(null, """
             SELECT DISTINCT ON (p.post_source_id) p.post_source_id,COALESCE(r.finished_at,r.queued_at),r.fetch_outcome,r.message
             FROM scfd.runs r JOIN scfd.pipelines p ON p.id=r.pipeline_id
             WHERE p.post_source_id=ANY(@sources) AND r.fetch_outcome=ANY(@outcomes)

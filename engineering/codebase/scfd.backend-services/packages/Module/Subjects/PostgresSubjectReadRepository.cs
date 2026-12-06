@@ -2,9 +2,9 @@ using System.Globalization;
 using System.Text.Json;
 using Npgsql;
 using WoW.Two.Sdk.Beta.Be.Scfd.Subjects;
-using WoW.Two.Sdk.Beta.Be.Scfd.Module.Posts;
 using WoW.Two.Sdk.Beta.Be.Scfd.Extraction;
 using WoW.Two.Sdk.Beta.Be.Scfd.Subjects.Enums;
+using WoW.Two.Sdk.Beta.Be.Scfd.Module.Persistence;
 
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Subjects;
 
@@ -52,7 +52,7 @@ internal static class PostgresSubjectReadRepository
         string? subjectType, string? domain, int limit, CancellationToken ct)
     {
         var hits = new List<SubjectHit>();
-        await using var command = PostSql.Command(connection, null, $"""
+        await using var command = connection.Command(null, $"""
             SELECT * FROM (
                 SELECT e.id,e.subject_type,e.name,e.aliases,e.primary_domain,e.status,e.cadence,e.last_seen_at,
                     CASE WHEN CAST(@text AS text) IS NULL THEN NULL ELSE GREATEST(
@@ -84,7 +84,7 @@ internal static class PostgresSubjectReadRepository
         if (ids.Count == 0)
             return years;
 
-        await using var command = PostSql.Command(connection, null, $"""
+        await using var command = connection.Command(null, $"""
             SELECT subject_id,year,CAST(sum(occurrences) AS bigint),bool_or(predicted),CAST(sum(posts) AS bigint) FROM (
                 SELECT o.subject_id,CAST(extract(year FROM o.starts) AS integer) AS year,count(*) FILTER (WHERE NOT o.is_predicted) AS occurrences,
                     bool_or(o.is_predicted) AS predicted,CAST(0 AS bigint) AS posts
@@ -113,7 +113,7 @@ internal static class PostgresSubjectReadRepository
         if (ids.Count == 0)
             return counts;
 
-        await using var command = PostSql.Command(connection, null, $"""
+        await using var command = connection.Command(null, $"""
             SELECT e.id,
                 (SELECT count(*) FROM scfd.subject_occurrences o WHERE o.subject_id=e.id AND NOT o.is_predicted),
                 (SELECT min(o.starts) FROM scfd.subject_occurrences o WHERE o.subject_id=e.id AND o.is_predicted),
@@ -136,7 +136,7 @@ internal static class PostgresSubjectReadRepository
         string? role, int limit, string? afterKey, Guid afterPost, CancellationToken ct)
     {
         var posts = new List<(SubjectPostModel, string)>();
-        await using var command = PostSql.Command(connection, null, $"""
+        await using var command = connection.Command(null, $"""
             SELECT * FROM (
                 SELECT r.post_id,r.role,r.updates,r.occurrence_id,{PostYear} AS year,p.base->>'title' AS title,l.url,l.post_source_id,
                     COALESCE(s.display_name,s.handle) AS source,p.base->'postedAt'->>'value' AS posted,p.first_seen_at,r.created_at,
@@ -172,7 +172,7 @@ internal static class PostgresSubjectReadRepository
         string? subjectType, string? domain, CancellationToken ct)
     {
         var entries = new List<SubjectCalendarEntryModel>();
-        await using var command = PostSql.Command(connection, null, $"""
+        await using var command = connection.Command(null, $"""
             SELECT {OccurrenceColumns},e.id,e.subject_type,e.name,e.primary_domain,e.cadence,
                 (SELECT count(*) FROM scfd.subject_relations r {LivePost} WHERE r.occurrence_id=o.id)
             FROM scfd.subject_occurrences o JOIN scfd.subjects e ON e.id=o.subject_id
@@ -201,7 +201,7 @@ internal static class PostgresSubjectReadRepository
     internal static async Task<List<(ulong TransactionId, long RowId, SubjectEvent Event)>> EventsAsync(NpgsqlConnection connection, ulong afterTransaction, long afterRow, int limit, string? subjectType, string? domain, CancellationToken ct)
     {
         var events = new List<(ulong, long, SubjectEvent)>();
-        await using var command = PostSql.Command(connection, null, $"""
+        await using var command = connection.Command(null, $"""
             SELECT e.tx::text,e.id,e.event_id,e.type,e.occurred_at,e.subject_id,e.subject_type,e.domain,e.occurrence_id,e.post_id,e.payload::text
             FROM scfd.subject_events e
             WHERE e.tx < pg_snapshot_xmin(pg_current_snapshot())

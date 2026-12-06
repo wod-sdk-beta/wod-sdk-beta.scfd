@@ -1,7 +1,6 @@
 using Npgsql;
 using WoW.Two.Sdk.Beta.Be.Scfd.Delivery;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module.Persistence;
-using WoW.Two.Sdk.Beta.Be.Scfd.Module.Posts;
 using WoW.Two.Sdk.Beta.Be.Scfd.Pipelines;
 using WoW.Two.Sdk.Beta.Be.Scfd.Posts;
 
@@ -48,7 +47,7 @@ internal static class PostgresSelectorRepository
         Guid postId, CancellationToken ct)
     {
         var selectors = new List<SelectorSubscription>();
-        await using var command = PostSql.Command(connection, transaction, """
+        await using var command = connection.Command(transaction, """
             SELECT s.id,s.selector_version,s.selector::text,s.schema,s.context::text,previous.id IS NOT NULL,previous.payload->>'state',
                 COALESCE(revision.type='post.unmatched',false)
             FROM scfd.subscriptions s
@@ -76,7 +75,7 @@ internal static class PostgresSelectorRepository
         Guid subscriptionId, DateTimeOffset since, int limit, CancellationToken ct)
     {
         var candidates = new List<SelectorCandidate>();
-        await using var command = PostSql.Command(connection, transaction, """
+        await using var command = connection.Command(transaction, """
             SELECT p.id,previous.id IS NOT NULL,COALESCE(revision.type='post.unmatched',false)
             FROM scfd.posts p
             LEFT JOIN LATERAL (SELECT e.id FROM scfd.subscription_event e
@@ -100,7 +99,7 @@ internal static class PostgresSelectorRepository
     internal static async Task<SelectorScope> ReadScopeAsync(NpgsqlConnection connection, NpgsqlTransaction? transaction, IEnumerable<SubscriptionSelector> selectors, CancellationToken ct)
     {
         var publishers = new Dictionary<Guid, Guid>();
-        await using (var command = PostSql.Command(connection, transaction, "SELECT id,post_publisher_id FROM scfd.post_sources"))
+        await using (var command = connection.Command(transaction, "SELECT id,post_publisher_id FROM scfd.post_sources"))
         await using (var reader = await command.ExecuteReaderAsync(ct))
             while (await reader.ReadAsync(ct))
                 publishers[reader.GetGuid(0)] = reader.GetGuid(1);
@@ -110,7 +109,7 @@ internal static class PostgresSelectorRepository
         var sections = new Dictionary<Guid, SelectorSection>();
         if (pipelines.Length > 0)
         {
-            await using var command = PostSql.Command(connection, transaction,
+            await using var command = connection.Command(transaction,
                 "SELECT id,post_source_id,scope::text FROM scfd.pipelines WHERE id=ANY(@ids)",
                 ("ids", pipelines));
             await using var reader = await command.ExecuteReaderAsync(ct);
@@ -149,7 +148,7 @@ internal static class PostgresSelectorRepository
         if (keys.Length > 0)
         {
             var known = new HashSet<string>(StringComparer.Ordinal);
-            await using var command = PostSql.Command(connection, transaction,
+            await using var command = connection.Command(transaction,
                 "SELECT key FROM scfd.taxonomy_nodes WHERE is_active AND key = ANY(@keys)", ("keys", keys));
             await using var reader = await command.ExecuteReaderAsync(ct);
             while (await reader.ReadAsync(ct))
@@ -173,7 +172,7 @@ internal static class PostgresSelectorRepository
                 continue;
 
             var found = new HashSet<Guid>();
-            await using var command = PostSql.Command(connection, transaction, $"SELECT id FROM {table} WHERE id=ANY(@ids)",
+            await using var command = connection.Command(transaction, $"SELECT id FROM {table} WHERE id=ANY(@ids)",
                 ("ids", wanted));
             await using var reader = await command.ExecuteReaderAsync(ct);
             while (await reader.ReadAsync(ct))

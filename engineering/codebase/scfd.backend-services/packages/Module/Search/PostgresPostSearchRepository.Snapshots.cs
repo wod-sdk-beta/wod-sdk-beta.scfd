@@ -2,7 +2,6 @@ using Npgsql;
 using NpgsqlTypes;
 using WoW.Two.Sdk.Beta.Be.Scfd.Domain.Search.Enums;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module.Persistence;
-using WoW.Two.Sdk.Beta.Be.Scfd.Module.Posts;
 using WoW.Two.Sdk.Beta.Be.Scfd.Search;
 
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Search;
@@ -24,7 +23,7 @@ internal sealed partial class PostgresPostSearchRepository
     {
         await using var connection = await dataSource.OpenConnectionAsync(ct);
         await using var transaction = await connection.BeginTransactionAsync(ct);
-        await PostSql.ExecuteAsync(connection, transaction, """
+        await connection.ExecuteAsync(transaction, """
             DELETE FROM scfd.search_snapshots
             WHERE id IN (
                 SELECT id FROM scfd.search_snapshots WHERE expires_at <= @now

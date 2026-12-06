@@ -25,7 +25,7 @@ implementation. Post publishers and display names are the registry's (`Registrat
 - Summary (`ModulePostSourceOverviewBroker.Summary.cs`): one source's Overview tab, built by `PostSourceSummaryRules`
   (Abstractions) over the stage availability and Post FollowUp Capture pending count `Engine/PipelineStages` shares. It reads in
   four queries whatever the section count: each stage's last finished and active run, each section's pending and
-  subscribers, the 7-day runs needing attention (`EngineSql.RunNeedsAttention`) with the last successful details run,
+  subscribers, the 7-day runs needing attention (`RunSqlConstants.NeedsAttention`) with the last successful details run,
   and the 371 UTC days of finished stage runs and first-seen links. The overview's two health reads follow;
   `031-run-finished-index` serves the finished-time ranges. Rules: `../../../../../architecture/contract.md` §
   Sources overview.

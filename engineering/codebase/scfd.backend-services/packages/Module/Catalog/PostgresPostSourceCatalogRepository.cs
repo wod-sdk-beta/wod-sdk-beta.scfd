@@ -1,6 +1,5 @@
 using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
-using WoW.Two.Sdk.Beta.Be.Scfd.Module.Posts;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module.Persistence;
 
@@ -28,7 +27,7 @@ public sealed class PostgresPostSourceCatalogRepository([FromKeyedServices(ScfdM
     {
         var records = new Dictionary<string, CatalogRecord>(StringComparer.Ordinal);
         await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
-        await using var command = PostSql.Command(connection, null, "SELECT key,is_turned_on,updated_at,updated_by FROM scfd.catalog_sources");
+        await using var command = connection.Command(null, "SELECT key,is_turned_on,updated_at,updated_by FROM scfd.catalog_sources");
         await using var reader = await command.ExecuteReaderAsync(cancellationToken);
         while (await reader.ReadAsync(cancellationToken))
             records[reader.GetString(0)] = new CatalogRecord(reader.GetString(0), reader.GetBoolean(1), reader.GetFieldValue<DateTimeOffset>(2), reader.GetString(3));
@@ -42,7 +41,7 @@ public sealed class PostgresPostSourceCatalogRepository([FromKeyedServices(ScfdM
     {
         var stamped = new Dictionary<string, List<CatalogPostSourceRef>>(StringComparer.Ordinal);
         await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
-        await using var command = PostSql.Command(connection, null, """
+        await using var command = connection.Command(null, """
             SELECT s.catalog_key,s.id,COALESCE(s.display_name,s.handle)
             FROM scfd.post_sources s WHERE s.catalog_key IS NOT NULL ORDER BY s.catalog_key,s.family::text,s.handle,s.id
             """);
@@ -66,8 +65,8 @@ public sealed class PostgresPostSourceCatalogRepository([FromKeyedServices(ScfdM
     {
         await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
         await using var transaction = await connection.BeginTransactionAsync(cancellationToken);
-        await PostSql.ExecuteAsync(connection, transaction, AdvisoryLocks.LockScheduler, cancellationToken);
-        await PostSql.ExecuteAsync(connection, transaction, """
+        await connection.ExecuteAsync(transaction, AdvisoryLocks.LockScheduler, cancellationToken);
+        await connection.ExecuteAsync(transaction, """
             INSERT INTO scfd.catalog_sources(key,is_turned_on,updated_at,updated_by) VALUES(@key,@on,@now,@by)
             ON CONFLICT(key) DO UPDATE SET is_turned_on=EXCLUDED.is_turned_on,updated_at=EXCLUDED.updated_at,updated_by=EXCLUDED.updated_by
             WHERE scfd.catalog_sources.is_turned_on IS DISTINCT FROM EXCLUDED.is_turned_on
@@ -85,7 +84,7 @@ public sealed class PostgresPostSourceCatalogRepository([FromKeyedServices(ScfdM
             return;
 
         await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
-        await PostSql.ExecuteAsync(connection, null, "UPDATE scfd.post_sources SET catalog_key=@key,updated_at=@now WHERE id=ANY(@ids) AND catalog_key IS NULL",
+        await connection.ExecuteAsync(null, "UPDATE scfd.post_sources SET catalog_key=@key,updated_at=@now WHERE id=ANY(@ids) AND catalog_key IS NULL",
             cancellationToken, ("key", key), ("ids", postSourceIds.ToArray()), ("now", clock.GetUtcNow()));
     }
 
@@ -96,7 +95,7 @@ public sealed class PostgresPostSourceCatalogRepository([FromKeyedServices(ScfdM
     {
         await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
 
-        return await PostSql.ExecuteAsync(connection, null, """
+        return await connection.ExecuteAsync(null, """
             INSERT INTO scfd.catalog_sources(key,is_turned_on,updated_at,updated_by)
             SELECT DISTINCT s.catalog_key,true,@now,@by FROM scfd.post_sources s WHERE s.catalog_key IS NOT NULL
             ON CONFLICT(key) DO NOTHING
@@ -108,7 +107,7 @@ public sealed class PostgresPostSourceCatalogRepository([FromKeyedServices(ScfdM
     {
         var keys = new HashSet<string>(StringComparer.Ordinal);
         await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
-        await using var command = PostSql.Command(connection, null, "SELECT key FROM scfd.catalog_sources WHERE NOT is_turned_on");
+        await using var command = connection.Command(null, "SELECT key FROM scfd.catalog_sources WHERE NOT is_turned_on");
         await using var reader = await command.ExecuteReaderAsync(cancellationToken);
         while (await reader.ReadAsync(cancellationToken))
             keys.Add(reader.GetString(0));
@@ -121,11 +120,11 @@ public sealed class PostgresPostSourceCatalogRepository([FromKeyedServices(ScfdM
     {
         await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
         await using var transaction = await connection.BeginTransactionAsync(cancellationToken);
-        await PostSql.ExecuteAsync(connection, transaction, AdvisoryLocks.LockScheduler, cancellationToken);
+        await connection.ExecuteAsync(transaction, AdvisoryLocks.LockScheduler, cancellationToken);
         if (postSourceIds.Count > 0)
-            await PostSql.ExecuteAsync(connection, transaction, "UPDATE scfd.post_sources SET catalog_key=@key,updated_at=@now WHERE id=ANY(@ids) AND catalog_key IS NULL",
+            await connection.ExecuteAsync(transaction, "UPDATE scfd.post_sources SET catalog_key=@key,updated_at=@now WHERE id=ANY(@ids) AND catalog_key IS NULL",
                 cancellationToken, ("key", entryKey), ("ids", postSourceIds.ToArray()), ("now", clock.GetUtcNow()));
-        await PostSql.ExecuteAsync(connection, transaction, """
+        await connection.ExecuteAsync(transaction, """
             INSERT INTO scfd.catalog_sources(key,is_turned_on,updated_at,updated_by) VALUES(@key,true,@now,@by)
             ON CONFLICT(key) DO UPDATE SET is_turned_on=true,updated_at=EXCLUDED.updated_at,updated_by=EXCLUDED.updated_by
             WHERE @override AND NOT scfd.catalog_sources.is_turned_on

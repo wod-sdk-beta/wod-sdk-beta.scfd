@@ -31,7 +31,7 @@ internal static class RunPlanner
         CancellationToken ct,
         QueueOutcome? outcome = null)
     {
-        await using (NpgsqlCommand gate = EngineSql.Command(connection, transaction,
+        await using (NpgsqlCommand gate = connection.Command(transaction,
             "SELECT state FROM scfd.pipelines WHERE id = @id FOR UPDATE", ("id", pipeline.Id)))
         {
             if (await gate.ExecuteScalarAsync(ct) is not "active")
@@ -52,7 +52,7 @@ internal static class RunPlanner
                 automatic: scheduleId is not null) is { } processingError)
             return Result<Guid>.Fail(processingError);
 
-        await using (NpgsqlCommand active = EngineSql.Command(connection, transaction,
+        await using (NpgsqlCommand active = connection.Command(transaction,
             "SELECT id FROM scfd.runs WHERE pipeline_id = @pipeline AND kind = @kind AND status IN ('queued','running','paused')",
             ("pipeline", pipeline.Id), ("kind", SnakeCaseEnum<WorkKind>.ToText(kind))))
         {
@@ -130,7 +130,7 @@ internal static class RunPlanner
             CatalogEntry = kind == WorkKind.PostPreviewCapture && initialTarget is not null ? PostgresDiscoveryRepository.Address(initialTarget) : null,
         };
         Guid runId = Guid.CreateVersion7(now);
-        int inserted = await EngineSql.ExecuteAsync(connection, transaction,
+        int inserted = await connection.ExecuteAsync(transaction,
             """
             INSERT INTO scfd.runs(id,pipeline_id,schedule_id,kind,trigger,scheduled_for,frozen,status,steps,
                 queued_at,finished_at,fetch_outcome,completion_reason,message,new_posts)
@@ -151,7 +151,7 @@ internal static class RunPlanner
             outcome.HasFailed = inserted == 1 && !available;
         }
 
-        await using (NpgsqlCommand actual = EngineSql.Command(connection, transaction,
+        await using (NpgsqlCommand actual = connection.Command(transaction,
             "SELECT id FROM scfd.runs WHERE pipeline_id=@pipeline AND kind=@kind AND scheduled_for=@slot",
             ("pipeline", pipeline.Id), ("kind", SnakeCaseEnum<WorkKind>.ToText(kind)), ("slot", scheduledFor ?? now)))
         {
@@ -177,7 +177,7 @@ internal static class RunPlanner
         else if (kind is WorkKind.Check or WorkKind.Refresh)
         {
             var links = new List<(Guid Id, string Url, string ExternalKey)>();
-            await using (NpgsqlCommand known = EngineSql.Command(connection, transaction,
+            await using (NpgsqlCommand known = connection.Command(transaction,
                 """
                 SELECT l.id,l.url,l.external_key FROM scfd.post_links l LEFT JOIN scfd.link_schedule s ON s.link_id=l.id
                 WHERE l.post_source_id=@source AND l.retired_at IS NULL
@@ -206,7 +206,7 @@ internal static class RunPlanner
             await EnqueueAsync(connection, transaction, frozen, runId, new StepTarget { StepKey = steps[0], Target = initialTarget! }, now, ct);
         }
 
-        await EngineSql.ExecuteAsync(connection, transaction,
+        await connection.ExecuteAsync(transaction,
             """
             UPDATE scfd.runs SET status='completed',completion_reason=@reason,finished_at=@now
             WHERE id=@id AND NOT EXISTS(SELECT 1 FROM scfd.work_item WHERE run_id=@id)
@@ -288,7 +288,7 @@ internal static class RunPlanner
             && pageSteps.Contains(step.Key, StringComparer.Ordinal))
         {
             // Admission runs under the run's row lock. Count the whole frontier, including work still queued.
-            await using NpgsqlCommand count = EngineSql.Command(connection, transaction,
+            await using NpgsqlCommand count = connection.Command(transaction,
                 """
                 SELECT CASE WHEN EXISTS(SELECT 1 FROM scfd.work_item WHERE run_id=@run AND step=@step AND target=@target)
                     THEN -1 ELSE (SELECT count(*)::int FROM scfd.work_item WHERE run_id=@run AND step=ANY(@pages)) END
@@ -310,13 +310,13 @@ internal static class RunPlanner
             ? step.Requires with { Pace = new() { Gap = tuned.GapMs is { } gapMs ? TimeSpan.FromMilliseconds(gapMs) : null } }
             : step.Requires;
         var plan = new ResolvedPlan { StepKey = step.Key, HostKey = postSourceAddress.HostKey, Lane = lane, Requirements = requirements };
-        await EngineSql.ExecuteAsync(connection, transaction,
+        await connection.ExecuteAsync(transaction,
             "INSERT INTO scfd.host_state(host_key,next_allowed_at,updated_at) VALUES(@host,@now,@now) ON CONFLICT DO NOTHING", ct,
             ("host", plan.HostKey), ("now", now));
-        await EngineSql.ExecuteAsync(connection, transaction,
+        await connection.ExecuteAsync(transaction,
             "INSERT INTO scfd.host_lane(host_key,lane) VALUES(@host,@lane) ON CONFLICT DO NOTHING", ct,
             ("host", plan.HostKey), ("lane", lane));
-        int added = await EngineSql.ExecuteAsync(connection, transaction,
+        int added = await connection.ExecuteAsync(transaction,
             """
             INSERT INTO scfd.work_item(id,run_id,pipeline_id,host_key,step,lane,plan_ref,route,target,payload,
                 priority,due_at,not_before,created_at)
@@ -441,7 +441,7 @@ internal static class RunPlanner
                 new UriBuilder(address) { Fragment = string.Empty }.Uri.AbsoluteUri))), address);
         var wanted = addresses.ToHashSet(StringComparer.Ordinal);
         var known = new Dictionary<string, DateTimeOffset?>(StringComparer.Ordinal);
-        await using NpgsqlCommand command = EngineSql.Command(connection, transaction,
+        await using NpgsqlCommand command = connection.Command(transaction,
             """
             SELECT l.external_key,l.url,l.url_key,l.state,s.last_seen_at
             FROM scfd.post_links l LEFT JOIN scfd.link_schedule s ON s.link_id=l.id

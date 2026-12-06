@@ -2,8 +2,8 @@ using Microsoft.Extensions.Logging;
 using Npgsql;
 using WoW.Two.Sdk.Beta.Be.Scfd.Extraction;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module.PostExtraction;
-using WoW.Two.Sdk.Beta.Be.Scfd.Module.Posts;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module.Tagging;
+using WoW.Two.Sdk.Beta.Be.Scfd.Module.Persistence;
 
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Subjects;
 
@@ -34,7 +34,7 @@ internal static class SubjectMatchLookup
 
             answer = saved;
             var date = extract.Occurrences?.FirstOrDefault(o => o.Certainty == DateCertainty.Stated);
-            string? text = await PostSql.ScalarAsync(connection, null,
+            string? text = await connection.ScalarAsync(null,
                 "SELECT left(base->>'text',@limit) FROM scfd.posts WHERE id=@post",
                 ct, ("limit", EvidenceLimit * 2), ("post", postId)) as string;
             evidence = new(
@@ -103,7 +103,7 @@ internal static class SubjectMatchLookup
 
         DateOnly? start = SubjectDates.Parse(evidence.StartsOn, Precision(evidence.StartsOn));
         DateOnly? end = SubjectDates.Parse(evidence.EndsOn, Precision(evidence.EndsOn)) ?? start;
-        await using var command = PostSql.Command(connection, null, """
+        await using var command = connection.Command(null, """
             WITH ranked AS (
               SELECT e.*, GREATEST(
                 (SELECT max(similarity(e.name_key,k)) FROM unnest(CAST(@keys AS text[])) k),

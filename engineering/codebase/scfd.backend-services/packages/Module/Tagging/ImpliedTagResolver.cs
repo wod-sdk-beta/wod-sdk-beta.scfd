@@ -3,7 +3,6 @@ using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module.Persistence;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module.PostExtraction;
-using WoW.Two.Sdk.Beta.Be.Scfd.Module.Posts;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module.Registration;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
 using WoW.Two.Sdk.Beta.Be.Scfd.Steps;
@@ -47,7 +46,7 @@ internal sealed class ImpliedTagResolver(IServiceProvider services)
             return null;
 
         var addresses = new List<(Guid PostSourceId, string? Address)>();
-        await using (var command = PostSql.Command(connection, transaction, """
+        await using (var command = connection.Command(transaction, """
                          SELECT l.post_source_id,pl.scope->>'url'
                          FROM scfd.post_links l
                          JOIN scfd.captures c ON c.id=l.latest_capture_id AND c.captured_at=l.latest_captured_at
@@ -85,7 +84,7 @@ internal sealed class ImpliedTagResolver(IServiceProvider services)
 
         var nodes = declared.Select(implied => implied.Domain.Trim().ToLowerInvariant()).Distinct(StringComparer.Ordinal).ToArray();
         var known = new HashSet<string>(StringComparer.Ordinal);
-        await using (var command = PostSql.Command(connection, transaction,
+        await using (var command = connection.Command(transaction,
                          "SELECT key FROM scfd.taxonomy_nodes WHERE is_active AND key=ANY(@nodes)", ("nodes", nodes)))
         await using (var reader = await command.ExecuteReaderAsync(ct))
             while (await reader.ReadAsync(ct))

@@ -62,7 +62,7 @@ public sealed class PipelineStages(
             return null;
 
         await using var connection = await database.OpenConnectionAsync(ct);
-        await using var command = EngineSql.Command(connection, null, """
+        await using var command = connection.Command(null, """
             SELECT p.id FROM scfd.pipelines p JOIN scfd.post_sources s ON s.id=p.post_source_id
             WHERE s.handle=@source AND (@family::text IS NULL OR s.family::text=@family)
               AND (p.scope->>'url') IS NOT DISTINCT FROM @url::text
@@ -86,21 +86,21 @@ public sealed class PipelineStages(
         var descriptor = Describe(adapter, source);
         await using var connection = await database.OpenConnectionAsync(ct);
         var recent = new List<RunModel>();
-        await using (var command = EngineSql.Command(connection, null, $"""
+        await using (var command = connection.Command(null, $"""
             SELECT recent.* FROM (VALUES ('post_preview_capture'),('post_follow_up_capture'),('post_content_processing')) stage(kind)
             CROSS JOIN LATERAL (
-                SELECT {EngineSql.RunColumns} FROM scfd.runs WHERE pipeline_id=@pipeline AND kind=stage.kind
+                SELECT {RunSqlConstants.Columns} FROM scfd.runs WHERE pipeline_id=@pipeline AND kind=stage.kind
                 ORDER BY queued_at DESC,id DESC LIMIT 5
             ) recent ORDER BY recent.queued_at DESC,recent.id DESC
             """, ("pipeline", pipeline.Id)))
         await using (var reader = await command.ExecuteReaderAsync(ct))
         {
             while (await reader.ReadAsync(ct))
-                recent.Add(EngineSql.Run(reader));
+                recent.Add(RunMapper.ToModel(reader));
         }
         var pending = new Dictionary<WorkKind, long?>();
         long failed;
-        await using (var command = EngineSql.Command(connection, null, $"""
+        await using (var command = connection.Command(null, $"""
             SELECT (SELECT count(*) FROM scfd.catalog_pages WHERE pipeline_id=@pipeline AND completed_at IS NULL),
                    backlog.pending,backlog.failed
             FROM {PostFollowUpCaptureBacklog("@pipeline")} backlog
@@ -178,12 +178,12 @@ public sealed class PipelineStages(
 
         await using var connection = await database.OpenConnectionAsync(ct);
         await using var transaction = await connection.BeginTransactionAsync(ct);
-        await EngineSql.ExecuteAsync(connection, transaction,
+        await connection.ExecuteAsync(transaction,
             AdvisoryLocks.LockScheduler, ct);
         var kind = SnakeCaseEnum<WorkKind>.ToText(schedule.Kind);
         if (schedule.Kind == WorkKind.PostContentProcessing && schedule.IsEnabled && schedule.Mode != ScheduleMode.Manual)
         {
-            await using var command = EngineSql.Command(connection, transaction, """
+            await using var command = connection.Command(transaction, """
                 SELECT EXISTS (SELECT 1 FROM scfd.schedules
                            WHERE pipeline_id=@pipeline AND kind=@kind AND stage_options IS NOT NULL),
                        COALESCE(@disabled::boolean, (SELECT stage_options->>'isDisabled'='true'
@@ -206,7 +206,7 @@ public sealed class PipelineStages(
         }
         if ((schedule.Kind is WorkKind.PostPreviewCapture or WorkKind.PostFollowUpCapture) && schedule.IsEnabled && schedule.Mode != ScheduleMode.Manual)
         {
-            await using var command = EngineSql.Command(connection, transaction, """
+            await using var command = connection.Command(transaction, """
                 SELECT EXISTS (SELECT 1 FROM scfd.schedules
                            WHERE pipeline_id=@pipeline AND kind=@kind AND stage_options IS NOT NULL),
                        COALESCE(@disabled::boolean, (SELECT stage_options->>'isDisabled'='true'
@@ -233,7 +233,7 @@ public sealed class PipelineStages(
         var now = clock.GetUtcNow();
         bool tracksLiveness = !seedOnly && schedule.Kind is WorkKind.PostPreviewCapture or WorkKind.PostFollowUpCapture;
         bool wasLive = tracksLiveness && await IsLiveAsync(connection, transaction, pipeline.Id, kind, ct);
-        int changed = await EngineSql.ExecuteAsync(connection, transaction, """
+        int changed = await connection.ExecuteAsync(transaction, """
             INSERT INTO scfd.schedules(id,pipeline_id,kind,mode,every_interval,max_interval,cron,
                 time_zone,window_start,window_end,is_enabled,created_at,stage_options)
             VALUES(@id,@pipeline,@kind,@mode,@every,@max,@cron,@zone,@start,@end,@enabled,@now,@stage::jsonb)
@@ -272,7 +272,7 @@ public sealed class PipelineStages(
         CancellationToken ct)
     {
         await using var connection = await database.OpenConnectionAsync(ct);
-        await using var command = EngineSql.Command(connection, null, """
+        await using var command = connection.Command(null, """
             SELECT d.id,d.external_key,d.url,d.title,d.published_at,s.last_seen_at,s.catalog_url,d.detail_state,
                 d.next_detail_at,l.post_id,d.native_fields
             FROM scfd.discovery_scopes s JOIN scfd.discoveries d ON d.id=s.discovery_id
@@ -299,7 +299,7 @@ public sealed class PipelineStages(
         await using var connection = await database.OpenConnectionAsync(ct);
         string ordering = isNewestFirst ? "a.started_at DESC,a.work_item_id DESC,a.attempt DESC"
             : "a.started_at,a.work_item_id,a.attempt";
-        await using var command = EngineSql.Command(connection, null, $"""
+        await using var command = connection.Command(null, $"""
             SELECT a.work_item_id,w.step,COALESCE(w.payload->>'url',w.target),a.attempt,a.started_at,a.finished_at,
                 a.outcome,a.message,a.retry_at,a.http_status,a.discovered,a.operations
             FROM scfd.step_attempts a JOIN scfd.work_item w ON w.id=a.work_item_id
@@ -334,7 +334,7 @@ public sealed class PipelineStages(
     private static async Task<bool> IsLiveAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid pipelineId, string kind,
         CancellationToken ct)
     {
-        await using var command = EngineSql.Command(connection, transaction, """
+        await using var command = connection.Command(transaction, """
             SELECT EXISTS (SELECT 1 FROM scfd.schedules WHERE pipeline_id=@pipeline AND kind=@kind AND is_enabled AND mode<>'manual'
                 AND stage_options->>'isDisabled' IS DISTINCT FROM 'true')
             """, ("pipeline", pipelineId), ("kind", kind));

@@ -4,6 +4,7 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Module.Delivery;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module.PostExtraction;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module.Reprocessing;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module.Tagging;
+using WoW.Two.Sdk.Beta.Be.Scfd.Module.Persistence;
 
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Posts;
 
@@ -20,7 +21,7 @@ internal sealed partial class ModulePostBroker
     {
         await using var connection = await dataSource.OpenConnectionAsync(ct);
         await using var transaction = await connection.BeginTransactionAsync(ct);
-        await PostSql.LockAsync(connection, transaction, ct);
+        await connection.LockPostsAsync(transaction, ct);
         var now = Now();
         await PostgresPostExtractionRepository.WriteAsync(connection, transaction, record, now, queueSubjects, ct);
         int? revised = null;

@@ -25,14 +25,14 @@ internal sealed class ModulePostProcessingBroker(
         // One snapshot shows the post, its links and their results as of the same moment. The read takes no container
         // lock and no row lock, so it neither waits for the container's writes nor holds them up.
         await using var transaction = await connection.BeginTransactionAsync(IsolationLevel.RepeatableRead, cancellationToken);
-        await PostSql.ExecuteAsync(connection, transaction, "SET TRANSACTION READ ONLY", cancellationToken);
+        await connection.ExecuteAsync(transaction, "SET TRANSACTION READ ONLY", cancellationToken);
 
-        if (await PostSql.ScalarAsync(connection, transaction,
+        if (await connection.ScalarAsync(transaction,
                 "SELECT 1 FROM scfd.posts WHERE id=@post AND purged_at IS NULL",
                 cancellationToken, ("post", postId)) is null)
             return Result<IReadOnlyList<PostProcessingModel>>.Fail(AppErrorFactory.NotFound("The post was not found."));
 
-        await using var command = PostSql.Command(connection, transaction, """
+        await using var command = connection.Command(transaction, """
             SELECT result.capture_id,link.post_source_id,result.link_id,result.run_id,result.processor,
                    COALESCE(reading.capture_id=result.capture_id,false),result.processed_at,run.status,result.result::text,
                    result.result IS NULL AND result.next_ready_at='infinity'::timestamptz

@@ -1,7 +1,7 @@
 using System.Text.Json;
 using Npgsql;
 using WoW.Two.Sdk.Beta.Be.Scfd.Delivery;
-using WoW.Two.Sdk.Beta.Be.Scfd.Module.Posts;
+using WoW.Two.Sdk.Beta.Be.Scfd.Module.Persistence;
 
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Delivery;
 
@@ -34,7 +34,7 @@ internal static class DeliveryMediaFiles
 
         if (posts.Count == 0) return files;
 
-        await using var command = PostSql.Command(connection, null, """
+        await using var command = connection.Command(null, """
             SELECT DISTINCT ON (l.post_id,a.origin_url) l.post_id,a.origin_url,a.file_id
             FROM scfd.subscriptions s
             JOIN scfd.post_links l ON l.post_id=ANY(@posts)

@@ -24,7 +24,7 @@ internal sealed partial class ModulePostBroker
     private static async Task RefreshDuplicatesAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid linkId, DateTimeOffset now, CancellationToken ct)
     {
         var recheck = new List<Guid> { linkId };
-        await using (var command = PostSql.Command(connection, transaction, """
+        await using (var command = connection.Command(transaction, """
             DELETE FROM scfd.post_duplicates
             WHERE (link_id=@link OR reference_link_id=@link)
             RETURNING link_id
@@ -41,7 +41,7 @@ internal sealed partial class ModulePostBroker
         {
             var match = await FindContentMatchAsync(connection, transaction, member, ct);
             if (match is { } confirmed)
-                await PostSql.ExecuteAsync(connection, transaction, """
+                await connection.ExecuteAsync(transaction, """
                     INSERT INTO scfd.post_duplicates (link_id,reference_link_id,match,similarity,matched_at)
                     VALUES (@link,@reference,@match,@score,@now)
                     """, ct, ("link", member), ("reference", confirmed.LinkId),
@@ -53,7 +53,7 @@ internal sealed partial class ModulePostBroker
         Guid linkId, CancellationToken ct)
     {
         PostEnvelope incoming;
-        await using (var read = PostSql.Command(connection, transaction, """
+        await using (var read = connection.Command(transaction, """
             SELECT r.fields::text
             FROM scfd.post_links l JOIN scfd.link_readings r ON r.link_id=l.id
             WHERE l.id=@link AND l.role IN ('primary','alternate','copy') AND l.retired_at IS NULL
@@ -76,7 +76,7 @@ internal sealed partial class ModulePostBroker
             chars--;
         string prefix = normalized[..chars];
         var candidates = new List<(Guid Id, PostEnvelope Envelope, bool IsExactProjection)>();
-        await using (var command = PostSql.Command(connection, transaction, """
+        await using (var command = connection.Command(transaction, """
             WITH incoming AS MATERIALIZED (
                 SELECT id,url_key,post_id,latest_content_hash
                 FROM scfd.post_links WHERE id=@link
