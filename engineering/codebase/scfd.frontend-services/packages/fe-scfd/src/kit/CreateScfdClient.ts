@@ -144,10 +144,6 @@ export interface ScfdClient extends RegistryClient {
   getPostSourceCapabilities(id: string, signal?: AbortSignal): Promise<Result<PostSourceCapabilitiesModel, ApiFailure>>;
   listTenants(signal?: AbortSignal): Promise<Result<readonly TenantModel[], ApiFailure>>;
   registerTenant(body: { slug: string; name: string }, signal?: AbortSignal): Promise<Result<TenantModel, ApiFailure>>;
-  registerPostSource(
-    body: Readonly<Record<string, unknown>>,
-    signal?: AbortSignal,
-  ): Promise<Result<PostSourceModel, ApiFailure>>;
   declarePipeline(
     body: Readonly<Record<string, unknown>>,
     signal?: AbortSignal,
@@ -608,8 +604,6 @@ export function createScfdClient(options: RegistryClientOptions = {}): ScfdClien
       api.get(RegistrationRouteConstants.tenants, { ...signalOf(signal), decode: list<TenantModel> }),
     registerTenant: (body, signal) =>
       api.post(RegistrationRouteConstants.tenants, { body, ...signalOf(signal), decode: object<TenantModel> }),
-    registerPostSource: (body, signal) =>
-      api.post(RegistrationRouteConstants.postSources, { body, ...signalOf(signal), decode: object<PostSourceModel> }),
     declarePipeline: (body, signal) =>
       api.post(RegistrationRouteConstants.pipelines, {
         body,
