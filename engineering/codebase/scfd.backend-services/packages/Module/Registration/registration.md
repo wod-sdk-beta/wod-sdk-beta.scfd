@@ -6,7 +6,7 @@ schedules. Form 1 of the contract's core broker; Client's `ApiRegistrationBroker
 | Implements (Abstractions) | Over |
 |---|---|
 | `IRegistrationBroker` → `ModuleRegistrationBroker` (scoped, `AddScfd`) | `ScfdDbContext` (`Persistence/`) on the registry tables below |
-| `IPostSourceDeclarations` (internal; adds `DeclarePostSourceAsync` to `IPostPublisherDeclarations`), the same class | the same tables, for code inside the host |
+| `IPostSourceDeclarations` (internal; adds `DeclarePostSourceAsync` to `IPostPublisherDeclarations`), the same class | the same tables, for code inside the host; each declaration passes the gates of `RegistrationRules.ValidateDeclaredPostSource` (`robots-ignore`: Obey required, `capability-policy`: shape check, `publisher-naming`: `Validation` or `NotFound`), and a breach fails the provisioner's setup naming the source key and the rule |
 
 - No API creates a source: the contract has no register-source operation and no route carries one. Sources and their
   publishers come only from code in the host (the Ocharo and marketplace provisioners) through `IPostSourceDeclarations`,

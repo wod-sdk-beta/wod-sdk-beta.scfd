@@ -39,9 +39,12 @@
 - Every source has a publisher: `PostSourceModel.postPublisherId` is always set and no update clears it. There is no placeholder
   or site publisher derived from a handle: a declaration names its publisher
   (`../development/source-catalog.md` § Every source has a publisher).
-- The gates that ran when an operator registered a source over HTTP (the robots-ignore and capability-policy checks, the
-  operator-only publisher naming, the tenant-bound posture refusal) lived only in the removed handler; nothing replaces them,
-  since declaring is code.
+- The gates the removed registration handler ran are ported onto the declaration (`RegistrationRules.ValidateDeclaredPostSource`):
+  `robots-ignore` (every declaration must keep `RobotsPolicy` at Obey; no operator waives it), `capability-policy` (the shape
+  check of a declared capability policy), and `publisher-naming` (`Validation` when no publisher is named, `NotFound` when
+  the named one is not declared). The tenant-bound posture refusal has no meaning on a declaration: a declaration has no
+  caller and no tenant. A provisioner's setup (the boot path that declares a registry) fails on the first breach with the
+  source key and the rule: `The source 'site/olx.uz' breaks the declaration rule 'robots-ignore': ...`.
 - `modelProcessing` (`ModelProcessingMode`, migration `016`): `off` sends nothing to a model; `manual` queues nothing on
   its own, but a re-run naming posts or listing sources, an eval item or a Post Content Processing stage started by hand may; `auto` also queues on
   every write and lets scheduled Post Content Processing stages run. `PostSourceModel.isAiAllowed` stays on the wire, true unless the mode is
