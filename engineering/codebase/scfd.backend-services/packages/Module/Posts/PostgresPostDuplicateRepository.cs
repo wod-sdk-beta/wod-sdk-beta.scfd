@@ -1,5 +1,6 @@
 using Npgsql;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module.Persistence;
+using WoW.Two.Sdk.Beta.Be.Scfd.Posts;
 using WoW.Two.Sdk.Beta.Be.Scfd.Posts.Enums;
 
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Posts;
@@ -135,4 +136,9 @@ internal static class PostgresPostDuplicateRepository
             INSERT INTO scfd.post_keep_apart(left_post_id,right_post_id,created_at)
             VALUES(LEAST(@survivor,@loser),GREATEST(@survivor,@loser),@now) ON CONFLICT DO NOTHING
             """, ct, ("loser", loserId), ("links", linkIds), ("now", now), ("merge", mergeId), ("survivor", survivorId));
+
+    /// <summary>Reads the duplicate reference at <paramref name="start"/> (its link, post, url, match and similarity), or null when the link has none.</summary>
+    internal static PostDuplicateModel? ReadDuplicate(NpgsqlDataReader reader, int start) => reader.IsDBNull(start) ? null
+        : new(reader.GetGuid(start), reader.GetGuid(start + 1), reader.GetString(start + 2),
+            SnakeCaseEnum<PostDuplicateMatch>.Parse(reader.GetString(start + 3)), reader.GetFloat(start + 4));
 }

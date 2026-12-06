@@ -16,8 +16,8 @@ internal sealed partial class ModulePostBroker
         await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
         await using var transaction = await connection.BeginTransactionAsync(cancellationToken);
         await connection.LockPostsAsync(transaction, cancellationToken);
-        var survivor = await ReadPostAsync(listingMaps, connection, transaction, survivorId, cancellationToken);
-        var loser = await ReadPostAsync(listingMaps, connection, transaction, loserId, cancellationToken);
+        var survivor = await PostgresPostRepository.ReadPostAsync(listingMaps, connection, transaction, survivorId, cancellationToken);
+        var loser = await PostgresPostRepository.ReadPostAsync(listingMaps, connection, transaction, loserId, cancellationToken);
 
         if (survivor is null || loser is null) return Missing<PostMergeModel>("Both posts must belong to the specified container.");
         if (survivor.MergedInto is not null || loser.MergedInto is not null)
@@ -31,8 +31,8 @@ internal sealed partial class ModulePostBroker
         await PostgresPostDuplicateRepository.MergeAsync(connection, transaction, mergeId, survivorId, loserId, now, cancellationToken);
         await PostRevisionLog.RecordAsync(connection, transaction, loserId, loserBefore, now, cancellationToken);
         await ResolveAsync(connection, transaction, survivorId, now, true, cancellationToken);
-        var merged = (await ReadPostAsync(listingMaps, connection, transaction, loserId, cancellationToken))!;
-        var resolved = (await ReadPostAsync(listingMaps, connection, transaction, survivorId, cancellationToken))!;
+        var merged = (await PostgresPostRepository.ReadPostAsync(listingMaps, connection, transaction, loserId, cancellationToken))!;
+        var resolved = (await PostgresPostRepository.ReadPostAsync(listingMaps, connection, transaction, survivorId, cancellationToken))!;
         await DeliveryEventWriter.AppendAsync(connection, transaction, merged, DeliveryEventType.PostMerged, null, null, now, postFilters, cancellationToken);
         await DeliveryEventWriter.AppendAsync(connection, transaction, resolved, DeliveryEventType.PostChanged, null, null, now, postFilters, cancellationToken);
         await transaction.CommitAsync(cancellationToken);
@@ -63,8 +63,8 @@ internal sealed partial class ModulePostBroker
         await PostgresPostDuplicateRepository.UnmergeAsync(connection, transaction, mergeId, survivorId, loserId, links, now, cancellationToken);
         await ResolveAsync(connection, transaction, survivorId, now, true, cancellationToken);
         await ResolveAsync(connection, transaction, loserId, now, true, cancellationToken);
-        var survivor = (await ReadPostAsync(listingMaps, connection, transaction, survivorId, cancellationToken))!;
-        var loser = (await ReadPostAsync(listingMaps, connection, transaction, loserId, cancellationToken))!;
+        var survivor = (await PostgresPostRepository.ReadPostAsync(listingMaps, connection, transaction, survivorId, cancellationToken))!;
+        var loser = (await PostgresPostRepository.ReadPostAsync(listingMaps, connection, transaction, loserId, cancellationToken))!;
         await DeliveryEventWriter.AppendAsync(connection, transaction, survivor, DeliveryEventType.PostUnmerged, null, null, now, postFilters, cancellationToken);
         await DeliveryEventWriter.AppendAsync(connection, transaction, loser, DeliveryEventType.PostUnmerged, null, null, now, postFilters, cancellationToken);
         await transaction.CommitAsync(cancellationToken);

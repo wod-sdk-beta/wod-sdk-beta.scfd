@@ -25,7 +25,7 @@ internal sealed partial class ModulePostBroker
         await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
         await using var transaction = await connection.BeginTransactionAsync(cancellationToken);
         await connection.LockPostsAsync(transaction, cancellationToken);
-        var link = await FindLinkAsync(connection, transaction, postSourceId, observation.ExternalKey, cancellationToken);
+        var link = await PostgresLinkRepository.FindByExternalKeyAsync(connection, transaction, postSourceId, observation.ExternalKey, cancellationToken);
 
         if (link is null) return Missing<PostModel>("Link not found in the source and container.");
         if (runId is { } run && !await PostgresRunRepository.IsRunOfPostSourceAsync(connection, transaction, run, postSourceId, cancellationToken))
@@ -36,7 +36,7 @@ internal sealed partial class ModulePostBroker
 
         if (!checkable && observation.Signal != LinkSignal.Present)
         {
-            var abstained = (await ReadPostAsync(listingMaps, connection, transaction, link.PostId, cancellationToken))!;
+            var abstained = (await PostgresPostRepository.ReadPostAsync(listingMaps, connection, transaction, link.PostId, cancellationToken))!;
             await transaction.CommitAsync(cancellationToken);
 
             return Result<PostModel>.Ok(abstained);
@@ -46,7 +46,7 @@ internal sealed partial class ModulePostBroker
 
         if (logged == 0)
         {
-            var replay = (await ReadPostAsync(listingMaps, connection, transaction, link.PostId, cancellationToken))!;
+            var replay = (await PostgresPostRepository.ReadPostAsync(listingMaps, connection, transaction, link.PostId, cancellationToken))!;
             await transaction.CommitAsync(cancellationToken);
 
             return Result<PostModel>.Ok(replay);
@@ -67,14 +67,14 @@ internal sealed partial class ModulePostBroker
         {
             await PostgresLinkRepository.SetStateAsync(connection, transaction, link.Id, link.State, next, observation.Reason, runId, now, cancellationToken);
             await ResolveAsync(connection, transaction, link.PostId, now, true, cancellationToken);
-            var changed = (await ReadPostAsync(listingMaps, connection, transaction, link.PostId, cancellationToken))!;
+            var changed = (await PostgresPostRepository.ReadPostAsync(listingMaps, connection, transaction, link.PostId, cancellationToken))!;
             await DeliveryEventWriter.AppendAsync(connection, transaction, changed, DeliveryEventType.LinkState, runId, link.Id, now, postFilters, cancellationToken);
             await transaction.CommitAsync(cancellationToken);
 
             return Result<PostModel>.Ok(changed);
         }
 
-        var post = (await ReadPostAsync(listingMaps, connection, transaction, link.PostId, cancellationToken))!;
+        var post = (await PostgresPostRepository.ReadPostAsync(listingMaps, connection, transaction, link.PostId, cancellationToken))!;
         await transaction.CommitAsync(cancellationToken);
 
         return Result<PostModel>.Ok(post);

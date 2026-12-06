@@ -139,7 +139,7 @@ internal sealed class SubscriptionOperationsBroker(
         if (subscription is null) return Missing<SelectorExplainModel>("Subscription not found.");
         if (subscription.Selector is not { } selector)
             return Invalid<SelectorExplainModel>("Only a selector subscription has a verdict to explain.");
-        if (await ModulePostBroker.ReadPostAsync(listingMaps, connection, transaction, postId, cancellationToken) is not { } post)
+        if (await PostgresPostRepository.ReadPostAsync(listingMaps, connection, transaction, postId, cancellationToken) is not { } post)
             return Missing<SelectorExplainModel>("Post not found in the subscription's container.");
 
         var scope = await PostgresSelectorRepository.ReadScopeAsync(connection, transaction, [selector], cancellationToken);
@@ -195,7 +195,7 @@ internal sealed class SubscriptionOperationsBroker(
         int considered = 0, alreadyHeld = 0, unmatched = 0, added = 0, pending = 0;
         foreach (var (postId, isHeld) in candidates)
         {
-            if (await ModulePostBroker.ReadPostAsync(listingMaps, connection, transaction, postId, cancellationToken) is not { } post) continue;
+            if (await PostgresPostRepository.ReadPostAsync(listingMaps, connection, transaction, postId, cancellationToken) is not { } post) continue;
 
             considered++;
 

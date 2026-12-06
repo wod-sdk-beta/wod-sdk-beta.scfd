@@ -328,7 +328,7 @@ internal sealed partial class ModulePostSourceOverviewBroker(
             ImageUrls = images,
             Language = reader.IsDBNull(13) ? null : reader.GetString(13),
             Listing = reader.IsDBNull(14) ? null : ListingSummary(reader.GetString(14), url),
-            Duplicate = ModulePostBroker.ReadDuplicate(reader, 15) is { } duplicate
+            Duplicate = PostgresPostDuplicateRepository.ReadDuplicate(reader, 15) is { } duplicate
                 ? duplicate with { ReferencePostSourceId = reader.GetGuid(ReferencePostSourceColumn) } : null,
             CaptureFlags = reader.GetFieldValue<string[]>(20),
             Venue = reader.IsDBNull(21) ? null : reader.GetString(21),

@@ -21,7 +21,7 @@ internal sealed partial class ModulePostBroker
     public async Task<Result<PostModel>> GetPostAsync(Guid postId, CancellationToken cancellationToken = default)
     {
         await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
-        var post = await ReadPostAsync(listingMaps, connection, null, postId, cancellationToken);
+        var post = await PostgresPostRepository.ReadPostAsync(listingMaps, connection, null, postId, cancellationToken);
 
         return post is null ? Missing<PostModel>("Post not found in the container.") : Result<PostModel>.Ok(post);
     }
@@ -34,128 +34,12 @@ internal sealed partial class ModulePostBroker
 
         await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
 
-        var ids = new List<Guid>();
-        await using (var command = connection.Command(null,
-                         "SELECT id FROM scfd.posts WHERE merged_into IS NULL ORDER BY last_updated_at DESC,id DESC LIMIT @limit",
-                         ("limit", limit)))
-        await using (var reader = await command.ExecuteReaderAsync(cancellationToken))
-            while (await reader.ReadAsync(cancellationToken)) ids.Add(reader.GetGuid(0));
+        var ids = await PostgresPostRepository.ReadRecentIdsAsync(connection, limit, cancellationToken);
 
         if (ids.Count == 0)
             return Result<IReadOnlyList<PostModel>>.Ok([]);
 
-        return Result<IReadOnlyList<PostModel>>.Ok(await ReadPostsAsync(listingMaps, connection, null, ids, cancellationToken));
-    }
-
-    /// <summary>Reads the posts and their links in two reads, put back in the order of <paramref name="ids"/>.</summary>
-    /// <param name="maps">The listing field maps the posts' links are read with.</param>
-    /// <param name="connection">The connection that runs the reads.</param>
-    /// <param name="transaction">The transaction the reads join, or null.</param>
-    /// <param name="ids">The distinct post ids, in the order the posts come back.</param>
-    /// <param name="ct">Cancels the reads.</param>
-    /// <returns>The posts in the order of <paramref name="ids"/>; a post gone between the reads is left out.</returns>
-    internal static async Task<IReadOnlyList<PostModel>> ReadPostsAsync(ListingFieldMaps maps, NpgsqlConnection connection, NpgsqlTransaction? transaction,
-        IReadOnlyList<Guid> ids, CancellationToken ct)
-    {
-        var rows = new Dictionary<Guid, PostModel>(ids.Count);
-        await using (var command = connection.Command(transaction, $"{PostColumns} WHERE id=ANY(@posts)",
-                         ("posts", ids.ToArray())))
-        await using (var reader = await command.ExecuteReaderAsync(ct))
-            while (await reader.ReadAsync(ct))
-            {
-                var row = ReadPostRow(reader);
-                rows[row.Id] = row;
-            }
-        var links = ids.ToDictionary(id => id, _ => new List<PostLinkModel>());
-        await using (var command = connection.Command(transaction,
-                         $"{LinkColumns} WHERE l.post_id=ANY(@posts) AND l.retired_at IS NULL ORDER BY l.first_seen_at,l.id",
-                         ("posts", ids.ToArray())))
-        await using (var reader = await command.ExecuteReaderAsync(ct))
-            while (await reader.ReadAsync(ct))
-                links[reader.GetGuid(LinkPostColumn)].Add(ReadLinkRow(reader));
-
-        return ids.Where(rows.ContainsKey).Select(id => WithLinks(maps, rows[id], links[id])).ToList();
-    }
-
-    internal static async Task<PostModel?> ReadPostAsync(ListingFieldMaps maps, NpgsqlConnection connection, NpgsqlTransaction? transaction, Guid postId, CancellationToken ct)
-    {
-        PostModel post;
-        await using (var command = connection.Command(transaction, $"{PostColumns} WHERE id=@post",
-                         ("post", postId)))
-        await using (var reader = await command.ExecuteReaderAsync(ct))
-        {
-            if (!await reader.ReadAsync(ct)) return null;
-
-            post = ReadPostRow(reader);
-        }
-        var links = new List<PostLinkModel>();
-        await using (var command = connection.Command(transaction,
-                         $"{LinkColumns} WHERE l.post_id=@post AND l.retired_at IS NULL ORDER BY l.first_seen_at,l.id",
-                         ("post", postId)))
-        await using (var reader = await command.ExecuteReaderAsync(ct))
-            while (await reader.ReadAsync(ct))
-                links.Add(ReadLinkRow(reader));
-        return WithLinks(maps, post, links);
-    }
-
-    /// <summary>Selects a post row as <see cref="ReadPostRow"/> reads it; the caller adds the filter.</summary>
-    private const string PostColumns = "SELECT id,state,revision,base::text,field_prov::text,first_seen_at,last_updated_at,merged_into FROM scfd.posts";
-
-    /// <summary>Selects a link with its latest check and duplicate as <see cref="ReadLinkRow"/> reads it, and its post
-    /// at <see cref="LinkPostColumn"/>; the caller adds the filter and the order.</summary>
-    private const string LinkColumns = """
-        SELECT l.id,l.post_source_id,l.external_key,l.url,l.state,l.role,l.latest_capture_id,l.latest_captured_at,
-            s.last_checked_at,s.last_seen_at,s.next_check_at,s.last_outcome,
-            c.http_status,c.run_id,r.kind,COALESCE(s.check_count,0),(n.fields->'extras'->'source')::text,
-            dr.id,dr.post_id,dr.url,d.match,d.similarity,l.post_id,dr.post_source_id
-        FROM scfd.post_links l
-        LEFT JOIN scfd.link_schedule s ON s.link_id=l.id
-        LEFT JOIN scfd.link_readings n ON n.link_id=l.id
-        LEFT JOIN LATERAL (
-            SELECT http_status,run_id FROM scfd.link_check_log
-            WHERE link_id=l.id ORDER BY checked_at DESC,id DESC LIMIT 1
-        ) c ON true
-        LEFT JOIN scfd.runs r ON r.id=c.run_id
-        LEFT JOIN scfd.post_duplicates d ON d.link_id=l.id
-        LEFT JOIN scfd.post_links dr ON dr.id=d.reference_link_id
-             AND dr.retired_at IS NULL AND dr.url_key<>l.url_key
-        """;
-
-    /// <summary>Holds the ordinal of the link's own post in <see cref="LinkColumns"/>.</summary>
-    private const int LinkPostColumn = 22;
-
-    private static PostModel ReadPostRow(NpgsqlDataReader reader) => new()
-    {
-        Id = reader.GetGuid(0), State = Enum.Parse<PostState>(reader.GetString(1), true), Revision = reader.GetInt32(2),
-        Base = StoreJson.Read(reader.GetString(3), EmptyEnvelope()),
-        FieldSources = StoreJson.Read(reader.GetString(4), new Dictionary<string, Guid>()),
-        FirstSeenAtUtc = reader.GetFieldValue<DateTimeOffset>(5), LastUpdatedAtUtc = reader.GetFieldValue<DateTimeOffset>(6),
-        MergedInto = reader.IsDBNull(7) ? null : reader.GetGuid(7),
-    };
-
-    private static PostLinkModel ReadLinkRow(NpgsqlDataReader reader) => new()
-    {
-        Id = reader.GetGuid(0), PostSourceId = reader.GetGuid(1), ExternalKey = reader.GetString(2), Url = reader.GetString(3),
-        State = Enum.Parse<LinkState>(reader.GetString(4), true), Role = Enum.Parse<LinkRole>(reader.GetString(5), true),
-        CaptureId = reader.IsDBNull(6) ? null : reader.GetGuid(6), CapturedAtUtc = reader.IsDBNull(7) ? null : reader.GetFieldValue<DateTimeOffset>(7),
-        LastCheckedAtUtc = reader.IsDBNull(8) ? null : reader.GetFieldValue<DateTimeOffset>(8),
-        LastSeenAtUtc = reader.IsDBNull(9) ? null : reader.GetFieldValue<DateTimeOffset>(9),
-        NextCheckEligibleAtUtc = reader.IsDBNull(10) ? null : reader.GetFieldValue<DateTimeOffset>(10),
-        LastCheckOutcome = reader.IsDBNull(11) ? null : Enum.Parse<LinkSignal>(reader.GetString(11)),
-        LastCheckHttpStatus = reader.IsDBNull(12) ? null : reader.GetInt16(12),
-        LastCheckRunId = reader.IsDBNull(13) ? null : reader.GetGuid(13),
-        LastCheckRunKind = reader.IsDBNull(14) ? null : SnakeCaseEnum<WorkKind>.Parse(reader.GetString(14)),
-        CheckCount = reader.GetInt32(15),
-        SourceFields = reader.IsDBNull(16) ? null : JsonSerializer.Deserialize<JsonElement>(reader.GetString(16)),
-        Duplicate = ReadDuplicate(reader, 17) is { } duplicate ? duplicate with { ReferencePostSourceId = reader.GetGuid(23) } : null,
-    };
-
-    /// <summary>Attaches a post's links and projects its base from the link its extras came from, else its first link.</summary>
-    private static PostModel WithLinks(ListingFieldMaps maps, PostModel post, IReadOnlyList<PostLinkModel> links)
-    {
-        var sourceUrl = post.FieldSources.TryGetValue("extras", out var extraLink)
-            ? links.FirstOrDefault(link => link.Id == extraLink)?.Url : links.FirstOrDefault()?.Url;
-        return post with { Links = links, Base = ListingSchemaMapper.WithProjection(post.Base, maps, sourceUrl) };
+        return Result<IReadOnlyList<PostModel>>.Ok(await PostgresPostRepository.ReadPostsAsync(listingMaps, connection, null, ids, cancellationToken));
     }
 
     private static async Task<Guid?> FindDuplicateAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Capture capture, PostEnvelope envelope, byte[] contentHash, CancellationToken ct)
@@ -163,25 +47,9 @@ internal sealed partial class ModulePostBroker
         if (capture.Role is LinkRole.Part or LinkRole.Reply) return null;
 
         var normalized = NormalizeText(envelope);
-        var candidates = new List<Guid>();
-        await using var command = connection.Command(transaction, """
-            SELECT DISTINCT p.id FROM scfd.posts p JOIN scfd.post_links l ON l.post_id=p.id
-            LEFT JOIN scfd.post_texts t ON t.post_id=p.id
-            LEFT JOIN scfd.link_readings r ON r.link_id=l.id
-            WHERE p.merged_into IS NULL AND p.purged_at IS NULL
-              AND l.retired_at IS NULL AND l.role IN ('primary','alternate','copy')
-              AND NOT (CAST(@origin AS text) IS NOT NULL AND l.origin_key IS NOT NULL AND l.origin_key<>@origin)
-              AND (l.url_key=@url OR (CAST(@origin AS text) IS NOT NULL AND l.origin_key=@origin)
-                   OR (p.kind=@kind AND t.num_sig=@signature AND r.contacts=CAST(@contacts AS jsonb)
-                       AND ((@rich AND l.latest_content_hash=@hash) OR (@textRich AND t.text_norm_hash=@text))))
-              AND NOT EXISTS(SELECT 1 FROM scfd.post_keep_apart k WHERE (k.left_post_id=p.id OR k.right_post_id=p.id))
-            ORDER BY p.id LIMIT 2
-            """, ("url", MD5.HashData(Encoding.UTF8.GetBytes(NormalizeUrl(capture.Url)))),
-            ("origin", string.IsNullOrWhiteSpace(capture.OriginKey) ? null : capture.OriginKey), ("kind", Kind(envelope)),
-            ("rich", capture.ContentProjection.Length >= 64), ("hash", contentHash), ("textRich", normalized.Length >= 64),
-            ("text", MD5.HashData(Encoding.UTF8.GetBytes(normalized))), ("signature", NumberSignature(envelope)), ("contacts", StoreJson.Write(envelope.Contacts)));
-        await using var reader = await command.ExecuteReaderAsync(ct);
-        while (await reader.ReadAsync(ct)) candidates.Add(reader.GetGuid(0));
+        var candidates = await PostgresPostRepository.ReadDuplicateCandidatesAsync(connection, transaction, UrlKey(capture),
+            string.IsNullOrWhiteSpace(capture.OriginKey) ? null : capture.OriginKey, Kind(envelope), capture.ContentProjection.Length >= 64, contentHash,
+            normalized.Length >= 64, MD5.HashData(Encoding.UTF8.GetBytes(normalized)), NumberSignature(envelope), StoreJson.Write(envelope.Contacts), ct);
 
         return candidates.Count == 1 ? candidates[0] : null;
     }
@@ -198,15 +66,7 @@ internal sealed partial class ModulePostBroker
     private async Task<bool> ResolveAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid postId, DateTimeOffset now, bool increment, CancellationToken ct,
         bool onlyIfChanged = false)
     {
-        var readings = new List<(Guid LinkId, PostEnvelope Envelope)>();
-        await using (var command = connection.Command(transaction, """
-                         SELECT l.id,r.fields::text FROM scfd.post_links l JOIN scfd.post_sources s ON s.id=l.post_source_id
-                         JOIN scfd.link_readings r ON r.link_id=l.id
-                         WHERE l.post_id=@post AND l.retired_at IS NULL
-                         ORDER BY CASE WHEN l.state IN ('live','relisted') THEN 0 ELSE 1 END,s.authority DESC,r.captured_at DESC,l.id
-                         """, ("post", postId)))
-        await using (var reader = await command.ExecuteReaderAsync(ct))
-            while (await reader.ReadAsync(ct)) readings.Add((reader.GetGuid(0), StoreJson.Read(reader.GetString(1), EmptyEnvelope())));
+        var readings = await PostgresPostRepository.ReadReadingsAsync(connection, transaction, postId, ct);
 
         if (readings.Count == 0) return false;
 
@@ -221,37 +81,16 @@ internal sealed partial class ModulePostBroker
         resolved = PostTagsOverlay.Apply(resolved, stored.Tags);
         resolved = PostExtractionOverlay.Apply(resolved, stored.Event);
 
-        if (onlyIfChanged && await connection.ScalarAsync(transaction,
-                "SELECT base=CAST(@base AS jsonb) FROM scfd.posts WHERE id=@post", ct,
-                ("base", StoreJson.Write(resolved)), ("post", postId)) is true)
+        if (onlyIfChanged && await PostgresPostRepository.IsBaseUnchangedAsync(connection, transaction, postId, resolved, ct))
             return false;
 
         string normalizedText = NormalizeText(resolved);
         int matchLength = Math.Min(1000, normalizedText.Length);
         if (matchLength < normalizedText.Length && char.IsHighSurrogate(normalizedText[matchLength - 1]))
             matchLength--;
-        await connection.ExecuteAsync(transaction, """
-            WITH rollup AS (SELECT CASE
-                WHEN NOT EXISTS(SELECT 1 FROM scfd.post_links WHERE post_id=@post AND retired_at IS NULL AND check_capability<>'none') THEN 'live'
-                WHEN EXISTS(SELECT 1 FROM scfd.post_links WHERE post_id=@post AND retired_at IS NULL AND check_capability<>'none' AND state IN ('live','relisted')) THEN 'live'
-                WHEN EXISTS(SELECT 1 FROM scfd.post_links WHERE post_id=@post AND retired_at IS NULL AND check_capability<>'none' AND state='suspect') THEN 'suspect'
-                ELSE 'gone' END AS state)
-            UPDATE scfd.posts p SET state_since=CASE WHEN p.state<>rollup.state THEN @now ELSE p.state_since END,
-                state=rollup.state FROM rollup WHERE p.id=@post
-            """, ct, ("post", postId), ("now", now));
-        await connection.ExecuteAsync(transaction, """
-            UPDATE scfd.posts SET base=CAST(@base AS jsonb),field_prov=CAST(@prov AS jsonb),kind=@kind,
-                revision=revision+@bump,last_updated_at=@now,dedup_state='settled',primary_locale=@locale
-            WHERE id=@post;
-            INSERT INTO scfd.post_texts(post_id,locale,title,body,match_text,text_norm_hash,num_sig,link_id,updated_at)
-            VALUES(@post,@textLocale,@title,@text,@match,@hash,@signature,@link,@now)
-            ON CONFLICT(post_id,locale) DO UPDATE SET title=EXCLUDED.title,body=EXCLUDED.body,match_text=EXCLUDED.match_text,
-                text_norm_hash=EXCLUDED.text_norm_hash,num_sig=EXCLUDED.num_sig,link_id=EXCLUDED.link_id,updated_at=EXCLUDED.updated_at
-            """, ct, ("base", StoreJson.Write(resolved)), ("prov", StoreJson.Write(provenance)), ("kind", Kind(resolved)), ("bump", increment ? 1 : 0),
-            ("now", now), ("post", postId), ("locale", resolved.Language?.Code),
-            ("textLocale", resolved.Language?.Code ?? "und"), ("title", resolved.Title), ("text", resolved.Text),
-            ("match", normalizedText[..matchLength]),
-            ("hash", MD5.HashData(Encoding.UTF8.GetBytes(normalizedText))), ("signature", signature), ("link", readings[0].LinkId));
+        await PostgresPostRepository.RollUpStateAsync(connection, transaction, postId, now, ct);
+        await PostgresPostRepository.WriteResolvedAsync(connection, transaction, postId, resolved, provenance, Kind(resolved), increment ? 1 : 0, now,
+            normalizedText[..matchLength], MD5.HashData(Encoding.UTF8.GetBytes(normalizedText)), signature, readings[0].LinkId, ct);
         await PostRevisionLog.RecordAsync(connection, transaction, postId, previous, now, ct);
         await QueueTagsAsync(connection, transaction, postId, resolved, contentHash, now, ct);
         await QueueExtractionAsync(connection, transaction, postId, contentHash, now, ct);
@@ -313,5 +152,4 @@ internal sealed partial class ModulePostBroker
         .Replace("\"isYearInferred\":", "\"yearInferred\":", StringComparison.Ordinal)
         .Replace("\"isNegotiable\":", "\"negotiable\":", StringComparison.Ordinal)));
 
-    private static PostEnvelope EmptyEnvelope() => new() { Extraction = new ExtractionStamp { NormVersion = "unknown", RulesVersion = "unknown" } };
 }

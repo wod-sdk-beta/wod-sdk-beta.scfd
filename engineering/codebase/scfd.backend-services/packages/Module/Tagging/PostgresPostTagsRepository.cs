@@ -111,7 +111,7 @@ internal static class PostgresPostTagsRepository
             sectionUrl = reader.IsDBNull(3) ? null : reader.GetString(3);
             postSourceId = reader.IsDBNull(4) ? null : reader.GetGuid(4);
         }
-        var post = await ModulePostBroker.ReadPostAsync(maps, connection, null, postId, ct);
+        var post = await PostgresPostRepository.ReadPostAsync(maps, connection, null, postId, ct);
 
         return post is null ? null : new PostTagsSubject(post, current, mode, section, sectionUrl, postSourceId);
     }

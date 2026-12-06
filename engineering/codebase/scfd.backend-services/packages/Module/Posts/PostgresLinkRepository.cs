@@ -1,9 +1,14 @@
+using System.Security.Cryptography;
 using Npgsql;
 using WoW.Two.Sdk.Beta.Be.Scfd.Extraction;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module.Persistence;
 using WoW.Two.Sdk.Beta.Be.Scfd.Posts;
+using Capture = WoW.Two.Sdk.Beta.Be.Sources.Readers.Capture;
 
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Posts;
+
+/// <summary>Represents a link as a capture finds it by its source-local key: its post, latest content and state.</summary>
+internal sealed record LinkRow(Guid Id, Guid PostId, byte[]? Hash, LinkState State, DateTimeOffset? CapturedAtUtc, DateTimeOffset StateSinceUtc);
 
 /// <summary>Holds the SQL of a post link's observation: its check capability, check log, schedule, state and state events
 /// (<c>scfd.post_links</c>, <c>scfd.link_check_log</c>, <c>scfd.link_schedule</c>, <c>scfd.link_events</c>) and of its reading's evidence
@@ -104,4 +109,79 @@ internal static class PostgresLinkRepository
             """, ct, ("post", postId), ("link", linkId),
             ("warnings", StoreJson.Write(envelope.Flags.Where(flag => flag.StartsWith("source_warning:", StringComparison.Ordinal)).ToArray())),
             ("has_media", envelope.Media.Count > 0), ("media", StoreJson.Write(envelope.Media)), ("at", capturedAt), ("now", now));
+
+    /// <summary>Reads the link of a source by its source-local key, or null when the source has not seen it.</summary>
+    internal static async Task<LinkRow?> FindByExternalKeyAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid postSourceId, string externalKey,
+        CancellationToken ct)
+    {
+        await using var command = connection.Command(transaction,
+            "SELECT id,post_id,latest_content_hash,state,latest_captured_at,state_since FROM scfd.post_links WHERE post_source_id=@source AND external_key=@key",
+            ("source", postSourceId), ("key", externalKey));
+        await using var reader = await command.ExecuteReaderAsync(ct);
+
+        return await reader.ReadAsync(ct)
+            ? new LinkRow(reader.GetGuid(0), reader.GetGuid(1), reader.IsDBNull(2) ? null : reader.GetFieldValue<byte[]>(2), Enum.Parse<LinkState>(reader.GetString(3), true),
+                reader.IsDBNull(4) ? null : reader.GetFieldValue<DateTimeOffset>(4), reader.GetFieldValue<DateTimeOffset>(5))
+            : null;
+    }
+
+    /// <summary>Inserts a link of a post for a capture, with the check capability its source's check policy gives.</summary>
+    internal static Task<int> InsertAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid linkId, Guid postSourceId, Guid postId,
+        Capture capture, byte[] urlKey, DateTimeOffset now, CancellationToken ct) =>
+        connection.ExecuteAsync(transaction, """
+            INSERT INTO scfd.post_links(id,post_source_id,post_id,external_key,url,url_key,origin_key,role,locale,state_since,first_seen_at,last_updated_at,check_capability)
+            SELECT @id,@source,@post,@external,@url,@key,@origin,@role,@locale,@now,@now,@now,
+                CASE WHEN cp.key='none' THEN 'none' ELSE 'full' END
+            FROM scfd.post_sources s LEFT JOIN scfd.check_policies cp ON cp.id=s.check_policy_id WHERE s.id=@source
+            """, ct, ("id", linkId), ("source", postSourceId),
+            ("post", postId), ("external", capture.ExternalKey), ("url", capture.Url),
+            ("key", urlKey),
+            ("origin", capture.OriginKey), ("role", capture.Role.ToString().ToLowerInvariant()), ("locale", capture.Locale), ("now", now));
+
+    /// <summary>Starts the link's check schedule: first check six hours after the capture.</summary>
+    internal static Task<int> InsertScheduleAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid linkId, DateTimeOffset capturedAtUtc,
+        CancellationToken ct) =>
+        connection.ExecuteAsync(transaction,
+            "INSERT INTO scfd.link_schedule(link_id,next_check_at,last_seen_at) VALUES(@id,@next,@now)", ct,
+            ("id", linkId), ("next", capturedAtUtc.AddHours(6)), ("now", capturedAtUtc));
+
+    /// <summary>Inserts an immutable capture of the link, with the retention its source's class gives.</summary>
+    internal static Task<int> InsertCaptureAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid captureId, Guid postSourceId, Guid linkId,
+        Guid? runId, Capture capture, byte[] contentHash, CancellationToken ct) =>
+        connection.ExecuteAsync(transaction, """
+            INSERT INTO scfd.captures(id,post_source_id,link_id,run_id,captured_at,request_url,final_url,http_status,route,posture,
+                raw_hash,content_hash,body_inline,body_bytes,content_type,retention_class,expires_at,warnings)
+            SELECT @id,@source,@link,@run,@at,@request,@final,@status,'static',s.posture::text,
+                @raw,@hash,CASE WHEN r.raw_ttl=interval '0' THEN NULL ELSE @body END,@bytes,@type,s.retention_class,
+                CASE WHEN r.raw_ttl IS NULL THEN NULL ELSE @at+r.raw_ttl END,CAST(@warnings AS jsonb)
+            FROM scfd.post_sources s JOIN scfd.retention_policies r ON r.key=s.retention_class WHERE s.id=@source
+            """, ct, ("id", captureId), ("source", postSourceId), ("link", linkId),
+            ("run", runId), ("at", capture.CapturedAtUtc), ("request", capture.RequestUrl), ("final", capture.FinalUrl),
+            ("status", capture.HttpStatus is { } status ? (short)status : null), ("raw", SHA256.HashData(capture.Body.Span)),
+            ("hash", contentHash), ("body", capture.Body.ToArray()), ("bytes", capture.Body.Length), ("type", capture.ContentType),
+            ("warnings", StoreJson.Write(capture.Warnings)));
+
+    /// <summary>Points the link at its newest capture and writes the reading the capture's envelope gives.</summary>
+    internal static Task<int> WriteReadingAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid linkId, Guid captureId, Capture capture,
+        byte[] urlKey, byte[] contentHash, PostEnvelope envelope, DateTimeOffset now, CancellationToken ct) =>
+        connection.ExecuteAsync(transaction, """
+            UPDATE scfd.post_links SET latest_capture_id=@capture,latest_captured_at=@at,latest_content_hash=@hash,url=@url,url_key=@urlKey,
+                origin_key=@origin,locale=@locale,last_updated_at=@now WHERE id=@link;
+            INSERT INTO scfd.link_readings(link_id,capture_id,captured_at,extractor_version,locale,title,body,fields,tier_map,contacts,updated_at)
+            VALUES(@link,@capture,@at,@version,@locale,@title,@text,CAST(@fields AS jsonb),CAST(@tiers AS jsonb),CAST(@contacts AS jsonb),@now)
+            ON CONFLICT(link_id) DO UPDATE SET capture_id=EXCLUDED.capture_id,captured_at=EXCLUDED.captured_at,
+                extractor_version=EXCLUDED.extractor_version,locale=EXCLUDED.locale,title=EXCLUDED.title,body=EXCLUDED.body,
+                fields=EXCLUDED.fields,tier_map=EXCLUDED.tier_map,contacts=EXCLUDED.contacts,updated_at=EXCLUDED.updated_at
+            """, ct, ("capture", captureId), ("at", capture.CapturedAtUtc), ("hash", contentHash),
+            ("url", capture.Url), ("urlKey", urlKey), ("origin", capture.OriginKey), ("locale", capture.Locale), ("now", now), ("link", linkId),
+            ("version", envelope.Extraction!.RulesVersion), ("title", envelope.Title), ("text", envelope.Text),
+            ("fields", StoreJson.Write(envelope)), ("tiers", StoreJson.Write(envelope.FieldSources)), ("contacts", StoreJson.Write(envelope.Contacts)));
+
+    /// <summary>Records a sighting on the link's schedule: seen at the capture, misses and failures reset, next check six hours on.</summary>
+    internal static Task<int> TouchScheduleAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid linkId, DateTimeOffset capturedAtUtc,
+        CancellationToken ct) =>
+        connection.ExecuteAsync(transaction, """
+            UPDATE scfd.link_schedule SET last_seen_at=GREATEST(last_seen_at,@at),
+                consecutive_missing=0,fail_count=0,next_check_at=GREATEST(next_check_at,@next),is_due=true WHERE link_id=@id
+            """, ct, ("at", capturedAtUtc), ("next", capturedAtUtc.AddHours(6)), ("id", linkId));
 }

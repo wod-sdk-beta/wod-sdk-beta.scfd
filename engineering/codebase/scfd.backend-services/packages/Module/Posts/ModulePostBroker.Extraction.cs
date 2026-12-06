@@ -27,16 +27,16 @@ internal sealed partial class ModulePostBroker
         await PostgresPostExtractionRepository.WriteAsync(connection, transaction, record, now, queueSubjects, ct);
         int? revised = null;
         if (record is { Status: ExtractionStatus.Done, Answer: not null, UseCase: PostExtractionConstants.EventUseCase }
-            && await ReadPostAsync(listingMaps, connection, transaction, record.PostId, ct) is { MergedInto: null } post
+            && await PostgresPostRepository.ReadPostAsync(listingMaps, connection, transaction, record.PostId, ct) is { MergedInto: null } post
             && PostTagsContent.Hash(post.Base).AsSpan().SequenceEqual(record.ContentHash)
             && await ResolveAsync(connection, transaction, record.PostId, now, true, ct, onlyIfChanged: true))
         {
-            var updated = (await ReadPostAsync(listingMaps, connection, transaction, record.PostId, ct))!;
+            var updated = (await PostgresPostRepository.ReadPostAsync(listingMaps, connection, transaction, record.PostId, ct))!;
             await DeliveryEventWriter.AppendAsync(connection, transaction, updated, DeliveryEventType.PostChanged, null, null, now, postFilters, ct);
             revised = updated.Revision;
         }
         else if (record is { Status: ExtractionStatus.Done, Answer: not null, UseCase: PostExtractionConstants.ListingUseCase }
-            && await ReadPostAsync(listingMaps, connection, transaction, record.PostId, ct) is { MergedInto: null } listed
+            && await PostgresPostRepository.ReadPostAsync(listingMaps, connection, transaction, record.PostId, ct) is { MergedInto: null } listed
             && PostTagsContent.Hash(listed.Base).AsSpan().SequenceEqual(record.ContentHash))
         {
             await DeliveryEventWriter.AppendExtractedAsync(connection, transaction, listed, ListingAiExtras.Key, ListingAiExtras.Build(record),

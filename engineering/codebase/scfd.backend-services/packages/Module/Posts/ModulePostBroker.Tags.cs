@@ -44,7 +44,7 @@ internal sealed partial class ModulePostBroker
         await using var connection = await dataSource.OpenConnectionAsync(ct);
         await using var transaction = await connection.BeginTransactionAsync(ct);
         await connection.LockPostsAsync(transaction, ct);
-        var post = await ReadPostAsync(listingMaps, connection, transaction, record.PostId, ct);
+        var post = await PostgresPostRepository.ReadPostAsync(listingMaps, connection, transaction, record.PostId, ct);
 
         if (post is null)
         {
@@ -63,7 +63,7 @@ internal sealed partial class ModulePostBroker
         bool current = post.MergedInto is null && PostTagsContent.Hash(post.Base).AsSpan().SequenceEqual(record.ContentHash);
         if (done && current && await ResolveAsync(connection, transaction, record.PostId, now, true, ct, onlyIfChanged: true))
         {
-            var updated = (await ReadPostAsync(listingMaps, connection, transaction, record.PostId, ct))!;
+            var updated = (await PostgresPostRepository.ReadPostAsync(listingMaps, connection, transaction, record.PostId, ct))!;
             await DeliveryEventWriter.AppendAsync(connection, transaction, updated, DeliveryEventType.PostChanged, null, null, now, postFilters, ct);
             revised = updated.Revision;
         }
@@ -119,7 +119,7 @@ internal sealed partial class ModulePostBroker
         await using var connection = await dataSource.OpenConnectionAsync(ct);
         await using var transaction = await connection.BeginTransactionAsync(ct);
         await connection.LockPostsAsync(transaction, ct);
-        var post = await ReadPostAsync(listingMaps, connection, transaction, postId, ct);
+        var post = await PostgresPostRepository.ReadPostAsync(listingMaps, connection, transaction, postId, ct);
         var links = post is null ? [] : new[] { "title", "text" }.Where(post.FieldSources.ContainsKey).Select(field => post.FieldSources[field]).Distinct().ToArray();
 
         if (post is not { MergedInto: null } || !PostTagsContent.HasContent(post.Base)
@@ -133,8 +133,8 @@ internal sealed partial class ModulePostBroker
         var now = Now();
         if (await ResolveAsync(connection, transaction, postId, now, true, ct, onlyIfChanged: true))
             await DeliveryEventWriter.AppendAsync(connection, transaction,
-                (await ReadPostAsync(listingMaps, connection, transaction, postId, ct))!, DeliveryEventType.PostChanged, null, null, now, postFilters, ct);
-        var current = (await ReadPostAsync(listingMaps, connection, transaction, postId, ct))!;
+                (await PostgresPostRepository.ReadPostAsync(listingMaps, connection, transaction, postId, ct))!, DeliveryEventType.PostChanged, null, null, now, postFilters, ct);
+        var current = (await PostgresPostRepository.ReadPostAsync(listingMaps, connection, transaction, postId, ct))!;
         bool ruleTagged = await PostgresPostTagsRepository.IsRuleTaggedAsync(connection, transaction, postId, PostTagsContent.Hash(current.Base), ct);
         await transaction.CommitAsync(ct);
 

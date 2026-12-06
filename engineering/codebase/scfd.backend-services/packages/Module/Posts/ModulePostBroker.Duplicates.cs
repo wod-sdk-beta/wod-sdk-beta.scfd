@@ -16,10 +16,6 @@ internal sealed partial class ModulePostBroker
     private static readonly Regex DuplicateNumbers = new(@"\p{Nd}+", RegexOptions.CultureInvariant,
         TimeSpan.FromMilliseconds(100));
 
-    internal static PostDuplicateModel? ReadDuplicate(NpgsqlDataReader reader, int start) => reader.IsDBNull(start) ? null
-        : new(reader.GetGuid(start), reader.GetGuid(start + 1), reader.GetString(start + 2),
-            SnakeCaseEnum<PostDuplicateMatch>.Parse(reader.GetString(start + 3)), reader.GetFloat(start + 4));
-
     /// <summary>Rechecks a changed source reading and copies that depended on it, inside the existing container lock.</summary>
     private static async Task RefreshDuplicatesAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid linkId, DateTimeOffset now, CancellationToken ct)
     {
@@ -43,7 +39,7 @@ internal sealed partial class ModulePostBroker
         if (await PostgresPostDuplicateRepository.ReadReadingAsync(connection, transaction, linkId, ct) is not { } raw)
             return null;
 
-        var incoming = StoreJson.Read(raw, EmptyEnvelope());
+        var incoming = StoreJson.Read(raw, PostgresPostRepository.EmptyEnvelope());
         string normalized = NormalizeText(incoming);
 
         if (normalized.Length < MinimumDuplicateText && incoming.Media.Count == 0)
@@ -56,7 +52,7 @@ internal sealed partial class ModulePostBroker
         string prefix = normalized[..chars];
         var candidates = (await PostgresPostDuplicateRepository.ReadCandidatesAsync(connection, transaction, linkId, prefix,
                 prefix.Length >= MinimumDuplicateText, SimilarityFloor, CandidateLimit, ct))
-            .Select(row => (row.LinkId, Envelope: StoreJson.Read(row.Fields, EmptyEnvelope()), row.IsExactProjection)).ToList();
+            .Select(row => (row.LinkId, Envelope: StoreJson.Read(row.Fields, PostgresPostRepository.EmptyEnvelope()), row.IsExactProjection)).ToList();
 
         (Guid LinkId, float Score)? best = null;
         foreach (var candidate in candidates)

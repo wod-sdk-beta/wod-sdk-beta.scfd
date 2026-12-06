@@ -65,7 +65,7 @@ internal sealed class ModuleDeliveryBroker(
                     posts.Add(postId);
             foreach (var chunk in posts.Chunk(DeliveryEventWriter.BackfillChunkSize))
             {
-                var read = await ModulePostBroker.ReadPostsAsync(listingMaps, connection, transaction, chunk, cancellationToken);
+                var read = await PostgresPostRepository.ReadPostsAsync(listingMaps, connection, transaction, chunk, cancellationToken);
                 var events = read.Where(post => postFilters.IsMatch(declaration.FilterKey, post.Base)).Select(post => new DeliveryBackfillEvent(post)).ToArray();
                 await DeliveryEventWriter.AppendBackfillAsync(connection, transaction, id, events, now, cancellationToken);
             }
@@ -184,7 +184,7 @@ internal sealed class ModuleDeliveryBroker(
         int considered = 0, newMatches = 0, unmatched = 0, rematched = 0, pending = 0;
         foreach (var candidate in candidates)
         {
-            if (await ModulePostBroker.ReadPostAsync(listingMaps, connection, transaction, candidate.PostId, cancellationToken) is not { } post) continue;
+            if (await PostgresPostRepository.ReadPostAsync(listingMaps, connection, transaction, candidate.PostId, cancellationToken) is not { } post) continue;
 
             considered++;
             var evaluation = SubscriptionSelectorMatcher.Evaluate(
@@ -289,7 +289,7 @@ internal sealed class ModuleDeliveryBroker(
             foreach (var chunk in posts.Chunk(DeliveryEventWriter.BackfillChunkSize))
             {
                 var events = new List<DeliveryBackfillEvent>();
-                foreach (var post in await ModulePostBroker.ReadPostsAsync(listingMaps, connection, transaction, chunk, cancellationToken))
+                foreach (var post in await PostgresPostRepository.ReadPostsAsync(listingMaps, connection, transaction, chunk, cancellationToken))
                 {
                     considered++;
                     var evaluation = SubscriptionSelectorMatcher.Evaluate(
