@@ -14,8 +14,8 @@ consumers reach the store through the contract's brokers. Lanes that need other 
 - `SqlExtensions` is the one helper for hand-written SQL: parameterized commands on a connection and the pool lock.
 - `StoreJson` writes and reads the jsonb columns in the SDK's wire shape; `SnakeCaseEnum` maps an enum to the
   snake_case text the schema's CHECK constraints name.
-- The context runs the be sdk's `AuditInterceptor`: a row that is `IModificationAuditable` (`PostSourceRow`,
-  `PostPublisher`) gets `updated_at` on every save, an insert included, and an `ICreationAuditable` one
+- The context runs the be sdk's `AuditInterceptor`: a row that is `IUpdatedTimeAuditable` (`PostSourceRow`,
+  `PostPublisher`) gets `updated_at` on every save, an insert included, and an `ICreatedTimeAuditable` one
   (`PostPublisher`) gets `created_at` on insert. `ExecuteUpdate` and SQL skip it, so each sets `updated_at` itself,
   and a SQL insert of a publisher states both times.
 - `ScfdEnumMappings` maps the native enum types (054) on the module's data source and on EF; those columns take no

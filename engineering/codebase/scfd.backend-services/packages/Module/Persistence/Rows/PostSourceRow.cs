@@ -4,7 +4,7 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Persistence.Rows;
 
 /// <summary>Maps a row of <c>scfd.post_sources</c>.</summary>
-internal sealed class PostSourceRow : IModificationAuditable
+internal sealed class PostSourceRow : IUpdatedTimeAuditable
 {
     public const string TableName = "post_sources";
 
@@ -56,5 +56,5 @@ internal sealed class PostSourceRow : IModificationAuditable
 
     /// <inheritdoc />
     /// <remarks>The pinned sdk's member is not nullable: a null reads as never stamped, so an insert is stamped too.</remarks>
-    DateTimeOffset IModificationAuditable.UpdatedAt { get => UpdatedAt ?? default; set => UpdatedAt = value; }
+    DateTimeOffset IUpdatedTimeAuditable.UpdatedAt { get => UpdatedAt ?? default; set => UpdatedAt = value; }
 }

@@ -3,7 +3,7 @@ using WoW.Two.Sdk.Beta.Be.Data.Abstractions;
 namespace WoW.Two.Sdk.Beta.Be.Sources.PostPublishers.Entities;
 
 /// <summary>Represents a publisher of post sources, whose channels or branches are its sources.</summary>
-public sealed record PostPublisher : IKeyedEntity<Guid>, ICreationAuditable, IModificationAuditable
+public sealed record PostPublisher : IKeyedEntity<Guid>, ICreatedTimeAuditable, IUpdatedTimeAuditable
 {
     /// <summary>Gets or sets the publisher's identifier.</summary>
     public required Guid Id { get; set; }
