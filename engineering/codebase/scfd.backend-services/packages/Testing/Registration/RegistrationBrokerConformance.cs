@@ -217,7 +217,8 @@ public abstract class RegistrationBrokerConformance
     public async Task GetPostSource_ShouldReturnNotFound_WhenThePostSourceIsUnknown() =>
         Error(await Broker.GetPostSourceAsync(Guid.NewGuid())).Type.Should().Be(AppErrorType.NotFound);
 
-    /// <summary>A malformed handle, authority, retention class, check policy or capability policy fails validation.</summary>
+    /// <summary>A malformed handle, authority, retention class, check policy or capability policy, or a robots policy that
+    /// ignores <c>robots.txt</c>, fails validation.</summary>
     [Fact]
     public async Task DeclarePostSource_ShouldFailValidation_WhenAFieldIsMalformed()
     {
@@ -228,6 +229,7 @@ public abstract class RegistrationBrokerConformance
             valid with { Handle = "not a host!" },
             valid with { Family = PostSourceFamily.Telegram, Handle = "@a" },
             valid with { Authority = 101 },
+            valid with { RobotsPolicy = RobotsPolicy.Ignore },
             valid with { RetentionClass = "forever" },
             valid with { CheckPolicy = "hourly" },
             valid with { CapabilityPolicy = new CapabilityPolicy { Defaults = new StepCapabilityPolicy { Lane = "Lane One" } } },
@@ -257,7 +259,6 @@ public abstract class RegistrationBrokerConformance
         {
             Permission = PostSourcePermission.Restricted,
             IsAiAllowed = false,
-            RobotsPolicy = RobotsPolicy.Ignore,
             Authority = 80,
             RetentionClass = "telegram",
             CheckPolicy = "web-direct",
@@ -265,7 +266,7 @@ public abstract class RegistrationBrokerConformance
         }));
 
         source.Should().Match<PostSourceModel>(model => model.Permission == PostSourcePermission.Restricted && !model.IsAiAllowed
-            && model.RobotsPolicy == RobotsPolicy.Ignore && model.Authority == 80 && model.RetentionClass == "telegram" && model.CheckPolicy == "web-direct");
+            && model.RobotsPolicy == RobotsPolicy.Obey && model.Authority == 80 && model.RetentionClass == "telegram" && model.CheckPolicy == "web-direct");
         source.CapabilityPolicy.Should().BeEquivalentTo(policy);
         Value(await Broker.GetPostSourceAsync(source.Id)).CapabilityPolicy.Should().BeEquivalentTo(policy);
     }

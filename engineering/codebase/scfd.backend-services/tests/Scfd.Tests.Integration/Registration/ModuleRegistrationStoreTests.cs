@@ -7,6 +7,7 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Module;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module.Catalog;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module.Persistence;
 using Microsoft.Extensions.DependencyInjection;
+using WoW.Two.Sdk.Beta.Be.Foundation.Errors;
 using WoW.Two.Sdk.Beta.Be.Foundation.Results;
 using WoW.Two.Sdk.Beta.Be.Scfd.Pipelines;
 using WoW.Two.Sdk.Beta.Be.Scfd.Registration;
@@ -172,8 +173,64 @@ public sealed class ModuleRegistrationStoreTests
         record.Scopes.Should().BeEquivalentTo(ScfdScopeConstants.All);
     }
 
+    [Fact]
+    public async Task DeclarePostSource_ShouldRefuseARobotsIgnore_NamingTheSourceAndTheRule()
+    {
+        await using var host = await ModuleHost.StartAsync();
+        var declarer = Broker(host).Declarer();
+
+        var error = Error(await declarer.DeclarePostSourceAsync(new PostSourceRegistration
+        {
+            Family = PostSourceFamily.Site, PostPublisherId = await declarer.PublisherIdAsync("olx.uz"), Handle = "olx.uz",
+            Posture = PostSourcePosture.OwnFetch, RobotsPolicy = RobotsPolicy.Ignore,
+        }));
+
+        error.Type.Should().Be(AppErrorType.Validation);
+        error.Message.Should().Contain("'site/olx.uz'").And.Contain("'robots-ignore'");
+        Value(await Broker(host).ListPostSourcesAsync()).Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task DeclarePostSource_ShouldRefuseAMalformedCapabilityPolicy_NamingTheSourceAndTheRule()
+    {
+        await using var host = await ModuleHost.StartAsync();
+        var declarer = Broker(host).Declarer();
+
+        var error = Error(await declarer.DeclarePostSourceAsync(new PostSourceRegistration
+        {
+            Family = PostSourceFamily.Site, PostPublisherId = await declarer.PublisherIdAsync("olx.uz"), Handle = "olx.uz",
+            Posture = PostSourcePosture.OwnFetch, CapabilityPolicy = new CapabilityPolicy { MonthUsd = -1 },
+        }));
+
+        error.Type.Should().Be(AppErrorType.Validation);
+        error.Message.Should().Contain("'site/olx.uz'").And.Contain("'capability-policy'");
+        Value(await Broker(host).ListPostSourcesAsync()).Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task DeclarePostSource_ShouldRefuseAPublisherNoCodeDeclared_NamingTheSourceAndTheRule()
+    {
+        await using var host = await ModuleHost.StartAsync();
+        var declarer = Broker(host).Declarer();
+        var declaration = new PostSourceRegistration
+        {
+            Family = PostSourceFamily.Site, PostPublisherId = Guid.Empty, Handle = "olx.uz", Posture = PostSourcePosture.OwnFetch,
+        };
+
+        var none = Error(await declarer.DeclarePostSourceAsync(declaration));
+        var unknown = Error(await declarer.DeclarePostSourceAsync(declaration with { PostPublisherId = Guid.NewGuid() }));
+
+        none.Type.Should().Be(AppErrorType.Validation);
+        unknown.Type.Should().Be(AppErrorType.NotFound);
+        new[] { none, unknown }.Should().OnlyContain(error => error.Message.Contains("'site/olx.uz'") && error.Message.Contains("'publisher-naming'"));
+        Value(await Broker(host).ListPostSourcesAsync()).Should().BeEmpty();
+    }
+
     private static IRegistrationBroker Broker(ModuleHost host) =>
         host.Services.CreateScope().ServiceProvider.GetRequiredService<IRegistrationBroker>();
+
+    private static AppError Error<T>(Result<T> result) where T : notnull =>
+        result is Result<T>.Failure failure ? failure.Error : throw new Xunit.Sdk.XunitException("Expected a failure.");
 
     private static T Value<T>(Result<T> result) where T : notnull =>
         result is Result<T>.Success success

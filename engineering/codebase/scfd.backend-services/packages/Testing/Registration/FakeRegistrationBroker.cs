@@ -169,6 +169,8 @@ public sealed partial class FakeRegistrationBroker(TimeProvider? time = null) : 
             return Fail<PostSourceModel>(RegistrationErrors.Invalid("A source names the publisher code declared for it."));
         if (Handle(registration.Family, registration.Handle) is not { } handle)
             return Fail<PostSourceModel>(RegistrationErrors.Invalid("The handle is malformed."));
+        if (registration.RobotsPolicy != RobotsPolicy.Obey)
+            return Fail<PostSourceModel>(RegistrationErrors.Invalid("A declared source reads inside robots.txt: its robots policy is obey."));
         if (registration.Authority is < 0 or > 100
             || !PostSourceConstants.RetentionClasses.Contains(registration.RetentionClass)
             || (registration.CheckPolicy is { } checkPolicy && !PostSourceConstants.CheckPolicies.Contains(checkPolicy))

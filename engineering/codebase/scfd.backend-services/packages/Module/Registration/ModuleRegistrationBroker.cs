@@ -182,18 +182,17 @@ internal sealed class ModuleRegistrationBroker(ScfdDbContext db, TimeProvider ti
     /// <inheritdoc />
     public async Task<Result<PostSourceModel>> DeclarePostSourceAsync(PostSourceRegistration declaration, CancellationToken cancellationToken = default)
     {
-        if (declaration.PostPublisherId == Guid.Empty)
-            return Result<PostSourceModel>.Fail(RegistrationErrors.Invalid("A source names the publisher code declared for it."));
-
         var (handle, handleError) = RegistrationRules.NormalizeHandle(declaration.Family, declaration.Handle);
 
         if (handleError is not null)
             return Result<PostSourceModel>.Fail(handleError);
 
+        if (RegistrationRules.ValidateDeclaredPostSource(declaration, handle!) is { } gateError)
+            return Result<PostSourceModel>.Fail(gateError);
         if (RegistrationRules.ValidatePostSource(declaration) is { } postSourceError)
             return Result<PostSourceModel>.Fail(postSourceError);
         if (!await db.PostPublishers.AnyAsync(publisher => publisher.Id == declaration.PostPublisherId, cancellationToken))
-            return Result<PostSourceModel>.Fail(RegistrationErrors.PostPublisherNotFound(declaration.PostPublisherId));
+            return Result<PostSourceModel>.Fail(RegistrationRules.PublisherNotDeclared(declaration.Family, handle!, declaration.PostPublisherId));
         if (await db.PostSources.AnyAsync(
                 row => row.Family == declaration.Family && row.Handle == handle,
                 cancellationToken))

@@ -86,7 +86,7 @@ public sealed class RegistrationEndpointTests(ScfdApiFixture fixture)
         var declared = (await declarer.DeclarePostSourceAsync(new PostSourceRegistration
         {
             Family = PostSourceFamily.Structured, PostPublisherId = await declarer.PublisherIdAsync("voyage"), Handle = "https://Voyage.uz/events",
-            Posture = PostSourcePosture.OwnFetch, RobotsPolicy = RobotsPolicy.Ignore,
+            Posture = PostSourcePosture.OwnFetch,
             CapabilityPolicy = new CapabilityPolicy
             {
                 Steps = new Dictionary<string, StepCapabilityPolicy> { ["detail"] = new() { Lane = "detail", MaxUsdPerMonth = 3 } },
@@ -103,7 +103,7 @@ public sealed class RegistrationEndpointTests(ScfdApiFixture fixture)
         source.GetProperty("family").GetString().Should().Be("structured");
         source.GetProperty("posture").GetString().Should().Be("ownFetch");
         source.GetProperty("permission").GetString().Should().Be("open");
-        source.GetProperty("robotsPolicy").GetString().Should().Be("ignore");
+        source.GetProperty("robotsPolicy").GetString().Should().Be("obey");
         source.GetProperty("capabilityPolicy").GetProperty("steps").GetProperty("detail").GetProperty("lane").GetString().Should().Be("detail");
     }
 

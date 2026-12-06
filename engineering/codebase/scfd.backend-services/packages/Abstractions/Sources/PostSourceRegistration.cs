@@ -39,7 +39,8 @@ public sealed record PostSourceRegistration
     /// <summary>Gets how a model may process the source's posts; automatic by default.</summary>
     public ModelProcessingMode ModelProcessing { get; init; } = ModelProcessingMode.Auto;
 
-    /// <summary>Gets whether fetches obey the host's <c>robots.txt</c>.</summary>
+    /// <summary>Gets whether fetches obey the host's <c>robots.txt</c>; a declaration of any other value is refused (the
+    /// <c>robots-ignore</c> rule).</summary>
     public RobotsPolicy RobotsPolicy { get; init; } = RobotsPolicy.Obey;
 
     /// <summary>Gets how close the source is to the thing it reports, 0–100 (organizer 80, aggregator 50, repost 20).</summary>

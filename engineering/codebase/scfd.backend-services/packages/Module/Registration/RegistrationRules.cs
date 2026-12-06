@@ -20,6 +20,15 @@ internal static partial class RegistrationRules
 {
     internal const string SchedulePathConflict = "A section runs either capture or the Post Preview Capture and Post FollowUp Capture stages.";
 
+    /// <summary>Names the gate that keeps a source filed under a publisher code declared.</summary>
+    internal const string PublisherNamingRule = "publisher-naming";
+
+    /// <summary>Names the gate that keeps a declared source inside <c>robots.txt</c>.</summary>
+    internal const string RobotsIgnoreRule = "robots-ignore";
+
+    /// <summary>Names the gate that keeps a declared capability policy well formed.</summary>
+    internal const string CapabilityPolicyRule = "capability-policy";
+
     private static readonly IdnMapping Idn = new();
 
     /// <summary>Lists the families whose handle is a host.</summary>
@@ -94,7 +103,8 @@ internal static partial class RegistrationRules
                     : "A source's handle must hold no whitespace."));
     }
 
-    /// <summary>Validates the source fields beyond its handle.</summary>
+    /// <summary>Validates the source fields beyond its handle and the gates of a code declaration
+    /// (<see cref="ValidateDeclaredPostSource"/>).</summary>
     public static AppError? ValidatePostSource(PostSourceRegistration registration)
     {
         if (registration.Authority is < 0 or > 100)
@@ -103,11 +113,50 @@ internal static partial class RegistrationRules
             return RegistrationErrors.Invalid($"The retention class '{registration.RetentionClass}' is not seeded.");
         if (registration.CheckPolicy is { } checkPolicy && !PostSourceConstants.CheckPolicies.Contains(checkPolicy))
             return RegistrationErrors.Invalid($"The check policy '{checkPolicy}' is not seeded.");
-        if (!Enum.IsDefined(registration.ModelProcessing))
-            return RegistrationErrors.Invalid("Model processing is off, manual or auto.");
 
-        return registration.CapabilityPolicy is { } policy ? ValidateCapabilityPolicy(policy) : null;
+        return Enum.IsDefined(registration.ModelProcessing) ? null : RegistrationErrors.Invalid("Model processing is off, manual or auto.");
     }
+
+    /// <summary>Holds a code declaration to the gates the removed registration handler enforced, which no caller can
+    /// pass any more: the publisher it names, its robots posture and its capability policy. Every refusal names the source
+    /// (<see cref="SourceKey"/>) and the rule.</summary>
+    /// <remarks>The handler refused only callers that were not operators. A declaration has no caller, so each gate keeps its
+    /// declaration half: the source names a publisher code declared (<see cref="PublisherNamingRule"/>), reads inside
+    /// <c>robots.txt</c> with no operator to waive it (<see cref="RobotsIgnoreRule"/>), and carries only a capability policy
+    /// that passes <see cref="ValidateCapabilityPolicy"/> (<see cref="CapabilityPolicyRule"/>). The tenant-bound refusal has
+    /// nothing left to check: a declaration carries no tenant and no route takes one.</remarks>
+    /// <param name="declaration">The declared source.</param>
+    /// <param name="handle">The declaration's handle, normalized.</param>
+    public static AppError? ValidateDeclaredPostSource(PostSourceRegistration declaration, string handle)
+    {
+        var key = SourceKey(declaration.Family, handle);
+
+        if (declaration.PostPublisherId == Guid.Empty)
+            return RegistrationErrors.Invalid(BreaksRule(key, PublisherNamingRule, "A source names the publisher code declared for it."));
+        if (declaration.RobotsPolicy != RobotsPolicy.Obey)
+            return RegistrationErrors.Invalid(BreaksRule(key, RobotsIgnoreRule,
+                $"A declared source reads inside robots.txt, so its robots policy is {RobotsPolicy.Obey}, not {declaration.RobotsPolicy}."));
+
+        return declaration.CapabilityPolicy is { } policy && ValidateCapabilityPolicy(policy) is { } policyError
+            ? RegistrationErrors.Invalid(BreaksRule(key, CapabilityPolicyRule, policyError.Message))
+            : null;
+    }
+
+    /// <summary>Creates the error for a declaration that names a publisher no code declared.</summary>
+    /// <param name="family">The declared source's family.</param>
+    /// <param name="handle">The declared source's handle, normalized.</param>
+    /// <param name="postPublisherId">The identifier no publisher has.</param>
+    public static AppError PublisherNotDeclared(PostSourceFamily family, string handle, Guid postPublisherId) =>
+        AppErrorFactory.NotFound(BreaksRule(SourceKey(family, handle), PublisherNamingRule,
+            $"No publisher declared in code has the id {postPublisherId}."));
+
+    /// <summary>Names a source in a refusal: its family in lower case and its normalized handle, such as <c>site/olx.uz</c>.</summary>
+    /// <param name="family">The source's family.</param>
+    /// <param name="handle">The source's handle, normalized.</param>
+    public static string SourceKey(PostSourceFamily family, string handle) => $"{family.ToString().ToLowerInvariant()}/{handle}";
+
+    private static string BreaksRule(string sourceKey, string rule, string reason) =>
+        $"The source '{sourceKey}' breaks the declaration rule '{rule}': {reason}";
 
     /// <summary>Validates a capability policy: step keys and lanes, non-negative caps.</summary>
     public static AppError? ValidateCapabilityPolicy(CapabilityPolicy policy)
