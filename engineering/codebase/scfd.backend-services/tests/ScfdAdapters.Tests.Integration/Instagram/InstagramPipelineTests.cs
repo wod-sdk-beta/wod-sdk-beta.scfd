@@ -359,8 +359,8 @@ public sealed class InstagramPipelineTests
     public async Task Explicit_post_budget_overrides_legacy_pages_and_stops_after_examining_unchanged_or_malformed_records(bool malformed)
     {
         await using var fixture = await Fixture.CreateAsync();
-        fixture.Http.IncludeMalformedFirstRecord = malformed;
-        fixture.Http.RepeatFirstRecord = !malformed;
+        fixture.Http.ShouldIncludeMalformedFirstRecord = malformed;
+        fixture.Http.ShouldRepeatFirstRecord = !malformed;
         int maximum = malformed ? 3 : 2;
         var registry = fixture.Services.GetRequiredService<IRegistrationBroker>();
         var pipeline = Value(await registry.GetPipelineAsync(fixture.PipelineId));
@@ -394,7 +394,7 @@ public sealed class InstagramPipelineTests
     public async Task An_examined_malformed_record_reports_the_post_limit_without_saving_a_post_or_fetching_again()
     {
         await using var fixture = await Fixture.CreateAsync();
-        fixture.Http.OnlyMalformedFirstPage = true;
+        fixture.Http.HasOnlyMalformedFirstPage = true;
         var registry = fixture.Services.GetRequiredService<IRegistrationBroker>();
         var pipeline = Value(await registry.GetPipelineAsync(fixture.PipelineId));
         Value(await registry.UpdatePipelineAsync(pipeline.Id, new()
@@ -416,11 +416,11 @@ public sealed class InstagramPipelineTests
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public async Task Malformed_page_continues_but_an_entirely_unrecognized_stream_does_not_report_success(bool emptySecondPage)
+    public async Task Malformed_page_continues_but_an_entirely_unrecognized_stream_does_not_report_success(bool hasEmptySecondPage)
     {
         await using var fixture = await Fixture.CreateAsync();
-        fixture.Http.OnlyMalformedFirstPage = true;
-        fixture.Http.EmptySecondPage = emptySecondPage;
+        fixture.Http.HasOnlyMalformedFirstPage = true;
+        fixture.Http.HasEmptySecondPage = hasEmptySecondPage;
         var registry = fixture.Services.GetRequiredService<IRegistrationBroker>();
         var pipeline = Value(await registry.GetPipelineAsync(fixture.PipelineId));
         Value(await registry.UpdatePipelineAsync(pipeline.Id, new()
@@ -431,9 +431,9 @@ public sealed class InstagramPipelineTests
         var run = await fixture.CaptureAsync();
 
         run.Requests.Should().Be(2);
-        run.Status.Should().Be(emptySecondPage ? RunStatus.Failed : RunStatus.Partial);
-        run.CompletionReason.Should().Be(emptySecondPage ? RunReason.DetailFailures : RunReason.ItemLimit);
-        run.Captured.Should().Be(emptySecondPage ? 0 : 1);
+        run.Status.Should().Be(hasEmptySecondPage ? RunStatus.Failed : RunStatus.Partial);
+        run.CompletionReason.Should().Be(hasEmptySecondPage ? RunReason.DetailFailures : RunReason.ItemLimit);
+        run.Captured.Should().Be(hasEmptySecondPage ? 0 : 1);
         fixture.Http.Calls.Should().HaveCount(2);
         Uri.UnescapeDataString(fixture.Http.Calls[1].Uri.Query).Should().Contain("media.limit(1)");
     }
@@ -596,10 +596,10 @@ public sealed class InstagramPipelineTests
         public int? ErrorCode { get; set; }
         public string? ErrorCursor { get; set; }
         public string? AppUsage { get; set; }
-        public bool IncludeMalformedFirstRecord { get; set; }
-        public bool RepeatFirstRecord { get; set; }
-        public bool OnlyMalformedFirstPage { get; set; }
-        public bool EmptySecondPage { get; set; }
+        public bool ShouldIncludeMalformedFirstRecord { get; set; }
+        public bool ShouldRepeatFirstRecord { get; set; }
+        public bool HasOnlyMalformedFirstPage { get; set; }
+        public bool HasEmptySecondPage { get; set; }
 
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
@@ -621,10 +621,10 @@ public sealed class InstagramPipelineTests
 
             bool second = query.Contains($".after({CursorA})", StringComparison.Ordinal);
 
-            if (second && EmptySecondPage)
+            if (second && HasEmptySecondPage)
                 return Task.FromResult(Response("""{"business_discovery":{"username":"genericpublisher","media":{"data":[]}}}"""));
 
-            bool secondRecord = second && !RepeatFirstRecord;
+            bool secondRecord = second && !ShouldRepeatFirstRecord;
             string id = secondRecord ? "222" : "111";
             var media = new
             {
@@ -633,8 +633,8 @@ public sealed class InstagramPipelineTests
                 permalink = "https://www.instagram.com/p/" + (secondRecord ? "FixtureTwo" : "FixtureOne") + "/",
                 media_url = $"https://images.cdninstagram.com/{id}.jpg?signature={MediaSignature}",
             };
-            object[] records = !second && OnlyMalformedFirstPage ? [new { id = "999" }]
-                : !second && IncludeMalformedFirstRecord ? [new { id = "999" }, media] : [media];
+            object[] records = !second && HasOnlyMalformedFirstPage ? [new { id = "999" }]
+                : !second && ShouldIncludeMalformedFirstRecord ? [new { id = "999" }, media] : [media];
             string body = JsonSerializer.Serialize(new
             {
                 business_discovery = new

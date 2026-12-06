@@ -660,11 +660,11 @@ public sealed partial class PostSourceAssetsTests
     {
         public List<UploadSpec> Uploads { get; } = [];
         public List<string> RequestedPresets { get; } = [];
-        public bool Declines { get; set; }
+        public bool IsDeclining { get; set; }
         private readonly Dictionary<FileId, byte[]> content = [];
         public async Task<Result<FileModel>> UploadAsync(Stream stream, UploadSpec spec, CancellationToken cancellationToken = default)
         {
-            if (Declines)
+            if (IsDeclining)
                 return Result<FileModel>.Fail(AppErrorFactory.Validation("The Files fixture declined the upload."));
 
             using var bytes = new MemoryStream();

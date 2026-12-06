@@ -32,7 +32,7 @@ public sealed class PostSourceCatalogSectionsTests
         (await PipelinePostSourcesAsync(registry)).Should().BeEmpty("the adapter declared no sections when the sources were registered");
 
         await CatalogSql.TurnOffAsync(database, off);
-        adapter.Declares = true;
+        adapter.IsDeclaring = true;
 
         await provider.ReconcileScfdPostSourceSectionsAsync(default);
 
@@ -57,10 +57,10 @@ public sealed class PostSourceCatalogSectionsTests
     private static T Value<T>(Result<T> result) where T : notnull => result is Result<T>.Success success ? success.Value
         : throw new InvalidOperationException(((Result<T>.Failure)result).Error.Message);
 
-    /// <summary>An adapter for Instagram sources that declares one passive section once <see cref="Declares"/> is on.</summary>
+    /// <summary>An adapter for Instagram sources that declares one passive section once <see cref="IsDeclaring"/> is on.</summary>
     private sealed class SectionAdapter : ISourceAdapter, IPostSourceSectionCatalog
     {
-        internal bool Declares { get; set; }
+        internal bool IsDeclaring { get; set; }
 
         public string Key => "section-fixture";
 
@@ -75,7 +75,7 @@ public sealed class PostSourceCatalogSectionsTests
             Plans = new Dictionary<WorkKind, IReadOnlyList<string>> { [WorkKind.Capture] = ["profile"] },
         };
 
-        IReadOnlyList<PostSourceSectionDefinition> IPostSourceSectionCatalog.Sections(PostSourceModel source) => Declares
+        IReadOnlyList<PostSourceSectionDefinition> IPostSourceSectionCatalog.Sections(PostSourceModel source) => IsDeclaring
             ? [new("Profile", Describe(source).SourceUrl!, "en") { IsRestrictedToPath = false }] : [];
     }
 }

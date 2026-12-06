@@ -126,7 +126,7 @@ public sealed class PostSourceQueryPagingTests
     {
         await using var host = await PostSourceHost.StartAsync(DayOne);
         var source = await RegisterAsync(host, Handle);
-        (string Name, PostKind Kind, string? Start, string? End, bool Inline, EventTiming? Timing)[] posts =
+        (string Name, PostKind Kind, string? Start, string? End, bool IsInline, EventTiming? Timing)[] posts =
         [
             ("finished", PostKind.Event, "2026-11-01", "2026-11-02", false, EventTiming.Finished),
             ("ongoing", PostKind.Event, "2026-11-08", "2026-11-12", false, EventTiming.Ongoing),
@@ -137,12 +137,12 @@ public sealed class PostSourceQueryPagingTests
             ("undated", PostKind.Event, null, null, false, EventTiming.Undated),
             ("news", PostKind.News, "2026-11-08", null, false, null),
         ];
-        foreach (var (name, kind, start, end, inline, _) in posts)
+        foreach (var (name, kind, start, end, isInline, _) in posts)
         {
             var dates = new List<PostDate>();
             if (start is not null)
-                dates.Add(new() { Role = DateRole.Start, Value = start, End = inline ? end : null, Precision = DatePrecision.Day });
-            if (end is not null && !inline)
+                dates.Add(new() { Role = DateRole.Start, Value = start, End = isInline ? end : null, Precision = DatePrecision.Day });
+            if (end is not null && !isInline)
                 dates.Add(new() { Role = DateRole.End, Value = end, Precision = DatePrecision.Day });
             await SaveAsync(host, source, name, null, envelope => envelope with { Kind = kind, Dates = dates });
         }

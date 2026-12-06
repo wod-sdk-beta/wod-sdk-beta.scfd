@@ -82,7 +82,7 @@ public sealed class PostSourceAddressRoutingTests
     public async Task Frozen_origin_routes_continuations_and_rejects_other_hosts_after_adapter_changes()
     {
         await using var fixture = await Fixture.StartAsync();
-        fixture.Adapter.Continue = true;
+        fixture.Adapter.CanContinue = true;
         var pipeline = await fixture.RegisterAsync("teplofest", restrict: true);
         var queued = Data(await fixture.Runs.StartAsync(pipeline.Id));
         fixture.Adapter.Host = "changed.example.test";
@@ -118,7 +118,7 @@ public sealed class PostSourceAddressRoutingTests
     [Fact]
     public async Task Passive_sections_use_the_declared_profile_origin_without_starting_work()
     {
-        await using var fixture = await Fixture.StartAsync(passive: true);
+        await using var fixture = await Fixture.StartAsync(isPassive: true);
         var festival = await fixture.RegisterAsync("teplofest");
         var store = await fixture.RegisterAsync("teplostore_2022");
 
@@ -141,11 +141,11 @@ public sealed class PostSourceAddressRoutingTests
         internal IRunBroker Runs => scope.ServiceProvider.GetRequiredService<IRunBroker>();
         internal IPostSourceOverviewBroker Overview => scope.ServiceProvider.GetRequiredService<IPostSourceOverviewBroker>();
 
-        internal static async Task<Fixture> StartAsync(bool passive = false)
+        internal static async Task<Fixture> StartAsync(bool isPassive = false)
         {
             var database = (await PostgresServer.SharedAsync()).NewDatabase("source-address");
             var clock = new FakeTimeProvider(new DateTimeOffset(2026, 11, 17, 0, 0, 0, TimeSpan.Zero));
-            var adapter = new PublisherAdapter { Passive = passive };
+            var adapter = new PublisherAdapter { IsPassive = isPassive };
             var services = new ServiceCollection().AddLogging().AddSingleton<TimeProvider>(clock)
                 .AddSingleton<IPageFetcher>(new FixtureFetcher(clock))
                 .AddSingleton<IFetchClientFactory, NoNetworkClients>().AddSingleton<IChallengeDetector, NoChallenges>();
@@ -169,7 +169,7 @@ public sealed class PostSourceAddressRoutingTests
                 Posture = PostSourcePosture.Official,
             }));
 
-            if (Adapter.Passive)
+            if (Adapter.IsPassive)
                 return Data(await Registry.ListPipelinesAsync()).Single(row => row.PostSourceId == source.Id);
 
             return Data(await Registry.DeclarePipelineAsync(new()
@@ -204,8 +204,8 @@ public sealed class PostSourceAddressRoutingTests
     private sealed class PublisherAdapter : ISourceAdapter, IStepBroker, IPostSourceSectionCatalog
     {
         internal string Host { get; set; } = "www.instagram.com";
-        internal bool Passive { get; init; }
-        internal bool Continue { get; set; }
+        internal bool IsPassive { get; init; }
+        internal bool CanContinue { get; set; }
         internal TimeSpan? MinimumDelay { get; set; }
         internal List<(string Handle, string Target, string HostKey)> Calls { get; } = [];
         internal List<bool> AllowedDestinations { get; } = [];
@@ -221,7 +221,7 @@ public sealed class PostSourceAddressRoutingTests
             Steps = [new() { Key = StepKey, Role = StepRole.Enumerate, Requires = new() { MinDelay = MinimumDelay } }],
             Plans = new Dictionary<WorkKind, IReadOnlyList<string>> { [WorkKind.Capture] = [StepKey] },
         };
-        public IReadOnlyList<PostSourceSectionDefinition> Sections(PostSourceModel source) => Passive
+        public IReadOnlyList<PostSourceSectionDefinition> Sections(PostSourceModel source) => IsPassive
             ? [new("Profile", Describe(source).SourceUrl!, "en") { IsRestrictedToPath = false }] : [];
         public async Task<StepResult> ExecuteAsync(StepItem item, IStepContext context, CancellationToken cancellationToken = default)
         {
@@ -238,7 +238,7 @@ public sealed class PostSourceAddressRoutingTests
             return new StepResult
             {
                 Outcome = FetchOutcome.Ok, ResourceUsage = new() { Requests = 1 },
-                Next = Continue && item.Target.EndsWith('/')
+                Next = CanContinue && item.Target.EndsWith('/')
                     ? [new() { StepKey = StepKey, Target = item.Target + "page2" },
                        new() { StepKey = StepKey, Target = "https://evil.example/teplofest/page2" },
                        new() { StepKey = StepKey, Target = "http://www.instagram.com/teplofest/page2" }]

@@ -122,7 +122,7 @@ public sealed class SelectorDemandTests
     }
 
     [Fact]
-    public async Task SelectorChange_ShouldQueueExtraction_ForItsNewPairs()
+    public async Task SelectorUpdate_ShouldQueueExtraction_ForItsNewPairs()
     {
         await using var host = await StartExtractingAsync();
         var saved = await host.SaveAsync("fw", Title, Text);
@@ -140,7 +140,7 @@ public sealed class SelectorDemandTests
     }
 
     [Fact]
-    public async Task SelectorChange_ShouldQueueExtraction_WhenASetSelectorAddsAPairTheStoredPostsMatch()
+    public async Task SelectorUpdate_ShouldQueueExtraction_WhenASetSelectorAddsAPairTheStoredPostsMatch()
     {
         await using var host = await StartExtractingAsync();
         var saved = await host.SaveAsync("fw", Title, Text);
@@ -199,7 +199,7 @@ public sealed class SelectorDemandTests
     }
 
     [Fact]
-    public async Task SelectorChange_ShouldBackfillEveryStoredPostItsPairMatches()
+    public async Task SelectorUpdate_ShouldBackfillEveryStoredPostItsPairMatches()
     {
         await using var host = await StartExtractingAsync();
         var a = await TenantAsync(host, "tenant-a");

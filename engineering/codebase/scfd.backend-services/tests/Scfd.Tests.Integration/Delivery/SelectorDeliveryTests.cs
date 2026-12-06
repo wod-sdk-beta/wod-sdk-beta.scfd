@@ -324,12 +324,12 @@ public sealed class SelectorDeliveryTests
         await using var host = await PostHost.StartAsync();
         var subscription = PostHost.Value(await host.Delivery.SubscribeAsync(Declaration(host, Fashion)));
 
-        await ExpectChangeFailureAsync(host, subscription.Id, new SelectorUpdate { Selector = Sports with { Domains = [new SelectorDomain { Key = "no-such-domain" }] } }, AppErrorType.Validation);
-        await ExpectChangeFailureAsync(host, subscription.Id, new SelectorUpdate
+        await ExpectUpdateFailureAsync(host, subscription.Id, new SelectorUpdate { Selector = Sports with { Domains = [new SelectorDomain { Key = "no-such-domain" }] } }, AppErrorType.Validation);
+        await ExpectUpdateFailureAsync(host, subscription.Id, new SelectorUpdate
         {
             Selector = Sports with { Domains = [new SelectorDomain { Key = "sports", Except = ["sports/no-such-sport"] }] },
         }, AppErrorType.Validation);
-        await ExpectChangeFailureAsync(host, subscription.Id, new SelectorUpdate { Selector = Sports with { ExcludeDomains = ["no-such-domain"] } }, AppErrorType.Validation);
+        await ExpectUpdateFailureAsync(host, subscription.Id, new SelectorUpdate { Selector = Sports with { ExcludeDomains = ["no-such-domain"] } }, AppErrorType.Validation);
 
         var stored = PostHost.Value(await host.Delivery.GetSubscriptionAsync(subscription.Id));
 
@@ -510,8 +510,8 @@ public sealed class SelectorDeliveryTests
     private static async Task ExpectFailureAsync(PostHost host, SubscriptionDeclaration declaration, AppErrorType type) =>
         (await host.Delivery.SubscribeAsync(declaration)).Should().BeOfType<Result<SubscriptionModel>.Failure>().Which.Error.Type.Should().Be(type);
 
-    private static async Task ExpectChangeFailureAsync(PostHost host, Guid subscriptionId, SelectorUpdate change, AppErrorType type) =>
-        (await host.Delivery.SetSelectorAsync(subscriptionId, change)).Should().BeOfType<Result<SelectorUpdateModel>.Failure>().Which.Error.Type.Should().Be(type);
+    private static async Task ExpectUpdateFailureAsync(PostHost host, Guid subscriptionId, SelectorUpdate update, AppErrorType type) =>
+        (await host.Delivery.SetSelectorAsync(subscriptionId, update)).Should().BeOfType<Result<SelectorUpdateModel>.Failure>().Which.Error.Type.Should().Be(type);
 
     private static async Task<CursorPage<DeliveryEvent>> PullUntilAsync(IDeliveryBroker delivery, Guid subscriptionId, Func<CursorPage<DeliveryEvent>, bool> ready, string? cursor = null)
     {

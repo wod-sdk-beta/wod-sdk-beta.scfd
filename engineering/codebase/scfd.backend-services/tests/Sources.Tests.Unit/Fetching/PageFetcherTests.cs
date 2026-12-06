@@ -51,7 +51,7 @@ public sealed class PageFetcherTests
     [InlineData(true)]
     public async Task Fetch_ShouldUseTheFullResponseOnFallback_AndNeverCacheAnEarlyPrefix(bool paced)
     {
-        var host = new FetchTestHost { SupportsEarlyBodyStop = true };
+        var host = new FetchTestHost { CanStopBodyEarly = true };
         string tail = new string('b', 90000);
         var catalog = FetchTestHost.Response(body: new string('a', 70000) + "catalog-end" + tail);
         catalog.Headers.ETag = new EntityTagHeaderValue("\"prefix-v1\"");

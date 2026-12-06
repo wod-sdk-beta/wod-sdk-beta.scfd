@@ -48,9 +48,9 @@ public sealed class EndpointAuthorizationTests(ScfdApiFixture fixture)
         var endpoints = Endpoints(host.Services);
 
         endpoints.Should().NotBeEmpty();
-        endpoints.Where(endpoint => !endpoint.Authorized && !endpoint.AllowsAnonymous).Select(endpoint => endpoint.Name)
+        endpoints.Where(endpoint => !endpoint.IsAuthorized && !endpoint.IsAnonymousAllowed).Select(endpoint => endpoint.Name)
             .Should().BeEmpty("every endpoint names its policy or allows anonymous callers on purpose");
-        endpoints.Where(endpoint => endpoint.AllowsAnonymous || !endpoint.Authorized).Select(endpoint => endpoint.Name)
+        endpoints.Where(endpoint => endpoint.IsAnonymousAllowed || !endpoint.IsAuthorized).Select(endpoint => endpoint.Name)
             .Should().BeEquivalentTo(Anonymous[hostName].Concat(AwaitingSecurity[hostName]), "only these routes serve a caller without a key");
     }
 
@@ -138,7 +138,7 @@ public sealed class EndpointAuthorizationTests(ScfdApiFixture fixture)
     }
 
     /// <summary>One route and method a host maps: the name the allowlist uses, the filled path, and its metadata.</summary>
-    private sealed record MappedEndpoint(string Name, string Method, string Path, bool Authorized, bool AllowsAnonymous);
+    private sealed record MappedEndpoint(string Name, string Method, string Path, bool IsAuthorized, bool IsAnonymousAllowed);
 
     /// <summary>A booted host under test; it disposes the host only when the test booted it.</summary>
     private sealed record BootedHost(Func<HttpClient> CreateClient, IServiceProvider Services, IAsyncDisposable? Owned) : IAsyncDisposable

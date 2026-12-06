@@ -41,7 +41,7 @@ public sealed class InstagramStepTests
     [InlineData(100)]
     public async Task Post_budget_shrinks_the_last_request_and_counts_malformed_and_repeated_records(int maximum)
     {
-        var client = new FixtureClient { FillRequestedPage = true, IncludeMalformed = true };
+        var client = new FixtureClient { ShouldFillRequestedPage = true, ShouldIncludeMalformed = true };
         var context = new Context { Limits = new() { MaxItems = maximum, MaxPages = 1, PageSize = 1 } };
         var broker = new InstagramStepBroker(client);
 
@@ -61,7 +61,7 @@ public sealed class InstagramStepTests
     [Fact]
     public async Task An_all_malformed_response_still_reports_the_examined_post_limit()
     {
-        var client = new FixtureClient { FillRequestedPage = true, IncludeMalformed = true };
+        var client = new FixtureClient { ShouldFillRequestedPage = true, ShouldIncludeMalformed = true };
         var result = await new InstagramStepBroker(client).ExecuteAsync(Item("https://www.instagram.com/teplofest/"),
             new Context { Limits = new() { MaxItems = 1 } });
 
@@ -91,7 +91,7 @@ public sealed class InstagramStepTests
     [Fact]
     public async Task Malformed_page_continues_to_the_next_page_with_the_remaining_post_budget()
     {
-        var client = new FixtureClient { IncludeMalformed = true, MalformedOnlyOnFirstPage = true };
+        var client = new FixtureClient { ShouldIncludeMalformed = true, IsMalformedOnlyOnFirstPage = true };
         var broker = new InstagramStepBroker(client);
         var context = new Context { Limits = new() { MaxItems = 2 } };
 
@@ -112,7 +112,7 @@ public sealed class InstagramStepTests
     [Fact]
     public async Task Oversized_terminal_response_reports_the_post_limit_when_records_are_discarded()
     {
-        var client = new FixtureClient { RecordCount = 3, NoCursor = true };
+        var client = new FixtureClient { RecordCount = 3, HasNoCursor = true };
         var result = await new InstagramStepBroker(client).ExecuteAsync(Item("https://www.instagram.com/teplofest/"),
             new Context { Limits = new() { MaxItems = 2 } });
 
@@ -137,7 +137,7 @@ public sealed class InstagramStepTests
         client.Calls.Should().BeEmpty();
         var lease = context.RequestLeases.Should().ContainSingle().Subject;
         lease.Completed.Should().BeEmpty();
-        lease.Disposed.Should().BeTrue();
+        lease.IsDisposed.Should().BeTrue();
     }
 
     [Theory]
@@ -155,7 +155,7 @@ public sealed class InstagramStepTests
         client.Calls.Should().ContainSingle();
         var lease = context.RequestLeases.Should().ContainSingle().Subject;
         lease.Completed.Should().Equal(outcome);
-        lease.Disposed.Should().BeTrue();
+        lease.IsDisposed.Should().BeTrue();
     }
 
     [Theory]
@@ -252,10 +252,10 @@ public sealed class InstagramStepTests
     private sealed class FixtureClient : IInstagramMediaBroker
     {
         internal FetchOutcome Outcome { get; init; } = FetchOutcome.Ok;
-        internal bool FillRequestedPage { get; init; }
-        internal bool IncludeMalformed { get; init; }
-        internal bool MalformedOnlyOnFirstPage { get; init; }
-        internal bool NoCursor { get; init; }
+        internal bool ShouldFillRequestedPage { get; init; }
+        internal bool ShouldIncludeMalformed { get; init; }
+        internal bool IsMalformedOnlyOnFirstPage { get; init; }
+        internal bool HasNoCursor { get; init; }
         internal int? RecordCount { get; init; }
         internal List<(string, int, string?)> Calls { get; } = [];
         public Task<InstagramMediaPage> ReadAsync(string username, int pageSize = 25, string? after = null, CancellationToken cancellationToken = default)
@@ -263,9 +263,9 @@ public sealed class InstagramStepTests
             Calls.Add((username, pageSize, after));
             return Task.FromResult(new InstagramMediaPage
             {
-                Outcome = Outcome, After = NoCursor ? null : "opaque-cursor",
-                Media = [.. Enumerable.Range(0, RecordCount ?? (FillRequestedPage ? pageSize : 1)).Select(index =>
-                    IncludeMalformed && index == 0 && (!MalformedOnlyOnFirstPage || after is null)
+                Outcome = Outcome, After = HasNoCursor ? null : "opaque-cursor",
+                Media = [.. Enumerable.Range(0, RecordCount ?? (ShouldFillRequestedPage ? pageSize : 1)).Select(index =>
+                    ShouldIncludeMalformed && index == 0 && (!IsMalformedOnlyOnFirstPage || after is null)
                     ? JsonSerializer.SerializeToElement(new { id = "invalid" }) : InstagramCaptureTests.Media("Join us at the fashion market", 1))],
                 ResourceUsage = new() { Requests = 1, Bytes = 100 },
             });
@@ -308,7 +308,7 @@ public sealed class InstagramStepTests
         public FetchOutcome Outcome { get; init; }
         public TimeSpan? RetryAfter { get; init; }
         internal List<FetchOutcome> Completed { get; } = [];
-        internal bool Disposed { get; private set; }
+        internal bool IsDisposed { get; private set; }
         public Task CompleteAsync(FetchOutcome outcome, CancellationToken cancellationToken = default)
         {
             Completed.Add(outcome);
@@ -316,7 +316,7 @@ public sealed class InstagramStepTests
         }
         public ValueTask DisposeAsync()
         {
-            Disposed = true;
+            IsDisposed = true;
             return ValueTask.CompletedTask;
         }
     }

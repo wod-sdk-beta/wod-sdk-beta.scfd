@@ -333,7 +333,7 @@ public sealed class ProcessingBudgetTests
     {
         private readonly List<InferenceTotalsQuery> queries = [];
         private Exception? error;
-        private bool refuse;
+        private bool isRefusing;
 
         internal IReadOnlyList<InferenceTotals> Totals { get; set; } = totals;
 
@@ -343,7 +343,7 @@ public sealed class ProcessingBudgetTests
         internal void Break(bool throws)
         {
             error = throws ? new InvalidOperationException("The database is down.") : null;
-            refuse = !throws;
+            isRefusing = !throws;
         }
 
         /// <summary>Makes every read throw a cancellation.</summary>
@@ -353,7 +353,7 @@ public sealed class ProcessingBudgetTests
         internal void Mend()
         {
             error = null;
-            refuse = false;
+            isRefusing = false;
         }
 
         public Task<Result<IReadOnlyList<InferenceTotals>>> TotalsAsync(InferenceTotalsQuery query, CancellationToken cancellationToken = default)
@@ -363,7 +363,7 @@ public sealed class ProcessingBudgetTests
             if (error is not null)
                 return Task.FromException<Result<IReadOnlyList<InferenceTotals>>>(error);
 
-            return Task.FromResult(refuse
+            return Task.FromResult(isRefusing
                 ? Result<IReadOnlyList<InferenceTotals>>.Fail(AppErrorFactory.Conflict("The log is unavailable."))
                 : Result<IReadOnlyList<InferenceTotals>>.Ok(Totals));
         }

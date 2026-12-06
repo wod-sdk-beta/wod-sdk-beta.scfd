@@ -64,7 +64,7 @@ public sealed class PostSourceCatalogTests
         bulk.Skipped.Should().Equal("ocharo.afisha");
         bulk.PostSources.Should().NotContain(row => row.PostPublisherId == "afisha").And.Contain(row => row.PostPublisherId == "anons");
         records.SetUps.Select(call => call.Key).Should().Contain("ocharo.anons").And.NotContain("ocharo.afisha");
-        records.SetUps.Should().OnlyContain(call => !call.OverrideOff && call.PostSources.Count >= 1);
+        records.SetUps.Should().OnlyContain(call => !call.IsOverrideOff && call.PostSources.Count >= 1);
         records.SetUps.Select(call => call.Key).Should().OnlyHaveUniqueItems();
 
         records.SetUps.Clear();
@@ -73,7 +73,7 @@ public sealed class PostSourceCatalogTests
         named.Skipped.Should().BeEmpty();
         named.PostSources.Should().OnlyContain(row => row.PostPublisherId == "afisha");
         var call = records.SetUps.Should().ContainSingle().Subject;
-        (call.Key, call.OverrideOff, call.PostSources.Count).Should().Be(("ocharo.afisha", true, 1), "naming the publisher turns it on even when it was off; its two channels share one source");
+        (call.Key, call.IsOverrideOff, call.PostSources.Count).Should().Be(("ocharo.afisha", true, 1), "naming the publisher turns it on even when it was off; its two channels share one source");
     }
 
     [Fact]
@@ -99,7 +99,7 @@ public sealed class PostSourceCatalogTests
         bulk.Searches.Select(search => search.Key).Should().Equal("joymee-apartments-rent", "birbir-apartments-rent", "birbir-collection", "domtut-apartments-rent");
         records.SetUps.Select(call => call.Key).Should().BeEquivalentTo(["marketplace.joymee_uz", "marketplace.birbir_uz", "marketplace.domtut_uz"]);
         records.SetUps.Single(call => call.Key == "marketplace.birbir_uz").PostSources.Should().HaveCount(2);
-        records.SetUps.Should().OnlyContain(call => !call.OverrideOff);
+        records.SetUps.Should().OnlyContain(call => !call.IsOverrideOff);
 
         records.SetUps.Clear();
         var site = Value(await provisioner.EnsureAsync(MarketplaceProfiles.Haven, siteKey: "olx_uz"));
@@ -107,7 +107,7 @@ public sealed class PostSourceCatalogTests
         site.Skipped.Should().BeEmpty();
         site.Searches.Select(search => search.Key).Should().Equal("apartments-rent", "houses-rent", "daily-rent");
         var call = records.SetUps.Should().ContainSingle().Subject;
-        (call.Key, call.OverrideOff, call.PostSources.Count).Should().Be(("marketplace.olx_uz", true, 1));
+        (call.Key, call.IsOverrideOff, call.PostSources.Count).Should().Be(("marketplace.olx_uz", true, 1));
     }
 
     [Fact]
@@ -145,7 +145,7 @@ public sealed class PostSourceCatalogTests
     {
         internal HashSet<string> Off { get; } = [];
 
-        internal List<(string Key, IReadOnlyCollection<Guid> PostSources, bool OverrideOff)> SetUps { get; } = [];
+        internal List<(string Key, IReadOnlyCollection<Guid> PostSources, bool IsOverrideOff)> SetUps { get; } = [];
 
         public Task<IReadOnlySet<string>> OffKeysAsync(CancellationToken cancellationToken = default) => Task.FromResult<IReadOnlySet<string>>(Off);
 

@@ -61,7 +61,7 @@ public sealed partial class PostSourceAssetsTests
 
         var declined = await JobAsync(fixture, lane, "https://web.example.test/declined.png");
 
-        (await AttemptAsync(fixture, declined, declines: true)).Should().Be("files_declined|-|false|15", "the Files failure keeps its 15-minute retry");
+        (await AttemptAsync(fixture, declined, isDeclining: true)).Should().Be("files_declined|-|false|15", "the Files failure keeps its 15-minute retry");
         (await AttemptAsync(fixture, declined)).Should().Be($"copied|{FixtureFetcher.Png.Length}|true|0", "a later success replaces the failure on record");
         fixture.Files.Uploads.Should().ContainSingle();
     }
@@ -218,15 +218,15 @@ public sealed partial class PostSourceAssetsTests
         return new PostSourceAsset(id, Guid.Parse(lane.PostSource), false, url, "web.example.test", false);
     }
 
-    /// <summary>Runs one attempt against a fetch and a Files that behave as <paramref name="configure"/> and <paramref name="declines"/> say.</summary>
+    /// <summary>Runs one attempt against a fetch and a Files that behave as <paramref name="configure"/> and <paramref name="isDeclining"/> say.</summary>
     /// <returns>The job's record as <c>outcome|bytes|copied|minutes until the next attempt</c>.</returns>
-    private static async Task<string> AttemptAsync(Fixture fixture, PostSourceAsset asset, Action<FixtureFetcher>? configure = null, bool declines = false)
+    private static async Task<string> AttemptAsync(Fixture fixture, PostSourceAsset asset, Action<FixtureFetcher>? configure = null, bool isDeclining = false)
     {
         fixture.Fetcher.Outcome = FetchOutcome.Ok;
         fixture.Fetcher.ContentType = "image/png";
         fixture.Fetcher.Body = FixtureFetcher.Png;
         fixture.Fetcher.FinalUrl = null;
-        fixture.Files.Declines = declines;
+        fixture.Files.IsDeclining = isDeclining;
         configure?.Invoke(fixture.Fetcher);
         await fixture.Worker().CopyAsync(asset, default);
 

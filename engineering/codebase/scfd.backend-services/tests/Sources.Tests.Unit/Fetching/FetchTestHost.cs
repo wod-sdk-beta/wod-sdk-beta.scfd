@@ -16,7 +16,7 @@ internal sealed class FetchTestHost
     internal readonly ScriptedTransport Transport = new();
     internal readonly RouteRobotsCache RouteRobots = new();
     internal IFetchTransportFactory? TransportFactory { get; set; }
-    internal bool SupportsEarlyBodyStop { get; set; }
+    internal bool CanStopBodyEarly { get; set; }
     internal IChallengeDetector? Challenges { get; set; }
     internal SourceFetchOptions Options { get; } = new() { MinimumDelay = TimeSpan.Zero };
     internal IPageFetcher Fetcher => new PageFetcher(new Factory(this), Clock);
@@ -38,7 +38,7 @@ internal sealed class FetchTestHost
     private sealed class Factory(FetchTestHost host) : IFetchClientFactory
     {
         public HttpClient CreateClient(CookieContainer? cookies = null) => new(new SourceFetchHandler(
-            host.TransportFactory ?? new TestTransportFactory(host.Transport, host.SupportsEarlyBodyStop), host.Hosts, host.Options, host.Challenges ?? new GenericChallengeDetector(host.Clock), host.Clock, cookies,
+            host.TransportFactory ?? new TestTransportFactory(host.Transport, host.CanStopBodyEarly), host.Hosts, host.Options, host.Challenges ?? new GenericChallengeDetector(host.Clock), host.Clock, cookies,
             host.RouteRobots));
     }
 

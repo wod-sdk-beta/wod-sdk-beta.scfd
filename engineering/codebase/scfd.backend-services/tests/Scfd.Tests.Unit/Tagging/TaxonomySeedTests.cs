@@ -46,7 +46,7 @@ public sealed partial class TaxonomySeedTests
             .Should().Equal(new Dictionary<int, int> { [1] = 34, [2] = 280, [3] = 274, [4] = 69 });
         Nodes.Value.Select(node => node.Key).Should().OnlyHaveUniqueItems();
         Nodes.Value.Select(node => node.IabId).Should().OnlyHaveUniqueItems();
-        Nodes.Value.Should().OnlyContain(node => SlugPath().IsMatch(node.Key) && node.Key.Split('/').Length == node.Tier && !node.Extension);
+        Nodes.Value.Should().OnlyContain(node => SlugPath().IsMatch(node.Key) && node.Key.Split('/').Length == node.Tier && !node.IsExtension);
         var keys = Nodes.Value.Select(node => node.Key).ToHashSet(StringComparer.Ordinal);
         Nodes.Value.Where(node => node.Parent is not null).Should()
             .OnlyContain(node => keys.Contains(node.Parent!) && node.Key.StartsWith(node.Parent + "/", StringComparison.Ordinal));
@@ -72,7 +72,7 @@ public sealed partial class TaxonomySeedTests
             match.Groups["parent"].Success ? match.Groups["parent"].Value : null, int.Parse(match.Groups["tier"].Value),
             match.Groups["label"].Value.Replace("''", "'"), match.Groups["ext"].Value == "true"))];
 
-    private sealed record Node(string Key, string IabId, string? Parent, int Tier, string Label, bool Extension);
+    private sealed record Node(string Key, string IabId, string? Parent, int Tier, string Label, bool IsExtension);
 
     [GeneratedRegex(@"^\s+\('(?<key>[^']+)', '(?<iab>[^']+)', (?:'(?<parent>[^']+)'|NULL), (?<tier>\d), '(?<label>(?:[^']|'')+)', (?<ext>true|false), true\)", RegexOptions.Multiline)]
     private static partial Regex Row();

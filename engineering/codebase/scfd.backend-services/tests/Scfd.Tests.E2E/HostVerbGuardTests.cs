@@ -27,7 +27,7 @@ public sealed class HostVerbGuardTests
         var run = await Run(args);
 
         run.Exit.Should().Be(2, run.Error);
-        run.Built.Should().BeFalse("no host is built, so nothing serves, no worker starts and the database is never opened");
+        run.IsBuilt.Should().BeFalse("no host is built, so nothing serves, no worker starts and the database is never opened");
         run.Error.Should().Contain($"Unknown verb '{args[0]}'").And.Contain("Usage: dotnet Scfd.Api.dll");
         foreach (string verb in Program.Verbs.Names)
             run.Error.Should().Contain(verb);
@@ -43,7 +43,7 @@ public sealed class HostVerbGuardTests
         var run = await Run([word]);
 
         run.Exit.Should().Be(0, run.Error);
-        run.Built.Should().BeFalse();
+        run.IsBuilt.Should().BeFalse();
         run.Output.Should().Contain("Usage: dotnet Scfd.Api.dll");
         foreach (string verb in Program.Verbs.Names)
             run.Output.Should().Contain(verb);
@@ -78,7 +78,7 @@ public sealed class HostVerbGuardTests
         var run = await Run(args);
 
         run.Exit.Should().Be(1, run.Error);
-        run.Built.Should().BeTrue();
+        run.IsBuilt.Should().BeTrue();
         run.Error.Should().StartWith(args[0]).And.NotContain("   at ", "a store error is one line, not a stack trace");
         run.Output.Should().BeEmpty();
     }
@@ -116,15 +116,15 @@ public sealed class HostVerbGuardTests
         error.ToString().Should().BeEmpty();
     }
 
-    private static async Task<(int Exit, string Output, string Error, bool Built)> Run(string[] args)
+    private static async Task<(int Exit, string Output, string Error, bool IsBuilt)> Run(string[] args)
     {
         using var output = new StringWriter();
         using var error = new StringWriter();
-        bool built = false;
+        bool isBuilt = false;
         int exit = await Program.Verbs.RunAsync(args,
             builder =>
             {
-                built = true;
+                isBuilt = true;
                 builder.Configuration.AddInMemoryCollection(new Dictionary<string, string?>
                 {
                     ["DB_CONNECTION"] = Unreachable,
@@ -137,7 +137,7 @@ public sealed class HostVerbGuardTests
             _ => throw new ServedException(),
             output, error, CancellationToken.None);
 
-        return (exit, output.ToString(), error.ToString(), built);
+        return (exit, output.ToString(), error.ToString(), isBuilt);
     }
 
     /// <summary>Thrown where a serving boot would configure the HTTP host, so a test sees the boot without a listener.</summary>

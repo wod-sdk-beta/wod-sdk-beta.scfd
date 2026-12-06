@@ -438,7 +438,7 @@ public sealed class SubscriptionsVerbTests
 
     private static Guid[] InPostOrder(params Guid[] ids) => [.. ids.OrderBy(id => id.ToString("N"), StringComparer.Ordinal)];
 
-    private static (int Considered, int AlreadyHeld, int Unmatched, int New, int Pending, bool DryRun) AdoptCounts(string output)
+    private static (int Considered, int AlreadyHeld, int Unmatched, int New, int Pending, bool IsDryRun) AdoptCounts(string output)
     {
         var result = Last(output);
         return (result.GetProperty("considered").GetInt32(), result.GetProperty("alreadyHeld").GetInt32(), result.GetProperty("unmatched").GetInt32(),

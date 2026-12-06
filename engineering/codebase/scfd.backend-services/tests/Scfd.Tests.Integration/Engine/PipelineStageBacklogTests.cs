@@ -42,9 +42,9 @@ public sealed class PipelineStageBacklogTests
         summary.Attention.Should().ContainSingle(item => item.Kind == PostSourceAttentionKind.Backlog && item.PipelineId == registration.PipelineId).Which.Count.Should().Be(5);
     }
 
-    private static async Task SeedAsync(EngineHost host, PipelineModel pipeline, params (string State, bool Parked)[] rows)
+    private static async Task SeedAsync(EngineHost host, PipelineModel pipeline, params (string State, bool IsParked)[] rows)
     {
-        foreach (var (state, parked) in rows)
+        foreach (var (state, isParked) in rows)
             await host.ExecuteAsync("""
                 WITH saved AS (
                     INSERT INTO scfd.discoveries(id,post_source_id,external_key,url,first_seen_at,last_seen_at,detail_state,next_detail_at)
@@ -54,6 +54,6 @@ public sealed class PipelineStageBacklogTests
                 INSERT INTO scfd.discovery_scopes(pipeline_id,discovery_id,catalog_url,last_seen_at)
                 SELECT @pipeline,id,'https://mstar.uz/sitemap.xml',now() FROM saved
                 """, ("source", pipeline.PostSourceId), ("pipeline", pipeline.Id),
-                ("key", Guid.NewGuid().ToString("N")), ("state", state), ("parked", parked));
+                ("key", Guid.NewGuid().ToString("N")), ("state", state), ("parked", isParked));
     }
 }

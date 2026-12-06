@@ -65,7 +65,7 @@ public sealed class PostSourceRequestGateTests
             repository.Lease.Saves.Should().Be(0);
         }
 
-        repository.Lease.Disposed.Should().BeTrue();
+        repository.Lease.IsDisposed.Should().BeTrue();
     }
 
     [Fact]
@@ -94,7 +94,7 @@ public sealed class PostSourceRequestGateTests
         Func<Task> acquire = async () => await PostSourceRequestGate.AcquireAsync(repository, "shared.example", new FixedClock(), cancellation.Token);
 
         await acquire.Should().ThrowAsync<OperationCanceledException>();
-        repository.Lease.Disposed.Should().BeTrue();
+        repository.Lease.IsDisposed.Should().BeTrue();
         repository.Lease.Saves.Should().Be(0);
         repository.Lease.State.NextAllowedAt.Should().Be(Now.AddMinutes(1));
     }
@@ -117,10 +117,10 @@ public sealed class PostSourceRequestGateTests
     {
         public FetchHostState State { get; } = new() { NextAllowedAt = Now };
         internal int Saves { get; private set; }
-        internal bool Disposed { get; private set; }
+        internal bool IsDisposed { get; private set; }
         public Task SaveAsync(CancellationToken cancellationToken) { Saves++; return Task.CompletedTask; }
         public Task<ResponseValidators?> GetValidatorsAsync(string url, CancellationToken cancellationToken) => throw new NotSupportedException();
         public Task SaveValidatorsAsync(string url, ResponseValidators validators, CancellationToken cancellationToken) => throw new NotSupportedException();
-        public ValueTask DisposeAsync() { Disposed = true; return ValueTask.CompletedTask; }
+        public ValueTask DisposeAsync() { IsDisposed = true; return ValueTask.CompletedTask; }
     }
 }
