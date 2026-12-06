@@ -6,6 +6,7 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Module.Engine;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module.Extraction;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module.Persistence;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module.Posts;
+using WoW.Two.Sdk.Beta.Be.Scfd.Module.Sources.ReadProjections;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module.Tagging;
 using WoW.Two.Sdk.Beta.Be.Scfd.Pipelines;
 using WoW.Two.Sdk.Beta.Be.Scfd.Posts.Enums;
@@ -18,10 +19,6 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Steps;
 using WoW.Two.Sdk.Beta.Be.Scfd.Subjects.Enums;
 
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Sources;
-
-/// <summary>Represents one run row as the overview reads it.</summary>
-internal sealed record RunRow(Guid Id, Guid PipelineId, WorkKind Kind, RunStatus Status, DateTimeOffset At, RunReason? Reason, int Captured, int Discovered,
-    RunTrigger Trigger);
 
 /// <summary>Holds the source-level run reads of the summary.</summary>
 /// <param name="LastSuccessful">The newest completed or partial details run.</param>
@@ -168,16 +165,16 @@ internal static class PostgresPostSourceOverviewReadRepository
 
     private const string RunColumns = "r.id,r.pipeline_id,r.kind,r.status,COALESCE(r.finished_at,r.queued_at),r.completion_reason,coalesce(r.new_posts,r.captured),r.discovered,r.trigger";
 
-    private static RunRow ReadRun(NpgsqlDataReader reader, int offset) => new(
+    private static RunReadProjection ReadRun(NpgsqlDataReader reader, int offset) => new(
         reader.GetGuid(offset), reader.GetGuid(offset + 1), SnakeCaseEnum<WorkKind>.Parse(reader.GetString(offset + 2)),
         SnakeCaseEnum<RunStatus>.Parse(reader.GetString(offset + 3)), reader.GetFieldValue<DateTimeOffset>(offset + 4),
         reader.IsDBNull(offset + 5) ? null : SnakeCaseEnum<RunReason>.Parse(reader.GetString(offset + 5)), reader.GetInt32(offset + 6), reader.GetInt32(offset + 7),
         SnakeCaseEnum<RunTrigger>.Parse(reader.GetString(offset + 8)));
 
     /// <summary>Reads each pipeline's newest run of any kind.</summary>
-    internal static async Task<Dictionary<Guid, RunRow>> LastRunsAsync(NpgsqlConnection connection, CancellationToken ct)
+    internal static async Task<Dictionary<Guid, RunReadProjection>> LastRunsAsync(NpgsqlConnection connection, CancellationToken ct)
     {
-        var runs = new Dictionary<Guid, RunRow>();
+        var runs = new Dictionary<Guid, RunReadProjection>();
         await using var command = connection.Command(null,
             $"SELECT DISTINCT ON (r.pipeline_id) {RunColumns} FROM scfd.runs r  ORDER BY r.pipeline_id,r.queued_at DESC,r.id DESC");
         await using var reader = await command.ExecuteReaderAsync(ct);
@@ -433,7 +430,7 @@ internal static class PostgresPostSourceOverviewReadRepository
         })];
     }
 
-    private static PostSourcePostFollowUpCaptureModel PostFollowUpCaptureOf(RunRow run) => new()
+    private static PostSourcePostFollowUpCaptureModel PostFollowUpCaptureOf(RunReadProjection run) => new()
     {
         RunId = run.Id, PipelineId = run.PipelineId, Kind = run.Kind, Trigger = run.Trigger, At = run.At, Status = run.Status,
         Reason = run.Reason, NewPosts = run.Captured, Found = run.Discovered,

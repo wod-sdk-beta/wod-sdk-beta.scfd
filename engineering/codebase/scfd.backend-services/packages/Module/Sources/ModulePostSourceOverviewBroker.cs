@@ -10,6 +10,7 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Module.Engine;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module.Extraction;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module.Persistence;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module.Posts;
+using WoW.Two.Sdk.Beta.Be.Scfd.Module.Sources.ReadProjections;
 using WoW.Two.Sdk.Beta.Be.Scfd.Pipelines;
 using WoW.Two.Sdk.Beta.Be.Scfd.Posts;
 using WoW.Two.Sdk.Beta.Be.Scfd.Registration;
@@ -244,7 +245,7 @@ internal sealed partial class ModulePostSourceOverviewBroker(
         return Result<IReadOnlyList<PostRevisionModel>>.Ok(revisions);
     }
 
-    private static PostSourceSectionModel Section(PipelineModel pipeline, PostSourceModel source, IReadOnlyDictionary<Guid, RunRow> lastRuns,
+    private static PostSourceSectionModel Section(PipelineModel pipeline, PostSourceModel source, IReadOnlyDictionary<Guid, RunReadProjection> lastRuns,
         IReadOnlyDictionary<Guid, int> posts, IReadOnlyDictionary<Guid, int> subscribers)
     {
         var readable = PostSourceCollectionSelection.CanRead(source);
