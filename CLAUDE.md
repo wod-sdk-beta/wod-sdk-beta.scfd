@@ -21,7 +21,7 @@ engineering/             ← the HOW
 ├── deployment/          ← deploy.yml · Dockerfile · docker-compose.yml · .env.example · deployment.md
 ├── research/ · scripts/ ← source and provider reviews · release helpers publish-packages.yml calls
 └── codebase/            ← THE CODE — only place code lives
-    ├── scfd.backend-services/       ← Scfd.BackendServices.slnx: packages/{Domain,Abstractions,Module,Client,Testing,Hosting} (NuGet) · sources/{Aggregates,Abstractions,Olx,Testing} (NuGet, Scfd.Sources family) · sources/Collection (NuGet, Scfd.Collection family) · sources/{Source} readers (`OlxAdapter` among them), Instagram, Integrations, Module (image only; the reader list: package-registry § Source readers) · service/{Scfd.Api,Scfd.RealEstate.Api,…} · tests/ · tools/
+    ├── scfd.backend-services/       ← Scfd.BackendServices.slnx: packages/{Domain,Abstractions,Module,Client,Testing,Hosting} (NuGet) · sources/{Aggregates,Abstractions,Olx,Testing,Validation} (NuGet, Scfd.Sources family) · sources/Collection (NuGet, Scfd.Collection family) · sources/{Source} readers (`OlxAdapter` among them), Instagram, Integrations, Module (image only; the reader list: package-registry § Source readers) · service/{Scfd.Api,Scfd.RealEstate.Api,…} · tests/ · tools/
     └── scfd.frontend-services/      ← pnpm workspace: packages/fe-scfd (npm: contracts · kit · admin) · standalone demo
 ```
 
@@ -39,7 +39,7 @@ engineering/             ← the HOW
   host verb; it serves the console from `wwwroot` on the same origin as `/api`, and the E2E and Conformance tiers boot
   it too. `service/Scfd.RealEstate.Api` runs listing search as a separate host that is not deployed yet.
 - The `ScfdAdapters.*` projects under `sources/` are not packable and ship only inside the image;
-  `sources/{Aggregates,Abstractions,Olx,Testing}` are the packable Scfd.Sources family and `sources/Collection` (`WoW.Two.Sdk.Beta.Be.Scfd.Collection`) is the Collection family (`engineering/development/sources-family.md`):
+  `sources/{Aggregates,Abstractions,Olx,Testing,Validation}` are the packable Scfd.Sources family and `sources/Collection` (`WoW.Two.Sdk.Beta.Be.Scfd.Collection`) is the Collection family (`engineering/development/sources-family.md`):
   `sources/Aggregates` (`WoW.Two.Sdk.Beta.Be.Scfd.Sources.Aggregates`) holds the publisher entities and references `sources/Abstractions`, which holds the specs and constants.
   Each reader (`OlxAdapter` among them) references `packages/Abstractions` and its parser and only parses; brokers fetch,
   through `IPageFetcher`, `IFetchHostGate` or collectors. `sources/Module` composes them over `packages/Module`.

@@ -601,6 +601,7 @@ stores. Publishers and display names are `IRegistrationBroker`'s; the reading pa
   `GET api/post-sources/{id}/processed/{postId}`,
   `GET api/posts/{id}/revisions`,
   and the registry's `GET api/post-publishers`, `PUT api/post-sources/{id}`.
+  The publisher list carries `logoFileId` when the publisher has a Files logo.
   No route or broker member declares a publisher or a source: only the Module's code does, through the source provisioners,
   and every declared source names its publisher.
 

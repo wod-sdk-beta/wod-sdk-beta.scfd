@@ -31,7 +31,8 @@ Client ──HTTP + token or X-Api-Key──► service/Scfd.Api
 | `packages/Client` | Forms 2/3 over the service's HTTP API, authenticated by a service token or an API key |
 | `packages/Hosting` | shared ASP.NET startup, access policies, wire models and HTTP controllers |
 | `packages/Testing` | registry, run, post, delivery and subject-read fakes and their shared conformance suites |
-| `sources/{Abstractions,Aggregates,Collection,Olx,Testing}` | the packable Sources family: the registry-neutral source contract, the publisher entities over it, the fetching over core `Http/Safety`, OLX's reader and collection broker, and the test kit |
+| `sources/{Abstractions,Aggregates,Olx,Testing,Validation}` | the registry-neutral Sources packages for contracts, entities, readers, testing and publisher validation |
+| `sources/Collection` | the Collection package for fetching and collection brokers |
 | `sources/{Source}` | one adapter and capture reader per named source (17; the list: `package-registry.md` § Source readers) over `Abstractions`, most with AngleSharp; a reader only parses; a broker does I/O only through `IPageFetcher`, `IFetchHostGate` or a collector, never through its own HttpClient |
 | `sources/Instagram` · `sources/Integrations` | opt-in Business Discovery client; proxy/IP lease, supplied-session and 2Captcha clients; disabled by default |
 | `sources/Module` | composition over `packages/Module`: the Ocharo registry, provisioner and `ocharo-fashion-v1` and `ocharo-relevance-v1` filters; the marketplace sites and their profiles |

@@ -1,6 +1,6 @@
 # Source catalog
 
-*Last updated: 2026-12-06*
+*Last updated: 2026-12-07*
 
 Each SCFD instance chooses which registered sources it ever uses. The image ships every registered source (the Ocharo
 registry, the marketplace sites); the instance's own database records which of them are turned on. The console's
@@ -33,11 +33,15 @@ will be ever turned on - saved in db"; "we can remove afisha etc from this one -
 
 Developer, 2026-11-25: every source has a publisher, a lone source included.
 
+A **post publisher** is the organization or brand that publishes the material SCFD collects. A **post source** is a
+site, channel, or feed from which SCFD collects that material. OLX is the publisher with the registry key `olx_uz`.
+`www.olx.uz` is a source. The publisher row has a UUID `id` that sources reference through `post_publisher_id`.
+
 - **Rule.** Every source belongs to a post publisher (`scfd.post_sources.post_publisher_id` is NOT NULL). A publisher's
   lone source still has one, named after the publisher's brand (`OLX`, `BirBir`, `Joymee`, `Domtut`).
 - **Why.** The console's trail, the source header and the Sources list are built on `publisher > source`.
 - **How a registry or profile declares it.** The Ocharo registry holds each channel under a publisher
-  (`ocharo-event-sources.json`: `name` and a one-line `description` required); a marketplace profile's search names its
+  (`ocharo-event-sources.json` supplies the name and description). A marketplace profile's search names its
   `MarketplaceSite`, and the site's `PostPublisher` and `Description` are the publisher of the source it sets up and what it says it is. A new registry channel or
   site declares its publisher in the same record; setup declares the publisher and then the source under it. An
   existing source keeps its publisher, as it keeps its name.
@@ -48,13 +52,9 @@ Developer, 2026-11-25: every source has a publisher, a lone source included.
   when that publisher is not declared, and no publisher is derived from a handle. The old derivation (the handle as name,
   its snake_case slug as key) and its helper `RegistrationRules.SitePublisher` are gone; migration 055 filed the sources
   that stood without a publisher under their site's publisher once, and stays applied.
-- **`key`.** A publisher's identity: lowercase snake_case (no hyphen, no `/`), unique among publishers, at most 64
-  characters, with no product prefix. Every declaration states it, and one without a key is refused. Setup declares the
-  Ocharo publisher id or the marketplace site key. Setup and selectors match publishers by key, never by name.
-- **`name`.** The only name a publisher shows, unique in any case; it never changes once declared. A declaration whose key
-  or name is taken returns that publisher unchanged, the key's holder first, so a publisher already holding a registry
-  publisher's name (from a site's handle, or declared by hand before 2026-12-06) keeps its own key and the Ocharo
-  selector does not bind it.
+- **Key.** The publisher's logical registry identity. SCFD accepts a key after trimming and lowercasing it, with up
+  to 64 characters in lowercase snake_case. Publisher keys are unique across the SCFD database.
+- **Name.** The publisher's display label. The current database also enforces case-insensitive name uniqueness.
 - **Enforced** by `OcharoPostPublisherRuleTests` and `MarketplacePostPublisherRuleTests` in `ScfdAdapters.Tests.Unit`: they
   load every registry route, preset seed and marketplace profile, run setup against the fake registry and fail naming a
   source filed under no known publisher.
@@ -64,6 +64,72 @@ Developer, 2026-11-25: every source has a publisher, a lone source included.
   (operator, `ManagePostSources`); no route declares a publisher or a source. Setup never moves it, so a source of a registry
   site filed under another publisher stays outside the Ocharo selector until moved.
 - **`Other`.** The console's `Other` bucket is only a safety net for a source whose publisher the list does not return.
+
+## Publisher registration today
+
+![Current publisher registration flow from registry setup to the source's publisher reference](../architecture/flows/publisher-registration.png)
+
+- The setup paths and declaration contract. [Ocharo setup](../codebase/scfd.backend-services/sources/Module/Ocharo/OcharoPostSourceProvisioner.cs) ·
+  [Marketplace setup](../codebase/scfd.backend-services/sources/Module/Marketplace/MarketplaceProvisioner.cs) ·
+  [PostPublisherSpec](../codebase/scfd.backend-services/sources/Abstractions/PostPublishers/Models/PostPublisherSpec.cs)
+- The host registration and field checks. [AddScfd](../codebase/scfd.backend-services/packages/Module/ScfdModuleServiceCollectionExtensions.cs) ·
+  [Declaration interface](../codebase/scfd.backend-services/packages/Module/Registration/IPostPublisherDeclarations.cs) ·
+  [Module broker](../codebase/scfd.backend-services/packages/Module/Registration/ModuleRegistrationBroker.cs) ·
+  [Registration rules](../codebase/scfd.backend-services/packages/Module/Registration/RegistrationRules.cs)
+- The storage implementation and the indexes it relies on. [Publisher repository](../codebase/scfd.backend-services/packages/Module/PostPublishers/PostgresPostPublisherRepository.cs) ·
+  [Name index](../codebase/scfd.backend-services/packages/Module/Migrations/042-drop-containers/Apply.sql) ·
+  [Key index](../codebase/scfd.backend-services/packages/Module/Migrations/050-post-publisher-key/Apply.sql)
+
+### Publisher registry convention
+
+- Each registry package owns one publisher and can declare multiple sources for it. Hosts compose those packages.
+- Each publisher key identifies one row across the SCFD database. A source from another registry can reference it.
+- Registries supply final values. The host validates the key's syntax and the name and description's bounds and
+  whitespace exactly as supplied.
+- The host sync validates the combined declarations before writing any rows. A key claimed by two registries
+  produces a validation error that identifies the key and both registries.
+- Sync upserts by key for the owning registry, preserving the publisher ID and its source links on repeat sync. Store the
+  owner with the publisher and enforce the same-owner condition on the write to cover concurrent syncs.
+- Registry tests validate their real declaration data and local uniqueness. The host composition test loads
+  its selected registries together. The storage test checks that another registry cannot overwrite the row or
+  its owner. Both tests read ownership from the registry contract.
+
+### Publisher registry sync design
+
+Today, both provisioners create missing publishers through `IPostSourceDeclarations`, which inherits the
+publisher operation from `IPostPublisherDeclarations`. Tests resolve the publisher-only interface directly.
+When host sync owns publisher writes, provisioners can look up the saved publisher and the publisher declaration
+interface can be retired.
+
+`Sources.Abstractions` owns the publisher spec. `Sources.Validation` supplies its declarative rules through the
+backend SDK's Foundation `IValidator<T>`. Registries can validate independently. SCFD validates the supplied values
+before writing. Startup sync will check ownership and report validation failures with the owning registry and
+publisher key. The database's unique key constraint guarantees one row even when writes race.
+
+The current name fallback lets `olx_uz` find the legacy row keyed `olx`. The development cutover uses the
+current registry keys and names, retires name matching and discards the superseded publisher data. Plan the
+data cleanup and re-seed together in v0.4.
+
+### Publisher logo design
+
+Each registry keeps its approved artwork in a UTF-8 `.svg` file and embeds it as an assembly resource. The registry
+reads the resource once when building its declaration and supplies the bytes in `PostPublisherSpec.Logo` as a Files
+`FileContentSpec`. `PostPublisherSpecValidator` requires non-empty logo bytes within `MaxLogoSizeBytes` and a declared
+type of `image/svg+xml`. `PostPublisherConstants` owns the size and type values.
+
+Ocharo and Marketplace bundle an SVG monogram for every publisher under their respective `PublisherLogos/` folders.
+Each filename uses its publisher key. Publisher declarations require the asset bytes before the host writes a
+publisher. Review official artwork in v0.4.
+
+Consumers can serve the bytes directly or map them into their own storage. In SCFD's sync design, the host uploads
+the `FileContentSpec` to FSS and assigns the returned file's GUID to `PostPublisherEntity.LogoFileId`.
+Use the publisher key and content fingerprint for the upload's idempotency key so retries
+return the same file. Today the field is nullable and the publisher insert omits it. Before making the column required,
+decide how SCFD hosts with FSS disabled can serve the registry-supplied assets.
+[Publisher repository](../codebase/scfd.backend-services/packages/Module/PostPublishers/PostgresPostPublisherRepository.cs)
+
+Files currently delivers uploaded SVG originals as attachments. The logo delivery work covers serving verified
+static SVG originals by URL so consumers can display them as images at any size.
 
 ## States
 

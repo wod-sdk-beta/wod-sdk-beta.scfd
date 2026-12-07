@@ -4,10 +4,9 @@ Defer to wow-two-ws/conventions/development/backend/ and the domain repo shape i
 wow-two-ws/conventions/development/repo/structure/domain-structure.md. Repo deltas:
 
 - `packages/*` are the NuGet family: packable, XML docs, warnings as errors, a `README.md` beside each csproj (all set
-  by path in `Directory.Build.props`). `sources/{Abstractions,Collection,Olx,Testing}` are the packable Sources family
-  (`WoW2.Sdk.Beta.Be.Scfd.Sources.*`, [sources-family.md](sources-family.md)); the `ScfdAdapters.*` projects under
-  `sources/` get XML docs and warnings as errors but are not packable and ship only inside the image; `service/` and
-  `tests/` are not packable.
+  by path in `Directory.Build.props`). The source contract, entities, validators, readers and test kit ship in
+  `WoW2.Sdk.Beta.Be.Scfd.Sources.*`. `Scfd.Collection` ships beside them. The `ScfdAdapters.*` projects ship
+  in the image, and `service/` and `tests/` hold the hosts and test tiers. [Sources family](sources-family.md)
 - A new package is a `packages/{Layer}/WoW.Two.Sdk.Beta.Be.Scfd.{Layer}.csproj`; its id drops `.Two` (`WoW2.…`), its
   namespaces root at `WoW.Two.Sdk.Beta.Be.Scfd`, and its row joins `engineering/architecture/package-registry.md`.
 - A new source is a `sources/{Source}/WoW.Two.Sdk.Beta.Be.ScfdAdapters.{Source}.csproj` referencing
@@ -17,6 +16,8 @@ wow-two-ws/conventions/development/repo/structure/domain-structure.md. Repo delt
   `{source}.md` states its discovery scope and evidence limits, and its row joins package-registry § Source readers.
 - Runtime, store and API changes belong in `packages/`; a source needing one fixes the package rather than working
   around it. Source readers add no schema.
+- A registry supplies canonical publisher declarations. Host sync validates ownership and writes publishers by key.
+  [Publisher registry convention](source-catalog.md#publisher-registry-convention)
 - The contract (`Abstractions`) holds no DI registration, options binding, logic or I/O; a new broker member gets a
   conformance case in `packages/Testing` that every implementation passes, the fake included.
 - Store: PostgreSQL 16+ through `DatabaseSettings:ConnectionString` (`DB_CONNECTION` wins); the database must be UTF-8

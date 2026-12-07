@@ -9,19 +9,19 @@
 |---|---|---|---|---|---|
 | `WoW2.Sdk.Beta.Be.Scfd.Domain` | domain | BCL | none | all | SCFD Abstractions and its consumers |
 | `WoW2.Sdk.Beta.Be.Scfd.Abstractions` | contract | SCFD Domain, `Scfd.Sources.Abstractions`, the AI contract `WoW2.Sdk.Beta.Be.Ai.Abstractions` and the kernel `WoW2.Sdk.Beta.Be.Abstractions` | none | all | product Domain/Application projects and `sources/*` |
-| `WoW2.Sdk.Beta.Be.Scfd.Module` | forms | Abstractions, `Scfd.Sources.Aggregates`, `Scfd.Collection`, core (Npgsql, EF Core, SQL migrator), Identity.Auth, the AI contract `WoW2.Sdk.Beta.Be.Ai.Abstractions` (post-tags, extraction), AngleSharp, Cronos | HTML parser; no browser engine | 1 | products (Form 1), `sources/Module`, both hosts |
+| `WoW2.Sdk.Beta.Be.Scfd.Module` | forms | Abstractions, `Scfd.Sources.Aggregates`, `Scfd.Sources.Validation`, `Scfd.Collection`, core (Npgsql, EF Core, SQL migrator), Identity.Auth, the AI contract `WoW2.Sdk.Beta.Be.Ai.Abstractions` (post-tags, extraction), AngleSharp, Cronos | HTML parser; no browser engine | 1 | products (Form 1), `sources/Module`, both hosts |
 | `WoW2.Sdk.Beta.Be.Scfd.Client` | forms | Abstractions, core, Identity.Auth | none | 2, 3 | Events, Haven, the ListingShelf view |
 | `WoW2.Sdk.Beta.Be.Scfd.Hosting` | hosting | Module, core, Identity.Client, ASP.NET shared framework | optional durable BFF session cache; no source or provider dependency | 2, 3 | `service/Scfd.Api` |
-| `WoW2.Sdk.Beta.Be.Scfd.Testing` | test kit | Abstractions, `WoW2.Sdk.Beta.Be.Testing`; declared exception: core `WoW2.Sdk.Beta.Be` for its keyset paging (`Web.Contracts.Paging` in the fakes) | xunit (via be Testing) | all | test projects |
-| `WoW2.Sdk.Beta.Be.Scfd.Sources.Abstractions` | contract (Sources family) | the kernel `WoW2.Sdk.Beta.Be.Abstractions` | none | all | SCFD Abstractions, the Sources family, products that only declare or read, products that read one registry without SCFD |
+| `WoW2.Sdk.Beta.Be.Scfd.Testing` | test kit | Abstractions, `Scfd.Sources.Validation`, `WoW2.Sdk.Beta.Be.Testing`; declared exception: core `WoW2.Sdk.Beta.Be` for its keyset paging (`Web.Contracts.Paging` in the fakes) | xunit (via be Testing) | all | test projects |
+| `WoW2.Sdk.Beta.Be.Scfd.Sources.Abstractions` | contract (Sources family) | the kernel `WoW2.Sdk.Beta.Be.Abstractions` and `WoW2.Sdk.Beta.Be.Files.Abstractions` | none | all | SCFD Abstractions, the Sources family, products that only declare or read, products that read one registry without SCFD |
 | `WoW2.Sdk.Beta.Be.Scfd.Sources.Aggregates` | aggregates (Sources family) | Scfd.Sources.Abstractions, the kernel `WoW2.Sdk.Beta.Be.Abstractions`, `WoW2.Sdk.Beta.Be.Data.Abstractions` | none | all | Scfd.Module, products that store what the family declares |
+| `WoW2.Sdk.Beta.Be.Scfd.Sources.Validation` | edge (Sources family) | Scfd.Sources.Abstractions, core `WoW2.Sdk.Beta.Be`, ASP.NET shared framework | none | all | SCFD Module, SCFD Testing and registry consumers that validate publisher declarations |
 | `WoW2.Sdk.Beta.Be.Scfd.Collection` | edge (Collection family) | Scfd.Sources.Abstractions, core, ASP.NET shared framework | none | all | Scfd.Module, `Scfd.Sources.Olx`, `ScfdAdapters.Integrations`, products that read one registry without SCFD |
 | `WoW2.Sdk.Beta.Be.Scfd.Sources.Testing` | test kit (Sources family) | Scfd.Sources.Abstractions, `WoW2.Sdk.Beta.Be.Testing` | xunit (via be Testing) | all | `Scfd.Sources.Tests.Unit`, `Scfd.Collection.Tests.Unit`, test projects |
 | `WoW2.Sdk.Beta.Be.Scfd.Sources.Olx` | edge (Sources family) | Scfd.Sources.Abstractions, Scfd.Collection, AngleSharp | HTML parser; no browser engine | all | `ScfdAdapters.Olx`, products that read one registry without SCFD |
 | `@wow-two-beta/fe-scfd` | fe | peers `@wow-two-beta/fe` `>=0.0.81 <0.1.0`, `lucide-vue-next`, `vue` | none | all | `apps/web`, consoles and product admin pages |
 
-The Sources family (`sources/{Abstractions,Aggregates,Collection,Olx,Testing}`) releases on the same `be-v*` line; its rules:
-`engineering/development/sources-family.md`.
+The Sources and Collection families release on the same `be-v*` line. [Family layout](../development/sources-family.md)
 
 ## Source readers
 
