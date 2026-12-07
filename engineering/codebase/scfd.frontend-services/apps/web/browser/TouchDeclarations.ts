@@ -60,6 +60,12 @@ export const declared: readonly TouchAllowance[] = [
     matches: (element) => element.role === 'tab' && element.scroller === 'tablist',
     kind: 'reach',
   },
+  {
+    id: 'SDK compact filter summary',
+    why: 'SDK FilterSummary with an actions slot gives each button a separate 36 × 44px target (`FilterSummary.spec.md` § Touch)',
+    matches: (element) => element.tag === 'button' && element.touchChange === 'compact-filter-summary',
+    kind: 'reach',
+  },
 ];
 
 /**

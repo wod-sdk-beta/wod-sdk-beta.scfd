@@ -82,6 +82,7 @@ const ScrollBehaviors = { Instant: 'instant', Smooth: 'smooth' } as const;
  * each a pill group in its own track (the state pills scroll sideways when the strip is short), then Publishers and the
  * filter summary — `12 of 40 sources`, the icon-only refresh, and clear, which empties the search, the state and
  * `Active only`.
+ * The Active only track keeps its full width. The summary gives its compact actions separate 36 × 44px touch targets.
  */
 defineOptions({ name: 'PostSourcesGallery' });
 const props = withDefaults(
@@ -322,7 +323,12 @@ watch(overviewState, () => void restoreView());
           is-clearable
         />
       </div>
-      <PostSourceFilterPills v-model="activeModel" label="Limit to active sources" :items="ActiveItems" />
+      <PostSourceFilterPills
+        v-model="activeModel"
+        label="Limit to active sources"
+        :items="ActiveItems"
+        class="shrink-0"
+      />
       <div class="flex min-w-0 max-w-full">
         <PostSourceFilterPills
           v-model="filterModel"
@@ -341,6 +347,7 @@ watch(overviewState, () => void restoreView());
           :is-counting="counting"
           :labels="PostSourceListSummaryLabels"
           :has-filters="false"
+          v-bind="{ 'data-touch-change': 'compact-filter-summary' }"
           @clear="clearFilters"
         >
           <template #actions>
