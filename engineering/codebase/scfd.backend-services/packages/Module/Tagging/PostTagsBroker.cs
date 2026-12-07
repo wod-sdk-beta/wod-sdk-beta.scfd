@@ -1,3 +1,4 @@
+using System.Security.Cryptography;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Microsoft.Extensions.DependencyInjection;
@@ -116,7 +117,7 @@ internal sealed class PostTagsBroker(
             return 0;
 
         var settings = options.Value;
-        string owner = $"{Environment.MachineName}:{Environment.ProcessId}:{Guid.NewGuid():N}";
+        string owner = $"{Environment.MachineName}:{Environment.ProcessId}:{RandomNumberGenerator.GetHexString(32, lowercase: true)}";
         var claims = await PostgresPostTagsRepository.ClaimAsync(dataSource, owner, time.GetUtcNow(), settings.LeaseDuration, settings.BatchSize,
             cancellationToken);
         foreach (var claim in claims)

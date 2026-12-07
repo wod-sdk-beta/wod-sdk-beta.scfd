@@ -2,7 +2,7 @@ using System.Text.Json;
 
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Sources.Readers;
 
-/// <summary>Represents an address a reader found for later steps, such as a sitemap entry.</summary>
+/// <summary>Represents a URL found in source content, such as a sitemap entry.</summary>
 public sealed record DiscoveredUrl
 {
     /// <summary>Gets the absolute URL.</summary>
@@ -20,7 +20,7 @@ public sealed record DiscoveredUrl
     /// <summary>Gets versioned catalog fields a source opts to preserve.</summary>
     public JsonElement? NativeFields { get; init; }
 
-    /// <summary>Gets when the source says the address last changed (UTC); trusted per source.</summary>
+    /// <summary>Gets the last modification time reported by the source (UTC).</summary>
     public DateTimeOffset? LastModifiedUtc { get; init; }
 
     /// <summary>Gets whether the address is itself a listing to read, such as a child sitemap.</summary>

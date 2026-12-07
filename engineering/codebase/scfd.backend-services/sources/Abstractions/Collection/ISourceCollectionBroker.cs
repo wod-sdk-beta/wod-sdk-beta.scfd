@@ -14,13 +14,19 @@ public interface ISourceCollectionBroker
     /// <summary>Gets how the broker reads a page: a static fetch or a browser render.</summary>
     SourceCollectionMode Mode { get; }
 
-    /// <summary>Reads one catalog page: one category or saved URL, one route, one page.</summary>
-    /// <param name="request">The category or URL to read and, after the first page, the cursor of the previous one.</param>
+    /// <summary>Reads one catalog page.</summary>
+    /// <remarks>
+    /// - Supply either a category belonging to this registry or a URL on its host.
+    /// - Leave deals empty to read every deal the category offers.
+    /// - For another page, pass the previous response's cursor with the same request.
+    /// </remarks>
+    /// <param name="request">The catalog request.</param>
     /// <param name="cancellationToken">The token that cancels the call.</param>
     /// <returns>The page's items and the cursor of the next page; a <see cref="SourceCollectionErrors"/> failure otherwise.</returns>
     Task<Result<SourceCollectionPage>> GetAllAsync(SourceGetAllRequest request, CancellationToken cancellationToken = default);
 
     /// <summary>Reads one ad by its registry id or its URL.</summary>
+    /// <remarks>Supply either an ad ID supported by this registry or a URL on its host.</remarks>
     /// <param name="request">The ad to read.</param>
     /// <param name="cancellationToken">The token that cancels the call.</param>
     /// <returns>The ad's capture with its categories; a <see cref="SourceCollectionErrors"/> failure otherwise.</returns>
@@ -35,8 +41,9 @@ public interface ISourceCollectionBroker
 public interface ISourceCollectionBroker<TRequest> : ISourceCollectionBroker
     where TRequest : SourceGetAllRequest
 {
-    /// <summary>Reads one catalog page by the registry's request: one category or saved URL, one route, one page.</summary>
-    /// <param name="request">The registry's category or URL and filters and, after the first page, the cursor of the previous one.</param>
+    /// <summary>Reads one catalog page using the registry's filters.</summary>
+    /// <remarks>Supply either a category belonging to this registry or a URL on its host.</remarks>
+    /// <param name="request">The catalog request, including the previous response's cursor when paging.</param>
     /// <param name="cancellationToken">The token that cancels the call.</param>
     /// <returns>The page's items and the cursor of the next page; a <see cref="SourceCollectionErrors"/> failure otherwise.</returns>
     Task<Result<SourceCollectionPage>> GetAllAsync(TRequest request, CancellationToken cancellationToken = default);

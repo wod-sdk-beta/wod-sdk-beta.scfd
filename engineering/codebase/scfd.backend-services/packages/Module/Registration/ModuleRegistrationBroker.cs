@@ -7,22 +7,24 @@ using WoW.Two.Sdk.Beta.Be.Foundation.Results;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module.Engine;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module.Persistence;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module.Persistence.Entities;
+using WoW.Two.Sdk.Beta.Be.Scfd.Module.PostPublishers;
 using WoW.Two.Sdk.Beta.Be.Scfd.Pipelines;
 using WoW.Two.Sdk.Beta.Be.Scfd.PostPublishers;
 using WoW.Two.Sdk.Beta.Be.Scfd.Registration;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
-using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostPublishers.Entities;
 using WoW.Two.Sdk.Beta.Be.Scfd.Steps;
 using WoW.Two.Sdk.Beta.Be.Scfd.Tenants;
 using WoW.Two.Sdk.Beta.Be.Identity.ApiKeys;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostPublishers.Models;
+using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostPublishers.Validators;
 
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Registration;
 
 /// <summary>Integrates the registry over the module's store: validates, normalizes and writes the registry tables.</summary>
 /// <remarks>Duplicates are checked before the insert for a readable error, and the unique indexes catch the race.</remarks>
 internal sealed class ModuleRegistrationBroker(ScfdDbContext db, TimeProvider time, PostSourceSectionRegistration sections,
-    IServiceProviderIsKeyedService keyedServices, IServiceProvider services, IEnumerable<ISourceAdapter> adapters)
+    PostgresPostPublisherRepository publishers, IServiceProviderIsKeyedService keyedServices, IServiceProvider services,
+    IEnumerable<ISourceAdapter> adapters)
     : IRegistrationBroker, IPostSourceDeclarations
 {
     /// <summary>Holds PostgreSQL's unique-violation state.</summary>
@@ -191,7 +193,7 @@ internal sealed class ModuleRegistrationBroker(ScfdDbContext db, TimeProvider ti
             return Result<PostSourceModel>.Fail(gateError);
         if (RegistrationRules.ValidatePostSource(declaration) is { } postSourceError)
             return Result<PostSourceModel>.Fail(postSourceError);
-        if (!await db.PostPublishers.AnyAsync(publisher => publisher.Id == declaration.PostPublisherId, cancellationToken))
+        if (!await publishers.ExistsAsync(declaration.PostPublisherId, cancellationToken))
             return Result<PostSourceModel>.Fail(RegistrationRules.PublisherNotDeclared(declaration.Family, handle!, declaration.PostPublisherId));
         if (await db.PostSources.AnyAsync(
                 row => row.Family == declaration.Family && row.Handle == handle,
@@ -303,9 +305,7 @@ internal sealed class ModuleRegistrationBroker(ScfdDbContext db, TimeProvider ti
 
         if (update.PostPublisherId is { } postPublisherId)
         {
-            var publisher = await db.PostPublishers.AsNoTracking().SingleOrDefaultAsync(candidate => candidate.Id == postPublisherId, cancellationToken);
-
-            if (publisher is null)
+            if (!await publishers.ExistsAsync(postPublisherId, cancellationToken))
                 return Result<PostSourceModel>.Fail(RegistrationErrors.PostPublisherNotFound(postPublisherId));
 
             row.PostPublisherId = postPublisherId;
@@ -333,60 +333,18 @@ internal sealed class ModuleRegistrationBroker(ScfdDbContext db, TimeProvider ti
     /// <inheritdoc />
     public async Task<Result<PostPublisherModel>> DeclarePostPublisherAsync(PostPublisherSpec spec, CancellationToken cancellationToken = default)
     {
-        var (name, nameError) = RegistrationRules.NormalizeName(spec.Name, PostPublisherConstants.MaxNameLength);
+        if (PostPublisherSpecValidator.Default.Validate(spec) is { } error)
+            return Result<PostPublisherModel>.Fail(error);
 
-        if (nameError is not null)
-            return Result<PostPublisherModel>.Fail(nameError);
-
-        var (key, keyError) = RegistrationRules.NormalizePostPublisherKey(spec.Key);
-
-        if (keyError is not null)
-            return Result<PostPublisherModel>.Fail(keyError);
-
-        var (description, descriptionError) = RegistrationRules.NormalizeDescription(spec.Description);
-
-        if (descriptionError is not null)
-            return Result<PostPublisherModel>.Fail(descriptionError);
-
-        for (var attempt = 1; ; attempt++)
-        {
-            if (await FindPublisherAsync(key!, name!, cancellationToken) is { } existing)
-                return Result<PostPublisherModel>.Ok(existing.ToModel());
-
-            var publisher = new PostPublisherEntity
-            {
-                Id = Guid.CreateVersion7(Now()),
-                Key = key!,
-                Name = name!,
-                Description = description!,
-                IsDeclared = true,
-            };
-            db.PostPublishers.Add(publisher);
-
-            try
-            {
-                await db.SaveChangesAsync(cancellationToken);
-                // The save stamps the times finer than timestamptz keeps them: read the stored ones back.
-                await db.Entry(publisher).ReloadAsync(cancellationToken);
-
-                return Result<PostPublisherModel>.Ok(publisher.ToModel());
-            }
-            catch (DbUpdateException exception) when (attempt < 3 && exception.InnerException is PostgresException { SqlState: UniqueViolation })
-            {
-                // A concurrent declaration took the name or the key: the next pass finds its publisher.
-                db.ChangeTracker.Clear();
-            }
-        }
+        var publisher = await publishers.DeclareAsync(spec.Key, spec.Name, spec.Description, cancellationToken);
+        return Result<PostPublisherModel>.Ok(publisher.ToModel());
     }
 
     /// <inheritdoc />
     public async Task<Result<IReadOnlyList<PostPublisherModel>>> ListPostPublishersAsync(CancellationToken cancellationToken = default)
     {
-        var rows = await db.PostPublishers.AsNoTracking().ToListAsync(cancellationToken);
-
-        return Result<IReadOnlyList<PostPublisherModel>>.Ok([.. rows
-            .OrderBy(row => row.Name, StringComparer.OrdinalIgnoreCase).ThenBy(row => row.Id)
-            .Select(row => row.ToModel())]);
+        var rows = await publishers.ListAsync(cancellationToken);
+        return Result<IReadOnlyList<PostPublisherModel>>.Ok([.. rows.Select(row => row.ToModel())]);
     }
 
     /// <inheritdoc />
@@ -610,18 +568,6 @@ internal sealed class ModuleRegistrationBroker(ScfdDbContext db, TimeProvider ti
 
     /// <summary>Drops the ticks below a microsecond, which timestamptz does not keep.</summary>
     private static DateTimeOffset ToMicroseconds(DateTimeOffset value) => value.AddTicks(-(value.Ticks % 10));
-
-    /// <summary>Finds the publisher holding the key, else the one holding the name, whatever its case, with the
-    /// unique index's own <c>lower</c>.</summary>
-    private async Task<PostPublisherEntity?> FindPublisherAsync(string key, string name, CancellationToken cancellationToken)
-    {
-        if (await db.PostPublishers.AsNoTracking().SingleOrDefaultAsync(row => row.Key == key, cancellationToken) is { } keyed)
-            return keyed;
-
-        return await RelationalQueryableExtensions.FromSql(db.PostPublishers,
-                $"SELECT * FROM scfd.post_publishers WHERE lower(name) = lower({name})")
-            .AsNoTracking().SingleOrDefaultAsync(cancellationToken);
-    }
 
     /// <summary>Reads the seeded check policies' keys by identifier.</summary>
     private async Task<Dictionary<Guid, string>> CheckPolicyKeysAsync(CancellationToken cancellationToken) =>

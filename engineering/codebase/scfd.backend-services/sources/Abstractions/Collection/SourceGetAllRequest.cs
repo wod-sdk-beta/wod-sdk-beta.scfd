@@ -2,25 +2,24 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Sources.Categories;
 
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Sources.Collection;
 
-/// <summary>Represents a catalog read: exactly one of <see cref="Category"/> or <see cref="Url"/>.</summary>
-/// <remarks>A registry's request derives from this one and adds only the registry's filters (<c>OlxGetAllRequest</c>).</remarks>
+/// <summary>Represents a source catalog read request.</summary>
 public record SourceGetAllRequest
 {
-    /// <summary>Gets the registry's external or internal category; a category of another registry fails validation.</summary>
+    /// <summary>Gets the registry's external or internal category.</summary>
     public SourceCategoryRef? Category { get; init; }
 
-    /// <summary>Gets a saved catalog or filter URL on the registry's host.</summary>
+    /// <summary>Gets the URL of a catalog view.</summary>
     public Uri? Url { get; init; }
 
-    /// <summary>Gets the deals to read, such as rent; empty reads every deal the category has.</summary>
+    /// <summary>Gets the deals to read, such as rent.</summary>
     public IReadOnlyList<SourceDeal> Deals { get; init; } = [];
 
-    /// <summary>Gets the registry's region slug, such as <c>tashkent</c>.</summary>
+    /// <summary>Gets the region filter.</summary>
     public string? Region { get; init; }
 
     /// <summary>Gets the free-text query.</summary>
     public string? Query { get; init; }
 
-    /// <summary>Gets the previous page's <see cref="SourceCollectionPage.Next"/>; it walks the routes, then the pages.</summary>
+    /// <summary>Gets the cursor for the next catalog page.</summary>
     public string? Cursor { get; init; }
 }

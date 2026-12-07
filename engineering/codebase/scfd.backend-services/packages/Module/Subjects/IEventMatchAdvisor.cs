@@ -8,15 +8,15 @@ public interface IEventMatchAdvisor
         Func<string?, CancellationToken, Task<IReadOnlyList<EventMatchCandidate>>> lookup, CancellationToken cancellationToken);
 }
 
-/// <summary>Source evidence for one organized occasion as extracted from the post.</summary>
+/// <summary>Represents a post's evidence about an organized event.</summary>
 public sealed record EventMatchEvidence(string? Name, string? OriginalName, string? Organizer, string? Venue,
     string? City, string? Format, string? Edition, string? RegistrationUrl, string Role, string? StartsOn, string? EndsOn, string Text);
 
-/// <summary>An existing series and the closest recorded occurrence returned by a scoped lookup.</summary>
+/// <summary>Represents a candidate event series and its closest recorded occurrence.</summary>
 public sealed record EventMatchCandidate(Guid SubjectId, string Name, IReadOnlyList<string> Aliases,
     string? Organizer, string? Venue, string? City, string? Format, string? StartsOn, string? EndsOn, string Evidence);
 
-/// <summary>The advisor's choice to link, create, or require review.</summary>
+/// <summary>Represents an event identity recommendation.</summary>
 public sealed record EventMatchDecision(string Decision, Guid? SubjectId);
 
 internal sealed record EventMatchSuggestion(EventMatchDecision Decision, byte[] ContentHash,

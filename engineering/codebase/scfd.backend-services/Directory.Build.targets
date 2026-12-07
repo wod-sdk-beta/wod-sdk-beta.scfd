@@ -8,8 +8,8 @@
         Scfd.Collection projects themselves - the Scfd.Tests.*, ScfdAdapters.Tests.* and ScfdSources.Tests.* tiers and
         the Scfd.* hosts) and no WoW2.Sdk.Beta.Be.Scfd.* engine package (Scfd.Sources.* and Scfd.Collection are the
         families; an analyzer, ReferenceOutputAssembly=false, is no reference);
-      - Sources.Abstractions takes the kernel alone, and Sources.Aggregates Sources.Abstractions, the kernel and the be
-        data abstractions alone: no framework reference beyond the runtime, no other package or project;
+      - Sources.Abstractions takes the kernel and Files.Abstractions. Sources.Aggregates takes Sources.Abstractions,
+        the kernel and the be data abstractions. Both rely on the runtime for framework types;
       - a Scfd.Sources.* or Scfd.Collection project opens its internals to Scfd.Sources.Tests.* and Scfd.Collection.Tests.* only.
     SourcesSeparationTests (tests/Scfd.Sources.Tests.Architecture) and CollectionDependencyTests (tests/Scfd.Collection.Tests.Architecture) check the built assemblies, verify-release-packages.sh the nuspecs.
   -->
@@ -40,8 +40,8 @@
           Condition="'$(MSBuildProjectName)' == 'WoW.Two.Sdk.Beta.Be.Scfd.Sources.Abstractions'">
     <Error Condition="'%(ProjectReference.Identity)' != '' And '%(ProjectReference.ReferenceOutputAssembly)' != 'false'"
            Text="$(MSBuildProjectName): the Sources contract takes no project reference: %(ProjectReference.Identity)." />
-    <Error Condition="'%(PackageReference.Identity)' != '' And '%(PackageReference.IsImplicitlyDefined)' != 'true' And '%(PackageReference.Identity)' != 'WoW2.Sdk.Beta.Be.Abstractions'"
-           Text="$(MSBuildProjectName): the Sources contract takes the kernel package alone, not %(PackageReference.Identity)." />
+    <Error Condition="'%(PackageReference.Identity)' != '' And '%(PackageReference.IsImplicitlyDefined)' != 'true' And '%(PackageReference.Identity)' != 'WoW2.Sdk.Beta.Be.Abstractions' And '%(PackageReference.Identity)' != 'WoW2.Sdk.Beta.Be.Files.Abstractions'"
+           Text="$(MSBuildProjectName): the Sources contract allows the kernel and Files abstractions. Unexpected package %(PackageReference.Identity)." />
     <Error Condition="'%(FrameworkReference.Identity)' != '' And '%(FrameworkReference.Identity)' != 'Microsoft.NETCore.App'"
            Text="$(MSBuildProjectName): the Sources contract carries no framework reference: %(FrameworkReference.Identity)." />
   </Target>

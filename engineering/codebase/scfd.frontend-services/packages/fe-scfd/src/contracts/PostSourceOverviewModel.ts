@@ -66,7 +66,7 @@ export interface PostSourcePostFollowUpCaptureModel {
   readonly kind?: WorkKind;
   /** What queued the run; absent from a server that predates the field, which the console counts as manual. */
   readonly trigger?: RunTrigger;
-  /** `finishedAt`, else `queuedAt` (UTC ISO-8601). */
+  /** The run's finish time in UTC, or its queue time in UTC while unfinished. */
   readonly at: string;
   readonly status: PostSourcePostFollowUpCaptureStatus;
   /** Why the run stopped, such as `pageLimit`. */
@@ -89,9 +89,9 @@ export interface PostSourceSectionOverviewModel {
   /** The work kind of the earliest enabled schedule. */
   readonly nextWorkKind?: WorkKind;
   readonly isPaused: boolean;
-  /** The enabled capture schedule's interval, ISO-8601 (`PT6H`); omitted when off. */
+  /** The capture schedule's interval when capture is enabled. */
   readonly captureEvery?: string;
-  /** The enabled check schedule's interval, ISO-8601 (`P1D`); omitted when off. */
+  /** The check schedule's interval when checks are enabled. */
   readonly checkEvery?: string;
   readonly maxPages?: number;
   readonly lastRun?: PostSourcePostFollowUpCaptureModel;
@@ -158,14 +158,14 @@ export const PostPublisherKeyMaxLength = 64;
 /** Mirrors `PostPublisherModel`: a publisher whose channels or branches are its sources. */
 export interface PostPublisherModel {
   readonly id: string;
-  /** Lowercase snake_case, unique among publishers; selectors match a publisher by it. */
   readonly key: string;
   readonly name: string;
-  /** What the publisher is, in one line; the service always sends it and it is never blank. */
   readonly description: string;
-  /** Whether the publisher was declared. */
-  readonly isDeclared: boolean;
-  /** When the publisher was declared. */
+  /** The publisher's logo identifier in Files, if assigned. */
+  readonly logoFileId?: string | null;
+  /** Whether the publisher is registered in this host. */
+  readonly isRegistered: boolean;
+  /** When the publisher record was created. */
   readonly createdAt: string;
   /** When the publisher was last saved. */
   readonly updatedAt: string;
@@ -180,12 +180,13 @@ export interface PostSourceUpdate {
   readonly isPaused?: boolean;
   /** The older switch: `true` sets `auto`, `false` sets `off`. */
   readonly isAiAllowed?: boolean;
-  /** How a model may process the source's posts; wins over `isAiAllowed`, which must agree when both are sent. */
+  /** How a model may process the source's posts. */
   readonly modelProcessing?: ModelProcessingMode;
 }
 
-/** Sets the gap between two page reads of a source's host, 1000 to 60000 ms. */
+/** Sets the gap between two page reads of a source's host. */
 export interface PostSourceReadingUpdate {
+  /** The minimum gap in milliseconds. */
   readonly minDelayMs: number;
 }
 

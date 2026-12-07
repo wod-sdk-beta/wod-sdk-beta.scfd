@@ -2,8 +2,7 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
 
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Steps;
 
-/// <summary>Represents the hosts outside its own that serve a source's post images, and how many of a post's images are
-/// worth copying from them.</summary>
+/// <summary>Represents the external image hosts and copy allowance for a post source.</summary>
 /// <remarks>A source that declares none copies only the images served from its own host. The declaration widens where a
 /// copy may come from; it never relaxes the scheme, port, credential, public-address, redirect or size checks.</remarks>
 public sealed record PostSourceMediaHosts

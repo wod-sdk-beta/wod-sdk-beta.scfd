@@ -2,7 +2,7 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Sources.Readers;
 
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Extraction;
 
-/// <summary>Represents media in a post: the source URL always, the stored file once fetched.</summary>
+/// <summary>Represents media from a post.</summary>
 public sealed record PostMedia
 {
     /// <summary>Gets the kind of media.</summary>
@@ -11,9 +11,8 @@ public sealed record PostMedia
     /// <summary>Gets the source URL.</summary>
     public required string Url { get; init; }
 
-    /// <summary>Gets the stored copy's file id (a GUID in <c>D</c> form), once SCFD copied the image into file storage. A post's
-    /// own envelope leaves it null; the <c>wow2.event.v1</c> pull fills it on the wire from the copy the source-asset worker
-    /// made, beside the source <see cref="Url"/>, which stays the credit link.</summary>
+    /// <summary>Gets the stored copy's file identifier, when available.</summary>
+    /// <remarks>The identifier uses the standard hyphenated GUID form.</remarks>
     public string? FileRef { get; init; }
 
     /// <summary>Gets the content hash of the stored file.</summary>

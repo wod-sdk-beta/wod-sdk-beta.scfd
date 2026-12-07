@@ -1,6 +1,6 @@
 namespace WoW.Two.Sdk.Beta.Be.ScfdAdapters.Ocharo;
 
-/// <summary>The durable identifiers needed to run and pull one Ocharo source pipeline.</summary>
+/// <summary>Represents the registered source, pipeline and subscription for one Ocharo channel.</summary>
 /// <param name="PostSourceKey">The named adapter.</param>
 /// <param name="Seed">The reviewed listing URL.</param>
 /// <param name="PostSourceId">The registered source.</param>
@@ -8,12 +8,12 @@ namespace WoW.Two.Sdk.Beta.Be.ScfdAdapters.Ocharo;
 /// <param name="SubscriptionId">The filtered, resumable pull subscription.</param>
 public sealed record OcharoPostSourceRegistration(string PostSourceKey, string Seed, Guid PostSourceId, Guid PipelineId, Guid SubscriptionId)
 {
-    /// <summary>The publisher, distinct from the reader or physical host.</summary>
+    /// <summary>Gets the publisher's registry ID.</summary>
     public required string PostPublisherId { get; init; }
 
-    /// <summary>The channel within the publisher.</summary>
+    /// <summary>Gets the channel's registry ID.</summary>
     public required string ChannelId { get; init; }
 
-    /// <summary>The recurring event family if the channel represents a single family.</summary>
+    /// <summary>Gets the recurring event family when the channel represents a single family.</summary>
     public string? EventFamily { get; init; }
 }

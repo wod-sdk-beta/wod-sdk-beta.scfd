@@ -5,7 +5,7 @@ namespace WoW.Two.Sdk.Beta.Be.Scfd.Sources.Olx;
 /// <summary>Describes the visible OLX fields and selected provider JSON retained by the reader.</summary>
 public static class OlxSourceFields
 {
-    /// <summary>The name of the native field schema the reader records on each capture.</summary>
+    /// <summary>Holds the native schema identifier for OLX ads.</summary>
     public const string Schema = "olx.ad.v1";
 
     /// <summary>Gets the JSON Schema (draft 2020-12) of the <c>olx.ad.v1</c> value: schema name, parser version and

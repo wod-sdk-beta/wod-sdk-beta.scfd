@@ -2,7 +2,7 @@ import type { AiMode, PipelinePauseReason, PipelineState, ScheduleMode, WorkKind
 import type { PipelineStageOptions } from './PipelineStagesModel';
 import type { FetchOutcome } from './WireVocabularies';
 
-/** Mirrors `ScheduleModel`: one cadence row; durations travel as ISO 8601 (`PT1H`), times of day as `HH:mm:ss`. */
+/** Represents a pipeline's schedule. */
 export interface ScheduleModel {
   readonly id: string;
   readonly kind: WorkKind;

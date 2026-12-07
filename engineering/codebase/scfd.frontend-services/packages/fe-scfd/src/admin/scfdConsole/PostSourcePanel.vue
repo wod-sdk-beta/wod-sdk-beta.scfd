@@ -56,7 +56,7 @@ const props = withDefaults(
     postSourceId: string;
     tab?: PostSourceTab;
     view?: GalleryView;
-    /** The UTC day, `YYYY-MM-DD`, the Runs tab narrows its runs to. */
+    /** The UTC day the Runs tab filters by. */
     day?: string;
   }>(),
   { tab: PostSourceTab.Overview, view: GalleryView.Rows, day: undefined },

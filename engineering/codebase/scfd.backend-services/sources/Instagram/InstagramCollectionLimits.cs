@@ -5,16 +5,18 @@ namespace WoW.Two.Sdk.Beta.Be.ScfdAdapters.Instagram;
 /// <summary>Resolves a post budget while keeping provider pagination internal.</summary>
 public static class InstagramCollectionLimits
 {
-    /// <summary>The most media records requested in one provider call.</summary>
+    /// <summary>Holds the requested number of media records per provider call.</summary>
     public const int RequestSize = 50;
 
-    /// <summary>The default number of recent posts examined by one run.</summary>
+    /// <summary>Holds the default number of recent posts examined per run.</summary>
     public const int DefaultPosts = 100;
 
-    /// <summary>The internal page guard when short provider pages cannot satisfy the post budget.</summary>
+    /// <summary>Holds the maximum number of provider pages per run.</summary>
     public const int MaximumPages = PipelineConstants.MaxPagesCap;
 
+    /// <summary>Holds the default provider request rate in requests per hour.</summary>
     internal const int DefaultRequestsPerHour = 120;
+    /// <summary>Holds the maximum allowed provider request rate in requests per hour.</summary>
     internal const int MaximumRequestsPerHour = 720;
 
     internal static TimeSpan RequestGap(int requestsPerHour)

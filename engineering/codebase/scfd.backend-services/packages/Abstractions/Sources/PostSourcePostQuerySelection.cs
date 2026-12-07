@@ -138,7 +138,7 @@ public sealed class PostSourceProcessedQuerySelection
     }
 }
 
-/// <summary>The facts the general filter set reads from one post of either tab.</summary>
+/// <summary>Represents the facts used to filter a source post.</summary>
 internal sealed record PostSourceQueryFacts(Guid PostId, string Title, DateTimeOffset FirstSeenAt, DateTimeOffset? PostedAt,
     DateTimeOffset? GoneAt, string? Type, string? Language, string? Section, bool IsGone, bool? IsSearchHit);
 
@@ -210,7 +210,7 @@ internal static class PostSourceQueryLabels
     };
 }
 
-/// <summary>The completed selection: the page, its counts and its facets.</summary>
+/// <summary>Represents a selected page of source posts and its counts and facets.</summary>
 internal sealed record PostSourceQueryResult<TItem>(IReadOnlyList<TItem> Items, string? NextCursor, int Matched, int Total,
     IReadOnlyList<string> Ignored, IReadOnlyList<PostSourcePostFacet> Facets);
 

@@ -4,12 +4,12 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Persistence.Entities;
 
 /// <summary>Maps a row of <c>scfd.post_sources</c>.</summary>
-internal sealed class PostSourceEntity : IUpdatedTimeAuditable
+internal sealed class PostSourceEntity : IEntityWithId<Guid>, ICreatedTimeAuditable, IUpdatedTimeAuditable
 {
     public const string TableName = "post_sources";
 
+    /// <inheritdoc />
     public required Guid Id { get; set; }
-
 
     public required PostSourceFamily Family { get; set; }
 
@@ -49,6 +49,7 @@ internal sealed class PostSourceEntity : IUpdatedTimeAuditable
     /// <summary>Gets or sets whether the row was declared (058); every writer states true, and nothing reads it yet.</summary>
     public required bool IsDeclared { get; set; }
 
+    /// <inheritdoc />
     public required DateTimeOffset CreatedAt { get; set; }
 
     /// <summary>Gets or sets when the row was last saved; null for a row nothing saved since it got the column (057).</summary>

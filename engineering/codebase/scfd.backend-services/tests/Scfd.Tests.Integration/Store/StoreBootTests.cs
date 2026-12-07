@@ -33,7 +33,7 @@ public sealed class StoreBootTests
             "055-post-source-publisher-required", "056-drop-post-source-defaults", "057-update-times", "058-declared-flag",
             "059-publisher-snake-keys",
             "060-publisher-update-time-required", "061-drop-post-embeddings", "062-resource-usage", "063-capture-retention",
-            "064-capture-scrub-index", "065-drop-capture-expiry-index", "066-payload-stage-kinds", "067-flag-and-update-names", "068-subject-type-values", "069-predicate-and-update-keys", "070-stored-predicate-and-update-names", "071-post-update-and-result-names", "072-saved-reading-listing-names", "073-drop-link-reading-ai", "074-reader-evidence-names", "075-opengraph-reader-keys", "076-publisher-description-required");
+            "064-capture-scrub-index", "065-drop-capture-expiry-index", "066-payload-stage-kinds", "067-flag-and-update-names", "068-subject-type-values", "069-predicate-and-update-keys", "070-stored-predicate-and-update-names", "071-post-update-and-result-names", "072-saved-reading-listing-names", "073-drop-link-reading-ai", "074-reader-evidence-names", "075-opengraph-reader-keys", "076-publisher-description-required", "077-post-publisher-logo", "078-publisher-registration-flag", "079-source-asset-uuid-v7");
         second.Should().BeEmpty();
         (await host.ScalarAsync<long>("SELECT count(*) FROM scfd_migration_history")).Should().Be(first.Count);
         (await host.ScalarAsync<bool>("SELECT EXISTS (SELECT 1 FROM pg_extension WHERE extname = 'pg_trgm')")).Should().BeTrue();
@@ -110,7 +110,7 @@ public sealed class StoreBootTests
 
         var partition = await host.ScalarAsync<string>(
             """
-            WITH publisher AS (INSERT INTO scfd.post_publishers (id, key, name, description, created_at, updated_at, is_declared)
+            WITH publisher AS (INSERT INTO scfd.post_publishers (id, key, name, description, created_at, updated_at, is_registered)
                                VALUES (gen_random_uuid(), 'mstar_uz', 'mstar.uz', 'The mstar.uz site.', now(), now(), true) RETURNING id),
                  source AS (INSERT INTO scfd.post_sources (id, family, handle, posture, state_since, created_at, post_publisher_id,
                      permission, robots_policy, authority, retention_class, capability_policy, state, model_processing, is_declared)

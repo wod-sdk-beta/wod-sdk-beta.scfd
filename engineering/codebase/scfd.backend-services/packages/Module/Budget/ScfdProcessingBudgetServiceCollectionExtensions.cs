@@ -9,10 +9,9 @@ public static class ScfdProcessingBudgetServiceCollectionExtensions
 {
     /// <summary>Adds <see cref="IProcessingBudget"/>, a singleton that reads the AI module's inference log; starts no work.</summary>
     /// <remarks>
-    ///   - the post-tags, extraction and re-run registrations call it, so a host binds the settings once, here
-    ///   - with no <see cref="ProcessingBudgetOptions.LimitUsd"/>, or with no inference log composed (<c>AddAi</c>), the
-    ///     state is <see cref="BudgetState.Off"/> and nothing changes
-    ///   - a repeated call adds no second set of validation rules
+    /// - bind the settings once. Validation is registered on the first call.
+    /// - use a soft-limit share greater than zero and up to one, and a cycle start day from 1 to 28
+    /// - the guard is off when the limit or the inference log is absent
     /// </remarks>
     /// <param name="services">The service collection to configure.</param>
     /// <returns>The options builder, through which the host binds <see cref="ProcessingBudgetConstants.SectionName"/>.</returns>

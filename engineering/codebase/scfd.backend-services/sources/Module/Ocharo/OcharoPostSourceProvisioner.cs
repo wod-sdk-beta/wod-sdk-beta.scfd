@@ -6,6 +6,7 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Pipelines;
 using WoW.Two.Sdk.Beta.Be.Scfd.PostPublishers;
 using WoW.Two.Sdk.Beta.Be.Scfd.Registration;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
+using WoW.Two.Sdk.Beta.Be.ScfdAdapters.PostPublishers;
 using WoW.Two.Sdk.Beta.Be.Scfd.Tenants;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module.Registration;
 
@@ -54,7 +55,7 @@ public sealed class OcharoPostSourceProvisioner
     /// post publisher, so a selected setup that skips one refuses before the subscription is touched; a file
     /// that follows the registry binds every provisioned publisher and refuses only when there is none.
     /// <paramref name="selectorReset"/> puts the file's selector back on an existing subscription as a selector change by
-    /// <c>ocharo setup</c>; a file equal to the stored selector changes nothing, so the version stays.
+    /// <c>ocharo setup</c> and requires <paramref name="selector"/>. An equal selector keeps the current version.
     /// With the instance's catalog records (<see cref="IPostSourceCatalogRecords"/>) every publisher entry it sets up is stamped on its
     /// sources and turned on (<c>setup</c>). A setup that names no publisher skips the entries the instance turned off, lists their keys
     /// in <see cref="OcharoSetup.Skipped"/> and leaves them off; naming a publisher (<paramref name="postPublisherIds"/>) turns that entry on even when
@@ -132,7 +133,13 @@ public sealed class OcharoPostSourceProvisioner
                     publishers ??= Value(await registry.ListPostPublishersAsync(cancellationToken)).ToList();
                     stored = publishers.FirstOrDefault(item => item.Key == publisher.Id);
                     if (stored is null)
-                        publishers.Add(stored = Value(await declarations.DeclarePostPublisherAsync(new() { Key = publisher.Id, Name = publisher.Name, Description = publisher.Description }, cancellationToken)));
+                        publishers.Add(stored = Value(await declarations.DeclarePostPublisherAsync(new()
+                        {
+                            Key = publisher.Id,
+                            Name = publisher.Name,
+                            Description = publisher.Description,
+                            Logo = PostPublisherLogoResources.Load(publisher.Id),
+                        }, cancellationToken)));
                 }
                 if (source is null)
                 {

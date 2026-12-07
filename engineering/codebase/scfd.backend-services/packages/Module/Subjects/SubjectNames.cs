@@ -141,7 +141,7 @@ internal static partial class SubjectNames
         if (string.IsNullOrWhiteSpace(label))
             return null;
 
-        var match = YearPattern().Match(label);
+        var match = YearRegex().Match(label);
         return match.Success ? int.Parse(match.Value, CultureInfo.InvariantCulture) : null;
     }
 
@@ -213,5 +213,5 @@ internal static partial class SubjectNames
     private static partial Regex Roman();
 
     [GeneratedRegex(@"(?<!\d)(19|20)\d{2}(?!\d)", RegexOptions.CultureInvariant)]
-    private static partial Regex YearPattern();
+    private static partial Regex YearRegex();
 }

@@ -46,5 +46,6 @@ public sealed class PostSourceImagePolicyController(ISender sender, CallerResolv
     }
 }
 
-/// <summary>Requests the preset selection for future media copies. An empty selection keeps the originals.</summary>
+/// <summary>Represents the request body for setting post image presets.</summary>
+/// <param name="PostPresets">The selected presets. An empty selection preserves the original images.</param>
 public sealed record PostSourceImagePolicyUpdate(IReadOnlyList<string>? PostPresets);

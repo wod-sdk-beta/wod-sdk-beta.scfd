@@ -11,6 +11,7 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Module.ApiKeys;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module.Engine;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module.Extraction;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module.Persistence;
+using WoW.Two.Sdk.Beta.Be.Scfd.Module.PostPublishers;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module.Registration;
 using WoW.Two.Sdk.Beta.Be.Scfd.Registration;
 using WoW.Two.Sdk.Beta.Be.Scfd.Steps;
@@ -52,6 +53,7 @@ public static class ScfdModuleServiceCollectionExtensions
             migrations.Version = MigrationVersionMapper.ToVersion(typeof(ScfdModuleAssembly).Assembly);
             migrations.RenamedFrom(ScfdModuleConstants.FormerMigrationSetName);
         });
+        services.AddScoped<PostgresPostPublisherRepository>();
         services.AddScoped<IRegistrationBroker, ModuleRegistrationBroker>();
         services.AddScoped<IPostPublisherDeclarations, ModuleRegistrationBroker>();
         services.AddScoped<IPostSourceDeclarations, ModuleRegistrationBroker>();

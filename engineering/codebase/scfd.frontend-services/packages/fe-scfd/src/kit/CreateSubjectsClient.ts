@@ -25,17 +25,20 @@ const TrailingSlashes = /\/+$/;
  * needs `posts:read`.
  */
 export interface SubjectsClient {
-  /** Finds subjects by name or alias, best first; newest first without `q`. */
+  /** Finds subjects by name or alias, best first. Without `q` it sorts newest first. Request 1 to 100 results, default 20. */
   search(query?: SubjectSearchQuery, signal?: AbortSignal): Promise<Result<readonly SubjectSummaryModel[], ApiFailure>>;
   /** Reads a subject with its occurrences by year; a merged id reads as the subject it went into. */
   get(subjectId: string, signal?: AbortSignal): Promise<Result<SubjectTimelineModel, ApiFailure>>;
-  /** Reads one page of a subject's posts from every source, newest posted first. */
+  /** Reads a subject's posts from every source, newest posted first. Request 1 to 200 posts per page, default 50. */
   posts(
     subjectId: string,
     query?: SubjectPostsQuery,
     signal?: AbortSignal,
   ): Promise<Result<CursorPage<SubjectPostModel>, ApiFailure>>;
-  /** Reads the occurrences overlapping a window of up to 366 days, earliest first, predicted ones marked. */
+  /**
+   * Reads the occurrences overlapping the window, earliest first, and marks predictions.
+   * Supply the first and last days as `yyyy-MM-dd`. The last day can be up to 366 days after the first.
+   */
   calendar(
     query: SubjectCalendarQuery,
     signal?: AbortSignal,

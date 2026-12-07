@@ -1,12 +1,13 @@
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Extraction;
 
-/// <summary>Represents a contact point a post gives, stored as normalized plain text and matched directly.</summary>
+/// <summary>Represents a contact point published in a post.</summary>
 public sealed record PostContact
 {
     /// <summary>Gets the kind of contact point.</summary>
     public required ContactKind Kind { get; init; }
 
-    /// <summary>Gets the normalized value.</summary>
+    /// <summary>Gets the contact value.</summary>
+    /// <remarks>The value is normalized plain text.</remarks>
     public required string Value { get; init; }
 
     /// <summary>Gets the text it was read from.</summary>

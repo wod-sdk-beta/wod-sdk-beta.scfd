@@ -11,16 +11,15 @@ export interface PostSourceRunQuery {
   /** `true` keeps the runs that need attention, `false` the others; absent keeps both. */
   readonly isAttentionNeeded?: boolean;
   /**
-   * The ISO-8601 instant the half-open range `[from, to)` starts at: keeps the runs that finished at or after it, by
-   * `finishedAtUtc`, the time the summary's activity grid buckets its days by. Absent leaves the range open below; either
-   * end keeps finished runs only.
+   * The inclusive lower bound on run completion time. Omit it to leave the range open below.
+   * Either bound restricts the results to finished runs.
    */
   readonly from?: string;
-  /** The ISO-8601 instant the range `[from, to)` ends before, excluded; must follow `from` when both are set. */
+  /** The exclusive upper bound on run completion time. Omit it to leave the range open above. */
   readonly to?: string;
   /** The `nextPageToken` of the previous page; absent reads the first page. */
   readonly pageToken?: string;
-  /** The page size, clamped by the server to 1–`PostSourceRunLimits.max`; absent takes `PostSourceRunLimits.default`. */
+  /** The requested number of runs per page. */
   readonly pageSize?: number;
 }
 

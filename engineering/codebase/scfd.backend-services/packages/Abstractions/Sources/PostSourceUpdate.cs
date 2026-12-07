@@ -1,30 +1,26 @@
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Sources;
 
-/// <summary>Represents a change to a source's name, publisher, master pause or model processing; omitted values keep what is stored.</summary>
+/// <summary>Represents changes to a source's display name, publisher, pause state or model access.</summary>
 public sealed record PostSourceUpdate
 {
-    /// <summary>Gets the display name; a blank one clears it, so the source shows its handle again.</summary>
+    /// <summary>Gets the display name to assign.</summary>
     public string? Name { get; init; }
 
-    /// <summary>Gets the publisher to move the source under; every source keeps one, so none clears it.</summary>
+    /// <summary>Gets the publisher to assign to the source.</summary>
     public Guid? PostPublisherId { get; init; }
 
-    /// <summary>Gets whether the operator pauses the source, preserving every pipeline's own state and schedules.
-    /// Only active or operator-paused sources may change this switch.</summary>
+    /// <summary>Gets the source's requested pause state.</summary>
     public bool? IsPaused { get; init; }
 
-    /// <summary>Gets whether model processors may read the source's text: the older switch, <c>true</c>
-    /// for <see cref="ModelProcessingMode.Auto"/> and <c>false</c> for <see cref="ModelProcessingMode.Off"/>. A Process
-    /// stage still selects its processor and model route.</summary>
+    /// <summary>Gets whether model processors may read the source's text.</summary>
+    /// <remarks>This is the boolean alias for automatic or off.</remarks>
     public bool? IsAiAllowed { get; init; }
 
-    /// <summary>Gets how a model may process the source's posts; it wins over <see cref="IsAiAllowed"/>, and the two must
-    /// agree when both are given.</summary>
+    /// <summary>Gets the requested model access mode.</summary>
     public ModelProcessingMode? ModelProcessing { get; init; }
 
-    /// <summary>Gets the mode this update sets, or null when it keeps the stored one; a validation error when
-    /// <see cref="IsAiAllowed"/> and <see cref="ModelProcessing"/> disagree.</summary>
-    /// <returns>The mode, and whether the two switches conflict.</returns>
+    /// <summary>Resolves the requested model access from the mode and its boolean alias.</summary>
+    /// <returns>The requested mode, if supplied, and whether the two settings disagree.</returns>
     public (ModelProcessingMode? Mode, bool HasConflict) ResolveModelProcessing() => (ModelProcessing, IsAiAllowed) switch
     {
         ({ } mode, { } allowed) => (mode, allowed != (mode != ModelProcessingMode.Off)),

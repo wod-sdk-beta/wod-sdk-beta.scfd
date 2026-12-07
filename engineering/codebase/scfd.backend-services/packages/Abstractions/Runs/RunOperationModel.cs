@@ -2,7 +2,7 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Steps;
 
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Runs;
 
-/// <summary>Records an operation as it executes inside a page or post attempt.</summary>
+/// <summary>Represents an operation within a page or post attempt.</summary>
 /// <param name="Key">The operation's stable key.</param>
 /// <param name="StartedAtUtc">When the operation began.</param>
 /// <param name="FinishedAtUtc">When the operation ended, if it has.</param>

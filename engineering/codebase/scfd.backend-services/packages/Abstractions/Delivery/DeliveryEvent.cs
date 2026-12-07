@@ -5,8 +5,7 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Serialization;
 
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Delivery;
 
-/// <summary>Represents one event of a subscription's log: references to what changed, plus the payload rendered at send
-/// or read time.</summary>
+/// <summary>Represents an event in a subscription's delivery log.</summary>
 /// <remarks>Delivery is at least once with no global order; a consumer applies the highest <see cref="Revision"/> per
 /// post and deduplicates on <see cref="EventId"/> within one subscription. <see cref="ItemId"/> is the identity across
 /// subscriptions, not the dedupe key.</remarks>

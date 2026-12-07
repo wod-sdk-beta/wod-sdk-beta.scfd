@@ -15,13 +15,13 @@ public static class PostReprocessingConstants
     /// <summary>The scope of a run over every source.</summary>
     public const string AllScope = "all";
 
-    /// <summary>The most posts one run names.</summary>
+    /// <summary>Holds the maximum number of posts a re-run can name.</summary>
     public const int MaxPosts = 1000;
 
-    /// <summary>The most sources one run or eval set lists.</summary>
+    /// <summary>Holds the maximum number of sources a re-run or eval set request can list.</summary>
     public const int MaxPostSources = 100;
 
-    /// <summary>The most posts one eval set call samples.</summary>
+    /// <summary>Holds the maximum number of posts an eval set request can sample.</summary>
     public const int MaxSample = 500;
 
     /// <summary>Expected answers start as an empty object.</summary>

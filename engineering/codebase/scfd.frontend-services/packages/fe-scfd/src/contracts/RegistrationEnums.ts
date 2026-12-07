@@ -1,4 +1,4 @@
-/** Defines whether a tenant is active or suspended, as the be contract's camelCase wire label. */
+/** Defines whether a tenant is active or suspended. */
 export const TenantState = {
   /** Refers to the active state. */
   Active: 'active',

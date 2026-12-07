@@ -3,14 +3,13 @@ using WoW.Two.Sdk.Beta.Be.Foundation.Errors;
 
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Sources;
 
-/// <summary>Search, general filters and order for the posts of one source that the AI passes processed; the same
-/// request shape as <see cref="PostSourcePostQuery"/>, with <see cref="PostSourcePostFilterKeys.Type"/> naming the subject type.</summary>
+/// <summary>Represents a query for a source's model-processed posts.</summary>
 public sealed record PostSourceProcessedQuery
 {
-    /// <summary>The page size when none is asked for.</summary>
+    /// <summary>Holds the default number of processed posts per page.</summary>
     public const int DefaultLimit = 30;
 
-    /// <summary>The largest page.</summary>
+    /// <summary>Holds the maximum number of processed posts per page.</summary>
     public const int MaxLimit = PostSourcePostQuery.MaxLimit;
 
     /// <summary>Gets the case-insensitive text to find in the post's title or text.</summary>
@@ -23,14 +22,14 @@ public sealed record PostSourceProcessedQuery
     /// <summary>Gets the order (<see cref="PostSourcePostSort"/>), newest first; none means <see cref="PostSourcePostSort.Posted"/>.</summary>
     public PostSourcePostSort? Sort { get; init; }
 
-    /// <summary>Gets the page size, 1 to <see cref="MaxLimit"/>.</summary>
+    /// <summary>Gets the requested page size.</summary>
     public int Limit { get; init; } = DefaultLimit;
 
     /// <summary>Gets the cursor a previous page of the same source, search, filters and order returned.</summary>
     public string? Cursor { get; init; }
 }
 
-/// <summary>A page of a source's processed posts.</summary>
+/// <summary>Represents a page of a source's model-processed posts.</summary>
 /// <param name="Items">The posts, in the selected order.</param>
 /// <param name="NextCursor">The cursor of the next page, or null at the end.</param>
 /// <param name="Matched">How many processed posts match the search and the filters.</param>

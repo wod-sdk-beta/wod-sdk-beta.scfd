@@ -6,12 +6,14 @@ using Npgsql;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module.Catalog;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module.Persistence;
+using WoW.Two.Sdk.Beta.Be.Scfd.Module.Registration;
 using Microsoft.Extensions.DependencyInjection;
 using WoW.Two.Sdk.Beta.Be.Foundation.Errors;
 using WoW.Two.Sdk.Beta.Be.Foundation.Results;
 using WoW.Two.Sdk.Beta.Be.Scfd.Pipelines;
 using WoW.Two.Sdk.Beta.Be.Scfd.Registration;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
+using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostPublishers.Models;
 using WoW.Two.Sdk.Beta.Be.Scfd.Tenants;
 using WoW.Two.Sdk.Beta.Be.Identity.ApiKeys;
 
@@ -22,6 +24,24 @@ namespace Scfd.Tests.Integration.Registration;
 public sealed class ModuleRegistrationStoreTests
 {
     private const string OperatorKey = "hv_IntegrationOperatorKey0000000000";
+
+    [Fact]
+    public async Task DeclarePostPublisher_ShouldReturnTheSameRow_WhenConcurrentDeclarationsShareAName()
+    {
+        await using var host = await ModuleHost.StartAsync();
+        using var firstScope = host.Services.CreateScope();
+        using var secondScope = host.Services.CreateScope();
+        var first = firstScope.ServiceProvider.GetRequiredService<IPostPublisherDeclarations>();
+        var second = secondScope.ServiceProvider.GetRequiredService<IPostPublisherDeclarations>();
+        var spec = new PostPublisherSpec { Logo = PostPublisherTestLogo.Svg, Key = "example", Name = "Example", Description = "The first description." };
+
+        var results = await Task.WhenAll(
+            first.DeclarePostPublisherAsync(spec),
+            second.DeclarePostPublisherAsync(spec with { Key = "example_uz", Name = "EXAMPLE", Description = "The second description." }));
+
+        Value(results[0]).Should().BeEquivalentTo(Value(results[1]));
+        (await host.ScalarAsync<long>("SELECT count(*) FROM scfd.post_publishers WHERE lower(name) = 'example'")).Should().Be(1);
+    }
 
     [Fact]
     public async Task RegisterPostSource_ShouldStoreSnakeCaseTextAndJsonb_WhenTheSchemaChecksThem()
@@ -57,7 +77,11 @@ public sealed class ModuleRegistrationStoreTests
             Posture = PostSourcePosture.OwnFetch,
         }));
         var sourceTime = $"SELECT updated_at FROM scfd.post_sources WHERE id = '{source.Id}'";
+        var sourceCreationTime = $"SELECT created_at FROM scfd.post_sources WHERE id = '{source.Id}'";
         var publisherTime = $"SELECT updated_at FROM scfd.post_publishers WHERE id = '{source.PostPublisherId}'";
+        var declaredAt = host.Clock.GetUtcNow().UtcDateTime;
+        (await host.ScalarAsync<DateTime>(sourceCreationTime)).Should().Be(declaredAt);
+        (await host.ScalarAsync<DateTime>(sourceTime)).Should().Be(declaredAt);
 
         host.Clock.Advance(TimeSpan.FromHours(1));
         Value(await Broker(host).UpdatePostSourceAsync(source.Id, new PostSourceUpdate { Name = "Afisha" }));
@@ -68,8 +92,13 @@ public sealed class ModuleRegistrationStoreTests
         {
             var db = scope.ServiceProvider.GetRequiredService<ScfdDbContext>();
             (await db.PostPublishers.SingleAsync(row => row.Id == source.PostPublisherId)).Description = "Listings";
+            var storedSource = await db.PostSources.SingleAsync(row => row.Id == source.Id);
+            storedSource.CreatedAt = host.Clock.GetUtcNow();
+            storedSource.DisplayName = "Afisha Uzbekistan";
             await db.SaveChangesAsync();
         }
+        (await host.ScalarAsync<DateTime>(sourceCreationTime)).Should().Be(declaredAt);
+        (await host.ScalarAsync<DateTime>(sourceTime)).Should().BeCloseTo(host.Clock.GetUtcNow().UtcDateTime, TimeSpan.FromMilliseconds(1));
         (await host.ScalarAsync<DateTime>(publisherTime)).Should().BeCloseTo(host.Clock.GetUtcNow().UtcDateTime, TimeSpan.FromMilliseconds(1));
 
         host.Clock.Advance(TimeSpan.FromHours(1));

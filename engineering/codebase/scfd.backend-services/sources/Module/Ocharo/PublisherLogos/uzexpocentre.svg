@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <title>Uzexpocentre</title>
+  <rect width="64" height="64" rx="14" fill="#4F4870"/>
+  <g transform="translate(9.05 16.7) scale(2.55)" fill="none" stroke="#FFFFFF"
+     stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M1 1v7a3 3 0 0 0 6 0V1"/>
+    <path d="M1 1h6L1 11h6" transform="translate(10 0)"/>
+  </g>
+</svg>

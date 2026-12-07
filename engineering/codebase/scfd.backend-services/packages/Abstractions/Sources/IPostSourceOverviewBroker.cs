@@ -38,6 +38,9 @@ public interface IPostSourceOverviewBroker
 
     /// <summary>Lists one page of the source's posts the AI passes processed — every surviving post with a
     /// completed <c>post-tags</c> answer — with its tags and extraction summary, newest first seen first.</summary>
+    /// <remarks>
+    /// The type facet selects subject types. Request 1 to <see cref="PostSourceProcessedQuery.MaxLimit"/> posts.
+    /// </remarks>
     /// <param name="postSourceId">The source.</param>
     /// <param name="query">The filters, page size and cursor (<see cref="PostSourceProcessedQueryRules"/>).</param>
     /// <param name="cancellationToken">The token that cancels the call.</param>

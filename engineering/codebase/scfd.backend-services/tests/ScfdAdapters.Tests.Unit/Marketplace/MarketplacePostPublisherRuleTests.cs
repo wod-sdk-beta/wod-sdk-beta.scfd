@@ -5,6 +5,7 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Testing.Delivery;
 using WoW.Two.Sdk.Beta.Be.Scfd.Testing.Posts;
 using WoW.Two.Sdk.Beta.Be.Scfd.Testing.Registration;
 using WoW.Two.Sdk.Beta.Be.ScfdAdapters.Marketplace;
+using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostPublishers.Models;
 
 namespace ScfdAdapters.Tests.Unit.Marketplace;
 
@@ -63,7 +64,7 @@ public sealed class MarketplacePostPublisherRuleTests
         Value(await provisioner.EnsureAsync(MarketplaceProfiles.Haven));
         var olx = Value(await registry.ListPostSourcesAsync()).Single(source => source.Handle == MarketplaceSite.Olx.Handle);
 
-        var operatorPublisher = Value(await registry.DeclarePostPublisherAsync(new() { Key = "operators_own_publisher", Name = "Operator's own publisher", Description = "A publisher the operator declared." }));
+        var operatorPublisher = Value(await registry.DeclarePostPublisherAsync(new() { Logo = PostPublisherTestLogo.Svg, Key = "operators_own_publisher", Name = "Operator's own publisher", Description = "A publisher the operator declared." }));
         Value(await registry.UpdatePostSourceAsync(olx.Id, new() { PostPublisherId = operatorPublisher.Id }));
         Value(await provisioner.EnsureAsync(MarketplaceProfiles.Haven));
 

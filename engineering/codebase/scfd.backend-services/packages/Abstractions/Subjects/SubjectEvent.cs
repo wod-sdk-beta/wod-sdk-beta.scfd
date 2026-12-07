@@ -2,8 +2,7 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Subjects.Enums;
 
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Subjects;
 
-/// <summary>Represents one change to a subject in its container's change feed: what changed, the subject as it then was
-/// and, for an occurrence, its state after and before.</summary>
+/// <summary>Represents a change to a subject and its occurrence in the subject feed.</summary>
 /// <remarks>The feed is at least once with no global order beyond the log's; a consumer deduplicates on
 /// <see cref="EventId"/> and, to rebuild a subject, reads it again with <c>GetAsync</c>. It never carries post text.</remarks>
 public sealed record SubjectEvent

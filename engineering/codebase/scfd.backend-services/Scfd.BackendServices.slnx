@@ -3,6 +3,7 @@
     <Project Path="sources/Abstractions/WoW.Two.Sdk.Beta.Be.Scfd.Sources.Abstractions.csproj" />
     <Project Path="sources/Aggregates/WoW.Two.Sdk.Beta.Be.Scfd.Sources.Aggregates.csproj" />
     <Project Path="sources/Testing/WoW.Two.Sdk.Beta.Be.Scfd.Sources.Testing.csproj" />
+    <Project Path="sources/Validation/WoW.Two.Sdk.Beta.Be.Scfd.Sources.Validation.csproj" />
   </Folder>
   <Folder Name="/Packages/Sources/Tests/">
     <Project Path="tests/Scfd.Sources.Tests.Architecture/Scfd.Sources.Tests.Architecture.csproj" />

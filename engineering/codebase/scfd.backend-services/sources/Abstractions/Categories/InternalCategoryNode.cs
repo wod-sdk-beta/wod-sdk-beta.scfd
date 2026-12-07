@@ -1,9 +1,6 @@
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Sources.Categories;
 
-/// <summary>Represents one category of a source's internal tree: the curated set a product picks from, each node
-/// merging whole subtrees of the source's own tree, such as apartments merging OLX's apartments.</summary>
-/// <remarks>A <see cref="SourceCategoryMap"/> checks the merges against the source's own tree: each names a known node,
-/// and no external node is covered twice.</remarks>
+/// <summary>Represents one category in a source's curated internal tree.</summary>
 public sealed record InternalCategoryNode : ICategoryNode
 {
     /// <inheritdoc />

@@ -1,13 +1,13 @@
 namespace WoW.Two.Sdk.Beta.Be.ScfdAdapters.Integrations.Captcha;
 
-/// <summary>Describes a submitted task or its result without echoing provider keys or unsanitized diagnostics.</summary>
+/// <summary>Represents the status and result of a token task.</summary>
 public sealed record CaptchaTaskResult
 {
     /// <summary>Gets the provider's task ID after a successful submission.</summary>
     public long? TaskId { get; init; }
     /// <summary>Gets submitted, processing, ready, disabled, unavailable, failed, or timeout.</summary>
     public required string Status { get; init; }
-    /// <summary>Gets the solved token; only a source-specific broker knows how to apply it.</summary>
+    /// <summary>Gets the token returned for a completed task.</summary>
     public string? Token { get; init; }
     /// <summary>Gets the returned task-specific user agent, when supplied.</summary>
     public string? UserAgent { get; init; }

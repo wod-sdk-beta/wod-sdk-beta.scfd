@@ -6,7 +6,7 @@ using System.Text.Json.Serialization.Metadata;
 
 namespace WoW.Two.Sdk.Beta.Be.ScfdAdapters.SalomUy;
 
-/// <summary>The fields published for a Tashkent resale apartment on SalomUy.</summary>
+/// <summary>Represents the native fields of a SalomUy Tashkent resale apartment listing.</summary>
 /// <param name="ExternalId">The original listing ID.</param>
 /// <param name="Url">The canonical listing page.</param>
 /// <param name="Title">The published listing title.</param>
@@ -27,7 +27,7 @@ public sealed record SalomUyListingFields(
     decimal? AreaSquareMetres, int? Floor, int? BuildingFloors, string City, string? District, string AddressText,
     DateOnly? PublishedOn, IReadOnlyList<string> ImageUrls)
 {
-    /// <summary>Gets the native listing envelope's version.</summary>
+    /// <summary>Holds the native schema identifier for SalomUy ads.</summary>
     public const string Schema = "salomuy.ad.v1";
 
     internal const string ParserVersion = "salomuy-html@1";

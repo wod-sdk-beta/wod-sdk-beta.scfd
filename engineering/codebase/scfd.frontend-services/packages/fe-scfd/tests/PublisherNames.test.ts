@@ -19,7 +19,7 @@ describe('admin export', () => {
 describe('publisher names on the Sources page', () => {
   const declared = {
     description: 'Event listings.',
-    isDeclared: true,
+    isRegistered: true,
     createdAt: '2026-11-10T08:00:00Z',
     updatedAt: '2026-11-10T08:00:00Z',
   };

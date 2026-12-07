@@ -641,7 +641,7 @@ public static partial class PipelinesVerb
             return false;
         if (value.Contains(':'))
             return TimeSpan.TryParse(value, CultureInfo.InvariantCulture, out duration);
-        if (DurationPattern().Match(value) is not { Success: true } match)
+        if (DurationRegex().Match(value) is not { Success: true } match)
             return false;
 
         long Part(string group) => match.Groups[group].Success ? long.Parse(match.Groups[group].Value, CultureInfo.InvariantCulture) : 0;
@@ -879,7 +879,7 @@ public static partial class PipelinesVerb
     };
 
     [GeneratedRegex(@"^(?:(?<d>\d{1,5})d)?(?:(?<h>\d{1,5})h)?(?:(?<m>\d{1,6})m)?(?:(?<s>\d{1,7})s)?$", RegexOptions.CultureInvariant | RegexOptions.IgnoreCase)]
-    private static partial Regex DurationPattern();
+    private static partial Regex DurationRegex();
 
     private sealed class Request
     {

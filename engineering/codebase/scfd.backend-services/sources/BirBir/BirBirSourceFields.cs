@@ -7,10 +7,10 @@ using System.Text.Json.Serialization.Metadata;
 
 namespace WoW.Two.Sdk.Beta.Be.ScfdAdapters.BirBir;
 
-/// <summary>The versioned fields for a BirBir apartment rental.</summary>
+/// <summary>Represents the native fields of a BirBir apartment rental.</summary>
 public sealed record BirBirSourceFields
 {
-    /// <summary>The native schema identifier read by SCFD consumers.</summary>
+    /// <summary>Holds the native schema identifier for BirBir ads.</summary>
     public const string Schema = "birbir.ad.v1";
     internal const int IdLimit = 128;
     internal const int UrlLimit = 2048;
@@ -23,7 +23,7 @@ public sealed record BirBirSourceFields
     internal const int AttributeNameLimit = 100;
     internal const int AttributeValueLimit = 500;
 
-    /// <summary>Gets the ad ID as a string, independent of the title, URL slug and locale.</summary>
+    /// <summary>Gets the stable ad identifier.</summary>
     [MaxLength(IdLimit)] public required string ExternalId { get; init; }
     /// <summary>Gets the source URL in the language it was read in.</summary>
     [MaxLength(UrlLimit)] public required string Url { get; init; }

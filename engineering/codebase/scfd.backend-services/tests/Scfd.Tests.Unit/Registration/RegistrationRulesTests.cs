@@ -489,18 +489,6 @@ public sealed class RegistrationRulesTests
     }
 
     [Theory]
-    [InlineData(null)]
-    [InlineData("")]
-    [InlineData("  ")]
-    public void NormalizePostPublisherKey_ShouldFail_WhenTheKeyIsMissingOrBlank(string? key)
-    {
-        var (value, error) = RegistrationRules.NormalizePostPublisherKey(key);
-
-        value.Should().BeNull();
-        error!.Type.Should().Be(AppErrorType.Validation);
-    }
-
-    [Theory]
     [InlineData(PostSourcePermission.Open, PipelineState.Active)]
     [InlineData(PostSourcePermission.Granted, PipelineState.Active)]
     [InlineData(PostSourcePermission.Restricted, PipelineState.PendingApproval)]

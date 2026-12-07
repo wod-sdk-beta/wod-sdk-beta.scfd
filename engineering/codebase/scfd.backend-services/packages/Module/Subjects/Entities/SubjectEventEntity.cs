@@ -6,7 +6,7 @@ namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Subjects.Entities;
 
 /// <summary>Represents one change the subject change feed records: what happened to a subject or one of its occurrences,
 /// and the post whose resolution made it.</summary>
-internal sealed record SubjectEventEntity : IKeyedEntity<Guid>
+internal sealed record SubjectEventEntity : IEntityWithId<Guid>
 {
     /// <inheritdoc />
     public required Guid Id { get; set; }

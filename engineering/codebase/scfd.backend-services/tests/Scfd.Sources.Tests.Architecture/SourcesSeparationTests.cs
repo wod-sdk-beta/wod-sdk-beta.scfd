@@ -8,8 +8,8 @@ namespace Scfd.Sources.Tests.Architecture;
 
 /// <summary>
 /// Checks the Sources family's layer rules on the built assemblies (engineering/development/sources-family.md): no
-/// Sources assembly references SCFD, the contract takes the kernel alone, the aggregates take the contract, the kernel
-/// and the be data abstractions, and internals open to Scfd.Sources.Tests.* and Scfd.Collection.Tests.* only.
+/// Sources assembly references SCFD, the contract takes the kernel and Files abstractions, and the aggregates take
+/// the Sources contract, the kernel and the be data abstractions. Internals open to the Sources and Collection tests.
 /// The type rules are NetArchTest; the assembly-reference and InternalsVisibleTo rules stay in reflection, which is what
 /// NetArchTest cannot express. Every WoW.Two.Sdk.Beta.Be.Scfd.Sources.* assembly this tier references is checked, so a
 /// new library joins by reference. Scfd.Collection is the Collection family's: it is allowed as a reference (the OLX
@@ -22,6 +22,7 @@ public sealed class SourcesSeparationTests
     private const string AggregatesName = "WoW.Two.Sdk.Beta.Be.Scfd.Sources.Aggregates";
     private const string CollectionName = "WoW.Two.Sdk.Beta.Be.Scfd.Collection";
     private const string KernelName = "WoW.Two.Sdk.Beta.Be.Abstractions";
+    private const string FilesAbstractionsName = "WoW.Two.Sdk.Beta.Be.Files.Abstractions";
     private const string DataAbstractionsName = "WoW.Two.Sdk.Beta.Be.Data.Abstractions";
     // The SCFD names: its packages and adapters (WoW.Two.Sdk.Beta.Be.Scfd*), its test tiers (Scfd.Tests.*,
     // ScfdAdapters.Tests.*, ScfdSources.Tests.*) and its hosts (SCFD.*).
@@ -58,8 +59,8 @@ public sealed class SourcesSeparationTests
             .Should().BeEmpty("the Sources aggregates take no framework reference, third-party package, DI or ORM");
 
     [Fact]
-    public void Contract_ShouldReferenceTheKernelAndTheRuntimeAlone() =>
-        OtherReferences(ContractName, KernelName)
+    public void Contract_ShouldReferenceOnlyTheKernelTheFilesAbstractionsAndTheRuntime() =>
+        OtherReferences(ContractName, KernelName, FilesAbstractionsName)
             .Should().BeEmpty("the Sources contract takes no aggregates, framework reference, third-party package, DI or options");
 
     [Fact]

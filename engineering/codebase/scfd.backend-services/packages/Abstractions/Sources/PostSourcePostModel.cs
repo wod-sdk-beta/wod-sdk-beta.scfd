@@ -4,7 +4,7 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Sources.Enums;
 
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Sources;
 
-/// <summary>Represents a post one source shows, as the console lists it.</summary>
+/// <summary>Represents a post as it appeared at a source.</summary>
 public sealed record PostSourcePostModel
 {
     /// <summary>Gets the post's identifier.</summary>
@@ -37,14 +37,13 @@ public sealed record PostSourcePostModel
     /// <summary>Gets the locale of this source's post link, or its extracted language.</summary>
     public string? Language { get; init; }
 
-    /// <summary>Gets the event's start as the post states it, a partial ISO 8601 value.</summary>
+    /// <summary>Gets the event's start as stated in the post.</summary>
     public string? StartsAt { get; init; }
 
-    /// <summary>Gets the event's end as the post states it, a partial ISO 8601 value; null when it states none.</summary>
+    /// <summary>Gets the event's end when the post states it.</summary>
     public string? EndsAt { get; init; }
 
-    /// <summary>Gets when the post itself was published at its source, a partial ISO 8601 value; null when its reader
-    /// cannot tell.</summary>
+    /// <summary>Gets when the post was published at the source, when known.</summary>
     public string? PostedAt { get; init; }
 
     /// <summary>Gets the URL of the source's first link to the post.</summary>
@@ -56,8 +55,7 @@ public sealed record PostSourcePostModel
     /// <summary>Gets the first image address, using the private stored copy when available.</summary>
     public string? ImageUrl { get; init; }
 
-    /// <summary>Gets the post's image addresses in order. Listings include their full gallery. Other posts include at most
-    /// <see cref="PostSourceConstants.MaxPostImages"/>. The first address is <see cref="ImageUrl"/>.</summary>
+    /// <summary>Gets the post's image addresses in gallery order.</summary>
     public IReadOnlyList<string> ImageUrls { get; init; } = [];
 
     /// <summary>Gets unresolved photo and phone capture issues on a post detail lookup.</summary>
@@ -79,7 +77,7 @@ public sealed record PostSourcePostModel
     public string? City { get; init; }
 }
 
-/// <summary>Housing facts returned with a source's post list.</summary>
+/// <summary>Represents the housing facts of a source's listing.</summary>
 /// <param name="PropertyKind">The kind of property offered.</param>
 /// <param name="Rooms">The stated number of rooms.</param>
 /// <param name="TotalAreaM2">The total area in square metres.</param>

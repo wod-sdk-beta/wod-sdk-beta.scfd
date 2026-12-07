@@ -10,7 +10,13 @@ public interface ISubscriptionOperationsBroker
 {
     /// <summary>Compares the selector's current verdicts with a registered filter's over the container's recent posts;
     /// writes nothing.</summary>
-    /// <param name="request">Which subscription, which filter and how much to list.</param>
+    /// <remarks>
+    /// - use a registered filter key, including tag filters such as <c>tag:concert</c>
+    /// - omit the start to compare the last seven days
+    /// - request 1–1,000 items. The counts cover the entire window.
+    /// </remarks>
+    /// <param name="request">The subscription, filter, window and detail to list. Window length is bounded by
+    /// <see cref="WoW.Two.Sdk.Beta.Be.Scfd.Delivery.SelectorRules.MaxWindowDays"/> days.</param>
     /// <param name="cancellationToken">The token that cancels the call.</param>
     /// <returns>The counts and disagreements; a validation failure for an unregistered filter, a bad window or limit, a
     /// subscription that is not a selector or a window of more than 10,000 posts; not found for a missing subscription.</returns>
@@ -27,6 +33,7 @@ public interface ISubscriptionOperationsBroker
 
     /// <summary>Writes into a selector subscription's log the posts other subscriptions of the same tenant and container
     /// hold: <c>post.unmatched</c> for those the selector refuses, <c>post.new</c> for those it passes.</summary>
+    /// <remarks>Supply source subscriptions distinct from the adopter.</remarks>
     /// <param name="request">The adopter, the subscriptions to adopt from and whether it is a dry run.</param>
     /// <param name="cancellationToken">The token that cancels the call.</param>
     /// <returns>What was considered and written; a validation failure for a malformed or mixed set, a conflict when the

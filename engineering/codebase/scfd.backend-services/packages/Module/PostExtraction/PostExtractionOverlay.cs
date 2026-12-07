@@ -3,7 +3,7 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Extraction;
 
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.PostExtraction;
 
-/// <summary>Holds the stored event format, first occurrence and whether the answer identifies a current event.</summary>
+/// <summary>Represents the event format, first occurrence and current-event flag of a stored extraction.</summary>
 internal sealed record StoredEventExtraction(string? Format, EventOccurrence? First, bool IsIdentifyingCurrentEvent)
 {
     /// <summary>Reads the stored columns, or returns null when no answer exists.</summary>

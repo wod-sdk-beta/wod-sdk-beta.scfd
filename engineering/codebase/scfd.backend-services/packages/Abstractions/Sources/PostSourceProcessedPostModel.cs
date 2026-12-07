@@ -8,9 +8,7 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Subjects.Enums;
 
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Sources;
 
-/// <summary>Represents one post a source shows with what the AI passes made of it: its tags and, for an extracted event or
-/// listing, a compact extraction summary, beside the post's own card fields (kind, state, image, language, section and
-/// publication time). It carries no post text beyond the title.</summary>
+/// <summary>Represents a processed post and its tags and extraction summary.</summary>
 public sealed record PostSourceProcessedPostModel
 {
     /// <summary>Gets the post's id.</summary>
@@ -37,8 +35,7 @@ public sealed record PostSourceProcessedPostModel
     /// <summary>Gets when the post went gone at the source; null while it is live.</summary>
     public DateTimeOffset? GoneAt { get; init; }
 
-    /// <summary>Gets when the post itself was published at its source, a partial ISO 8601 value; null when its reader
-    /// cannot tell.</summary>
+    /// <summary>Gets when the post was published at its source, when known.</summary>
     public string? PostedAt { get; init; }
 
     /// <summary>Gets the locale of this source's post link, or the post's extracted language.</summary>
@@ -215,7 +212,7 @@ public sealed record ProcessedEventSummary
 }
 
 /// <summary>Represents one run of an event as an extraction answer states it.</summary>
-/// <param name="Starts">The first date, partial ISO 8601.</param>
+/// <param name="Starts">The first date.</param>
 /// <param name="Ends">The last date, when stated.</param>
 /// <param name="Precision">The finest unit stated: <c>year</c>, <c>month</c>, <c>day</c>, <c>hour</c> or <c>minute</c>.</param>
 /// <param name="Certainty">Whether the post <c>stated</c> the dates or the model <c>estimated</c> them.</param>

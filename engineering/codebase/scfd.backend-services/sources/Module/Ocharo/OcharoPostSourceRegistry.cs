@@ -1,16 +1,16 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using System.Text.RegularExpressions;
+using WoW.Two.Sdk.Beta.Be.Foundation.Identifiers;
 using WoW.Two.Sdk.Beta.Be.Scfd.Pipelines;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
 using WoW.Two.Sdk.Beta.Be.ScfdAdapters.Caex;
 using WoW.Two.Sdk.Beta.Be.ScfdAdapters.Instagram;
 using WoW.Two.Sdk.Beta.Be.ScfdAdapters.Telegram;
-using WoW.Two.Sdk.Beta.Be.Scfd.Sources.Common;
 
 namespace WoW.Two.Sdk.Beta.Be.ScfdAdapters.Ocharo;
 
-/// <summary>The reviewed source registry. Listing it has no network or storage side effects.</summary>
+/// <summary>Represents Ocharo's reviewed source registry.</summary>
 public sealed partial record OcharoPostSourceRegistry
 {
     // A generic-* key is the key of that family's generic adapter from AddScfdReaders(). A source reaches its adapter
@@ -31,16 +31,16 @@ public sealed partial record OcharoPostSourceRegistry
         new(TelegramSourceAdapter.AdapterKey, "Telegram", 80, PostSourceFamily.Telegram, "none", MaxPages: TelegramSourceAdapter.MaxPagesPerRun),
     ];
 
-    /// <summary>The registry format version.</summary>
+    /// <summary>Gets the registry format version.</summary>
     public required string Format { get; init; }
 
-    /// <summary>The date of the source and channel review, not the date of a collection.</summary>
+    /// <summary>Gets the date of the source and channel review.</summary>
     public required DateOnly ReviewedOn { get; init; }
 
-    /// <summary>The ranked post publishers and their channels.</summary>
+    /// <summary>Gets the ranked post publishers and their channels.</summary>
     public required IReadOnlyList<OcharoPostPublisher> PostPublishers { get; init; }
 
-    /// <summary>The registry compiled into this version of the private source host.</summary>
+    /// <summary>Gets the bundled source registry.</summary>
     public static OcharoPostSourceRegistry Current { get; } = Load();
 
     internal IEnumerable<CollectionRoute> Routes(bool includeInstagram, IReadOnlySet<string>? postPublisherIds = null)
@@ -162,31 +162,30 @@ public sealed partial record OcharoPostSourceRegistry
         && (url.Scheme == Uri.UriSchemeHttps || !requireHttps && url.Scheme == Uri.UriSchemeHttp);
 
     /// <summary>Matches a publisher id, which is the post publisher's key: lowercase snake_case.</summary>
-    [GeneratedRegex(KeyConstants.Pattern, RegexOptions.CultureInvariant)]
+    [GeneratedRegex(KeyConstants.SnakeCasePattern, RegexOptions.CultureInvariant)]
     private static partial Regex PublisherKey();
 
     /// <summary>Matches a channel id.</summary>
-    [GeneratedRegex("^[a-z0-9]+(?:-[a-z0-9]+)*$", RegexOptions.CultureInvariant)]
+    [GeneratedRegex(KeyConstants.KebabCasePattern, RegexOptions.CultureInvariant)]
     private static partial Regex Identifier();
 
-    /// <summary>A publisher's collection settings. <paramref name="MaxPages"/> bounds a run's listing and detail pages
-    /// together; a publisher whose listing holds more events than fit in five pages takes a larger bound.</summary>
+    /// <summary>Represents a publisher's collection settings.</summary>
+    /// <remarks>The page budget covers listing and detail pages together.</remarks>
     internal sealed record CollectionProfile(string Key, string Name, int Authority, PostSourceFamily Family, string CheckPolicy,
         int MaxPages = 5)
     {
-        /// <summary>Gets when the profile's capture runs; every profile takes <see cref="CaptureCadence.Default"/> unless it names its own.</summary>
+        /// <summary>Gets the profile's capture cadence.</summary>
         internal CaptureCadence Cadence { get; init; } = CaptureCadence.Default;
     }
 
-    /// <summary>When a profile's capture runs, as the schedule row the provisioner declares for it.</summary>
+    /// <summary>Represents a profile's capture cadence.</summary>
     /// <param name="Mode">How the row decides when its work is due.</param>
     /// <param name="Cron">The cron expression for <see cref="ScheduleMode.Cron"/>.</param>
     /// <param name="Every">The interval for <see cref="ScheduleMode.Interval"/>.</param>
     /// <param name="TimeZone">The IANA time zone the cron expression reads in.</param>
     internal sealed record CaptureCadence(ScheduleMode Mode, string? Cron = null, TimeSpan? Every = null, string TimeZone = "Asia/Tashkent")
     {
-        /// <summary>Gets four captures a day, at 01:00, 07:00, 13:00 and 19:00 Tashkent time, so the posts of a window reach
-        /// tagging as one burst.</summary>
+        /// <summary>Gets the default capture cadence at 01:00, 07:00, 13:00 and 19:00 Tashkent time.</summary>
         internal static CaptureCadence Default { get; } = new(ScheduleMode.Cron, "0 1,7,13,19 * * *");
 
         /// <summary>Returns the capture schedule row, live or disabled.</summary>

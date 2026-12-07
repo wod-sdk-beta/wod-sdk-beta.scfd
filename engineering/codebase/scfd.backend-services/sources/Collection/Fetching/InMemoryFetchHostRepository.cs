@@ -9,7 +9,7 @@ namespace WoW.Two.Sdk.Beta.Be.Scfd.Collection.Fetching;
 /// <see cref="IFetchHostRepository"/>.</remarks>
 public sealed class InMemoryFetchHostRepository : IFetchHostRepository
 {
-    /// <summary>The number of URLs whose validators the repository keeps.</summary>
+    /// <summary>Holds the maximum number of URLs with retained response validators.</summary>
     public const int MaximumValidators = 1024;
 
     private readonly ConcurrentDictionary<string, Host> _hosts = new(StringComparer.Ordinal);

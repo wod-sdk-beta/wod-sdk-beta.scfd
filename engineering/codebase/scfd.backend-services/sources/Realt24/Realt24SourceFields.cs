@@ -8,10 +8,10 @@ using System.Text.Json.Serialization.Metadata;
 
 namespace WoW.Two.Sdk.Beta.Be.ScfdAdapters.Realt24;
 
-/// <summary>The versioned fields of a Realt24 Tashkent apartment ad, read from the page's <c>__NEXT_DATA__</c>.</summary>
+/// <summary>Represents the native fields of a Realt24 Tashkent apartment ad.</summary>
 public sealed record Realt24SourceFields
 {
-    /// <summary>The native schema identifier read by SCFD consumers.</summary>
+    /// <summary>Holds the native schema identifier for Realt24 ads.</summary>
     public const string Schema = "realt24.ad.v1";
     internal const int IdLimit = 128;
     internal const int UrlLimit = 2048;
@@ -191,7 +191,7 @@ public sealed record Realt24SourceFields
     }
 }
 
-/// <summary>The price in each currency Realt24 converts it into.</summary>
+/// <summary>Represents the prices Realt24 lists by currency.</summary>
 public sealed record Realt24Prices
 {
     /// <summary>Gets the amount in Uzbekistani som.</summary>
@@ -204,7 +204,7 @@ public sealed record Realt24Prices
     public decimal? Rub { get; init; }
 }
 
-/// <summary>A metro station the ad names near the property.</summary>
+/// <summary>Represents a metro station listed near a Realt24 property.</summary>
 public sealed record Realt24Metro
 {
     /// <summary>Gets the station key.</summary>

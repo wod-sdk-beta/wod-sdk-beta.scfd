@@ -1,3 +1,4 @@
+using System.Security.Cryptography;
 using System.Text.Json;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
@@ -44,13 +45,10 @@ public sealed class ScfdEngine(
 {
     private const int MaxRateLimitResumesPerItem = 3;
 
-    /// <summary>Holds how many times an item may be claimed; an item claimed this often is failed, not claimed again.</summary>
-    /// <remarks>A claim counts when its step made a request or did not finish as a rate limit: a rate-limit resume the
-    /// host's cooldown gated before any request (<c>rate_limited</c> with no HTTP status) does not, as those resumes are
-    /// unlimited.</remarks>
+    /// <summary>Holds the maximum number of counted claims per work item.</summary>
     internal const int MaxAttemptsPerItem = 5;
 
-    /// <summary>Bounds the items one claim call fails before it gives up, so the loop always ends.</summary>
+    /// <summary>Holds the maximum number of failed work items per claim call.</summary>
     private const int MaxFailedClaimsPerCall = 20;
 
     private const string CandidateSavepoint = "scfd_schedule_candidate";
@@ -466,7 +464,7 @@ public sealed class ScfdEngine(
                     Target = reader.GetString(6), Payload = reader.IsDBNull(7) ? null : JsonSerializer.Deserialize<JsonElement>(reader.GetString(7)),
                     Attempt = attempts,
                 };
-                claim = new WorkClaim(item, frozen, plan, Guid.NewGuid().ToString("N"));
+                claim = new WorkClaim(item, frozen, plan, RandomNumberGenerator.GetHexString(32, lowercase: true));
             }
         }
 

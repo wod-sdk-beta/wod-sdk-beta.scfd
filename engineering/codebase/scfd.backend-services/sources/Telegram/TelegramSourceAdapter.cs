@@ -16,10 +16,10 @@ public sealed class TelegramSourceAdapter : ISourceAdapter, IPostSourceConfigura
     /// <summary>The stable private reader key.</summary>
     public const string AdapterKey = "telegram-preview";
 
-    /// <summary>The most preview pages one run reads: the newest, then up to two earlier ones.</summary>
+    /// <summary>Holds the maximum number of preview pages per run.</summary>
     public const int MaxPagesPerRun = 3;
 
-    /// <summary>The least gap between two requests to the preview host.</summary>
+    /// <summary>Holds the minimum interval between preview host requests.</summary>
     public static readonly TimeSpan RequestGap = TimeSpan.FromSeconds(10);
 
     /// <inheritdoc />

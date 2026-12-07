@@ -19,7 +19,7 @@ public sealed class SourceCategories
         Map = map;
     }
 
-    /// <summary>Gets the source's key, such as <c>olx-uz</c>.</summary>
+    /// <summary>Gets the source's key.</summary>
     public string Source { get; }
 
     /// <summary>Gets the source's own tree.</summary>

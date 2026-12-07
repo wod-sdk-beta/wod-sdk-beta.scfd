@@ -22,6 +22,7 @@
     <ProjectReference Include="..\..\sources\Collection\WoW.Two.Sdk.Beta.Be.Scfd.Collection.csproj" />
     <ProjectReference Include="..\..\sources\Olx\WoW.Two.Sdk.Beta.Be.Scfd.Sources.Olx.csproj" />
     <ProjectReference Include="..\..\sources\Testing\WoW.Two.Sdk.Beta.Be.Scfd.Sources.Testing.csproj" />
+    <ProjectReference Include="..\..\sources\Validation\WoW.Two.Sdk.Beta.Be.Scfd.Sources.Validation.csproj" />
   </ItemGroup>
 
   <ItemGroup>

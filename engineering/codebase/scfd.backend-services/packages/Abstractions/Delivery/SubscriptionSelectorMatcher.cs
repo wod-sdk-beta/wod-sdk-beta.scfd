@@ -4,8 +4,7 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Extraction;
 
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Delivery;
 
-/// <summary>Represents a selector's judgment of one revision: the verdict, the clauses that decided it and the context its
-/// matching links add.</summary>
+/// <summary>Represents a selector's verdict, the matching clauses and context.</summary>
 /// <param name="Verdict">What the selector said.</param>
 /// <param name="Clauses">The clauses behind the verdict, in evaluation order.</param>
 /// <param name="Context">The subscription's context merged with the contexts of the include refs that matched the context

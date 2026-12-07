@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <title>Style of Eurasia</title>
+  <rect width="64" height="64" rx="14" fill="#365746"/>
+  <g transform="translate(9.05 16.7) scale(2.55)" fill="none" stroke="#FFFFFF"
+     stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M7 2a3.5 3.5 0 0 0-4-1C0 2 0 5 4 6s4 4 1 5a4 4 0 0 1-4-1"/>
+    <path d="M7 1H1v10h6M1 6h5" transform="translate(10 0)"/>
+  </g>
+</svg>

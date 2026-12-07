@@ -10,7 +10,7 @@ namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Subjects;
 /// evidence.</summary>
 internal static class PostgresEventMatchRepository
 {
-    /// <summary>Holds the longest evidence text, in characters, a match carries.</summary>
+    /// <summary>Holds the longest allowed evidence text length, in characters.</summary>
     internal const int EvidenceLimit = 450;
 
     private const int ResultLimit = 3;

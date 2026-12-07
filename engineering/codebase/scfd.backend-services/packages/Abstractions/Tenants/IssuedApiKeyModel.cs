@@ -1,11 +1,11 @@
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Tenants;
 
-/// <summary>Represents a newly issued API key with its secret, which is shown this once and never stored.</summary>
+/// <summary>Represents an issued API key and its secret.</summary>
 public sealed record IssuedApiKeyModel
 {
-    /// <summary>Gets the key as the store keeps it.</summary>
+    /// <summary>Gets the key's metadata.</summary>
     public required ApiKeyModel Key { get; init; }
 
-    /// <summary>Gets the secret: <see cref="ApiKeyConstants.Marker"/> followed by random letters and digits.</summary>
+    /// <summary>Gets the credential used to authenticate with the key.</summary>
     public required string Secret { get; init; }
 }

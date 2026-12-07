@@ -7,6 +7,7 @@ using Microsoft.Extensions.DependencyInjection;
 using WoW.Two.Sdk.Beta.Be.Foundation.Errors;
 using WoW.Two.Sdk.Beta.Be.Foundation.Results;
 using WoW.Two.Sdk.Beta.Be.Scfd.Delivery;
+using WoW.Two.Sdk.Beta.Be.Scfd.Testing.Registration;
 using WoW.Two.Sdk.Beta.Be.Scfd.Delivery.Enums;
 using WoW.Two.Sdk.Beta.Be.Scfd.Extraction;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module;
@@ -193,7 +194,7 @@ public sealed class SubscriptionOperationsTests
     {
         await using var host = await PostHost.StartAsync();
         await using var scope = Open(host);
-        var publisher = PostHost.Value(await host.Publishers.DeclarePostPublisherAsync(new PostPublisherSpec { Key = "afisha", Name = "Afisha", Description = "Event listings." }));
+        var publisher = PostHost.Value(await host.Publishers.DeclarePostPublisherAsync(new PostPublisherSpec { Logo = PostPublisherTestLogo.Svg, Key = "afisha", Name = "Afisha", Description = "Event listings." }));
         PostHost.Value(await host.Registry.UpdatePostSourceAsync(host.PostSourceId, new PostSourceUpdate { PostPublisherId = publisher.Id }));
         var selector = Fashion with
         {

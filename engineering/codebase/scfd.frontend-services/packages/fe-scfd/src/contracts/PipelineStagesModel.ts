@@ -39,13 +39,13 @@ export const DiscoveryWalk = {
 export type DiscoveryWalk = (typeof DiscoveryWalk)[keyof typeof DiscoveryWalk];
 
 export interface PipelineStageOptions {
-  /** Post FollowUp Capture takes 1-500, Post Content Processing 1-2000; Post Preview Capture ignores it. */
+  /** The number of items in a batch for Post FollowUp Capture or Post Content Processing. */
   readonly batchSize: number;
   /** Post Preview Capture rows only; absent means `resume`. */
   readonly walk?: DiscoveryWalk;
-  /** The gap in ms between the starts of the stage's requests, 0-60000, on Post Preview Capture and Post FollowUp Capture rows; absent means the host's pace. Only an operator sets it. */
+  /** The gap in milliseconds between request starts for Post Preview Capture or Post FollowUp Capture. Omit it to use the host's pace. */
   readonly gapMs?: number;
-  /** Post FollowUp Capture rows only: how many items the run fetches at once, 1-16; absent means 1. Only an operator sets it. */
+  /** The number of items a Post FollowUp Capture run fetches at once. Omit it to fetch one at a time. */
   readonly parallel?: number;
   readonly isDisabled?: boolean;
   readonly startsOn?: string;

@@ -13,7 +13,7 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Steps;
 using WoW.Two.Sdk.Beta.Be.Scfd.Tenants;
 using WoW.Two.Sdk.Beta.Be.Scfd.Tenants.Enums;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostPublishers.Models;
-using WoW.Two.Sdk.Beta.Be.Scfd.Sources.Common;
+using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostPublishers.Validators;
 
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Testing.Registration;
 
@@ -47,7 +47,7 @@ public sealed partial class FakeRegistrationBroker(TimeProvider? time = null) : 
     {
         var slug = registration.Slug?.Trim().ToLowerInvariant() ?? string.Empty;
 
-        if (slug.Length is 0 or > RegistrationConstants.MaxSlugLength || !SlugPattern().IsMatch(slug))
+        if (slug.Length is 0 or > RegistrationConstants.MaxSlugLength || !SlugRegex().IsMatch(slug))
             return Fail<TenantModel>(RegistrationErrors.Invalid("The slug is malformed."));
         if (Name(registration.Name, RegistrationConstants.MaxNameLength) is not { } name)
             return Fail<TenantModel>(RegistrationErrors.Invalid("The name is malformed."));
@@ -277,23 +277,13 @@ public sealed partial class FakeRegistrationBroker(TimeProvider? time = null) : 
     /// <inheritdoc />
     public Task<Result<PostPublisherModel>> DeclarePostPublisherAsync(PostPublisherSpec spec, CancellationToken cancellationToken = default)
     {
-        if (Name(spec.Name, PostPublisherConstants.MaxNameLength) is not { } name)
-            return Fail<PostPublisherModel>(RegistrationErrors.Invalid("The name is malformed."));
-
-        if (Optional(spec.Key)?.ToLowerInvariant() is not { } key)
-            return Fail<PostPublisherModel>(RegistrationErrors.Invalid("A publisher needs a key."));
-        if (key.Length > PostPublisherConstants.MaxKeyLength || !PostPublisherKeyPattern().IsMatch(key))
-            return Fail<PostPublisherModel>(RegistrationErrors.Invalid("The key is malformed."));
-
-        if (Optional(spec.Description) is not { } description)
-            return Fail<PostPublisherModel>(RegistrationErrors.Invalid("A publisher needs a description."));
-        if (description.Length > PostPublisherConstants.MaxDescriptionLength)
-            return Fail<PostPublisherModel>(RegistrationErrors.Invalid("The description is too long."));
+        if (PostPublisherSpecValidator.Default.Validate(spec) is { } error)
+            return Fail<PostPublisherModel>(error);
 
         lock (gate)
         {
-            var existing = publishers.Find(publisher => publisher.Key == key)
-                ?? publishers.Find(publisher => string.Equals(publisher.Name, name, StringComparison.OrdinalIgnoreCase));
+            var existing = publishers.Find(publisher => publisher.Key == spec.Key)
+                ?? publishers.Find(publisher => string.Equals(publisher.Name, spec.Name, StringComparison.OrdinalIgnoreCase));
 
             if (existing is not null)
                 return Ok(existing);
@@ -302,10 +292,10 @@ public sealed partial class FakeRegistrationBroker(TimeProvider? time = null) : 
             var publisher = new PostPublisherModel
             {
                 Id = Guid.CreateVersion7(now),
-                Key = key,
-                Name = name,
-                Description = description,
-                IsDeclared = true,
+                Key = spec.Key,
+                Name = spec.Name,
+                Description = spec.Description,
+                IsRegistered = true,
                 CreatedAt = now,
                 UpdatedAt = now,
             };
@@ -543,7 +533,7 @@ public sealed partial class FakeRegistrationBroker(TimeProvider? time = null) : 
             }
 
             value = value.Split('/', 2)[0];
-            return TelegramPattern().IsMatch(value) ? PostSourceConstants.TelegramHandlePrefix + value : null;
+            return TelegramRegex().IsMatch(value) ? PostSourceConstants.TelegramHandlePrefix + value : null;
         }
 
         value = value.TrimStart('@');
@@ -603,11 +593,11 @@ public sealed partial class FakeRegistrationBroker(TimeProvider? time = null) : 
     }
 
     private static bool IsValid(IReadOnlyDictionary<string, StepOverride> steps) =>
-        steps.All(pair => KeyPattern().IsMatch(pair.Key) && IsStep(pair.Value.Lane, pair.Value.MaxUsdPerMonth));
+        steps.All(pair => StepKeyRegex().IsMatch(pair.Key) && IsStep(pair.Value.Lane, pair.Value.MaxUsdPerMonth));
 
     private static bool IsValid(CapabilityPolicy policy) =>
         (policy.Defaults is null || IsStep(policy.Defaults.Lane, policy.Defaults.MaxUsdPerMonth))
-        && policy.Steps.All(pair => KeyPattern().IsMatch(pair.Key) && IsStep(pair.Value.Lane, pair.Value.MaxUsdPerMonth))
+        && policy.Steps.All(pair => StepKeyRegex().IsMatch(pair.Key) && IsStep(pair.Value.Lane, pair.Value.MaxUsdPerMonth))
         && policy.MonthUsd is not < 0;
 
     private static bool IsValid(PipelineLimits limits) =>
@@ -618,17 +608,14 @@ public sealed partial class FakeRegistrationBroker(TimeProvider? time = null) : 
         && (limits.MaxDuration is not { } duration || duration > TimeSpan.Zero);
 
     private static bool IsStep(string? lane, decimal? maxUsdPerMonth) =>
-        (lane is null || KeyPattern().IsMatch(lane)) && maxUsdPerMonth is not < 0;
+        (lane is null || StepKeyRegex().IsMatch(lane)) && maxUsdPerMonth is not < 0;
 
     [GeneratedRegex("^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?$")]
-    private static partial Regex SlugPattern();
-
-    [GeneratedRegex(KeyConstants.Pattern)]
-    private static partial Regex PostPublisherKeyPattern();
+    private static partial Regex SlugRegex();
 
     [GeneratedRegex(StepConstants.KeyPattern)]
-    private static partial Regex KeyPattern();
+    private static partial Regex StepKeyRegex();
 
     [GeneratedRegex("^[a-z][a-z0-9_]{3,31}$")]
-    private static partial Regex TelegramPattern();
+    private static partial Regex TelegramRegex();
 }

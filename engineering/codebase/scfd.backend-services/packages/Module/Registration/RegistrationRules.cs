@@ -9,7 +9,6 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
 using WoW.Two.Sdk.Beta.Be.Scfd.Steps;
 using WoW.Two.Sdk.Beta.Be.Scfd.Tenants;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostPublishers.Models;
-using WoW.Two.Sdk.Beta.Be.Scfd.Sources.Common;
 
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Registration;
 
@@ -41,7 +40,7 @@ internal static partial class RegistrationRules
     public static (string? Slug, AppError? Error) NormalizeSlug(string? slug)
     {
         var value = slug?.Trim().ToLowerInvariant() ?? string.Empty;
-        return value.Length is > 0 and <= RegistrationConstants.MaxSlugLength && SlugPattern().IsMatch(value)
+        return value.Length is > 0 and <= RegistrationConstants.MaxSlugLength && SlugRegex().IsMatch(value)
             ? (value, null)
             : (null, RegistrationErrors.Invalid(
                 $"The slug must be 1–{RegistrationConstants.MaxSlugLength} lowercase letters, digits and inner hyphens."));
@@ -307,35 +306,6 @@ internal static partial class RegistrationRules
         return ValidateLimits(merged) is { } error ? (stored, error) : (merged, null);
     }
 
-    /// <summary>Normalizes a post publisher's key: trimmed, lowercased, snake_case within
-    /// <see cref="PostPublisherConstants.MaxKeyLength"/>; a missing or blank one is refused.</summary>
-    public static (string? Key, AppError? Error) NormalizePostPublisherKey(string? key)
-    {
-        var value = key?.Trim().ToLowerInvariant();
-
-        if (string.IsNullOrEmpty(value))
-            return (null, RegistrationErrors.Invalid("A publisher needs a key."));
-
-        return value.Length <= PostPublisherConstants.MaxKeyLength && PostPublisherKeyPattern().IsMatch(value)
-            ? (value, null)
-            : (null, RegistrationErrors.Invalid(
-                $"The key must be 1–{PostPublisherConstants.MaxKeyLength} lowercase letters, digits and single inner underscores."));
-    }
-
-    /// <summary>Normalizes a post publisher's description: trimmed and within
-    /// <see cref="PostPublisherConstants.MaxDescriptionLength"/>; a missing or blank one is refused.</summary>
-    public static (string? Description, AppError? Error) NormalizeDescription(string? description)
-    {
-        var trimmed = description?.Trim();
-
-        if (string.IsNullOrEmpty(trimmed))
-            return (null, RegistrationErrors.Invalid("A publisher needs a description."));
-
-        return trimmed.Length <= PostPublisherConstants.MaxDescriptionLength
-            ? (trimmed, null)
-            : (null, RegistrationErrors.Invalid($"The description must be at most {PostPublisherConstants.MaxDescriptionLength} characters."));
-    }
-
     /// <summary>Builds the canonical scope key: <c>*</c> for the whole source, else the normalized URL and the parameters
     /// sorted by name, query-encoded.</summary>
     public static (string? ScopeKey, AppError? Error) CanonicalScopeKey(PipelineScope? scope)
@@ -421,7 +391,7 @@ internal static partial class RegistrationRules
         return maxUsdPerMonth is < 0 ? RegistrationErrors.Invalid($"The step '{stepKey}' has a negative monthly cap.") : null;
     }
 
-    private static bool IsKey(string value) => KeyPattern().IsMatch(value);
+    private static bool IsKey(string value) => StepKeyRegex().IsMatch(value);
 
     private static bool IsCron(string? cron) =>
         cron is not null && cron.Split(' ', StringSplitOptions.RemoveEmptyEntries).Length is 5 or 6;
@@ -491,7 +461,7 @@ internal static partial class RegistrationRules
         }
 
         name = name.Split('/', 2)[0];
-        return TelegramPattern().IsMatch(name) ? PostSourceConstants.TelegramHandlePrefix + name : null;
+        return TelegramRegex().IsMatch(name) ? PostSourceConstants.TelegramHandlePrefix + name : null;
     }
 
     private static string? NormalizePlain(string value)
@@ -501,15 +471,11 @@ internal static partial class RegistrationRules
     }
 
     [GeneratedRegex("^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?$")]
-    private static partial Regex SlugPattern();
-
-    /// <summary>Matches a post publisher key, the pattern <c>ck_post_publishers_key</c> holds.</summary>
-    [GeneratedRegex(KeyConstants.Pattern)]
-    private static partial Regex PostPublisherKeyPattern();
+    private static partial Regex SlugRegex();
 
     [GeneratedRegex(StepConstants.KeyPattern)]
-    private static partial Regex KeyPattern();
+    private static partial Regex StepKeyRegex();
 
     [GeneratedRegex("^[a-z][a-z0-9_]{3,31}$")]
-    private static partial Regex TelegramPattern();
+    private static partial Regex TelegramRegex();
 }

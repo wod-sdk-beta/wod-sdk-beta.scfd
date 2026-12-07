@@ -2,23 +2,21 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
 
 namespace WoW.Two.Sdk.Beta.Be.ScfdAdapters.Module.ApiOperations.Marketplace.Models;
 
-/// <summary>Explicit marketplace setup options; manual runs stay available with disabled schedules.</summary>
+/// <summary>Represents a marketplace setup request.</summary>
 public sealed record MarketplaceSetupRequest
 {
-    /// <summary>Starts the profile's capture and check cadences, on existing pipelines too.</summary>
+    /// <summary>Gets whether to enable the profile's collection schedules.</summary>
     public bool ShouldEnableSchedules { get; init; }
 
-    /// <summary>Issues the consumer's <c>events:read</c> key when it holds no active one.</summary>
+    /// <summary>Gets whether to request a consumer key.</summary>
     public bool ShouldIssueKey { get; init; }
 
-    /// <summary>Revokes the consumer's active keys and issues one.</summary>
+    /// <summary>Gets whether to request rotation of the consumer key.</summary>
     public bool ShouldRotateKey { get; init; }
 
-    /// <summary>Opens the profile's closed collected sources to model processing <c>auto</c>, and leaves a <c>manual</c> or
-    /// <c>auto</c> one alone. The older form of <see cref="ModelProcessing"/>; asking for both is refused unless it is <c>auto</c>.</summary>
+    /// <summary>Gets the legacy opt-in flag for automatic model processing.</summary>
     public bool IsAiAllowed { get; init; }
 
-    /// <summary>Sets the model-processing mode, <c>off</c>, <c>manual</c> or <c>auto</c>, on every collected source of the profile; none
-    /// keeps each as it is.</summary>
+    /// <summary>Gets the requested model-processing mode for the profile's collected sources.</summary>
     public ModelProcessingMode? ModelProcessing { get; init; }
 }

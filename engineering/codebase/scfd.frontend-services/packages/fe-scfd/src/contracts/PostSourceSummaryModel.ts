@@ -38,7 +38,7 @@ export interface PostSourceStageSummaryModel {
   readonly kind: PipelineStageKind;
   /** `scheduled` when an enabled schedule drives the stage, `onDemand` otherwise. */
   readonly mode: StageMode;
-  /** ISO-8601 interval of the enabled schedule (`PT5M`); omitted on demand. */
+  /** The enabled schedule's interval. Omitted on demand. */
   readonly every?: string;
   /** The stage's newest finished run (completed, partial, failed, cancelled, interrupted). */
   readonly lastRun?: PostSourcePostFollowUpCaptureModel;
@@ -100,7 +100,7 @@ export interface PostSourceAttentionModel {
 
 /** Mirrors `PostSourceDayActivityModel`: one UTC day's runs and new posts. */
 export interface PostSourceDayActivityModel {
-  /** `YYYY-MM-DD`, UTC. */
+  /** The UTC day the activity covers. */
   readonly day: string;
   /** Finished runs that day per stage kind; a kind with none is omitted. */
   readonly runs: Readonly<Partial<Record<PipelineStageKind, number>>>;

@@ -5,8 +5,7 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Sources.Enums;
 
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Sources;
 
-/// <summary>Represents one processed post opened in full: the post as the processed list shows it, beside what the list
-/// leaves out — the quotes behind each extracted date, price and rental term, and each pass's run.</summary>
+/// <summary>Represents a processed post, its extraction evidence and processing runs.</summary>
 /// <remarks>Every tag and the unsure flags already ride in <see cref="Post"/>; a list card only cuts them for room.</remarks>
 public sealed record PostSourceProcessedPostDetailsModel
 {
@@ -57,8 +56,7 @@ public sealed record ProcessedPassModel
     public IReadOnlyList<ProcessedAttemptModel> Attempts { get; init; } = [];
 }
 
-/// <summary>Represents one model call the inference log keeps for a pass: when it ran, how it ended, what it cost and how
-/// long it took.</summary>
+/// <summary>Represents a model invocation for a post processing pass.</summary>
 public sealed record ProcessedAttemptModel
 {
     /// <summary>Gets the inference id, the attempt's row in the inference log.</summary>

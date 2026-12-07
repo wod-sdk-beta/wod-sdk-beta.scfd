@@ -1,6 +1,6 @@
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Hosting.Posts.Controllers;
 
-/// <summary>Identifies the survivor and losing post of a reviewed merge.</summary>
+/// <summary>Represents the request body for merging two posts.</summary>
 public sealed record MergePostsRequest
 {
     /// <summary>Gets the canonical post to retain.</summary>

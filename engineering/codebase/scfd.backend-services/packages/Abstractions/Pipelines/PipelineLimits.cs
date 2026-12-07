@@ -1,15 +1,15 @@
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Pipelines;
 
-/// <summary>Represents a pipeline's per-run limits; a null keeps the adapter's default.</summary>
+/// <summary>Represents a pipeline's per-run limits.</summary>
 public sealed record PipelineLimits
 {
-    /// <summary>Gets the requested items per provider page, 1–1,000; a source may enforce a smaller supported maximum.</summary>
+    /// <summary>Gets the requested number of items per provider page.</summary>
     public int? PageSize { get; init; }
 
-    /// <summary>Gets the most pages a filtered run reads, 1–100: listing and detail pages alike when its plan reads listings, otherwise listing pages only.</summary>
+    /// <summary>Gets the page limit for a filtered run.</summary>
     public int? MaxPages { get; init; }
 
-    /// <summary>Gets the most items a filtered run captures, 1–2,000.</summary>
+    /// <summary>Gets the item limit for a filtered run.</summary>
     public int? MaxItems { get; init; }
 
     /// <summary>Gets the most requests a sweep makes.</summary>

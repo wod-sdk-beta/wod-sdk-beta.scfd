@@ -5,6 +5,7 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Extraction;
 using WoW.Two.Sdk.Beta.Be.Scfd.Pipelines;
 using WoW.Two.Sdk.Beta.Be.Scfd.Registration;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
+using WoW.Two.Sdk.Beta.Be.ScfdAdapters.PostPublishers;
 using WoW.Two.Sdk.Beta.Be.Scfd.Tenants;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module.Registration;
 
@@ -218,7 +219,13 @@ public sealed class MarketplaceProvisioner
         {
             var publishers = Value(await registry.ListPostPublishersAsync(cancellationToken));
             var publisher = publishers.FirstOrDefault(item => item.Key == site.Key)
-                ?? Value(await declarations.DeclarePostPublisherAsync(new() { Key = site.Key, Name = site.PostPublisher, Description = site.Description }, cancellationToken));
+                ?? Value(await declarations.DeclarePostPublisherAsync(new()
+                {
+                    Key = site.Key,
+                    Name = site.PostPublisher,
+                    Description = site.Description,
+                    Logo = PostPublisherLogoResources.Load(site.Key),
+                }, cancellationToken));
             source = Value(await declarations.DeclarePostSourceAsync(new()
             {
                 Family = family, Handle = site.Handle, PostPublisherId = publisher.Id,

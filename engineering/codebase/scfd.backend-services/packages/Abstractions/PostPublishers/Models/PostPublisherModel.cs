@@ -1,24 +1,27 @@
 namespace WoW.Two.Sdk.Beta.Be.Scfd.PostPublishers;
 
-/// <summary>Represents a publisher of post sources, such as a company whose channels or branches are its sources.</summary>
+/// <summary>Represents a post publisher.</summary>
 public sealed record PostPublisherModel
 {
     /// <summary>Gets the publisher's identifier.</summary>
     public required Guid Id { get; init; }
 
-    /// <summary>Gets the publisher's key, lowercase snake_case and unique among publishers; selectors match a publisher by it.</summary>
+    /// <summary>Gets the publisher's key.</summary>
     public required string Key { get; init; }
 
-    /// <summary>Gets the publisher's name, unique among publishers without regard to case.</summary>
+    /// <summary>Gets the publisher's name.</summary>
     public required string Name { get; init; }
 
-    /// <summary>Gets what the publisher is, in one line; never blank.</summary>
+    /// <summary>Gets the publisher's description.</summary>
     public required string Description { get; init; }
 
-    /// <summary>Gets whether the publisher was declared.</summary>
-    public required bool IsDeclared { get; init; }
+    /// <summary>Gets the publisher's logo file identifier.</summary>
+    public Guid? LogoFileId { get; init; }
 
-    /// <summary>Gets when the publisher was declared.</summary>
+    /// <summary>Gets whether the publisher is registered in this host.</summary>
+    public required bool IsRegistered { get; init; }
+
+    /// <summary>Gets when the publisher record was created.</summary>
     public required DateTimeOffset CreatedAt { get; init; }
 
     /// <summary>Gets when the publisher was last saved.</summary>

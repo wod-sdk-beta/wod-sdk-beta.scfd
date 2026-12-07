@@ -12,6 +12,6 @@ public static class ApiKeyConstants
     /// <summary>Holds the identifier the configured operator key authenticates as; it belongs to no tenant.</summary>
     public const string OperatorKeyId = "operator";
 
-    /// <summary>Holds the longest key name.</summary>
+    /// <summary>Holds the longest allowed key name length.</summary>
     public const int MaxNameLength = 120;
 }

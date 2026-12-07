@@ -20,6 +20,11 @@ public sealed class RenderedPageCollector(IFetchHostGate gate, IBrowserRenderer 
     private readonly TimeProvider clock = clock ?? throw new ArgumentNullException(nameof(clock));
 
     /// <summary>Reads one page.</summary>
+    /// <remarks>
+    /// - Supply an absolute HTTP or HTTPS page URL without user credentials.
+    /// - The first compatible reader parses the response. The URL supplies the default external key.
+    /// - Omit the destination policy to use the first registered reader that provides one.
+    /// </remarks>
     /// <param name="request">The page and the readers that may parse it.</param>
     /// <param name="cancellationToken">The token that cancels the call.</param>
     /// <returns>The reader's result, or the outcome that stopped the read.</returns>

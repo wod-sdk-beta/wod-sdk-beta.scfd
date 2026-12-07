@@ -7,6 +7,7 @@ namespace WoW.Two.Sdk.Beta.Be.Scfd.Reads;
 public interface IRealEstateSearchBroker
 {
     /// <summary>Searches one listing category or reads a saved page through its original route.</summary>
+    /// <remarks>Use the previous result's page size to continue its page boundaries.</remarks>
     Task<Result<PostSearchResult>> SearchListings(RealEstateSearchFilter filter, PostSearchQuery query,
         CancellationToken cancellationToken = default);
 }

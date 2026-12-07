@@ -1,7 +1,6 @@
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Sources;
 
-/// <summary>Represents one source as its Overview tab shows it: what needs the operator, each section's stages now and
-/// next, and its activity by day.</summary>
+/// <summary>Represents a source's attention status, section stages and daily activity.</summary>
 public sealed record PostSourceSummaryModel
 {
     /// <summary>Gets the source's identifier.</summary>

@@ -1,6 +1,6 @@
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Sources.Rendering;
 
-/// <summary>Represents a JSON response the rendered page fetched, kept for readers that prefer the data to the DOM.</summary>
+/// <summary>Represents a JSON response fetched during page rendering.</summary>
 public sealed record RenderedResponse
 {
     /// <summary>Gets the URL the page fetched.</summary>

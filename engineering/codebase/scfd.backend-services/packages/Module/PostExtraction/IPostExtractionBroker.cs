@@ -21,6 +21,7 @@ public interface IPostExtractionBroker
 
     /// <summary>Queues stored posts whose current tags match a wanted pair and have no done answer: the backfill a new
     /// wanted pair needs.</summary>
+    /// <remarks>Request 1–100,000 extractions. The most recently changed posts are queued first.</remarks>
     /// <param name="request">Which posts.</param>
     /// <param name="cancellationToken">The token that cancels the call.</param>
     /// <returns>The number of extractions queued or re-armed.</returns>
@@ -44,7 +45,7 @@ public sealed record PostExtractionBackfillRequest
     /// <summary>Gets the earliest last change to include; every post when omitted.</summary>
     public DateTimeOffset? SinceUtc { get; init; }
 
-    /// <summary>Gets the most extractions to queue, newest change first: 1 to 100,000.</summary>
+    /// <summary>Gets the maximum number of extractions to queue.</summary>
     public int Limit { get; init; } = 1000;
 }
 
@@ -57,13 +58,15 @@ public sealed record PostExtractionRunModel
     /// <summary>Gets the post revision the answer was computed from.</summary>
     public required int Revision { get; init; }
 
-    /// <summary>Gets the use case: <c>extract-event</c> or <c>extract-listing</c>.</summary>
+    /// <summary>Gets the extraction use case.</summary>
+    /// <remarks>The use case is <c>extract-event</c> or <c>extract-listing</c>.</remarks>
     public required string UseCase { get; init; }
 
     /// <summary>Gets how the run ended.</summary>
     public required ExtractionStatus Status { get; init; }
 
-    /// <summary>Gets why a run failed or was unavailable, as a camelCase code such as <c>schemaInvalid</c>.</summary>
+    /// <summary>Gets the reason a run failed or was unavailable.</summary>
+    /// <remarks>The reason code uses camelCase, such as <c>schemaInvalid</c>.</remarks>
     public string? Reason { get; init; }
 
     /// <summary>Gets whether the answer was stored.</summary>
@@ -129,6 +132,6 @@ public sealed record PostExtractionUseCaseReport
     /// <summary>Gets the 95th percentile attempt latency in milliseconds, over the newest attempts sampled.</summary>
     public long? P95LatencyMs { get; init; }
 
-    /// <summary>Gets how many attempts the latency percentile sampled, at most 1000.</summary>
+    /// <summary>Gets the number of attempts in the latency sample.</summary>
     public int LatencySample { get; init; }
 }

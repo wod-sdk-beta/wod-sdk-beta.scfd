@@ -123,26 +123,26 @@ internal static partial class RentalTermEvidence
         _ => null,
     };
 
-    private const string FeePercentDigits = @"(?:[0-9](?:[\uFE0E\uFE0F]?\u20E3)?){1,3}";
+    private const string FeePercentDigitsPattern = @"(?:[0-9](?:[\uFE0E\uFE0F]?\u20E3)?){1,3}";
 
     [GeneratedRegex(@"\b(?:комм?[ие]сс?[а-я]*(?:\s+(?:агент?ств[ао]|ри[эе]лтора|маклера))?"
         + @"|komm?[ie]ss?[a-z']*|commission|vositachilik\s+haqq?i|воситачилик\s+ҳақи"
         + @"|(?:ри[эе]лторск|маклерск|агентск)[а-я]*\s+услуг[а-я]*|услуг[а-я]*\s+(?:ри[эе]лтор|маклер|агент)[а-я]*"
-        + @"|(?<!\bкоммунальн[а-я]*\s+)услуги(?=\s*[:–-]?\s*" + FeePercentDigits + @"\s*%"
+        + @"|(?<!\bкоммунальн[а-я]*\s+)услуги(?=\s*[:–-]?\s*" + FeePercentDigitsPattern + @"\s*%"
         + @"\s+с\s+первого\s+месяца\s+от\s+(?:стоимости|цены)\b)"
         + @"|(?<!\b(?:kommunal|коммунал(?:ьные)?)\s+)(?:xizmat\s+[hx]aqq?i|хизмат\s+[ҳх]аққ?и)(?:\s+(?:mavjud|bor|мавжуд|бор))?"
         + @"|(?:broker|agent)\s+fee"
         + @"|(?:makler(?:lik)?|rieltor|reltor)\s+(?:[hx]izmat(?:i(?:miz)?|lari)?|uslug[ai]|haqq?i)(?:\s+(?:mavjud|bor))?"
         + @"|(?:маклер(?:лик)?|ри[эе]лтор(?:лик)?)\s+(?:хизмат(?:и(?:миз)?|лари)?|услуг[аи]|[ҳх]аққ?и)(?:\s+(?:мавжуд|бор))?"
         + @"|(?:маклер(?:ск[а-я]*)?|ри[эе]лтор(?:ск[а-я]*)?|makler(?:skiy|ski)?)"
-        + @"(?=\s*[:–—-]?\s*" + FeePercentDigits + @"\s*(?:%|foiz\b|фоиз\b)(?:[^\S\r\n]*(?:[\r\n,.;!)\u001e]|$)|\s+(?:от|за)\b)))\b",
+        + @"(?=\s*[:–—-]?\s*" + FeePercentDigitsPattern + @"\s*(?:%|foiz\b|фоиз\b)(?:[^\S\r\n]*(?:[\r\n,.;!)\u001e]|$)|\s+(?:от|за)\b)))\b",
         PatternOptions)]
     private static partial Regex CommissionCue();
 
     [GeneratedRegex(@"(?<=[0-9])[\uFE0E\uFE0F]?\u20E3", PatternOptions)]
     private static partial Regex KeycapDigitSuffix();
 
-    [GeneratedRegex(@"(?<![\p{L}\d])(?<count>" + Number + @")\s*(?:%|процент(?:ов|а)?(?![\p{L}])|проц(?![\p{L}])|foiz\w*|фоиз\w*|percent(?![\p{L}]))", PatternOptions)]
+    [GeneratedRegex(@"(?<![\p{L}\d])(?<count>" + NumberPattern + @")\s*(?:%|процент(?:ов|а)?(?![\p{L}])|проц(?![\p{L}])|foiz\w*|фоиз\w*|percent(?![\p{L}]))", PatternOptions)]
     private static partial Regex PercentValue();
 
     [GeneratedRegex(@"\b(?:есть|да|имеется|присутствует|взимается|берется|yes|bor|mavjud|olinadi|бор|мавжуд|олинади)\b", PatternOptions)]

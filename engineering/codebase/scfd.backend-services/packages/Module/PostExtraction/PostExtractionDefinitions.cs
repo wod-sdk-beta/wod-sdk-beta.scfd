@@ -129,7 +129,7 @@ public static class PostExtractionDefinitions
     }
 }
 
-/// <summary>Represents an <c>extract-event</c> answer as the schema states it.</summary>
+/// <summary>Represents the extracted facts of an event.</summary>
 internal sealed record ExtractEventAnswer(
     EventName Name,
     string? EditionLabel,
@@ -164,8 +164,7 @@ internal sealed record EventLanguage(string Code, string Evidence);
 /// <summary>Represents the event's canonical name without year or ordinal, in English and as the source writes it.</summary>
 internal sealed record EventName(string En, string? Original);
 
-/// <summary>Represents one run of the event: ISO dates at a precision, whether the post states or implies them, and the
-/// quote they come from.</summary>
+/// <summary>Represents an event occurrence with the precision, certainty and evidence of its dates.</summary>
 internal sealed record EventOccurrence(string Starts, string? Ends, DatePrecision Precision, DateCertainty Certainty, string Evidence);
 
 /// <summary>Represents where the event takes place.</summary>
@@ -198,7 +197,7 @@ internal sealed record EventPrice(decimal? Amount, string? Currency, string? Lab
 /// <summary>Represents registration: when it opens, its deadline and where to apply.</summary>
 internal sealed record EventRegistration(EvidencedDate? Opens, EvidencedDate? Deadline, string? Link);
 
-/// <summary>Represents one ISO date at a precision with the quote it comes from.</summary>
+/// <summary>Represents a proposed date with its precision and source evidence.</summary>
 internal sealed record EvidencedDate(string Value, DatePrecision Precision, string Evidence);
 
 /// <summary>Refers to who can take part.</summary>
@@ -207,8 +206,7 @@ internal enum EventParticipation { Exhibitor, Visitor, Contestant, Speaker, Unsu
 /// <summary>Refers to the event's state as the post tells it.</summary>
 internal enum EventStatus { Scheduled, Cancelled, Postponed, Held, Unsure }
 
-/// <summary>Represents the post-to-subject relation (scfd-entity-model #3.1): its role and, for an update, what it updated.
-/// The model answers the updates under <c>changes</c>.</summary>
+/// <summary>Represents a post's relation to its subject and the updates it reports.</summary>
 internal sealed record SubjectRelation(SubjectRole Role, [property: JsonPropertyName("changes")] IReadOnlyList<SubjectPostUpdate> Updates,
     RelationStatus? Status);
 

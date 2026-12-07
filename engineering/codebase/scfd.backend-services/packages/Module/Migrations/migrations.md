@@ -227,12 +227,19 @@ pair; a change takes the next free number. Source readers add no schema.
   and `ck_post_publishers_description`, which was `description IS NULL OR btrim(description) <> ''`, is replaced by
   `btrim(description) <> ''`. The host declares publishers after the migrations run, so Apply first fills each publisher
   with no description from a list written into it: the descriptions the code declares by key, the Ocharo registry's
-  publishers (`sources/Module/Ocharo/ocharo-event-sources.json`) and the marketplace sites (`MarketplaceSite`). It
+  publishers (`sources/Module/Ocharo/ocharo-event-sources.json`) and the marketplace sites (`MarketplaceSite`).
+  BirBir, HATA, Joymee and OLX can also match their legacy name-derived keys. Migration 076 retains their keys and IDs. It
   first records each publisher it fills in `scfd.publisher_description_fills` (`id`, `key`, `old_value`, always NULL), and
   a publisher with no description and a key no declaration names stops the migration with that key; nothing gets a
   placeholder or the publisher's name. A rerun finds nothing left to fill and keeps the records. Its Rollback restores the
   old check, drops NOT NULL, gives only the recorded publishers no description again, keeps a publisher written since and
   drops the table. Decided 2026-12-06.
+- `077-post-publisher-logo` adds `scfd.post_publishers.logo_file_id`, a nullable UUID reference to the publisher's logo
+  in Files.
+- `078-publisher-registration-flag` renames `scfd.post_publishers.is_declared` to `is_registered` and preserves each
+  publisher's membership flag. Its Rollback restores the original name.
+- `079-source-asset-uuid-v7` adds `scfd.new_uuid_v7()` for favicon and image job IDs. The generator uses the
+  PostgreSQL 16 functions for time and random bytes. Its Rollback drops the function. Existing asset IDs stay valid.
 - A new table is created as `scfd.<plain name>`. The unified listings table will be `scfd.residential`; it does not
   exist yet.
 - No plain name is a Postgres reserved word, so every object kept its old name minus `harvest_`.

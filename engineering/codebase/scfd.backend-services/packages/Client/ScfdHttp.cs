@@ -58,7 +58,6 @@ internal static class ScfdHttp
     }
 }
 
-/// <summary>Records, when <c>AddScfdClient</c> runs, whether its settings name an Identity client, so every broker
-/// registered after it takes the same credential.</summary>
+/// <summary>Represents the SCFD client's credential selection.</summary>
 /// <param name="IsUsingIdentity">Whether the client takes client-credentials tokens.</param>
 internal sealed record ScfdClientRegistration(bool IsUsingIdentity);

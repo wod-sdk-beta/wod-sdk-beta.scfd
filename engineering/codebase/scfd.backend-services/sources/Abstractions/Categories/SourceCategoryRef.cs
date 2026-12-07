@@ -32,7 +32,7 @@ public class SourceCategoryRef : IEquatable<SourceCategoryRef>
         Key = key;
     }
 
-    /// <summary>Gets the source's key, such as <c>olx-uz</c>.</summary>
+    /// <summary>Gets the source's key.</summary>
     [JsonPropertyName("source")]
     public string Source { get; }
 
@@ -40,7 +40,7 @@ public class SourceCategoryRef : IEquatable<SourceCategoryRef>
     [JsonPropertyName("layer")]
     public CategoryLayer Layer { get; }
 
-    /// <summary>Gets the category's key in that tree, such as <c>real-estate/apartments</c>.</summary>
+    /// <summary>Gets the category's key in that tree.</summary>
     [JsonPropertyName("key")]
     public string Key { get; }
 

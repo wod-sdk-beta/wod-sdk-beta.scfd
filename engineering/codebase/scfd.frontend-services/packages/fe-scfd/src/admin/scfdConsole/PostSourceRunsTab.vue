@@ -81,7 +81,7 @@ import { RunsFilter } from './RunsFilter';
 defineOptions({ name: 'PostSourceRunsTab' });
 const props = defineProps<{
   source: PostSourceOverviewModel;
-  /** The UTC day, `YYYY-MM-DD`, the runs are narrowed to; a malformed one is ignored. */
+  /** The UTC day the run list filters by. A malformed day is ignored. */
   day?: string;
 }>();
 const session = useScfdConsole();

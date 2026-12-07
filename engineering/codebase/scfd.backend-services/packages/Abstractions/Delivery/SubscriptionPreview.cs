@@ -1,24 +1,22 @@
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Delivery;
 
-/// <summary>Asks what a selector would deliver over one container.</summary>
+/// <summary>Represents a request to preview matches for a subscription selector.</summary>
 public sealed record SubscriptionPreviewRequest
 {
-    /// <summary>Gets the tenant that previews; the container is the pool or the tenant's own.</summary>
+    /// <summary>Gets the tenant for the preview.</summary>
     public required Guid TenantId { get; init; }
 
 
     /// <summary>Gets the selector to judge, saved or not.</summary>
     public required SubscriptionSelector Selector { get; init; }
 
-    /// <summary>Gets the consumer schema the selector would deliver, such as <c>wow2.event.v1</c>; the event schema refuses
-    /// posts that are not events, and null applies no schema rule.</summary>
+    /// <summary>Gets the consumer schema to use for the preview.</summary>
     public string? Schema { get; init; }
 
-    /// <summary>Gets the start of the window of changed posts; defaults to
-    /// <see cref="SelectorRules.DefaultWindowDays"/> days back and is at most <see cref="SelectorRules.MaxWindowDays"/>.</summary>
+    /// <summary>Gets the start of the window of changed posts.</summary>
     public DateTimeOffset? SinceUtc { get; init; }
 
-    /// <summary>Gets how many sample matches to return, 0 to 50.</summary>
+    /// <summary>Gets the requested number of sample matches.</summary>
     public int Samples { get; init; } = 20;
 }
 

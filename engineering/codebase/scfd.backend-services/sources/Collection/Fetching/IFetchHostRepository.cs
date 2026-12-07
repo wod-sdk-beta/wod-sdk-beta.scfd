@@ -85,7 +85,7 @@ public sealed class FetchHostState
     public DateTimeOffset? RobotsCachedAt { get; set; }
 }
 
-/// <summary>Holds a public response's validators and bounded body, never credentials.</summary>
+/// <summary>Represents a public response's validators and cached body.</summary>
 /// <param name="ETag">The response's <c>ETag</c>.</param>
 /// <param name="LastModified">The response's <c>Last-Modified</c>.</param>
 /// <param name="Body">The decoded body a 304 replays.</param>

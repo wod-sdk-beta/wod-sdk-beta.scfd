@@ -1,10 +1,9 @@
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Subjects.Models;
 
-/// <summary>Represents one event subject the match lookup found for a post: its candidate for the advisor, when it last changed
-/// and how close its name scored to the post's.</summary>
+/// <summary>Represents an event match candidate with its recency and name similarity score.</summary>
 internal sealed record EventMatchModel
 {
-    /// <summary>Gets the subject as the advisor reads it.</summary>
+    /// <summary>Gets the candidate event subject.</summary>
     public required EventMatchCandidate Candidate { get; init; }
 
     /// <summary>Gets when the subject last changed.</summary>

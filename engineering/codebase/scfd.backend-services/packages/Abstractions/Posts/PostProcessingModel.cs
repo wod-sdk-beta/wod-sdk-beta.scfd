@@ -3,7 +3,7 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Runs;
 
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Posts;
 
-/// <summary>A processor result for a saved capture, kept separate from the source's assertions.</summary>
+/// <summary>Represents a processor's result for a saved capture.</summary>
 public sealed record PostProcessingModel
 {
     /// <summary>Whether this failed configuration requires review instead of another automatic model call.</summary>

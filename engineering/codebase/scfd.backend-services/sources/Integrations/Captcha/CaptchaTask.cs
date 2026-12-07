@@ -1,11 +1,11 @@
 namespace WoW.Two.Sdk.Beta.Be.ScfdAdapters.Integrations.Captcha;
 
-/// <summary>Describes a named adapter's explicit token-task request; it carries no account cookies or headers.</summary>
+/// <summary>Represents a token-task request.</summary>
 public sealed record CaptchaTask
 {
     /// <summary>Gets the supported task kind.</summary>
     public required CaptchaKind Kind { get; init; }
-    /// <summary>Gets the source page URL; query and fragment are excluded from the provider payload.</summary>
+    /// <summary>Gets the source page URL.</summary>
     public required Uri WebsiteUrl { get; init; }
     /// <summary>Gets the widget's public site key.</summary>
     public required string SiteKey { get; init; }

@@ -4,8 +4,9 @@ using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module.Persistence.Entities;
 using WoW.Two.Sdk.Beta.Be.Scfd.Pipelines;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
-using WoW.Two.Sdk.Beta.Be.Scfd.Tenants;
+using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostPublishers;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostPublishers.Entities;
+using WoW.Two.Sdk.Beta.Be.Scfd.Tenants;
 
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Persistence;
 
@@ -23,8 +24,6 @@ internal sealed class ScfdDbContext(DbContextOptions<ScfdDbContext> options) : D
 
     /// <summary>Holds the table of the Sources family's <see cref="PostPublisherEntity"/>.</summary>
     private const string PostPublishersTable = "post_publishers";
-
-    public DbSet<CheckPolicyEntity> CheckPolicies => Set<CheckPolicyEntity>();
 
     public DbSet<PostPublisherEntity> PostPublishers => Set<PostPublisherEntity>();
 
@@ -44,6 +43,8 @@ internal sealed class ScfdDbContext(DbContextOptions<ScfdDbContext> options) : D
 
     #region Access
 
+    public DbSet<CheckPolicyEntity> CheckPolicies => Set<CheckPolicyEntity>();
+
     public DbSet<TenantEntity> Tenants => Set<TenantEntity>();
 
     public DbSet<ApiKeyEntity> ApiKeys => Set<ApiKeyEntity>();
@@ -60,6 +61,9 @@ internal sealed class ScfdDbContext(DbContextOptions<ScfdDbContext> options) : D
 
         var publisher = modelBuilder.Entity<PostPublisherEntity>().ToTable(PostPublishersTable);
         publisher.HasKey(row => row.Id);
+        publisher.Property(row => row.Key).HasMaxLength(PostPublisherConstants.MaxKeyLength);
+        publisher.Property(row => row.Name).HasMaxLength(PostPublisherConstants.MaxNameLength);
+        publisher.Property(row => row.Description).HasMaxLength(PostPublisherConstants.MaxDescriptionLength);
 
         var source = modelBuilder.Entity<PostSourceEntity>().ToTable(PostSourceEntity.TableName);
         source.HasKey(row => row.Id);

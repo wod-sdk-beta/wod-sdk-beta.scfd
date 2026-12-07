@@ -8,11 +8,11 @@ using System.Text.Json.Serialization.Metadata;
 
 namespace WoW.Two.Sdk.Beta.Be.ScfdAdapters.Uybor;
 
-/// <summary>The versioned fields of a Uybor Tashkent apartment ad, read from an item of the listing API's catalog. Field
-/// names follow the API's own; provider codes (operation, currency, repair, foundation, room) are kept as sent.</summary>
+/// <summary>Represents the native fields of a Uybor Tashkent apartment ad.</summary>
+/// <remarks>Retains provider codes for operation, currency, repair, foundation and room.</remarks>
 public sealed record UyborSourceFields
 {
-    /// <summary>The native schema identifier read by SCFD consumers.</summary>
+    /// <summary>Holds the native schema identifier for Uybor ads.</summary>
     public const string Schema = "uybor.ad.v1";
     internal const int UrlLimit = 2048;
     internal const int DescriptionLimit = 24000;
@@ -22,7 +22,8 @@ public sealed record UyborSourceFields
     internal const int AttributeNameLimit = 100;
     internal const int AttributeValueLimit = 500;
 
-    /// <summary>Gets the numeric listing ID (<c>id</c>) as a string.</summary>
+    /// <summary>Gets the provider's listing ID.</summary>
+    /// <remarks>Uses the string form of the provider's numeric <c>id</c>.</remarks>
     [MaxLength(LabelLimit)] public required string ExternalId { get; init; }
     /// <summary>Gets the public ad page, <c>https://uybor.uz/listings/{id}</c>.</summary>
     [MaxLength(UrlLimit)] public required string Url { get; init; }
@@ -193,7 +194,7 @@ public sealed record UyborSourceFields
     }
 }
 
-/// <summary>The price in each currency Uybor converts it into.</summary>
+/// <summary>Represents the prices Uybor lists by currency.</summary>
 public sealed record UyborPrices
 {
     /// <summary>Gets the amount in US dollars.</summary>
@@ -202,7 +203,7 @@ public sealed record UyborPrices
     public decimal? Uzs { get; init; }
 }
 
-/// <summary>One photo of the listing as the API sends it.</summary>
+/// <summary>Represents one photo in a Uybor listing.</summary>
 public sealed record UyborMedia
 {
     /// <summary>Gets the media ID.</summary>

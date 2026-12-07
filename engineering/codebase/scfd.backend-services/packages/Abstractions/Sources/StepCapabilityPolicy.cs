@@ -1,10 +1,9 @@
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Sources;
 
-/// <summary>Represents the operator's limits for one step of a source, layered over the adapter's defaults.</summary>
-/// <remarks>Every member is optional: a null keeps the adapter's value.</remarks>
+/// <summary>Represents the configured limits for a source step.</summary>
 public sealed record StepCapabilityPolicy
 {
-    /// <summary>Gets the lane the step runs in, so its blocks never pause the host's other steps.</summary>
+    /// <summary>Gets the step's lane.</summary>
     public string? Lane { get; init; }
 
     /// <summary>Gets the step's monthly spending cap (USD).</summary>

@@ -1,6 +1,6 @@
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Sources;
 
-/// <summary>Represents one catalog entry as an instance stands on it: what it is, whether it is turned on and which sources it set up.</summary>
+/// <summary>Represents a source catalog entry and its configured sources.</summary>
 public sealed record CatalogPostSourceModel
 {
     /// <summary>Gets the entry's key: <c>ocharo.{postPublisherId}</c> or <c>marketplace.{siteKey}</c>.</summary>
@@ -50,7 +50,7 @@ public enum CatalogState
     Off,
 }
 
-/// <summary>Refers to one source a catalog entry set up.</summary>
+/// <summary>Represents a reference to a catalog entry's source.</summary>
 public sealed record CatalogPostSourceRef
 {
     /// <summary>Gets the source.</summary>

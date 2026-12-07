@@ -82,7 +82,7 @@ describe('standalone demo client', () => {
     };
     const seeded = await list();
     const afisha = seeded.find((publisher) => publisher.key === 'afisha')!;
-    expect(afisha).toMatchObject({ name: 'Afisha', isDeclared: true });
+    expect(afisha).toMatchObject({ name: 'Afisha', isRegistered: true });
     expect(afisha.updatedAt).toBe(afisha.createdAt);
   });
 

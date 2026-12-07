@@ -1,6 +1,6 @@
 namespace WoW.Two.Sdk.Beta.Be.ScfdAdapters.Integrations.Captcha;
 
-/// <summary>Configures 2Captcha's JSON v2 protocol; no task is submitted until explicitly enabled and called.</summary>
+/// <summary>Holds the settings for the 2Captcha connection.</summary>
 public sealed class TwoCaptchaOptions
 {
     /// <summary>Gets or sets whether submission is allowed; disabled by default.</summary>
@@ -11,7 +11,7 @@ public sealed class TwoCaptchaOptions
     public string BaseUrl { get; set; } = "https://api.2captcha.com/";
     /// <summary>Gets the exact source origins that may be submitted to the provider.</summary>
     public List<string> AllowedOrigins { get; set; } = [];
-    /// <summary>Gets or sets the interval between result requests; the provider requires at least five seconds.</summary>
+    /// <summary>Gets or sets the interval between result requests.</summary>
     public TimeSpan PollInterval { get; set; } = TimeSpan.FromSeconds(5);
     /// <summary>Gets or sets the maximum total solve time.</summary>
     public TimeSpan SolveTimeout { get; set; } = TimeSpan.FromMinutes(2);

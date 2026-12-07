@@ -8,12 +8,11 @@ using System.Text.Json.Serialization.Metadata;
 
 namespace WoW.Two.Sdk.Beta.Be.ScfdAdapters.Immo;
 
-/// <summary>The versioned fields of an Immo Tashkent apartment ad or new-build complex, read from the page's Nuxt state
-/// and JSON-LD.</summary>
+/// <summary>Represents the native fields of an Immo apartment ad or new-build complex.</summary>
 /// <remarks>One envelope serves both kinds; a field the other kind carries is null, and a list it carries is empty.</remarks>
 public sealed record ImmoSourceFields
 {
-    /// <summary>The native schema identifier read by SCFD consumers.</summary>
+    /// <summary>Holds the native schema identifier for Immo ads and complexes.</summary>
     public const string Schema = "immo.ad.v1";
     internal const int IdLimit = 128;
     internal const int UrlLimit = 2048;
@@ -253,7 +252,7 @@ public sealed record ImmoSourceFields
     }
 }
 
-/// <summary>A metro station the post names near the property.</summary>
+/// <summary>Represents a metro station listed near an Immo property.</summary>
 public sealed record ImmoMetro
 {
     /// <summary>Gets the station ID.</summary>
@@ -270,7 +269,7 @@ public sealed record ImmoMetro
     [MaxLength(ImmoSourceFields.LabelLimit)] public string? LineName { get; init; }
 }
 
-/// <summary>A room-type layout group on a complex page.</summary>
+/// <summary>Represents a room-type layout group in an Immo complex.</summary>
 public sealed record ImmoLayout
 {
     /// <summary>Gets the group label, such as <c>1 комнатные</c>.</summary>
@@ -289,7 +288,7 @@ public sealed record ImmoLayout
     public decimal? MinAreaSquareMetres { get; init; }
 }
 
-/// <summary>An apartment offer a complex page lists.</summary>
+/// <summary>Represents an apartment offer in an Immo complex.</summary>
 public sealed record ImmoOffer
 {
     /// <summary>Gets the offer's apartment ID.</summary>
@@ -318,7 +317,7 @@ public sealed record ImmoOffer
     [MaxLength(ImmoSourceFields.LabelLimit)] public string? Finishing { get; init; }
 }
 
-/// <summary>A payment promotion on a complex page.</summary>
+/// <summary>Represents a payment promotion for an Immo complex.</summary>
 public sealed record ImmoPromotion
 {
     /// <summary>Gets the promotion type key, such as <c>mortgage</c> or <c>installment</c>.</summary>

@@ -5,7 +5,7 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Subjects.Enums;
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Subjects.Entities;
 
 /// <summary>Represents one occurrence of a subject: a run of an event or an edition, with its dates, status, place and history.</summary>
-internal sealed record OccurrenceEntity : IKeyedEntity<Guid>, ICreatedTimeAuditable, IUpdatedTimeAuditable
+internal sealed record OccurrenceEntity : IEntityWithId<Guid>, ICreatedTimeAuditable, IUpdatedTimeAuditable
 {
     /// <inheritdoc />
     public required Guid Id { get; set; }

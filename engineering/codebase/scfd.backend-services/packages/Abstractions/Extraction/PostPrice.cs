@@ -1,6 +1,6 @@
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Extraction;
 
-/// <summary>Represents a price as published; unknown is null, never zero, and free is its own flag.</summary>
+/// <summary>Represents a price as published.</summary>
 public sealed record PostPrice
 {
     /// <summary>Gets the single amount.</summary>
@@ -12,7 +12,8 @@ public sealed record PostPrice
     /// <summary>Gets the upper bound of a range.</summary>
     public decimal? Max { get; init; }
 
-    /// <summary>Gets the currency as published or as ISO 4217, such as <c>UZS</c> or <c>USD</c>.</summary>
+    /// <summary>Gets the price's currency.</summary>
+    /// <remarks>The value can be a published currency label or an ISO 4217 code such as <c>UZS</c>.</remarks>
     public string? Currency { get; init; }
 
     /// <summary>Gets the period the price is per, such as <c>month</c>.</summary>

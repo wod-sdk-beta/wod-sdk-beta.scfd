@@ -72,7 +72,7 @@ internal sealed partial class PostSearchService(PostgresPostSearchRepository rep
 
             var ranked = ((Result<SearchRanking>.Success)ranking).Value;
             var now = time.GetUtcNow();
-            var snapshot = new SearchSnapshot(Guid.NewGuid(), criteria,
+            var snapshot = new SearchSnapshot(Guid.CreateVersion7(now), criteria,
                 ranked.Method with { SortBy = PostSearchDates.SortBy(criteria) }, now + SnapshotLifetime, pageSize,
                 ranked.IsLimited, ranked.Matches.Count);
             // An active prompt can change while the model is ranking. Retain the snapshot for paging even if it cannot be reused.

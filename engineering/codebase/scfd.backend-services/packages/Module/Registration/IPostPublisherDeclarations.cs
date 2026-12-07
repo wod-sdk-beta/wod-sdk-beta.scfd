@@ -4,15 +4,13 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostPublishers.Models;
 
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Registration;
 
-/// <summary>Declares post publishers inside the host; no broker contract or route carries it. The source provisioners
-/// declare theirs with it until a startup sync does.</summary>
+/// <summary>Defines in-process post publisher declaration.</summary>
 internal interface IPostPublisherDeclarations
 {
-    /// <summary>Declares a publisher of sources; a taken key, or a name taken in any case, returns that publisher
-    /// unchanged, the key's holder first.</summary>
+    /// <summary>Declares a post publisher.</summary>
+    /// <remarks>Returns the stored publisher unchanged on a key match, then on a case-insensitive name match.</remarks>
     /// <param name="spec">The publisher to declare.</param>
     /// <param name="cancellationToken">The token that cancels the call.</param>
-    /// <returns>The publisher; <c>Validation</c> for a blank or long name, a missing or malformed key or a long
-    /// description.</returns>
+    /// <returns>The publisher, or <c>Validation</c> if its name, key or description is missing or malformed.</returns>
     Task<Result<PostPublisherModel>> DeclarePostPublisherAsync(PostPublisherSpec spec, CancellationToken cancellationToken = default);
 }

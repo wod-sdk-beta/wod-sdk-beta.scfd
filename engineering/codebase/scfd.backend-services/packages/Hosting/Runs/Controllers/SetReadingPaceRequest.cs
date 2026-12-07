@@ -1,8 +1,8 @@
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Hosting.Runs.Controllers;
 
-/// <summary>Sets the least gap between two requests to a source's host.</summary>
+/// <summary>Represents the request body for setting a host's reading pace.</summary>
 public sealed record SetReadingPaceRequest
 {
-    /// <summary>Gets the gap in milliseconds, 1000–60000.</summary>
+    /// <summary>Gets the minimum gap between requests, in milliseconds.</summary>
     public required int MinDelayMs { get; init; }
 }

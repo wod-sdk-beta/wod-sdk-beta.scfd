@@ -45,19 +45,19 @@ public static class SubjectRouteConstants
     /// <summary>Holds the search's default size.</summary>
     public const int DefaultSearchLimit = 20;
 
-    /// <summary>Holds the search's largest size.</summary>
+    /// <summary>Holds the maximum number of subjects per search page.</summary>
     public const int MaxSearchLimit = 100;
 
     /// <summary>Holds a subject's posts' default page size.</summary>
     public const int DefaultPostsLimit = 50;
 
-    /// <summary>Holds a subject's posts' largest page size.</summary>
+    /// <summary>Holds the maximum number of posts per subject page.</summary>
     public const int MaxPostsLimit = 200;
 
     /// <summary>Holds the change feed's default page size.</summary>
     public const int DefaultEventsLimit = 100;
 
-    /// <summary>Holds the change feed's largest page size, as the subscription pull's.</summary>
+    /// <summary>Holds the maximum number of events per subject change feed page.</summary>
     public const int MaxEventsLimit = 500;
 
     /// <summary>Holds the most days a calendar window spans after its first day.</summary>

@@ -42,12 +42,12 @@ export const PostSourcePostFilterKeys: readonly PostSourcePostFilterKey[] = Obje
  */
 export type PostSourcePostFilters = Readonly<Partial<Record<string, readonly string[]>>>;
 
-/** The search longest the server takes, in characters. */
+/** Holds the longest allowed post search length in characters. */
 export const PostSourcePostSearchMaxLength = 200;
 
 /** The general query of a source's posts or processed posts: one shape for both tabs. */
 export interface PostSourcePostQuery {
-  /** Text over the title and the text; 200 characters at most. */
+  /** The text to find in a post's title or body. */
   readonly search?: string;
   readonly filters?: PostSourcePostFilters;
   readonly sort?: PostSourcePostSort;

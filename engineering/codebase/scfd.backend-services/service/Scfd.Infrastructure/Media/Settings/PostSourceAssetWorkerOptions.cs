@@ -1,7 +1,6 @@
 namespace Scfd.Infrastructure.Media.Settings;
 
 /// <summary>Holds the waits and the deadline that pace the source asset worker's scans and copy attempts.</summary>
-/// <remarks>Every member is a duration greater than zero; the registration rejects a value that is not.</remarks>
 internal sealed class PostSourceAssetWorkerOptions
 {
     /// <summary>Gets or sets how often the worker queues the assets the media rules newly cover; default one minute.</summary>

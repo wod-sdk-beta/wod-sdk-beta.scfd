@@ -8,7 +8,7 @@ export interface TenantModel {
   readonly name: string;
   readonly state: TenantState;
   readonly isPlatformCredentialsAllowed: boolean;
-  /** ISO 8601 timestamp (UTC). */
+  /** The tenant's creation time in UTC. */
   readonly createdAtUtc: string;
 }
 

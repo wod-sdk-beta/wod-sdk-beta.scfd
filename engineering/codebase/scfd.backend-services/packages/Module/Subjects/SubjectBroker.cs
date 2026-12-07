@@ -1,3 +1,4 @@
+using System.Security.Cryptography;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Microsoft.Extensions.DependencyInjection;
@@ -231,7 +232,7 @@ internal sealed class SubjectBroker(
     public async Task<int> ProcessDueAsync(CancellationToken cancellationToken = default)
     {
         var settings = options.CurrentValue;
-        string owner = $"{Environment.MachineName}:{Environment.ProcessId}:{Guid.NewGuid():N}";
+        string owner = $"{Environment.MachineName}:{Environment.ProcessId}:{RandomNumberGenerator.GetHexString(32, lowercase: true)}";
         int batch = advisor is null ? settings.BatchSize : Math.Min(settings.BatchSize, 3);
         var claims = await PostgresSubjectRepository.ClaimAsync(dataSource, owner, time.GetUtcNow(), settings.LeaseDuration, batch, cancellationToken);
         foreach (var claim in claims)

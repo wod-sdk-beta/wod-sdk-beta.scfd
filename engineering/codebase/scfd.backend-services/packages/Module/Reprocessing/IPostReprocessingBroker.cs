@@ -10,7 +10,14 @@ namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Reprocessing;
 public interface IPostReprocessingBroker
 {
     /// <summary>Queues a re-run, or counts it and estimates its cost without queueing anything (a dry run).</summary>
-    /// <param name="request">The scope, the filters and the use cases.</param>
+    /// <remarks>
+    /// - choose one scope: named posts, listed sources, or all sources
+    /// - use an explicit scope to include posts of a <c>manual</c> source
+    /// - omit use cases to run all of them. Extraction follows tagging when both are requested.
+    /// </remarks>
+    /// <param name="request">The scope, filters and use cases. Scope limits are
+    /// <see cref="PostReprocessingConstants.MaxPosts"/>
+    /// posts or <see cref="PostReprocessingConstants.MaxPostSources"/> sources.</param>
     /// <param name="cancellationToken">The token that cancels the call.</param>
     /// <returns>The run with its counts per use case; a failure for a malformed request or a host without the AI passes.</returns>
     Task<Result<PostRerunModel>> RerunAsync(PostRerunRequest request, CancellationToken cancellationToken = default);
@@ -24,34 +31,34 @@ public interface IPostReprocessingBroker
     /// <summary>Adds a seeded sample of stored posts to an eval set of the AI module, creating the set when it is missing;
     /// each item's input resolves from its <c>scfd:post:{id}@{revision}</c> subject, its expected answer starts empty
     /// or as the current done answer, marked unreviewed.</summary>
+    /// <remarks>Use a lowercase set key with letters, digits and internal hyphens. Request one to
+    /// <see cref="PostReprocessingConstants.MaxSample"/> posts from up to
+    /// <see cref="PostReprocessingConstants.MaxPostSources"/> sources.</remarks>
     /// <param name="request">The set, the use case, the sources and the sample.</param>
     /// <param name="cancellationToken">The token that cancels the call.</param>
     /// <returns>What was added; a failure for a malformed request, a set of another use case, or a host without evals.</returns>
     Task<Result<PostEvalSetModel>> BuildEvalSetAsync(PostEvalSetRequest request, CancellationToken cancellationToken = default);
 }
 
-/// <summary>Represents a re-run: one scope (named posts, listed sources or every source), optional filters and the use cases.</summary>
+/// <summary>Represents a request to re-run post processing.</summary>
 public sealed record PostRerunRequest
 {
-    /// <summary>Gets the use cases to re-run; none re-runs all three. Extraction for a post the same run re-tags follows its
-    /// tags rather than running beside them.</summary>
+    /// <summary>Gets the use cases to re-run.</summary>
     public IReadOnlyList<string> UseCases { get; init; } = [];
 
-    /// <summary>Gets the posts to re-run, at most 1,000: an explicit scope, which also runs posts of a <c>manual</c> source and
-    /// extracts whatever the demand.</summary>
+    /// <summary>Gets the identifiers of the posts to re-run.</summary>
     public IReadOnlyList<Guid> PostIds { get; init; } = [];
 
-    /// <summary>Gets the sources whose posts to re-run, at most 100: an explicit scope, which also runs a <c>manual</c>
-    /// source's posts.</summary>
+    /// <summary>Gets the identifiers of the sources whose posts to re-run.</summary>
     public IReadOnlyList<Guid> PostSourceIds { get; init; } = [];
 
-    /// <summary>Gets whether to re-run the posts of every source; a <c>manual</c> source's posts are left out.</summary>
+    /// <summary>Gets whether to include all sources in the scope.</summary>
     public bool ShouldIncludeAllPostSources { get; init; }
 
     /// <summary>Gets the earliest last change of a post to include; every post when omitted.</summary>
     public DateTimeOffset? SinceUtc { get; init; }
 
-    /// <summary>Gets a prompt version: only posts whose current done answer came from an older version re-run.</summary>
+    /// <summary>Gets the exclusive upper prompt version for the current answer.</summary>
     public int? PromptBefore { get; init; }
 
     /// <summary>Gets whether to count and estimate only, queueing nothing.</summary>
@@ -64,13 +71,14 @@ public sealed record PostRerunRequest
 /// <summary>Represents a queued re-run, or a dry run's counts.</summary>
 public sealed record PostRerunModel
 {
-    /// <summary>Gets the run, which the status route reads; none for a dry run.</summary>
+    /// <summary>Gets the run identifier, or null for a dry run.</summary>
     public Guid? RunId { get; init; }
 
     /// <summary>Gets whether nothing was queued.</summary>
     public required bool IsDryRun { get; init; }
 
-    /// <summary>Gets the scope: <c>posts</c>, <c>sources</c> or <c>all</c>.</summary>
+    /// <summary>Gets the scope of the re-run.</summary>
+    /// <remarks>The scope is <c>posts</c>, <c>sources</c> or <c>all</c>.</remarks>
     public required string Scope { get; init; }
 
     /// <summary>Gets the use cases re-run.</summary>
@@ -144,7 +152,8 @@ public sealed record PostRerunStatusModel
     /// <summary>Gets the run.</summary>
     public required Guid RunId { get; init; }
 
-    /// <summary>Gets the scope: <c>posts</c>, <c>sources</c> or <c>all</c>.</summary>
+    /// <summary>Gets the scope of the re-run.</summary>
+    /// <remarks>The scope is <c>posts</c>, <c>sources</c> or <c>all</c>.</remarks>
     public required string Scope { get; init; }
 
     /// <summary>Gets the use cases re-run.</summary>
@@ -192,23 +201,22 @@ public sealed record PostRerunProgress
 /// <summary>Represents an eval set to fill from stored posts.</summary>
 public sealed record PostEvalSetRequest
 {
-    /// <summary>Gets the set key: lowercase letters, digits and hyphens; created when missing.</summary>
+    /// <summary>Gets the evaluation set's key.</summary>
     public required string Set { get; init; }
 
-    /// <summary>Gets the use case the set evaluates: <c>post-tags</c>, <c>extract-event</c> or <c>extract-listing</c>.</summary>
+    /// <summary>Gets the use case the set evaluates.</summary>
     public required string UseCase { get; init; }
 
     /// <summary>Gets the sources to sample from; every source when none.</summary>
     public IReadOnlyList<Guid> PostSourceIds { get; init; } = [];
 
-    /// <summary>Gets how many posts to sample, 1 to 500.</summary>
+    /// <summary>Gets the requested number of posts to sample.</summary>
     public int Sample { get; init; } = 50;
 
-    /// <summary>Gets the sampling seed: the same seed over the same posts picks the same sample.</summary>
+    /// <summary>Gets the seed for reproducible sampling.</summary>
     public int Seed { get; init; } = 1;
 
-    /// <summary>Gets where expected answers start: <c>empty</c> (an empty object) or <c>current</c> (the post's current done
-    /// answer, which then must exist). Both are tagged <c>unreviewed</c>.</summary>
+    /// <summary>Gets the source of the evaluation items' initial expected answers.</summary>
     public string Expected { get; init; } = PostReprocessingConstants.ExpectedEmpty;
 
     /// <summary>Gets the earliest last change of a post to sample; every post when omitted.</summary>

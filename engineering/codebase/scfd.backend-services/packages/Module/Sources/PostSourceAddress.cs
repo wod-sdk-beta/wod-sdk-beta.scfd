@@ -3,7 +3,7 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Steps;
 
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Sources;
 
-/// <summary>Separates a registry identity from the adapter's request origin and shared host budget.</summary>
+/// <summary>Represents a post source's request origin and host key.</summary>
 internal sealed record PostSourceAddress(string HostKey, Uri? Origin)
 {
     internal static PostSourceAddress? Resolve(PostSourceModel source, AdapterDescriptor? descriptor)

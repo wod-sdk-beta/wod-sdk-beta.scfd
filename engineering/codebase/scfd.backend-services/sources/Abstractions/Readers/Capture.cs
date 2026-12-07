@@ -2,13 +2,10 @@ using System.Text.Json;
 
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Sources.Readers;
 
-/// <summary>Represents a reader's output: one post as seen at one source URL or id, with the bytes it came from.</summary>
-/// <remarks>The store writes a capture row only when the hash of <see cref="ContentProjection"/> differs from the link's
-/// latest; an unchanged poll touches the link's schedule only.</remarks>
+/// <summary>Represents a captured observation of a post from one source.</summary>
 public sealed record Capture
 {
-    /// <summary>Gets the link's identity within its source: the normalized URL on the web, <c>{peer}/{message id}</c> on
-    /// Telegram, the ad id on a marketplace.</summary>
+    /// <summary>Gets the link's identity within its source.</summary>
     public required string ExternalKey { get; init; }
 
     /// <summary>Gets the link's canonical URL.</summary>
@@ -23,20 +20,21 @@ public sealed record Capture
     /// <summary>Gets the HTTP status, when the capture came from HTTP.</summary>
     public int? HttpStatus { get; init; }
 
-    /// <summary>Gets when the content was captured (UTC); the partition key of the capture store.</summary>
+    /// <summary>Gets when the content was captured (UTC).</summary>
     public required DateTimeOffset CapturedAtUtc { get; init; }
 
     /// <summary>Gets the media type of <see cref="Body"/>.</summary>
     public string? ContentType { get; init; }
 
-    /// <summary>Gets the body as received; its SHA-256 says whether the fetch was identical.</summary>
+    /// <summary>Gets the body as received.</summary>
     public required ReadOnlyMemory<byte> Body { get; init; }
 
-    /// <summary>Gets the normalized content projection — text, structured nodes, media by stable URL, the edited marker —
-    /// without metrics, ads or session tokens; its SHA-256 says whether the post changed.</summary>
+    /// <summary>Gets the post's normalized content projection.</summary>
+    /// <remarks>Includes post content such as text, structured data, media and the edit marker.</remarks>
     public required string ContentProjection { get; init; }
 
-    /// <summary>Gets the link's locale as BCP 47, with the script where it matters (<c>uz-Latn</c>, <c>uz-Cyrl</c>).</summary>
+    /// <summary>Gets the link's locale.</summary>
+    /// <remarks>Uses BCP 47, including the script where relevant, such as <c>uz-Latn</c> or <c>uz-Cyrl</c>.</remarks>
     public string? Locale { get; init; }
 
     /// <summary>Gets an exact cross-link key: a forward origin, a declared canonical URL, a JSON-LD <c>@id</c>.</summary>

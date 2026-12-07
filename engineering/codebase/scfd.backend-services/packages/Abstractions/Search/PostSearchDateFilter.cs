@@ -2,7 +2,7 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Domain.Search.Enums;
 
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Search;
 
-/// <summary>Filters and orders results on one date field using inclusive calendar days.</summary>
+/// <summary>Represents an inclusive calendar-day range over a post date field.</summary>
 /// <param name="Type">The required date field to use.</param>
 /// <param name="Start">The first day in the window, when supplied.</param>
 /// <param name="End">The last day in the window, when supplied.</param>

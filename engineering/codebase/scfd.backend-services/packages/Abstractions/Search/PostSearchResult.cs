@@ -25,14 +25,14 @@ public sealed record PostSearchHit(
     public ListingSearchFacts? Listing { get; init; }
 }
 
-/// <summary>Identifies a provider and model used at a search stage.</summary>
+/// <summary>Represents the provider and model used at a search stage.</summary>
 public sealed record PostSearchModel(string Stage, string Provider, string Model, int? PromptVersion = null);
 
-/// <summary>Describes the scoring algorithm, candidate retrieval methods and models that ran.</summary>
+/// <summary>Represents how a search retrieved and scored its results.</summary>
 public sealed record PostSearchMethod(PostSearchMode Mode, string Ranking, IReadOnlyList<PostSearchMode> CandidateModes,
     IReadOnlyList<PostSearchModel> Models, int RankingBatches = 0, PostSearchSort SortBy = PostSearchSort.Relevance);
 
-/// <summary>Returns ranked evidence and the page indices of the saved search.</summary>
+/// <summary>Represents ranked evidence and pagination for a saved search.</summary>
 public sealed record PostSearchResult(
     IReadOnlyList<PostSearchHit> Hits,
     PostSearchMethod Method,
@@ -45,8 +45,10 @@ public sealed record PostSearchResult(
     bool IsCandidateLimitReached,
     PostSearchAnswer? Answer = null);
 
-/// <summary>Returns one statement with references into the answer's evidence array, starting at 1.</summary>
+/// <summary>Represents a statement supported by references to search evidence.</summary>
+/// <remarks>Citation indices start at one.</remarks>
 public sealed record PostSearchClaim(string Text, IReadOnlyList<int> Citations);
 
-/// <summary>Returns the grounded claims and their evidence. An empty claims array signals insufficient evidence.</summary>
+/// <summary>Represents the grounded claims and evidence of a search answer.</summary>
+/// <remarks>An empty claims collection signals insufficient evidence.</remarks>
 public sealed record PostSearchAnswer(IReadOnlyList<PostSearchClaim> Claims, IReadOnlyList<PostSearchHit> Evidence, PostSearchModel? Model);

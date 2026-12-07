@@ -3,7 +3,7 @@
 # packable-projects.sh prints (Scfd.*, Scfd.Sources.* and Scfd.Collection), each at the release version, MIT, README, the
 # release commit, its assembly; family dependencies (SCFD, Sources and Collection, one be line) at the same version; every
 # dependency on the be sdk at the core pin; the pure Scfd.Domain package on the BCL; Scfd.Sources.Abstractions on the
-# kernel, Scfd.Sources.Aggregates on Scfd.Sources.Abstractions, the kernel and the be data abstractions, and
+# kernel and Files.Abstractions, Scfd.Sources.Aggregates on Scfd.Sources.Abstractions, the kernel and the be data abstractions, and
 # Scfd.Abstractions on the kernel, Scfd.Domain, Scfd.Sources.Abstractions and the AI contract, none with a framework
 # reference; no Scfd.Sources or Scfd.Collection package on an SCFD engine package; test frameworks only in the Testing
 # packages.
@@ -78,8 +78,8 @@ for project in "${projects[@]}"; do
     fail "$id: a Sources or Collection package depends on an SCFD engine package"
   fi
   if [[ "$id" == *.Abstractions ]]; then
-    if [[ "$id" == WoW2.Sdk.Beta.Be.Scfd.Sources.* ]]; then
-      allowed='^dependency id="WoW2\.Sdk\.Beta\.Be\.Abstractions"$'
+    if [[ "$id" == WoW2.Sdk.Beta.Be.Scfd.Sources.Abstractions ]]; then
+      allowed='^dependency id="WoW2\.Sdk\.Beta\.Be\.(Files\.)?Abstractions"$'
     else
       allowed='^dependency id="WoW2\.Sdk\.Beta\.Be\.(Abstractions|Ai\.Abstractions|Scfd\.Domain|Scfd\.Sources\.Abstractions)"$'
     fi

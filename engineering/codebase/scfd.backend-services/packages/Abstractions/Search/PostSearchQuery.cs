@@ -3,14 +3,14 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Domain.Search.Enums;
 
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Search;
 
-/// <summary>Searches current posts inside one container.</summary>
+/// <summary>Represents a query for matching posts.</summary>
 public sealed record PostSearchQuery : IIndexedPagination
 {
 
     /// <summary>Gets the search terms or question for a new search.</summary>
     public string? SearchText { get; init; }
 
-    /// <summary>Gets the ranking mode for a new search. Defaults to text.</summary>
+    /// <summary>Gets the ranking mode for a new search.</summary>
     public PostSearchMode? Mode { get; init; }
 
     /// <summary>Gets the source and post publisher restrictions.</summary>
@@ -22,13 +22,14 @@ public sealed record PostSearchQuery : IIndexedPagination
     /// <summary>Gets the optional exact tag key, such as <c>domain:style-fashion</c>.</summary>
     public string? Tag { get; init; }
 
-    /// <summary>Gets the calendar-day filter, which also determines the order of the results.</summary>
+    /// <summary>Gets the inclusive calendar-day filter.</summary>
     public PostSearchDateFilter? DateFilter { get; init; }
 
-    /// <summary>Gets the page size, from 1 to 500. Use the previous result's page size to continue its page boundaries.</summary>
+    /// <summary>Gets the requested page size.</summary>
     public required int PageSize { get; init; }
 
-    /// <summary>Gets the zero-based page index. The first page is 0.</summary>
+    /// <summary>Gets the page index.</summary>
+    /// <remarks>Page indices start at zero.</remarks>
     public int PageToken { get; init; }
 
     /// <summary>Gets the saved search ID used to read a page of an existing ranking.</summary>

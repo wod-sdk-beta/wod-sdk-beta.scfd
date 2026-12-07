@@ -11,20 +11,20 @@ namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.PostExtraction;
 internal static partial class RentalTermEvidence
 {
     private const RegexOptions PatternOptions = RegexOptions.CultureInvariant;
-    private const string Number = @"[+-]?(?:[0-9]{1,3}(?:\s[0-9]{3})+|[0-9]+)(?:[.,][0-9]+)?";
-    private const string WrittenNumber = @"(?:один|одна|одну|одного|одной|месячной|два|две|двух|три|тр[её]х|bir|birta|бир|ikki|икки|uch|уч|yarim|ярим|one|two|three|half)";
-    private const string TimeUnit = @"(?:ноч(?:ь|и|ей)|сут(?:ки|ок)|день|дня|дней|недел[яиюь]|месяц(?:а|ев)?|год(?:а|ов)?|лет|(?:tun|kun|hafta|oy|yil)(?:ga)?|(?:тун|кун|ҳафта|ой|йил)(?:га)?|nights?|days?|weeks?|months?|years?)";
-    private const string ExplicitCurrency = @"(?:usd|доллар(?:ов|а)?|uzs|сум(?:ов|а)?|сўм|so'm|eur|евро|rub|kzt|[$€₽₸])";
+    private const string NumberPattern = @"[+-]?(?:[0-9]{1,3}(?:\s[0-9]{3})+|[0-9]+)(?:[.,][0-9]+)?";
+    private const string WrittenNumberPattern = @"(?:один|одна|одну|одного|одной|месячной|два|две|двух|три|тр[её]х|bir|birta|бир|ikki|икки|uch|уч|yarim|ярим|one|two|three|half)";
+    private const string TimeUnitPattern = @"(?:ноч(?:ь|и|ей)|сут(?:ки|ок)|день|дня|дней|недел[яиюь]|месяц(?:а|ев)?|год(?:а|ов)?|лет|(?:tun|kun|hafta|oy|yil)(?:ga)?|(?:тун|кун|ҳафта|ой|йил)(?:га)?|nights?|days?|weeks?|months?|years?)";
+    private const string ExplicitCurrencyPattern = @"(?:usd|доллар(?:ов|а)?|uzs|сум(?:ов|а)?|сўм|so'm|eur|евро|rub|kzt|[$€₽₸])";
     // Conventional units (у.е., у. е., y.e., уе) are how Tashkent ads write US dollars. Layer 2 reads them as USD
     // (CheckTerms); rental-terms@2 (Parse) keeps its pinned rule that a claim of USD for "500 у.е." is invented.
-    private const string ConventionalUnit = @"(?:[уy]\.\s?[еe]\.?|уе)";
-    private const string CurrencyOrUnit = @"(?:" + ExplicitCurrency + "|" + ConventionalUnit + ")";
+    private const string ConventionalUnitPattern = @"(?:[уy]\.\s?[еe]\.?|уе)";
+    private const string CurrencyOrUnitPattern = @"(?:" + ExplicitCurrencyPattern + "|" + ConventionalUnitPattern + ")";
     // A scale word may carry one Uzbek case suffix (800 mingdan, 3 mlrdga); the suffix is part of the scaled amount.
-    private const string UzbekCaseSuffix = @"(?:gacha|ning|dan|lik|ga|da|ni|гача|нинг|дан|лик|га|да|ни)";
+    private const string UzbekCaseSuffixPattern = @"(?:gacha|ning|dan|lik|ga|da|ni|гача|нинг|дан|лик|га|да|ни)";
     // Month names: Uzbek case suffixes after a Latin or Cyrillic stem (dekabrda, декабрга) and Russian endings (декабря).
-    private const string MonthLatinSuffix = @"(?:igacha|gacha|idagi|dagi|idan|dan|ning|iga|ga|ida|da|ni|lik|si|gi|i)?";
-    private const string MonthCyrillicSuffix = @"(?:игача|гача|идаги|даги|идан|дан|нинг|ига|га|ида|да|ни|лик|си|ги|ь|я|е|ю|й|а|у|ем|ом|и)?";
-    private const string UtilityWord = @"(?:комм?унал[а-я]*|квартплат[а-я]*|komm?unal\w*|kamunal\w*)";
+    private const string MonthLatinSuffixPattern = @"(?:igacha|gacha|idagi|dagi|idan|dan|ning|iga|ga|ida|da|ni|lik|si|gi|i)?";
+    private const string MonthCyrillicSuffixPattern = @"(?:игача|гача|идаги|даги|идан|дан|нинг|ига|га|ида|да|ни|лик|си|ги|ь|я|е|ю|й|а|у|ем|ом|и)?";
+    private const string UtilityWordPattern = @"(?:комм?унал[а-я]*|квартплат[а-я]*|komm?unal\w*|kamunal\w*)";
 
     internal static (RentalTermsAnswer? Answer, string? Reason) Parse(string? output, string description, int visibleLength)
     {
@@ -424,68 +424,68 @@ internal static partial class RentalTermEvidence
     [GeneratedRegex(@"\b(?:обязател(?:ен|ьна|ьно|ьны)|требуется|необходим(?:а|о|ы)?|нужен|нужна|required|mandatory|compulsory|must\s+be\s+paid|shart|majburiy|talab\s+qilinadi|шарт|мажбурий|талаб\s+қилинади)\b", PatternOptions)]
     private static partial Regex RequiredPayment();
 
-    [GeneratedRegex(@"(?<![\p{L}\d])" + Number + @"(?![\d]|[.,]\d)", PatternOptions)]
+    [GeneratedRegex(@"(?<![\p{L}\d])" + NumberPattern + @"(?![\d]|[.,]\d)", PatternOptions)]
     private static partial Regex Quantity();
 
     [GeneratedRegex(@"^[+-]?[1-9][0-9]{0,2}[.,][0-9]{3}$", PatternOptions)]
     private static partial Regex AmbiguousNumberSeparator();
 
-    [GeneratedRegex(@"(?<!\p{L})" + ExplicitCurrency + @"(?!\p{L})", PatternOptions)]
+    [GeneratedRegex(@"(?<!\p{L})" + ExplicitCurrencyPattern + @"(?!\p{L})", PatternOptions)]
     private static partial Regex CurrencyName();
 
-    [GeneratedRegex(@"(?<!\p{L})" + CurrencyOrUnit + @"(?!\p{L})", PatternOptions)]
+    [GeneratedRegex(@"(?<!\p{L})" + CurrencyOrUnitPattern + @"(?!\p{L})", PatternOptions)]
     private static partial Regex CurrencyOrUnitName();
 
-    [GeneratedRegex("^" + ConventionalUnit + "$", PatternOptions)]
+    [GeneratedRegex("^" + ConventionalUnitPattern + "$", PatternOptions)]
     private static partial Regex ConventionalUnitOnly();
 
     [GeneratedRegex(@"(?<![0-9])[0-9]{1,4}(?![0-9])", PatternOptions)]
     private static partial Regex QuoteNumber();
 
     [GeneratedRegex(@"(?<!\p{L})(?:"
-        + @"(?<m1>yanvar" + MonthLatinSuffix + "|january|jan|январ" + MonthCyrillicSuffix + "|янв)"
-        + @"|(?<m2>fevral" + MonthLatinSuffix + "|february|feb|феврал" + MonthCyrillicSuffix + "|фев)"
-        + @"|(?<m3>mart" + MonthLatinSuffix + "|march|mar|март" + MonthCyrillicSuffix + "|мар)"
-        + @"|(?<m4>aprel" + MonthLatinSuffix + "|april|apr|апрел" + MonthCyrillicSuffix + "|апр)"
-        + @"|(?<m5>may" + MonthLatinSuffix + "|май" + MonthCyrillicSuffix + "|мая|мае|маю)"
-        + @"|(?<m6>iyun" + MonthLatinSuffix + "|june|jun|июн" + MonthCyrillicSuffix + ")"
-        + @"|(?<m7>iyul" + MonthLatinSuffix + "|july|jul|июл" + MonthCyrillicSuffix + ")"
-        + @"|(?<m8>avgust" + MonthLatinSuffix + "|august|aug|август" + MonthCyrillicSuffix + "|авг)"
-        + @"|(?<m9>sent(?:y)?abr" + MonthLatinSuffix + "|september|sept|sep|сент(?:я)?бр" + MonthCyrillicSuffix + "|сент|сен)"
-        + @"|(?<m10>okt(?:y)?abr" + MonthLatinSuffix + "|october|oct|окт(?:я)?бр" + MonthCyrillicSuffix + "|окт)"
-        + @"|(?<m11>noyabr" + MonthLatinSuffix + "|november|nov|ноябр" + MonthCyrillicSuffix + "|ноя)"
-        + @"|(?<m12>dekabr" + MonthLatinSuffix + "|december|dec|декабр" + MonthCyrillicSuffix + "|дек)"
+        + @"(?<m1>yanvar" + MonthLatinSuffixPattern + "|january|jan|январ" + MonthCyrillicSuffixPattern + "|янв)"
+        + @"|(?<m2>fevral" + MonthLatinSuffixPattern + "|february|feb|феврал" + MonthCyrillicSuffixPattern + "|фев)"
+        + @"|(?<m3>mart" + MonthLatinSuffixPattern + "|march|mar|март" + MonthCyrillicSuffixPattern + "|мар)"
+        + @"|(?<m4>aprel" + MonthLatinSuffixPattern + "|april|apr|апрел" + MonthCyrillicSuffixPattern + "|апр)"
+        + @"|(?<m5>may" + MonthLatinSuffixPattern + "|май" + MonthCyrillicSuffixPattern + "|мая|мае|маю)"
+        + @"|(?<m6>iyun" + MonthLatinSuffixPattern + "|june|jun|июн" + MonthCyrillicSuffixPattern + ")"
+        + @"|(?<m7>iyul" + MonthLatinSuffixPattern + "|july|jul|июл" + MonthCyrillicSuffixPattern + ")"
+        + @"|(?<m8>avgust" + MonthLatinSuffixPattern + "|august|aug|август" + MonthCyrillicSuffixPattern + "|авг)"
+        + @"|(?<m9>sent(?:y)?abr" + MonthLatinSuffixPattern + "|september|sept|sep|сент(?:я)?бр" + MonthCyrillicSuffixPattern + "|сент|сен)"
+        + @"|(?<m10>okt(?:y)?abr" + MonthLatinSuffixPattern + "|october|oct|окт(?:я)?бр" + MonthCyrillicSuffixPattern + "|окт)"
+        + @"|(?<m11>noyabr" + MonthLatinSuffixPattern + "|november|nov|ноябр" + MonthCyrillicSuffixPattern + "|ноя)"
+        + @"|(?<m12>dekabr" + MonthLatinSuffixPattern + "|december|dec|декабр" + MonthCyrillicSuffixPattern + "|дек)"
         + @")(?!\p{L})", PatternOptions)]
     private static partial Regex MonthName();
 
-    [GeneratedRegex(@"^\s*(?:(?<scale>k)|(?<scale>тыс(?:яч(?:а|и)?)?|млрд|млн|миллиард(?:а|ов)?|миллион(?:а|ов)?|ming|минг|milliard|million|mlrd|mln)(?:[-']?" + UzbekCaseSuffix + @")?)\b\.?", PatternOptions)]
+    [GeneratedRegex(@"^\s*(?:(?<scale>k)|(?<scale>тыс(?:яч(?:а|и)?)?|млрд|млн|миллиард(?:а|ов)?|миллион(?:а|ов)?|ming|минг|milliard|million|mlrd|mln)(?:[-']?" + UzbekCaseSuffixPattern + @")?)\b\.?", PatternOptions)]
     private static partial Regex MoneyScale();
 
-    [GeneratedRegex(@"(?<![\p{L}\d])(?<count>" + Number + "|" + WrittenNumber + @")\s*(?:-\s*)?(?<unit>" + TimeUnit + @")(?!\p{L})", PatternOptions)]
+    [GeneratedRegex(@"(?<![\p{L}\d])(?<count>" + NumberPattern + "|" + WrittenNumberPattern + @")\s*(?:-\s*)?(?<unit>" + TimeUnitPattern + @")(?!\p{L})", PatternOptions)]
     private static partial Regex DurationNumber();
 
-    [GeneratedRegex(@"(?<![\p{L}\d])(?<count>" + Number + "|" + WrittenNumber + @")\s*(?:(?:x|×|раз(?:а)?|times)\s*(?:rent|аренд[а-я]*|ijara|ижара)|(?:месяц(?:а|ев)?|месячн[а-я]*)\s+(?:арендной\s+платы|плат[а-я]*|аренд[а-я]*|оплат[а-я]*)|(?:oylik\s+ijara|ойлик\s+ижара|month(?:'s|s')?\s+rent))|(?<count>месячной)\s+(?:арендной\s+платы|аренды|платы|оплаты)", PatternOptions)]
+    [GeneratedRegex(@"(?<![\p{L}\d])(?<count>" + NumberPattern + "|" + WrittenNumberPattern + @")\s*(?:(?:x|×|раз(?:а)?|times)\s*(?:rent|аренд[а-я]*|ijara|ижара)|(?:месяц(?:а|ев)?|месячн[а-я]*)\s+(?:арендной\s+платы|плат[а-я]*|аренд[а-я]*|оплат[а-я]*)|(?:oylik\s+ijara|ойлик\s+ижара|month(?:'s|s')?\s+rent))|(?<count>месячной)\s+(?:арендной\s+платы|аренды|платы|оплаты)", PatternOptions)]
     private static partial Regex RentMultiple();
 
     [GeneratedRegex(@"\b(?:залог[а-я]*|депозит[а-я]*|depozit\w*|garov\w*|гаров\w*|deposit)\b", PatternOptions)]
     private static partial Regex DepositCue();
 
-    [GeneratedRegex(@"\b(?:минимум|минимальн[а-я]*(?:\s+срок[а-я]*)?|не\s+менее|kamida|minimal\s+muddat|камида|минимал\s+муддат|minimum(?:\s+stay)?|at\s+least|от(?=\s+(?:" + Number + "|" + WrittenNumber + @")\s+" + TimeUnit + @"\b))\b", PatternOptions)]
+    [GeneratedRegex(@"\b(?:минимум|минимальн[а-я]*(?:\s+срок[а-я]*)?|не\s+менее|kamida|minimal\s+muddat|камида|минимал\s+муддат|minimum(?:\s+stay)?|at\s+least|от(?=\s+(?:" + NumberPattern + "|" + WrittenNumberPattern + @")\s+" + TimeUnitPattern + @"\b))\b", PatternOptions)]
     private static partial Regex MinimumCue();
 
     [GeneratedRegex(@"\b(?:предоплат[а-я]*|аванс[а-я]*|оплат[а-я]*\s+вперед|oldindan\s+(?:to'lov|to'lanadi)|олдиндан\s+(?:тўлов|тўланади)|advance\s+(?:rent|payment)|prepaid\s+rent)\b", PatternOptions)]
     private static partial Regex AdvanceCue();
 
-    [GeneratedRegex(@"\b(?:" + UtilityWord + @"|utility|utilities)\b", PatternOptions)]
+    [GeneratedRegex(@"\b(?:" + UtilityWordPattern + @"|utility|utilities)\b", PatternOptions)]
     private static partial Regex UtilitiesCue();
 
     [GeneratedRegex(@"\b(?<word>без|нет|no|without)\s+(?:отдельн[а-я]*\s+)?$", PatternOptions)]
     private static partial Regex AbsenceBefore();
 
-    [GeneratedRegex(@"^\s*[:=]?\s*(?:(?:" + Number + @")\s*(?:" + CurrencyOrUnit + "|" + TimeUnit + @")?\s+)?(?:не\s+(?:нуж[а-я]*|требу[а-я]*|берется|взимается|предусмотр[а-я]*)|нет|отсутств[а-я]*|отмен[а-я]*|yo'q|йўқ|olinmaydi|олинмайди|talab\s+qilinmaydi|талаб\s+қилинмайди|shart\s+emas|шарт\s+эмас|none|not\s+required|waived|0(?:[.,]0+)?)(?![\p{L}\d]|[.,]\d)", PatternOptions)]
+    [GeneratedRegex(@"^\s*[:=]?\s*(?:(?:" + NumberPattern + @")\s*(?:" + CurrencyOrUnitPattern + "|" + TimeUnitPattern + @")?\s+)?(?:не\s+(?:нуж[а-я]*|требу[а-я]*|берется|взимается|предусмотр[а-я]*)|нет|отсутств[а-я]*|отмен[а-я]*|yo'q|йўқ|olinmaydi|олинмайди|talab\s+qilinmaydi|талаб\s+қилинмайди|shart\s+emas|шарт\s+эмас|none|not\s+required|waived|0(?:[.,]0+)?)(?![\p{L}\d]|[.,]\d)", PatternOptions)]
     private static partial Regex AbsenceAfter();
 
-    [GeneratedRegex(@"\b(?:не\s+включ[а-я]*|(?:совсем\s+)?отдельно|not\s+included|separately|alohida|алоҳида|kiritilmagan|киритилмаган)\b|\+\s*(?:" + UtilityWord + @"|utilities)", PatternOptions)]
+    [GeneratedRegex(@"\b(?:не\s+включ[а-я]*|(?:совсем\s+)?отдельно|not\s+included|separately|alohida|алоҳида|kiritilmagan|киритилмаган)\b|\+\s*(?:" + UtilityWordPattern + @"|utilities)", PatternOptions)]
     private static partial Regex UtilitySeparate();
 
     [GeneratedRegex(@"\b(?:включ[а-я]*|вход[а-я]*\s+в\s+(?:цену|стоимость|аренду)|included|kiritilgan|киритилган|ichida|ичида)\b", PatternOptions)]

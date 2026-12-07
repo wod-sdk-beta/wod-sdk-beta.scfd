@@ -7,7 +7,7 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Serialization;
 
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Extraction;
 
-/// <summary>Typed real-estate facts carried in <c>wow2.post.v1</c>'s listing extra. The post and its links carry identity, text and media.</summary>
+/// <summary>Represents the standardized real-estate facts of a listing.</summary>
 public sealed record ListingProjection
 {
     private static readonly JsonSerializerOptions Wire = new(JsonSerializerDefaults.Web)
@@ -115,7 +115,7 @@ public sealed record ListingProjection
     }
 }
 
-/// <summary>Published real-estate characteristics.</summary>
+/// <summary>Represents published real-estate characteristics.</summary>
 /// <param name="Kind">The property kind, independent of construction or market.</param>
 /// <param name="MarketSegment">The new-build or resale segment.</param>
 /// <param name="Construction">The published construction type.</param>
@@ -126,7 +126,7 @@ public sealed record ListingProperty(ListingPropertyKind? Kind = null, ListingMa
     ListingConstruction? Construction = null, ListingBuildYear? BuildYear = null,
     ListingFinishing? Finishing = null, ListingRenovation? Renovation = null);
 
-/// <summary>Unit counts and metric measurements, absent when the source does not supply them.</summary>
+/// <summary>Represents the unit counts and measurements supplied by the source.</summary>
 /// <param name="Rooms">The source's room count.</param>
 /// <param name="Floor">The signed unit floor.</param>
 /// <param name="BuildingFloors">The source's level count for the building.</param>
@@ -145,7 +145,7 @@ public sealed record ListingUnit(short? Rooms = null, short? Floor = null, short
     decimal? CeilingHeightM = null, ListingBathroomArrangement? BathroomArrangement = null, short? BathroomsMin = null,
     ListingFurnishing? Furnishing = null, ListingLayout? Layout = null, ListingRoomConnectivity? RoomConnectivity = null);
 
-/// <summary>A source-stated offer and its separately stated terms.</summary>
+/// <summary>Represents the terms published with a listing offer.</summary>
 /// <param name="Transaction">The transaction kind.</param>
 /// <param name="Period">The time basis of the asking price.</param>
 /// <param name="Price">The stated asking price.</param>
@@ -155,7 +155,7 @@ public sealed record ListingUnit(short? Rooms = null, short? Floor = null, short
 public sealed record ListingOffer(ListingTransaction? Transaction = null, ListingPeriod? Period = null,
     ListingMoney? Price = null, ListingMoney? PreviousPrice = null, bool? IsNegotiable = null, bool? HasCommission = null);
 
-/// <summary>Exact decimal money with optional currency and range.</summary>
+/// <summary>Represents an exact monetary amount or range with an optional currency.</summary>
 /// <param name="Amount">The single amount, when stated.</param>
 /// <param name="Currency">An explicit supported ISO 4217 currency code.</param>
 /// <param name="Raw">Original price display text when supplied.</param>
@@ -163,13 +163,13 @@ public sealed record ListingOffer(ListingTransaction? Transaction = null, Listin
 /// <param name="Max">An upper amount bound.</param>
 public sealed record ListingMoney(decimal? Amount, string? Currency, string? Raw = null, decimal? Min = null, decimal? Max = null);
 
-/// <summary>A year interval with the meaning supplied by the source.</summary>
+/// <summary>Represents a source's stated construction period.</summary>
 /// <param name="From">The inclusive first year.</param>
 /// <param name="To">The inclusive last year.</param>
 /// <param name="Role">The kind of date represented.</param>
 public sealed record ListingBuildYear(short? From, short? To, ListingBuildYearRole Role);
 
-/// <summary>Place labels and a provider-supplied point. Coordinates describe the ad's marker.</summary>
+/// <summary>Represents the source's location labels and map point.</summary>
 /// <param name="City">The published city.</param>
 /// <param name="District">The published district.</param>
 /// <param name="Address">The published address label.</param>
@@ -177,31 +177,31 @@ public sealed record ListingBuildYear(short? From, short? To, ListingBuildYearRo
 /// <param name="Longitude">The WGS 84 longitude.</param>
 public sealed record ListingPlace(string? City, string? District, string? Address, decimal? Latitude, decimal? Longitude);
 
-/// <summary>A feature observation at a particular scope.</summary>
+/// <summary>Represents a feature observed at a particular scope.</summary>
 /// <param name="Code">The shared feature code.</param>
 /// <param name="Scope">The part of the property or its surroundings the feature describes.</param>
 /// <param name="IsPresent">Whether the feature is explicitly reported present.</param>
 public sealed record ListingFeature(string Code, ListingFeatureScope Scope, bool IsPresent);
 
-/// <summary>Publisher signals supplied by the marketplace.</summary>
+/// <summary>Represents publisher details supplied by the marketplace.</summary>
 /// <param name="AccountClass">The marketplace account class when understood.</param>
 /// <param name="IsVerified">The marketplace verification marker, where supplied.</param>
 public sealed record ListingPublisher(ListingAccountClass? AccountClass, bool? IsVerified);
 
-/// <summary>Identifies the native input and versioned mapper.</summary>
+/// <summary>Represents the listing's native input and mapper version.</summary>
 /// <param name="SourceSchema">The producer's native schema identifier.</param>
 /// <param name="Parser">The source parser version.</param>
 /// <param name="Version">The deterministic mapping rule version.</param>
 public sealed record ListingMapping(string SourceSchema, string? Parser, string Version);
 
-/// <summary>Evidence for one normalized value.</summary>
+/// <summary>Represents evidence for a normalized listing value.</summary>
 /// <param name="Path">The listing's JSON pointer for the fact.</param>
 /// <param name="SourcePath">The JSON pointer in the source field envelope or the corresponding post input.</param>
 /// <param name="Raw">The original value.</param>
 /// <param name="Method">How the value was selected or converted.</param>
 public sealed record ListingEvidence(string Path, string SourcePath, string Raw, string Method);
 
-/// <summary>A native value with no supported normalization.</summary>
+/// <summary>Represents a native listing value with no supported normalization.</summary>
 /// <param name="Path">The target fact's JSON pointer.</param>
 /// <param name="SourcePath">The pointer to the input field.</param>
 /// <param name="Raw">The native value.</param>

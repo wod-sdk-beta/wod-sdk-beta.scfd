@@ -62,6 +62,7 @@ public static partial class HostConfiguration
     }
 
     /// <summary>Enables the private source asset worker when a Files service is configured.</summary>
+    /// <remarks>The worker's configured delays and deadline must be positive.</remarks>
     private static WebApplicationBuilder AddPostSourceAssets(this WebApplicationBuilder builder)
     {
         builder.Services.AddSingleton<IPostSourceImagePolicyRepository, PostgresPostSourceImagePolicyRepository>();

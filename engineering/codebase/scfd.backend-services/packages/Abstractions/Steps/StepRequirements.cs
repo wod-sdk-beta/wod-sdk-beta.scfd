@@ -2,8 +2,7 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Sources.Fetching;
 
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Steps;
 
-/// <summary>Represents what a step needs to read its content: a static fetch or a rendering browser, and how slowly it
-/// paces its host.</summary>
+/// <summary>Represents a step's fetch, rendering and pacing requirements.</summary>
 /// <remarks>Nothing here gets past a host's defences: a challenge, a block or a rate limit is an outcome that backs the
 /// host off.</remarks>
 public sealed record StepRequirements

@@ -23,7 +23,7 @@ public static partial class PostSourceDeclarerExtensions
         if (slug.Length == 0)
             throw new InvalidOperationException($"The publisher key '{key}' holds no letter or digit.");
 
-        return await declarer.DeclarePostPublisherAsync(new PostPublisherSpec { Key = slug, Name = slug, Description = $"The publisher {slug}." }, cancellationToken)
+        return await declarer.DeclarePostPublisherAsync(new PostPublisherSpec { Logo = PostPublisherTestLogo.Svg, Key = slug, Name = slug, Description = $"The publisher {slug}." }, cancellationToken)
             is Result<PostPublisherModel>.Success { Value: var publisher }
             ? publisher.Id
             : throw new InvalidOperationException($"The publisher '{slug}' was not declared.");

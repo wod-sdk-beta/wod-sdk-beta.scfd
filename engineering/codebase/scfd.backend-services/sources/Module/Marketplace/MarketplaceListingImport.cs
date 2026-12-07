@@ -11,7 +11,7 @@ using WoW.Two.Sdk.Beta.Be.ScfdAdapters.BirBir;
 
 namespace WoW.Two.Sdk.Beta.Be.ScfdAdapters.Marketplace;
 
-/// <summary>One normalized rental listing submitted by an operator from an authorized source.</summary>
+/// <summary>Represents a rental listing submitted for import.</summary>
 public sealed record MarketplaceListingImport(
     string ExternalId, string Url, string Title, string? Description = null, string? PriceText = null,
     string? City = null, string? District = null, string? SellerName = null, DateTimeOffset? PublishedAt = null,

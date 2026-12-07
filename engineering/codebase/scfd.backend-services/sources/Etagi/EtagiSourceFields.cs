@@ -8,11 +8,10 @@ using System.Text.Json.Serialization.Metadata;
 
 namespace WoW.Two.Sdk.Beta.Be.ScfdAdapters.Etagi;
 
-/// <summary>The versioned fields of an Etagi Tashkent apartment ad, read from the page's embedded <c>var data</c>
-/// state and its server-rendered blocks.</summary>
+/// <summary>Represents the native fields of an Etagi Tashkent apartment ad.</summary>
 public sealed record EtagiSourceFields
 {
-    /// <summary>The native schema identifier read by SCFD consumers.</summary>
+    /// <summary>Holds the native schema identifier for Etagi ads.</summary>
     public const string Schema = "etagi.ad.v1";
     internal const int IdLimit = 128;
     internal const int UrlLimit = 2048;
@@ -28,7 +27,8 @@ public sealed record EtagiSourceFields
     internal const int AttributeNameLimit = 100;
     internal const int AttributeValueLimit = 500;
 
-    /// <summary>Gets the numeric object ID (<c>object_id</c>, the ID in the ad URL) as a string.</summary>
+    /// <summary>Gets the provider's ad object ID.</summary>
+    /// <remarks>Uses the string form of the numeric <c>object_id</c> from the ad URL.</remarks>
     [MaxLength(IdLimit)] public required string ExternalId { get; init; }
     /// <summary>Gets the canonical ad URL.</summary>
     [MaxLength(UrlLimit)] public required string Url { get; init; }
@@ -52,7 +52,7 @@ public sealed record EtagiSourceFields
     [MaxLength(LabelLimit)] public string? ObjectTypeText { get; init; }
     /// <summary>Gets the object type code (<c>object_type_id</c>).</summary>
     public int? ObjectTypeId { get; init; }
-    /// <summary>Gets the ticket type code (<c>ticket_type_id</c>); 1 on the probed sale ad, 3 on the rent ad.</summary>
+    /// <summary>Gets the provider's ticket type code.</summary>
     public int? TicketTypeId { get; init; }
     /// <summary>Gets the agency's property record ID (<c>_object_id</c>), which differs from the ad's object ID.</summary>
     [MaxLength(IdLimit)] public string? PropertyId { get; init; }
@@ -265,7 +265,7 @@ public sealed record EtagiSourceFields
     }
 }
 
-/// <summary>A metro station the ad names near the property.</summary>
+/// <summary>Represents a metro station listed near an Etagi property.</summary>
 public sealed record EtagiMetro
 {
     /// <summary>Gets the station ID.</summary>

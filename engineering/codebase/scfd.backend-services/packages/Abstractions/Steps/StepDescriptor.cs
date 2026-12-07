@@ -1,9 +1,9 @@
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Steps;
 
-/// <summary>Represents one step an adapter declares: its key, role, requirements and lane.</summary>
+/// <summary>Represents an adapter's step declaration.</summary>
 public sealed record StepDescriptor
 {
-    /// <summary>Gets the step's key, unique within the adapter, matching <see cref="StepConstants.KeyPattern"/>.</summary>
+    /// <summary>Gets the step's key within its adapter.</summary>
     public required string Key { get; init; }
 
     /// <summary>Gets what the step does.</summary>
@@ -12,9 +12,9 @@ public sealed record StepDescriptor
     /// <summary>Gets what the step needs to read its content.</summary>
     public StepRequirements Requires { get; init; } = new();
 
-    /// <summary>Gets the lane the step runs in, so a block in it never pauses the host's other steps.</summary>
+    /// <summary>Gets the lane the step runs in.</summary>
     public string Lane { get; init; } = StepConstants.DefaultLane;
 
-    /// <summary>Gets whether a pipeline may turn the step off; optional steps run only when enabled.</summary>
+    /// <summary>Gets whether the step is optional.</summary>
     public bool IsOptional { get; init; }
 }

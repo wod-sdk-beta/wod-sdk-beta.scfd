@@ -9,11 +9,7 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
 
 namespace WoW.Two.Sdk.Beta.Be.ScfdAdapters.Ocharo;
 
-/// <summary>Ocharo's one selector subscription as the image ships it: the clauses Ocharo follows and the registry
-/// publishers whose posts count, read from <c>ocharo-selector.json</c>. Listing it has no network or storage side effects.</summary>
-/// <remarks>The file names publishers by registry id, or follows the whole registry (<see cref="FollowRegistry"/>);
-/// <see cref="Resolve"/> turns them into the post publishers of one container, so the same file serves every target. A
-/// client's later edits to the stored selector are never overwritten unless setup is asked to reset it.</remarks>
+/// <summary>Represents Ocharo's subscription selector specification.</summary>
 public sealed record OcharoSelector
 {
     private const string FormatName = "ocharo-selector@1";
@@ -21,7 +17,7 @@ public sealed record OcharoSelector
     /// <summary>Gets the file's format version.</summary>
     public required string Format { get; init; }
 
-    /// <summary>Gets the selector subscription's name, which Events binds an intake source to as <c>selector:{name}</c>.</summary>
+    /// <summary>Gets the selector subscription's name.</summary>
     public required string Name { get; init; }
 
     /// <summary>Gets the consumer schema the subscription asks for.</summary>
@@ -30,26 +26,23 @@ public sealed record OcharoSelector
     /// <summary>Gets the subscription's own routing context, such as <c>catalog=ocharo-fashion</c>.</summary>
     public IReadOnlyDictionary<string, string> Context { get; init; } = new Dictionary<string, string>();
 
-    /// <summary>Gets the tag clauses, with no source refs: the publishers are <see cref="PostSources"/> until
-    /// <see cref="Resolve"/> binds them to a container.</summary>
+    /// <summary>Gets the selector's tag clauses.</summary>
     public required SubscriptionSelector Selector { get; init; }
 
-    /// <summary>Gets whether the selector follows every registry publisher the container provisions, not only the ones
-    /// <see cref="PostSources"/> list. <see cref="Resolve"/> then binds each post publisher of the container whose key is a
-    /// registry publisher's id, in the registry's rank order, and a <see cref="PostSources"/> entry only adds its context to its
-    /// publisher. False, the default, binds exactly the listed publishers.</summary>
+    /// <summary>Gets whether the selector follows the whole registry.</summary>
     public bool FollowRegistry { get; init; }
 
-    /// <summary>Gets the registry publishers the selector follows, in the order their refs are written; with
-    /// <see cref="FollowRegistry"/> the entries are per-publisher context overrides, such as <c>defaultKind</c>, and the
-    /// list may be empty.</summary>
+    /// <summary>Gets the publisher selections and their context overrides.</summary>
     public required IReadOnlyList<OcharoSelectorPostSource> PostSources { get; init; }
 
     /// <summary>Gets the selector compiled into this version of the private source host.</summary>
     public static OcharoSelector Current { get; } = Load();
 
-    /// <summary>Returns the selector with each publisher bound to the container's post publisher of that key, adding the
-    /// registry's <c>postPublisher</c> (id) and <c>sourceName</c> (publisher name) to that ref's context.</summary>
+    /// <summary>Resolves the selector against the provisioned post publishers.</summary>
+    /// <remarks>
+    /// - A selector following the whole registry uses any listed entries as per-publisher context overrides.
+    /// - Every resolved reference carries the registry's <c>postPublisher</c> ID and <c>sourceName</c>.
+    /// </remarks>
     /// <param name="publishers">The post publishers of the Ocharo container; a publisher is matched by its key, the
     /// registry's publisher id, never by name.</param>
     /// <returns>The selector to subscribe with. A listed selector binds the publishers <see cref="PostSources"/> list, in that
@@ -137,13 +130,12 @@ public sealed record OcharoSelector
     }
 }
 
-/// <summary>One registry publisher a selector follows, and the defaults its events carry.</summary>
+/// <summary>Represents a selector's publisher reference and context overrides.</summary>
 public sealed record OcharoSelectorPostSource
 {
     /// <summary>Gets the registry's publisher id, such as <c>afisha</c>.</summary>
     public required string PostPublisher { get; init; }
 
-    /// <summary>Gets the opaque defaults the publisher's events add to their payload context, such as
-    /// <c>{"defaultKind":"trade-fair"}</c>.</summary>
+    /// <summary>Gets the publisher's event context defaults, such as <c>defaultKind</c>.</summary>
     public IReadOnlyDictionary<string, string> Context { get; init; } = new Dictionary<string, string>();
 }

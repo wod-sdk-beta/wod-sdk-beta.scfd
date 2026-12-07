@@ -9,7 +9,7 @@ namespace WoW.Two.Sdk.Beta.Be.Scfd.Sources.Categories;
 /// segments, so no node can name a parent its key does not start with.</remarks>
 public static partial class CategoryKey
 {
-    /// <summary>Holds the deepest level a category may sit at.</summary>
+    /// <summary>Holds the maximum allowed category key depth in path segments.</summary>
     public const int MaxDepth = 6;
 
     /// <summary>Checks whether a key has the key form: segments of <c>[a-z0-9]+(-[a-z0-9]+)*</c> separated by

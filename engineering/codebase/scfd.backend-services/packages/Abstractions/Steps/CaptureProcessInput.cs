@@ -4,7 +4,7 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
 
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Steps;
 
-/// <summary>Identifies the saved reading and exposes its selected fields to a processor.</summary>
+/// <summary>Represents the saved post reading and fields for a processor.</summary>
 /// <param name="PostSource">The source and its processing policy.</param>
 /// <param name="PostId">The post associated with this reading.</param>
 /// <param name="LinkId">The source link.</param>

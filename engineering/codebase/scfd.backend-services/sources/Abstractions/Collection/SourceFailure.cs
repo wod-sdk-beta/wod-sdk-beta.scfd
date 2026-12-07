@@ -4,14 +4,12 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Sources.Fetching;
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Sources.Collection;
 
 /// <summary>Represents why a read failed: the outcome, its group and what the read saw.</summary>
-/// <remarks>The challenge detector's matched marker is not part of the evidence yet; it joins the evidence with the blocker
-/// detection work.</remarks>
 public sealed record SourceFailure
 {
     /// <summary>Gets the group of <see cref="Outcome"/>.</summary>
     public SourceFailureGroup Group { get; private init; }
 
-    /// <summary>Gets what the host or platform answered; never <see cref="FetchOutcome.Ok"/>.</summary>
+    /// <summary>Gets the failure outcome.</summary>
     /// <exception cref="ArgumentOutOfRangeException">The value is <see cref="FetchOutcome.Ok"/> or undefined.</exception>
     public required FetchOutcome Outcome
     {

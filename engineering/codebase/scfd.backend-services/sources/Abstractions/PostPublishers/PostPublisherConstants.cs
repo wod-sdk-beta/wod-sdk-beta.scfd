@@ -1,19 +1,26 @@
-using WoW.Two.Sdk.Beta.Be.Scfd.Sources.Common;
+using System.Net.Mime;
+using WoW.Two.Sdk.Beta.Be.Foundation.Identifiers;
 
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostPublishers;
 
-/// <summary>Holds the bounds and the key shape of a post publisher.</summary>
+/// <summary>Holds the limits and formats of a post publisher declaration.</summary>
 public static class PostPublisherConstants
 {
-    /// <summary>Holds the longest key.</summary>
+    /// <summary>Holds the longest allowed key length.</summary>
     public const int MaxKeyLength = 64;
 
-    /// <summary>Holds the longest name.</summary>
+    /// <summary>Holds the longest allowed name length.</summary>
     public const int MaxNameLength = 200;
 
-    /// <summary>Holds the longest description.</summary>
+    /// <summary>Holds the longest allowed description length.</summary>
     public const int MaxDescriptionLength = 1000;
 
-    /// <summary>Holds the regular expression a key matches: lowercase snake_case.</summary>
-    public const string KeyPattern = KeyConstants.Pattern;
+    /// <summary>Holds the largest allowed logo size in bytes.</summary>
+    public const int MaxLogoSizeBytes = 128 * 1024;
+
+    /// <summary>Holds the allowed media type for a publisher logo.</summary>
+    public const string LogoContentType = MediaTypeNames.Image.Svg;
+
+    /// <summary>Holds the pattern for a publisher key.</summary>
+    public const string KeyPattern = KeyConstants.SnakeCasePattern;
 }

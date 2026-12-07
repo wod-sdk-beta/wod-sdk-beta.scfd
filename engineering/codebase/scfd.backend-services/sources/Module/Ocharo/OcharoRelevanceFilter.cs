@@ -22,7 +22,7 @@ public sealed class OcharoRelevanceFilter : IDeliveryPostFilter
     /// <summary>The stable subscription filter key.</summary>
     public const string FilterKey = "ocharo-relevance-v1";
 
-    /// <summary>The lowest score of the model's tags the filter accepts.</summary>
+    /// <summary>Holds the minimum accepted confidence score for a model tag.</summary>
     public const double MinConfidence = 0.5;
 
     /// <summary>Gets Ocharo's pair: an event under <c>style-fashion</c>.</summary>

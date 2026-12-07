@@ -1,6 +1,6 @@
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Subjects;
 
-/// <summary>Configures the subject layer, bound from <see cref="SubjectConstants.SectionName"/>.</summary>
+/// <summary>Holds the settings for subject resolution.</summary>
 /// <remarks>Resolution queues and its worker runs only while <see cref="Enabled"/> is set; the operator verbs read and
 /// correct subjects either way. A match below <see cref="MinMatchConfidence"/> binds nothing: a false merge is worse than
 /// a duplicate.</remarks>
@@ -9,7 +9,7 @@ public sealed class SubjectOptions
     /// <summary>Gets or sets whether a done extraction queues its post's resolution and the worker drains the queue.</summary>
     public bool Enabled { get; set; }
 
-    /// <summary>Gets or sets the confidence a candidate needs for a post to bind to it, 0 to 1.</summary>
+    /// <summary>Gets or sets the confidence a candidate needs for a post to bind to it.</summary>
     public double MinMatchConfidence { get; set; } = 0.75;
 
     /// <summary>Gets or sets the confidence under which a candidate is no candidate at all, so the post makes a new
@@ -65,6 +65,6 @@ public sealed class SubjectCadenceOptions
     /// <summary>Gets or sets the tolerance around 30 days.</summary>
     public int MonthlyDays { get; set; } = 6;
 
-    /// <summary>Gets or sets the cadence confidence a predicted occurrence needs, 0 to 1.</summary>
+    /// <summary>Gets or sets the confidence required to predict an occurrence.</summary>
     public double PredictMinConfidence { get; set; } = 0.5;
 }

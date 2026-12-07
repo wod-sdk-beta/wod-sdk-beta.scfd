@@ -23,6 +23,7 @@ internal sealed class MarketplaceRequestHandler(MarketplaceProvisioner provision
     }
 
     /// <inheritdoc />
+    /// <remarks>Choose between issuing and rotating the consumer key when setup includes a key action.</remarks>
     public async ValueTask<AppResult<MarketplaceSetup>> HandleAsync(SetUpMarketplaceCommand message, CancellationToken cancellationToken)
     {
         var (profile, request) = message;

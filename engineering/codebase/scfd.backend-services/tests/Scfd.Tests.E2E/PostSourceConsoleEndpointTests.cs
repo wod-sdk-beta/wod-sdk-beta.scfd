@@ -8,6 +8,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
 using NpgsqlTypes;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module.Registration;
+using WoW.Two.Sdk.Beta.Be.Scfd.Testing.Registration;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostPublishers.Models;
 using WoW.Two.Sdk.Beta.Be.Foundation.Results;
 
@@ -49,14 +50,14 @@ public sealed class PostSourceConsoleEndpointTests(ScfdApiFixture fixture)
         await using (var scope = fixture.Host.Services.CreateAsyncScope())
         {
             var declarations = scope.ServiceProvider.GetRequiredService<IPostPublisherDeclarations>();
-            postPublisherId = (await declarations.DeclarePostPublisherAsync(new PostPublisherSpec { Key = "afisha", Name = "Afisha", Description = "Listings" }))
+            postPublisherId = (await declarations.DeclarePostPublisherAsync(new PostPublisherSpec { Logo = PostPublisherTestLogo.Svg, Key = "afisha", Name = "Afisha", Description = "Listings" }))
                 .ValueOrThrow().Id.ToString();
         }
 
         var listed = (await DataAsync(await admin.GetAsync($"/api/post-publishers"))).EnumerateArray().ToList();
 
         listed.Select(value => value.GetProperty("id").GetString()).Should().Contain(postPublisherId);
-        Keys(listed.Single(value => value.GetProperty("id").GetString() == postPublisherId)).Should().BeEquivalentTo("id", "key", "name", "description", "isDeclared", "createdAt", "updatedAt");
+        Keys(listed.Single(value => value.GetProperty("id").GetString() == postPublisherId)).Should().BeEquivalentTo("id", "key", "name", "description", "isRegistered", "createdAt", "updatedAt");
 
         var named = await DataAsync(await admin.PutAsJsonAsync($"/api/post-sources/{lane.PostSourceId}", new { name = "Afisha.uz", postPublisherId }));
 

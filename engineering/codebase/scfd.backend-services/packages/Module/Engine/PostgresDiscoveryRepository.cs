@@ -12,14 +12,13 @@ namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Engine;
 /// <summary>Stores catalog checkpoints and listing identities beyond the lifetime of a run.</summary>
 internal static class PostgresDiscoveryRepository
 {
-    /// <summary>The failed detail fetches in a row after which a discovery is parked: it keeps the state <c>failed</c>, its
-    /// next detail time becomes <c>infinity</c>, so no seed selects it, until a catalog shows its listing changed.</summary>
+    /// <summary>Holds the consecutive detail fetch failure count that parks a discovery.</summary>
     internal const int DetailAttemptLimit = 8;
 
-    /// <summary>The wait after a discovery's first failed detail fetch; each further failure doubles it.</summary>
+    /// <summary>Holds the retry delay after the first failed detail fetch.</summary>
     internal static readonly TimeSpan FirstDetailRetry = TimeSpan.FromMinutes(5);
 
-    /// <summary>The longest wait between two detail fetches of a failing discovery.</summary>
+    /// <summary>Holds the maximum retry delay after a failed detail fetch.</summary>
     internal static readonly TimeSpan MaxDetailRetry = TimeSpan.FromHours(24);
 
     // The waits after failures 1 to DetailAttemptLimit - 1, indexed by the stored attempt count + 1 in CompleteDetailAsync;

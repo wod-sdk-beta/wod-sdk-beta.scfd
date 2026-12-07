@@ -33,13 +33,13 @@ public static partial class SelectorRules
     /// <summary>Holds the most context pairs one include ref carries.</summary>
     public const int MaxRefContext = 32;
 
-    /// <summary>Holds the longest topic term, the Layer 1 slug length.</summary>
+    /// <summary>Holds the longest allowed topic term length, taken from the Layer 1 slug limit.</summary>
     public const int MaxTopicLength = 40;
 
-    /// <summary>Holds the longest context key.</summary>
+    /// <summary>Holds the longest allowed context key length.</summary>
     public const int MaxContextKeyLength = 64;
 
-    /// <summary>Holds the longest context value.</summary>
+    /// <summary>Holds the longest allowed context value length.</summary>
     public const int MaxContextValueLength = 512;
 
     /// <summary>Holds how many days back a selector change re-judges live posts when it names no window.</summary>
@@ -145,7 +145,7 @@ public static partial class SelectorRules
 
     /// <summary>Tells whether the value can name a selector subscription: a lowercase letter or digit, then up to 63 more
     /// letters, digits or hyphens.</summary>
-    public static bool IsName(string? name) => name is not null && NamePattern().IsMatch(name);
+    public static bool IsName(string? name) => name is not null && NameRegex().IsMatch(name);
 
     /// <summary>Tells whether <paramref name="node"/> is <paramref name="key"/> or sits under it.</summary>
     public static bool IsAtOrUnder(string node, string key) =>
@@ -251,16 +251,16 @@ public static partial class SelectorRules
                 string.Join('\u0001', reference.Context.OrderBy(pair => pair.Key, StringComparer.Ordinal).Select(pair => pair.Key + '\u0002' + pair.Value)))),
     ];
 
-    private static bool IsKey(string? key) => key is not null && KeyPattern().IsMatch(key);
+    private static bool IsKey(string? key) => key is not null && KeyRegex().IsMatch(key);
 
-    private static bool IsTopic(string? topic) => topic is not null && topic.Length <= MaxTopicLength && TopicPattern().IsMatch(topic);
+    private static bool IsTopic(string? topic) => topic is not null && topic.Length <= MaxTopicLength && TopicRegex().IsMatch(topic);
 
     [GeneratedRegex(@"^[a-z0-9]+(-[a-z0-9]+)*(/[a-z0-9]+(-[a-z0-9]+)*)*\z", RegexOptions.CultureInvariant)]
-    private static partial Regex KeyPattern();
+    private static partial Regex KeyRegex();
 
     [GeneratedRegex(@"^[a-z0-9]+(-[a-z0-9]+)*\z", RegexOptions.CultureInvariant)]
-    private static partial Regex TopicPattern();
+    private static partial Regex TopicRegex();
 
     [GeneratedRegex(@"^[a-z0-9][a-z0-9-]{0,63}\z", RegexOptions.CultureInvariant)]
-    private static partial Regex NamePattern();
+    private static partial Regex NameRegex();
 }

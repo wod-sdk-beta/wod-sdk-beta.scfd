@@ -7,7 +7,7 @@ namespace WoW.Two.Sdk.Beta.Be.Scfd.Extraction;
 /// source language; nothing is translated or generated. A product breaks the fields down its own way.</remarks>
 public sealed record PostEnvelope
 {
-    /// <summary>Gets the envelope's schema, <see cref="PostEnvelopeConstants.Schema"/>.</summary>
+    /// <summary>Gets the envelope's schema identifier.</summary>
     public string Schema { get; init; } = PostEnvelopeConstants.Schema;
 
     /// <summary>Gets what the post is.</summary>
@@ -16,7 +16,8 @@ public sealed record PostEnvelope
     /// <summary>Gets the title, verbatim; null for channel posts, never generated.</summary>
     public string? Title { get; init; }
 
-    /// <summary>Gets the text, verbatim in Unicode NFC, with HTML flattened.</summary>
+    /// <summary>Gets the post's text.</summary>
+    /// <remarks>Text uses Unicode NFC with HTML flattened.</remarks>
     public string? Text { get; init; }
 
     /// <summary>Gets who published the post.</summary>
@@ -62,9 +63,7 @@ public sealed record PostEnvelope
     /// <summary>Gets where each field came from, by field name.</summary>
     public IReadOnlyDictionary<string, FieldSource> FieldSources { get; init; } = new Dictionary<string, FieldSource>();
 
-    /// <summary>Gets the event's kind, lowercase, such as <c>runway</c> or <c>exhibition</c>: the <c>format</c> a done
-    /// <c>extract-event</c> answer names; null without one, or when the answer was unsure.</summary>
-    /// <remarks><c>wow2.event.v1</c> carries it as its top-level <c>kind</c>.</remarks>
+    /// <summary>Gets the event's kind, if known.</summary>
     public string? EventKind { get; init; }
 
     /// <summary>Gets the flags, such as <c>low_confidence</c> or <c>ai_skipped:{gate}</c>.</summary>

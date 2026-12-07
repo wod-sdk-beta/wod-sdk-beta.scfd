@@ -1,19 +1,20 @@
+using WoW.Two.Sdk.Beta.Be.Files.Content;
+using WoW.Two.Sdk.Beta.Be.Foundation.Identifiers;
+
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostPublishers.Models;
 
-/// <summary>Represents the publisher a host wants declared; declaring a taken key or name returns that publisher
-/// unchanged, the key's holder first. No HTTP route takes it.</summary>
-public sealed record PostPublisherSpec
+/// <summary>Represents the declaration specification of a post publisher.</summary>
+public sealed record PostPublisherSpec : IHasKey
 {
-    /// <summary>Gets the publisher's key, lowercase snake_case (no hyphen, no <c>/</c>) within
-    /// <see cref="PostPublisherConstants.MaxKeyLength"/>; a registry passes its own publisher or site id. A missing or
-    /// blank key is refused.</summary>
+    /// <inheritdoc />
     public required string Key { get; init; }
 
-    /// <summary>Gets the publisher's name, 1 to <see cref="PostPublisherConstants.MaxNameLength"/> characters after
-    /// trimming.</summary>
+    /// <summary>Gets the publisher's name.</summary>
     public required string Name { get; init; }
 
-    /// <summary>Gets what the publisher is, in one line: 1 to <see cref="PostPublisherConstants.MaxDescriptionLength"/>
-    /// characters after trimming. A missing or blank description is refused.</summary>
+    /// <summary>Gets the publisher's description.</summary>
     public required string Description { get; init; }
+
+    /// <summary>Gets the publisher's logo.</summary>
+    public required FileContentSpec Logo { get; init; }
 }

@@ -5,13 +5,14 @@ namespace WoW.Two.Sdk.Beta.Be.Scfd.Sources.Categories;
 /// <summary>Represents a category tree: nodes keyed by English path, found by key or listed by parent.</summary>
 /// <typeparam name="TNode">The node type, such as a source's own <see cref="SourceCategoryNode"/> or an
 /// <see cref="InternalCategoryNode"/>.</typeparam>
-/// <remarks>Only a load builds one, so every tree in hand is whole: each key has the <see cref="CategoryKey"/> form and
-/// is unique, no node sits deeper than <see cref="MaxDepth"/>, and each parent exists. Lists keep the order the nodes
-/// were loaded in.</remarks>
+/// <remarks>
+/// - The tree orders its nodes as loaded.
+/// - Category keys use the <see cref="CategoryKey"/> format.
+/// </remarks>
 public class CategoryTree<TNode>
     where TNode : class, ICategoryNode
 {
-    /// <summary>Holds the deepest level a node may sit at.</summary>
+    /// <summary>Holds the maximum allowed tree depth in levels.</summary>
     public const int MaxDepth = CategoryKey.MaxDepth;
 
     private readonly Dictionary<string, TNode> byKey;

@@ -12,6 +12,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using WoW.Two.Sdk.Beta.Be.Foundation.Results;
 using WoW.Two.Sdk.Beta.Be.Scfd.Delivery;
+using WoW.Two.Sdk.Beta.Be.Scfd.Testing.Registration;
 using WoW.Two.Sdk.Beta.Be.Scfd.Extraction;
 using WoW.Two.Sdk.Beta.Be.Scfd.Posts;
 using WoW.Two.Sdk.Beta.Be.Scfd.Subjects.Enums;
@@ -62,7 +63,7 @@ public sealed class SelectorContractPagesTests
         string tenantId = await CreateAsync(client, "/api/tenants", new { slug = "selector-contract", name = "Selector contract" });
         var declarer = new HostSourceDeclarer(host.Services);
         var postPublisher = (await declarer.DeclarePostPublisherAsync(new PostPublisherSpec
-            { Key = "example_publisher", Name = "Example publisher", Description = "An example publisher." })).ValueOrThrow();
+            { Logo = PostPublisherTestLogo.Svg, Key = "example_publisher", Name = "Example publisher", Description = "An example publisher." })).ValueOrThrow();
         string postPublisherId = postPublisher.Id.ToString();
         string postSourceId = (await declarer.DeclarePostSourceAsync(new PostSourceRegistration
         {

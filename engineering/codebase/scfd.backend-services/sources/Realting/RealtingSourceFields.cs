@@ -8,12 +8,12 @@ using System.Text.Json.Serialization.Metadata;
 
 namespace WoW.Two.Sdk.Beta.Be.ScfdAdapters.Realting;
 
-/// <summary>The versioned fields of one Realting property ad, as its page publishes them.</summary>
+/// <summary>Represents the native fields of a Realting property ad.</summary>
 /// <remarks>Every field the ad shows in its JSON-LD, its location and parameter blocks, its header and its price history has
 /// a typed slot, null when the ad leaves it out. Parameter labels without a typed slot stay in <see cref="Attributes"/>.</remarks>
 public sealed record RealtingSourceFields
 {
-    /// <summary>The native schema identifier read by SCFD consumers.</summary>
+    /// <summary>Holds the native schema identifier for Realting ads.</summary>
     public const string Schema = "realting.ad.v1";
     internal const int IdLimit = 32;
     internal const int UrlLimit = 2048;
@@ -209,7 +209,7 @@ public sealed record RealtingSourceFields
     }
 }
 
-/// <summary>One dated price from an ad's price history.</summary>
+/// <summary>Represents a dated price in a Realting ad's price history.</summary>
 public sealed record RealtingPricePoint
 {
     /// <summary>Gets the date of the price, when the label parses as <c>dd.MM.yyyy</c>.</summary>

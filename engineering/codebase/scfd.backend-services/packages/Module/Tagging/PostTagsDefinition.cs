@@ -62,7 +62,7 @@ public static class PostTagsDefinition
     }
 }
 
-/// <summary>Represents one model answer as the schema states it.</summary>
+/// <summary>Represents the tags extracted from a post.</summary>
 internal sealed record PostTagsAnswer(
     PostSubjectType SubjectType,
     IReadOnlyList<PostTagsDomain> Domains,

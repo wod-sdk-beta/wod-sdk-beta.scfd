@@ -47,16 +47,16 @@ const NoValue = '—';
 const JustNow = 'just now';
 
 /** A day-only value: `2026-11-21`. @internal */
-const DateOnlyPattern = /^\d{4}-\d{2}-\d{2}$/;
+const DateOnlyRegex = /^\d{4}-\d{2}-\d{2}$/;
 
 /** The year, month and optional day a stated value starts with. @internal */
-const CalendarDatePattern = /^(\d{4})-(\d{2})(?:-(\d{2}))?/;
+const CalendarDateRegex = /^(\d{4})-(\d{2})(?:-(\d{2}))?/;
 
 /** A value that carries a time of day: `T09:30`. @internal */
-const TimeOfDayPattern = /T\d{2}:\d{2}/;
+const TimeOfDayRegex = /T\d{2}:\d{2}/;
 
 /** An ISO-8601 duration with week, day, hour, minute and second parts. @internal */
-const IsoDurationPattern =
+const IsoDurationRegex =
   /^P(?:(\d+(?:\.\d+)?)W)?(?:(\d+(?:\.\d+)?)D)?(?:T(?:(\d+(?:\.\d+)?)H)?(?:(\d+(?:\.\d+)?)M)?(?:(\d+(?:\.\d+)?)S)?)?$/;
 
 /** The ISO-8601 durations that name no time at all. @internal */
@@ -229,7 +229,7 @@ export function whenOf(value?: string, now = new Date()) {
 function endInstant(value?: string) {
   const date = instant(value);
   if (!date || !value) return undefined;
-  return DateOnlyPattern.test(value) ? new Date(date.getTime() + MillisecondsPerDay) : date;
+  return DateOnlyRegex.test(value) ? new Date(date.getTime() + MillisecondsPerDay) : date;
 }
 
 /**
@@ -335,7 +335,7 @@ const monthShort = new Intl.DateTimeFormat(Locale, { month: 'short', timeZone: '
 
 /** The year, month and day a stated value names, read from its own text so the viewer's time zone never moves it. */
 function calendarPartsOf(value?: string) {
-  const match = CalendarDatePattern.exec(value ?? '');
+  const match = CalendarDateRegex.exec(value ?? '');
   if (!match) return undefined;
   const year = Number(match[1]);
   const month = Number(match[2]);
@@ -394,7 +394,7 @@ export function dateOf(value?: string) {
 export function dateTimeOf(value?: string) {
   const date = instant(value);
   if (!date) return NoValue;
-  return TimeOfDayPattern.test(value ?? '') ? `${fullDate.format(date)}, ${time.format(date)}` : fullDate.format(date);
+  return TimeOfDayRegex.test(value ?? '') ? `${fullDate.format(date)}, ${time.format(date)}` : fullDate.format(date);
 }
 
 /** The date a day of a 14-day trend stands for, oldest first, the last one today. */
@@ -413,7 +413,7 @@ export function utcDayOf(day: string, withYear = false) {
 
 /** Reads an ISO-8601 duration (`PT6H`, `P1D`, `PT90M`) as minutes; nothing for an unreadable one. */
 export function minutesOf(duration?: string) {
-  const match = duration?.match(IsoDurationPattern);
+  const match = duration?.match(IsoDurationRegex);
   if (!match || (duration !== undefined && EmptyDurations.includes(duration))) return undefined;
   return (
     Number(match[1] ?? 0) * MinutesPerWeek +

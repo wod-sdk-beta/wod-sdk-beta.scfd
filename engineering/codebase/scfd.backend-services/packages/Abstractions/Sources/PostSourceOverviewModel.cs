@@ -1,7 +1,6 @@
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Sources;
 
-/// <summary>Represents one registered source as the console's Sources area shows it: its state, last and next Post FollowUp Capture,
-/// new posts per day, sections and host health.</summary>
+/// <summary>Represents a source's collection status, activity and host health.</summary>
 public sealed record PostSourceOverviewModel
 {
     /// <summary>Gets the source's identifier.</summary>
@@ -54,8 +53,8 @@ public sealed record PostSourceOverviewModel
     /// the total of the unfiltered processed list.</summary>
     public int? ProcessedCount { get; init; }
 
-    /// <summary>Gets the source's post links first seen on each of the last
-    /// <see cref="PostSourceConstants.OverviewDays"/> UTC days, oldest first; the last entry is today.</summary>
+    /// <summary>Gets daily counts of newly seen post links.</summary>
+    /// <remarks>Counts are in chronological order by UTC day and end with today.</remarks>
     public required IReadOnlyList<int> NewPostsDaily { get; init; }
 
     /// <summary>Gets the source's sections, oldest first.</summary>

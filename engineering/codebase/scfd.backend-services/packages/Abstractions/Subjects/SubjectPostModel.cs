@@ -2,8 +2,7 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Subjects.Enums;
 
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Subjects;
 
-/// <summary>Represents one post bound to a subject: what it did for the subject and where it was published. It carries
-/// the post's title and link, never its text.</summary>
+/// <summary>Represents a source post and its relationship to a subject.</summary>
 public sealed record SubjectPostModel
 {
     /// <summary>Gets the post's id; <c>GET api/posts/{id}</c> reads the post.</summary>
@@ -34,7 +33,8 @@ public sealed record SubjectPostModel
     /// <summary>Gets that source's display name, else its handle.</summary>
     public string? PostSource { get; init; }
 
-    /// <summary>Gets when the post was published, as a partial ISO 8601 string as precise as the source said.</summary>
+    /// <summary>Gets when the post was published.</summary>
+    /// <remarks>The value retains the precision supplied by the source.</remarks>
     public string? PostedAt { get; init; }
 
     /// <summary>Gets when SCFD first captured the post.</summary>

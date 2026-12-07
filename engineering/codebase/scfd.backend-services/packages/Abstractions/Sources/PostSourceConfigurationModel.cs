@@ -2,7 +2,7 @@ using System.Text.Json;
 
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Sources;
 
-/// <summary>Public display metadata supplied by an adapter; never contains provider credentials or session values.</summary>
+/// <summary>Represents a source's public display metadata.</summary>
 public sealed record PostSourceConfigurationModel
 {
     /// <summary>Gets the human-readable adapter name.</summary>
@@ -21,7 +21,7 @@ public sealed record PostSourceConfigurationModel
     public PostSourcePostView PostView { get; init; } = new();
 }
 
-/// <summary>Chooses which evidence belongs on the source's captured-post page.</summary>
+/// <summary>Represents a source's captured-post evidence configuration.</summary>
 public sealed record PostSourcePostView
 {
     /// <summary>Gets whether captured photos appear in the photo gallery.</summary>

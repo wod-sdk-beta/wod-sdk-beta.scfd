@@ -455,7 +455,7 @@ public sealed class PostSearchEndpointTests(ScfdApiFixture fixture)
         var second = await DeclarePostSourceAsync(registry, first.TenantId, authority: 50);
         var third = await DeclarePostSourceAsync(registry, first.TenantId, authority: 50);
         var publisher = (await services.GetRequiredService<IPostPublisherDeclarations>().DeclarePostPublisherAsync(new PostPublisherSpec
-            { Key = "arts_publisher", Name = "Arts publisher", Description = "Arts events." })).ValueOrThrow();
+            { Logo = PostPublisherTestLogo.Svg, Key = "arts_publisher", Name = "Arts publisher", Description = "Arts events." })).ValueOrThrow();
         (await registry.UpdatePostSourceAsync(first.PostSourceId, new PostSourceUpdate { PostPublisherId = publisher.Id })).ValueOrThrow();
         (await registry.UpdatePostSourceAsync(second.PostSourceId, new PostSourceUpdate { PostPublisherId = publisher.Id })).ValueOrThrow();
         await SaveAsync(services, first, "Art Bazaar", "Meet the woodcarvers from Kokand.");
@@ -685,6 +685,7 @@ public sealed class PostSearchEndpointTests(ScfdApiFixture fixture)
 
         var first = await DataAsync(await SearchAsync(admin, request));
         var firstId = first.GetProperty("searchId").GetGuid();
+        firstId.Version.Should().Be(7);
         var equivalent = await DataAsync(await SearchAsync(admin, request with { SearchText = "  ceramics workshop  " }, omitPageSize: true));
 
         equivalent.GetProperty("searchId").GetGuid().Should().Be(firstId);

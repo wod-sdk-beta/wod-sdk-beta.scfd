@@ -9,9 +9,9 @@ public static class PaginationConstants
     /// <summary>Holds the number of results per page when a new request omits the size.</summary>
     public const int DefaultPageSize = 5;
 
-    /// <summary>Holds the smallest page size SCFD accepts.</summary>
+    /// <summary>Holds the fewest results allowed per page.</summary>
     public const int MinPageSize = 1;
 
-    /// <summary>Holds the largest page size SCFD accepts.</summary>
+    /// <summary>Holds the most results allowed per page.</summary>
     public const int MaxPageSize = 500;
 }

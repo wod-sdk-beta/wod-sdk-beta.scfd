@@ -14,10 +14,8 @@ internal sealed record ExtractionTags(string SubjectType, IReadOnlyList<PostTags
     internal string? Primary => Domains.FirstOrDefault(domain => domain.Primary)?.Node ?? Domains.FirstOrDefault()?.Node;
 }
 
-/// <summary>Represents what quotes are checked against: the title and the whole text, phone-scrubbed as the prompt received
-/// them, of which the model read the first <see cref="Visible"/> characters, and the rendered structured variables the prompt
-/// received (<see cref="Prices"/>, <see cref="Dates"/>, <see cref="Place"/>, and for a listing <see cref="Attributes"/>, the
-/// <c>label: value</c> lines; <c>null</c> when the source gave none). A single captured asking price can back a listing price.</summary>
+/// <summary>Represents the text and structured evidence available for extraction.</summary>
+/// <remarks><c>Visible</c> counts the characters of <c>Text</c> included in the prompt.</remarks>
 internal sealed record ExtractionCorpus(string Text, int Visible, string? Prices, string? Dates, string? Place,
     string? Attributes = null, PostPrice? ListedPrice = null)
 {
@@ -55,6 +53,7 @@ internal static partial class PostExtractionContent
     /// the model reads the title and the text cut to <paramref name="maxTextChars"/>, plus the <c>prices</c>, <c>dates</c> and <c>place</c> renders the prompt received,
     /// word for word: the dates leave out an estimated one, and a render that reads <c>none</c> or <c>unknown</c> is no source.
     /// <paramref name="maps"/> supplies the site's attribute lines.</summary>
+    /// <remarks>A single captured asking price can serve as evidence for a listing price.</remarks>
     internal static ExtractionCorpus Corpus(PostEnvelope envelope, ListingFieldMaps maps, int maxTextChars)
     {
         string title = PostTagsContent.Title(envelope);

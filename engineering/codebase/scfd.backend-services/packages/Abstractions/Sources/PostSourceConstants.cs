@@ -3,7 +3,7 @@ namespace WoW.Two.Sdk.Beta.Be.Scfd.Sources;
 /// <summary>Holds the limits and seeded vocabularies of source registration.</summary>
 public static class PostSourceConstants
 {
-    /// <summary>Holds the longest handle.</summary>
+    /// <summary>Holds the longest allowed source handle length.</summary>
     public const int MaxHandleLength = 255;
 
     /// <summary>Holds the authority a source gets unless it states one.</summary>
@@ -15,10 +15,10 @@ public static class PostSourceConstants
     /// <summary>Holds the prefix of a Telegram handle.</summary>
     public const string TelegramHandlePrefix = "tg:";
 
-    /// <summary>Holds the shortest gap between two requests to a host an operator may set, in milliseconds.</summary>
+    /// <summary>Holds the minimum configurable request gap for a host in milliseconds.</summary>
     public const int MinReadingDelayMs = 1000;
 
-    /// <summary>Holds the longest gap between two requests to a host an operator may set, in milliseconds.</summary>
+    /// <summary>Holds the maximum configurable request gap for a host in milliseconds.</summary>
     public const int MaxReadingDelayMs = 60000;
 
     /// <summary>Holds the gap between two requests to a host that has no stored pace, in milliseconds.</summary>

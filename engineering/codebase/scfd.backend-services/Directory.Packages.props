@@ -8,10 +8,10 @@
   <PropertyGroup>
     <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
     <!-- The core pin; it is also each package's nuspec floor on WoW2.Sdk.Beta.Be and the kernel. -->
-    <BackendSdkVersion>11.0.5-beta</BackendSdkVersion>
+    <BackendSdkVersion>11.0.6-beta</BackendSdkVersion>
     <IdentitySdkVersion>11.0.0-beta</IdentitySdkVersion>
     <AiSdkVersion Condition="'$(AiSdkVersion)' == ''">11.0.0-beta</AiSdkVersion>
-    <FilesSdkVersion Condition="'$(FilesSdkVersion)' == ''">11.0.0-beta</FilesSdkVersion>
+    <FilesSdkVersion Condition="'$(FilesSdkVersion)' == ''">11.0.2-beta</FilesSdkVersion>
   </PropertyGroup>
 
   <!--
@@ -28,8 +28,8 @@
     <PackageVersion Include="Microsoft.AspNetCore.SignalR.StackExchangeRedis" Version="11.0.0" />
   </ItemGroup>
 
-  <!-- be sdk: one family, bumped together. The kernel (Result, AppError, IEvent) is the only package the contract takes;
-       Sources.Aggregates also takes the BCL-only data abstractions (IKeyedEntity). -->
+  <!-- be sdk: one family, bumped together. The Sources contract takes the kernel and the Files content contract.
+       Sources.Aggregates also takes the BCL-only data abstractions (IEntityWithId). -->
   <ItemGroup>
     <PackageVersion Include="WoW2.Sdk.Beta.Be.Abstractions" Version="$(BackendSdkVersion)" />
     <!-- Versioned for the one project that names it: a central entry every project saw would be pinned, and so listed,
@@ -42,6 +42,8 @@
     <PackageVersion Include="WoW2.Sdk.Beta.Be.Identity.Auth" Version="$(IdentitySdkVersion)" />
     <PackageVersion Include="WoW2.Sdk.Beta.Be.Identity.Client" Version="$(IdentitySdkVersion)" />
     <PackageVersion Include="WoW2.Sdk.Beta.Be.Identity.Testing" Version="$(IdentitySdkVersion)" />
+    <PackageVersion Include="WoW2.Sdk.Beta.Be.Files.Abstractions" Version="$(FilesSdkVersion)"
+                    Condition="'$(MSBuildProjectName)' == 'WoW.Two.Sdk.Beta.Be.Scfd.Sources.Abstractions'" />
     <PackageVersion Include="WoW2.Sdk.Beta.Be.Files.Client" Version="$(FilesSdkVersion)" />
     <PackageVersion Include="WoW2.Sdk.Beta.Be.Ai.Abstractions" Version="$(AiSdkVersion)" />
     <PackageVersion Include="WoW2.Sdk.Beta.Be.Ai.Hosting" Version="$(AiSdkVersion)" />

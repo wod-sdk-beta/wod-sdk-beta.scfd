@@ -5,13 +5,13 @@ namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.PostExtraction;
 
 internal static partial class PostExtractionValidation
 {
-    private const string BasementWord = @"(?<!\p{L})(?:подвал\p{L}*|(?<!semi[- ])basement|yer\s*to['’‘ʻʼ]?la\p{L}*|ер\s*т[ўу]ла\p{L}*)(?!\p{L})";
-    private const string SemiBasementWord = @"(?<!\p{L})(?:[цс]окол\p{L}*|полуподвал\p{L}*|(?:ts|s)okol\p{L}*|semi[- ]basement)(?!\p{L})";
-    private const string SquareMetre = @"(?:[mм]\s*[²2]|(?:кв\.?|kv\.?|sq\.?)\s*[mм]\.?|square met(?:er|re)s?|kvadrat metr(?:i)?)";
-    private const string RateCurrency = @"(?:\$|usd\b|uzs\b|у\.?\s*е\.?(?!\p{L})|сум(?:ов)?\b|so['’ʻʼ]?m\b)";
-    private const string RateAmount = @"(?<amount>\d+(?:[.,\u00A0\u202F '’]\d+)*(?:[ \t]*(?:тыс\.?|млн\.?|ming|million|[kк]))?)";
-    private const string RatePrice = @"(?:" + RateCurrency + @"[ \t]*)?" + RateAmount + @"(?:[ \t]*" + RateCurrency + @")?";
-    private const RegexOptions ListingRegex = RegexOptions.CultureInvariant | RegexOptions.IgnoreCase;
+    private const string BasementWordPattern = @"(?<!\p{L})(?:подвал\p{L}*|(?<!semi[- ])basement|yer\s*to['’‘ʻʼ]?la\p{L}*|ер\s*т[ўу]ла\p{L}*)(?!\p{L})";
+    private const string SemiBasementWordPattern = @"(?<!\p{L})(?:[цс]окол\p{L}*|полуподвал\p{L}*|(?:ts|s)okol\p{L}*|semi[- ]basement)(?!\p{L})";
+    private const string SquareMetrePattern = @"(?:[mм]\s*[²2]|(?:кв\.?|kv\.?|sq\.?)\s*[mм]\.?|square met(?:er|re)s?|kvadrat metr(?:i)?)";
+    private const string RateCurrencyPattern = @"(?:\$|usd\b|uzs\b|у\.?\s*е\.?(?!\p{L})|сум(?:ов)?\b|so['’ʻʼ]?m\b)";
+    private const string RateAmountPattern = @"(?<amount>\d+(?:[.,\u00A0\u202F '’]\d+)*(?:[ \t]*(?:тыс\.?|млн\.?|ming|million|[kк]))?)";
+    private const string RatePricePattern = @"(?:" + RateCurrencyPattern + @"[ \t]*)?" + RateAmountPattern + @"(?:[ \t]*" + RateCurrencyPattern + @")?";
+    private const RegexOptions ListingRegexOptions = RegexOptions.CultureInvariant | RegexOptions.IgnoreCase;
 
     /// <summary>Requires evidence for a basement and retains that form for a converted dwelling with no named housing type.</summary>
     private static ListingKind? CheckPropertyKind(ExtractListingAnswer answer, ListingSpace? space, ExtractionCorpus corpus,
@@ -132,36 +132,36 @@ internal static partial class PostExtractionValidation
             RentalTermEvidence.HasStatedAmount(match.Groups["amount"].Value, amount)
             && (quote is null || RentalTermEvidence.IsQuoted(quote, match.Value, match.Length)))?.Value;
 
-    [GeneratedRegex(BasementWord, ListingRegex)]
+    [GeneratedRegex(BasementWordPattern, ListingRegexOptions)]
     private static partial Regex BasementName();
 
-    [GeneratedRegex(SemiBasementWord, ListingRegex)]
+    [GeneratedRegex(SemiBasementWordPattern, ListingRegexOptions)]
     private static partial Regex SemiBasementName();
 
-    [GeneratedRegex(@"\b(?:пере(?:делан|оборудован)\p{L}*\s+(?:под\s+жиль[её]|для\s+проживания)|уй\s+[қк]илинган|uy\s+qilingan|yashash\s+uchun\s+tayyorlangan)\b", ListingRegex)]
+    [GeneratedRegex(@"\b(?:пере(?:делан|оборудован)\p{L}*\s+(?:под\s+жиль[её]|для\s+проживания)|уй\s+[қк]илинган|uy\s+qilingan|yashash\s+uchun\s+tayyorlangan)\b", ListingRegexOptions)]
     private static partial Regex ConvertedDwelling();
 
-    [GeneratedRegex(@"\b(?:квартир\p{L}*|апартамент\p{L}*|студи(?:я|ю|и)|kvartir\p{L}*|flat|apartment|studio|коттедж\p{L}*|hovli|ҳовли|house)\b", ListingRegex)]
+    [GeneratedRegex(@"\b(?:квартир\p{L}*|апартамент\p{L}*|студи(?:я|ю|и)|kvartir\p{L}*|flat|apartment|studio|коттедж\p{L}*|hovli|ҳовли|house)\b", ListingRegexOptions)]
     private static partial Regex NamedDwelling();
 
-    [GeneratedRegex(@"\b(?:коммерческ\p{L}*|нежил\p{L}*)\s+помещени\p{L}*\b", ListingRegex)]
+    [GeneratedRegex(@"\b(?:коммерческ\p{L}*|нежил\p{L}*)\s+помещени\p{L}*\b", ListingRegexOptions)]
     private static partial Regex GenericCommercialSpace();
 
-    [GeneratedRegex(@"\b(?:только\s+под\s+офис|faqat\s+ofis\s+uchun)\b", ListingRegex)]
+    [GeneratedRegex(@"\b(?:только\s+под\s+офис|faqat\s+ofis\s+uchun)\b", ListingRegexOptions)]
     private static partial Regex OfficeOnly();
 
-    [GeneratedRegex(@"\b(?:под\s+(?:офис|бизнес|магазин|коммерци\p{L}*)|(?:ofis|biznes|do['’ʻʼ]?kon)\s+uchun)\b", ListingRegex)]
+    [GeneratedRegex(@"\b(?:под\s+(?:офис|бизнес|магазин|коммерци\p{L}*)|(?:ofis|biznes|do['’ʻʼ]?kon)\s+uchun)\b", ListingRegexOptions)]
     private static partial Regex AdvertisedCommercialUse();
 
-    [GeneratedRegex(@"\b(?:(?:вместе\s+)?с|рядом(?:\s+с)?|возле|with|near)\s+(?:a\s+)?(?:" + BasementWord + "|" + SemiBasementWord
-        + @")|(?:" + BasementWord + "|" + SemiBasementWord + @")\s+(?:ham|ҳам|bilan|билан|included)\b", ListingRegex)]
+    [GeneratedRegex(@"\b(?:(?:вместе\s+)?с|рядом(?:\s+с)?|возле|with|near)\s+(?:a\s+)?(?:" + BasementWordPattern + "|" + SemiBasementWordPattern
+        + @")|(?:" + BasementWordPattern + "|" + SemiBasementWordPattern + @")\s+(?:ham|ҳам|bilan|билан|included)\b", ListingRegexOptions)]
     private static partial Regex AccessoryLevel();
 
-    [GeneratedRegex(@"^(?:этаж|уровень|floor|qavati?|қавати?)\s*:", ListingRegex)]
+    [GeneratedRegex(@"^(?:этаж|уровень|floor|qavati?|қавати?)\s*:", ListingRegexOptions)]
     private static partial Regex LevelAttribute();
 
-    [GeneratedRegex(@"(?<![\p{L}\d])(?:" + RatePrice + @"[ \t]*(?:/|за\b|per\b)[ \t]*(?:1[ \t]*)?" + SquareMetre
-        + @"|(?:(?:за|per)[ \t]+)?(?:1[ \t]*)?" + SquareMetre + @"[ \t]*(?::|=|[–—-]|uchun\b)[ \t]*" + RatePrice
-        + @")(?![\p{L}\d])", ListingRegex)]
+    [GeneratedRegex(@"(?<![\p{L}\d])(?:" + RatePricePattern + @"[ \t]*(?:/|за\b|per\b)[ \t]*(?:1[ \t]*)?" + SquareMetrePattern
+        + @"|(?:(?:за|per)[ \t]+)?(?:1[ \t]*)?" + SquareMetrePattern + @"[ \t]*(?::|=|[–—-]|uchun\b)[ \t]*" + RatePricePattern
+        + @")(?![\p{L}\d])", ListingRegexOptions)]
     private static partial Regex PerAreaPrice();
 }

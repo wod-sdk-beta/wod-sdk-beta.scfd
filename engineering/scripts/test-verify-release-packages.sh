@@ -83,8 +83,11 @@ pack "WoW2.Sdk.Beta.Be=$core" "WoW2.Sdk.Beta.Be.Scfd.Sources.Abstractions=$versi
 rejects 'a Sources or Collection package depends on an SCFD engine package' 'a Sources or Collection package on an SCFD engine package is rejected'
 
 setup sources/Abstractions WoW.Two.Sdk.Beta.Be.Scfd.Sources.Abstractions
-pack "WoW2.Sdk.Beta.Be.Abstractions=$core"
-accepts 'the Sources contract on the kernel alone is accepted'
+pack "WoW2.Sdk.Beta.Be.Abstractions=$core" "WoW2.Sdk.Beta.Be.Files.Abstractions=11.0.2-beta"
+accepts 'the Sources contract on the kernel and Files abstractions is accepted'
+
+pack "WoW2.Sdk.Beta.Be.Abstractions=$core" "WoW2.Sdk.Beta.Be.Files.Client=11.0.2-beta"
+rejects 'the contract depends on more than its allowed contracts' 'the Sources contract on the Files client is rejected'
 
 pack "WoW2.Sdk.Beta.Be.Abstractions=$core" "Microsoft.Extensions.Options=10.0.0"
 rejects 'the contract depends on more than its allowed contracts' 'the Sources contract on a third-party package is rejected'

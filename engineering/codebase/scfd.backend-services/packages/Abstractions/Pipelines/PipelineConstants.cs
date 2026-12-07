@@ -24,13 +24,13 @@ public static class PipelineConstants
     /// <summary>Holds the most parallel fetches a Post FollowUp Capture stage may run.</summary>
     public const int MaxParallel = 16;
 
-    /// <summary>Holds the longest request gap, in milliseconds, a stage may set.</summary>
+    /// <summary>Holds the maximum stage request gap in milliseconds.</summary>
     public const int MaxGapMs = 60000;
 
-    /// <summary>Holds the longest display name.</summary>
+    /// <summary>Holds the longest allowed display name length.</summary>
     public const int MaxNameLength = 200;
 
-    /// <summary>Holds the longest canonical scope key.</summary>
+    /// <summary>Holds the longest allowed canonical scope key length.</summary>
     public const int MaxScopeKeyLength = 2000;
 
     /// <summary>Gets the shortest interval a schedule may run at, for every kind but Post FollowUp Capture; see <see cref="MinIntervalFor"/>.</summary>

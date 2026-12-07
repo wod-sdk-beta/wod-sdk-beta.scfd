@@ -4,10 +4,7 @@ using WoW.Two.Sdk.Beta.Be.ScfdAdapters.SalomUy;
 
 namespace WoW.Two.Sdk.Beta.Be.ScfdAdapters.Marketplace;
 
-/// <summary>One consuming product's marketplace intake: the tenant and private container it owns, the saved searches that
-/// feed it, their cadence and run budget, and the name of the key the product pulls with.</summary>
-/// <remarks>A profile is data. <see cref="MarketplaceProvisioner"/> applies any profile the same way, so a new product
-/// adds a profile, not a provisioner.</remarks>
+/// <summary>Represents a product's marketplace intake profile.</summary>
 public sealed record MarketplaceProfile
 {
     /// <summary>Gets the profile's stable key, as the verb and route name it.</summary>
@@ -46,20 +43,19 @@ public sealed record MarketplaceProfile
     };
 }
 
-/// <summary>One saved marketplace search: a category or search URL with every query filter it needs.</summary>
+/// <summary>Represents a saved marketplace search.</summary>
 /// <param name="Key">The search's stable key inside its profile, echoed as the subscription's <c>search</c> context.</param>
 /// <param name="Name">The pipeline's display name.</param>
 /// <param name="Url">The complete public search URL the pipeline starts from, on its site's host.</param>
 /// <param name="Site">The marketplace the URL belongs to; searches on one site share its source.</param>
 public sealed record MarketplaceSearch(string Key, string Name, string Url, MarketplaceSite Site);
 
-/// <summary>A marketplace whose reader ships in the image: the source row setup registers for it.</summary>
-/// <param name="Key">The site's key, lowercase snake_case: its post publisher's key and the tail of its catalog entry's key. A
-/// reader's key is a separate value.</param>
+/// <summary>Represents a marketplace site and its post publisher.</summary>
+/// <param name="Key">The site's publisher key.</param>
 /// <param name="Handle">The host the source reads, as its URLs name it.</param>
 /// <param name="Name">The source's display name in the console.</param>
-/// <param name="PostPublisher">The post publisher the console lists it under.</param>
-/// <param name="Description">What the site is, in one line: its post publisher's description.</param>
+/// <param name="PostPublisher">The publisher's name.</param>
+/// <param name="Description">The publisher's description.</param>
 /// <param name="CheckPolicy">How known ads are re-checked.</param>
 /// <param name="IsImportOnly">Whether listings arrive from an operator or an authorized feed.</param>
 public sealed record MarketplaceSite(string Key, string Handle, string Name, string PostPublisher, string Description,

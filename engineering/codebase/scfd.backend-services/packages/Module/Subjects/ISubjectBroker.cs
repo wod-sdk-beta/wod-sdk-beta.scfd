@@ -20,6 +20,7 @@ public interface ISubjectBroker
 
     /// <summary>Queues stored posts whose current content has a done extraction answer and no relation or flag yet: the
     /// backfill for answers stored before the layer was enabled.</summary>
+    /// <remarks>Request 1–100,000 resolutions. The newest answers are queued first.</remarks>
     /// <param name="request">Which posts.</param>
     /// <param name="cancellationToken">The token that cancels the call.</param>
     /// <returns>The number of resolutions queued or re-armed; a failure while the layer is disabled.</returns>
@@ -32,6 +33,7 @@ public interface ISubjectBroker
     Task<Result<SubjectDetailModel>> GetAsync(Guid subjectId, CancellationToken cancellationToken = default);
 
     /// <summary>Finds subjects by name and alias similarity, with the years they ran.</summary>
+    /// <remarks>Request 1–100 results and use <c>event</c> or <c>listing</c> to filter by subject type.</remarks>
     /// <param name="request">The text and filters.</param>
     /// <param name="cancellationToken">The token that cancels the call.</param>
     Task<Result<IReadOnlyList<SubjectSearchHitModel>>> SearchAsync(SubjectSearchRequest request, CancellationToken cancellationToken = default);
@@ -68,7 +70,7 @@ public sealed record SubjectBackfillRequest
     /// <summary>Gets the earliest extraction answer to include; every answer when omitted.</summary>
     public DateTimeOffset? SinceUtc { get; init; }
 
-    /// <summary>Gets the most resolutions to queue, newest answer first: 1 to 100,000.</summary>
+    /// <summary>Gets the maximum number of resolutions to queue.</summary>
     public int Limit { get; init; } = 1000;
 }
 
@@ -78,13 +80,13 @@ public sealed record SubjectSearchRequest
     /// <summary>Gets the name to search for, in any of the sources' languages.</summary>
     public required string Query { get; init; }
 
-    /// <summary>Gets the subject type to keep, <c>event</c> or <c>listing</c>; both when omitted.</summary>
+    /// <summary>Gets the subject type to keep, or null to include all types.</summary>
     public string? SubjectType { get; init; }
 
     /// <summary>Gets the taxonomy key the primary domain must equal or sit under, such as <c>style-fashion</c>.</summary>
     public string? Domain { get; init; }
 
-    /// <summary>Gets the most subjects to return: 1 to 100.</summary>
+    /// <summary>Gets the maximum number of subjects to return.</summary>
     public int Limit { get; init; } = 20;
 }
 

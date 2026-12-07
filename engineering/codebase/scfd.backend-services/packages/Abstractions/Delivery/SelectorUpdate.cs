@@ -1,17 +1,15 @@
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Delivery;
 
-/// <summary>Declares a new selector for a selector subscription.</summary>
+/// <summary>Represents a change to a subscription's selector.</summary>
 public sealed record SelectorUpdate
 {
-    /// <summary>Gets the new selector; one equal to the stored selector changes nothing.</summary>
+    /// <summary>Gets the replacement selector.</summary>
     public required SubscriptionSelector Selector { get; init; }
 
-    /// <summary>Gets how far back live posts that changed are re-judged, defaulting to
-    /// <see cref="SelectorRules.DefaultWindowDays"/> days and at most <see cref="SelectorRules.MaxWindowDays"/>; posts the
-    /// subscription already has a record of are re-judged whatever their age.</summary>
+    /// <summary>Gets the start of the window for re-evaluating changed posts.</summary>
     public DateTimeOffset? WindowSinceUtc { get; init; }
 
-    /// <summary>Gets who changed it, kept in the selector's history; a host sets it from the caller.</summary>
+    /// <summary>Gets the identity of the person or service responsible for the change.</summary>
     public string? UpdatedBy { get; init; }
 }
 
@@ -43,9 +41,9 @@ public sealed record SelectorUpdateModel
     public int Pending { get; init; }
 }
 
-/// <summary>Declares a new state for a subscription.</summary>
+/// <summary>Represents a requested subscription state.</summary>
 public sealed record SubscriptionStateUpdate
 {
-    /// <summary>Gets the state to move to: <c>active</c> and <c>suspended</c> swap, and <c>archived</c> is final.</summary>
+    /// <summary>Gets the requested state.</summary>
     public required SubscriptionState State { get; init; }
 }

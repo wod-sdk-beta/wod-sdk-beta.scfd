@@ -1,6 +1,6 @@
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.PostExtraction;
 
-/// <summary>Configures the Layer 2 extraction, bound from <see cref="PostExtractionConstants.SectionName"/>.</summary>
+/// <summary>Holds the settings for Layer 2 post extraction.</summary>
 /// <remarks>Extraction queues only for the pairs in <see cref="Wanted"/>, only when the host composes the shared AI
 /// module, and only for posts whose title and text come from sources that allow AI.</remarks>
 public sealed class PostExtractionOptions
@@ -9,8 +9,7 @@ public sealed class PostExtractionOptions
     /// supplies demand; empty queues nothing.</summary>
     public List<PostExtractionWant> Wanted { get; set; } = [];
 
-    /// <summary>Gets or sets the model routes to try in order, each <c>{provider}/{model}</c>; empty takes
-    /// <see cref="PostExtractionConstants.DefaultModel"/>.</summary>
+    /// <summary>Gets or sets the ordered model routes.</summary>
     public string[] Models { get; set; } = [];
 
     /// <summary>Gets or sets a prompt version to pin per use case; a use case absent here takes its production label,

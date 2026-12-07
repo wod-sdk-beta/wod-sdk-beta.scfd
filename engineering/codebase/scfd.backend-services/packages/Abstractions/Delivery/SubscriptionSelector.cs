@@ -5,11 +5,7 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Subjects.Enums;
 
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Delivery;
 
-/// <summary>Represents what a selector subscription follows: Layer 1 tags and sources over one container, as one fixed
-/// boolean form, <c>subjectTypes ∧ (domains ∨ topics) ∧ ¬excludeDomains ∧ ¬excludeTopics ∧ ¬excludeTimeframes ∧ sources</c>.</summary>
-/// <remarks>A client edits this, never a regex or a host filter. <see cref="SelectorRules"/> validates and normalizes it;
-/// <see cref="SubscriptionSelectorMatcher"/> judges a post against it; <c>contract.md</c> § Subscription selectors holds the
-/// wire and the evaluation order.</remarks>
+/// <summary>Represents the tag and source criteria for a selector subscription.</summary>
 public sealed record SubscriptionSelector
 {
     /// <summary>Gets the subject types a post must carry (<c>event</c>, <c>listing</c>); empty means no type clause.</summary>
@@ -41,12 +37,10 @@ public sealed record SubscriptionSelector
 /// <summary>Represents one domain include: a taxonomy node and the descendants that do not count.</summary>
 public sealed record SelectorDomain
 {
-    /// <summary>Gets the taxonomy key, such as <c>style-fashion</c> or <c>business-and-finance/industries/apparel-industry</c>;
-    /// a post tagged at or under it matches.</summary>
+    /// <summary>Gets the taxonomy node included by the selector.</summary>
     public required string Key { get; init; }
 
-    /// <summary>Gets the descendant keys, each strictly under <see cref="Key"/>, whose posts do not match through this
-    /// include. A post that also sits under another node of the include still matches.</summary>
+    /// <summary>Gets the excluded descendant keys of the included node.</summary>
     public IReadOnlyList<string> Except { get; init; } = [];
 }
 
@@ -60,7 +54,7 @@ public sealed record SelectorPostSources
     public IReadOnlyList<SelectorPostSourceRef> Exclude { get; init; } = [];
 }
 
-/// <summary>Represents a reference to a post publisher, a source or a section (pipeline); exactly one id is set.</summary>
+/// <summary>Represents a reference to a post publisher, post source or pipeline section.</summary>
 public sealed record SelectorPostSourceRef
 {
     /// <summary>Gets the post publisher the link's source belongs to.</summary>
@@ -72,7 +66,6 @@ public sealed record SelectorPostSourceRef
     /// <summary>Gets the pipeline whose source and path scope the link must fall in.</summary>
     public Guid? PipelineId { get; init; }
 
-    /// <summary>Gets the opaque defaults an include ref adds to the events of the links it matches, such as
-    /// <c>{"defaultKind":"trade-fair"}</c>; an exclude ref carries none.</summary>
+    /// <summary>Gets the event context defaults associated with this reference.</summary>
     public IReadOnlyDictionary<string, string> Context { get; init; } = new Dictionary<string, string>();
 }

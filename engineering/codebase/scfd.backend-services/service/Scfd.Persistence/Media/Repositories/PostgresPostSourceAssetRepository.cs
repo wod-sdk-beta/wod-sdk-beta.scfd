@@ -21,7 +21,7 @@ public sealed class PostgresPostSourceAssetRepository([FromKeyedServices(ScfdMod
         await using var connection = await database.OpenConnectionAsync(ct);
         await using var command = new NpgsqlCommand("""
             INSERT INTO scfd.source_assets(id,post_source_id,kind,origin_url)
-            SELECT gen_random_uuid(),s.id,'favicon','https://' || s.handle || '/'
+            SELECT scfd.new_uuid_v7(),s.id,'favicon','https://' || s.handle || '/'
             FROM scfd.post_sources s
             WHERE s.family IN ('site','page','structured','render','feed','listing') AND s.state='active'
                 AND s.permission IN ('open','granted') AND s.posture='own_fetch'
@@ -55,7 +55,7 @@ public sealed class PostgresPostSourceAssetRepository([FromKeyedServices(ScfdMod
                             AND position('access_token' in lower(m.value->>'url'))=0))
             )
             INSERT INTO scfd.source_assets(id,post_source_id,kind,origin_url)
-            SELECT gen_random_uuid(),u.post_source_id,'image',u.url FROM urls u
+            SELECT scfd.new_uuid_v7(),u.post_source_id,'image',u.url FROM urls u
             WHERE NOT EXISTS (SELECT 1 FROM scfd.source_assets a WHERE a.post_source_id=u.post_source_id
                 AND a.kind='image' AND a.origin_url=u.url)
             ORDER BY u.post_source_id,u.url LIMIT 500

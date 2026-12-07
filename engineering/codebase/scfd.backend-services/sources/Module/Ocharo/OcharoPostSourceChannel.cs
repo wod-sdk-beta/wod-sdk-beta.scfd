@@ -1,54 +1,54 @@
 namespace WoW.Two.Sdk.Beta.Be.ScfdAdapters.Ocharo;
 
-/// <summary>A publisher channel, access route or corroborating link, with its own collection decision.</summary>
+/// <summary>Represents a reviewed publisher channel, access route or corroborating link.</summary>
 public sealed record OcharoPostSourceChannel
 {
-    /// <summary>The stable channel ID within its publisher.</summary>
+    /// <summary>Gets the stable channel ID within its publisher.</summary>
     public required string Id { get; init; }
 
-    /// <summary>The concrete publisher account's display name, when its channel provisions a distinct source.</summary>
+    /// <summary>Gets the publisher account's display name, when named separately.</summary>
     public string? DisplayName { get; init; }
 
-    /// <summary>The public URL cited by the source review.</summary>
+    /// <summary>Gets the public URL cited by the source review.</summary>
     public required string Url { get; init; }
 
-    /// <summary>The channel's human-readable role, such as market announcements or stand enquiry.</summary>
+    /// <summary>Gets the channel's role, such as market announcements or stand enquiry.</summary>
     public required string Role { get; init; }
 
-    /// <summary>Whether the publisher owns the channel, is related to it, uses it as a cross-check or links an access route.</summary>
+    /// <summary>Gets the channel's relationship to the publisher.</summary>
     public required string Relationship { get; init; }
 
-    /// <summary>Marks the starting URL for researching this publisher. It need not be a collectible feed.</summary>
+    /// <summary>Gets whether the channel is the publisher's primary research reference.</summary>
     public bool Primary { get; init; }
 
-    /// <summary>Reader (an installed reader), provider opt-in, planned reader, manual review or reference.</summary>
+    /// <summary>Gets the channel's review or collection mode.</summary>
     public required string Mode { get; init; }
 
-    /// <summary>The intended collection method, independent of whether a reader is ready.</summary>
+    /// <summary>Gets the intended collection method.</summary>
     public required string Method { get; init; }
 
-    /// <summary>Source-specific collection and interpretation notes.</summary>
+    /// <summary>Gets the source-specific collection and interpretation notes.</summary>
     public required string Plan { get; init; }
 
-    /// <summary>Observed page accessibility during the source review, when individually checked.</summary>
+    /// <summary>Gets the observed page accessibility when the channel was checked.</summary>
     public string? CheckState { get; init; }
 
-    /// <summary>Additional channel context from the source review.</summary>
+    /// <summary>Gets additional channel context from the source review.</summary>
     public string? Note { get; init; }
 
-    /// <summary>The event family announced on this channel, when it represents one known family.</summary>
+    /// <summary>Gets the event family when the channel represents one known family.</summary>
     public string? EventFamily { get; init; }
 
-    /// <summary>The other publisher, when a related or corroborating URL is also indexed there.</summary>
+    /// <summary>Gets the ID of another publisher that shares the related or corroborating URL.</summary>
     public string? RelatedPostPublisherId { get; init; }
 
-    /// <summary>The installed reader key for a reader or provider channel.</summary>
+    /// <summary>Gets the installed reader key for a reader or provider channel.</summary>
     public string? AdapterKey { get; init; }
 
-    /// <summary>Whether default setup includes the channel or it needs explicit publisher selection.</summary>
+    /// <summary>Gets the channel's setup selection policy.</summary>
     public string? Setup { get; init; }
 
-    /// <summary>A distinct runtime URL for an equivalent channel when the adapter requires a canonical profile URL.</summary>
+    /// <summary>Gets the alternate collection URL for the same channel.</summary>
     public string? Seed { get; init; }
 
     internal string PipelineUrl => Seed ?? Url;

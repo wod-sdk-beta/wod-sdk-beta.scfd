@@ -1,9 +1,6 @@
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Pipelines;
 
-/// <summary>Represents a request to declare a pipeline: a standing collection of a source, in a container, with a scope,
-/// schedules and step overrides.</summary>
-/// <remarks>The pipeline's identity is <c>(container, source, scope key)</c>; declaring the same identity twice is a
-/// conflict, so a second consumer joins the first pipeline instead of copying it.</remarks>
+/// <summary>Represents the declaration specification of a pipeline.</summary>
 public sealed record PipelineDeclaration
 {
 
@@ -16,7 +13,7 @@ public sealed record PipelineDeclaration
     /// <summary>Gets the pipeline's display name.</summary>
     public string? Name { get; init; }
 
-    /// <summary>Gets the cadence rows, at most one per work kind.</summary>
+    /// <summary>Gets the schedules for the pipeline's work kinds.</summary>
     public IReadOnlyList<ScheduleDeclaration> Schedules { get; init; } = [];
 
     /// <summary>Gets the changes to the adapter's steps, by step key.</summary>

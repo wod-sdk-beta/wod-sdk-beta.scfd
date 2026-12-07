@@ -166,6 +166,14 @@ INSERT INTO publisher_declared_descriptions (key, description) VALUES
     ('birbir_uz', 'BirBir, a classifieds marketplace whose listings arrive by restricted import and by direct collection.'),
     ('domtut_uz', 'Domtut, a rental listings site whose rentals arrive by import.');
 
+-- Migration 050 derived these legacy keys from the publishers' names when no source carried a catalog key.
+INSERT INTO publisher_declared_descriptions (key, description)
+SELECT alias.legacy_key, declared.description
+FROM (VALUES ('birbir', 'birbir_uz'), ('hata', 'hata_uz'), ('joymee', 'joymee_uz'), ('olx', 'olx_uz'))
+    AS alias(legacy_key, registry_key)
+JOIN publisher_declared_descriptions declared ON declared.key = alias.registry_key
+JOIN scfd.post_publishers publisher ON publisher.key = alias.legacy_key AND lower(publisher.name) = alias.legacy_key;
+
 DO $$
 DECLARE
     undeclared text;

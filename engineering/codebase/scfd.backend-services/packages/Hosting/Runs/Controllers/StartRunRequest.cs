@@ -2,7 +2,7 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Pipelines;
 
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Hosting.Runs.Controllers;
 
-/// <summary>Identifies a pipeline and the work to queue.</summary>
+/// <summary>Represents the request body for queuing a pipeline run.</summary>
 public sealed record StartRunRequest
 {
     /// <summary>Gets the pipeline identifier.</summary>

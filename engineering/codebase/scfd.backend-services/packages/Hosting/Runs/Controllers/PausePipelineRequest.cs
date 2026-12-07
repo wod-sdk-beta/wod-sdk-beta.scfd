@@ -1,6 +1,6 @@
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Hosting.Runs.Controllers;
 
-/// <summary>Changes a pipeline's operator pause switch.</summary>
+/// <summary>Represents the request body for setting a pipeline's pause state.</summary>
 public sealed record PausePipelineRequest
 {
     /// <summary>Gets whether the pipeline should pause.</summary>

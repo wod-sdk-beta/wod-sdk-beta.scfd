@@ -1,6 +1,6 @@
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Engine;
 
-/// <summary>Holds what <see cref="ScfdEngine.UnpauseHostAsync"/> found on a host before it cleared the host's pause.</summary>
+/// <summary>Represents a host's pause state before it was cleared.</summary>
 /// <param name="HostKey">The host.</param>
 /// <param name="Lane">The one lane the write cleared, or null when it cleared every lane of the host.</param>
 /// <param name="AtUtc">When the write ran: a value after it was a pause in force.</param>
@@ -21,7 +21,7 @@ public sealed record HostUnpause(
     public bool WasPaused => HostPausedUntilUtc > AtUtc || RetryAfterUntilUtc > AtUtc || Lanes.Any(lane => lane.PausedUntilUtc > AtUtc);
 }
 
-/// <summary>Holds one host lane's values before <see cref="ScfdEngine.UnpauseHostAsync"/> cleared them.</summary>
+/// <summary>Represents a host lane's pause state before it was cleared.</summary>
 /// <param name="Lane">The lane.</param>
 /// <param name="PausedUntilUtc">The lane's pause (<c>host_lane.paused_until</c>).</param>
 /// <param name="ConsecutiveFailures">The lane's refusals in a row (<c>host_lane.consecutive_failures</c>).</param>

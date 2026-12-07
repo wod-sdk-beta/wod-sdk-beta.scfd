@@ -244,7 +244,7 @@ export interface PostSourceProcessedPostDetailsModel {
 
 /**
  * Mirrors `PostSourceProcessedQuery`: the general query of `POST api/post-sources/{id}/processed/query`, the posts query's
- * shape without its one-post narrowing. `limit` is 1 to 90; the server's default is 30.
+ * shape without its one-post narrowing.
  */
 export type PostSourceProcessedQuery = Omit<PostSourcePostQuery, 'postId'>;
 

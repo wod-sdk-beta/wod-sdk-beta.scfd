@@ -4,8 +4,7 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Runs;
 
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Steps;
 
-/// <summary>Represents what one step execution produced: its outcome, captures, follow-up targets, link evidence and
-/// resource usage.</summary>
+/// <summary>Represents the outcome and output of a step execution.</summary>
 public sealed record StepResult
 {
     /// <summary>Gets what the host answered; <see cref="FetchOutcome.Ok"/> when the step did its work.</summary>

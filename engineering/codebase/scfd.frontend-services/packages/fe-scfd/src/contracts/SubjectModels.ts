@@ -40,7 +40,7 @@ export interface OccurrenceModel {
   readonly id: string;
   /** The edition label a source gave, else the year it starts. */
   readonly label: string;
-  /** `yyyy-MM-dd`; the first day of the month or year at a coarser precision. */
+  /** The occurrence's start. At month or year precision it uses the first day of that period. */
   readonly starts: string;
   readonly ends?: string;
   /** `year`, `month`, `day` or finer. */
@@ -74,7 +74,7 @@ export interface SubjectSummaryModel {
   readonly cadence: Cadence;
   readonly score?: number;
   readonly years: readonly SubjectYearSummaryModel[];
-  /** `yyyy-MM-dd`, when the cadence predicts a next start. */
+  /** The predicted start of the next occurrence, when available. */
   readonly predicted?: string;
   readonly occurrences: number;
   readonly posts: number;
@@ -163,7 +163,7 @@ export interface SubjectSearchQuery {
   readonly type?: SubjectType;
   /** The taxonomy key the primary domain equals or sits under. */
   readonly domain?: string;
-  /** 1 to 100; the server's default is 20. */
+  /** The requested maximum number of subjects. */
   readonly limit?: number;
 }
 
@@ -171,16 +171,16 @@ export interface SubjectSearchQuery {
 export interface SubjectPostsQuery {
   readonly year?: number;
   readonly role?: SubjectRole;
-  /** 1 to 200; the server's default is 50. */
+  /** The requested number of posts per page. */
   readonly limit?: number;
   readonly cursor?: string;
 }
 
-/** The window of a subject calendar, at most 366 days. */
+/** Represents the window of a subject calendar. */
 export interface SubjectCalendarQuery {
-  /** `yyyy-MM-dd`. */
+  /** The window's first day. */
   readonly from: string;
-  /** `yyyy-MM-dd`. */
+  /** The window's last day. */
   readonly to: string;
   readonly domain?: string;
   readonly type?: SubjectType;

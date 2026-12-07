@@ -1,12 +1,11 @@
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Sources.Categories;
 
-/// <summary>Represents one node of a category tree, keyed by its English path.</summary>
+/// <summary>Defines the data of a category tree node.</summary>
 /// <remarks>The parent and the depth follow from the key (<see cref="CategoryKey"/>), so a node cannot name a parent
 /// its key does not start with.</remarks>
 public interface ICategoryNode
 {
-    /// <summary>Gets the category's English path: lowercase kebab-case segments separated by <c>/</c>, such as
-    /// <c>real-estate/apartments</c>.</summary>
+    /// <summary>Gets the category's English path.</summary>
     string Key { get; }
 
     /// <summary>Gets the category's name per locale code, such as <c>uz</c> and <c>ru</c>.</summary>

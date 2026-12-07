@@ -28,7 +28,7 @@ const DefaultCalendarTime = '09:00';
 const DefaultMonthDay = '1';
 
 /** A cron the calendar editor can show: minute, hour, day of month, any month, weekdays. @internal */
-const CronCalendarPattern = /^(\d{1,2})\s+(\d{1,2})\s+(\*|L|\d{1,2})\s+\*\s+(\*|[0-7](?:,[0-7])*)$/i;
+const CronCalendarRegex = /^(\d{1,2})\s+(\d{1,2})\s+(\*|L|\d{1,2})\s+\*\s+(\*|[0-7](?:,[0-7])*)$/i;
 
 /** A time of day as the editor writes it: `09:30`. @internal */
 const TimeOfDayInput = /^([01]\d|2[0-3]):([0-5]\d)$/;
@@ -37,10 +37,10 @@ const TimeOfDayInput = /^([01]\d|2[0-3]):([0-5]\d)$/;
 const MonthDayInput = /^(?:[1-9]|[12]\d|3[01])$/;
 
 /** A duration written as a clock: `1.02:03:04`. @internal */
-const ClockDurationPattern = /^(?:(\d+)\.)?(\d+):(\d+):(\d+(?:\.\d+)?)$/;
+const ClockDurationRegex = /^(?:(\d+)\.)?(\d+):(\d+):(\d+(?:\.\d+)?)$/;
 
 /** An ISO-8601 duration of days, hours, minutes and seconds. @internal */
-const IsoDayDurationPattern = /^P(?:(\d+)D)?(?:T(?:(\d+)H)?(?:(\d+)M)?(?:(\d+(?:\.\d+)?)S)?)?$/;
+const IsoDayDurationRegex = /^P(?:(\d+)D)?(?:T(?:(\d+)H)?(?:(\d+)M)?(?:(\d+(?:\.\d+)?)S)?)?$/;
 
 /** The last minute of an hour. @internal */
 const MaxMinute = 59;
@@ -122,7 +122,7 @@ export function defaultCalendar(): CalendarSchedule {
 
 /** The calendar fields cover one time of day, selected weekdays, or a day in each month. */
 export function readCalendar(cron?: string): CalendarSchedule | undefined {
-  const parts = CronCalendarPattern.exec(cron?.trim() ?? '');
+  const parts = CronCalendarRegex.exec(cron?.trim() ?? '');
   if (!parts) return undefined;
   const [, minute, hour, day, weekdays] = parts;
   if (Number(minute) > MaxMinute || Number(hour) > MaxHour || (day !== CronWildcard && weekdays !== CronWildcard))
@@ -158,7 +158,7 @@ export function calendarCron(calendar: CalendarSchedule) {
 /** Reads the two duration forms the registry and the editor exchange. */
 export function intervalMinutes(value?: string) {
   const count = (part?: string) => Number(part ?? 0);
-  const clock = ClockDurationPattern.exec(value ?? '');
+  const clock = ClockDurationRegex.exec(value ?? '');
   if (clock)
     return (
       count(clock[1]) * MinutesPerDay +
@@ -166,7 +166,7 @@ export function intervalMinutes(value?: string) {
       count(clock[3]) +
       count(clock[4]) / SecondsPerMinute
     );
-  const iso = IsoDayDurationPattern.exec(value ?? '');
+  const iso = IsoDayDurationRegex.exec(value ?? '');
   return iso
     ? count(iso[1]) * MinutesPerDay + count(iso[2]) * MinutesPerHour + count(iso[3]) + count(iso[4]) / SecondsPerMinute
     : undefined;

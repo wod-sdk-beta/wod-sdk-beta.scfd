@@ -50,8 +50,11 @@ public static class SourceCollectionBuilderExtensions
     /// <param name="name">The pipeline's name, unique in the container.</param>
     /// <param name="configure">The pipeline's broker key, request, page limit, detail reads and interval.</param>
     /// <returns>The same builder.</returns>
-    /// <remarks>A pipeline runs on demand through <see cref="ISourceCollectionPipelines.RunAsync"/>; one hosted service runs the
-    /// pipelines that state an interval and nothing else.</remarks>
+    /// <remarks>
+    /// - Set a page limit of 1 to 1,000.
+    /// - Set an automatic run interval of at least one minute, or omit it for on-demand runs.
+    /// - The catalog request comes from code. The configuration section can override the other options.
+    /// </remarks>
     /// <exception cref="InvalidOperationException">A pipeline of the same name is already registered.</exception>
     public static SourceCollectionBuilder AddPipeline<THandler>(this SourceCollectionBuilder builder, string name,
         Action<SourceCollectionPipelineOptions> configure)

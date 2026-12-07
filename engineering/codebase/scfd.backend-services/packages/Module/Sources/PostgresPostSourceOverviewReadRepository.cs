@@ -20,7 +20,7 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Subjects.Enums;
 
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Sources;
 
-/// <summary>Holds the source-level run reads of the summary.</summary>
+/// <summary>Represents a post source's recent run summary.</summary>
 /// <param name="LastSuccessful">The newest completed or partial details run.</param>
 /// <param name="NeedingAttention">The runs that finished in the window and need attention.</param>
 /// <param name="LastNeedingAttentionAt">When the newest of them finished.</param>

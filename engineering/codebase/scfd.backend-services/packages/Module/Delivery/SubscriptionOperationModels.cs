@@ -3,22 +3,19 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Module.Delivery.Enums;
 
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Delivery;
 
-/// <summary>Represents a request to compare a selector subscription's verdicts with a registered filter's over the same
-/// posts, so a shadow period can show where the two disagree before a consumer switches.</summary>
+/// <summary>Represents a comparison request for a subscription selector and a post filter.</summary>
 public sealed record SelectorDiffRequest
 {
     /// <summary>Gets the selector subscription whose current selector is judged.</summary>
     public required Guid SubscriptionId { get; init; }
 
-    /// <summary>Gets the key of the registered post filter to compare against; a tag filter key such as <c>tag:concert</c>
-    /// also counts. An unregistered key is refused.</summary>
+    /// <summary>Gets the key of the post filter to compare against.</summary>
     public required string FilterKey { get; init; }
 
-    /// <summary>Gets the earliest last change of the posts compared; seven days back when omitted, at most
-    /// <see cref="SelectorRules.MaxWindowDays"/> days.</summary>
+    /// <summary>Gets the start of the comparison window, or null to use the operation's default.</summary>
     public DateTimeOffset? SinceUtc { get; init; }
 
-    /// <summary>Gets how many disagreements to list: 1 to 1,000; the counts always cover every post.</summary>
+    /// <summary>Gets the maximum number of disagreements to list.</summary>
     public int Limit { get; init; } = 50;
 
     /// <summary>Gets whether to list disagreements at all; false answers with the counts alone.</summary>
@@ -81,13 +78,14 @@ public sealed record SelectorDiffItem
     /// <summary>Gets the post.</summary>
     public required Guid PostId { get; init; }
 
-    /// <summary>Gets the source of the post's context link as <c>{family}/{handle}</c>, or null when unknown.</summary>
+    /// <summary>Gets the source of the post's context link, or null when unknown.</summary>
+    /// <remarks>The source is represented as <c>{family}/{handle}</c>.</remarks>
     public string? PostSource { get; init; }
 
-    /// <summary>Gets the post's title with contacts replaced, cut to 140 characters.</summary>
+    /// <summary>Gets a redacted excerpt of the post's title.</summary>
     public string? Title { get; init; }
 
-    /// <summary>Gets the English title of the Layer 1 answer, scrubbed and cut the same way, or null.</summary>
+    /// <summary>Gets a redacted excerpt of the English title, or null when unavailable.</summary>
     public string? TitleEn { get; init; }
 
     /// <summary>Gets the filter's verdict: <c>yes</c>, <c>no</c> or <c>undecided</c>.</summary>
@@ -149,8 +147,7 @@ public sealed record SelectorAdoptRequest
     /// <summary>Gets the active selector subscription that adopts the posts.</summary>
     public required Guid IntoSubscriptionId { get; init; }
 
-    /// <summary>Gets the subscriptions whose delivered posts are adopted; each belongs to the same tenant and container as
-    /// the adopter, and none is the adopter.</summary>
+    /// <summary>Gets the identifiers of the subscriptions whose delivered posts are adopted.</summary>
     public required IReadOnlyList<Guid> FromSubscriptionIds { get; init; }
 
     /// <summary>Gets whether to count what would be written and roll it back.</summary>

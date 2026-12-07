@@ -5,6 +5,7 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Testing.Delivery;
 using WoW.Two.Sdk.Beta.Be.Scfd.Testing.Posts;
 using WoW.Two.Sdk.Beta.Be.Scfd.Testing.Registration;
 using WoW.Two.Sdk.Beta.Be.ScfdAdapters.Ocharo;
+using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostPublishers.Models;
 
 namespace ScfdAdapters.Tests.Unit.Ocharo;
 
@@ -76,7 +77,7 @@ public sealed class OcharoPostPublisherRuleTests
         var setup = Value(await provisioner.EnsureAsync(postPublisherIds: ["afisha"]));
         Guid postSourceId = setup.PostSources[0].PostSourceId;
 
-        var operatorPublisher = Value(await registry.DeclarePostPublisherAsync(new() { Key = "operators_own_publisher", Name = "Operator's own publisher", Description = "A publisher the operator declared." }));
+        var operatorPublisher = Value(await registry.DeclarePostPublisherAsync(new() { Logo = PostPublisherTestLogo.Svg, Key = "operators_own_publisher", Name = "Operator's own publisher", Description = "A publisher the operator declared." }));
         Value(await registry.UpdatePostSourceAsync(postSourceId, new() { PostPublisherId = operatorPublisher.Id }));
         Value(await provisioner.EnsureAsync(postPublisherIds: ["afisha"]));
 
@@ -127,7 +128,7 @@ public sealed class OcharoPostPublisherRuleTests
     public async Task Setup_keys_a_publisher_by_its_registry_id_and_reuses_the_key_under_any_name()
     {
         var registry = new FakeRegistrationBroker();
-        var kept = Value(await registry.DeclarePostPublisherAsync(new() { Key = "afisha", Name = "Our Afisha", Description = "Our event listings." }));
+        var kept = Value(await registry.DeclarePostPublisherAsync(new() { Logo = PostPublisherTestLogo.Svg, Key = "afisha", Name = "Our Afisha", Description = "Our event listings." }));
 
         Value(await Provisioner(registry).EnsureAsync(postPublisherIds: ["afisha", "caex"]));
 

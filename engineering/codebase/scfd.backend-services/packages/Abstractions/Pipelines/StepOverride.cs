@@ -1,7 +1,6 @@
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Pipelines;
 
-/// <summary>Represents a pipeline's change to one step of its adapter's plan: on or off, a lane or a stricter cap.</summary>
-/// <remarks>The engine keeps the result inside the source's policy, so an override narrows and never widens.</remarks>
+/// <summary>Represents a pipeline's overrides for one adapter step.</summary>
 public sealed record StepOverride
 {
     /// <summary>Gets whether an optional step runs; the adapter's default when null.</summary>

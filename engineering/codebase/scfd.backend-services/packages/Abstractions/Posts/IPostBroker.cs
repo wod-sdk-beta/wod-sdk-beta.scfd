@@ -9,6 +9,10 @@ namespace WoW.Two.Sdk.Beta.Be.Scfd.Posts;
 public interface IPostBroker
 {
     /// <summary>Stores changed content and its extraction atomically with subscription events.</summary>
+    /// <remarks>
+    /// A changed content projection creates a capture. Matching content can still refresh link evidence, scheduling and
+    /// state. Stale observations return the existing post.
+    /// </remarks>
     Task<Result<CaptureSaveResult>> SaveCaptureAsync(Guid postSourceId, Guid? runId, Capture capture, PostEnvelope envelope, CancellationToken cancellationToken = default);
     /// <summary>Applies existence evidence to a source-local link and rolls up the post state.</summary>
     Task<Result<PostModel>> ObserveLinkAsync(Guid postSourceId, LinkObservation observation, Guid? runId = null, CancellationToken cancellationToken = default);

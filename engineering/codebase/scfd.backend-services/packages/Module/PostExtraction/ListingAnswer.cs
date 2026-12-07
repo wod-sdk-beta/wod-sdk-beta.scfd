@@ -3,17 +3,11 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Module.Tagging;
 
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.PostExtraction;
 
-/// <summary>Represents an <c>extract-listing@2</c> answer as the schema states it: the facts of one listing, a real-estate ad
-/// first, widened from a housing app's classification fields minus every contact (no name, phone, registration date or confidence).</summary>
+/// <summary>Represents the extracted facts of a listing.</summary>
 /// <remarks>
-///   - a required field with an unstated fact is <c>null</c>, <c>unknown</c>, <c>false</c> or <c>[]</c> as the field says, and
-///     every pick but <c>invalid</c> and <c>relation.status</c> allows <c>unsure</c>, which the check flags (scfd-entity-model #9)
-///   - a nullable pick is <c>null</c> when the post says nothing and <c>unsure</c> when it says something the model cannot read
-///   - <c>item</c> keeps today's path for the unit and building facts the subject layer reads (<c>rooms</c>, <c>floor</c>,
-///     <c>floors</c>, <c>building</c>, <c>areaM2</c> now <c>{total, living, kitchen}</c>); <c>brand</c> and <c>model</c> are gone
-///   - the price, each rental-term claim and each landmark carry a verbatim quote the check keeps or drops
-///   - <c>rentalTerms</c> stays <c>null</c> but for a rent offer under <c>real-estate</c>; a term's <c>status</c> reads
-///     <c>absent</c> for a stated absence ("no commission"), <c>unknown</c> for silence
+/// - nullable choices use <c>null</c> when unstated. Where available, <c>unsure</c> marks an unclear claim.
+/// - the price, rental-term claims and landmarks carry quoted evidence
+/// - a rental term is <c>absent</c> for a stated absence and <c>unknown</c> for silence
 /// </remarks>
 /// <param name="Title">A short title in the post's own words.</param>
 /// <param name="CategoryPath">The source's own category path.</param>
@@ -75,7 +69,7 @@ internal enum ListingKind
     Unsure,
 }
 
-/// <summary>Describes the advertised use and physical level of the part being offered.</summary>
+/// <summary>Represents the advertised use and physical level of the space.</summary>
 internal sealed record ListingSpace(ListingSpaceUse? Use, ListingSpaceLevel? Level, ListingCommercialKind? CommercialKind,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? LevelEvidence = null);
 
@@ -278,7 +272,7 @@ internal enum ListingLandmarkType
     Unsure,
 }
 
-/// <summary>Represents who offers it, by kind only: no name, phone, contact or registration date is part of the answer.</summary>
+/// <summary>Represents the kind of party offering the listing.</summary>
 internal sealed record ListingAuthor(ListingAuthorKind Kind);
 
 /// <summary>Refers to who offers the listing.</summary>
@@ -336,8 +330,7 @@ internal sealed record ListingUtilities(ListingUtilitiesBilling Billing);
 /// stated size.</summary>
 internal sealed record ListingCommission(decimal? Amount, ListingCurrency? Currency, decimal? Percent, decimal? RentMultiple);
 
-/// <summary>Represents the five rental terms of <c>extract-listing@2</c>, each with its evidence: the four of
-/// <c>rental-terms@2</c> with lowercase currency and unit enums, and the commission.</summary>
+/// <summary>Represents a listing's rental terms and their evidence.</summary>
 internal sealed record ListingRentalTerms(
     RentalTerm<ListingDeposit> Deposit,
     RentalTerm<ListingAdvance> AdvanceRent,

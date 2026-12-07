@@ -1,12 +1,12 @@
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Tenants;
 
-/// <summary>Represents a registered tenant: who holds keys, containers and subscriptions.</summary>
+/// <summary>Represents a tenant registered with SCFD.</summary>
 public sealed record TenantModel
 {
     /// <summary>Gets the tenant's identifier.</summary>
     public required Guid Id { get; init; }
 
-    /// <summary>Gets the tenant's normalized handle, unique across the instance.</summary>
+    /// <summary>Gets the tenant's stable handle.</summary>
     public required string Slug { get; init; }
 
     /// <summary>Gets the tenant's display name.</summary>

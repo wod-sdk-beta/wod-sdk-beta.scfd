@@ -2,7 +2,7 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Steps.Enums;
 
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Steps;
 
-/// <summary>Reports the result of one operation inside a work item.</summary>
+/// <summary>Represents the result of one operation in a work item.</summary>
 /// <param name="Status">How the operation ended.</param>
 /// <param name="Input">The number of inputs, when measured.</param>
 /// <param name="Output">The number of outputs, when measured.</param>

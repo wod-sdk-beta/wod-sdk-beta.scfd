@@ -30,7 +30,7 @@ internal sealed record SelectorScope(IReadOnlyDictionary<Guid, Guid> PostPublish
 /// <param name="IsUnmatched">Whether the log's newest content event of the post is <c>post.unmatched</c>.</param>
 internal sealed record SelectorCandidate(Guid PostId, bool WasSeen, bool IsUnmatched);
 
-/// <summary>Represents the verdict as <c>scfd.subscription_event.matched</c> stores it.</summary>
+/// <summary>Represents the stored selector verdict.</summary>
 /// <param name="SelectorVersion">The version of the selector that judged the revision.</param>
 /// <param name="Verdict">What the selector said.</param>
 /// <param name="Clauses">The clauses behind the verdict.</param>

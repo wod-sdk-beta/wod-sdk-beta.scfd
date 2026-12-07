@@ -1,17 +1,17 @@
 namespace WoW.Two.Sdk.Beta.Be.ScfdAdapters.Ocharo;
 
-/// <summary>One explicitly provisioned private Ocharo workspace, with no secrets in the result.</summary>
+/// <summary>Represents the result of provisioning Ocharo sources and subscriptions.</summary>
 /// <param name="TenantId">The Ocharo tenant.</param>
 /// <param name="PostSources">The pipelines and filtered pull routes.</param>
 public sealed record OcharoSetup(Guid TenantId, IReadOnlyList<OcharoPostSourceRegistration> PostSources)
 {
-    /// <summary>Gets the tenant's <c>ocharo-events</c> selector subscription when setup was asked for it, else null.</summary>
+    /// <summary>Gets the tenant's selector subscription ID, when included in setup.</summary>
     public Guid? SelectorSubscriptionId { get; init; }
 
-    /// <summary>Gets the version of that subscription's selector as it stands, from 1; null when setup was not asked for it.</summary>
+    /// <summary>Gets the selector subscription's current version, when included in setup.</summary>
     public int? SelectorVersion { get; init; }
 
-    /// <summary>Gets the keys (<c>ocharo.{postPublisherId}</c>) of the catalog entries a setup that named no publisher left alone because the instance
-    /// turned them off; empty when none was skipped.</summary>
+    /// <summary>Gets the keys of the catalog entries skipped by setup.</summary>
+    /// <remarks>Keys use the form <c>ocharo.{postPublisherId}</c>.</remarks>
     public IReadOnlyList<string> Skipped { get; init; } = [];
 }

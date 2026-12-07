@@ -496,7 +496,7 @@ internal sealed class SourceFetchHandler(
         internal IFetchTransportLease? Route { get; set; }
     }
 
-    /// <summary>Holds what a paced request's locked step produced: a refusal to return, or the start it reserved.</summary>
+    /// <summary>Represents either a reserved start time or a refusal for a paced request.</summary>
     private sealed record Reservation(HttpResponseMessage? Failure, DateTimeOffset Start = default, ResponseValidators? Validators = null,
         bool IsSharedCache = false);
 

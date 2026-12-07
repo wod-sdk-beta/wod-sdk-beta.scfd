@@ -22,7 +22,7 @@ public sealed class PipelineAutoOff(
     TimeProvider clock,
     ILogger<PipelineAutoOff> logger)
 {
-    /// <summary>Holds the largest failed-run count a pipeline or the host may set.</summary>
+    /// <summary>Holds the maximum allowed threshold for consecutive failed runs.</summary>
     public const int MaxAfter = 1000;
 
     /// <summary>Holds the work kinds that count and turn off, as the SQL list the verb's five kinds spell.</summary>
@@ -231,7 +231,7 @@ public sealed class PipelineAutoOff(
     }
 }
 
-/// <summary>Holds a pipeline's failed-run threshold, its failed runs in a row so far and the turn-off in force.</summary>
+/// <summary>Represents a pipeline's automatic schedule turn-off state.</summary>
 /// <param name="After">The failed runs in a row that turn its collecting schedules off; <c>0</c> never does.</param>
 /// <param name="IsFromDefault">Whether <paramref name="After"/> is the host's value, because the pipeline has none of its own.</param>
 /// <param name="Failures">The failed runs in a row so far.</param>

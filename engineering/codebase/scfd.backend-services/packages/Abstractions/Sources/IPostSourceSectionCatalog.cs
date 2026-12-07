@@ -7,7 +7,7 @@ public interface IPostSourceSectionCatalog
     IReadOnlyList<PostSourceSectionDefinition> Sections(PostSourceModel source);
 }
 
-/// <summary>Names an adapter-owned section and its locale and entry point.</summary>
+/// <summary>Represents a source section's label, locale and entry point.</summary>
 public sealed record PostSourceSectionDefinition(string Label, string Url, string Locale)
 {
     /// <summary>Gets the stable Posts filter value shared by language variants of this section.</summary>
@@ -24,7 +24,7 @@ public sealed record PostSourceSectionDefinition(string Label, string Url, strin
     public SectionImpliedTags? ImpliedTags { get; init; }
 }
 
-/// <summary>Declares what a source section implies about every post it supplies: the subject type and one taxonomy node.</summary>
+/// <summary>Represents a section's implied subject type and taxonomy node.</summary>
 /// <remarks>Example: an OLX apartment rental catalog implies <c>listing</c> under <c>real-estate/apartments</c>. The node is a
 /// key of the host's taxonomy; a host whose taxonomy lacks it ignores the declaration and tags the post as usual.</remarks>
 /// <param name="SubjectType">The subject type, <c>event</c> or <c>listing</c>.</param>

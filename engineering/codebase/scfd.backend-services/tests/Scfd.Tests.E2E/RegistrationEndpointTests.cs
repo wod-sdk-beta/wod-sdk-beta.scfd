@@ -2,8 +2,11 @@ using System.Net;
 using System.Text;
 using System.Text.Json;
 using AwesomeAssertions;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 using Scfd.Tests.Shared;
 using WoW.Two.Sdk.Beta.Be.Foundation.Results;
+using WoW.Two.Sdk.Beta.Be.Scfd.Module.Persistence;
 using WoW.Two.Sdk.Beta.Be.Scfd.Registration;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
 using WoW.Two.Sdk.Beta.Be.Scfd.Testing.Registration;
@@ -66,6 +69,29 @@ public sealed class RegistrationEndpointTests(ScfdApiFixture fixture)
         using var posted = await PostAsync(client, "/api/post-publishers", """{"key":"posted","name":"Posted","description":null}""");
 
         posted.StatusCode.Should().Be(HttpStatusCode.NotFound);
+    }
+
+    [Fact]
+    public async Task GetPostPublishers_ShouldReturnTheFilesLogoId_WhenAPublisherHasOne()
+    {
+        var declarer = new HostSourceDeclarer(fixture.Host.Services);
+        var publisherId = await declarer.PublisherIdAsync($"publisher_{Unique()}");
+        var logoFileId = Guid.NewGuid();
+        await using (var scope = fixture.Host.Services.CreateAsyncScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<ScfdDbContext>();
+            var publisher = await db.PostPublishers.SingleAsync(row => row.Id == publisherId);
+            publisher.LogoFileId.Should().BeNull();
+            publisher.LogoFileId = logoFileId;
+            await db.SaveChangesAsync();
+        }
+
+        using var client = fixture.CreateClient(ScfdApiFixture.OperatorKey);
+        using var response = await client.GetAsync("/api/post-publishers");
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        var publisherJson = (await DataAsync(response)).EnumerateArray()
+            .Single(row => row.GetProperty("id").GetGuid() == publisherId);
+        publisherJson.GetProperty("logoFileId").GetGuid().Should().Be(logoFileId);
     }
 
     [Fact]

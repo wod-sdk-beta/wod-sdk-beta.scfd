@@ -4,27 +4,25 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Sources.Collection;
 
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Collection.Pipelines;
 
-/// <summary>Configures one named pipeline: the code's values first, then the section <c>Sources:Pipelines:{name}</c>.</summary>
-/// <remarks>The section sets <see cref="Source"/>, <see cref="MaxPages"/>, <see cref="Details"/> and <see cref="Interval"/>;
-/// the request stays in code.</remarks>
+/// <summary>Holds catalog collection options for a source pipeline.</summary>
 public sealed class SourceCollectionPipelineOptions
 {
-    /// <summary>The configuration section that holds one subsection per pipeline name.</summary>
+    /// <summary>Holds the configuration section prefix for named source pipelines.</summary>
     public const string SectionPrefix = "Sources:Pipelines";
 
     /// <summary>Gets or sets the key of the registry's broker, such as <c>olx-uz</c>.</summary>
     public string Source { get; set; } = string.Empty;
 
-    /// <summary>Gets or sets the catalog request the pipeline walks; its cursor is ignored.</summary>
+    /// <summary>Gets or sets the pipeline's catalog request.</summary>
     public SourceGetAllRequest? Request { get; set; }
 
-    /// <summary>Gets or sets the most catalog pages one run reads, from 1 to 1,000.</summary>
+    /// <summary>Gets or sets the maximum number of catalog pages per run.</summary>
     public int MaxPages { get; set; } = 1;
 
     /// <summary>Gets or sets whether each new ad is read in full before the handler gets it.</summary>
     public bool Details { get; set; } = true;
 
-    /// <summary>Gets or sets how often the pipeline runs on its own, at least a minute; <see langword="null"/> runs it on demand only.</summary>
+    /// <summary>Gets or sets the automatic run interval, or null for on-demand runs.</summary>
     public TimeSpan? Interval { get; set; }
 
     internal static void Bind(IConfigurationSection? section, SourceCollectionPipelineOptions options)

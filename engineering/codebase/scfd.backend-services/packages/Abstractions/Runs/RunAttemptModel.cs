@@ -2,7 +2,7 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Runs.Enums;
 
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Runs;
 
-/// <summary>Records one claim of a run step.</summary>
+/// <summary>Represents one claim of a run step.</summary>
 /// <param name="WorkItemId">The work item this attempt tried.</param>
 /// <param name="Step">The step that ran.</param>
 /// <param name="Target">The catalog or listing it tried.</param>

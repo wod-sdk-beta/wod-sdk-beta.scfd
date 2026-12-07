@@ -68,7 +68,8 @@ internal static class RegistrationMapper
         Key = publisher.Key,
         Name = publisher.Name,
         Description = publisher.Description,
-        IsDeclared = publisher.IsDeclared,
+        LogoFileId = publisher.LogoFileId,
+        IsRegistered = publisher.IsRegistered,
         CreatedAt = publisher.CreatedAt,
         UpdatedAt = publisher.UpdatedAt,
     };

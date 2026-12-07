@@ -27,7 +27,6 @@
     <Using Include="WoW.Two.Sdk.Beta.Be.Scfd.Sources.Challenges" />
     <Using Include="WoW.Two.Sdk.Beta.Be.Scfd.Sources.Rendering" />
     <Using Include="WoW.Two.Sdk.Beta.Be.Scfd.Sources.Readers" />
-    <Using Include="WoW.Two.Sdk.Beta.Be.Scfd.Sources.Common" />
     <Using Include="WoW.Two.Sdk.Beta.Be.Scfd.Collection.Fetching" />
     <Using Include="WoW.Two.Sdk.Beta.Be.Scfd.Collection.Rendering" />
     <Using Include="WoW.Two.Sdk.Beta.Be.Scfd.Collection.Pipelines" />

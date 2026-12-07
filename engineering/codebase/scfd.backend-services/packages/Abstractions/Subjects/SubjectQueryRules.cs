@@ -8,7 +8,7 @@ namespace WoW.Two.Sdk.Beta.Be.Scfd.Subjects;
 /// service and the fake refuse the same requests: filters are trimmed and lowercased, then checked.</summary>
 public static partial class SubjectQueryRules
 {
-    /// <summary>Holds the longest search text.</summary>
+    /// <summary>Holds the longest allowed search text length.</summary>
     public const int MaxQueryLength = 300;
 
     /// <summary>Holds the earliest year a post filter takes.</summary>

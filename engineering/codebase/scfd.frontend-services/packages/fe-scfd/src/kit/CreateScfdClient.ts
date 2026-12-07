@@ -156,6 +156,8 @@ export interface ScfdClient extends RegistryClient {
   /**
    * Reads one keyset page of a source's runs across its pipelines, newest queued first, filtered on the server, with
    * the source's whole-history counts per pipeline. Absent on a client that predates the read.
+   * Supply any time bounds as ISO 8601 instants. When both are set, `to` must be after `from`.
+   * The server clamps the page size to 1 through `PostSourceRunLimits.max` and uses its default when omitted.
    */
   listPostSourceRuns?(
     postSourceId: string,
@@ -196,13 +198,13 @@ export interface ScfdClient extends RegistryClient {
     isTurnedOn: boolean,
     signal?: AbortSignal,
   ): Promise<Result<CatalogPostSourceModel, ApiFailure>>;
-  /** Sets a source's display name and publisher. */
+  /** Updates a source. When both model processing fields are supplied, `modelProcessing` governs and `isAiAllowed` must agree. */
   updatePostSource(
     postSourceId: string,
     body: PostSourceUpdate,
     signal?: AbortSignal,
   ): Promise<Result<PostSourceModel, ApiFailure>>;
-  /** Sets the gap between two page reads of a source's host; answers with the source's health. */
+  /** Sets the gap between two page reads of a source's host, from 1000 to 60000 ms. Returns the source's health. */
   setPostSourceReading(
     postSourceId: string,
     body: PostSourceReadingUpdate,
@@ -225,7 +227,7 @@ export interface ScfdClient extends RegistryClient {
   /**
    * Reads a post's revisions, newest first; empty for a post older than revision tracking. */
   listPostRevisions(postId: string, signal?: AbortSignal): Promise<Result<readonly PostRevisionModel[], ApiFailure>>;
-  /** Reads one page of a source's processed posts under the general query: search, filters, sort and facets. */
+  /** Searches, filters and sorts a source's processed posts. The accepted page sizes are in `PostSourceProcessedLimits`. */
   queryPostSourceProcessed?(
     postSourceId: string,
     query: PostSourceProcessedQuery,

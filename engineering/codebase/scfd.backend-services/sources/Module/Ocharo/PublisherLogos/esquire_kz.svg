@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <title>Esquire Kazakhstan</title>
+  <rect width="64" height="64" rx="14" fill="#4A4E65"/>
+  <g transform="translate(9.05 16.7) scale(2.55)" fill="none" stroke="#FFFFFF"
+     stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M7 1H1v10h6M1 6h5"/>
+    <path d="M1 1v10M7 1 1 6l6 5" transform="translate(10 0)"/>
+  </g>
+</svg>

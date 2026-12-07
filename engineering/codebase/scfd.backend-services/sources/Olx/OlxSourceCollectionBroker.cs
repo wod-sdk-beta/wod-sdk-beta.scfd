@@ -43,6 +43,10 @@ public sealed partial class OlxSourceCollectionBroker : StaticSourceCollectionBr
     protected override TimeSpan? MinDelay => TimeSpan.FromSeconds(2);
 
     /// <inheritdoc />
+    /// <remarks>
+    /// - Read a category from <see cref="OlxExternalCategories"/> with an optional region slug such as <c>tashkent</c>.
+    /// - To use other filters, supply a saved catalog URL with the filters in the URL.
+    /// </remarks>
     public Task<Result<SourceCollectionPage>> GetAllAsync(OlxGetAllRequest request, CancellationToken cancellationToken = default) =>
         base.GetAllAsync(request, cancellationToken);
 

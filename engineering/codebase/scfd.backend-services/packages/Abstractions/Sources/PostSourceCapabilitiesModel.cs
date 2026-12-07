@@ -2,7 +2,7 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Pipelines;
 
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Sources;
 
-/// <summary>Describes the installed implementation selected for a visible source on this runtime.</summary>
+/// <summary>Represents the capabilities of a source's installed adapter.</summary>
 public sealed record PostSourceCapabilitiesModel
 {
     /// <summary>Gets the source whose capabilities were resolved.</summary>

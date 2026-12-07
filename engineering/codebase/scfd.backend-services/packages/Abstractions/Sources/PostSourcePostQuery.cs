@@ -2,13 +2,13 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Sources.Enums;
 
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Sources;
 
-/// <summary>Search, general filters and order for one source's posts.</summary>
+/// <summary>Represents a query for a source's posts.</summary>
 public sealed record PostSourcePostQuery
 {
-    /// <summary>The initial and minimum adaptive batch used by the console.</summary>
+    /// <summary>Holds the default number of posts per page.</summary>
     public const int DefaultLimit = 30;
 
-    /// <summary>The largest continuation page.</summary>
+    /// <summary>Holds the maximum number of posts per continuation page.</summary>
     public const int MaxLimit = 90;
 
     /// <summary>Gets the case-insensitive text to find in the post's title or text.</summary>
@@ -31,30 +31,30 @@ public sealed record PostSourcePostQuery
     public Guid? PostId { get; init; }
 }
 
-/// <summary>A choice exposed by a source's facet definition.</summary>
+/// <summary>Represents an available value of a source facet.</summary>
 /// <param name="Value">The stable value to send when selected.</param>
 /// <param name="Label">The name shown to the operator.</param>
 public sealed record PostSourcePostFilterOption(string Value, string Label);
 
-/// <summary>Declares a facet over stored posts. Empty options are discovered from the source's posts.</summary>
+/// <summary>Represents a source's facet definition.</summary>
 /// <param name="Key">The stable facet identifier.</param>
 /// <param name="Label">The name shown to the operator.</param>
 /// <param name="Options">Known choices, including choices whose current count is zero.</param>
 public sealed record PostSourcePostFilterDefinition(string Key, string Label, IReadOnlyList<PostSourcePostFilterOption> Options);
 
-/// <summary>The available choices and counts for one facet.</summary>
+/// <summary>Represents the available choices and counts for one facet.</summary>
 /// <param name="Key">The stable facet identifier.</param>
 /// <param name="Label">The name shown to the operator.</param>
 /// <param name="Options">Choices counted under the search and every other selected facet, in a fixed order.</param>
 public sealed record PostSourcePostFacet(string Key, string Label, IReadOnlyList<PostSourcePostFacetOption> Options);
 
-/// <summary>One facet choice with its server-computed count.</summary>
+/// <summary>Represents a facet choice and its count of matching posts.</summary>
 /// <param name="Value">The value to send when selected.</param>
 /// <param name="Label">The name shown to the operator.</param>
 /// <param name="Count">The number of matching posts before pagination.</param>
 public sealed record PostSourcePostFacetOption(string Value, string Label, int Count);
 
-/// <summary>A page of a source's matching posts with counts for the full search.</summary>
+/// <summary>Represents a page of a source's matching posts and search counts.</summary>
 /// <param name="Items">The matching posts, in the selected order.</param>
 /// <param name="NextCursor">The next page token, or null at the end.</param>
 /// <param name="Matched">The number of posts matching the search and the filters.</param>

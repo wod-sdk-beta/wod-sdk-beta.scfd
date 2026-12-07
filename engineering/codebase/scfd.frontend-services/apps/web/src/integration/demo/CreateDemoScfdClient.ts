@@ -314,13 +314,13 @@ export function createDemoScfdClient(): ScfdClient {
   const tenantId = fixed(1);
   const ago = (minutes: number) => new Date(Date.now() - minutes * 60_000).toISOString();
   const tenants = [{ id: tenantId, slug: 'ocharo', name: 'Ocharo', state: 'active', createdAtUtc: ago(60 * 24 * 30) }];
-  /** A publisher declared at `at` and not saved since. */
-  const declaredAt = (at: string) => ({ isDeclared: true, createdAt: at, updatedAt: at });
+  /** A publisher registered at `at` and not saved since. */
+  const registeredAt = (at: string) => ({ isRegistered: true, createdAt: at, updatedAt: at });
   const publishers: PostPublisherModel[] = DemoPublishers.map((publisher, index) => ({
     id: fixed(100 + index),
     key: demoKeyOf(publisher.name),
     ...publisher,
-    ...declaredAt(ago(60 * 24 * 30)),
+    ...registeredAt(ago(60 * 24 * 30)),
   }));
   /** The id of the publisher of this name, declared on first use, as the service files a set-up source under its site's. */
   const postPublisherId = (name: string) => {
@@ -334,7 +334,7 @@ export function createDemoScfdClient(): ScfdClient {
       ),
       name,
       description: 'Events and announcements.',
-      ...declaredAt(now()),
+      ...registeredAt(now()),
     };
     publishers.push(row);
     return row.id;

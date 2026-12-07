@@ -1,38 +1,38 @@
 namespace WoW.Two.Sdk.Beta.Be.ScfdAdapters.Ocharo;
 
-/// <summary>One publisher or operator. Shared hosting does not establish shared ownership.</summary>
+/// <summary>Represents a post publisher in the Ocharo source inventory.</summary>
 public sealed record OcharoPostPublisher
 {
-    /// <summary>The stable publisher ID from the source inventory, lowercase snake_case: the post publisher's key.</summary>
+    /// <summary>Gets the publisher's key in the inventory.</summary>
     public required string Id { get; init; }
 
-    /// <summary>The reviewed publisher name. It identifies the publisher: setup and selectors match publishers by it.</summary>
+    /// <summary>Gets the publisher's name.</summary>
     public required string Name { get; init; }
 
-    /// <summary>What the publisher is, in one line: the post publisher's description.</summary>
+    /// <summary>Gets the publisher's description.</summary>
     public required string Description { get; init; }
 
-    /// <summary>The shortlist order for Ocharo, independent of automation readiness.</summary>
+    /// <summary>Gets the publisher's shortlist rank.</summary>
     public required int Rank { get; init; }
 
-    /// <summary>The Ocharo priority tier.</summary>
+    /// <summary>Gets the publisher's priority tier.</summary>
     public required string Tier { get; init; }
 
-    /// <summary>The publisher's evidence role, such as organizer, venue or ticket seller.</summary>
+    /// <summary>Gets the publisher's evidence role, such as organizer, venue or ticket seller.</summary>
     public required string SourceType { get; init; }
 
-    /// <summary>The reviewed geographic and subject coverage.</summary>
+    /// <summary>Gets the publisher's geographic and subject coverage.</summary>
     public required string Coverage { get; init; }
 
-    /// <summary>Why the publisher belongs in the shortlist.</summary>
+    /// <summary>Gets the reason for including the publisher in the shortlist.</summary>
     public required string Rationale { get; init; }
 
-    /// <summary>Known recurring event families; these do not imply future dates.</summary>
+    /// <summary>Gets the publisher's recurring event families.</summary>
     public required IReadOnlyList<string> EventFamilies { get; init; }
 
-    /// <summary>Known upstream publisher IDs for an aggregator. They keep independent identities.</summary>
+    /// <summary>Gets the keys of the upstream publishers.</summary>
     public required IReadOnlyList<string> Aggregates { get; init; }
 
-    /// <summary>The publisher's owned, related, cross-check and reference channels.</summary>
+    /// <summary>Gets the publisher's cataloged channels.</summary>
     public required IReadOnlyList<OcharoPostSourceChannel> Channels { get; init; }
 }

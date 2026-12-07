@@ -2,8 +2,7 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
 
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Sources.Models;
 
-/// <summary>Represents one processed post as the overview reads it: the post with its answers still unpriced, and the inference
-/// attempt each answer names for its cost.</summary>
+/// <summary>Represents a processed post with its inference attempt references.</summary>
 internal sealed record ProcessedPostModel
 {
     /// <summary>Gets the post with its answers still unpriced.</summary>
@@ -15,6 +14,7 @@ internal sealed record ProcessedPostModel
     /// <summary>Gets the attempt that made the extraction answer, or null when it names none.</summary>
     public AttemptKeyModel? ExtractionInference { get; init; }
 
-    /// <summary>Gets the stored extraction answer as JSON text, or null when the post has none.</summary>
+    /// <summary>Gets the stored extraction answer, or null when the post has none.</summary>
+    /// <remarks>The answer is represented as JSON text.</remarks>
     public string? ExtractionAnswer { get; init; }
 }
