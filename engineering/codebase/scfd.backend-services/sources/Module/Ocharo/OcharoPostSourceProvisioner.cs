@@ -3,14 +3,14 @@ using WoW.Two.Sdk.Beta.Be.Foundation.Results;
 using WoW.Two.Sdk.Beta.Be.Scfd.Delivery;
 using WoW.Two.Sdk.Beta.Be.Scfd.Extraction;
 using WoW.Two.Sdk.Beta.Be.Scfd.Pipelines;
-using WoW.Two.Sdk.Beta.Be.Scfd.PostPublishers;
+using WoW.Two.Sdk.Beta.Be.Scfd.PostPublishers.Models;
 using WoW.Two.Sdk.Beta.Be.Scfd.Registration;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
-using WoW.Two.Sdk.Beta.Be.ScfdAdapters.PostPublishers;
 using WoW.Two.Sdk.Beta.Be.Scfd.Tenants;
+using WoW.Two.Sdk.Beta.Be.ScfdAdapters.Module.PostPublishers;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module.Registration;
 
-namespace WoW.Two.Sdk.Beta.Be.ScfdAdapters.Ocharo;
+namespace WoW.Two.Sdk.Beta.Be.ScfdAdapters.Module.Ocharo;
 
 /// <summary>Explicitly registers reviewed channels; existing operator settings are preserved.</summary>
 public sealed class OcharoPostSourceProvisioner

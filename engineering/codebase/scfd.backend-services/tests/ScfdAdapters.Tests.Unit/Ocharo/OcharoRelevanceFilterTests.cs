@@ -1,6 +1,7 @@
 using AwesomeAssertions;
 using WoW.Two.Sdk.Beta.Be.Scfd.Extraction;
-using WoW.Two.Sdk.Beta.Be.ScfdAdapters.Ocharo;
+using WoW.Two.Sdk.Beta.Be.ScfdAdapters.Module.Ocharo;
+using OcharoFashionFilter = WoW.Two.Sdk.Beta.Be.ScfdAdapters.Module.Ocharo.OcharoFashionFilter;
 
 namespace ScfdAdapters.Tests.Unit.Ocharo;
 

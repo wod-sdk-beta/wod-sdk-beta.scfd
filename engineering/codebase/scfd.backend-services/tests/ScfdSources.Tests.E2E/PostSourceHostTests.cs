@@ -12,7 +12,7 @@ using WoW.Two.Sdk.Beta.Be.Foundation.Results;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
 using WoW.Two.Sdk.Beta.Be.Scfd.Testing.Registration;
 using WoW.Two.Sdk.Beta.Be.ScfdAdapters.Instagram;
-using WoW.Two.Sdk.Beta.Be.ScfdAdapters.Ocharo;
+using WoW.Two.Sdk.Beta.Be.ScfdAdapters.Module.Ocharo;
 using WoW.Two.Sdk.Beta.Be.Testing;
 
 namespace ScfdSources.Tests.E2E;

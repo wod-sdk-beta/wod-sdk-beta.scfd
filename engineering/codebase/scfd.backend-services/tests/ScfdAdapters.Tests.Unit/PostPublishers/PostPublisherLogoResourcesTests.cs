@@ -2,9 +2,9 @@ using System.Xml.Linq;
 using AwesomeAssertions;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostPublishers.Models;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostPublishers.Validators;
-using WoW.Two.Sdk.Beta.Be.ScfdAdapters.Marketplace;
-using WoW.Two.Sdk.Beta.Be.ScfdAdapters.Ocharo;
-using WoW.Two.Sdk.Beta.Be.ScfdAdapters.PostPublishers;
+using WoW.Two.Sdk.Beta.Be.ScfdAdapters.Module.Marketplace;
+using WoW.Two.Sdk.Beta.Be.ScfdAdapters.Module.PostPublishers;
+using OcharoPostSourceRegistry = WoW.Two.Sdk.Beta.Be.ScfdAdapters.Module.Ocharo.OcharoPostSourceRegistry;
 
 namespace ScfdAdapters.Tests.Unit.PostPublishers;
 

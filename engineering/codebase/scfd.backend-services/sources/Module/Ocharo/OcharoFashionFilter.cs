@@ -3,7 +3,7 @@ using System.Text.RegularExpressions;
 using WoW.Two.Sdk.Beta.Be.Scfd.Delivery;
 using WoW.Two.Sdk.Beta.Be.Scfd.Extraction;
 
-namespace WoW.Two.Sdk.Beta.Be.ScfdAdapters.Ocharo;
+namespace WoW.Two.Sdk.Beta.Be.ScfdAdapters.Module.Ocharo;
 
 /// <summary>Selects fashion, garment, textile and artisan opportunities for Ocharo's internal event catalog.</summary>
 public sealed partial class OcharoFashionFilter : IDeliveryPostFilter

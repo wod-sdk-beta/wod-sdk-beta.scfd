@@ -1,9 +1,7 @@
 using WoW.Two.Sdk.Beta.Be.Foundation.Errors;
 using WoW.Two.Sdk.Beta.Be.Foundation.Results;
-using WoW.Two.Sdk.Beta.Be.Scfd.Sources.Fetching;
-using WoW.Two.Sdk.Beta.Be.Scfd.Sources.Readers;
 
-namespace WoW.Two.Sdk.Beta.Be.Scfd.Collection.Extensions;
+namespace WoW.Two.Sdk.Beta.Be.Scfd.Collection.Collection.Extensions;
 
 /// <summary>Extends capture reading with the required-field check.</summary>
 public static class RequiredFieldsExtensions

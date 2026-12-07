@@ -9,8 +9,10 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Steps;
 using WoW.Two.Sdk.Beta.Be.Scfd.Testing.Delivery;
 using WoW.Two.Sdk.Beta.Be.Scfd.Testing.Posts;
 using WoW.Two.Sdk.Beta.Be.Scfd.Testing.Registration;
-using WoW.Two.Sdk.Beta.Be.ScfdAdapters.Ocharo;
+using WoW.Two.Sdk.Beta.Be.ScfdAdapters.Module.Ocharo;
 using WoW.Two.Sdk.Beta.Be.ScfdAdapters.Telegram;
+using OcharoFashionFilter = WoW.Two.Sdk.Beta.Be.ScfdAdapters.Module.Ocharo.OcharoFashionFilter;
+using OcharoPostSourceRegistry = WoW.Two.Sdk.Beta.Be.ScfdAdapters.Module.Ocharo.OcharoPostSourceRegistry;
 
 namespace ScfdAdapters.Tests.Unit.Ocharo;
 

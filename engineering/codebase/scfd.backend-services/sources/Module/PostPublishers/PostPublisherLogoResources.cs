@@ -1,7 +1,6 @@
 using WoW.Two.Sdk.Beta.Be.Files.Content;
-using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostPublishers;
 
-namespace WoW.Two.Sdk.Beta.Be.ScfdAdapters.PostPublishers;
+namespace WoW.Two.Sdk.Beta.Be.ScfdAdapters.Module.PostPublishers;
 
 /// <summary>Loads the bundled logos of post publishers.</summary>
 internal static class PostPublisherLogoResources

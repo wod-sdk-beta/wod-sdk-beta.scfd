@@ -1,6 +1,6 @@
 using WoW.Two.Sdk.Beta.Be.Scfd.Pipelines;
 
-namespace WoW.Two.Sdk.Beta.Be.ScfdAdapters.Marketplace;
+namespace WoW.Two.Sdk.Beta.Be.ScfdAdapters.Module.Marketplace;
 
 /// <summary>Represents the result of provisioning a marketplace intake.</summary>
 /// <param name="Profile">The applied profile's key.</param>

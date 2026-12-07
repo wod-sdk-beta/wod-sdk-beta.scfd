@@ -14,7 +14,7 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Module.Posts;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module.Readers;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module.Sources;
 using WoW.Two.Sdk.Beta.Be.Scfd.Posts;
-using WoW.Two.Sdk.Beta.Be.ScfdAdapters.Marketplace;
+using WoW.Two.Sdk.Beta.Be.ScfdAdapters.Module.Marketplace;
 
 namespace ScfdAdapters.Tests.Integration.Catalog;
 

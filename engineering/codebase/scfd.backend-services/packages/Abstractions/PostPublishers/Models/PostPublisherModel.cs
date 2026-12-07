@@ -1,4 +1,4 @@
-namespace WoW.Two.Sdk.Beta.Be.Scfd.PostPublishers;
+namespace WoW.Two.Sdk.Beta.Be.Scfd.PostPublishers.Models;
 
 /// <summary>Represents a post publisher.</summary>
 public sealed record PostPublisherModel

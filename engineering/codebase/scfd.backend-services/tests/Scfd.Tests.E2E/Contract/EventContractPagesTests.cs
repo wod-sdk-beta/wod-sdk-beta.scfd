@@ -22,8 +22,8 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Posts;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources.Readers;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
 using WoW.Two.Sdk.Beta.Be.Scfd.Steps;
-using WoW.Two.Sdk.Beta.Be.ScfdAdapters.Ocharo;
 using WoW.Two.Sdk.Beta.Be.Identity.ApiKeys;
+using WoW.Two.Sdk.Beta.Be.ScfdAdapters.Module.Ocharo;
 
 namespace Scfd.Tests.E2E.Contract;
 

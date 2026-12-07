@@ -7,7 +7,7 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Pipelines;
 using WoW.Two.Sdk.Beta.Be.Scfd.Steps;
 using WoW.Two.Sdk.Beta.Be.Scfd.Steps.Enums;
 
-namespace WoW.Two.Sdk.Beta.Be.ScfdAdapters.Marketplace;
+namespace WoW.Two.Sdk.Beta.Be.ScfdAdapters.Module.Marketplace;
 
 /// <summary>Extracts explicit rental terms and checks their evidence against the saved description.</summary>
 internal sealed class RentalTermsProcessor(IServiceProvider services) : ICaptureProcessor

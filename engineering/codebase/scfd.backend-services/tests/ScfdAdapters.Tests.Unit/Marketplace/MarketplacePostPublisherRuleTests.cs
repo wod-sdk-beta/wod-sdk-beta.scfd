@@ -4,8 +4,8 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
 using WoW.Two.Sdk.Beta.Be.Scfd.Testing.Delivery;
 using WoW.Two.Sdk.Beta.Be.Scfd.Testing.Posts;
 using WoW.Two.Sdk.Beta.Be.Scfd.Testing.Registration;
-using WoW.Two.Sdk.Beta.Be.ScfdAdapters.Marketplace;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostPublishers.Models;
+using WoW.Two.Sdk.Beta.Be.ScfdAdapters.Module.Marketplace;
 
 namespace ScfdAdapters.Tests.Unit.Marketplace;
 

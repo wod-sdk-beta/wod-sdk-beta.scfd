@@ -1,6 +1,7 @@
 using System.Text.RegularExpressions;
 using WoW.Two.Sdk.Beta.Be.Foundation.Results;
 using WoW.Two.Sdk.Beta.Be.Scfd.PostPublishers;
+using WoW.Two.Sdk.Beta.Be.Scfd.PostPublishers.Models;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostPublishers.Models;
 
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Testing.Registration;

@@ -3,6 +3,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using WoW.Two.Sdk.Beta.Be.Foundation.Options;
 using WoW.Two.Sdk.Beta.Be.Http.Safety;
+using WoW.Two.Sdk.Beta.Be.Scfd.Collection.Collection;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources.Challenges;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources.Collection;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources.Fetching;

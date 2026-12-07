@@ -1,6 +1,6 @@
 using WoW.Two.Sdk.Beta.Be.Scfd.Pipelines;
 
-namespace WoW.Two.Sdk.Beta.Be.ScfdAdapters.Ocharo;
+namespace WoW.Two.Sdk.Beta.Be.ScfdAdapters.Module.Ocharo;
 
 /// <summary>Represents the status of Ocharo's provisioned registry channels.</summary>
 /// <param name="TenantId">The Ocharo tenant.</param>

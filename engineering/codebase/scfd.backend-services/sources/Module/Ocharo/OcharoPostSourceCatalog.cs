@@ -3,7 +3,7 @@ using WoW.Two.Sdk.Beta.Be.Foundation.Results;
 using WoW.Two.Sdk.Beta.Be.Scfd.Registration;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
 
-namespace WoW.Two.Sdk.Beta.Be.ScfdAdapters.Ocharo;
+namespace WoW.Two.Sdk.Beta.Be.ScfdAdapters.Module.Ocharo;
 
 /// <summary>Offers the Ocharo registry's publishers to the instance's source catalog: one entry per publisher with at least one
 /// channel in <c>reader</c> or <c>provider</c> mode, keyed <c>ocharo.{postPublisherId}</c>.</summary>

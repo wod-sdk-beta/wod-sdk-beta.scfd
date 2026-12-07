@@ -11,6 +11,7 @@ using WoW.Two.Sdk.Beta.Be.Web.Contracts;
 using WoW.Two.Sdk.Beta.Be.Web.ExceptionHandling.Extensions;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module.ApiOperations.Registration.Queries;
 using WoW.Two.Sdk.Beta.Be.Mediator;
+using WoW.Two.Sdk.Beta.Be.Scfd.PostPublishers.Models;
 
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Hosting.Registration.Controllers;
 

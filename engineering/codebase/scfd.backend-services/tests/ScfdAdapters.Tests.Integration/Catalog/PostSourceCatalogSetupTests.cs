@@ -15,9 +15,9 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Module.Readers;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module.Sources;
 using WoW.Two.Sdk.Beta.Be.Scfd.Registration;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
-using WoW.Two.Sdk.Beta.Be.ScfdAdapters.Marketplace;
-using WoW.Two.Sdk.Beta.Be.ScfdAdapters.Ocharo;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module.Registration;
+using WoW.Two.Sdk.Beta.Be.ScfdAdapters.Module.Marketplace;
+using WoW.Two.Sdk.Beta.Be.ScfdAdapters.Module.Ocharo;
 
 namespace ScfdAdapters.Tests.Integration.Catalog;
 

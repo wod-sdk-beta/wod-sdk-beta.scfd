@@ -11,6 +11,7 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Module.ApiOperations.Registration.Commands;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module.ApiOperations.Registration.Queries;
 using WoW.Two.Sdk.Beta.Be.Mediator.Cqrs;
 using WoW.Two.Sdk.Beta.Be.Mediator.Result;
+using WoW.Two.Sdk.Beta.Be.Scfd.PostPublishers.Models;
 
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.ApiOperations.Registration.Handlers;
 

@@ -19,7 +19,7 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Sources.Olx;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module.Registration;
 using WoW.Two.Sdk.Beta.Be.Scfd.Registration;
 
-namespace WoW.Two.Sdk.Beta.Be.ScfdAdapters.Marketplace;
+namespace WoW.Two.Sdk.Beta.Be.ScfdAdapters.Module.Marketplace;
 
 /// <summary>Composes private marketplace sources over SCFD without subscribing them to the Ocharo event feed.</summary>
 public static class MarketplaceServiceCollectionExtensions

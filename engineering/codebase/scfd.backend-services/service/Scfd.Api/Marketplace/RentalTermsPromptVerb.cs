@@ -7,7 +7,7 @@ using Microsoft.EntityFrameworkCore;
 using WoW.Two.Sdk.Beta.Be.Ai.Prompts;
 using WoW.Two.Sdk.Beta.Be.Foundation.Errors;
 using WoW.Two.Sdk.Beta.Be.Foundation.Results;
-using WoW.Two.Sdk.Beta.Be.ScfdAdapters.Marketplace;
+using WoW.Two.Sdk.Beta.Be.ScfdAdapters.Module.Marketplace;
 
 namespace Scfd.Api.Marketplace;
 

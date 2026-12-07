@@ -1,7 +1,4 @@
-using WoW.Two.Sdk.Beta.Be.Scfd.Sources.Fetching;
-using WoW.Two.Sdk.Beta.Be.Scfd.Sources.Readers;
-
-namespace WoW.Two.Sdk.Beta.Be.Scfd.Collection;
+namespace WoW.Two.Sdk.Beta.Be.Scfd.Collection.Collection;
 
 /// <summary>Represents a page collection request.</summary>
 public sealed record PageCollectionRequest

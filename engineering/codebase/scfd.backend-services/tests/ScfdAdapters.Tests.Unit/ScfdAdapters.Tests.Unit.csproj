@@ -32,7 +32,7 @@
     <Using Include="WoW.Two.Sdk.Beta.Be.Scfd.Collection.Fetching" />
     <Using Include="WoW.Two.Sdk.Beta.Be.Scfd.Collection.Rendering" />
     <Using Include="WoW.Two.Sdk.Beta.Be.Scfd.Collection.Pipelines" />
-    <Using Include="WoW.Two.Sdk.Beta.Be.Scfd.Collection.Extensions" />
+    <Using Include="WoW.Two.Sdk.Beta.Be.Scfd.Collection.Collection.Extensions" />
     <Using Include="WoW.Two.Sdk.Beta.Be.Scfd.Collection.DependencyInjection" />
   </ItemGroup>
 

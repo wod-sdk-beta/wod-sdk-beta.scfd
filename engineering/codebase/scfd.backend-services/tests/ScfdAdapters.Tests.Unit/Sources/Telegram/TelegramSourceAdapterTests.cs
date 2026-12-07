@@ -5,8 +5,9 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Module.Readers;
 using WoW.Two.Sdk.Beta.Be.Scfd.Pipelines;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
 using WoW.Two.Sdk.Beta.Be.Scfd.Steps;
-using WoW.Two.Sdk.Beta.Be.ScfdAdapters.Ocharo;
+using WoW.Two.Sdk.Beta.Be.ScfdAdapters.Module.Ocharo;
 using WoW.Two.Sdk.Beta.Be.ScfdAdapters.Telegram;
+using OcharoPostSourceRegistry = WoW.Two.Sdk.Beta.Be.ScfdAdapters.Module.Ocharo.OcharoPostSourceRegistry;
 
 namespace ScfdAdapters.Tests.Unit.Sources.Telegram;
 

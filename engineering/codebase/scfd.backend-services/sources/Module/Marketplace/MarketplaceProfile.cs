@@ -2,7 +2,7 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Pipelines;
 using WoW.Two.Sdk.Beta.Be.ScfdAdapters.BirBir;
 using WoW.Two.Sdk.Beta.Be.ScfdAdapters.SalomUy;
 
-namespace WoW.Two.Sdk.Beta.Be.ScfdAdapters.Marketplace;
+namespace WoW.Two.Sdk.Beta.Be.ScfdAdapters.Module.Marketplace;
 
 /// <summary>Represents a product's marketplace intake profile.</summary>
 public sealed record MarketplaceProfile

@@ -5,11 +5,11 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Extraction;
 using WoW.Two.Sdk.Beta.Be.Scfd.Pipelines;
 using WoW.Two.Sdk.Beta.Be.Scfd.Registration;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
-using WoW.Two.Sdk.Beta.Be.ScfdAdapters.PostPublishers;
 using WoW.Two.Sdk.Beta.Be.Scfd.Tenants;
+using WoW.Two.Sdk.Beta.Be.ScfdAdapters.Module.PostPublishers;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module.Registration;
 
-namespace WoW.Two.Sdk.Beta.Be.ScfdAdapters.Marketplace;
+namespace WoW.Two.Sdk.Beta.Be.ScfdAdapters.Module.Marketplace;
 
 /// <summary>Applies a marketplace profile: the consumer's tenant, sources by marketplace and intake mode,
 /// one pipeline and one listing subscription per saved search, and the consumer's key. Existing rows and operator settings

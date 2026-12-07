@@ -1,6 +1,7 @@
 using Npgsql;
 using Testcontainers.PostgreSql;
 
+// ReSharper disable once CheckNamespace
 namespace ScfdAdapters.Tests.Shared;
 
 internal static class PostSourcePostgres

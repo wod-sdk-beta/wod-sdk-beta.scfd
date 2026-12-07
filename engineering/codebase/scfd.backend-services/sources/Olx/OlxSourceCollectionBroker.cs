@@ -1,5 +1,6 @@
 using System.Text.RegularExpressions;
 using WoW.Two.Sdk.Beta.Be.Foundation.Results;
+using WoW.Two.Sdk.Beta.Be.Scfd.Collection.Collection;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources.Categories;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources.Collection;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources.Fetching;

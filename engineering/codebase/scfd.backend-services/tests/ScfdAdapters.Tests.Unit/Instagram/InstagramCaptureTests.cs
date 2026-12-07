@@ -5,7 +5,7 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Extraction;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module.Extraction;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
 using WoW.Two.Sdk.Beta.Be.ScfdAdapters.Instagram;
-using WoW.Two.Sdk.Beta.Be.ScfdAdapters.Ocharo;
+using OcharoFashionFilter = WoW.Two.Sdk.Beta.Be.ScfdAdapters.Module.Ocharo.OcharoFashionFilter;
 
 namespace ScfdAdapters.Tests.Unit.Instagram;
 

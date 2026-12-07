@@ -1,6 +1,4 @@
-using WoW.Two.Sdk.Beta.Be.Scfd.Sources.Fetching;
-
-namespace WoW.Two.Sdk.Beta.Be.Scfd.Collection;
+namespace WoW.Two.Sdk.Beta.Be.Scfd.Collection.Collection;
 
 /// <summary>Reads one page with a direct, paced fetch: route check, fetch, availability evidence, the reader, the shell check.</summary>
 /// <remarks>It never runs a script and takes no browser; a page that is only a JavaScript shell ends as

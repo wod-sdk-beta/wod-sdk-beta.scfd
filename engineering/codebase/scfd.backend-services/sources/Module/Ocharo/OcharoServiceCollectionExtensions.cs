@@ -12,7 +12,7 @@ using WoW.Two.Sdk.Beta.Be.ScfdAdapters.Uzexpocentre;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module.Registration;
 using WoW.Two.Sdk.Beta.Be.Scfd.Registration;
 
-namespace WoW.Two.Sdk.Beta.Be.ScfdAdapters.Ocharo;
+namespace WoW.Two.Sdk.Beta.Be.ScfdAdapters.Module.Ocharo;
 
 /// <summary>Composes private source parsers over the public SCFD engine.</summary>
 public static class OcharoServiceCollectionExtensions

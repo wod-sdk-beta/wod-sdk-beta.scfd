@@ -8,7 +8,7 @@ using WoW.Two.Sdk.Beta.Be.ScfdAdapters.Caex;
 using WoW.Two.Sdk.Beta.Be.ScfdAdapters.Instagram;
 using WoW.Two.Sdk.Beta.Be.ScfdAdapters.Telegram;
 
-namespace WoW.Two.Sdk.Beta.Be.ScfdAdapters.Ocharo;
+namespace WoW.Two.Sdk.Beta.Be.ScfdAdapters.Module.Ocharo;
 
 /// <summary>Represents Ocharo's reviewed source registry.</summary>
 public sealed partial record OcharoPostSourceRegistry

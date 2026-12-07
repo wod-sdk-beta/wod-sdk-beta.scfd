@@ -1,8 +1,6 @@
-using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
-using WoW.Two.Sdk.Beta.Be.Scfd.Sources.Olx;
 
-namespace WoW.Two.Sdk.Beta.Be.Scfd.Sources.DependencyInjection;
+namespace WoW.Two.Sdk.Beta.Be.Scfd.Sources.Olx.DependencyInjection;
 
 /// <summary>Adds OLX.uz to a Sources registration.</summary>
 public static class OlxSourceCollectionBuilderExtensions

@@ -1,6 +1,6 @@
 using WoW.Two.Sdk.Beta.Be.Scfd.Pipelines;
 
-namespace WoW.Two.Sdk.Beta.Be.ScfdAdapters;
+namespace WoW.Two.Sdk.Beta.Be.ScfdAdapters.Module;
 
 internal static class ScheduleProvisioning
 {

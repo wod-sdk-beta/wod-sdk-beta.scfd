@@ -1,6 +1,6 @@
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
 
-namespace WoW.Two.Sdk.Beta.Be.ScfdAdapters.Ocharo;
+namespace WoW.Two.Sdk.Beta.Be.ScfdAdapters.Module.Ocharo;
 
 /// <summary>Represents a preset for an Ocharo event source.</summary>
 /// <param name="Key">The private adapter key.</param>

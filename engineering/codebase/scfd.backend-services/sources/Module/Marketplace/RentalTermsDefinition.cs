@@ -2,7 +2,7 @@ using System.Text.Json;
 using System.Text.Json.Schema;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module.PostExtraction;
 
-namespace WoW.Two.Sdk.Beta.Be.ScfdAdapters.Marketplace;
+namespace WoW.Two.Sdk.Beta.Be.ScfdAdapters.Module.Marketplace;
 
 /// <summary>Describes the versioned OLX rental-terms use case for prompt registration.</summary>
 public static class RentalTermsDefinition

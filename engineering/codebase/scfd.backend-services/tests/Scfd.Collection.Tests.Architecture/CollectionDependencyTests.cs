@@ -1,5 +1,6 @@
 using AwesomeAssertions;
 using WoW.Two.Sdk.Beta.Be.Scfd.Collection;
+using WoW.Two.Sdk.Beta.Be.Scfd.Collection.Collection;
 
 namespace Scfd.Collection.Tests.Architecture;
 

@@ -8,7 +8,7 @@ using WoW.Two.Sdk.Beta.Be.ScfdAdapters.Realt24;
 using WoW.Two.Sdk.Beta.Be.ScfdAdapters.Realting;
 using WoW.Two.Sdk.Beta.Be.ScfdAdapters.SalomUy;
 
-namespace WoW.Two.Sdk.Beta.Be.ScfdAdapters.Marketplace;
+namespace WoW.Two.Sdk.Beta.Be.ScfdAdapters.Module.Marketplace;
 
 /// <summary>The reviewed marketplace profiles setup can apply.</summary>
 public static class MarketplaceProfiles

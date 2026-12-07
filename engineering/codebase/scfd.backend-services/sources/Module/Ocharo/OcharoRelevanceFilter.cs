@@ -3,7 +3,7 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Extraction;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module.PostExtraction;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module.Tagging;
 
-namespace WoW.Two.Sdk.Beta.Be.ScfdAdapters.Ocharo;
+namespace WoW.Two.Sdk.Beta.Be.ScfdAdapters.Module.Ocharo;
 
 /// <summary>Selects what <see cref="OcharoFashionFilter"/> selects, plus the posts the AI tags place in Ocharo's pair: an
 /// event under <c>style-fashion</c>, tagged by the model at <see cref="MinConfidence"/> or above.</summary>

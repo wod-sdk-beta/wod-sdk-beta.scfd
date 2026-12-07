@@ -1,6 +1,7 @@
 using Npgsql;
 using Testcontainers.PostgreSql;
 
+// ReSharper disable once CheckNamespace
 namespace Scfd.Tests.Shared;
 
 /// <summary>Runs one throwaway PostgreSQL server (the platform image, <c>postgres:18-alpine</c>) per test assembly and

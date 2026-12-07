@@ -1,4 +1,4 @@
-namespace WoW.Two.Sdk.Beta.Be.ScfdAdapters.Ocharo;
+namespace WoW.Two.Sdk.Beta.Be.ScfdAdapters.Module.Ocharo;
 
 /// <summary>Represents the result of provisioning Ocharo sources and subscriptions.</summary>
 /// <param name="TenantId">The Ocharo tenant.</param>

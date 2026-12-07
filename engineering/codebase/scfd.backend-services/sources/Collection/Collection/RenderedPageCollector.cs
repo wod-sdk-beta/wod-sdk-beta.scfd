@@ -1,10 +1,7 @@
 using System.Text;
 using WoW.Two.Sdk.Beta.Be.Foundation.Results;
-using WoW.Two.Sdk.Beta.Be.Scfd.Sources.Fetching;
-using WoW.Two.Sdk.Beta.Be.Scfd.Sources.Readers;
-using WoW.Two.Sdk.Beta.Be.Scfd.Sources.Rendering;
 
-namespace WoW.Two.Sdk.Beta.Be.Scfd.Collection;
+namespace WoW.Two.Sdk.Beta.Be.Scfd.Collection.Collection;
 
 /// <summary>Reads one page with a browser render behind the host gate: route check, gate, render, the reader.</summary>
 /// <remarks>The render passes robots, the host's pace and pauses first and the refusal backoff after, as a fetch does; the
