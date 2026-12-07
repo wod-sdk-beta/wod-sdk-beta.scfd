@@ -4,7 +4,7 @@ import { ApiFailureFactory } from '@wow-two-beta/fe/foundation/http';
 import { InertPillVariant } from '@wow-two-beta/fe/presentation/display';
 import { ResultExtensions } from '@wow-two-beta/fe/foundation/results';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { defineComponent, h, shallowRef, type VNodeChild } from 'vue';
+import { defineComponent, h, isReadonly, shallowRef, type VNodeChild } from 'vue';
 import ScfdConnectPanel from '../src/admin/scfdConsole/ScfdConnectPanel.vue';
 import ScfdConsoleProvider from '../src/admin/scfdConsole/ScfdConsoleProvider.vue';
 import HomePanel from '../src/admin/scfdConsole/HomePanel.vue';
@@ -453,6 +453,27 @@ function refusal(detail: string, status = 409) {
 }
 
 describe('SCFD console session', () => {
+  it('exposes readonly workspace refs while retaining the client and snapshot identities', async () => {
+    const client = createScfdClient({ fetch: fixtureFetch() });
+    const overview = await client.listPostSourceOverview();
+    vi.spyOn(client, 'listPostSourceOverview').mockResolvedValue(overview);
+    let current!: ScfdConsole;
+    mountConsole({
+      options: { client },
+      panels: (session) => {
+        current = session;
+        return null;
+      },
+    });
+    await flushPromises();
+
+    expect(isReadonly(current.client)).toBe(true);
+    expect(isReadonly(current.overviews)).toBe(true);
+    expect(current.client.value).toBe(client);
+    expect(overview.ok).toBe(true);
+    if (overview.ok) expect(current.overviews.value).toBe(overview.value);
+  });
+
   it('offers Identity sign-in without requesting an integration key', async () => {
     const wrapper = mountConsole({
       options: { connectionManaged: true },
