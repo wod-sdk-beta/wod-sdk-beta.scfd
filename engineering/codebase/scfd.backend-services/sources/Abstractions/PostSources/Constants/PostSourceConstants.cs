@@ -29,12 +29,6 @@ public static class PostSourceConstants
     /// <summary>Holds the gap between two requests to a host that has no stored pace, in milliseconds.</summary>
     public const int DefaultReadingDelayMs = 2000;
 
-    /// <summary>Holds the most image URLs a post in a source's post list carries.</summary>
-    public const int MaxPostImages = 20;
-
-    /// <summary>Gets the seeded retention classes.</summary>
-    public static IReadOnlyList<string> RetentionClasses { get; } = ["standard", "youtube", "meta", "x", "telegram", "intake"];
-
     /// <summary>Gets the seeded deletion-check policies: a direct fetch with age bands, and no checks.</summary>
     public static IReadOnlyList<string> CheckPolicies { get; } = ["web-direct", "none"];
 }

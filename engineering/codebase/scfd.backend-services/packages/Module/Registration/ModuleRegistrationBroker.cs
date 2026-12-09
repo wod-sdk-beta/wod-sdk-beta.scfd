@@ -35,6 +35,12 @@ internal sealed class ModuleRegistrationBroker(ScfdDbContext db, TimeProvider ti
     /// <summary>Holds PostgreSQL's unique-violation state.</summary>
     private const string UniqueViolation = "23505";
 
+    /// <summary>Holds PostgreSQL's foreign-key-violation state.</summary>
+    private const string ForeignKeyViolation = "23503";
+
+    /// <summary>Holds the name of the foreign key from a source's retention class to the seeded retention policies.</summary>
+    private const string PostSourceRetentionConstraint = "fk_post_sources_retention";
+
     /// <summary>Holds the name of the unique constraint on a source's type and address.</summary>
     private const string PostSourceAddressConstraint = "ux_post_sources_address";
 
@@ -251,7 +257,8 @@ internal sealed class ModuleRegistrationBroker(ScfdDbContext db, TimeProvider ti
 
         return await SaveAsync(() => row.ToModel(declaration.CheckPolicy), violation => violation.ConstraintName == PostSourceAddressConstraint
             ? RegistrationErrors.PostSourceAddressTaken(spec.Type, url.AbsoluteUri)
-            : RegistrationErrors.PostSourceExists(spec.Key), cancellationToken);
+            : RegistrationErrors.PostSourceExists(spec.Key), cancellationToken,
+            () => RegistrationErrors.Invalid($"The retention class '{declaration.RetentionClass}' is not seeded."));
     }
 
     /// <inheritdoc />
@@ -568,13 +575,22 @@ internal sealed class ModuleRegistrationBroker(ScfdDbContext db, TimeProvider ti
     private Task<Result<T>> SaveAsync<T>(Func<T> model, Func<AppError> conflict, CancellationToken cancellationToken) where T : notnull =>
         SaveAsync(model, _ => conflict(), cancellationToken);
 
-    private async Task<Result<T>> SaveAsync<T>(Func<T> model, Func<PostgresException, AppError> conflict, CancellationToken cancellationToken) where T : notnull
+    /// <summary>Saves the pending rows, mapping a unique violation that raced the pre-check to <paramref name="conflict"/>
+    /// and, when <paramref name="unseededRetention"/> is given, a retention class the store does not seed to it.</summary>
+    private async Task<Result<T>> SaveAsync<T>(Func<T> model, Func<PostgresException, AppError> conflict, CancellationToken cancellationToken,
+        Func<AppError>? unseededRetention = null) where T : notnull
     {
         try
         {
             await db.SaveChangesAsync(cancellationToken);
 
             return Result<T>.Ok(model());
+        }
+        catch (DbUpdateException exception) when (unseededRetention is not null
+            && exception.InnerException is PostgresException { SqlState: ForeignKeyViolation, ConstraintName: PostSourceRetentionConstraint })
+        {
+            db.ChangeTracker.Clear();
+            return Result<T>.Fail(unseededRetention());
         }
         catch (DbUpdateException exception) when (exception.InnerException is PostgresException { SqlState: UniqueViolation } violation)
         {

@@ -2,7 +2,6 @@ using Scfd.Domain.Media.Models;
 using Microsoft.Extensions.DependencyInjection;
 using WoW.Two.Sdk.Beta.Be.Foundation.Results;
 using WoW.Two.Sdk.Beta.Be.Scfd.Registration;
-using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostSources.Constants;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostSources.Enums;
 using WoW.Two.Sdk.Beta.Be.Scfd.Steps;
@@ -65,7 +64,7 @@ internal sealed class PostSourceMediaRules(IServiceScopeFactory scopes, IEnumera
 
             string[] domains = [.. media.Domains.Select(Domain).OfType<string>().Distinct()];
             if (domains.Length > 0)
-                resolved[source.Id] = new(source.Id, domains, Math.Clamp(media.Limit, 0, PostSourceConstants.MaxPostImages), media.MinDelay);
+                resolved[source.Id] = new(source.Id, domains, Math.Clamp(media.Limit, 0, PostMediaCopyConstants.MaxImagesPerPost), media.MinDelay);
         }
 
         return resolved;

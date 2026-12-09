@@ -112,10 +112,10 @@ internal static partial class RegistrationRules
 
     /// <summary>Validates the source fields beyond its handle and the gates of a code declaration
     /// (<see cref="ValidateDeclaredPostSource"/>).</summary>
+    /// <remarks>The retention class is not checked here: the store's retention policies decide which classes are seeded,
+    /// and the declaration path refuses an unseeded one when it writes the row.</remarks>
     public static AppError? ValidatePostSource(PostSourceRegistration registration)
     {
-        if (!PostSourceConstants.RetentionClasses.Contains(registration.RetentionClass))
-            return RegistrationErrors.Invalid($"The retention class '{registration.RetentionClass}' is not seeded.");
         if (registration.CheckPolicy is { } checkPolicy && !PostSourceConstants.CheckPolicies.Contains(checkPolicy))
             return RegistrationErrors.Invalid($"The check policy '{checkPolicy}' is not seeded.");
 

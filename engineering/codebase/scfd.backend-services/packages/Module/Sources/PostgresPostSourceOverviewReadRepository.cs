@@ -15,7 +15,6 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Registration;
 using WoW.Two.Sdk.Beta.Be.Scfd.Runs;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources.Enums;
 using WoW.Two.Sdk.Beta.Be.Scfd.Delivery.Posts.Constants;
-using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostSources.Constants;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
 using WoW.Two.Sdk.Beta.Be.Scfd.Steps;
 using WoW.Two.Sdk.Beta.Be.Scfd.Subjects.Enums;
@@ -73,7 +72,7 @@ internal static partial class PostgresPostSourceOverviewReadRepository
     private static NpgsqlCommand ReadPosts(NpgsqlConnection connection, NpgsqlTransaction? transaction, PostSourceModel source,
         int limit, Guid[] ids, Guid? exact, string search, DateTimeOffset asOf, bool media, bool listing) =>
         connection.Command(transaction, ids.Length == 0 && exact is null && !media ? ScanPostsSql : PostsSql,
-            ("source", source.Id), ("limit", limit), ("images", PostSourceConstants.MaxPostImages),
+            ("source", source.Id), ("limit", limit), ("images", PostQueryConstants.MaxPostImages),
             ("asset_prefix", $"/api/post-sources/{source.Id:D}/{PostSourceRouteConstants.Assets}/"), ("as_of", asOf),
             ("ids", ids), ("exact", exact.HasValue), ("post_id", exact ?? Guid.Empty), ("search", search), ("media", media), ("listing", listing));
 

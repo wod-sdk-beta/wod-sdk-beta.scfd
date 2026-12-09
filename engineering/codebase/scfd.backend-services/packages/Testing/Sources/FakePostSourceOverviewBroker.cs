@@ -5,7 +5,6 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Extraction;
 using WoW.Two.Sdk.Beta.Be.Scfd.Pipelines;
 using WoW.Two.Sdk.Beta.Be.Scfd.Posts;
 using WoW.Two.Sdk.Beta.Be.Scfd.Delivery.Posts.Constants;
-using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostSources.Constants;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources.Readers;
 using WoW.Two.Sdk.Beta.Be.Scfd.Registration;
 using WoW.Two.Sdk.Beta.Be.Scfd.Runs;
@@ -475,7 +474,7 @@ public sealed class FakePostSourceOverviewBroker(
                     Venue = post.Base.Location?.Mentions.FirstOrDefault(mention => mention.Type == LocationType.Venue)?.Text,
                     City = post.Base.Location?.Mentions.FirstOrDefault(mention => mention.Type == LocationType.City)?.Text,
                     ImageUrls = [.. post.Base.Media.Where(media => media.Type == MediaType.Image).Select(media => media.Url)
-                        .Take(post.Base.Type == PostType.Listing ? int.MaxValue : PostSourceConstants.MaxPostImages)],
+                        .Take(post.Base.Type == PostType.Listing ? int.MaxValue : PostQueryConstants.MaxPostImages)],
                     Url = first.Url,
                     ImageUrl = post.Base.Media.FirstOrDefault(media => media.Type == MediaType.Image)?.Url,
                 });

@@ -1,4 +1,3 @@
-using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostSources.Constants;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
 
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Steps;
@@ -13,7 +12,7 @@ public sealed record PostSourceMediaHosts
     public required IReadOnlyList<string> Domains { get; init; }
 
     /// <summary>Gets how many of a post's first image positions are copied.</summary>
-    public int Limit { get; init; } = PostSourceConstants.MaxPostImages;
+    public int Limit { get; init; } = PostMediaCopyConstants.MaxImagesPerPost;
 
     /// <summary>Gets the least gap between these copies' requests to one image host.</summary>
     public TimeSpan MinDelay { get; init; } = TimeSpan.FromSeconds(2);

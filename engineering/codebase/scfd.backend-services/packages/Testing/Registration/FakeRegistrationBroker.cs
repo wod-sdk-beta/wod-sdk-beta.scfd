@@ -35,6 +35,9 @@ public sealed partial class FakeRegistrationBroker(TimeProvider? time = null, IV
 {
     private const string Alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789";
 
+    /// <summary>Holds the retention classes the module's store seeds; the fake has no table to read them from.</summary>
+    private static readonly HashSet<string> SeededRetentionClasses = ["standard", "youtube", "meta", "x", "telegram", "intake"];
+
     private readonly Lock gate = new();
     private readonly List<TenantModel> tenants = [];
     private readonly List<(ApiKeyModel Key, string Hash)> keys = [];
@@ -189,8 +192,9 @@ public sealed partial class FakeRegistrationBroker(TimeProvider? time = null, IV
             return Fail<PostSourceModel>(RegistrationErrors.Invalid($"The name must be 1–{PostSourceConstants.MaxNameLength} characters."));
         if (registration.RobotsPolicyType != RobotsPolicyType.Obey)
             return Fail<PostSourceModel>(RegistrationErrors.Invalid("A declared source reads inside robots.txt: its robots policy is obey."));
-        if (!PostSourceConstants.RetentionClasses.Contains(registration.RetentionClass)
-            || (registration.CheckPolicy is { } checkPolicy && !PostSourceConstants.CheckPolicies.Contains(checkPolicy))
+        if (!SeededRetentionClasses.Contains(registration.RetentionClass))
+            return Fail<PostSourceModel>(RegistrationErrors.Invalid($"The retention class '{registration.RetentionClass}' is not seeded."));
+        if ((registration.CheckPolicy is { } checkPolicy && !PostSourceConstants.CheckPolicies.Contains(checkPolicy))
             || !Enum.IsDefined(registration.ModelProcessingModeType)
             || (registration.CapabilityPolicy is { } policy && !IsValid(policy)))
             return Fail<PostSourceModel>(RegistrationErrors.Invalid("The source is malformed."));

@@ -3,15 +3,15 @@ using Scfd.Domain.Media.Models;
 using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module;
-using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostSources.Constants;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
+using WoW.Two.Sdk.Beta.Be.Scfd.Steps;
 using WoW.Two.Sdk.Beta.Be.SocialMedia.Instagram.Constants;
 
 namespace Scfd.Persistence.Media.Repositories;
 
 /// <summary>Maintains durable, source-scoped media jobs and their private Files references.</summary>
 /// <remarks>A web source's images queue from its own host, and from the image domains its adapter declares
-/// (the supplied source rules), up to its declared limit of images per post, else <see cref="PostSourceConstants.MaxPostImages"/>.</remarks>
+/// (the supplied source rules), up to its declared limit of images per post, else <see cref="PostMediaCopyConstants.MaxImagesPerPost"/>.</remarks>
 public sealed class PostgresPostSourceAssetRepository([FromKeyedServices(ScfdModuleConstants.ServiceKey)] NpgsqlDataSource database)
     : IPostSourceAssetRepository
 {
@@ -69,7 +69,7 @@ public sealed class PostgresPostSourceAssetRepository([FromKeyedServices(ScfdMod
             ORDER BY u.post_source_id,u.url LIMIT 500
             ON CONFLICT DO NOTHING
             """, connection);
-        command.Parameters.AddWithValue("images", PostSourceConstants.MaxPostImages);
+        command.Parameters.AddWithValue("images", PostMediaCopyConstants.MaxImagesPerPost);
         AddRules(command, rules);
         await command.ExecuteNonQueryAsync(ct);
     }
@@ -108,7 +108,7 @@ public sealed class PostgresPostSourceAssetRepository([FromKeyedServices(ScfdMod
             UPDATE scfd.source_assets a SET retry_at=now()+interval '15 minutes'
             FROM next WHERE a.id=next.id RETURNING a.id,a.post_source_id,a.kind,a.origin_url,next.host,next.is_instagram
             """, connection);
-        command.Parameters.AddWithValue("images", PostSourceConstants.MaxPostImages);
+        command.Parameters.AddWithValue("images", PostMediaCopyConstants.MaxImagesPerPost);
         AddRules(command, rules);
         await using var reader = await command.ExecuteReaderAsync(ct);
 

@@ -1,10 +1,10 @@
-using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostSources.Constants;
 using WoW.Two.Sdk.Beta.Be.Scfd.Testing.Registration;
 using Scfd.Tests.Shared;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources.Enums;
 using AwesomeAssertions;
 using WoW.Two.Sdk.Beta.Be.Foundation.Results;
 using WoW.Two.Sdk.Beta.Be.Scfd.Delivery;
+using WoW.Two.Sdk.Beta.Be.Scfd.Delivery.Posts.Constants;
 using WoW.Two.Sdk.Beta.Be.Scfd.Extraction;
 using WoW.Two.Sdk.Beta.Be.Scfd.Pipelines;
 using WoW.Two.Sdk.Beta.Be.Scfd.Posts;
@@ -179,7 +179,7 @@ public sealed class PostSourceOverviewStoreTests
     {
         await using var host = await PostSourceHost.StartAsync(DayOne);
         var source = await RegisterAsync(host);
-        var images = Enumerable.Range(1, PostSourceConstants.MaxPostImages + 4)
+        var images = Enumerable.Range(1, PostQueryConstants.MaxPostImages + 4)
             .Select(index => new PostMedia { Type = MediaType.Image, Url = $"https://{Handle}/photo-{index}.jpg" }).ToArray();
         PostSourceHost.Value(await host.Posts.SaveCaptureAsync(source, null, host.Capture(Handle, "listing", "A listing"),
             PostSourceHost.Envelope("Listing", "A listing") with { Type = PostType.Listing, Media = images }));
@@ -189,7 +189,7 @@ public sealed class PostSourceOverviewStoreTests
         var posts = PostSourceHost.Value(await host.Overview.ListPostSourcePostsAsync(source));
 
         posts.Single(post => post.Type == PostType.Listing).ImageUrls.Should().Equal(images.Select(image => image.Url));
-        posts.Single(post => post.Type == PostType.Event).ImageUrls.Should().Equal(images.Take(PostSourceConstants.MaxPostImages).Select(image => image.Url));
+        posts.Single(post => post.Type == PostType.Event).ImageUrls.Should().Equal(images.Take(PostQueryConstants.MaxPostImages).Select(image => image.Url));
     }
 
     [Fact]
