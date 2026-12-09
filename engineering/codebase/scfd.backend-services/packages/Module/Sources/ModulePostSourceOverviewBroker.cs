@@ -12,6 +12,7 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Pipelines;
 using WoW.Two.Sdk.Beta.Be.Scfd.Posts;
 using WoW.Two.Sdk.Beta.Be.Scfd.Registration;
 using WoW.Two.Sdk.Beta.Be.Scfd.Runs;
+using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostSources.Constants;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
 using static WoW.Two.Sdk.Beta.Be.Scfd.Module.Sources.ProcessedAnswerText;
 using WoW.Two.Sdk.Beta.Be.Scfd.Steps;
@@ -93,9 +94,11 @@ internal sealed partial class ModulePostSourceOverviewBroker(
             overviews.Add(new PostSourceOverviewModel
             {
                 PostSourceId = source.Id,
-                Name = source.Name ?? source.Handle,
-                Family = source.Family,
-                Handle = source.Handle,
+                Name = source.Name,
+                Key = source.Key,
+                Type = source.Type,
+                Url = source.Url,
+                ReadMethod = source.ReadMethod,
                 CatalogKey = source.CatalogKey,
                 FaviconUrl = favicons.TryGetValue(source.Id, out Guid icon) ? PostSourceRouteConstants.AssetUrl(source.Id, icon) : null,
                 PostPublisherId = source.PostPublisherId,

@@ -45,11 +45,11 @@ public sealed class ModelProcessingModeTests
 
     private static PostSourceModel Manual() => new()
     {
+        Key = "test_source", Name = "Test source", ReadMethod = PostSourceReadMethod.Page, Type = PostSourceType.Web, Url = new Uri("https://example.com/"),
         PostPublisherId = Guid.CreateVersion7(),
-        Id = Guid.Empty, Family = PostSourceFamily.Site, Handle = "a.example",
-        Posture = PostSourcePosture.OwnFetch, Permission = PostSourcePermission.Open,
+        Id = Guid.Empty, Permission = PostSourcePermission.Open,
         ModelProcessingModeType = ModelProcessingModeType.Manual, RobotsPolicyType = RobotsPolicyType.Obey,
-        Authority = 50, RetentionClass = "standard", CapabilityPolicy = new CapabilityPolicy(), Status = PostSourceStatus.Active,
+        RetentionClass = "standard", CapabilityPolicy = new CapabilityPolicy(), Status = PostSourceStatus.Active,
         StateSinceUtc = DateTimeOffset.UnixEpoch, CreatedAtUtc = DateTimeOffset.UnixEpoch,
     };
 
@@ -57,11 +57,11 @@ public sealed class ModelProcessingModeTests
     public void Registration_ShouldStartAutomatic_AndMapTheOlderSwitch()
     {
         new PostSourceRegistration {
-            Spec = PostSourceSpecs.FromLegacy(PostSourceFamily.Site, "a"),
+            Spec = PostSourceSpecs.Web("a", PostSourceReadMethod.Sitemap),
             PostPublisherId = Guid.NewGuid(),
         }.ModelProcessingModeType.Should().Be(ModelProcessingModeType.Auto);
         new PostSourceRegistration {
-            Spec = PostSourceSpecs.FromLegacy(PostSourceFamily.Site, "a"),
+            Spec = PostSourceSpecs.Web("a", PostSourceReadMethod.Sitemap),
             PostPublisherId = Guid.NewGuid(),
             IsAiAllowed = false,
         }.ModelProcessingModeType.Should().Be(ModelProcessingModeType.Off);

@@ -1,5 +1,5 @@
 using AwesomeAssertions;
-using ScfdAdapters.Tests.Shared;
+using Scfd.Tests.Shared;
 using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
 using WoW.Two.Sdk.Beta.Be.Foundation.Errors;

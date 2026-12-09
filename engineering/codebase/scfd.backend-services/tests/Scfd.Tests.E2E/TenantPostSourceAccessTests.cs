@@ -66,7 +66,7 @@ public sealed class TenantPostSourceAccessTests(ScfdApiFixture fixture)
         var registry = scope.ServiceProvider.GetRequiredService<IRegistrationBroker>();
         var tenant = await TenantAsync(registry);
         var source = await PostSourceAsync(registry);
-        var host = source.Handle;
+        var host = source.Url.IdnHost;
         using var admin = fixture.CreateClient(ScfdApiFixture.OperatorKey);
         using var manager = fixture.CreateClient(await KeyAsync(admin, tenant.Id, "pipelines:read", "pipelines:manage"));
 
@@ -102,7 +102,7 @@ public sealed class TenantPostSourceAccessTests(ScfdApiFixture fixture)
 
         return (await registry.Declarer().DeclarePostSourceAsync(new PostSourceRegistration
         {
-            Spec = PostSourceSpecs.FromLegacy(PostSourceFamily.Site, handle),
+            Spec = PostSourceSpecs.Web(handle, PostSourceReadMethod.Sitemap),
             PostPublisherId = await registry.Declarer().PublisherIdAsync(handle),
         })).ValueOrThrow();
     }
@@ -113,7 +113,7 @@ public sealed class TenantPostSourceAccessTests(ScfdApiFixture fixture)
     private static async Task<Guid> CaptureAsync(IPostBroker posts, PostSourceModel source, string? originKey = null, string text = "Tenant access listing",
         Func<PostEnvelope, PostEnvelope>? shape = null)
     {
-        var url = $"https://{source.Handle}/listing-{Guid.NewGuid():N}";
+        var url = $"https://{source.Url.IdnHost}/listing-{Guid.NewGuid():N}";
         var capture = new Capture
         {
             ExternalKey = url, Url = url, RequestUrl = url, FinalUrl = url, CapturedAtUtc = DateTimeOffset.UtcNow, HttpStatus = 200,

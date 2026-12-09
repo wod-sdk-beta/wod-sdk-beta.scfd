@@ -4,7 +4,7 @@ using System.Net.Http.Json;
 using System.Security.Cryptography;
 using System.Text.Json;
 using AwesomeAssertions;
-using ScfdAdapters.Tests.Shared;
+using Scfd.Tests.Shared;
 using Scfd.Api.Configurations;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Builder;

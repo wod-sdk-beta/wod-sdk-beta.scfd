@@ -1,6 +1,6 @@
 using System.Text.Json;
 using AwesomeAssertions;
-using ScfdAdapters.Tests.Shared;
+using Scfd.Tests.Shared;
 using Scfd.Api.Configurations;
 using Scfd.Api.Ocharo;
 using Microsoft.AspNetCore.Builder;
@@ -118,7 +118,7 @@ public sealed class OcharoSetupVerbTests
         var postSourceRows = Assert.IsType<Result<IReadOnlyList<PostSourceModel>>.Success>(
             await registry.ListPostSourcesAsync()).Value;
 
-        postSourceRows.Where(source => source.Family != PostSourceFamily.Instagram)
+        postSourceRows.Where(source => source.Type != PostSourceType.Instagram)
             .Should().OnlyContain(source => source.ModelProcessingModeType == ModelProcessingModeType.Off);
     }
 

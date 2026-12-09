@@ -443,10 +443,9 @@ public sealed class RentalTermsV2Tests
         var source = new PostSourceModel
         {
             PostPublisherId = Guid.CreateVersion7(),
-            Id = Guid.NewGuid(), Family = PostSourceFamily.Site, Handle = "www.olx.uz",
-            Posture = PostSourcePosture.OwnFetch,
+            Id = Guid.NewGuid(), Key = "test_source", Name = "Test source", Type = PostSourceType.Web, Url = new Uri("https://www.olx.uz/"), ReadMethod = PostSourceReadMethod.Sitemap,
             Permission = PostSourcePermission.Open, IsAiAllowed = true, RobotsPolicyType = RobotsPolicyType.Obey,
-            Authority = 50, RetentionClass = "standard", CapabilityPolicy = new(),
+            RetentionClass = "standard", CapabilityPolicy = new(),
             Status = PostSourceStatus.Active, StateSinceUtc = DateTimeOffset.UnixEpoch, CreatedAtUtc = DateTimeOffset.UnixEpoch,
         };
         return new(source, Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), null, text, null,

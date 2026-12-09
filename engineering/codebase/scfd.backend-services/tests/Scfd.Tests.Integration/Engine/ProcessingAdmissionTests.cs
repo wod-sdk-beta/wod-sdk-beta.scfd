@@ -357,7 +357,7 @@ public sealed class ProcessingAdmissionTests
     private static async Task<CaptureSaveResult> SaveReadingAsync(IServiceProvider services, PipelineModel pipeline, PostSourceModel source,
         DateTimeOffset capturedAt)
     {
-        var url = $"https://{source.Handle}/listing";
+        var url = $"https://{source.Url.IdnHost}/listing";
         var capture = new Capture
         {
             ExternalKey = url, Url = url, RequestUrl = url, FinalUrl = url, CapturedAtUtc = capturedAt,

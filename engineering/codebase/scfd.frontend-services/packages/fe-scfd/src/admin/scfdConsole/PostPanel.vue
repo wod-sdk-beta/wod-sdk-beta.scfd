@@ -179,7 +179,7 @@ const phoneNeedsReveal = computed(() => flags.value.includes(CaptureFlag.PhoneRe
             :pipeline-id="listed?.pipelineId"
             :language="listed?.language"
             :source-name="source?.name"
-            :family="source?.family"
+            :type="source?.type"
             :removed="gone"
             wrap
           />

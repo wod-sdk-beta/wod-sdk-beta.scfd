@@ -29,10 +29,9 @@ public sealed class OlxMediaHostsTests
     private static PostSourceModel PostSource(string handle) => new()
     {
         PostPublisherId = Guid.CreateVersion7(),
-        Id = Guid.NewGuid(), Family = PostSourceFamily.Site, Handle = handle,
-        Posture = PostSourcePosture.OwnFetch,
+        Id = Guid.NewGuid(), Key = "test_source", Name = "Test source", Type = PostSourceType.Web, Url = new Uri($"https://{handle}/"), ReadMethod = PostSourceReadMethod.Sitemap,
         Permission = PostSourcePermission.Open, RobotsPolicyType = RobotsPolicyType.Obey,
-        Authority = 50, RetentionClass = "standard", CapabilityPolicy = new(),
+        RetentionClass = "standard", CapabilityPolicy = new(),
         Status = PostSourceStatus.Active, StateSinceUtc = DateTimeOffset.UnixEpoch, CreatedAtUtc = DateTimeOffset.UnixEpoch,
     };
 }

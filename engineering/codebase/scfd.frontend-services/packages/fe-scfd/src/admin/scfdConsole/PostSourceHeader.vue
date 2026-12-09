@@ -8,7 +8,7 @@ import {
   type PostSourceHealthModel,
   type PostSourceOverviewModel,
   RunStatus,
-  PostSourceFamily,
+  PostSourceType,
   PostSourceOverviewState,
   PostSourcePermission,
   WorkType,
@@ -42,7 +42,6 @@ import {
   outcomeWords,
   plural,
   readMethodOf,
-  siteUrlOf,
   tipText,
   TipLineClass,
   webUrlOf,
@@ -143,7 +142,7 @@ const brandFavicon = computed(() => {
   const postPublisherId = props.source.postPublisherId;
   if (!postPublisherId) return undefined;
   return session.overviews.value.find(
-    (item) => item.postPublisherId === postPublisherId && item.family === PostSourceFamily.Site && item.faviconUrl,
+    (item) => item.postPublisherId === postPublisherId && item.type === PostSourceType.Web && item.faviconUrl,
   )?.faviconUrl;
 });
 const weekTrend = computed(() => props.source.newPostsDaily.slice(-7));
@@ -151,7 +150,7 @@ const weekTotal = computed(() =>
   new Intl.NumberFormat('en-GB').format(weekTrend.value.reduce((sum, value) => sum + value, 0)),
 );
 const needsAttention = computed(() => props.source.status === PostSourceOverviewState.NeedsAttention);
-const method = computed(() => readMethodOf(props.source.family));
+const method = computed(() => readMethodOf(props.source.type));
 const openLabel = computed(() => (method.value === ReadMethod.Site ? 'Open the site' : 'Open source'));
 const pipelines = computed(() =>
   session.pipelines.value.filter((pipeline) => pipeline.postSourceId === props.source.postSourceId),
@@ -171,8 +170,8 @@ const readingReason = computed(() =>
   postSourcePauseReason(postSourceState.value, props.source.postSourceStatus !== undefined),
 );
 const site = computed(() => {
-  const url = webUrlOf(siteUrlOf(props.source.family, props.source.handle));
-  return url && props.source.family === PostSourceFamily.Site ? new URL('/', url).href : url;
+  const url = webUrlOf(props.source.url);
+  return url && props.source.type === PostSourceType.Web ? new URL('/', url).href : url;
 });
 /** The newest run, whatever its outcome. */
 const last = computed(() => props.source.lastPostFollowUpCapture);
@@ -302,10 +301,7 @@ const fixedPublisher = computed(
 );
 const canCollect = computed(
   () =>
-    canOperate.value &&
-    can('pipelines:run') &&
-    props.source.family !== PostSourceFamily.Instagram &&
-    !fixedPublisher.value,
+    canOperate.value && can('pipelines:run') && props.source.type !== PostSourceType.Instagram && !fixedPublisher.value,
 );
 const collectReason = computed(() => {
   if (!readingActive.value) return 'Enable this source to run a collection. Section choices are preserved.';
@@ -538,7 +534,7 @@ function pressRun() {
             v-bind="{ 'data-source-home': '' }"
           >
             <PostSourceAvatar
-              :family="props.source.family"
+              :type="props.source.type"
               :favicon-url="props.source.faviconUrl"
               :brand-favicon-url="brandFavicon"
               :name="publisherName || props.source.name"
@@ -555,7 +551,7 @@ function pressRun() {
         </Tooltip>
         <PostSourceAvatar
           v-else
-          :family="props.source.family"
+          :type="props.source.type"
           :favicon-url="props.source.faviconUrl"
           :brand-favicon-url="brandFavicon"
           :name="publisherName || props.source.name"
@@ -585,7 +581,7 @@ function pressRun() {
                 tabindex: healthTip.length ? 0 : undefined,
               }"
             >
-              <span class="sr-only">{{ postSourceTypeLabel(props.source.family) }} ·</span>
+              <span class="sr-only">{{ postSourceTypeLabel(props.source.type) }} ·</span>
               {{ stateLabel }}
             </p>
           </Tooltip>

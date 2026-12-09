@@ -42,8 +42,8 @@ public sealed class PostgresPostSourceCatalogRepository([FromKeyedServices(ScfdM
         var stamped = new Dictionary<string, List<CatalogPostSourceRef>>(StringComparer.Ordinal);
         await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
         await using var command = connection.Command(null, """
-            SELECT s.catalog_key,s.id,COALESCE(s.display_name,s.handle)
-            FROM scfd.post_sources s WHERE s.catalog_key IS NOT NULL ORDER BY s.catalog_key,s.family::text,s.handle,s.id
+            SELECT s.catalog_key,s.id,s.name
+            FROM scfd.post_sources s WHERE s.catalog_key IS NOT NULL ORDER BY s.catalog_key,s.type::text,s.key,s.id
             """);
         await using var reader = await command.ExecuteReaderAsync(cancellationToken);
         while (await reader.ReadAsync(cancellationToken))

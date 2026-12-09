@@ -21,8 +21,10 @@ const teplo: PostPublisherModel = {
 const source: PostSourceOverviewModel = {
   postSourceId: 'source-1',
   name: 'Bakery site',
-  handle: 'bakery.example',
-  family: 'site',
+  key: 'bakery_example',
+  type: 'web',
+  url: 'https://bakery.example/',
+  readMethod: 'page',
   status: 'healthy',
   newPostsDaily: [],
   sections: [],
@@ -49,7 +51,7 @@ async function mountPublisherViews() {
       }
       if (path === '/api/post-sources/source-1' && method === 'PUT') {
         filed.push(JSON.parse(String(init?.body)));
-        return Response.json({ data: { id: 'source-1', handle: 'bakery.example' } });
+        return Response.json({ data: { id: 'source-1', key: 'bakery_example' } });
       }
       return Response.json({ data: [] });
     },

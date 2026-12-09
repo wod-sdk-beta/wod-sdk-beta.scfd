@@ -10,7 +10,7 @@ import PostSourceIcon from './PostSourceIcon.vue';
 import PostSourceMethodIcon from './PostSourceMethodIcon.vue';
 import { postSourceStateLabel, postSourceTypeLabel } from './PostSourcePresentation';
 
-import { readMethodOf } from './PostSourceWords';
+import { addressOf, readMethodOf } from './PostSourceWords';
 import { Size } from '@wow-two-beta/fe/foundation/styles';
 import { PlaceKind } from './PlaceKind';
 
@@ -29,7 +29,13 @@ const props = defineProps<{ source: PostSourceOverviewModel; trendMax?: number }
     :aria-label="props.source.name"
   >
     <div class="flex min-w-0 items-center gap-3">
-      <PostSourceIcon :family="props.source.family" :favicon-url="props.source.faviconUrl" :size="Size.Md" decorative />
+      <PostSourceIcon
+        :type="props.source.type"
+        :read-method="props.source.readMethod"
+        :favicon-url="props.source.faviconUrl"
+        :size="Size.Md"
+        decorative
+      />
       <Tooltip :content="props.source.name" :open-delay="200">
         <ConsoleLink
           :to="{ kind: PlaceKind.Source, id: props.source.postSourceId }"
@@ -50,10 +56,12 @@ const props = defineProps<{ source: PostSourceOverviewModel; trendMax?: number }
     </div>
     <div class="flex min-w-0 flex-wrap items-center gap-2 text-xs text-muted-foreground">
       <span class="inline-flex items-center gap-1">
-        <PostSourceMethodIcon :method="readMethodOf(props.source.family)" />
-        {{ postSourceTypeLabel(props.source.family) }}
+        <PostSourceMethodIcon :method="readMethodOf(props.source.type)" />
+        {{ postSourceTypeLabel(props.source.type) }}
       </span>
-      <span v-if="props.source.handle !== props.source.name" class="min-w-0 truncate">{{ props.source.handle }}</span>
+      <span v-if="addressOf(props.source.url) !== props.source.name" class="min-w-0 truncate">
+        {{ addressOf(props.source.url) }}
+      </span>
     </div>
     <div class="mt-auto flex min-w-0 flex-wrap items-end gap-x-3 gap-y-2 pt-1">
       <LastPostFollowUpCapturePill

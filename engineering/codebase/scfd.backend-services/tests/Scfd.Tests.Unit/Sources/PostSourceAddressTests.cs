@@ -12,11 +12,13 @@ public sealed class PostSourceAddressTests
 {
     private static readonly PostSourceModel Publisher = new()
     {
+        Name = "Test source",
         PostPublisherId = Guid.CreateVersion7(),
-        Id = Guid.NewGuid(), Family = PostSourceFamily.Instagram, Handle = "teplofest",
-        Posture = default, Permission = default,
+        Id = Guid.NewGuid(), Key = "teplofest_instagram", Type = PostSourceType.Instagram, Url = new Uri("https://www.instagram.com/teplofest/"),
+        ReadMethod = PostSourceReadMethod.Api,
+        Permission = default,
         IsAiAllowed = false, RobotsPolicyType = RobotsPolicyType.Obey,
-        Authority = 50, RetentionClass = "default", CapabilityPolicy = new(), Status = default,
+        RetentionClass = "default", CapabilityPolicy = new(), Status = default,
         StateSinceUtc = DateTimeOffset.UnixEpoch, CreatedAtUtc = DateTimeOffset.UnixEpoch,
     };
     private static readonly AdapterDescriptor Profile = new()
@@ -33,7 +35,7 @@ public sealed class PostSourceAddressTests
         address.Should().NotBeNull();
         address!.HostKey.Should().Be("www.instagram.com");
         PostSourceAddress.Resolve(Publisher, Profile with { HostKey = null }).Should().Be(address);
-        Publisher.Handle.Should().Be("teplofest");
+        Publisher.Key.Should().Be("teplofest_instagram");
         RunPlanner.IsInScope("https://www.instagram.com/p/123/", Publisher, new(), Profile).Should().BeTrue();
     }
 
@@ -56,7 +58,7 @@ public sealed class PostSourceAddressTests
     [InlineData("https://www.instagram.com/teplofest/#part", "www.instagram.com")]
     [InlineData("https://www.instagram.com/teplofest/", "teplofest")]
     [InlineData("https://www.instagram.com/teplofest/", "www.instagram.com:443")]
-    [InlineData(null, "www.instagram.com")]
+    [InlineData(null, "teplofest")]
     public void Malformed_or_conflicting_descriptor_fails_closed(string? url, string host)
     {
         var descriptor = Profile with { SourceUrl = url, HostKey = host };
@@ -67,7 +69,10 @@ public sealed class PostSourceAddressTests
     [Fact]
     public void Legacy_host_sources_keep_existing_http_and_explicit_port_behavior()
     {
-        var source = Publisher with { Family = PostSourceFamily.Site, Handle = "example.test" };
+        var source = Publisher with
+        {
+            Key = "example_test_website", Type = PostSourceType.Web, Url = new Uri("https://example.test/"), ReadMethod = PostSourceReadMethod.Sitemap,
+        };
         PostSourceAddress.Resolve(source, null)!.HostKey.Should().Be("example.test");
         RunPlanner.IsInScope("http://example.test/path", source, new()).Should().BeTrue();
         RunPlanner.IsInScope("https://example.test:8443/path", source, new()).Should().BeFalse();

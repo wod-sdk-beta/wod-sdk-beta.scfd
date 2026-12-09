@@ -4,6 +4,7 @@ using WoW.Two.Sdk.Beta.Be.Foundation.Results;
 using WoW.Two.Sdk.Beta.Be.Scfd.Pipelines;
 using WoW.Two.Sdk.Beta.Be.Scfd.Registration;
 using WoW.Two.Sdk.Beta.Be.Scfd.Runs;
+using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostSources.Constants;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostSources.Enums;
 using WoW.Two.Sdk.Beta.Be.Scfd.Tenants;
@@ -417,7 +418,7 @@ public abstract class RunBrokerConformance
         string host = unique + ".example";
         var source = Value(await Declarer.DeclarePostSourceAsync(new PostSourceRegistration
         {
-            Spec = PostSourceSpecs.FromLegacy(PostSourceFamily.Site, host),
+            Spec = PostSourceSpecs.Web(host, PostSourceReadMethod.Sitemap),
             PostPublisherId = await Declarer.PublisherIdAsync(host),
         }));
         var pipeline = Value(await Registry.DeclarePipelineAsync(new PipelineDeclaration { PostSourceId = source.Id }));

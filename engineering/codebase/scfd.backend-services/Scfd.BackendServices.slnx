@@ -56,6 +56,7 @@
     <Project Path="tests/Scfd.Tests.Conformance/Scfd.Tests.Conformance.csproj" />
     <Project Path="tests/Scfd.Tests.Integration/Scfd.Tests.Integration.csproj" />
     <Project Path="tests/Scfd.Tests.Migrations/Scfd.Tests.Migrations.csproj" />
+    <Project Path="tests/Shared/Scfd.Tests.Shared.csproj" />
     <Project Path="tests/Scfd.Tests.Unit/Scfd.Tests.Unit.csproj" />
   </Folder>
   <Folder Name="/Services/Scfd/">

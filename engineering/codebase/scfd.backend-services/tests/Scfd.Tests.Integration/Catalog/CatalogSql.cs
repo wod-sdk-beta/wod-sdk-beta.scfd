@@ -59,6 +59,6 @@ internal sealed class TestCatalog(string key, params CatalogEntry[] entries) : I
     internal static CatalogEntry Entry(string key, string name = "Entry") => new()
     {
         Key = key, Catalog = key.Split('.')[0], Name = name, Type = CatalogType.Events, Channels = 1,
-        Hosts = [new CatalogHost(PostSourceFamily.Site, "mstar.uz")],
+        Hosts = [new CatalogHost(PostSourceType.Web, new Uri("https://mstar.uz/"))],
     };
 }

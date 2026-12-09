@@ -2,7 +2,6 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Testing.Registration;
 using Scfd.Tests.Shared;
 using System.Text.Json;
 using AwesomeAssertions;
-using ScfdAdapters.Tests.Shared;
 using Microsoft.Extensions.AI;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Time.Testing;
@@ -46,7 +45,7 @@ public sealed class RentalTermsProcessingTests
         var tenant = Value(await registry.RegisterTenantAsync(new TenantRegistration { Slug = "rental-fixture", Name = "Rental fixture" }));
         var source = Value(await registry.Declarer().DeclarePostSourceAsync(new PostSourceRegistration
         {
-            Spec = PostSourceSpecs.FromLegacy(PostSourceFamily.Site, "rentals.example"),
+            Spec = PostSourceSpecs.Web("rentals.example", PostSourceReadMethod.Sitemap),
             PostPublisherId = await registry.Declarer().PublisherIdAsync("rentals.example"),
             IsAiAllowed = true,
         }));

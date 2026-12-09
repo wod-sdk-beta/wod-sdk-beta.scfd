@@ -68,7 +68,7 @@ public sealed class SelectorContractPagesTests
         string postPublisherId = postPublisher.Id.ToString();
         string postSourceId = (await declarer.DeclarePostSourceAsync(new PostSourceRegistration
         {
-            Spec = PostSourceSpecs.FromLegacy(PostSourceFamily.Site, PostSourceHost),
+            Spec = PostSourceSpecs.Web(PostSourceHost, PostSourceReadMethod.Sitemap),
             PostPublisherId = postPublisher.Id,
         })).ValueOrThrow().Id.ToString();
 
@@ -126,7 +126,7 @@ public sealed class SelectorContractPagesTests
         // overlay adds beside it. It matches the selector's `style-fashion` include, on the most specific node, and the
         // payload carries the publisher's defaults beside the subscription's own context.
         var capture = Show(Tick());
-        var envelope = (await extractor.ExtractAsync(capture, new ExtractionRequest { Family = PostSourceFamily.Site })).ValueOrThrow();
+        var envelope = (await extractor.ExtractAsync(capture, new ExtractionRequest())).ValueOrThrow();
         var saved = (await posts.SaveCaptureAsync(source, null, capture, envelope with
         {
             Type = PostType.Event,

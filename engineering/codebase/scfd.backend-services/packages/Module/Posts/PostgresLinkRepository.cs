@@ -95,7 +95,7 @@ internal static class PostgresLinkRepository
                 WHERE @has_media AND l.post_id=@post AND l.retired_at IS NULL
                     AND jsonb_typeof(r.fields->'media')='array' AND r.fields->'media'<>'[]'::jsonb
                 ORDER BY CASE WHEN l.status IN ('live','relisted') THEN 0 ELSE 1 END,
-                    s.authority DESC,r.captured_at DESC,l.id
+                    r.captured_at DESC,l.id
                 LIMIT 1
             )
             UPDATE scfd.posts p
@@ -151,9 +151,9 @@ internal static class PostgresLinkRepository
     internal static Task<int> InsertCaptureAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid captureId, Guid postSourceId, Guid linkId,
         Guid? runId, Capture capture, byte[] contentHash, CancellationToken ct) =>
         connection.ExecuteAsync(transaction, """
-            INSERT INTO scfd.captures(id,post_source_id,link_id,run_id,captured_at,request_url,final_url,http_status,route,posture,
+            INSERT INTO scfd.captures(id,post_source_id,link_id,run_id,captured_at,request_url,final_url,http_status,route,
                 raw_hash,content_hash,body_inline,body_bytes,content_type,retention_class,expires_at,warnings)
-            SELECT @id,@source,@link,@run,@at,@request,@final,@status,'static',s.posture::text,
+            SELECT @id,@source,@link,@run,@at,@request,@final,@status,'static',
                 @raw,@hash,CASE WHEN r.raw_ttl=interval '0' THEN NULL ELSE @body END,@bytes,@type,s.retention_class,
                 CASE WHEN r.raw_ttl IS NULL THEN NULL ELSE @at+r.raw_ttl END,CAST(@warnings AS jsonb)
             FROM scfd.post_sources s JOIN scfd.retention_policies r ON r.key=s.retention_class WHERE s.id=@source

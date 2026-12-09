@@ -53,18 +53,22 @@ public sealed record MarketplaceSearch(string Key, string Name, string Url, Mark
 
 /// <summary>Represents a marketplace site and its post publisher.</summary>
 /// <param name="Key">The site's publisher key.</param>
-/// <param name="Handle">The host the source reads, as its URLs name it.</param>
+/// <param name="Host">The host the source reads, as its URLs name it.</param>
 /// <param name="Name">The source's display name in the console.</param>
 /// <param name="PostPublisher">The publisher's name.</param>
 /// <param name="Description">The publisher's description.</param>
 /// <param name="CheckPolicy">How known ads are re-checked.</param>
 /// <param name="IsImportOnly">Whether listings arrive from an operator or an authorized feed.</param>
 /// <param name="ReadMethod">How the site's own reader reads it.</param>
-public sealed record MarketplaceSite(string Key, string Handle, string Name, string PostPublisher, string Description,
+public sealed record MarketplaceSite(string Key, string Host, string Name, string PostPublisher, string Description,
     string CheckPolicy = "web-direct",
     bool IsImportOnly = false,
     PostSourceReadMethod ReadMethod = PostSourceReadMethod.Page)
 {
+    /// <summary>Gets the suffix of the site's source key, <c>{site key}_{suffix}</c>.</summary>
+    /// <remarks>A host with an import-only source and a collected one gives each its own suffix, so the two keys differ.</remarks>
+    public string SourceKeySuffix { get; init; } = "website";
+
     /// <summary>Gets OLX Uzbekistan, shown in the console as OLX.</summary>
     public static MarketplaceSite Olx { get; } = new("olx_uz", "www.olx.uz", "OLX", "OLX",
         "OLX Uzbekistan, a classifieds marketplace whose public category and search listings the source reads.");
@@ -98,7 +102,7 @@ public sealed record MarketplaceSite(string Key, string Handle, string Name, str
     public static MarketplaceSite BirBir { get; } = new("birbir_uz", BirBirSourceAdapter.Host, "BirBir", "BirBir",
         "BirBir, a classifieds marketplace whose listings arrive by restricted import and by direct collection.", "none", IsImportOnly: true);
     /// <summary>Gets BirBir's direct collection source.</summary>
-    public static MarketplaceSite BirBirCollection { get; } = BirBir with { IsImportOnly = false };
+    public static MarketplaceSite BirBirCollection { get; } = BirBir with { IsImportOnly = false, SourceKeySuffix = "collection" };
     /// <summary>Gets the Domtut rental import source.</summary>
     public static MarketplaceSite Domtut { get; } = new("domtut_uz", "domtut.uz", "Domtut rentals", "Domtut",
         "Domtut, a rental listings site whose rentals arrive by import.", "none", IsImportOnly: true);

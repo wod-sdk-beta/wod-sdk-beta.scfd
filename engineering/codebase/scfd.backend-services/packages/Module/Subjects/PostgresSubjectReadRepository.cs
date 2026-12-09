@@ -140,7 +140,7 @@ internal static class PostgresSubjectReadRepository
         await using var command = connection.Command(null, $"""
             SELECT * FROM (
                 SELECT r.post_id,r.role_type,r.updates,r.occurrence_id,{PostYear} AS year,p.base->>'title' AS title,l.url,l.post_source_id,
-                    COALESCE(s.display_name,s.handle) AS source,p.base->'postedAt'->>'value' AS posted,p.first_seen_at,r.created_at,
+                    s.name AS source,p.base->'postedAt'->>'value' AS posted,p.first_seen_at,r.created_at,
                     COALESCE(NULLIF(p.base->'postedAt'->>'value',''),to_char(p.first_seen_at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS'))
                         COLLATE "C" AS sort_key
                 FROM scfd.subject_relations r {LivePost}

@@ -27,15 +27,12 @@ public sealed class TelegramSourceAdapter : ISourceAdapter, IPostSourceConfigura
     public string Key => AdapterKey;
 
     /// <inheritdoc />
-    public PostSourceFamily Family => PostSourceFamily.Telegram;
-
-    /// <inheritdoc />
-    public bool CanServe(PostSourceModel source) => source.Family == Family && TelegramChannels.TryReadHandle(source.Handle, out _);
+    public bool CanServe(PostSourceModel source) => source.Type == PostSourceType.Telegram && TelegramChannels.TryReadSource(source.Url, out _);
 
     /// <inheritdoc />
     public AdapterDescriptor Describe(PostSourceModel source) => new()
     {
-        SourceUrl = TelegramChannels.TryReadHandle(source.Handle, out string username) ? TelegramChannels.PreviewUrl(username) : null,
+        SourceUrl = TelegramChannels.TryReadSource(source.Url, out string username) ? TelegramChannels.PreviewUrl(username) : null,
         HostKey = TelegramChannels.Host,
         Steps = [new() { Key = "enumerate", RoleType = StepRoleType.Enumerate, Requires = new() { MinDelay = RequestGap } }],
         Plans = new Dictionary<WorkType, IReadOnlyList<string>>
@@ -58,7 +55,7 @@ public sealed class TelegramSourceAdapter : ISourceAdapter, IPostSourceConfigura
                 url = new
                 {
                     type = "string", format = "uri", title = "Channel preview URL",
-                    @const = TelegramChannels.TryReadHandle(source.Handle, out string username) ? TelegramChannels.PreviewUrl(username) : null,
+                    @const = TelegramChannels.TryReadSource(source.Url, out string username) ? TelegramChannels.PreviewUrl(username) : null,
                     description = "Save the public preview page of the channel, https://t.me/s/{username}.",
                 },
             },
@@ -78,7 +75,7 @@ public sealed class TelegramSourceAdapter : ISourceAdapter, IPostSourceConfigura
     /// <inheritdoc />
     public Result ValidatePipeline(PostSourceModel source, PipelineScope scope, PipelineLimits limits)
     {
-        if (!TelegramChannels.TryReadHandle(source.Handle, out string username)
+        if (!TelegramChannels.TryReadSource(source.Url, out string username)
             || scope.Parameters.Count > 0 || scope.IsRestrictedToPath
             || scope.Url is not null && !(TelegramChannels.TryReadSeed(scope.Url, out string scoped) && scoped == username))
             return Result.Fail(RegistrationErrors.Invalid(

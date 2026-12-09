@@ -7,7 +7,8 @@ import {
   type PostSourcePostFollowUpCaptureStatus,
   PostSourceOverviewState,
   RunStatus,
-  PostSourceFamily,
+  PostSourceReadMethod,
+  PostSourceType,
   AttentionKind,
   FetchOutcomeType,
   RunReasonType,
@@ -71,20 +72,14 @@ const WordSeparators = /[_-]+/g;
 /** The punctuation that ends a sentence. @internal */
 const SentenceEnd = /[.!?…]$/;
 
-/** A handle's leading at sign. @internal */
-const LeadingAt = /^@/;
-
-/** A handle that is a host name with an optional path: `www.example.uz/events`. @internal */
-const HostHandle = /^[\w.-]+\.[a-z]{2,}(\/.*)?$/i;
+/** The scheme and a leading `www.` of an address. @internal */
+const AddressPrefix = /^[a-z][a-z\d+.-]*:\/\/(www\.)?/i;
 
 /** An asset's own route under its source. @internal */
 const PostSourceAssetPath = /^\/api\/post-sources\/[a-f0-9-]{36}\/assets\/[a-f0-9-]{36}$/i;
 
 /** An inline image: `data:image/png;base64,…`. @internal */
 const ImageDataUrl = /^data:image\/(png|jpeg|gif|webp|avif|svg\+xml)[;,]/i;
-
-/** The Instagram home page, with or without `www`. @internal */
-const InstagramHome = /^(www\.)?instagram\.com\/?$/i;
 
 /** A trailing slash. @internal */
 const TrailingSlash = /\/$/;
@@ -95,13 +90,14 @@ const PaceStepMs = 100;
 /** Tenths of a second in one second. @internal */
 const PaceStepsPerSecond = 10;
 
-/** The source families a feed reads as social (read method `social`). @internal */
-const SocialFamilies: readonly string[] = [
-  PostSourceFamily.Whatsapp,
-  PostSourceFamily.Facebook,
-  PostSourceFamily.Youtube,
-  PostSourceFamily.Threads,
-  PostSourceFamily.X,
+/** The source types the icon draws as a social network (icon `social`). @internal */
+const SocialTypes: readonly string[] = [
+  PostSourceType.WhatsApp,
+  PostSourceType.Facebook,
+  PostSourceType.YouTube,
+  PostSourceType.Threads,
+  PostSourceType.TikTok,
+  PostSourceType.X,
 ];
 
 /**
@@ -522,12 +518,12 @@ export function lastPostFollowUpCaptureTone(collection?: PostSourcePostFollowUpC
   return collection ? InertPillVariant.Outline : InertPillVariant.Dashed;
 }
 
-/** How a source family is read, as its icon shows it. */
-export function readMethodOf(family: string): ReadMethod {
-  if (family === PostSourceFamily.Telegram) return ReadMethod.Telegram;
-  if (family === PostSourceFamily.Instagram) return ReadMethod.Instagram;
-  if (family === ReadMethod.Branch) return ReadMethod.Branch;
-  if (SocialFamilies.includes(family)) return ReadMethod.Social;
+/** How a source of this type is shown by its icon: its website, Telegram, Instagram or a social network. */
+export function readMethodOf(type: string): ReadMethod {
+  if (type === PostSourceType.Telegram) return ReadMethod.Telegram;
+  if (type === PostSourceType.Instagram) return ReadMethod.Instagram;
+  if (type === ReadMethod.Branch) return ReadMethod.Branch;
+  if (SocialTypes.includes(type)) return ReadMethod.Social;
   return ReadMethod.Site;
 }
 
@@ -539,6 +535,24 @@ export const ReadMethodWords: Record<ReadMethod, string> = {
   social: 'read from a social network',
   branch: 'a branch',
 };
+
+/** How the way a website is read sounds in an icon's title. */
+export const PostSourceReadMethodWords: Record<PostSourceReadMethod, string> = {
+  page: 'a page',
+  sitemap: 'its sitemap',
+  feed: 'a feed',
+  api: 'an API',
+};
+
+/** An icon's title: the type's words, and for a website how it is read: `read from its website, from a feed`. */
+export function readMethodTitleOf(type: string, readMethod?: string) {
+  const title = ReadMethodWords[readMethodOf(type)];
+  const way =
+    readMethod && readMethod in PostSourceReadMethodWords
+      ? PostSourceReadMethodWords[readMethod as PostSourceReadMethod]
+      : '';
+  return type === PostSourceType.Web && way ? `${title}, from ${way}` : title;
+}
 
 /** The label a failure's kind reads as, beside its own sentence. @internal */
 const OutcomeWords: Readonly<Partial<Record<FetchOutcomeType, string>>> = {
@@ -599,16 +613,9 @@ export function updatedWords(updatedFields: readonly string[]) {
   return `${list} changed`;
 }
 
-/** Where a source can be opened in a browser: its site, its Telegram channel or its Instagram page. */
-export function siteUrlOf(family: string, handle: string) {
-  if (/^https?:\/\//i.test(handle)) return handle;
-  const name = handle.replace(LeadingAt, '');
-  if (family === PostSourceFamily.Telegram) return `https://t.me/${name}`;
-  if (family === PostSourceFamily.Instagram) {
-    if (InstagramHome.test(name)) return `https://${name.replace(TrailingSlash, '')}/`;
-    return `https://www.instagram.com/${name.replace(TrailingSlash, '')}/`;
-  }
-  return HostHandle.test(handle) ? `https://${handle}` : undefined;
+/** A source's address without its scheme, a leading `www.` and a closing slash: `example.uz/events`. */
+export function addressOf(url: string) {
+  return url.replace(AddressPrefix, '').replace(TrailingSlash, '');
 }
 
 /**

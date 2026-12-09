@@ -441,7 +441,7 @@ public abstract class SelectorDeliveryConformance
         var tenant = Value(await Registry.RegisterTenantAsync(new TenantRegistration { Slug = "selector-" + unique, Name = "Selector conformance" }));
         var source = Value(await Declarer.DeclarePostSourceAsync(new PostSourceRegistration
         {
-            Spec = PostSourceSpecs.FromLegacy(PostSourceFamily.Site, unique + ".example"),
+            Spec = PostSourceSpecs.Web(unique + ".example", PostSourceReadMethod.Sitemap),
             PostPublisherId = await Declarer.PublisherIdAsync(unique + ".example"),
         }));
         var pipeline = Value(await Registry.DeclarePipelineAsync(new PipelineDeclaration
@@ -459,7 +459,7 @@ public abstract class SelectorDeliveryConformance
     {
         var id = Value(await Declarer.DeclarePostSourceAsync(new PostSourceRegistration
         {
-            Spec = PostSourceSpecs.FromLegacy(PostSourceFamily.Site, $"{name}.{context.Unique}.example"),
+            Spec = PostSourceSpecs.Web($"{name}.{context.Unique}.example", PostSourceReadMethod.Sitemap),
             PostPublisherId = await Declarer.PublisherIdAsync($"{name}.{context.Unique}.example"),
         })).Id;
         ownPostSources.Add(id);

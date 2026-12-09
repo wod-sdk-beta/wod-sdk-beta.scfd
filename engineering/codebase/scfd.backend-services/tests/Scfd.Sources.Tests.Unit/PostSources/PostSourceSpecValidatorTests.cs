@@ -42,7 +42,7 @@ public sealed class PostSourceSpecValidatorTests
     [Fact]
     public void Validate_ShouldAcceptAKeyAtTheLimitAndRejectOneOverIt()
     {
-        var atLimit = new string('k', PostSourceSpecConstants.MaxKeyLength);
+        var atLimit = new string('k', PostSourceConstants.MaxKeyLength);
 
         validator.Validate(CreateSpec() with { Key = atLimit }).Should().BeNull();
         AssertInvalid(validator.Validate(CreateSpec() with { Key = atLimit + "k" }), nameof(PostSourceSpec.Key));
@@ -67,7 +67,7 @@ public sealed class PostSourceSpecValidatorTests
     {
         AssertInvalid(validator.Validate(CreateSpec() with { Name = "" }), nameof(PostSourceSpec.Name));
         AssertInvalid(validator.Validate(CreateSpec() with { Name = "OLX " }), nameof(PostSourceSpec.Name));
-        AssertInvalid(validator.Validate(CreateSpec() with { Name = new string('n', PostSourceSpecConstants.MaxNameLength + 1) }), nameof(PostSourceSpec.Name));
+        AssertInvalid(validator.Validate(CreateSpec() with { Name = new string('n', PostSourceConstants.MaxNameLength + 1) }), nameof(PostSourceSpec.Name));
     }
 
     [Fact]
@@ -83,7 +83,7 @@ public sealed class PostSourceSpecValidatorTests
         AssertInvalid(validator.Validate(CreateSpec() with { Url = new Uri("/events", UriKind.Relative) }), nameof(PostSourceSpec.Url));
         AssertInvalid(validator.Validate(CreateSpec() with { Url = new Uri("ftp://olx.uz/") }), nameof(PostSourceSpec.Url));
         AssertInvalid(validator.Validate(CreateSpec() with { Url = new Uri("mailto:desk@olx.uz") }), nameof(PostSourceSpec.Url));
-        AssertInvalid(validator.Validate(CreateSpec() with { Url = new Uri("https://olx.uz/" + new string('p', PostSourceSpecConstants.MaxUrlLength)) }), nameof(PostSourceSpec.Url));
+        AssertInvalid(validator.Validate(CreateSpec() with { Url = new Uri("https://olx.uz/" + new string('p', PostSourceConstants.MaxUrlLength)) }), nameof(PostSourceSpec.Url));
         validator.Validate(CreateSpec() with { Url = new Uri("http://olx.uz/") }).Should().BeNull();
     }
 

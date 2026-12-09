@@ -6,12 +6,7 @@ import NewPostsBars from './NewPostsBars.vue';
 import PostSourceIcon from './PostSourceIcon.vue';
 import PillIcon from './PillIcon.vue';
 import { postSourceTypeLabel } from './PostSourcePresentation';
-import {
-  publisherFamiliesOf,
-  publisherCollectionState,
-  publisherTrendOf,
-  type GalleryPublisher,
-} from './PostPublishers';
+import { publisherTypesOf, publisherCollectionState, publisherTrendOf, type GalleryPublisher } from './PostPublishers';
 import { plural } from './PostSourceWords';
 import { Glyph } from './PostGlyphs';
 import { Size } from '@wow-two-beta/fe/foundation/styles';
@@ -60,12 +55,12 @@ const trend = computed(() => publisherTrendOf(props.publisher.sources));
     </p>
     <ul class="flex min-h-7 flex-wrap items-center gap-1.5" aria-label="How its sources are read">
       <li
-        v-for="family in publisherFamiliesOf(props.publisher.sources)"
-        :key="family"
+        v-for="type in publisherTypesOf(props.publisher.sources)"
+        :key="type"
         class="inline-flex items-center gap-1 text-xs text-muted-foreground"
       >
-        <PostSourceIcon :family="family" :size="Size.Sm" decorative />
-        {{ postSourceTypeLabel(family) }}
+        <PostSourceIcon :type="type" :size="Size.Sm" decorative />
+        {{ postSourceTypeLabel(type) }}
       </li>
     </ul>
     <div class="mt-auto flex min-w-0 flex-wrap items-end justify-between gap-x-3 gap-y-2 pt-1">

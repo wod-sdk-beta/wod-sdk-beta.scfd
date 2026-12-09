@@ -82,7 +82,7 @@ internal static class PostgresSubscriptionPreviewReadRepository
     {
         var sources = new Dictionary<Guid, PreviewPostSourceModel>();
         await using var command = connection.Command(transaction, """
-            SELECT id,post_publisher_id,display_name FROM scfd.post_sources
+            SELECT id,post_publisher_id,name FROM scfd.post_sources
             """);
         await using var reader = await command.ExecuteReaderAsync(ct);
         while (await reader.ReadAsync(ct))

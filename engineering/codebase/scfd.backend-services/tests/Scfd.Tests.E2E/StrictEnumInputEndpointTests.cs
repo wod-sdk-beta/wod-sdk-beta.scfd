@@ -138,7 +138,7 @@ public sealed class StrictEnumInputEndpointTests(ScfdApiFixture fixture)
         var host = "strict-" + Unique() + ".example";
         var source = (await declarer.DeclarePostSourceAsync(new PostSourceRegistration
         {
-            Spec = PostSourceSpecs.FromLegacy(PostSourceFamily.Site, host),
+            Spec = PostSourceSpecs.Web(host, PostSourceReadMethod.Sitemap),
             PostPublisherId = await declarer.PublisherIdAsync(host),
         })).ValueOrThrow();
 

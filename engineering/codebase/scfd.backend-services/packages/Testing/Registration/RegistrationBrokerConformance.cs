@@ -5,6 +5,7 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Pipelines;
 using WoW.Two.Sdk.Beta.Be.Scfd.PostPublishers;
 using WoW.Two.Sdk.Beta.Be.Scfd.PostPublishers.Models;
 using WoW.Two.Sdk.Beta.Be.Scfd.Registration;
+using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostSources.Models;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostSources.Constants;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostSources.Enums;
@@ -189,27 +190,27 @@ public abstract class RegistrationBrokerConformance
 
         var source = Value(await Declarer.DeclarePostSourceAsync(new PostSourceRegistration
         {
-            Spec = PostSourceSpecs.FromLegacy(PostSourceFamily.Page, "https://WWW.Mstar.UZ/events?page=2"),
+            Spec = PostSourceSpecs.Web("https://WWW.Mstar.UZ/events?page=2"),
             PostPublisherId = await Declarer.PublisherIdAsync("mstar_uz"),
         }));
 
-        source.Should().Match<PostSourceModel>(model => model.Handle == "www.mstar.uz"
+        source.Should().Match<PostSourceModel>(model => model.Url.AbsoluteUri == "https://www.mstar.uz/events?page=2"
             && model.Permission == PostSourcePermission.Open && model.IsAiAllowed
-            && model.RobotsPolicyType == RobotsPolicyType.Obey && model.Authority == PostSourceConstants.DefaultAuthority
+            && model.RobotsPolicyType == RobotsPolicyType.Obey
             && model.RetentionClass == PostSourceConstants.StandardRetentionClass && model.CheckPolicy == null && model.Status == PostSourceStatus.Active);
         Value(await Broker.GetPostSourceAsync(source.Id)).Should().BeEquivalentTo(source);
         Value(await Broker.ListPostSourcesAsync()).Should().ContainSingle(item => item.Id == source.Id);
     }
 
-    /// <summary>A Telegram handle normalizes to <c>tg:{username}</c>, so two spellings of one channel conflict.</summary>
+    /// <summary>A Telegram address normalizes to <c>https://t.me/{username}</c>, so two spellings of one channel conflict.</summary>
     [Fact]
-    public async Task DeclarePostSource_ShouldConflict_WhenAnotherSpellingOfTheHandleExists()
+    public async Task DeclarePostSource_ShouldConflict_WhenAnotherSpellingOfTheAddressExists()
     {
 
-        var first = Value(await Declarer.DeclarePostSourceAsync(await PostSource(PostSourceFamily.Telegram, "@AfishaUz")));
-        var second = await Declarer.DeclarePostSourceAsync(await PostSource(PostSourceFamily.Telegram, "https://t.me/s/afishauz"));
+        var first = Value(await Declarer.DeclarePostSourceAsync(await PostSource(PostSourceSpecs.Telegram("@AfishaUz"), "@AfishaUz")));
+        var second = await Declarer.DeclarePostSourceAsync(await PostSource(PostSourceSpecs.Telegram("https://t.me/s/afishauz"), "https://t.me/s/afishauz"));
 
-        first.Handle.Should().Be("tg:afishauz");
+        first.Url.AbsoluteUri.Should().Be("https://t.me/afishauz");
         Error(second).Type.Should().Be(AppErrorType.Conflict);
     }
 
@@ -218,22 +219,21 @@ public abstract class RegistrationBrokerConformance
     public async Task GetPostSource_ShouldReturnNotFound_WhenThePostSourceIsUnknown() =>
         Error(await Broker.GetPostSourceAsync(Guid.NewGuid())).Type.Should().Be(AppErrorType.NotFound);
 
-    /// <summary>A malformed handle, authority, retention class, check policy or capability policy, or a robots policy that
+    /// <summary>A malformed address, retention class, check policy or capability policy, or a robots policy that
     /// ignores <c>robots.txt</c>, fails validation.</summary>
     [Fact]
     public async Task DeclarePostSource_ShouldFailValidation_WhenAFieldIsMalformed()
     {
-        var valid = await PostSource(PostSourceFamily.Page, "example.com");
+        var valid = await PostSource("example.com");
 
         PostSourceRegistration[] malformed =
         [
             valid with { Spec = valid.Spec with { Url = new Uri("/events", UriKind.Relative) } },
             valid with { Spec = valid.Spec with { Url = new Uri("ftp://example.com/") } },
-            valid with { Spec = PostSourceSpecs.FromLegacy(PostSourceFamily.Telegram, "@a") },
-            valid with { Spec = valid.Spec with { Name = new string('x', PostSourceSpecConstants.MaxNameLength + 1) } },
+            valid with { Spec = PostSourceSpecs.Telegram("@a") },
+            valid with { Spec = valid.Spec with { Name = new string('x', PostSourceConstants.MaxNameLength + 1) } },
             valid with { Spec = valid.Spec with { Type = (PostSourceType)int.MaxValue } },
             valid with { Spec = valid.Spec with { Url = null! } },
-            valid with { Authority = 101 },
             valid with { RobotsPolicyType = RobotsPolicyType.Ignore },
             valid with { RetentionClass = "forever" },
             valid with { CheckPolicy = "hourly" },
@@ -260,20 +260,19 @@ public abstract class RegistrationBrokerConformance
             MonthUsd = 30m,
         };
 
-        var declaration = await PostSource(PostSourceFamily.Site, "olx.uz");
+        var declaration = await PostSource("olx.uz", PostSourceReadMethod.Sitemap);
         var source = Value(await Declarer.DeclarePostSourceAsync(declaration with
         {
             Spec = declaration.Spec with { Name = "OLX" },
             Permission = PostSourcePermission.Restricted,
             IsAiAllowed = false,
-            Authority = 80,
             RetentionClass = "telegram",
             CheckPolicy = "web-direct",
             CapabilityPolicy = policy,
         }));
 
         source.Should().Match<PostSourceModel>(model => model.Permission == PostSourcePermission.Restricted && !model.IsAiAllowed
-            && model.RobotsPolicyType == RobotsPolicyType.Obey && model.Authority == 80 && model.RetentionClass == "telegram" && model.CheckPolicy == "web-direct");
+            && model.RobotsPolicyType == RobotsPolicyType.Obey && model.RetentionClass == "telegram" && model.CheckPolicy == "web-direct");
         source.CapabilityPolicy.Should().BeEquivalentTo(policy);
         source.Name.Should().Be("OLX");
         var stored = Value(await Broker.GetPostSourceAsync(source.Id));
@@ -445,7 +444,7 @@ public abstract class RegistrationBrokerConformance
         Value(await Broker.GetPipelineAsync(declared.Id)).Schedules
             .Should().BeEquivalentTo(declared.Schedules, options => options.Excluding(schedule => schedule.NextDueAtUtc));
 
-        var elsewhere = Pipeline(source) with { Scope = new() { Url = $"https://{source.Handle}/other" } };
+        var elsewhere = Pipeline(source) with { Scope = new() { Url = $"https://{source.Url.IdnHost}/other" } };
         Error(await Broker.DeclarePipelineAsync(elsewhere with { Schedules = [PostFollowUpCapture(TimeSpan.FromSeconds(14))] })).Type
             .Should().Be(AppErrorType.Validation);
         Error(await Broker.DeclarePipelineAsync(elsewhere with { Schedules = [postPreviewCapture with { Every = TimeSpan.FromSeconds(15) }] })).Type
@@ -483,7 +482,7 @@ public abstract class RegistrationBrokerConformance
         }));
         var scope = new PipelineScope
         {
-            Url = $"https://{source.Handle}/search?q=fashion",
+            Url = $"https://{source.Url.IdnHost}/search?q=fashion",
             Parameters = new Dictionary<string, string> { ["city"] = "Samarqand" },
         };
         var updated = Value(await Broker.UpdatePipelineAsync(original.Id, new PipelineUpdate
@@ -509,11 +508,11 @@ public abstract class RegistrationBrokerConformance
     {
         var source = await PostSourceAsync();
         var original = Value(await Broker.DeclarePipelineAsync(Pipeline(source)));
-        Value(await Broker.DeclarePipelineAsync(Pipeline(source) with { Scope = new() { Url = $"https://{source.Handle}/search?a=1&b=2" } }));
+        Value(await Broker.DeclarePipelineAsync(Pipeline(source) with { Scope = new() { Url = $"https://{source.Url.IdnHost}/search?a=1&b=2" } }));
 
         Error(await Broker.UpdatePipelineAsync(original.Id, new PipelineUpdate
         {
-            Scope = new() { Url = $"https://{source.Handle}/search?b=2&a=1" }, Schedules = [],
+            Scope = new() { Url = $"https://{source.Url.IdnHost}/search?b=2&a=1" }, Schedules = [],
         })).Type.Should().Be(AppErrorType.Conflict);
         Value(await Broker.GetPipelineAsync(original.Id)).Should().BeEquivalentTo(original);
     }
@@ -526,7 +525,7 @@ public abstract class RegistrationBrokerConformance
         var original = Value(await Broker.DeclarePipelineAsync(Pipeline(source)));
         var update = new PipelineUpdate
         {
-            Scope = new() { Url = $"https://{source.Handle}/filtered" },
+            Scope = new() { Url = $"https://{source.Url.IdnHost}/filtered" },
             Schedules = [new() { Type = WorkType.Capture, ModeType = ScheduleModeType.Interval, Every = TimeSpan.FromMinutes(1) }],
         };
         Error(await Broker.UpdatePipelineAsync(original.Id, update)).Type.Should().Be(AppErrorType.Validation);
@@ -563,10 +562,16 @@ public abstract class RegistrationBrokerConformance
     [Fact]
     public async Task DeclareAndUpdate_ShouldHoldEveryStringToItsColumnBound()
     {
-        var handle = Unique().PadRight(PostSourceConstants.MaxHandleLength, 'h');
-        var source = Value(await Declarer.DeclarePostSourceAsync(await PostSource(PostSourceFamily.X, handle)));
-        source.Handle.Should().Be(handle);
-        Error(await Declarer.DeclarePostSourceAsync(await PostSource(PostSourceFamily.X, handle + "h"))).Type.Should().Be(AppErrorType.Validation);
+        var host = $"bound-{Unique()}.example";
+        var atLimit = new Uri($"https://{host}/".PadRight(PostSourceConstants.MaxUrlLength, 'p'));
+        var spec = PostSourceSpecs.Web(host) with { Url = atLimit };
+        var source = Value(await Declarer.DeclarePostSourceAsync(new PostSourceRegistration { Spec = spec, PostPublisherId = await Declarer.PublisherIdAsync(host) }));
+        source.Url.Should().Be(atLimit);
+        Error(await Declarer.DeclarePostSourceAsync(new PostSourceRegistration
+        {
+            Spec = spec with { Url = new Uri(atLimit.AbsoluteUri + "p") },
+            PostPublisherId = source.PostPublisherId,
+        })).Type.Should().Be(AppErrorType.Validation);
 
         var sourceName = Unique().PadRight(RegistrationConstants.MaxNameLength, 'n');
         Value(await Broker.UpdatePostSourceAsync(source.Id, new PostSourceUpdate { Name = sourceName })).Name.Should().Be(sourceName);
@@ -580,7 +585,7 @@ public abstract class RegistrationBrokerConformance
         var host = $"bare-{Guid.NewGuid():N}.example";
         var site = Value(await Declarer.DeclarePostSourceAsync(new PostSourceRegistration
         {
-            Spec = PostSourceSpecs.FromLegacy(PostSourceFamily.Site, host),
+            Spec = PostSourceSpecs.Web(host, PostSourceReadMethod.Sitemap),
             PostPublisherId = await Declarer.PublisherIdAsync(host),
         }));
         Value(await Broker.ListPostPublishersAsync()).Single(publisher => publisher.Id == site.PostPublisherId)
@@ -589,7 +594,7 @@ public abstract class RegistrationBrokerConformance
         var channel = "t" + Guid.NewGuid().ToString("N")[..12];
         var telegram = Value(await Declarer.DeclarePostSourceAsync(new PostSourceRegistration
         {
-            Spec = PostSourceSpecs.FromLegacy(PostSourceFamily.Telegram, channel),
+            Spec = PostSourceSpecs.Telegram(channel),
             PostPublisherId = site.PostPublisherId,
         }));
         telegram.PostPublisherId.Should().Be(site.PostPublisherId, "the publisher a declaration names holds every source filed under it");
@@ -597,10 +602,10 @@ public abstract class RegistrationBrokerConformance
 
         Error(await Declarer.DeclarePostSourceAsync(new PostSourceRegistration
         {
-            Spec = PostSourceSpecs.FromLegacy(PostSourceFamily.Page, host),
+            Spec = PostSourceSpecs.Web(host),
             PostPublisherId = Guid.NewGuid(),
         })).Type.Should().Be(AppErrorType.NotFound);
-        Value(await Broker.ListPostSourcesAsync()).Should().NotContain(source => source.Family == PostSourceFamily.Page && source.Handle == host);
+        Value(await Broker.ListPostSourcesAsync()).Where(source => source.Url.IdnHost == host).Select(source => source.Id).Should().Equal(site.Id);
     }
 
     /// <summary>A source that names no publisher is refused: no publisher is derived from its handle.</summary>
@@ -611,19 +616,19 @@ public abstract class RegistrationBrokerConformance
 
         var refused = Error(await Declarer.DeclarePostSourceAsync(new PostSourceRegistration
         {
-            Spec = PostSourceSpecs.FromLegacy(PostSourceFamily.X, handle),
+            Spec = PostSourceSpecs.Web(handle),
             PostPublisherId = Guid.Empty,
         }));
 
         refused.Type.Should().Be(AppErrorType.Validation);
         Value(await Broker.ListPostPublishersAsync()).Should().NotContain(publisher => publisher.Name == handle);
-        Value(await Broker.ListPostSourcesAsync()).Should().NotContain(source => source.Handle == handle);
+        Value(await Broker.ListPostSourcesAsync()).Should().NotContain(source => source.Key == PostSourceKeys.SourceKey(handle));
     }
 
-    /// <summary>A source takes a display name and a publisher and keeps them when the update omits them; a blank name clears
-    /// the name, and the publisher stays.</summary>
+    /// <summary>A source takes a display name and a publisher and keeps them when the update omits them; a blank name is refused
+    /// and the stored name stays.</summary>
     [Fact]
-    public async Task UpdatePostSource_ShouldSetAndKeepTheNameAndPublisher_AndClearOnlyTheName()
+    public async Task UpdatePostSource_ShouldSetAndKeepTheNameAndPublisher_AndRefuseAnEmptyName()
     {
         var source = await PostSourceAsync();
         var publisherId = (await PostSourceAsync()).PostPublisherId;
@@ -633,13 +638,13 @@ public abstract class RegistrationBrokerConformance
 
         named.Name.Should().Be("Afisha.uz");
         named.PostPublisherId.Should().Be(publisherId);
-        named.Handle.Should().Be(source.Handle);
+        named.Url.Should().Be(source.Url);
         Value(await Broker.GetPostSourceAsync(source.Id)).Should().BeEquivalentTo(named);
         Value(await Broker.UpdatePostSourceAsync(source.Id, new PostSourceUpdate())).Should().BeEquivalentTo(named);
 
-        Value(await Broker.UpdatePostSourceAsync(source.Id, new PostSourceUpdate { Name = "" })).Name.Should().BeNull();
+        Error(await Broker.UpdatePostSourceAsync(source.Id, new PostSourceUpdate { Name = "" })).Type.Should().Be(AppErrorType.Validation);
         Value(await Broker.ListPostSourcesAsync()).Single(item => item.Id == source.Id)
-            .Should().Match<PostSourceModel>(value => value.Name == null && value.PostPublisherId == publisherId);
+            .Should().Match<PostSourceModel>(value => value.Name == "Afisha.uz" && value.PostPublisherId == publisherId);
     }
 
     /// <summary>The operator switches model access on and off; an update that omits it keeps the stored switch.</summary>
@@ -684,7 +689,7 @@ public abstract class RegistrationBrokerConformance
 
         var registered = Value(await Declarer.DeclarePostSourceAsync(new PostSourceRegistration
         {
-            Spec = PostSourceSpecs.FromLegacy(PostSourceFamily.Site, "manual.example"),
+            Spec = PostSourceSpecs.Web("manual.example", PostSourceReadMethod.Sitemap),
             PostPublisherId = await Declarer.PublisherIdAsync("manual.example"),
             ModelProcessingModeType = ModelProcessingModeType.Manual,
         }));
@@ -692,7 +697,7 @@ public abstract class RegistrationBrokerConformance
         registered.ModelProcessingModeType.Should().Be(ModelProcessingModeType.Manual);
         Value(await Declarer.DeclarePostSourceAsync(new PostSourceRegistration
         {
-            Spec = PostSourceSpecs.FromLegacy(PostSourceFamily.Site, "closed.example"),
+            Spec = PostSourceSpecs.Web("closed.example", PostSourceReadMethod.Sitemap),
             PostPublisherId = await Declarer.PublisherIdAsync("closed.example"),
             IsAiAllowed = false,
         })).ModelProcessingModeType.Should().Be(ModelProcessingModeType.Off);
@@ -747,19 +752,25 @@ public abstract class RegistrationBrokerConformance
     protected async Task<TenantModel> TenantAsync() =>
         Value(await Broker.RegisterTenantAsync(new TenantRegistration { Slug = $"tenant-{Unique()}", Name = "Tenant" }));
 
-    /// <summary>Builds a minimal source declaration under a publisher the handle names.</summary>
-    /// <param name="family">The family.</param>
-    /// <param name="handle">The handle.</param>
-    protected async Task<PostSourceRegistration> PostSource(PostSourceFamily family, string handle) => new()
+    /// <summary>Builds a minimal web source declaration under a publisher the host names.</summary>
+    /// <param name="host">The site's host name.</param>
+    /// <param name="readMethod">The way the site is read; a page by default.</param>
+    protected Task<PostSourceRegistration> PostSource(string host, PostSourceReadMethod readMethod = PostSourceReadMethod.Page) =>
+        PostSource(PostSourceSpecs.Web(host, readMethod), host);
+
+    /// <summary>Builds a minimal source declaration under a publisher a name gives.</summary>
+    /// <param name="spec">The source's specification.</param>
+    /// <param name="publisher">The name the publisher is known by.</param>
+    protected async Task<PostSourceRegistration> PostSource(PostSourceSpec spec, string publisher) => new()
     {
-        Spec = PostSourceSpecs.FromLegacy(family, handle, handle[..Math.Min(handle.Length, PostSourceSpecConstants.MaxNameLength)]),
-        PostPublisherId = await Declarer.PublisherIdAsync(handle),
+        Spec = spec,
+        PostPublisherId = await Declarer.PublisherIdAsync(publisher),
     };
 
     /// <summary>Declares a fresh web source.</summary>
     /// <param name="permission">The source's permission.</param>
     protected async Task<PostSourceModel> PostSourceAsync(PostSourcePermission permission = PostSourcePermission.Open) =>
-        Value(await Declarer.DeclarePostSourceAsync((await PostSource(PostSourceFamily.Site, $"site-{Unique()}.example")) with
+        Value(await Declarer.DeclarePostSourceAsync((await PostSource($"site-{Unique()}.example", PostSourceReadMethod.Sitemap)) with
         {
             Permission = permission,
         }));

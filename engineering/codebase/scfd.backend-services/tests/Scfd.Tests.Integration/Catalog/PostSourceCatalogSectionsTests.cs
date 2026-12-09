@@ -49,7 +49,7 @@ public sealed class PostSourceCatalogSectionsTests
     private static async Task<Guid> RegisterAsync(IRegistrationBroker registry, string handle) =>
         Value(await registry.Declarer().DeclarePostSourceAsync(new PostSourceRegistration
         {
-            Spec = PostSourceSpecs.FromLegacy(PostSourceFamily.Instagram, handle),
+            Spec = PostSourceSpecs.Instagram(handle),
             PostPublisherId = await registry.Declarer().PublisherIdAsync(handle),
         })).Id;
 
@@ -66,13 +66,12 @@ public sealed class PostSourceCatalogSectionsTests
 
         public string Key => "section-fixture";
 
-        public PostSourceFamily Family => PostSourceFamily.Instagram;
 
-        public bool CanServe(PostSourceModel source) => source.Family == Family;
+        public bool CanServe(PostSourceModel source) => source.Type == PostSourceType.Instagram;
 
         public AdapterDescriptor Describe(PostSourceModel source) => new()
         {
-            SourceUrl = $"https://www.instagram.com/{source.Handle}/", HostKey = "www.instagram.com",
+            SourceUrl = $"https://www.instagram.com/{source.Url.AbsolutePath.Trim('/')}/", HostKey = "www.instagram.com",
             Steps = [new() { Key = "profile", RoleType = StepRoleType.Enumerate }],
             Plans = new Dictionary<WorkType, IReadOnlyList<string>> { [WorkType.Capture] = ["profile"] },
         };

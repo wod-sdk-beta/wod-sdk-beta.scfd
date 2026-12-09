@@ -73,8 +73,8 @@ public sealed class MarketplaceProvisioner
         if (profile.Searches.Count == 0 || profile.Searches.Select(search => search.Key).Distinct(StringComparer.Ordinal).Count() != profile.Searches.Count)
             return Invalid("A marketplace profile needs one or more searches with distinct keys.");
         if (profile.Searches.FirstOrDefault(search => !Uri.TryCreate(search.Url, UriKind.Absolute, out Uri? url)
-                || url.Scheme != Uri.UriSchemeHttps || url.IdnHost != search.Site.Handle) is { } stray)
-            return Invalid($"Search {stray.Key} must be an https URL on {stray.Site.Handle}.");
+                || url.Scheme != Uri.UriSchemeHttps || url.IdnHost != search.Site.Host) is { } stray)
+            return Invalid($"Search {stray.Key} must be an https URL on {stray.Site.Host}.");
 
         IReadOnlyList<MarketplaceSearch> selected = profile.Searches;
         List<string> skipped = [];
@@ -192,7 +192,7 @@ public sealed class MarketplaceProvisioner
             var subscriptions = Value(await delivery.ListSubscriptionsAsync(tenant.Id, cancellationToken));
             var rows = profile.Searches.Select(search =>
             {
-                var source = sources.SingleOrDefault(item => item.Handle == search.Site.Handle && item.Family == Family(search.Site));
+                var source = FindPostSource(sources, search.Site);
                 PipelineModel? pipeline = pipelines.FirstOrDefault(item => item.PostSourceId == source?.Id && item.Scope.Url == search.Url);
                 Guid? subscription = pipeline is null ? null : subscriptions.FirstOrDefault(item => item.PipelineId == pipeline.Id
                     && item.FilterKey == MarketplaceListingFilter.FilterKey && item.Status == SubscriptionStatus.Active)?.Id;
@@ -212,8 +212,7 @@ public sealed class MarketplaceProvisioner
         bool opensOnly, CancellationToken cancellationToken)
     {
         var sources = Value(await registry.ListPostSourcesAsync(cancellationToken));
-        var family = Family(site);
-        var source = sources.SingleOrDefault(item => item.Family == family && item.Handle == site.Handle);
+        var source = FindPostSource(sources, site);
 
         ModelProcessingModeType? requested = site.IsImportOnly ? null : modelProcessing;
 
@@ -242,8 +241,10 @@ public sealed class MarketplaceProvisioner
         if (source.RobotsPolicyType != RobotsPolicyType.Obey || (site.IsImportOnly && source.IsAiAllowed))
             throw new ProvisioningFailure(AppErrorFactory.Conflict(
                 $"The existing {site.Name} source has a different AI or robots posture. Review it before applying this profile."));
-        if (site.IsImportOnly && (source.Posture != PostSourcePosture.ConsentedIntake || source.Permission != PostSourcePermission.Restricted))
-            throw new ProvisioningFailure(AppErrorFactory.Conflict($"The existing {site.Name} source is not restricted to imports."));
+        if (site.IsImportOnly != (source.Permission == PostSourcePermission.Restricted))
+            throw new ProvisioningFailure(AppErrorFactory.Conflict(site.IsImportOnly
+                ? $"The existing {site.Name} source is not restricted to imports."
+                : $"The existing {site.Name} source is restricted to imports."));
 
         bool setsMode = requested is { } mode && source.ModelProcessingModeType != mode
             && (!opensOnly || source.ModelProcessingModeType == ModelProcessingModeType.Off);
@@ -258,32 +259,38 @@ public sealed class MarketplaceProvisioner
         }, cancellationToken));
     }
 
-    /// <summary>Gets the family a site's source carries: manual for an import-only site, else the family its read
-    /// method maps to.</summary>
+    /// <summary>Finds the stored source of a site: the one with the site's source key, else the web source at the site's host that is
+    /// read the same way and is import-only exactly when the site is.</summary>
+    /// <param name="sources">The stored sources.</param>
     /// <param name="site">The marketplace site.</param>
-    internal static PostSourceFamily FamilyOf(MarketplaceSite site)
+    /// <returns>The source, or none when the site has none yet.</returns>
+    internal static PostSourceModel? FindPostSource(IEnumerable<PostSourceModel> sources, MarketplaceSite site)
     {
-        return PostSourceSpecLegacy.FamilyOf(SpecOf(site), PermissionOf(site));
+        var all = sources as IReadOnlyCollection<PostSourceModel> ?? [.. sources];
+        var spec = SpecOf(site);
+
+        return all.FirstOrDefault(item => item.Key == spec.Key)
+            ?? all.SingleOrDefault(item => item.Type == spec.Type && item.Url?.IdnHost == site.Host
+                && (site.IsImportOnly ? item.Permission == PostSourcePermission.Restricted
+                    : item.Permission != PostSourcePermission.Restricted && item.ReadMethod == site.ReadMethod));
     }
 
-    private static PostSourceFamily Family(MarketplaceSite site) => FamilyOf(site);
-
-    /// <summary>Gets the permission a site's source registers with: restricted for an import-only site, which the legacy
-    /// mapping stores as manual, else open.</summary>
+    /// <summary>Gets the permission a site's source registers with: restricted for an import-only site, else open.</summary>
     /// <param name="site">The marketplace site.</param>
     internal static PostSourcePermission PermissionOf(MarketplaceSite site) =>
         site.IsImportOnly ? PostSourcePermission.Restricted : PostSourcePermission.Open;
 
     /// <summary>Builds the declaration specification of a site's source: a web source at the site's root, read by the
-    /// site's read method.</summary>
+    /// site's read method; an import-only site's source sits at <c>/import</c>, so it does not share an address with the collection
+    /// source of the same host.</summary>
     /// <param name="site">The marketplace site.</param>
     internal static PostSourceSpec SpecOf(MarketplaceSite site) => new()
     {
-        Key = $"{site.Key}_website",
+        Key = $"{site.Key}_{site.SourceKeySuffix}",
         PostPublisherKey = site.Key,
         Name = site.Name,
         Type = PostSourceType.Web,
-        Url = new Uri($"https://{site.Handle}/"),
+        Url = new Uri(site.IsImportOnly ? $"https://{site.Host}/import" : $"https://{site.Host}/"),
         ReadMethod = site.ReadMethod,
     };
 

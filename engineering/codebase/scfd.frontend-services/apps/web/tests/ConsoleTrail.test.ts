@@ -9,8 +9,8 @@ import { phoneTrailOf } from '../src/presentation/shell/PhoneTitle';
 vi.mock('@wow-two-beta/fe-scfd/admin', async (importOriginal) => ({
   ...(await importOriginal<object>()),
   useScfdConsole: () => ({
-    overviews: ref([{ postSourceId: 's', name: 'Olx Tashkent', family: 'site', postPublisherId: 'g' }]),
-    overviewOf: () => ({ postSourceId: 's', name: 'Olx Tashkent', family: 'site', postPublisherId: 'g' }),
+    overviews: ref([{ postSourceId: 's', name: 'Olx Tashkent', type: 'web', postPublisherId: 'g' }]),
+    overviewOf: () => ({ postSourceId: 's', name: 'Olx Tashkent', type: 'web', postPublisherId: 'g' }),
     publisherOf: () => ({ id: 'g', name: 'Marketplaces' }),
     pipelineOf: () => undefined,
     pipelineLabel: () => 'Pipeline',

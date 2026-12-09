@@ -24,12 +24,9 @@ public sealed class Realt24SourceAdapter : ISourceAdapter, IPostSourceConfigurat
     public string Key => "realt24-uz";
 
     /// <inheritdoc />
-    public PostSourceFamily Family => PostSourceFamily.Site;
-
-    /// <inheritdoc />
     public bool CanServe(PostSourceModel source)
     {
-        return PostSourceSpecLegacy.IsWeb(source.Family) && source.Handle == Host;
+        return source.Type == PostSourceType.Web && source.Url?.IdnHost == Host;
     }
 
     /// <inheritdoc />

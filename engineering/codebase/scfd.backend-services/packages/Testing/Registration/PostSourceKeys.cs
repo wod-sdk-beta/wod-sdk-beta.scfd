@@ -33,7 +33,7 @@ public static partial class PostSourceKeys
         const string suffix = "_source";
 
         var publisherKey = PublisherKey(name);
-        var room = PostSourceSpecConstants.MaxKeyLength - suffix.Length;
+        var room = PostSourceConstants.MaxKeyLength - suffix.Length;
 
         return (publisherKey.Length > room ? publisherKey[..room].TrimEnd('_') : publisherKey) + suffix;
     }

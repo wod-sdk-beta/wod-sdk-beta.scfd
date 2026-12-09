@@ -30,7 +30,7 @@ const LinkStub = defineComponent({
   },
 });
 
-const source = { postSourceId: 'afisha', name: 'Afisha.uz', family: 'site' } as unknown as PostSourceOverviewModel;
+const source = { postSourceId: 'afisha', name: 'Afisha.uz', type: 'web' } as unknown as PostSourceOverviewModel;
 const RunId = '1b9d6bcd-bbfd-4b2d-9b5d-ab8dfbbd4bed';
 const Answered = '2026-11-19T09:00:00Z';
 

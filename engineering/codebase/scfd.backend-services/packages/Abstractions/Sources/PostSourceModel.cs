@@ -9,23 +9,26 @@ public sealed record PostSourceModel : IHasId<Guid>
     /// <inheritdoc />
     public required Guid Id { get; init; }
 
-    /// <summary>Gets the source's family.</summary>
-    public required PostSourceFamily Family { get; init; }
+    /// <summary>Gets the source's unique snake_case key.</summary>
+    public required string Key { get; init; }
 
-    /// <summary>Gets the source's handle within its family.</summary>
-    public required string Handle { get; init; }
+    /// <summary>Gets the source's type: the platform it publishes on.</summary>
+    public required PostSourceType Type { get; init; }
+
+    /// <summary>Gets the source's canonical address.</summary>
+    public required Uri Url { get; init; }
+
+    /// <summary>Gets the way the source is read.</summary>
+    public required PostSourceReadMethod ReadMethod { get; init; }
 
     /// <summary>Gets the source's name.</summary>
-    public string? Name { get; init; }
+    public required string Name { get; init; }
 
     /// <summary>Gets the source's publisher identifier.</summary>
     public required Guid PostPublisherId { get; init; }
 
-    /// <summary>Gets the source's access posture.</summary>
-    public required PostSourcePosture Posture { get; init; }
-
     /// <summary>Gets the source's collection permission.</summary>
-    public required PostSourcePermission Permission { get; init; }
+    public PostSourcePermission Permission { get; init; }
 
     /// <summary>Gets whether the source allows model processing.</summary>
     /// <remarks>Setting this alias changes the processing mode only when its current value disagrees.</remarks>
@@ -44,9 +47,6 @@ public sealed record PostSourceModel : IHasId<Guid>
 
     /// <summary>Gets the source's policy for <c>robots.txt</c>.</summary>
     public required RobotsPolicyType RobotsPolicyType { get; init; }
-
-    /// <summary>Gets the source's authority score.</summary>
-    public required int Authority { get; init; }
 
     /// <summary>Gets the source's retention class.</summary>
     public required string RetentionClass { get; init; }

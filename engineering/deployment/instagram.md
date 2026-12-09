@@ -31,7 +31,7 @@ through the normal SCFD registry; fixed provider transport safety bounds are cod
 ## Profiles and limits in tables
 
 Code declares one source per Instagram account (the Ocharo registry and `ocharo setup`, below; no API call creates a source)
-with `family=instagram`, `handle=teplofest`, `posture=official`, `checkPolicy=none` and `modelProcessing=off`. Each source
+with `type=instagram`, `url=https://www.instagram.com/teplofest/`, `readMethod=api`, `checkPolicy=none` and `modelProcessing=off`. Each source
 names its code-declared publisher; the registry declares the publisher name and account URL. Teplo Fest (`teplofest`)
 and Teplo Store (`teplostore_2022`) are distinct sources under the Teplo Store publisher, using the same Instagram adapter
 and Meta connection. A source's Pipelines view manages only its declared publisher profile. Its ordinary pipeline
@@ -96,7 +96,7 @@ the caller before streaming the private file. Post cards and the lightbox read t
 authenticated client, then use view-owned blob URLs. Those URLs are revoked when the view, images or client changes.
 This supports both API-key connections and cookie sessions without placing credentials in image URLs.
 
-Instagram sources use the official provider posture and approved HTTPS Meta CDN destinations. Media URLs returned
+Instagram sources use the official provider and approved HTTPS Meta CDN destinations. Media URLs returned
 by the official API are downloaded as API artifacts; website robots rules still apply to ordinary web images and
 favicons. This distinction is an integration choice: Meta documents `media_url` as the media resource and applies
 its own [download protections](https://developers.facebook.com/documentation/instagram-platform/changelog) to

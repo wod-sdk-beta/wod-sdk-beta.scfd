@@ -20,10 +20,9 @@ public sealed class InstagramClientTests
         var source = new PostSourceModel
         {
             PostPublisherId = Guid.CreateVersion7(),
-            Id = Guid.NewGuid(), Family = PostSourceFamily.Instagram, Handle = "instagram.com",
-            Posture = PostSourcePosture.Official,
+            Id = Guid.NewGuid(), Key = "test_source", Name = "Test source", Type = PostSourceType.Instagram, Url = new Uri("https://instagram.com/"), ReadMethod = PostSourceReadMethod.Api,
             Permission = PostSourcePermission.Open, IsAiAllowed = false, RobotsPolicyType = RobotsPolicyType.Obey,
-            Authority = 50, RetentionClass = "standard", CapabilityPolicy = new(),
+            RetentionClass = "standard", CapabilityPolicy = new(),
             Status = PostSourceStatus.Active, StateSinceUtc = DateTimeOffset.UnixEpoch, CreatedAtUtc = DateTimeOffset.UnixEpoch,
         };
         InstagramOptions settings = Settings();

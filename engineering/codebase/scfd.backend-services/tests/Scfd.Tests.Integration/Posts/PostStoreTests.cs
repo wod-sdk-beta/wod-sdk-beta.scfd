@@ -157,10 +157,10 @@ public sealed class PostStoreTests
     }
 
     [Fact]
-    public async Task SaveCapture_ShouldResolveFieldsByAuthority_WhenOriginsIdentifyTheSamePost()
+    public async Task SaveCapture_ShouldResolveFieldsByRecency_WhenOriginsIdentifyTheSamePost()
     {
         await using var host = await PostHost.StartAsync();
-        var secondPostSource = await host.PostSourceAsync("voyage.uz", authority: 90);
+        var secondPostSource = await host.PostSourceAsync("voyage.uz");
         var first = PostHost.Value(await host.Posts.SaveCaptureAsync(host.PostSourceId, null,
             Capture(host, "event", "Original organizer event text") with { OriginKey = "https://organizer.example/event/42" }, Envelope("Original title", "Original body") with
             {
@@ -170,6 +170,7 @@ public sealed class PostStoreTests
                     ["text"] = new() { TierLevel = ExtractionTierLevel.Rules, Rule = "lower-text" },
                 },
             }));
+        host.Clock.Advance(TimeSpan.FromHours(1));
         var second = PostHost.Value(await host.Posts.SaveCaptureAsync(secondPostSource, null,
             Capture(host, "listing", "Corrected organizer event text", "voyage.uz") with { OriginKey = "https://organizer.example/event/42" }, Envelope("Corrected title", "Corrected body") with
             {
@@ -264,8 +265,8 @@ public sealed class PostStoreTests
     public async Task ListPosts_ShouldReturnEachPostAsItsSingleReadDoes_NewestChangedFirst_WhenPostsHaveSeveralLinks()
     {
         await using var host = await PostHost.StartAsync();
-        var voyage = await host.PostSourceAsync("voyage.uz", authority: 90);
-        var afisha = await host.PostSourceAsync("afisha.uz", authority: 70);
+        var voyage = await host.PostSourceAsync("voyage.uz");
+        var afisha = await host.PostSourceAsync("afisha.uz");
         var ids = new List<Guid>();
         foreach (var name in new[] { "alpha", "beta", "gamma" })
         {

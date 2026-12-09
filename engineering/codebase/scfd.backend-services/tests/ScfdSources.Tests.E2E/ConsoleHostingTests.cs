@@ -1,6 +1,6 @@
 using System.Net;
 using AwesomeAssertions;
-using ScfdAdapters.Tests.Shared;
+using Scfd.Tests.Shared;
 using Scfd.Api.Configurations;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.TestHost;

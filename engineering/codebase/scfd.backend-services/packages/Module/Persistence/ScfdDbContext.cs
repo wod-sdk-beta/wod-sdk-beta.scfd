@@ -69,8 +69,9 @@ internal sealed class ScfdDbContext(DbContextOptions<ScfdDbContext> options) : D
 
         var source = modelBuilder.Entity<PostSourceEntity>().ToTable("post_sources");
         source.HasKey(row => row.Id);
-        source.Property(row => row.Handle).HasMaxLength(PostSourceConstants.MaxHandleLength);
-        source.Property(row => row.Name).HasColumnName("display_name").HasMaxLength(PostSourceSpecConstants.MaxNameLength);
+        source.Property(row => row.Key).HasMaxLength(PostSourceConstants.MaxKeyLength);
+        source.Property(row => row.Url).HasMaxLength(PostSourceConstants.MaxUrlLength);
+        source.Property(row => row.Name).HasMaxLength(PostSourceConstants.MaxNameLength);
         source.Property(row => row.ModelProcessingModeType).HasConversion(Text<ModelProcessingModeType>());
         Jsonb(source.Property(row => row.CapabilityPolicy));
 

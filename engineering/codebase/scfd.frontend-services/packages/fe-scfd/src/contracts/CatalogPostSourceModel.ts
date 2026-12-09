@@ -1,4 +1,4 @@
-import type { PostSourceFamily } from './RegistrationEnums';
+import type { PostSourceType } from './RegistrationEnums';
 
 /** Defines where an instance stands with one registered source: `new` was never turned on, `on` collects, `off` was turned off. */
 export const CatalogPostSourceState = {
@@ -22,10 +22,10 @@ export const CatalogPostSourceKind = {
 
 export type CatalogPostSourceKind = (typeof CatalogPostSourceKind)[keyof typeof CatalogPostSourceKind];
 
-/** One address a catalog entry reads: how it is read (`site`, `telegram`, …) and its handle. */
+/** One address a catalog entry reads: the platform it is on (`web`, `telegram`, …) and its URL. */
 export interface CatalogPostSourceHostModel {
-  readonly family: PostSourceFamily;
-  readonly handle: string;
+  readonly type: PostSourceType;
+  readonly url: string;
 }
 
 /** A source the entry set up on this instance: its id and its display name. */

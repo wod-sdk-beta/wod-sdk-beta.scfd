@@ -1,6 +1,6 @@
 using System.Text.Json;
 using AwesomeAssertions;
-using ScfdAdapters.Tests.Shared;
+using Scfd.Tests.Shared;
 using Scfd.Api.Configurations;
 using Scfd.Api.Marketplace;
 using Microsoft.AspNetCore.Builder;

@@ -1,6 +1,6 @@
 # Readers/
 
-Generic family readers parse fetched bytes without I/O. Named-source brokers reuse the same web broker with their own reader.
+Generic readers parse fetched bytes without I/O. Named-source brokers reuse the same web broker with their own reader.
 
 | Implements (Abstractions) | Readers |
 |---|---|
@@ -8,17 +8,16 @@ Generic family readers parse fetched bytes without I/O. Named-source brokers reu
 
 - A reader parses a `FetchedDocument`; it fetches nothing.
 - `Capture.ContentProjection` excludes metrics, ads, session and CDN tokens, so the content hash moves only on content.
-- Generic adapters over these readers implement `Steps.ISourceAdapter` for the `structured`, `site`, `feed`, `page` and
-  `link` families.
+- Generic adapters over these readers implement `Steps.ISourceAdapter` for the `site`, `feed` and `page` read routes, chosen by the source's read method (`Sitemap`, `Feed`, `Page`).
 
 ## Composition
 
 `AddScfdReaders()` registers parsers in order: sitemap, feed, ICS, JSON-LD event, plain page. It also registers
-`generic-site`, `generic-structured`, `generic-page`, `generic-feed`, and `generic-link`, each with `enumerate`,
+`generic-site`, `generic-page` and `generic-feed`, each with `enumerate`,
 `detail`, and `check` step brokers. A host separately registers `IPageFetcher`; built-in steps never fetch through an
 unpaced `HttpClient`.
 
-- site capture starts at `scope.url`, or `https://{handle}/sitemap.xml`; other capture starts at `scope.url`, or the host root
+- site capture starts at `scope.url`, or `https://{host}/sitemap.xml` (the host of the source URL); other capture starts at `scope.url`, or the host root
 - child sitemap entries remain enumeration work; URL-set entries become same-host detail work
 - every fetch outcome reaches the engine; only direct 404/410 responses emit strong negative evidence
 - `cf-mitigated: challenge` reports a challenge to the engine and triggers the existing host pause

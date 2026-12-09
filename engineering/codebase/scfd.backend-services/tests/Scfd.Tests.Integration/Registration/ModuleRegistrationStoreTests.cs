@@ -52,16 +52,14 @@ public sealed class ModuleRegistrationStoreTests
 
         var source = Value(await broker.Declarer().DeclarePostSourceAsync(new PostSourceRegistration
         {
-            Spec = PostSourceSpecs.FromLegacy(PostSourceFamily.Youtube, "@WoWTwo"),
+            Spec = (PostSourceSpecs.Web("@WoWTwo") with { Type = PostSourceType.YouTube, Url = new Uri("https://www.youtube.com/@wowtwo") }),
             PostPublisherId = await broker.Declarer().PublisherIdAsync("@WoWTwo"),
             CheckPolicy = "none",
             CapabilityPolicy = new CapabilityPolicy { MonthUsd = 30m },
         }));
 
-        // A specification maps to own fetch, intake or official; the multi-word label is written to the row directly.
-        await host.ScalarAsync<string>($"UPDATE scfd.post_sources SET posture = 'licensed_provider' WHERE id = '{source.Id}' RETURNING handle");
-        (await host.ScalarAsync<string>($"SELECT family || '|' || posture || '|' || handle FROM scfd.post_sources WHERE id = '{source.Id}'"))
-            .Should().Be("youtube|licensed_provider|wowtwo");
+        (await host.ScalarAsync<string>($"SELECT type::text || '|' || key || '|' || url FROM scfd.post_sources WHERE id = '{source.Id}'"))
+            .Should().Be("you_tube|wowtwo_source|https://www.youtube.com/@wowtwo");
         (await host.ScalarAsync<string>($"SELECT capability_policy ->> 'monthUsd' FROM scfd.post_sources WHERE id = '{source.Id}'")).Should().Be("30");
         (await host.ScalarAsync<string>($"SELECT p.key FROM scfd.post_sources s JOIN scfd.check_policies p ON p.id = s.check_policy_id WHERE s.id = '{source.Id}'"))
             .Should().Be("none");
@@ -73,7 +71,7 @@ public sealed class ModuleRegistrationStoreTests
         await using var host = await ModuleHost.StartAsync();
         var source = Value(await Broker(host).Declarer().DeclarePostSourceAsync(new PostSourceRegistration
         {
-            Spec = PostSourceSpecs.FromLegacy(PostSourceFamily.Site, "afisha.uz"),
+            Spec = PostSourceSpecs.Web("afisha.uz", PostSourceReadMethod.Sitemap),
             PostPublisherId = await Broker(host).Declarer().PublisherIdAsync("afisha.uz"),
         }));
         var sourceTime = $"SELECT updated_at FROM scfd.post_sources WHERE id = '{source.Id}'";
@@ -121,7 +119,7 @@ public sealed class ModuleRegistrationStoreTests
         var tenant = Value(await broker.RegisterTenantAsync(new TenantRegistration { Slug = "events", Name = "Events" }));
         var source = Value(await broker.Declarer().DeclarePostSourceAsync(new PostSourceRegistration
         {
-            Spec = PostSourceSpecs.FromLegacy(PostSourceFamily.Site, "afisha.uz"),
+            Spec = PostSourceSpecs.Web("afisha.uz", PostSourceReadMethod.Sitemap),
             PostPublisherId = await broker.Declarer().PublisherIdAsync("afisha.uz"),
             Permission = PostSourcePermission.Restricted,
         }));
@@ -208,13 +206,13 @@ public sealed class ModuleRegistrationStoreTests
 
         var error = Error(await declarer.DeclarePostSourceAsync(new PostSourceRegistration
         {
-            Spec = PostSourceSpecs.FromLegacy(PostSourceFamily.Site, "olx.uz"),
+            Spec = PostSourceSpecs.Web("olx.uz", PostSourceReadMethod.Sitemap),
             PostPublisherId = await declarer.PublisherIdAsync("olx.uz"),
             RobotsPolicyType = RobotsPolicyType.Ignore,
         }));
 
         error.Type.Should().Be(AppErrorType.Validation);
-        error.Message.Should().Contain("'site/olx.uz'").And.Contain("'robots-ignore'");
+        error.Message.Should().Contain("'olx_uz_source'").And.Contain("'robots-ignore'");
         Value(await Broker(host).ListPostSourcesAsync()).Should().BeEmpty();
     }
 
@@ -226,13 +224,13 @@ public sealed class ModuleRegistrationStoreTests
 
         var error = Error(await declarer.DeclarePostSourceAsync(new PostSourceRegistration
         {
-            Spec = PostSourceSpecs.FromLegacy(PostSourceFamily.Site, "olx.uz"),
+            Spec = PostSourceSpecs.Web("olx.uz", PostSourceReadMethod.Sitemap),
             PostPublisherId = await declarer.PublisherIdAsync("olx.uz"),
             CapabilityPolicy = new CapabilityPolicy { MonthUsd = -1 },
         }));
 
         error.Type.Should().Be(AppErrorType.Validation);
-        error.Message.Should().Contain("'site/olx.uz'").And.Contain("'capability-policy'");
+        error.Message.Should().Contain("'olx_uz_source'").And.Contain("'capability-policy'");
         Value(await Broker(host).ListPostSourcesAsync()).Should().BeEmpty();
     }
 
@@ -243,7 +241,7 @@ public sealed class ModuleRegistrationStoreTests
         var declarer = Broker(host).Declarer();
         var declaration = new PostSourceRegistration
         {
-            Spec = PostSourceSpecs.FromLegacy(PostSourceFamily.Site, "olx.uz"),
+            Spec = PostSourceSpecs.Web("olx.uz", PostSourceReadMethod.Sitemap),
             PostPublisherId = Guid.Empty,
         };
 
@@ -252,7 +250,7 @@ public sealed class ModuleRegistrationStoreTests
 
         none.Type.Should().Be(AppErrorType.Validation);
         unknown.Type.Should().Be(AppErrorType.NotFound);
-        new[] { none, unknown }.Should().OnlyContain(error => error.Message.Contains("'site/olx.uz'") && error.Message.Contains("'publisher-naming'"));
+        new[] { none, unknown }.Should().OnlyContain(error => error.Message.Contains("'olx_uz_source'") && error.Message.Contains("'publisher-naming'"));
         Value(await Broker(host).ListPostSourcesAsync()).Should().BeEmpty();
     }
 

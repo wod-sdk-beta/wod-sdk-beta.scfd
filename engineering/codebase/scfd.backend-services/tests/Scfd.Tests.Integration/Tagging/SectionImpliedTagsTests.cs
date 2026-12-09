@@ -428,9 +428,8 @@ public sealed class SectionImpliedTagsTests
     {
         var source = PostHost.Value(await host.Registry.Declarer().DeclarePostSourceAsync(new PostSourceRegistration
         {
-            Spec = PostSourceSpecs.FromLegacy(PostSourceFamily.Site, "olx.uz"),
+            Spec = PostSourceSpecs.Web("olx.uz", PostSourceReadMethod.Sitemap),
             PostPublisherId = await host.Registry.Declarer().PublisherIdAsync("olx.uz"),
-            Authority = 50,
             CheckPolicy = "web-direct",
             ModelProcessingModeType = mode,
         }));
@@ -516,9 +515,8 @@ public sealed class SectionImpliedTagsTests
     {
         public string Key => "olx_uz_website";
 
-        public PostSourceFamily Family => PostSourceFamily.Site;
 
-        public bool CanServe(PostSourceModel source) => source.Family == Family && source.Handle == "olx.uz";
+        public bool CanServe(PostSourceModel source) => source.Type == PostSourceType.Web && source.Url.IdnHost == "olx.uz";
 
         public AdapterDescriptor Describe(PostSourceModel source) => new()
         {

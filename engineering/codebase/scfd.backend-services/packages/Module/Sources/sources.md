@@ -37,7 +37,7 @@ implementation. Post publishers and display names are the registry's (`Registrat
 - `imageUrl` is the source `url` of the first `image` in the post's `base.media`, omitted when there is none; a stored
   copy (`fileRef`) is never used, since no step writes one onto the post; the `wow2.event.v1` pull fills it on the wire
   from the source-asset copy (`../Delivery/delivery.md`).
-- Health: the planner resolves the host from adapter `SourceUrl`/`HostKey`, falling back to the source handle;
+- Health: the planner resolves the host from adapter `SourceUrl`/`HostKey`, falling back to the source URL's host;
   publisher identities on one provider share that host. The pace is `scfd.host_state.min_delay_ms`
   (2000 ms with no row); a pause shows only while it lasts, the later of the host's and its lanes'; `lastRefusal` is the
   newest run whose fetch outcome is a refusal or a challenge.

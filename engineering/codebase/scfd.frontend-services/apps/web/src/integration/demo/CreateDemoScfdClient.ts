@@ -9,7 +9,8 @@ import {
   type RunModel,
   type ScheduleModel,
   type PostSourceAttentionModel,
-  type PostSourceFamily,
+  type PostSourceReadMethod,
+  type PostSourceType,
   type PostPublisherModel,
   type PostSourceHealthModel,
   type PostSourceImagePolicy,
@@ -101,11 +102,12 @@ const NonWordRuns = /\W+/g;
 /** A Cyrillic letter. @internal */
 const CyrillicScript = /\p{Script=Cyrillic}/u;
 
-/** One synthetic source: its publisher, how it is read, the sections its reader lists and its earlier daily posts. */
+/** One synthetic source: its publisher, where and how it is read, the sections its reader lists and its earlier daily posts. */
 interface DemoPostSource {
   readonly name: string;
-  readonly handle: string;
-  readonly family: PostSourceFamily;
+  readonly type: PostSourceType;
+  readonly url: string;
+  readonly readMethod: PostSourceReadMethod;
   readonly publisher: string;
   readonly sections: readonly { readonly label: string; readonly path: string }[];
   /** New posts on each of the 13 days before today, oldest first. */
@@ -119,8 +121,9 @@ interface DemoPostSource {
 const DemoPostSources: readonly DemoPostSource[] = [
   {
     name: 'Afisha.uz',
-    handle: 'www.afisha.uz',
-    family: 'site',
+    type: 'web',
+    url: 'https://www.afisha.uz/',
+    readMethod: 'page',
     publisher: 'Afisha',
     sections: [
       { label: 'Fashion', path: '/ru/fashion' },
@@ -132,48 +135,102 @@ const DemoPostSources: readonly DemoPostSource[] = [
     ],
     history: [0, 2, 0, 1, 3, 0, 0, 4, 1, 0, 2, 0, 5],
   },
-  { name: 'Afisha Telegram', handle: 'afisha_uz', family: 'telegram', publisher: 'Afisha', sections: [] },
-  { name: 'Afisha Instagram', handle: 'afisha.uz', family: 'instagram', publisher: 'Afisha', sections: [] },
+  {
+    name: 'Afisha Telegram',
+    type: 'telegram',
+    url: 'https://t.me/afisha_uz',
+    readMethod: 'page',
+    publisher: 'Afisha',
+    sections: [],
+  },
+  {
+    name: 'Afisha Instagram',
+    type: 'instagram',
+    url: 'https://www.instagram.com/afisha.uz/',
+    readMethod: 'api',
+    publisher: 'Afisha',
+    sections: [],
+  },
   {
     name: 'Anons.uz',
-    handle: 'anons.uz',
-    family: 'site',
+    type: 'web',
+    url: 'https://anons.uz/',
+    readMethod: 'page',
     publisher: 'Anons',
     sections: [
       { label: 'Concerts', path: '/concerts' },
       { label: 'Exhibitions', path: '/exhibitions' },
     ],
   },
-  { name: 'Anons Telegram', handle: 'anonsuz', family: 'telegram', publisher: 'Anons', sections: [] },
+  {
+    name: 'Anons Telegram',
+    type: 'telegram',
+    url: 'https://t.me/anonsuz',
+    readMethod: 'page',
+    publisher: 'Anons',
+    sections: [],
+  },
   {
     name: 'uzexpocentre.uz',
-    handle: 'uzexpocentre.uz',
-    family: 'site',
+    type: 'web',
+    url: 'https://uzexpocentre.uz/',
+    readMethod: 'page',
     publisher: 'Uzexpocentre',
     sections: [{ label: 'Exhibitions', path: '/en/exhibitions' }],
   },
-  { name: 'Craft fair site', handle: 'craftfair.uz', family: 'site', publisher: 'Craft fair', sections: [] },
-  { name: 'Craft fair Instagram', handle: 'craftfair.uz', family: 'instagram', publisher: 'Craft fair', sections: [] },
-  { name: 'Teplo · branch 1', handle: 'teplo.uz/chilonzor', family: 'site', publisher: 'Teplo', sections: [] },
-  { name: 'Teplo · branch 2', handle: 'teplo.uz/yunusobod', family: 'site', publisher: 'Teplo', sections: [] },
+  {
+    name: 'Craft fair site',
+    type: 'web',
+    url: 'https://craftfair.uz/',
+    readMethod: 'page',
+    publisher: 'Craft fair',
+    sections: [],
+  },
+  {
+    name: 'Craft fair Instagram',
+    type: 'instagram',
+    url: 'https://www.instagram.com/craftfair.uz/',
+    readMethod: 'api',
+    publisher: 'Craft fair',
+    sections: [],
+  },
+  {
+    name: 'Teplo · branch 1',
+    type: 'web',
+    url: 'https://teplo.uz/chilonzor',
+    readMethod: 'page',
+    publisher: 'Teplo',
+    sections: [],
+  },
+  {
+    name: 'Teplo · branch 2',
+    type: 'web',
+    url: 'https://teplo.uz/yunusobod',
+    readMethod: 'page',
+    publisher: 'Teplo',
+    sections: [],
+  },
   {
     name: 'caex.uz',
-    handle: 'caex.uz',
-    family: 'site',
+    type: 'web',
+    url: 'https://caex.uz/',
+    readMethod: 'page',
     publisher: 'CAEx',
     sections: [{ label: 'Calendar', path: '/calendar' }],
   },
   {
     name: 'olx.uz',
-    handle: 'olx.uz',
-    family: 'listing',
+    type: 'web',
+    url: 'https://olx.uz/',
+    readMethod: 'page',
     publisher: 'OLX',
     sections: [{ label: 'Events', path: '/events' }],
   },
   {
     name: 'Kultura.uz',
-    handle: 'kultura.uz',
-    family: 'site',
+    type: 'web',
+    url: 'https://kultura.uz/',
+    readMethod: 'page',
     publisher: 'Kultura',
     sections: [{ label: 'Events', path: '/events' }],
   },
@@ -208,7 +265,7 @@ const DemoNewEntries: readonly {
     name: 'City Philharmonic',
     description: 'Concerts of the city philharmonic.',
     type: 'events',
-    hosts: [{ family: 'site', handle: 'city-philharmonic.example' }],
+    hosts: [{ type: 'web', url: 'https://city-philharmonic.example/' }],
     channels: 2,
   },
   {
@@ -217,8 +274,8 @@ const DemoNewEntries: readonly {
     description: 'Performances and premieres.',
     type: 'events',
     hosts: [
-      { family: 'site', handle: 'opera-theatre.example' },
-      { family: 'telegram', handle: 'operatheatre_uz' },
+      { type: 'web', url: 'https://opera-theatre.example/' },
+      { type: 'telegram', url: 'https://t.me/operatheatre_uz' },
     ],
     channels: 3,
   },
@@ -227,7 +284,7 @@ const DemoNewEntries: readonly {
     name: 'Kassa Tickets',
     description: 'Ticket sales for concerts and shows.',
     type: 'events',
-    hosts: [{ family: 'site', handle: 'kassa.example' }],
+    hosts: [{ type: 'web', url: 'https://kassa.example/' }],
     channels: 4,
   },
   {
@@ -235,7 +292,7 @@ const DemoNewEntries: readonly {
     name: 'BirBir',
     description: 'Classified listings.',
     type: 'listings',
-    hosts: [{ family: 'listing', handle: 'birbir.uz' }],
+    hosts: [{ type: 'web', url: 'https://birbir.uz/' }],
     channels: 3,
   },
   {
@@ -243,7 +300,7 @@ const DemoNewEntries: readonly {
     name: 'Domtut',
     description: 'Homes to rent and to buy.',
     type: 'listings',
-    hosts: [{ family: 'listing', handle: 'domtut.uz' }],
+    hosts: [{ type: 'web', url: 'https://domtut.uz/' }],
     channels: 2,
   },
 ];
@@ -346,18 +403,18 @@ export function createDemoScfdClient(): ScfdClient {
   /** Builds a registered source from its demo record; a catalog source is off while its entry is. */
   const postSourceOf = (demo: DemoPostSource, isTurnedOn = true): PostSourceModel => ({
     id: fixed(postSourceSequence++),
-    handle: demo.handle,
+    key: demoKeyOf(demo.name),
+    type: demo.type,
+    url: demo.url,
+    readMethod: demo.readMethod,
     name: demo.name,
     postPublisherId: postPublisherId(demo.publisher),
     ...(DemoCatalogOf[demo.publisher] ? { catalogKey: DemoCatalogOf[demo.publisher]!.key } : {}),
     isTurnedOn,
-    family: demo.family,
-    posture: 'ownFetch',
     permission: 'open',
     robotsPolicyType: 'obey',
     isAiAllowed: false,
     modelProcessingModeType: 'off',
-    authority: 50,
     retentionClass: 'standard',
     capabilityPolicy: {},
     status: demo.publisher === 'Kultura' ? 'paused' : 'active',
@@ -366,11 +423,11 @@ export function createDemoScfdClient(): ScfdClient {
   });
   const sources: PostSourceModel[] = DemoPostSources.map((demo) => postSourceOf(demo, demo.publisher !== 'Kultura'));
   const demoOf = (postSourceId: string) => demoPostSources[sources.findIndex((source) => source.id === postSourceId)];
-  const sectionUrl = (demo: DemoPostSource, path: string) => `https://${demo.handle.split('/')[0]}${path}`;
+  const sectionUrl = (demo: DemoPostSource, path: string) => new URL(path, demo.url).href;
   const health = new Map<string, PostSourceHealthModel>(
     sources.map((source) => [
       source.id,
-      { hostKey: source.handle.split('/')[0]!, minDelayMs: 5000, consecutiveFailures: 0 },
+      { hostKey: new URL(source.url).host, minDelayMs: 5000, consecutiveFailures: 0 },
     ]),
   );
 
@@ -386,7 +443,7 @@ export function createDemoScfdClient(): ScfdClient {
         name: publisher,
         description: DemoPublishers.find((row) => row.name === publisher)?.description ?? 'Events and announcements.',
         type: kind,
-        hosts: members.map((demo) => ({ family: demo.family, handle: demo.handle })),
+        hosts: members.map((demo) => ({ type: demo.type, url: demo.url })),
         channels: members.reduce((total, demo) => total + Math.max(1, demo.sections.length), 0),
         status: off ? 'off' : 'on',
         updatedAtUtc: ago(off ? 60 * 24 * 3 : 60 * 24 * 30),
@@ -406,7 +463,7 @@ export function createDemoScfdClient(): ScfdClient {
     ...row,
     postSources: sources
       .filter((source) => source.catalogKey === row.key)
-      .map((source) => ({ postSourceId: source.id, name: source.name ?? source.handle })),
+      .map((source) => ({ postSourceId: source.id, name: source.name })),
   });
   /**
    * Turns an entry on or off. A `new` entry is set up first: one source per address, with no sections and no
@@ -416,16 +473,17 @@ export function createDemoScfdClient(): ScfdClient {
     if (isTurnedOn && row.status === CatalogPostSourceState.New) {
       for (const host of row.hosts) {
         const demo: DemoPostSource = {
-          name: host.handle,
-          handle: host.handle,
-          family: host.family as PostSourceFamily,
+          name: host.url.replace(/^https?:\/\/(www\.)?/, '').replace(/\/$/, ''),
+          type: host.type,
+          url: host.url,
+          readMethod: host.type === 'instagram' ? 'api' : 'page',
           publisher: row.name,
           sections: [],
         };
         demoPostSources.push(demo);
         const source = { ...postSourceOf(demo), catalogKey: row.key };
         sources.push(source);
-        health.set(source.id, { hostKey: source.handle, minDelayMs: 5000, consecutiveFailures: 0 });
+        health.set(source.id, { hostKey: new URL(source.url).host, minDelayMs: 5000, consecutiveFailures: 0 });
       }
     }
     for (const [index, source] of sources.entries())
@@ -730,11 +788,11 @@ export function createDemoScfdClient(): ScfdClient {
    * 12 found links wait for a Post FollowUp Capture, Exhibitions' discovery is overdue and its processing is running.
    * uzexpocentre.uz failed once. caex.uz is healthy.
    */
-  const postSourceByHandle = (handle: string) => sources.find((source) => source.handle === handle)!;
+  const postSourceByKey = (key: string) => sources.find((source) => source.key === key)!;
   const [anons, uzexpo, caex] = [
-    postSourceByHandle('anons.uz'),
-    postSourceByHandle('uzexpocentre.uz'),
-    postSourceByHandle('caex.uz'),
+    postSourceByKey('anons_uz'),
+    postSourceByKey('uzexpocentre_uz'),
+    postSourceByKey('caex_uz'),
   ];
   const StageDefaults = {
     postPreviewCapture: { batchSize: 5, walkType: 'new' as const },
@@ -756,12 +814,12 @@ export function createDemoScfdClient(): ScfdClient {
   ): PipelineModel => ({
     id: fixed(at),
     postSourceId: source.id,
-    name: `${source.name ?? source.handle} · ${label}`,
+    name: `${source.name} · ${label}`,
     status: 'active',
     isPinned: true,
     aiModeType: 'off',
     scopeKey: path,
-    scope: { url: `https://${source.handle}${path}`, isRestrictedToPath: true, parameters: {} },
+    scope: { url: new URL(path, source.url).href, isRestrictedToPath: true, parameters: {} },
     limits: { maxPages: 5 },
     steps: {},
     schedules,
@@ -1041,7 +1099,7 @@ export function createDemoScfdClient(): ScfdClient {
       const maxPages = Number(pipeline.limits['maxPages']);
       return {
         pipelineId: pipeline.id,
-        name: pipeline.name ?? source.handle,
+        name: pipeline.name ?? source.name,
         ...(pipeline.scope.url ? { url: pipeline.scope.url } : {}),
         isCollecting: collecting,
         ...(postFollowUpCaptureKind ? { postFollowUpCaptureType: postFollowUpCaptureKind } : {}),
@@ -1091,9 +1149,11 @@ export function createDemoScfdClient(): ScfdClient {
     ).length;
     return {
       postSourceId: source.id,
-      name: source.name ?? source.handle,
-      family: source.family,
-      handle: source.handle,
+      key: source.key,
+      name: source.name,
+      type: source.type,
+      url: source.url,
+      readMethod: source.readMethod,
       postPublisherId: source.postPublisherId,
       ...(source.catalogKey ? { catalogKey: source.catalogKey } : {}),
       status: state,
@@ -1151,7 +1211,7 @@ export function createDemoScfdClient(): ScfdClient {
       .filter((pipeline) => source.status === PostSourceStatus.Active && pipeline.status === PipelineStatus.Active)
       .map((pipeline) => ({
         pipelineId: pipeline.id,
-        name: pipeline.name ?? source.handle,
+        name: pipeline.name ?? source.name,
         ...(pipeline.scope.url ? { url: pipeline.scope.url } : {}),
         subscribers: subscriptions.filter(
           (row) => row.pipelineId === pipeline.id && row.status === SubscriptionStatus.Active,

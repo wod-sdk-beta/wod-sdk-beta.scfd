@@ -4,7 +4,6 @@ using Npgsql;
 using System.Text;
 using System.Text.Json;
 using AwesomeAssertions;
-using ScfdAdapters.Tests.Shared;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Time.Testing;
 using WoW.Two.Sdk.Beta.Be.Foundation.Results;
@@ -56,7 +55,7 @@ public sealed class OlxPipelineTests
         Guid tenant = Value(await registry.RegisterTenantAsync(new TenantRegistration { Slug = "olx-test", Name = "OLX test" })).Id;
         Guid source = Value(await registry.Declarer().DeclarePostSourceAsync(new PostSourceRegistration
         {
-            Spec = PostSourceSpecs.FromLegacy(PostSourceFamily.Site, "www.olx.uz"),
+            Spec = PostSourceSpecs.Web("www.olx.uz", PostSourceReadMethod.Sitemap),
             PostPublisherId = await registry.Declarer().PublisherIdAsync("www.olx.uz"),
             IsAiAllowed = false,
             CheckPolicy = "web-direct",
@@ -151,7 +150,7 @@ public sealed class OlxPipelineTests
         Value(await registry.RegisterTenantAsync(new TenantRegistration { Slug = "olx-test", Name = "OLX test" }));
         Guid source = Value(await registry.Declarer().DeclarePostSourceAsync(new PostSourceRegistration
         {
-            Spec = PostSourceSpecs.FromLegacy(PostSourceFamily.Site, "www.olx.uz"),
+            Spec = PostSourceSpecs.Web("www.olx.uz", PostSourceReadMethod.Sitemap),
             PostPublisherId = await registry.Declarer().PublisherIdAsync("www.olx.uz"),
             IsAiAllowed = false,
             CheckPolicy = "web-direct",

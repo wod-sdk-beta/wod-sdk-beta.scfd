@@ -66,7 +66,7 @@ public sealed class FakePostBroker(IRegistrationBroker registry, TimeProvider? c
                     posts[postId] = new PostModel { Id = postId, Status = PostStatus.Live, Revision = 1,
                         Base = envelope, FirstSeenAtUtc = now, LastUpdatedAtUtc = now };
                 entry = new LinkEntry { Id = Guid.CreateVersion7(now), PostId = postId, PostSourceId = postSourceId, Key = capture.ExternalKey,
-                    Url = capture.Url, Status = LinkStatus.Live, StateSince = now, RoleType = capture.RoleType, Envelope = envelope, Authority = source.Authority, IsCheckable = source.CheckPolicy != "none",
+                    Url = capture.Url, Status = LinkStatus.Live, StateSince = now, RoleType = capture.RoleType, Envelope = envelope, IsCheckable = source.CheckPolicy != "none",
                     FirstSeen = now, FirstRun = runId };
                 links.Add(entry.Id, entry);
             }
@@ -265,7 +265,7 @@ public sealed class FakePostBroker(IRegistrationBroker registry, TimeProvider? c
     {
         var before = posts[postId].Base;
         var rows = links.Values.Where(link => link.PostId == postId).OrderBy(link => link.Status is LinkStatus.Live or LinkStatus.Relisted ? 0 : 1)
-            .ThenByDescending(link => link.Authority).ThenByDescending(link => link.At).ThenBy(link => link.Id).ToArray();
+            .ThenByDescending(link => link.At).ThenBy(link => link.Id).ToArray();
 
         if (rows.Length == 0) return;
 
@@ -306,7 +306,7 @@ public sealed class FakePostBroker(IRegistrationBroker registry, TimeProvider? c
         internal required string Key, Url;
         internal string? Hash, Origin;
         internal required PostEnvelope Envelope;
-        internal int Authority, Missing;
+        internal int Missing;
         internal bool IsCheckable;
         internal LinkStatus Status;
         internal LinkRoleType RoleType;

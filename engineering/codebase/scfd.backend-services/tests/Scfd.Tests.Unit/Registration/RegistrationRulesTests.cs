@@ -41,29 +41,6 @@ public sealed class RegistrationRulesTests
         RegistrationRules.NormalizeSlug(new string('a', 64)).Error.Should().NotBeNull();
     }
 
-    [Theory]
-    [InlineData(PostSourceFamily.Site, "https://Afisha.UZ/ru/events?x=1", "afisha.uz")]
-    [InlineData(PostSourceFamily.Feed, "mstar.uz/feed.xml", "mstar.uz")]
-    [InlineData(PostSourceFamily.Listing, "olx.uz:443", "olx.uz")]
-    [InlineData(PostSourceFamily.Page, "пример.рф", "xn--e1afmkfd.xn--p1ai")]
-    [InlineData(PostSourceFamily.Telegram, "https://t.me/s/Uybor/120", "tg:uybor")]
-    [InlineData(PostSourceFamily.Telegram, "tg:afishauz", "tg:afishauz")]
-    [InlineData(PostSourceFamily.Instagram, "@Ocharo.Brand", "ocharo.brand")]
-    public void NormalizeHandle_ShouldKeepTheFamilysIdentity_WhenTheHandleIsWellFormed(PostSourceFamily family, string handle, string expected)
-    {
-        RegistrationRules.NormalizeHandle(family, handle).Handle.Should().Be(expected);
-    }
-
-    [Theory]
-    [InlineData(PostSourceFamily.Site, "not a host")]
-    [InlineData(PostSourceFamily.Telegram, "@abc")]
-    [InlineData(PostSourceFamily.X, "two words")]
-    [InlineData(PostSourceFamily.Page, "   ")]
-    public void NormalizeHandle_ShouldFail_WhenTheHandleIsMalformed(PostSourceFamily family, string handle)
-    {
-        RegistrationRules.NormalizeHandle(family, handle).Error.Should().NotBeNull();
-    }
-
     [Fact]
     public void CanonicalScopeKey_ShouldBeTheWholePostSourceKey_WhenTheScopeIsEmpty()
     {
@@ -441,28 +418,28 @@ public sealed class RegistrationRulesTests
     [Fact]
     public void ValidateDeclaredPostSource_ShouldNameTheSourceAndThePublisherNamingRule_WhenNoPublisherIsNamed()
     {
-        var error = RegistrationRules.ValidateDeclaredPostSource(DeclaredPostSource() with { PostPublisherId = Guid.Empty }, "olx.uz");
+        var error = RegistrationRules.ValidateDeclaredPostSource(DeclaredPostSource() with { PostPublisherId = Guid.Empty });
 
         error!.Type.Should().Be(AppErrorType.Validation);
-        error.Message.Should().Contain("'site/olx.uz'").And.Contain("'publisher-naming'");
+        error.Message.Should().Contain("'olx_uz_source'").And.Contain("'publisher-naming'");
     }
 
     [Fact]
     public void PublisherNotDeclared_ShouldNameTheSourceAndThePublisherNamingRule()
     {
-        var error = RegistrationRules.PublisherNotDeclared(PostSourceFamily.Telegram, "tg:anons", Guid.NewGuid());
+        var error = RegistrationRules.PublisherNotDeclared("anons_telegram", Guid.NewGuid());
 
         error.Type.Should().Be(AppErrorType.NotFound);
-        error.Message.Should().Contain("'telegram/tg:anons'").And.Contain("'publisher-naming'");
+        error.Message.Should().Contain("'anons_telegram'").And.Contain("'publisher-naming'");
     }
 
     [Fact]
     public void ValidateDeclaredPostSource_ShouldNameTheSourceAndTheRobotsIgnoreRule_WhenTheDeclarationIgnoresRobots()
     {
-        var error = RegistrationRules.ValidateDeclaredPostSource(DeclaredPostSource() with { RobotsPolicyType = RobotsPolicyType.Ignore }, "olx.uz");
+        var error = RegistrationRules.ValidateDeclaredPostSource(DeclaredPostSource() with { RobotsPolicyType = RobotsPolicyType.Ignore });
 
         error!.Type.Should().Be(AppErrorType.Validation);
-        error.Message.Should().Contain("'site/olx.uz'").And.Contain("'robots-ignore'");
+        error.Message.Should().Contain("'olx_uz_source'").And.Contain("'robots-ignore'");
     }
 
     [Fact]
@@ -470,18 +447,18 @@ public sealed class RegistrationRulesTests
     {
         var declaration = DeclaredPostSource() with { CapabilityPolicy = new CapabilityPolicy { MonthUsd = -1 } };
 
-        var error = RegistrationRules.ValidateDeclaredPostSource(declaration, "olx.uz");
+        var error = RegistrationRules.ValidateDeclaredPostSource(declaration);
 
         error!.Type.Should().Be(AppErrorType.Validation);
-        error.Message.Should().Contain("'site/olx.uz'").And.Contain("'capability-policy'").And.Contain("monthly cap");
+        error.Message.Should().Contain("'olx_uz_source'").And.Contain("'capability-policy'").And.Contain("monthly cap");
     }
 
     [Fact]
     public void ValidateDeclaredPostSource_ShouldPass_WhenThePublisherIsNamedRobotsAreObeyedAndThePolicyIsWellFormed()
     {
-        RegistrationRules.ValidateDeclaredPostSource(DeclaredPostSource(), "olx.uz").Should().BeNull();
+        RegistrationRules.ValidateDeclaredPostSource(DeclaredPostSource()).Should().BeNull();
         RegistrationRules.ValidateDeclaredPostSource(
-            DeclaredPostSource() with { CapabilityPolicy = new CapabilityPolicy { MonthUsd = 30 } }, "olx.uz").Should().BeNull();
+            DeclaredPostSource() with { CapabilityPolicy = new CapabilityPolicy { MonthUsd = 30 } }).Should().BeNull();
     }
 
     [Fact]
@@ -501,7 +478,7 @@ public sealed class RegistrationRulesTests
 
     private static PostSourceRegistration DeclaredPostSource() => new()
     {
-        Spec = PostSourceSpecs.FromLegacy(PostSourceFamily.Site, "olx.uz"),
+        Spec = PostSourceSpecs.Web("olx.uz", PostSourceReadMethod.Sitemap),
         PostPublisherId = Guid.NewGuid(),
     };
 }

@@ -1,28 +1,8 @@
-using Npgsql;
-using Testcontainers.PostgreSql;
+namespace Scfd.Tests.Shared;
 
-// ReSharper disable once CheckNamespace
-namespace ScfdAdapters.Tests.Shared;
-
-internal static class PostSourcePostgres
+/// <summary>Hands the source tiers a fresh database on the assembly's shared PostgreSQL server.</summary>
+public static class PostSourcePostgres
 {
-    private static readonly Lazy<Task<PostgreSqlContainer>> Server = new(StartAsync);
-
-    internal static async Task<string> NewDatabaseAsync()
-    {
-        PostgreSqlContainer server = await Server.Value;
-
-        return new NpgsqlConnectionStringBuilder(server.GetConnectionString())
-        {
-            Database = "sources_" + Guid.NewGuid().ToString("N"),
-        }.ConnectionString;
-    }
-
-    private static async Task<PostgreSqlContainer> StartAsync()
-    {
-        var server = new PostgreSqlBuilder().WithImage("postgres:18-alpine").WithCommand("-c", "max_connections=300").Build();
-        await server.StartAsync();
-
-        return server; // Testcontainers removes the server with this test process.
-    }
+    /// <summary>Returns the connection string of a database that does not exist yet; SCFD's boot creates it.</summary>
+    public static async Task<string> NewDatabaseAsync() => (await PostgresServer.SharedAsync()).NewDatabase("sources");
 }

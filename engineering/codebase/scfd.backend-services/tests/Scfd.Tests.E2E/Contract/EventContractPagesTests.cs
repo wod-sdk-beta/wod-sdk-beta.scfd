@@ -96,7 +96,7 @@ public sealed class EventContractPagesTests
 
         async Task<PostModel> SaveAsync(Capture capture, Func<PostEnvelope, PostEnvelope>? shape = null)
         {
-            var envelope = (await extractor.ExtractAsync(capture, new ExtractionRequest { Family = PostSourceFamily.Site })).ValueOrThrow();
+            var envelope = (await extractor.ExtractAsync(capture, new ExtractionRequest())).ValueOrThrow();
             var saved = (await posts.SaveCaptureAsync(source, null, capture, shape?.Invoke(envelope) ?? envelope)).ValueOrThrow();
 
             return saved.Post;

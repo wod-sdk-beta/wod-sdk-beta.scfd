@@ -3,7 +3,6 @@ using Scfd.Tests.Shared;
 using System.Text;
 using System.Text.Json;
 using AwesomeAssertions;
-using ScfdAdapters.Tests.Shared;
 using Scfd.Api.Configurations;
 using Scfd.Api.Subjects;
 using Microsoft.AspNetCore.Builder;
@@ -282,7 +281,7 @@ public sealed class SubjectsVerbTests
         foreach (var handle in new[] { "fashion.example", "moda.example" })
             sources.Add((await registry.Declarer().DeclarePostSourceAsync(new PostSourceRegistration
             {
-                Spec = PostSourceSpecs.FromLegacy(PostSourceFamily.Site, handle),
+                Spec = PostSourceSpecs.Web(handle, PostSourceReadMethod.Sitemap),
                 PostPublisherId = await registry.Declarer().PublisherIdAsync(handle),
             })).ValueOrThrow().Id);
 

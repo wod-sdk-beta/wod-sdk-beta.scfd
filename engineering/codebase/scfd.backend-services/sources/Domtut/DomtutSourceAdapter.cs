@@ -18,17 +18,14 @@ public sealed class DomtutSourceAdapter : ISourceAdapter, IPostSourceConfigurati
 
     /// <inheritdoc />
     public IReadOnlyList<PostSourceSectionDefinition> Sections(PostSourceModel source) =>
-        [new("New developments", $"https://{source.Handle}/catalog-nedvijimosty", "ru")
+        [new("New developments", $"https://{source.Url?.IdnHost}/catalog-nedvijimosty", "ru")
             { Key = "new-developments", IsRestrictedToPath = false, ShouldRegisterPassivePipeline = false }];
 
     /// <inheritdoc />
-    public string Key => "domtut-uz";
-    /// <inheritdoc />
-    public PostSourceFamily Family => PostSourceFamily.Site;
-    /// <inheritdoc />
+    public string Key => "domtut-uz";    /// <inheritdoc />
     public bool CanServe(PostSourceModel source)
     {
-        return PostSourceSpecLegacy.IsWeb(source.Family) && DomtutUrls.IsHost(source.Handle);
+        return source.Type == PostSourceType.Web && source.Url is { } url && DomtutUrls.IsHost(url.IdnHost);
     }
 
     /// <inheritdoc />

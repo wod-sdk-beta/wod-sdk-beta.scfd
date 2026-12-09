@@ -17,10 +17,7 @@ public sealed partial class JoymeeSourceAdapter : ISourceAdapter, IPostSourceCon
     /// <inheritdoc />
     public string Key => "joymee-uz";
     /// <inheritdoc />
-    public PostSourceFamily Family => PostSourceFamily.Site;
-
-    /// <inheritdoc />
-    public bool CanServe(PostSourceModel source) => PostSourceSpecLegacy.IsWeb(source.Family) && source.Handle == Host;
+    public bool CanServe(PostSourceModel source) => source.Type == PostSourceType.Web && source.Url?.IdnHost == Host;
 
     /// <inheritdoc />
     public PostSourceConfigurationModel DescribeConfiguration(PostSourceModel source) => new()

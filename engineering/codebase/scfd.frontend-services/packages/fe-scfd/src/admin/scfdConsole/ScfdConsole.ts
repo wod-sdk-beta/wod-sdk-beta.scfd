@@ -337,10 +337,10 @@ export function createScfdConsole(options: ScfdConsoleOptions) {
     return postPublisherId ? publishers.value.find((item) => item.id === postPublisherId) : undefined;
   }
 
-  /** A source's display name: the overview's, else the registry's name or handle. */
+  /** A source's name: the overview's, else the registry's. */
   function sourceName(postSourceId: string) {
     const source = postSourceOf(postSourceId);
-    return overviewOf(postSourceId)?.name ?? source?.name ?? source?.handle ?? 'Source';
+    return overviewOf(postSourceId)?.name ?? source?.name ?? 'Source';
   }
 
   /** The adapter section a URL belongs to, if any. */

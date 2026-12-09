@@ -25,7 +25,7 @@ public sealed class InstagramStepBroker(IInstagramMediaBroker broker, IOptions<I
     public async Task<StepResult> ExecuteAsync(StepItem item, IStepContext context, CancellationToken cancellationToken = default)
     {
         if (!InstagramPublishers.TryReadProfile(context.Scope.Url, out string username, out string profile)
-            || !InstagramPublishers.IsPostSourceMatch(context.PostSource.Handle, profile)
+            || !InstagramPublishers.IsPostSourceMatch(InstagramPublishers.HandleOf(context.PostSource.Url), profile)
             || context.Scope.Parameters.Count > 0 || context.Scope.IsRestrictedToPath
             || !Uri.TryCreate(item.Target, UriKind.Absolute, out var uri) || uri.Fragment.Length > 0
             || !InstagramPublishers.TryReadProfile(uri.GetLeftPart(UriPartial.Path), out _, out string targetProfile)

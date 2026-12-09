@@ -61,7 +61,7 @@ public sealed class PostSourceControlTests
         var registry = host.Registry;
         var source = EngineHost.Data(await registry.Declarer().DeclarePostSourceAsync(new()
         {
-            Spec = PostSourceSpecs.FromLegacy(PostSourceFamily.Site, "stage.example.test"),
+            Spec = PostSourceSpecs.Web("stage.example.test", PostSourceReadMethod.Sitemap),
             PostPublisherId = await registry.Declarer().PublisherIdAsync("stage.example.test"),
         })).Id;
         var pipeline = EngineHost.Data(await registry.DeclarePipelineAsync(new()

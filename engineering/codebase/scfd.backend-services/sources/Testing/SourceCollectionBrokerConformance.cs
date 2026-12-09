@@ -40,7 +40,7 @@ public abstract partial class SourceCollectionBrokerConformance
     public void Broker_ShouldNameAPostSourceKeyAndADefinedMode()
     {
         PostSourceKey().IsMatch(Broker.SourceKey).Should().BeTrue($"'{Broker.SourceKey}' is the DI key");
-        Broker.SourceKey.Length.Should().BeLessThanOrEqualTo(PostSourceSpecConstants.MaxKeyLength);
+        Broker.SourceKey.Length.Should().BeLessThanOrEqualTo(PostSourceConstants.MaxKeyLength);
         Enum.IsDefined(Broker.ModeType).Should().BeTrue();
     }
 
@@ -171,6 +171,6 @@ public abstract partial class SourceCollectionBrokerConformance
         return ((Result<T>.Failure)result).Error;
     }
 
-    [GeneratedRegex(PostSourceSpecConstants.KeyPattern, RegexOptions.CultureInvariant)]
+    [GeneratedRegex(PostSourceConstants.KeyPattern, RegexOptions.CultureInvariant)]
     private static partial Regex PostSourceKey();
 }

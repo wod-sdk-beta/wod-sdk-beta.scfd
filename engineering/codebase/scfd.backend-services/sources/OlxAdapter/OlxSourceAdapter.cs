@@ -63,13 +63,10 @@ public sealed partial class OlxSourceAdapter : ISourceAdapter, IPostSourceConfig
         };
 
     /// <inheritdoc />
-    public string Key => OlxConstants.SourceKey;
-    /// <inheritdoc />
-    public PostSourceFamily Family => PostSourceFamily.Site;
-    /// <inheritdoc />
+    public string Key => OlxConstants.SourceKey;    /// <inheritdoc />
     public bool CanServe(PostSourceModel source)
     {
-        return PostSourceSpecLegacy.IsWeb(source.Family) && OlxUrls.IsHost(source.Handle);
+        return source.Type == PostSourceType.Web && source.Url is { } url && OlxUrls.IsHost(url.IdnHost);
     }
 
     /// <inheritdoc />

@@ -78,18 +78,18 @@ internal sealed class EngineHost : IAsyncDisposable
     }
 
     internal async Task<(Guid TenantId, Guid PipelineId, Guid SubscriptionId)> RegisterAsync(
-        string host = "mstar.uz", PostSourceFamily family = PostSourceFamily.Site, IReadOnlyList<ScheduleDeclaration>? schedules = null,
+        string host = "mstar.uz", PostSourceReadMethod readMethod = PostSourceReadMethod.Sitemap, IReadOnlyList<ScheduleDeclaration>? schedules = null,
         PipelineScope? pipelineScope = null, PipelineLimits? limits = null)
     {
         using var scope = Services.CreateScope();
         var registry = scope.ServiceProvider.GetRequiredService<IRegistrationBroker>();
         var tenant = Data(await registry.RegisterTenantAsync(new() { Slug = "tenant-" + Guid.NewGuid().ToString("N")[..8], Name = "Fixture consumer" }));
         // One shared pool holds one source per handle: a second registration of the same site reuses it.
-        var source = Data(await registry.ListPostSourcesAsync()).FirstOrDefault(existing => existing.Family == family
-                && string.Equals(existing.Handle, host, StringComparison.OrdinalIgnoreCase))
+        var source = Data(await registry.ListPostSourcesAsync()).FirstOrDefault(existing => existing.Type == PostSourceType.Web && existing.ReadMethod == readMethod
+                && string.Equals(existing.Url.IdnHost, host, StringComparison.OrdinalIgnoreCase))
             ?? Data(await registry.Declarer().DeclarePostSourceAsync(new()
             {
-                Spec = PostSourceSpecs.FromLegacy(family, host),
+                Spec = PostSourceSpecs.Web(host, readMethod),
                 PostPublisherId = await registry.Declarer().PublisherIdAsync(host),
             }));
         var pipeline = Data(await registry.DeclarePipelineAsync(new()

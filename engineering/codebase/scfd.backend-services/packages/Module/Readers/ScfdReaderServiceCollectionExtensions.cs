@@ -8,7 +8,7 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Steps;
 
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Readers;
 
-/// <summary>Registers the public family readers and the generic direct-fetch adapters.</summary>
+/// <summary>Registers the public readers and the generic direct-fetch adapters.</summary>
 public static class ScfdReaderServiceCollectionExtensions
 {
     /// <summary>Registers sitemap, feed, calendar, JSON-LD event and plain-page readers in precedence order.</summary>
@@ -21,9 +21,9 @@ public static class ScfdReaderServiceCollectionExtensions
         services.TryAddEnumerable(ServiceDescriptor.Singleton<ICaptureReader, IcsCaptureReader>());
         services.TryAddEnumerable(ServiceDescriptor.Singleton<ICaptureReader, JsonLdEventReader>());
         services.TryAddEnumerable(ServiceDescriptor.Singleton<ICaptureReader, PageCaptureReader>());
-        foreach (var family in new[] { PostSourceFamily.Site, PostSourceFamily.Structured, PostSourceFamily.Page, PostSourceFamily.Feed, PostSourceFamily.Link })
+        foreach (var readMethod in new[] { PostSourceReadMethod.Sitemap, PostSourceReadMethod.Page, PostSourceReadMethod.Feed })
         {
-            var adapter = new GenericSourceAdapter(family);
+            var adapter = new GenericSourceAdapter(readMethod);
             // Generic fallbacks precede named adapters even when a hosting-startup plugin registered first.
             services.Insert(0, ServiceDescriptor.Singleton<ISourceAdapter>(adapter));
             foreach (var step in new[] { "enumerate", "detail", "check" })

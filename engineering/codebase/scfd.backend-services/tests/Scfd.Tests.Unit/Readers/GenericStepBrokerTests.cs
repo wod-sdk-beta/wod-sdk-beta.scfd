@@ -339,7 +339,7 @@ public sealed class GenericStepBrokerTests
         var broker = scope.ServiceProvider.GetServices<IStepBroker>()
             .Single(step => step.AdapterKey == "generic-feed" && step.StepKey == "detail");
 
-        var result = await broker.ExecuteAsync(Item(endpoint, stepKey: "detail"), new Context(PostSourceFamily.Feed));
+        var result = await broker.ExecuteAsync(Item(endpoint, stepKey: "detail"), new Context(PostSourceReadMethod.Feed));
 
         result.OutcomeType.Should().Be(FetchOutcomeType.Ok);
         result.IsEnumerationComplete.Should().BeFalse();
@@ -444,7 +444,7 @@ public sealed class GenericStepBrokerTests
         }
     }
 
-    private sealed class Context(PostSourceFamily family = PostSourceFamily.Page) : IStepContext
+    private sealed class Context(PostSourceReadMethod readMethod = PostSourceReadMethod.Page) : IStepContext
     {
         public List<StepSignal> Signals { get; } = [];
         public List<(string Key, StepOperationResult? Result)> Operations { get; } = [];
@@ -457,11 +457,11 @@ public sealed class GenericStepBrokerTests
         public ResolvedPlan Plan { get; } = new() { StepKey = "check", Lane = "default", HostKey = "example.com", Requirements = new() };
         public PostSourceModel PostSource { get; } = new()
         {
+        Key = "test_source", Name = "Test source", ReadMethod = readMethod, Type = PostSourceType.Web, Url = new Uri("https://example.com/"),
             PostPublisherId = Guid.CreateVersion7(),
-            Id = Guid.NewGuid(), Family = family, Handle = "example.com",
-            Posture = default, Permission = default,
+            Id = Guid.NewGuid(), Permission = default,
             IsAiAllowed = false, RobotsPolicyType = RobotsPolicyType.Obey,
-            Authority = 50, RetentionClass = "default", CapabilityPolicy = new(), Status = default,
+            RetentionClass = "default", CapabilityPolicy = new(), Status = default,
             StateSinceUtc = DateTimeOffset.UnixEpoch, CreatedAtUtc = DateTimeOffset.UnixEpoch,
         };
         public HttpClient Http => throw new InvalidOperationException("The broker must use its policy-aware fetcher.");

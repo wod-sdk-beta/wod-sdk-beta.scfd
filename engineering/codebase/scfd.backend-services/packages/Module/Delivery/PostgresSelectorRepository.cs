@@ -214,15 +214,15 @@ internal static class PostgresSelectorRepository
         return rows;
     }
 
-    /// <summary>Reads each source of the container as <c>{family}/{handle}</c>.</summary>
+    /// <summary>Reads each source of the container by its key.</summary>
     internal static async Task<IReadOnlyDictionary<Guid, string>> ReadPostSourceNamesAsync(NpgsqlConnection connection, NpgsqlTransaction transaction,
         CancellationToken ct)
     {
         var names = new Dictionary<Guid, string>();
-        await using var command = connection.Command(transaction, "SELECT id,family::text,handle FROM scfd.post_sources ");
+        await using var command = connection.Command(transaction, "SELECT id,key FROM scfd.post_sources ");
         await using var reader = await command.ExecuteReaderAsync(ct);
         while (await reader.ReadAsync(ct))
-            names[reader.GetGuid(0)] = $"{reader.GetString(1)}/{reader.GetString(2)}";
+            names[reader.GetGuid(0)] = reader.GetString(1);
 
         return names;
     }

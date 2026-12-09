@@ -3,7 +3,6 @@ using System.Net.Http.Json;
 using System.Text.Json;
 using AwesomeAssertions;
 using Scfd.Tests.Shared;
-using ScfdAdapters.Tests.Shared;
 using Scfd.Api.Configurations;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.TestHost;
@@ -50,7 +49,7 @@ public sealed class PostSourceHostTests
         var declarer = new HostSourceDeclarer(host.Services);
         var registration = new PostSourceRegistration
         {
-            Spec = PostSourceSpecs.FromLegacy(PostSourceFamily.Site, "www.afisha.uz"),
+            Spec = PostSourceSpecs.Web("www.afisha.uz", PostSourceReadMethod.Sitemap),
             PostPublisherId = await declarer.PublisherIdAsync("afisha.uz"),
             CheckPolicy = "web-direct",
             RobotsPolicyType = RobotsPolicyType.Obey,
@@ -63,7 +62,7 @@ public sealed class PostSourceHostTests
             .Should().BeFalse();
 
         string listing = (await declarer.DeclarePostSourceAsync(
-            registration with { Spec = PostSourceSpecs.FromLegacy(PostSourceFamily.Youtube, "olx.uz") })).ValueOrThrow().Id.ToString();
+            registration with { Spec = (PostSourceSpecs.Web("olx.uz") with { Type = PostSourceType.YouTube, Url = new Uri("https://www.youtube.com/@wowtwo") }) })).ValueOrThrow().Id.ToString();
 
         (await Data(await client.GetAsync($"/api/post-sources/{listing}/capabilities"))).GetProperty("configuration")
             .GetProperty("readinessType").GetString().Should().Be("unavailable");
@@ -102,7 +101,7 @@ public sealed class PostSourceHostTests
         client.DefaultRequestHeaders.Add("X-Api-Key", operatorKey);
         JsonElement presets = await Data(await client.GetAsync("/api/ocharo/post-sources/presets"));
 
-        presets.GetArrayLength().Should().Be(6);
+        presets.GetArrayLength().Should().Be(7);
 
         JsonElement setup = await Data(await client.PostAsJsonAsync("/api/ocharo/post-sources/setup", new { shouldEnableSchedules = false }));
 
@@ -116,7 +115,7 @@ public sealed class PostSourceHostTests
         JsonElement sources = await Data(await client.GetAsync("/api/post-sources"));
 
         sources.GetArrayLength().Should().Be(60);
-        string afisha = sources.EnumerateArray().Single(item => item.GetProperty("handle").GetString()!.Contains("afisha")).GetProperty("id").GetString()!;
+        string afisha = sources.EnumerateArray().Single(item => item.GetProperty("url").GetString()!.Contains("afisha")).GetProperty("id").GetString()!;
         JsonElement capabilities = await Data(await client.GetAsync($"/api/post-sources/{afisha}/capabilities"));
 
         capabilities.GetProperty("adapterKey").GetString().Should().Be("afisha-uz");

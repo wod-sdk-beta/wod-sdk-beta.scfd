@@ -1,19 +1,33 @@
-namespace WoW.Two.Sdk.Beta.Be.Scfd.Sources;
+using WoW.Two.Sdk.Beta.Be.Foundation.Identifiers;
 
-/// <summary>Holds the limits and seeded vocabularies of source registration.</summary>
+namespace WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostSources.Constants;
+
+/// <summary>Holds post source constants: the declaration limits and the vocabularies, limits and URL hosts the store and the readers share.</summary>
 public static class PostSourceConstants
 {
-    /// <summary>Holds the longest allowed source handle length.</summary>
-    public const int MaxHandleLength = 255;
+    /// <summary>Holds the longest allowed source key length.</summary>
+    public const int MaxKeyLength = 64;
 
-    /// <summary>Holds the authority a source gets unless it states one.</summary>
-    public const int DefaultAuthority = 50;
+    /// <summary>Holds the pattern for a source key.</summary>
+    public const string KeyPattern = KeyConstants.SnakeCasePattern;
+
+    /// <summary>Holds the longest allowed source name length.</summary>
+    public const int MaxNameLength = 200;
+
+    /// <summary>Holds the longest allowed source URL length.</summary>
+    public const int MaxUrlLength = 2048;
+
+    /// <summary>Holds the host of a Telegram channel's address.</summary>
+    public const string TelegramHost = "t.me";
+
+    /// <summary>Holds the host of an Instagram account's canonical address.</summary>
+    public const string InstagramHost = "www.instagram.com";
+
+    /// <summary>Holds the host of an Instagram account's address without the <c>www</c> label.</summary>
+    public const string InstagramApexHost = "instagram.com";
 
     /// <summary>Holds the retention class a source gets unless it states one.</summary>
     public const string StandardRetentionClass = "standard";
-
-    /// <summary>Holds the prefix of a Telegram handle.</summary>
-    public const string TelegramHandlePrefix = "tg:";
 
     /// <summary>Holds the minimum configurable request gap for a host in milliseconds.</summary>
     public const int MinReadingDelayMs = 1000;

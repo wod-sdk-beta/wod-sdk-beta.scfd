@@ -113,7 +113,7 @@ public sealed class DomtutCaptureReaderTests
     public async Task Read_ShouldMapTheComplexIntoAListingPost_AndRetainItsSourceFields()
     {
         Capture capture = Value(await new DomtutCaptureReader().ReadAsync(Document(DomtutPages.Detail))).Captures.Single();
-        PostEnvelope post = Value(await new RulesPostExtractor().ExtractAsync(capture, new() { Family = PostSourceFamily.Site }));
+        PostEnvelope post = Value(await new RulesPostExtractor().ExtractAsync(capture, new()));
 
         capture.ExternalKey.Should().Be("7");
         capture.OriginKey.Should().Be("domtut.uz:ad:7");
@@ -183,7 +183,7 @@ public sealed class DomtutCaptureReaderTests
     {
         string html = DomtutPages.Detail.Replace("<div class=\"price-block \"", "<div class=\"price-block price-negotiate\"", StringComparison.Ordinal);
         Capture capture = Value(await new DomtutCaptureReader().ReadAsync(Document(html))).Captures.Single();
-        PostEnvelope post = Value(await new RulesPostExtractor().ExtractAsync(capture, new() { Family = PostSourceFamily.Site }));
+        PostEnvelope post = Value(await new RulesPostExtractor().ExtractAsync(capture, new()));
 
         post.Prices.Should().BeEmpty();
         capture.Warnings.Should().Contain("price_not_extracted");

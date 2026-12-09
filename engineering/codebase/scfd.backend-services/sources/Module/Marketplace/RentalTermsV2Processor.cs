@@ -37,7 +37,7 @@ internal sealed class RentalTermsV2Processor(IServiceProvider services, IOptions
 
     /// <inheritdoc />
     public bool CanServe(PostSourceModel source) =>
-        PostSourceSpecLegacy.IsWeb(source.Family) && source.Handle is "www.olx.uz" or "olx.uz";
+        source.Type == PostSourceType.Web && source.Url?.IdnHost is "www.olx.uz" or "olx.uz";
 
     /// <inheritdoc />
     public IReadOnlyList<string> OperationKeys => ["resolve-model", "resolve-prompt", "call-model", "validate-result"];

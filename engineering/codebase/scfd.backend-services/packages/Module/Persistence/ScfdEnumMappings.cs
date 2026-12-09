@@ -11,9 +11,9 @@ namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Persistence;
 /// snake_case label translation for both.</summary>
 internal static class ScfdEnumMappings
 {
-    private const string Family = "post_source_family";
-    private const string Posture = "post_source_posture";
     private const string Permission = "post_source_permission";
+    private const string TypeName = "post_source_type";
+    private const string ReadMethodName = "post_source_read_method";
     private const string RobotsPolicyTypeName = "robots_policy_type";
     private const string PostSourceStatusName = "post_source_status";
 
@@ -24,9 +24,9 @@ internal static class ScfdEnumMappings
     public static NpgsqlDataSource CreateDataSource(string connectionString)
     {
         var builder = new NpgsqlDataSourceBuilder(connectionString);
-        builder.MapEnum<PostSourceFamily>(Qualified(Family), Labels);
-        builder.MapEnum<PostSourcePosture>(Qualified(Posture), Labels);
         builder.MapEnum<PostSourcePermission>(Qualified(Permission), Labels);
+        builder.MapEnum<PostSourceType>(Qualified(TypeName), Labels);
+        builder.MapEnum<PostSourceReadMethod>(Qualified(ReadMethodName), Labels);
         builder.MapEnum<RobotsPolicyType>(Qualified(RobotsPolicyTypeName), Labels);
         builder.MapEnum<PostSourceStatus>(Qualified(PostSourceStatusName), Labels);
         return builder.Build();
@@ -36,9 +36,9 @@ internal static class ScfdEnumMappings
     /// <param name="npgsql">The context's Npgsql options.</param>
     public static void MapOnContext(NpgsqlDbContextOptionsBuilder npgsql)
     {
-        npgsql.MapEnum<PostSourceFamily>(Family, ScfdDbContext.Schema, Labels);
-        npgsql.MapEnum<PostSourcePosture>(Posture, ScfdDbContext.Schema, Labels);
         npgsql.MapEnum<PostSourcePermission>(Permission, ScfdDbContext.Schema, Labels);
+        npgsql.MapEnum<PostSourceType>(TypeName, ScfdDbContext.Schema, Labels);
+        npgsql.MapEnum<PostSourceReadMethod>(ReadMethodName, ScfdDbContext.Schema, Labels);
         npgsql.MapEnum<RobotsPolicyType>(RobotsPolicyTypeName, ScfdDbContext.Schema, Labels);
         npgsql.MapEnum<PostSourceStatus>(PostSourceStatusName, ScfdDbContext.Schema, Labels);
     }

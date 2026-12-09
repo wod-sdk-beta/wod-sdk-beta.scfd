@@ -8,7 +8,7 @@ import {
   PipelinePauseReasonType,
   PipelineStageKind,
   PipelineStatus,
-  PostSourceFamily,
+  PostSourceType,
   WorkType,
 } from '../../contracts';
 
@@ -49,8 +49,7 @@ const source = computed(() => (pipeline.value ? session.overviewOf(pipeline.valu
 const isInstagram = computed(() => {
   const postSourceId = pipeline.value?.postSourceId;
   return (
-    !!postSourceId &&
-    (source.value?.family ?? session.postSourceOf(postSourceId)?.family) === PostSourceFamily.Instagram
+    !!postSourceId && (source.value?.type ?? session.postSourceOf(postSourceId)?.type) === PostSourceType.Instagram
   );
 });
 const stage = computed(() => (isInstagram.value ? undefined : props.stage));

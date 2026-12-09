@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 import { Card } from '@wow-two-beta/fe/presentation/display';
-import { type ModelProcessingModeType, type PostSourceOverviewModel, PostSourceFamily } from '../../contracts';
+import { type ModelProcessingModeType, type PostSourceOverviewModel, PostSourceType } from '../../contracts';
 import ChoicePicker from './ChoicePicker.vue';
 import ConsoleLink from './ConsoleLink.vue';
 import { inStageOrder } from './PipelineActivity';
@@ -17,7 +17,7 @@ import { PostSourceTab } from './PostSourceTab';
 
 const props = defineProps<{ source: PostSourceOverviewModel; profilePipelineId?: string }>();
 const session = useScfdConsole();
-const isInstagram = computed(() => props.source.family === PostSourceFamily.Instagram);
+const isInstagram = computed(() => props.source.type === PostSourceType.Instagram);
 const profileSchema = computed(() =>
   postSourceProfileSchema(session.capabilities.value[props.source.postSourceId]?.configuration.scopeSchema),
 );

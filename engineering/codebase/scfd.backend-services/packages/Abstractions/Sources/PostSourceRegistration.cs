@@ -1,3 +1,4 @@
+using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostSources.Constants;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostSources.Models;
 
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Sources;
@@ -31,9 +32,6 @@ public sealed record PostSourceRegistration
 
     /// <summary>Gets the source's policy for <c>robots.txt</c>.</summary>
     public RobotsPolicyType RobotsPolicyType { get; init; } = RobotsPolicyType.Obey;
-
-    /// <summary>Gets the source's proximity score to what it reports.</summary>
-    public int Authority { get; init; } = PostSourceConstants.DefaultAuthority;
 
     /// <summary>Gets the classification for how long the source's records are kept.</summary>
     public string RetentionClass { get; init; } = PostSourceConstants.StandardRetentionClass;

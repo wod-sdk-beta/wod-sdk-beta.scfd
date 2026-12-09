@@ -55,9 +55,8 @@ public sealed class PipelineStages(
     internal static AdapterDescriptor Describe(ISourceAdapter? adapter, PostSourceModel source) => adapter?.Describe(source)
         ?? new AdapterDescriptor { Steps = [], Plans = new Dictionary<WorkType, IReadOnlyList<string>>() };
 
-    /// <summary>Resolves one registered section by its instance configuration identity.</summary>
-    public async Task<Guid?> FindSectionAsync(string? source, PostSourceFamily? family, string? sectionUrl,
-        CancellationToken ct)
+    /// <summary>Resolves one registered section by its instance configuration identity: the source's key and the section's url.</summary>
+    public async Task<Guid?> FindSectionAsync(string? source, string? sectionUrl, CancellationToken ct)
     {
         if (string.IsNullOrWhiteSpace(source))
             return null;
@@ -65,11 +64,9 @@ public sealed class PipelineStages(
         await using var connection = await database.OpenConnectionAsync(ct);
         await using var command = connection.Command(null, """
             SELECT p.id FROM scfd.pipelines p JOIN scfd.post_sources s ON s.id=p.post_source_id
-            WHERE s.handle=@source AND (@family::text IS NULL OR s.family::text=@family)
-              AND (p.scope->>'url') IS NOT DISTINCT FROM @url::text
+            WHERE s.key=@source AND (p.scope->>'url') IS NOT DISTINCT FROM @url::text
             LIMIT 2
-            """, ("source", source), ("url", sectionUrl),
-            ("family", family is { } value ? SnakeCaseEnum<PostSourceFamily>.ToText(value) : null));
+            """, ("source", source), ("url", sectionUrl));
         await using var reader = await command.ExecuteReaderAsync(ct);
 
         if (!await reader.ReadAsync(ct))

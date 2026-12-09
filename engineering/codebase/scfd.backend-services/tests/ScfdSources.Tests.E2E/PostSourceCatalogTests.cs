@@ -2,7 +2,7 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
 using AwesomeAssertions;
-using ScfdAdapters.Tests.Shared;
+using Scfd.Tests.Shared;
 using Scfd.Api.Configurations;
 using Scfd.Api.Sources;
 using Microsoft.AspNetCore.Builder;
@@ -38,8 +38,8 @@ public sealed class PostSourceCatalogTests
         afisha.GetProperty("name").GetString().Should().Be("Afisha Uzbekistan");
         afisha.GetProperty("type").GetString().Should().Be("events");
         afisha.GetProperty("channels").GetInt32().Should().Be(3);
-        afisha.GetProperty("hosts").EnumerateArray().Select(host => host.GetProperty("handle").GetString())
-            .Should().Contain("www.afisha.uz").And.Contain("afishauzb");
+        afisha.GetProperty("hosts").EnumerateArray().Select(host => host.GetProperty("url").GetString())
+            .Should().Contain(url => url!.Contains("www.afisha.uz")).And.Contain(url => url!.Contains("/afishauzb"));
         afisha.GetProperty("postSources").GetArrayLength().Should().Be(0);
         (await tenant.GetAsync("/api/post-sources/catalog")).StatusCode.Should().Be(HttpStatusCode.Forbidden);
         (await anonymous.GetAsync("/api/post-sources/catalog")).StatusCode.Should().Be(HttpStatusCode.Unauthorized);

@@ -125,9 +125,9 @@ public abstract class SubjectsBrokerConformance
         (report.PostId, report.RoleType, report.Year, report.Title, report.PostedAt, report.OccurrenceId)
             .Should().Be((context.ReportB, SubjectRoleType.Report, 2024, $"Visa Fashion Week 2024: the shows {run}", "2024-10-20", context.Occurrences[2024]));
         (announcement.PostId, announcement.RoleType, announcement.Title).Should().Be((context.AnnounceA, SubjectRoleType.Announcement, $"Visa Fashion Week 2024 opens {run}"));
-        new[] { report.PostSource, announcement.PostSource }.Should().BeEquivalentTo(context.PostSourceB.Handle, context.PostSourceA.Handle);
+        new[] { report.PostSource, announcement.PostSource }.Should().BeEquivalentTo(context.PostSourceB.Url.IdnHost, context.PostSourceA.Url.IdnHost);
         new[] { report.PostSourceId, announcement.PostSourceId }.Should().BeEquivalentTo([context.PostSourceB.Id, context.PostSourceA.Id]);
-        report.Link.Should().Be($"https://{context.PostSourceB.Handle}/shows-2024");
+        report.Link.Should().Be($"https://{context.PostSourceB.Url.IdnHost}/shows-2024");
         Value(await Subjects.ListPostsAsync(context.Visa, year: 2024, cursor: second.Next)).Data.Should().BeEmpty();
 
         var all = Value(await Subjects.ListPostsAsync(context.Visa));
@@ -279,14 +279,14 @@ public abstract class SubjectsBrokerConformance
     private async Task<PostSourceModel> PostSourceAsync(string handle) =>
         Value(await Declarer.DeclarePostSourceAsync(new PostSourceRegistration
         {
-            Spec = PostSourceSpecs.FromLegacy(PostSourceFamily.Site, handle),
+            Spec = PostSourceSpecs.Web(handle, PostSourceReadMethod.Sitemap),
             PostPublisherId = await Declarer.PublisherIdAsync(handle),
         }));
 
     private async Task<Guid> PostAsync(PostSourceModel source, string key, string title, string? postedAt)
     {
         title = $"{title} {run}";
-        string url = $"https://{source.Handle}/{key}";
+        string url = $"https://{source.Url.IdnHost}/{key}";
         var capture = new Capture
         {
             ExternalKey = key, Url = url, RequestUrl = url, FinalUrl = url, CapturedAtUtc = Clock.GetUtcNow().ToUniversalTime(),

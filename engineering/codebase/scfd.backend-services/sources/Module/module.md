@@ -1,8 +1,8 @@
 # ScfdAdapters.Module
 
 Source composition over Scfd.Module: Afisha, ANONS, CAEx, Craftfair/Hunarmand, Uzexpocentre, the Telegram preview
-reader (`telegram-preview`, one source per channel, handle `tg:{username}`), the registry's three
-generic routes (`generic-feed`, `generic-structured`, `generic-site`, over the generic readers), a capture cadence per
+reader (`telegram-preview`, one source per channel, type `Telegram`, URL `https://t.me/{username}`), the registry's
+generic routes (`generic-feed`, `generic-page`, `generic-site`, over the generic readers), a capture cadence per
 profile (cron `0 1,7,13,19 * * *` in `Asia/Tashkent` unless a profile names its own), the
 `ocharo-fashion-v1` delivery filter (rules), the `ocharo-relevance-v1` filter (rules plus a post the model tagged
 `type:event` and `domain:style-fashion` at a score of 0.5 or above; `engineering/development/post-tags.md` § No relevance

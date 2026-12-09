@@ -83,7 +83,7 @@ public sealed class TenantRouteGuardTests
 
     private static async Task<PostSourceRegistration> PostSource(World world, string handle) => new()
     {
-        Spec = PostSourceSpecs.FromLegacy(PostSourceFamily.Site, handle),
+        Spec = PostSourceSpecs.Web(handle, PostSourceReadMethod.Sitemap),
         PostPublisherId = await world.Registry.PublisherIdAsync(handle),
     };
 

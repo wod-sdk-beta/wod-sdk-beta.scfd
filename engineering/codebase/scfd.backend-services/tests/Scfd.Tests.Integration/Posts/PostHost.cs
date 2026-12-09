@@ -51,12 +51,11 @@ internal sealed class PostHost(ServiceProvider services, AsyncServiceScope scope
         return host;
     }
 
-    internal async Task<Guid> PostSourceAsync(string handle, int authority = 50, string checkPolicy = "web-direct") =>
+    internal async Task<Guid> PostSourceAsync(string handle, string checkPolicy = "web-direct") =>
         Value(await Registry.Declarer().DeclarePostSourceAsync(new PostSourceRegistration
         {
-            Spec = PostSourceSpecs.FromLegacy(PostSourceFamily.Site, handle),
+            Spec = PostSourceSpecs.Web(handle, PostSourceReadMethod.Sitemap),
             PostPublisherId = await Registry.Declarer().PublisherIdAsync(handle),
-            Authority = authority,
             CheckPolicy = checkPolicy,
         })).Id;
 

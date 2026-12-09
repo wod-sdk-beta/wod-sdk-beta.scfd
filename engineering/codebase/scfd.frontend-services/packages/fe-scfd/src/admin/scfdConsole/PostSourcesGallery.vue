@@ -174,7 +174,7 @@ const searched = computed(() =>
   eligible.value.filter((source) => {
     if (!query.value) return true;
     const publisher = publishers.value.find((item) => item.id === source.postPublisherId);
-    const texts = [source.name, source.handle, publisher?.name ?? ''];
+    const texts = [source.name, source.key, source.url, publisher?.name ?? ''];
     return texts.some((text) => text.toLowerCase().includes(query.value));
   }),
 );

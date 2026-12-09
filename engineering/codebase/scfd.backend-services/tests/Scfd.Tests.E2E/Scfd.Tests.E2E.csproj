@@ -23,11 +23,10 @@
     <ProjectReference Include="..\..\packages\Testing\WoW.Two.Sdk.Beta.Be.Scfd.Testing.csproj" />
     <ProjectReference Include="..\..\service\Scfd.RealEstate.Api\Scfd.RealEstate.Api.csproj" />
     <ProjectReference Include="..\..\packages\Client\WoW.Two.Sdk.Beta.Be.Scfd.Client.csproj" />
+    <ProjectReference Include="..\Shared\Scfd.Tests.Shared.csproj" />
   </ItemGroup>
 
   <ItemGroup>
-    <Compile Include="..\Shared\PostgresServer.cs" Link="Shared\PostgresServer.cs" />
-    <Compile Include="..\Shared\ModuleSourceDeclarer.cs" Link="Shared\ModuleSourceDeclarer.cs" />
     <Using Include="Xunit" />
   </ItemGroup>
 

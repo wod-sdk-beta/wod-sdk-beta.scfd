@@ -1,4 +1,5 @@
 using WoW.Two.Sdk.Beta.Be.Foundation.Errors;
+using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostSources.Enums;
 
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Registration;
 
@@ -25,10 +26,16 @@ public static class RegistrationErrors
     /// <param name="postSourceId">The identifier no source has.</param>
     public static AppError PostSourceNotFound(Guid postSourceId) => AppErrorFactory.NotFound($"No source has the id {postSourceId}.");
 
-    /// <summary>Creates the error for a handle another source of the family holds in the container.</summary>
-    /// <param name="handle">The taken handle.</param>
-    public static AppError PostSourceExists(string handle) =>
-        AppErrorFactory.Conflict($"The pool already has a source with the handle '{handle}' in this family.");
+    /// <summary>Creates the error for a source key another source already holds.</summary>
+    /// <param name="key">The taken key.</param>
+    public static AppError PostSourceExists(string key) =>
+        AppErrorFactory.Conflict($"The pool already has a source with the key '{key}'.");
+
+    /// <summary>Creates the error for an address another source of the same type already reads.</summary>
+    /// <param name="type">The source's type.</param>
+    /// <param name="url">The taken address, canonical.</param>
+    public static AppError PostSourceAddressTaken(PostSourceType type, string url) =>
+        AppErrorFactory.Conflict($"The pool already has a {type} source at '{url}'.");
 
     /// <summary>Creates the error for an unknown post publisher.</summary>
     /// <param name="postPublisherId">The identifier no publisher has.</param>

@@ -158,7 +158,7 @@ public sealed class OlxCaptureReaderTests
         string html = Visible() + Product() + Native("2026-10-08T21:26:22+05:00", "2026-10-26T05:01:46+05:00");
         var reader = new OlxCaptureReader();
         Capture capture = Value(await reader.ReadAsync(Document(html))).Captures.Single();
-        PostEnvelope post = Value(await new RulesPostExtractor().ExtractAsync(capture, new() { Family = PostSourceFamily.Site }));
+        PostEnvelope post = Value(await new RulesPostExtractor().ExtractAsync(capture, new()));
 
         capture.PublishedAtUtc.Should().Be(new DateTimeOffset(2026, 10, 8, 16, 26, 22, TimeSpan.Zero));
         post.Type.Should().Be(PostType.Listing);
@@ -204,7 +204,7 @@ public sealed class OlxCaptureReaderTests
             + "<script>window.__PRERENDERED_STATE__=" + JsonSerializer.Serialize(state) + ";</script>";
 
         Capture capture = Value(await new OlxCaptureReader().ReadAsync(Document(html))).Captures.Single();
-        PostEnvelope post = Value(await new RulesPostExtractor().ExtractAsync(capture, new() { Family = PostSourceFamily.Site }));
+        PostEnvelope post = Value(await new RulesPostExtractor().ExtractAsync(capture, new()));
 
         capture.Media.Select(photo => photo.Url).Should().Equal(cover, second, third);
         capture.Media.Select(photo => photo.Position).Should().Equal(0, 1, 2);
@@ -243,7 +243,7 @@ public sealed class OlxCaptureReaderTests
         string html = Visible().Replace("700 USD", "Цена договорная", StringComparison.Ordinal)
             + Product().Replace("\"price\":700", "\"price\":0", StringComparison.Ordinal);
         Capture capture = Value(await new OlxCaptureReader().ReadAsync(Document(html))).Captures.Single();
-        PostEnvelope post = Value(await new RulesPostExtractor().ExtractAsync(capture, new() { Family = PostSourceFamily.Site }));
+        PostEnvelope post = Value(await new RulesPostExtractor().ExtractAsync(capture, new()));
 
         post.Prices.Should().BeEmpty();
         capture.Warnings.Should().Contain("price_not_extracted");

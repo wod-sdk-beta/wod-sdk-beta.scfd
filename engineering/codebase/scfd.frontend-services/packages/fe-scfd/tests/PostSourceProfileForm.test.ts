@@ -48,8 +48,10 @@ const postsSchema = {
 const source: PostSourceOverviewModel = {
   postSourceId: 'source-ig',
   name: 'Instagram',
-  family: 'instagram',
-  handle: 'www.instagram.com',
+  key: 'www_instagram_com',
+  type: 'instagram',
+  url: 'https://www.instagram.com/',
+  readMethod: 'api',
   status: 'idle',
   postSourceStatus: 'active',
   newPostsDaily: [],
@@ -91,7 +93,13 @@ function mountProfiles(
   let capabilitiesUnavailable = options.capabilitiesUnavailable;
   const shownPostSource = {
     ...source,
-    ...options.publisher,
+    ...(options.publisher
+      ? {
+          name: options.publisher.name,
+          key: options.publisher.handle,
+          url: `https://www.instagram.com/${options.publisher.handle}/`,
+        }
+      : {}),
     ...(options.postSourcePaused ? { postSourceStatus: 'paused' as const } : {}),
     ...(options.permissionDenied ? { permission: 'denied' as const } : {}),
     sections: initial
@@ -169,8 +177,10 @@ function mountProfiles(
             {
               id: source.postSourceId,
               status: 'active',
-              family: 'instagram',
-              handle: shownPostSource.handle,
+              key: shownPostSource.key,
+              type: 'instagram',
+              url: shownPostSource.url,
+              readMethod: 'api',
               name: shownPostSource.name,
               modelProcessingModeType: modelProcessing,
             },

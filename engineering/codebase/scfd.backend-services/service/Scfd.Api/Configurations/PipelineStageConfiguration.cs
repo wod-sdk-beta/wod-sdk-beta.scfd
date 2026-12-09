@@ -50,7 +50,7 @@ internal static class PipelineStageConfiguration
         var stages = scope.ServiceProvider.GetRequiredService<PipelineStages>();
         foreach (var entry in entries)
         {
-            Guid? id = entry.PipelineId ?? await stages.FindSectionAsync(entry.PostSource, entry.Family, entry.SectionUrl, ct);
+            Guid? id = entry.PipelineId ?? await stages.FindSectionAsync(entry.PostSource, entry.SectionUrl, ct);
 
             if (id is null || await registry.GetPipelineAsync(id.Value, ct) is not Result<PipelineModel>.Success { Value: var pipeline }
                 || await registry.GetPostSourceAsync(pipeline.PostSourceId, ct) is not Result<PostSourceModel>.Success { Value: var source })
@@ -72,7 +72,6 @@ internal static class PipelineStageConfiguration
         public Guid? PipelineId { get; init; }
         [ConfigurationKeyName("Source")]
         public string? PostSource { get; init; }
-        public PostSourceFamily? Family { get; init; }
         public string? SectionUrl { get; init; }
         public ScheduleDeclaration[] Schedules { get; init; } = [];
     }

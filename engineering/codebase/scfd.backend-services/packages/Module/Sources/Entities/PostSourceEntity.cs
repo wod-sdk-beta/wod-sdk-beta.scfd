@@ -10,20 +10,23 @@ internal sealed record PostSourceEntity : IEntityWithId<Guid>, ICreatedTimeAudit
     /// <inheritdoc />
     public required Guid Id { get; set; }
 
-    /// <summary>Gets or sets the source's family.</summary>
-    public required PostSourceFamily Family { get; set; }
+    /// <summary>Gets or sets the source's unique snake_case key.</summary>
+    public required string Key { get; set; }
 
-    /// <summary>Gets or sets the source's handle within its family.</summary>
-    public required string Handle { get; set; }
+    /// <summary>Gets or sets the source's type: the platform it publishes on.</summary>
+    public required PostSourceType Type { get; set; }
+
+    /// <summary>Gets or sets the source's canonical address.</summary>
+    public required string Url { get; set; }
+
+    /// <summary>Gets or sets the way the source is read.</summary>
+    public required PostSourceReadMethod ReadMethod { get; set; }
 
     /// <summary>Gets or sets the source's name.</summary>
-    public string? Name { get; set; }
+    public required string Name { get; set; }
 
     /// <summary>Gets or sets the source's publisher identifier.</summary>
     public required Guid PostPublisherId { get; set; }
-
-    /// <summary>Gets or sets the source's access posture.</summary>
-    public required PostSourcePosture Posture { get; set; }
 
     /// <summary>Gets or sets the source's collection permission.</summary>
     public required PostSourcePermission Permission { get; set; }
@@ -33,9 +36,6 @@ internal sealed record PostSourceEntity : IEntityWithId<Guid>, ICreatedTimeAudit
 
     /// <summary>Gets or sets the source's policy for <c>robots.txt</c>.</summary>
     public required RobotsPolicyType RobotsPolicyType { get; set; }
-
-    /// <summary>Gets or sets the source's authority score.</summary>
-    public required short Authority { get; set; }
 
     /// <summary>Gets or sets the source's retention class.</summary>
     public required string RetentionClass { get; set; }

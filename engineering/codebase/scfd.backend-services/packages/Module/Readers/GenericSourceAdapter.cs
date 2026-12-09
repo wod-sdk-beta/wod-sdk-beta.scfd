@@ -5,31 +5,37 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Steps;
 
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Readers;
 
-/// <summary>Declares the public direct-fetch plans for one cooperating web source family.</summary>
+/// <summary>Declares the public direct-fetch plans for the web sources one read method serves.</summary>
 public sealed class GenericSourceAdapter : ISourceAdapter, IPostSourceSectionCatalog
 {
-    /// <summary>Creates an adapter for a generic page, structured page, whole site, feed or submitted link.</summary>
-    /// <param name="family">The source family this adapter serves.</param>
-    public GenericSourceAdapter(PostSourceFamily family)
+    /// <summary>Creates an adapter for web sources read as a page, as a whole site through its sitemap, or as a feed.</summary>
+    /// <param name="readMethod">The read method this adapter serves.</param>
+    public GenericSourceAdapter(PostSourceReadMethod readMethod)
     {
-        if (family is not (PostSourceFamily.Page or PostSourceFamily.Structured or PostSourceFamily.Site or PostSourceFamily.Feed or PostSourceFamily.Link))
-            throw new ArgumentOutOfRangeException(nameof(family));
-
-        Family = family;
+        ReadMethod = readMethod is PostSourceReadMethod.Page or PostSourceReadMethod.Sitemap or PostSourceReadMethod.Feed
+            ? readMethod
+            : throw new ArgumentOutOfRangeException(nameof(readMethod));
     }
 
-    /// <inheritdoc />
-    public string Key => $"generic-{Family.ToString().ToLowerInvariant()}";
+    /// <summary>Gets the read method the adapter serves.</summary>
+    public PostSourceReadMethod ReadMethod { get; }
 
     /// <inheritdoc />
-    public PostSourceFamily Family { get; }
+    public string Key => ReadMethod switch
+    {
+        PostSourceReadMethod.Sitemap => "generic-site",
+        PostSourceReadMethod.Feed => "generic-feed",
+        _ => "generic-page",
+    };
 
     /// <inheritdoc />
-    public bool CanServe(PostSourceModel source) => source.Family == Family;
+    /// <remarks>An import-only source, a web source whose permission is restricted, has nothing to read, so no generic adapter serves it.</remarks>
+    public bool CanServe(PostSourceModel source) => source.Type == PostSourceType.Web && source.ReadMethod == ReadMethod
+        && source.Permission != PostSourcePermission.Restricted;
 
     /// <inheritdoc />
-    public IReadOnlyList<PostSourceSectionDefinition> Sections(PostSourceModel source) => Family == PostSourceFamily.Site
-        ? [new("Sitemap", $"https://{source.Handle}/sitemap.xml", "und")
+    public IReadOnlyList<PostSourceSectionDefinition> Sections(PostSourceModel source) => ReadMethod == PostSourceReadMethod.Sitemap
+        ? [new("Sitemap", $"https://{source.Url.IdnHost}/sitemap.xml", "und")
             { Key = "sitemap", IsRestrictedToPath = false, ShouldRegisterPassivePipeline = false }]
         : [];
 
@@ -44,7 +50,7 @@ public sealed class GenericSourceAdapter : ISourceAdapter, IPostSourceSectionCat
         ],
         Plans = new Dictionary<WorkType, IReadOnlyList<string>>
         {
-            [WorkType.Capture] = Family == PostSourceFamily.Site ? ["enumerate", "detail"] : ["detail"],
+            [WorkType.Capture] = ReadMethod == PostSourceReadMethod.Sitemap ? ["enumerate", "detail"] : ["detail"],
             [WorkType.PostPreviewCapture] = ["enumerate"],
             [WorkType.Refresh] = ["detail"],
             [WorkType.Sweep] = ["enumerate", "detail", "check"],

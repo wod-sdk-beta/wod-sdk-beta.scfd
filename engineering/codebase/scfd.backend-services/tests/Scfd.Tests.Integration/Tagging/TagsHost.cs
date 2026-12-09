@@ -98,9 +98,8 @@ internal sealed class TagsHost(ServiceProvider services, AsyncServiceScope scope
     internal async Task<Guid> PostSourceAsync(string handle) =>
         PostHost.Value(await Registry.Declarer().DeclarePostSourceAsync(new PostSourceRegistration
         {
-            Spec = PostSourceSpecs.FromLegacy(PostSourceFamily.Site, handle),
+            Spec = PostSourceSpecs.Web(handle, PostSourceReadMethod.Sitemap),
             PostPublisherId = await Registry.Declarer().PublisherIdAsync(handle),
-            Authority = 50,
             CheckPolicy = "web-direct",
         })).Id;
 

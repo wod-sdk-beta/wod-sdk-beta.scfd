@@ -9,9 +9,9 @@ import type { PostPublisherModel } from '../src/contracts';
 describe('admin export', () => {
   it('carries what the console trail draws a crumb with', () => {
     expect(PillIcon).toBeDefined();
-    expect(readMethodOf('feed')).toBe(readMethodOf('site'));
+    expect(readMethodOf('web')).toBe('site');
     expect(readMethodOf('instagram')).toBe('instagram');
-    expect(postSourceTypeLabel('feed')).toBe('Website');
+    expect(postSourceTypeLabel('web')).toBe('Website');
     expect(postSourceTypeLabel('instagram')).toBe('Instagram');
   });
 });

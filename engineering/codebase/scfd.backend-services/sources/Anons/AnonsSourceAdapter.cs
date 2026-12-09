@@ -18,18 +18,15 @@ public sealed class AnonsSourceAdapter : ISourceAdapter, IPostSourceConfiguratio
 
     /// <inheritdoc />
     public IReadOnlyList<PostSourceSectionDefinition> Sections(PostSourceModel source) =>
-        [.. new[] { "ru", "uz" }.Select(locale => new PostSourceSectionDefinition("Events", $"https://{source.Handle}/{locale}/events", locale)
+        [.. new[] { "ru", "uz" }.Select(locale => new PostSourceSectionDefinition("Events", $"https://{source.Url?.IdnHost}/{locale}/events", locale)
             { Key = "events", IsRestrictedToPath = false, ShouldRegisterPassivePipeline = false })];
 
     /// <inheritdoc />
     public string Key => "anons-uz";
 
     /// <inheritdoc />
-    public PostSourceFamily Family => PostSourceFamily.Site;
-
-    /// <inheritdoc />
     public bool CanServe(PostSourceModel source) =>
-        PostSourceSpecLegacy.IsWeb(source.Family) && AnonsUrls.IsHost(source.Handle);
+        source.Type == PostSourceType.Web && source.Url is { } url && AnonsUrls.IsHost(url.IdnHost);
 
     /// <inheritdoc />
     public AdapterDescriptor Describe(PostSourceModel source)

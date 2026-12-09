@@ -5,7 +5,7 @@ import { CoarseHitArea, Padding, Size } from '@wow-two-beta/fe/foundation/styles
 import { Button, ButtonVariant } from '@wow-two-beta/fe/presentation/actions';
 import { Card, Heading, HeadingSize } from '@wow-two-beta/fe/presentation/display';
 import { Tooltip } from '@wow-two-beta/fe/presentation/overlays';
-import { type PostSourceOverviewModel, type PostSourceSummaryModel, PostSourceFamily } from '../../contracts';
+import { type PostSourceOverviewModel, type PostSourceSummaryModel, PostSourceType } from '../../contracts';
 import ConsoleLink from './ConsoleLink.vue';
 import PillIcon from './PillIcon.vue';
 import PostSourceActivityGrid from './PostSourceActivityGrid.vue';
@@ -93,7 +93,7 @@ onBeforeUnmount(() => {
 });
 
 const hasPipelinesTab = computed(
-  () => props.source.family === PostSourceFamily.Instagram || session.client.value?.pipelineStages !== undefined,
+  () => props.source.type === PostSourceType.Instagram || session.client.value?.pipelineStages !== undefined,
 );
 const hasSettingsTab = computed(
   () => session.canOperate.value && (session.can('pipelines:manage') || session.can('sources:manage')),

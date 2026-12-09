@@ -100,8 +100,7 @@ public sealed class ScfdWebBrokerFallbackTests
     private sealed class NamedAdapter : ISourceAdapter
     {
         public string Key => "named";
-        public PostSourceFamily Family => PostSourceFamily.Page;
-        public bool CanServe(PostSourceModel source) => false;
+            public bool CanServe(PostSourceModel source) => false;
         public AdapterDescriptor Describe(PostSourceModel source) => throw new NotSupportedException("The test never describes the adapter.");
     }
 
@@ -145,11 +144,12 @@ public sealed class ScfdWebBrokerFallbackTests
         public ResolvedPlan Plan { get; } = new() { StepKey = "detail", Lane = "default", HostKey = "named.example", Requirements = new() };
         public PostSourceModel PostSource { get; } = new()
         {
+        Name = "Test source",
             PostPublisherId = Guid.CreateVersion7(),
-            Id = Guid.NewGuid(), Family = PostSourceFamily.Page, Handle = "named.example",
-            Posture = default, Permission = default,
+            Id = Guid.NewGuid(), Key = "test_source", Type = PostSourceType.Web, Url = new Uri("https://named.example/"), ReadMethod = PostSourceReadMethod.Page,
+            Permission = default,
             IsAiAllowed = false, RobotsPolicyType = RobotsPolicyType.Obey,
-            Authority = 50, RetentionClass = "default", CapabilityPolicy = new(), Status = default,
+            RetentionClass = "default", CapabilityPolicy = new(), Status = default,
             StateSinceUtc = DateTimeOffset.UnixEpoch, CreatedAtUtc = DateTimeOffset.UnixEpoch,
         };
         public HttpClient Http => throw new InvalidOperationException("The broker must use its policy-aware fetcher.");

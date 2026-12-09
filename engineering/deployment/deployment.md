@@ -1,6 +1,6 @@
 # SCFD deployment
 
-*Last updated: 2026-12-01*
+*Last updated: 2026-12-09*
 
 One image, one host: `Scfd.Api` runs the capture and delivery API, the worker and the source readers, and
 serves the console on the same origin. Wheelhouse deploys it as product `harvest`, service `harvest` (`deploy.yml`);
@@ -243,7 +243,7 @@ argument. The line holds:
 
 - `generatedAt`, `postSources` and `totals`; `--sources` limits the output to the named sources. A source is listed when it is
   active and has any asset job or any linked post.
-- per source `postSourceId`, `handle` and `family`, then `images`: `jobs`, `copied`, `due` (not copied, retry time reached),
+- per source `postSourceId`, `key`, `type` and `url`, then `images`: `jobs`, `copied`, `due` (not copied, retry time reached),
   `deferred` (not copied, retry later) and `byOutcome` (a count per outcome, `unrecorded` for a job with none);
   `bytes` over the copied images: `sized`, `unsized` and, over the sized ones, `total`, `min`, `median` (the lower middle
   value of an even count) and `max`, all `null` when none is sized; `favicon.copied` (`true`, `false`, or `null` with no
@@ -368,7 +368,7 @@ pipeline ids are the setup output's `searches[].pipelineId`.
   cleared pause and ends `pause lifted on …; the next claim may proceed`. A host with no pause in force exits `0` with
   `wasPaused` false and `nothing to lift`; a host the engine has planned no work for, or a lane the host lacks, exits `1`.
   An item a rate limit deferred keeps its own `not_before`, so it waits that out.
-- The `pipelines` verbs read the one shared pool and take no `--tenant`; `pace --source` names a source by id or `family/handle`.
+- The `pipelines` verbs read the one shared pool and take no `--tenant`; `pace --source` names a source by id or key.
 - `pipelines schedule --pipeline <id> --kind capture|check|refresh|post_preview_capture|post_follow_up_capture
   (--every <d> | --cron '<expr>' [--tz <zone>]) [--off|--on] [--walk full|new|resume] [--batch <1-500>] [--gap-ms <0-60000|host>]
   [--parallel <1-16>]` sets that kind's schedule; the other schedules, the name, the scope and the limits stay, and a pipeline
@@ -530,16 +530,14 @@ Deployed hosts verify the migration level at boot. Development hosts apply pendi
 Roll out historical data backfills separately in indexed batches for the sources that need them.
 
 An instance can seed missing stage settings under `Scfd:PipelineStages` in its mounted
-`appsettings.Target.json`. Select a section by `PipelineId` or by its source family and URL,
-source handle, and section URL. Supply `Family` when a handle has both a site and an import source.
+`appsettings.Target.json`. Select a section by `PipelineId` or by its `Source` (the source's key) and section URL.
 Existing stage settings take precedence over the seed on restart. `Walk` is `Resume`, `Full` or `New`.
 
 ```json
 {
   "Scfd": {
     "PipelineStages": [{
-      "Source": "birbir.uz",
-      "Family": "Site",
+      "Source": "birbir_uz_website",
       "SectionUrl": "https://birbir.uz/ru/tashkent/cat/nedvizhimost/arenda/kvartiry",
       "Schedules": [
         { "Kind": "PostPreviewCapture", "Mode": "Interval", "Every": "00:05:00", "Enabled": false, "Stage": { "Walk": "Full" } },
@@ -618,7 +616,7 @@ A first argument that starts with `-` or `/` or holds `=` is a host setting, and
 - Read: `pipelines hosts` lists each lane with `paused`, the lane's `pausedUntilUtc`, `consecutiveFailures` and
   `lastChallengeKind`, and its host's `hostPausedUntilUtc`, `pauseReason` and `retryAfterUntilUtc`. The lane pause starts at
   `Scfd:Worker:RefusalBackoff` (15 min) and doubles with each failure in a row, up to 64 times that (16 h).
-- Repair: fix the cause first (a broken proxy, a pace that is too fast: `pipelines pace --source <id|family/handle> --ms
+- Repair: fix the cause first (a broken proxy, a pace that is too fast: `pipelines pace --source <id|key> --ms
   <1000-60000>`), then either let the lane resume once `pausedUntilUtc`, `hostPausedUntilUtc` and `retryAfterUntilUtc` have
   passed, or, after a false refusal, lift it now with `pipelines unpause-host <host> [--lane <lane>]`, which prints the
   values it cleared.

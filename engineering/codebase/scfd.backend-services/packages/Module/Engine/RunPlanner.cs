@@ -91,7 +91,7 @@ internal static class RunPlanner
         if (available && kind is not (WorkType.Check or WorkType.Refresh or WorkType.PostFollowUpCapture or WorkType.PostContentProcessing))
         {
             initialTarget = catalog?.Url ?? pipeline.Scope.Url
-                ?? descriptor.SourceUrl ?? $"https://{source.Handle}/{(steps[0] == "enumerate" ? "sitemap.xml" : "")}";
+                ?? descriptor.SourceUrl ?? DefaultTarget(source, steps[0] == "enumerate");
 
             if (!IsInScope(initialTarget, source, pipeline.Scope, descriptor))
                 return Result<Guid>.Fail(AppErrorFactory.Validation("The pipeline URL must remain on its registered source host."));
@@ -250,6 +250,10 @@ internal static class RunPlanner
         return key is null ? null : sections.FirstOrDefault(section =>
             RegistrationRules.CanonicalScopeKey(new PipelineScope { Url = section.Url }).ScopeKey == key);
     }
+
+    /// <summary>Returns where a run starts when neither the catalog, the pipeline nor the adapter names a page: the source's address, or its sitemap.</summary>
+    private static string DefaultTarget(PostSourceModel source, bool isSitemap) =>
+        source.Url is not { } url ? string.Empty : isSitemap ? new Uri(url, "/sitemap.xml").AbsoluteUri : url.AbsoluteUri;
 
     internal static bool IsInScope(string target, PostSourceModel source, PipelineScope scope, AdapterDescriptor? descriptor = null)
     {

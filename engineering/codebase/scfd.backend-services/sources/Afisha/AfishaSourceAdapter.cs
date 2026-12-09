@@ -31,7 +31,7 @@ public sealed class AfishaSourceAdapter : ISourceAdapter, IPostSourceConfigurati
     public IReadOnlyList<PostSourceSectionDefinition> Sections(PostSourceModel source) =>
         [.. from section in AfishaUrls.Sections
             select new PostSourceSectionDefinition(section.Value,
-                $"https://{source.Handle}/{AfishaUrls.CollectedLocale}/{section.Key}", AfishaUrls.CollectedLocale)
+                $"https://{source.Url?.IdnHost}/{AfishaUrls.CollectedLocale}/{section.Key}", AfishaUrls.CollectedLocale)
             {
                 Key = section.Key,
                 // Afisha also publishes category entries at /{locale}/{date}/{slug}.
@@ -55,12 +55,9 @@ public sealed class AfishaSourceAdapter : ISourceAdapter, IPostSourceConfigurati
     public string Key => "afisha-uz";
 
     /// <inheritdoc />
-    public PostSourceFamily Family => PostSourceFamily.Site;
-
-    /// <inheritdoc />
     public bool CanServe(PostSourceModel source)
     {
-        return PostSourceSpecLegacy.IsWeb(source.Family) && AfishaUrls.IsHost(source.Handle);
+        return source.Type == PostSourceType.Web && source.Url is { } url && AfishaUrls.IsHost(url.IdnHost);
     }
 
     /// <inheritdoc />

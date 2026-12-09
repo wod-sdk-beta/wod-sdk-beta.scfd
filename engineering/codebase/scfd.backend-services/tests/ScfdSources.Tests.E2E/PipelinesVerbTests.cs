@@ -1,6 +1,6 @@
 using System.Text.Json;
 using AwesomeAssertions;
-using ScfdAdapters.Tests.Shared;
+using Scfd.Tests.Shared;
 using Scfd.Api.Configurations;
 using Scfd.Api.Ocharo;
 using Scfd.Api.Pipelines;
@@ -160,9 +160,9 @@ public sealed class PipelinesVerbTests(ITestOutputHelper log)
     {
         await using var host = await StartAsync();
         await Ocharo(host.Services, "setup", "--publisher", "afisha");
-        var afisha = (await OcharoPostSourcesAsync(host.Services)).Single(source => source.Handle == "www.afisha.uz");
+        var afisha = (await OcharoPostSourcesAsync(host.Services)).Single(source => source.Url.IdnHost == "www.afisha.uz");
 
-        var byLabel = await Run(host.Services, "pace", "--source", "Page/WWW.Afisha.uz", "--ms", "15000");
+        var byLabel = await Run(host.Services, "pace", "--source", afisha.Key!.ToUpperInvariant(), "--ms", "15000");
         var byId = await Run(host.Services, "pace", "--source", afisha.Id.ToString("D"), "--ms", "1000");
 
         byLabel.Exit.Should().Be(0, byLabel.Error);
@@ -174,7 +174,7 @@ public sealed class PipelinesVerbTests(ITestOutputHelper log)
         LastLine(byId.Output).GetProperty("minDelayMs").GetInt32().Should().Be(1000);
         (await PaceAsync(host.Services, afisha)).Should().Be(1000);
 
-        (await Run(host.Services, "pace", "--source", "page/www.afisha.uz", "--ms", "15000")).Exit.Should().Be(0);
+        (await Run(host.Services, "pace", "--source", afisha.Key!, "--ms", "15000")).Exit.Should().Be(0);
         (await PaceAsync(host.Services, afisha)).Should().Be(15000);
     }
 
@@ -185,10 +185,10 @@ public sealed class PipelinesVerbTests(ITestOutputHelper log)
     {
         await using var host = await StartAsync();
         await Ocharo(host.Services, "setup", "--publisher", "afisha");
-        var afisha = (await OcharoPostSourcesAsync(host.Services)).Single(source => source.Handle == "www.afisha.uz");
+        var afisha = (await OcharoPostSourcesAsync(host.Services)).Single(source => source.Url.IdnHost == "www.afisha.uz");
         var before = await PaceAsync(host.Services, afisha);
 
-        var run = await Run(host.Services, "pace", "--source", "page/www.afisha.uz", "--ms", ms);
+        var run = await Run(host.Services, "pace", "--source", afisha.Key!, "--ms", ms);
 
         run.Exit.Should().Be(1);
         run.Error.Should().Contain("pipelines pace:").And.Contain("1000");

@@ -246,6 +246,20 @@ pair; a change takes the next free number. Source readers add no schema.
   Stored JSON documents keep their old keys; the prototype data reset covers them. It also redefines
   `scfd.search_event_spans` to read the stored dates' `roleType` and `certaintyType` and the extraction occurrences'
   `certaintyType`; the Rollback restores the old keys.
+- `081-post-source-shape` addresses a post source by what it is. It adds the unique snake_case `key` (`ux_post_sources_key`,
+  held by `ck_post_sources_key`), the native enums `type` (`post_source_type`) and `read_method` (`post_source_read_method`),
+  and the canonical `url`, with `ux_post_sources_address` on `(type, url)`; fills them from each row's family and handle;
+  renames `display_name` to a required `name` (a row without one takes its handle, cut to 200); then drops `family`,
+  `handle`, `posture`, `authority`, `ux_post_sources_handle`, the `post_source_family` and `post_source_posture` types and
+  `captures.posture`. `permission`, `host_state.permission` and `host_policies` stay. Every row keeps its id. A manual
+  (import-only) web row takes `https://{host}/import`, so it never shares an address with the collection row of its host
+  (the BirBir import and collection sources share `birbir.uz`). A row the new shape cannot express is retired (key
+  `..._legacy`, url `urn:scfd:legacy-source:{id}`). The Rollback rebuilds the legacy columns from the type, read method,
+  address and permission (authority 50; a restricted web source returns as manual with consented intake, Instagram as
+  official, any other as own fetch), restores `captures.posture` from the source's posture, drops the two unique constraints,
+  renames `name` back to a nullable `display_name`, then drops the key check, the new columns and types, in reverse order of
+  Apply; it does not restore a retired row, and a row that shares a family and handle with an older row takes its id as a
+  suffix.
 - A new table is created as `scfd.<plain name>`. The unified listings table will be `scfd.residential`; it does not
   exist yet.
 - No plain name is a Postgres reserved word, so every object kept its old name minus `harvest_`.

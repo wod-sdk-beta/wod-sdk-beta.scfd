@@ -1,6 +1,6 @@
 using System.Text.RegularExpressions;
 using AwesomeAssertions;
-using ScfdAdapters.Tests.Shared;
+using Scfd.Tests.Shared;
 using Scfd.Api.Configurations;
 using Scfd.Api.Ocharo;
 using Scfd.Api.Sources;
@@ -34,7 +34,8 @@ public sealed partial class PostSourcesVerbTests
         var lines = Lines(list.Output);
         lines.Should().HaveCount(sources.Count).And.OnlyContain(line => ListLine().IsMatch(line));
         lines.Should().OnlyContain(line => line.EndsWith(" off"), "Ocharo setup registers sources closed to models");
-        lines.Should().Contain(line => line.Contains(" page/www.afisha.uz "));
+        var afishaKey = sources.Single(source => source.Url.IdnHost == "www.afisha.uz").Key;
+        lines.Should().Contain(line => line.Contains($" {afishaKey} "));
         lines.Select(line => Guid.Parse(line.Split(' ')[0])).Should().BeEquivalentTo(sources.Select(source => source.Id));
         again.Output.Should().Be(list.Output, "listing reads and never writes");
     }
@@ -44,22 +45,22 @@ public sealed partial class PostSourcesVerbTests
     {
         await using var host = await StartAsync();
         await Ocharo(host.Services, "setup");
-        var afisha = (await OcharoPostSources(host.Services)).Single(source => source.Handle == "www.afisha.uz");
+        var afisha = (await OcharoPostSources(host.Services)).Single(source => source.Url.IdnHost == "www.afisha.uz");
 
         var first = await Run(host.Services, "processing", "--publisher", AfishaPublisher.ToUpperInvariant(), "--mode", "auto");
         var again = await Run(host.Services, "processing", "--publisher", AfishaPublisher, "--mode", "auto");
 
         first.Exit.Should().Be(0, first.Error);
-        Lines(first.Output).Should().Equal($"{afisha.Id:D} page/www.afisha.uz off -> auto");
+        Lines(first.Output).Should().Equal($"{afisha.Id:D} {afisha.Key} off -> auto");
         again.Exit.Should().Be(0, again.Error);
-        Lines(again.Output).Should().Equal($"{afisha.Id:D} page/www.afisha.uz auto -> auto");
+        Lines(again.Output).Should().Equal($"{afisha.Id:D} {afisha.Key} auto -> auto");
         again.Error.Should().Contain("0 of 1 source(s) changed");
 
-        var modes = (await OcharoPostSources(host.Services)).ToDictionary(source => $"{source.Family}/{source.Handle}", source => source.ModelProcessingModeType);
+        var modes = (await OcharoPostSources(host.Services)).ToDictionary(source => source.Id, source => source.ModelProcessingModeType);
 
-        modes["Page/www.afisha.uz"].Should().Be(ModelProcessingModeType.Auto);
-        modes.Where(item => item.Key != "Page/www.afisha.uz").Should().OnlyContain(item => item.Value == ModelProcessingModeType.Off);
-        (await Run(host.Services, "processing", "--list")).Output.Should().Contain($"{afisha.Id:D} page/www.afisha.uz auto");
+        modes[afisha.Id].Should().Be(ModelProcessingModeType.Auto);
+        modes.Where(item => item.Key != afisha.Id).Should().OnlyContain(item => item.Value == ModelProcessingModeType.Off);
+        (await Run(host.Services, "processing", "--list")).Output.Should().Contain($"{afisha.Id:D} {afisha.Key} auto");
     }
 
     [Fact]
@@ -68,10 +69,10 @@ public sealed partial class PostSourcesVerbTests
         await using var host = await StartAsync();
         await Ocharo(host.Services, "setup");
         var sources = await OcharoPostSources(host.Services);
-        var afisha = sources.Single(source => source.Handle == "www.afisha.uz");
+        var afisha = sources.Single(source => source.Url.IdnHost == "www.afisha.uz");
         var other = sources.First(source => source.Id != afisha.Id);
 
-        var run = await Run(host.Services, "processing", "--source", "Page/WWW.Afisha.uz", "--source", other.Id.ToString("D"),
+        var run = await Run(host.Services, "processing", "--source", afisha.Key!.ToUpperInvariant(), "--source", other.Id.ToString("D"),
             "--publisher", AfishaPublisher, "--mode", "manual");
 
         run.Exit.Should().Be(0, run.Error);
@@ -179,6 +180,6 @@ public sealed partial class PostSourcesVerbTests
         return (exit, output.ToString(), error.ToString());
     }
 
-    [GeneratedRegex(@"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12} [a-z_]+/\S+ (off|manual|auto)$")]
+    [GeneratedRegex(@"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12} \S+ (off|manual|auto)$")]
     private static partial Regex ListLine();
 }

@@ -54,7 +54,7 @@ internal sealed partial class ModulePostSourceOverviewBroker
             var url = string.IsNullOrWhiteSpace(pipeline.Scope.Url) ? null : pipeline.Scope.Url;
             sections.Add(new PostSourceSummarySectionModel
             {
-                PipelineId = pipeline.Id, Name = pipeline.Name ?? url ?? source.Name ?? source.Handle, Url = url,
+                PipelineId = pipeline.Id, Name = pipeline.Name ?? url ?? source.Name ?? source.Key ?? string.Empty, Url = url,
                 Subscribers = subscribers, Stages = stages,
             });
         }

@@ -40,6 +40,8 @@
     <InternalsVisibleTo Include="ScfdAdapters.Tests.Unit" />
     <InternalsVisibleTo Include="ScfdAdapters.Tests.Integration" />
     <InternalsVisibleTo Include="ScfdSources.Tests.E2E" />
+    <!-- The shared test support hands the tiers the in-host declaration. -->
+    <InternalsVisibleTo Include="Scfd.Tests.Shared" />
     <!-- The OLX rental-terms@2 processor shares the evidence check and answer types of PostExtraction/. -->
     <InternalsVisibleTo Include="WoW.Two.Sdk.Beta.Be.ScfdAdapters.Module" />
   </ItemGroup>

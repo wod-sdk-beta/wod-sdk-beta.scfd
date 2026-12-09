@@ -38,13 +38,13 @@ public sealed class ModulePostSourceOverviewConformanceTests : PostSourceOvervie
     protected override TimeProvider Clock => fixture.Clock;
     protected override Task SeedAnswersAsync(ProcessedAnswerSeed seed) => ProcessedAnswerSeedWriter.WriteAsync(fixture.ConnectionString, seed);
     protected override Task<bool> PauseHostAsync(PostSourceModel source, DateTimeOffset until) =>
-        HostPause.WriteAsync(fixture.ConnectionString, source.Handle, until);
+        HostPause.WriteAsync(fixture.ConnectionString, source.Url.IdnHost, until);
     protected override Task<bool> FinishRunAsync(RunModel run, RunStatus status, DateTimeOffset at) =>
         RunFinish.WriteAsync(fixture.ConnectionString, run.Id, status, at);
     protected override Task<bool> RefuseRunAsync(RunModel run, FetchOutcomeType outcome, DateTimeOffset at) =>
         RunFinish.RefuseAsync(fixture.ConnectionString, run.Id, outcome, at);
     protected override Task<bool> FailHostAsync(PostSourceModel source, int failures) =>
-        HostPause.FailAsync(fixture.ConnectionString, source.Handle, failures);
+        HostPause.FailAsync(fixture.ConnectionString, source.Url.IdnHost, failures);
     protected override Task<bool> SetNextDueAsync(PipelineModel pipeline, WorkType kind, DateTimeOffset due) =>
         ScheduleDue.WriteAsync(fixture.ConnectionString, pipeline.Id, kind, due);
     protected override Task<bool> SeedDetailsBacklogAsync(PipelineModel pipeline, int pending, int failed) =>
@@ -64,13 +64,13 @@ public sealed class ClientPostSourceOverviewConformanceTests(PostSourceClientFix
     protected override TimeProvider Clock => fixture.Clock;
     protected override Task SeedAnswersAsync(ProcessedAnswerSeed seed) => ProcessedAnswerSeedWriter.WriteAsync(fixture.ConnectionString, seed);
     protected override Task<bool> PauseHostAsync(PostSourceModel source, DateTimeOffset until) =>
-        HostPause.WriteAsync(fixture.ConnectionString, source.Handle, until);
+        HostPause.WriteAsync(fixture.ConnectionString, source.Url.IdnHost, until);
     protected override Task<bool> FinishRunAsync(RunModel run, RunStatus status, DateTimeOffset at) =>
         RunFinish.WriteAsync(fixture.ConnectionString, run.Id, status, at);
     protected override Task<bool> RefuseRunAsync(RunModel run, FetchOutcomeType outcome, DateTimeOffset at) =>
         RunFinish.RefuseAsync(fixture.ConnectionString, run.Id, outcome, at);
     protected override Task<bool> FailHostAsync(PostSourceModel source, int failures) =>
-        HostPause.FailAsync(fixture.ConnectionString, source.Handle, failures);
+        HostPause.FailAsync(fixture.ConnectionString, source.Url.IdnHost, failures);
     protected override Task<bool> SetNextDueAsync(PipelineModel pipeline, WorkType kind, DateTimeOffset due) =>
         ScheduleDue.WriteAsync(fixture.ConnectionString, pipeline.Id, kind, due);
     protected override Task<bool> SeedDetailsBacklogAsync(PipelineModel pipeline, int pending, int failed) =>
@@ -112,7 +112,7 @@ public sealed class FakePostSourceOverviewConformanceTests : PostSourceOverviewB
 
     protected override Task<bool> PauseHostAsync(PostSourceModel source, DateTimeOffset until)
     {
-        overview.SeedHostPause(source.Handle, until);
+        overview.SeedHostPause(source.Url.IdnHost, until);
         return Task.FromResult(true);
     }
 
@@ -130,7 +130,7 @@ public sealed class FakePostSourceOverviewConformanceTests : PostSourceOverviewB
 
     protected override Task<bool> FailHostAsync(PostSourceModel source, int failures)
     {
-        overview.SeedHostFailures(source.Handle, failures);
+        overview.SeedHostFailures(source.Url.IdnHost, failures);
         return Task.FromResult(true);
     }
 

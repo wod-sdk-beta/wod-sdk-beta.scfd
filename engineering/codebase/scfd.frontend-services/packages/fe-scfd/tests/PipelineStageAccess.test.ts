@@ -41,7 +41,15 @@ function service(rows: readonly PipelineStageModel[] = stages) {
     }
     if (url.pathname === '/api/post-sources')
       return reply([
-        { id: 'source-1', handle: 'rentals.example', family: 'site', status: 'active', permission: 'open' },
+        {
+          id: 'source-1',
+          key: 'rentals_example',
+          type: 'web',
+          url: 'https://rentals.example/',
+          readMethod: 'page',
+          status: 'active',
+          permission: 'open',
+        },
       ]);
     if (url.pathname === '/api/pipelines')
       return reply([

@@ -26,7 +26,7 @@ public sealed class PostSourceSpecValidator : AbstractValidator<PostSourceSpec>
 
         RuleFor(spec => spec.Name)
             .NotEmpty()
-            .MaximumLength(PostSourceSpecConstants.MaxNameLength)
+            .MaximumLength(PostSourceConstants.MaxNameLength)
             .MustBeTrimmed("Supply the source name without leading or trailing whitespace.");
 
         RuleFor(spec => spec.Type)
@@ -38,7 +38,7 @@ public sealed class PostSourceSpecValidator : AbstractValidator<PostSourceSpec>
             .Must(IsHttpUrl)
             .WithMessage("Supply the source URL as an absolute http or https address.")
             .Must(IsWithinMaxUrlLength)
-            .WithMessage($"Supply the source URL within {PostSourceSpecConstants.MaxUrlLength} characters.");
+            .WithMessage($"Supply the source URL within {PostSourceConstants.MaxUrlLength} characters.");
 
         RuleFor(spec => spec.ReadMethod)
             .IsInEnum();
@@ -58,5 +58,5 @@ public sealed class PostSourceSpecValidator : AbstractValidator<PostSourceSpec>
         url.IsAbsoluteUri && (url.Scheme == Uri.UriSchemeHttp || url.Scheme == Uri.UriSchemeHttps);
 
     private static bool IsWithinMaxUrlLength(Uri url) =>
-        url.OriginalString.Length <= PostSourceSpecConstants.MaxUrlLength;
+        url.OriginalString.Length <= PostSourceConstants.MaxUrlLength;
 }

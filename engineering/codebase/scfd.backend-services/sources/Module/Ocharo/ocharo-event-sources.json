@@ -2093,8 +2093,8 @@
           "method": "calendar-rows",
           "plan": "Read explicitly dated programme entries; keep venue evidence and verify participation with the organizer.",
           "checkState": "readable",
-          "note": "Wave 1, reviewed 2026-11-21: generic-structured; seed is the channel page, which carries JSON-LD Event data.",
-          "adapterKey": "generic-structured",
+          "note": "Wave 1, reviewed 2026-11-21: generic-page; seed is the channel page, which carries JSON-LD Event data.",
+          "adapterKey": "generic-page",
           "setup": "default"
         },
         {

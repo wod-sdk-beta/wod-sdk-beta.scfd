@@ -34,7 +34,7 @@ container-scoped reads, merge and unmerge; `AddScfdPosts()` registers the Postgr
   neither read nor marked scrubbed, however many there are
 - dedup accepts exact canonical URLs and declared origins, or substantial equal content/text with matching dates,
   prices and contacts; different declared origins and ambiguous candidates remain separate
-- field precedence favours live links, then source authority and capture recency; `PostModel.FieldSources` names the
+- field precedence favours live links, then capture recency; `PostModel.FieldSources` names the
   supporting link for each resolved field
 - a first direct 404 marks a link suspect; another independent check confirms gone; 410 confirms immediately;
   a refusal never supplies negative evidence and a source with no check capability abstains

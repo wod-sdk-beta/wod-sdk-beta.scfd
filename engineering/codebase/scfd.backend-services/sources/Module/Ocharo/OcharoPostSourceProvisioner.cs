@@ -83,7 +83,7 @@ public sealed class OcharoPostSourceProvisioner
             return Invalid("Select one or more distinct publisher IDs from the Ocharo source registry.");
 
         var routes = catalog.Routes(includeInstagram || instagramHourly.HasValue, selection)
-            .Where(route => instagramHourly is null || route.Profile.Family == PostSourceFamily.Instagram).ToArray();
+            .Where(route => instagramHourly is null || route.Profile.Type == PostSourceType.Instagram).ToArray();
         List<string> skipped = [];
         if (selection is null && records is not null && recordCatalog)
         {
@@ -123,19 +123,15 @@ public sealed class OcharoPostSourceProvisioner
             {
                 string seed = channel.PipelineUrl;
                 var uri = new Uri(seed);
-                bool instagram = profile.Family == PostSourceFamily.Instagram;
-                bool telegram = profile.Family == PostSourceFamily.Telegram;
+                bool instagram = profile.Type == PostSourceType.Instagram;
+                bool telegram = profile.Type == PostSourceType.Telegram;
 
-                if (!OcharoPostSourceRegistry.TryReadHandle(profile.Family, seed, out string handle))
+                if (!OcharoPostSourceRegistry.TryReadUrl(profile, seed, out Uri address))
                     return Invalid(instagram ? "An Instagram registry channel needs a public publisher profile URL."
                         : "A Telegram registry channel needs the public preview URL of one channel, https://t.me/s/{username}.");
 
-                var storedFamily = FamilyOf(
-                    publisher,
-                    channel,
-                    profile,
-                    handle);
-                PostSourceModel? source = sources.SingleOrDefault(item => IsSourceOf(item, storedFamily, handle));
+                var spec = SpecOf(publisher, channel, profile, address);
+                PostSourceModel? source = FindPostSource(sources, spec);
                 PostPublisherModel? stored = null;
                 if (source is null || source.Name is null)
                 {
@@ -154,11 +150,10 @@ public sealed class OcharoPostSourceProvisioner
                 {
                     source = Value(await declarations.DeclarePostSourceAsync(new()
                     {
-                        Spec = SpecOf(publisher, channel, profile, handle),
+                        Spec = spec,
                         PostPublisherId = stored!.Id,
                         ModelProcessingModeType = modelProcessing ?? ModelProcessingModeType.Off,
                         RobotsPolicyType = RobotsPolicyType.Obey,
-                        Authority = profile.Authority,
                         CheckPolicy = profile.CheckPolicy,
                     }, cancellationToken));
                     sources.Add(source);
@@ -180,7 +175,7 @@ public sealed class OcharoPostSourceProvisioner
                     int index = sources.IndexOf(source);
                     source = Value(await registry.UpdatePostSourceAsync(source.Id, new()
                     {
-                        Name = channel.DisplayName ?? DisplayName(profile.Family, source.Handle),
+                        Name = spec.Name,
                     }, cancellationToken));
                     sources[index] = source;
                 }
@@ -216,7 +211,7 @@ public sealed class OcharoPostSourceProvisioner
                     {
                         PostSourceId = source.Id, Scope = new() { Url = seed },
                         Name = profile.Name + (instagram ? " · @" + uri.AbsolutePath.Trim('/')
-                            : telegram ? " · @" + handle[PostSourceConstants.TelegramHandlePrefix.Length..] : "") + " · Ocharo",
+                            : telegram ? " · @" + address.AbsolutePath.Trim('/') : "") + " · Ocharo",
                         AiModeType = AiModeType.Off, IsPinned = false, Schedules = schedules,
                         Limits = new() { MaxPages = profile.MaxPages, MaxItems = instagramHourly is true ? 50 : 150, MaxRequests = 180,
                             MaxBytes = 30_000_000, MaxDuration = TimeSpan.FromMinutes(10), MaxProbes = 100 },
@@ -360,14 +355,7 @@ public sealed class OcharoPostSourceProvisioner
                 .Select(route =>
                 {
                     string seed = route.Channel.PipelineUrl;
-                    string handle = OcharoPostSourceRegistry.TryReadHandle(route.Profile.Family, seed, out string named)
-                        ? named : new Uri(seed).IdnHost;
-                    var family = FamilyOf(
-                        route.PostPublisher,
-                        route.Channel,
-                        route.Profile,
-                        handle);
-                    PostSourceModel? source = sources.SingleOrDefault(item => IsSourceOf(item, family, handle));
+                    PostSourceModel? source = SpecOf(route) is { } spec ? FindPostSource(sources, spec) : null;
                     return (route.Channel.Setup, Status: new OcharoChannelStatus(route.PostPublisher.Id, route.Channel.Id,
                         pipelines.FirstOrDefault(pipeline => pipeline.PostSourceId == source?.Id && pipeline.Scope.Url == seed)));
                 })
@@ -380,79 +368,56 @@ public sealed class OcharoPostSourceProvisioner
     }
 
     /// <summary>Names a source as the console shows it: a site by its host without <c>www.</c>, a Telegram channel by its
-    /// <c>@username</c>, any other family by its handle.</summary>
-    private static string DisplayName(PostSourceFamily family, string handle) =>
-        family == PostSourceFamily.Site && handle.StartsWith("www.", StringComparison.OrdinalIgnoreCase)
-            ? handle[4..]
-            : family == PostSourceFamily.Telegram && handle.StartsWith(PostSourceConstants.TelegramHandlePrefix, StringComparison.Ordinal)
-                ? "@" + handle[PostSourceConstants.TelegramHandlePrefix.Length..] : handle;
+    /// <c>@username</c>, an Instagram account by its username, a feed by its host.</summary>
+    private static string DisplayName(OcharoPostSourceRegistry.CollectionProfile profile, Uri address)
+    {
+        string host = address.IdnHost;
+        string account = address.AbsolutePath.Trim('/');
 
-    /// <summary>Builds the declaration specification of a channel's source from its profile's legacy family: a site is a
-    /// web source read by the method of the reader that serves it, a structured or plain page is read as a page, a feed
-    /// as a feed, a Telegram channel as its public page and an Instagram account through its API; the URL is the
-    /// site's root, the channel's or the account's address.</summary>
+        return profile.Type switch
+        {
+            PostSourceType.Telegram => "@" + account,
+            PostSourceType.Instagram => account,
+            _ => profile.ReadMethod != PostSourceReadMethod.Feed && host.StartsWith("www.", StringComparison.OrdinalIgnoreCase) ? host[4..] : host,
+        };
+    }
+
+    /// <summary>Builds the declaration specification of a channel's source from its collection profile: the profile's type and
+    /// read method, at the address <see cref="OcharoPostSourceRegistry.TryReadUrl"/> reads from the channel's seed.</summary>
     /// <param name="publisher">The channel's publisher.</param>
     /// <param name="channel">The channel.</param>
     /// <param name="profile">The channel's collection profile.</param>
-    /// <param name="handle">The handle the channel's source carries.</param>
-    /// <exception cref="InvalidOperationException">Thrown when the profile's family is none a registry declares.</exception>
+    /// <param name="address">The source's address.</param>
     internal static PostSourceSpec SpecOf(OcharoPostPublisher publisher, OcharoPostSourceChannel channel,
-        OcharoPostSourceRegistry.CollectionProfile profile, string handle)
+        OcharoPostSourceRegistry.CollectionProfile profile, Uri address) => new()
     {
-        var (type, readMethod) = profile.Family switch
-        {
-            PostSourceFamily.Site => (PostSourceType.Web, SiteReadMethodOf(profile)),
-            PostSourceFamily.Structured or PostSourceFamily.Page => (PostSourceType.Web, PostSourceReadMethod.Page),
-            PostSourceFamily.Feed => (PostSourceType.Web, PostSourceReadMethod.Feed),
-            PostSourceFamily.Api => (PostSourceType.Web, PostSourceReadMethod.Api),
-            PostSourceFamily.Telegram => (PostSourceType.Telegram, PostSourceReadMethod.Page),
-            PostSourceFamily.Instagram => (PostSourceType.Instagram, PostSourceReadMethod.Api),
-            _ => throw new InvalidOperationException($"A registry does not declare a {profile.Family} source."),
-        };
+        Key = $"{publisher.Id}_{channel.Id.Replace('-', '_')}",
+        PostPublisherKey = publisher.Id,
+        Name = channel.DisplayName ?? DisplayName(profile, address),
+        Type = profile.Type,
+        Url = address,
+        ReadMethod = profile.ReadMethod,
+    };
 
-        return new()
-        {
-            Key = $"{publisher.Id}_{channel.Id.Replace('-', '_')}",
-            PostPublisherKey = publisher.Id,
-            Name = channel.DisplayName ?? DisplayName(profile.Family, handle),
-            Type = type,
-            Url = type switch
-            {
-                PostSourceType.Telegram => new Uri($"https://t.me/{handle[PostSourceConstants.TelegramHandlePrefix.Length..]}"),
-                PostSourceType.Instagram => new Uri($"https://www.instagram.com/{handle}/"),
-                _ => new Uri($"https://{handle}/"),
-            },
-            ReadMethod = readMethod,
-        };
-    }
+    /// <summary>Builds the declaration specification of a route's source.</summary>
+    /// <param name="route">The collection route.</param>
+    /// <returns>The specification, or none when the channel's seed is no address for its profile.</returns>
+    internal static PostSourceSpec? SpecOf(OcharoPostSourceRegistry.CollectionRoute route) =>
+        OcharoPostSourceRegistry.TryReadUrl(route.Profile, route.Channel.PipelineUrl, out Uri address)
+            ? SpecOf(route.PostPublisher, route.Channel, route.Profile, address) : null;
 
-    /// <summary>Gets the family a channel's source is stored under: the family its specification maps to.</summary>
-    /// <param name="publisher">The channel's publisher.</param>
-    /// <param name="channel">The channel.</param>
-    /// <param name="profile">The channel's collection profile.</param>
-    /// <param name="handle">The handle the channel's source carries.</param>
-    internal static PostSourceFamily FamilyOf(OcharoPostPublisher publisher, OcharoPostSourceChannel channel,
-        OcharoPostSourceRegistry.CollectionProfile profile, string handle)
-    {
-        var spec = SpecOf(
-            publisher,
-            channel,
-            profile,
-            handle);
-
-        return PostSourceSpecLegacy.FamilyOf(spec, PostSourcePermission.Open);
-    }
-
-    /// <summary>Gets the read method of a site profile: a sitemap for the generic site reader, else the page reading of
-    /// the named reader that serves the profile.</summary>
-    private static PostSourceReadMethod SiteReadMethodOf(OcharoPostSourceRegistry.CollectionProfile profile)
-    {
-        return profile.Key == GenericSiteKey ? PostSourceReadMethod.Sitemap : PostSourceReadMethod.Page;
-    }
-
-    /// <summary>Tells whether a stored source is the one a channel's stored family and handle name.</summary>
-    private static bool IsSourceOf(PostSourceModel source, PostSourceFamily family, string handle) =>
-        source.Handle == handle && source.Family == family;
+    /// <summary>Finds the stored source of a specification: the one with its key, else the one at its address, else a web
+    /// source at the same host read the same way, which is the site's source however many channels share it.</summary>
+    /// <param name="sources">The stored sources.</param>
+    /// <param name="spec">The specification.</param>
+    /// <returns>The source, or none when the registry has not declared it yet.</returns>
+    internal static PostSourceModel? FindPostSource(IReadOnlyCollection<PostSourceModel> sources, PostSourceSpec spec) =>
+        sources.FirstOrDefault(item => item.Key == spec.Key)
+        ?? sources.FirstOrDefault(item => item.Type == spec.Type && item.Url?.AbsoluteUri == spec.Url.AbsoluteUri)
+        ?? (spec.Type == PostSourceType.Web
+            ? sources.FirstOrDefault(item => item.Type == PostSourceType.Web && item.ReadMethod == spec.ReadMethod
+                && item.Permission != PostSourcePermission.Restricted && item.Url?.IdnHost == spec.Url.IdnHost)
+            : null);
 
     private static T Value<T>(Result<T> result) where T : notnull => result switch
     {

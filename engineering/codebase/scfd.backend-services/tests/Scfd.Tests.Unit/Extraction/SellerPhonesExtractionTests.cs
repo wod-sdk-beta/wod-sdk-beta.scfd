@@ -183,7 +183,7 @@ public sealed class SellerPhonesExtractionTests
     }
 
     private static async Task<PostEnvelope> Extract(Capture capture) =>
-        (await new RulesPostExtractor().ExtractAsync(capture, new() { Family = PostSourceFamily.Site })).Data();
+        (await new RulesPostExtractor().ExtractAsync(capture, new())).Data();
 
     /// <summary>Builds the capture an OLX ad reads into: the normalized product with the seller as its offer's seller, and the
     /// metadata node with the listing attributes under <c>sourceFields.fields.attributes</c>.</summary>

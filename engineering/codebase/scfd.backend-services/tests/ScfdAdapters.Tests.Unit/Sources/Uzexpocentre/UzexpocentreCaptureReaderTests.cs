@@ -219,10 +219,9 @@ public sealed class UzexpocentreCaptureReaderTests
         AdapterDescriptor descriptor = new UzexpocentreSourceAdapter().Describe(new PostSourceModel
         {
             PostPublisherId = Guid.CreateVersion7(),
-            Id = Guid.NewGuid(), Family = PostSourceFamily.Site, Handle = "www.uzexpocentre.uz",
-            Posture = PostSourcePosture.OwnFetch,
+            Id = Guid.NewGuid(), Key = "test_source", Name = "Test source", Type = PostSourceType.Web, Url = new Uri("https://www.uzexpocentre.uz/"), ReadMethod = PostSourceReadMethod.Sitemap,
             Permission = PostSourcePermission.Open, RobotsPolicyType = RobotsPolicyType.Obey,
-            Authority = 80, RetentionClass = "standard", CapabilityPolicy = new(),
+            RetentionClass = "standard", CapabilityPolicy = new(),
             Status = PostSourceStatus.Active, StateSinceUtc = DateTimeOffset.UnixEpoch, CreatedAtUtc = DateTimeOffset.UnixEpoch,
         });
 

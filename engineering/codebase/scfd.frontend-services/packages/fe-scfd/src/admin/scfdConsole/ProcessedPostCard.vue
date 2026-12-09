@@ -29,7 +29,7 @@ import { ExtendedPlacement } from './ExtendedPlacement';
  */
 defineOptions({ name: 'ProcessedPostCard' });
 const props = defineProps<{
-  source: Pick<PostSourceOverviewModel, 'postSourceId' | 'family' | 'faviconUrl'>;
+  source: Pick<PostSourceOverviewModel, 'postSourceId' | 'type' | 'faviconUrl'>;
   post: PostSourceProcessedPostModel;
 }>();
 

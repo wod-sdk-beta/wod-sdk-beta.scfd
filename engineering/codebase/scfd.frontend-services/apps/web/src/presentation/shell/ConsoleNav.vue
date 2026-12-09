@@ -161,7 +161,8 @@ const sections = computed(() =>
                   <SidebarMenuItem as-child :is-active="inPostSource && route.params['id'] === trail.id">
                     <template #icon>
                       <PostSourceIcon
-                        :family="trail.source.family"
+                        :type="trail.source.type"
+                        :read-method="trail.source.readMethod"
                         :favicon-url="trail.source.faviconUrl"
                         :size="Size.Xs"
                         bare

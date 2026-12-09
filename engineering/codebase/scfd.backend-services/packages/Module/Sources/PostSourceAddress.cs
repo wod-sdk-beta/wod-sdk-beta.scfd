@@ -16,7 +16,10 @@ internal sealed record PostSourceAddress(string HostKey, Uri? Origin)
                 || origin.Host.Length == 0 || origin.Query.Length != 0 || origin.Fragment.Length != 0))
             return null;
 
-        string host = origin?.IdnHost ?? source.Handle;
+        string? host = origin?.IdnHost ?? source.Url?.IdnHost;
+
+        if (string.IsNullOrEmpty(host))
+            return null;
 
         if (descriptor?.HostKey is { } key && !string.Equals(key, host, StringComparison.OrdinalIgnoreCase))
             return null;

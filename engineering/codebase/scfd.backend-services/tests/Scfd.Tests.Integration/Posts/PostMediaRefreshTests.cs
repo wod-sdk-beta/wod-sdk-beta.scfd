@@ -70,29 +70,30 @@ public sealed class PostMediaRefreshTests
     public async Task Refresh_updates_only_the_link_that_supplies_the_resolved_media()
     {
         await using var host = await PostHost.StartAsync();
-        Guid authoritative = await host.PostSourceAsync("organizer.example", authority: 90);
+        Guid otherSource = await host.PostSourceAsync("organizer.example");
         var capture = PostStoreTests.Capture(host, "shared-image", "A shared event with independently refreshed media references.")
             with { OriginKey = "https://organizer.example/event/42" };
-        var envelope = PostStoreTests.Envelope("Event", capture.ContentProjection) with { Media = Media("secondary") };
-        var first = PostHost.Value(await host.Posts.SaveCaptureAsync(host.PostSourceId, null, capture, envelope));
-        var primaryCapture = capture with { Url = "https://organizer.example/shared-image" };
-        var primary = PostHost.Value(await host.Posts.SaveCaptureAsync(authoritative, null,
-            primaryCapture, envelope with { Media = Media("primary") }));
+        var envelope = PostStoreTests.Envelope("Event", capture.ContentProjection) with { Media = Media("primary") };
+        var primary = PostHost.Value(await host.Posts.SaveCaptureAsync(host.PostSourceId, null, capture, envelope));
+        // Authority no longer breaks a capture-time tie, so the second link is captured earlier and the first stays the media supplier.
+        var otherCapture = capture with { Url = "https://organizer.example/shared-image", CapturedAtUtc = capture.CapturedAtUtc.AddMinutes(-1) };
+        var other = PostHost.Value(await host.Posts.SaveCaptureAsync(otherSource, null,
+            otherCapture, envelope with { Media = Media("secondary") }));
 
-        primary.Post.Id.Should().Be(first.Post.Id);
-        primary.Post.FieldSources["media"].Should().Be(primary.LinkId);
+        other.Post.Id.Should().Be(primary.Post.Id);
+        other.Post.FieldSources["media"].Should().Be(primary.LinkId, "the link that first supplied the media keeps supplying it");
         host.Clock.Advance(TimeSpan.FromHours(1));
 
-        var secondary = PostHost.Value(await host.Posts.SaveCaptureAsync(host.PostSourceId, null,
-            capture with { CapturedAtUtc = host.Clock.GetUtcNow() }, envelope with { Media = Media("secondary-fresh") }));
+        var secondary = PostHost.Value(await host.Posts.SaveCaptureAsync(otherSource, null,
+            otherCapture with { CapturedAtUtc = host.Clock.GetUtcNow() }, envelope with { Media = Media("secondary-fresh") }));
 
         secondary.Post.Base.Media.Should().Equal(Media("primary"));
 
-        var refreshed = PostHost.Value(await host.Posts.SaveCaptureAsync(authoritative, null,
-            primaryCapture with { CapturedAtUtc = host.Clock.GetUtcNow() }, envelope with { Media = Media("primary-fresh") }));
+        var refreshed = PostHost.Value(await host.Posts.SaveCaptureAsync(host.PostSourceId, null,
+            capture with { CapturedAtUtc = host.Clock.GetUtcNow() }, envelope with { Media = Media("primary-fresh") }));
 
         refreshed.Post.Base.Media.Should().Equal(Media("primary-fresh"));
-        refreshed.Post.Revision.Should().Be(primary.Post.Revision);
+        refreshed.Post.Revision.Should().Be(other.Post.Revision);
     }
 
     private static PostMedia[] Media(string signature) =>

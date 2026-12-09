@@ -35,6 +35,9 @@ internal sealed class ModuleRegistrationBroker(ScfdDbContext db, TimeProvider ti
     /// <summary>Holds PostgreSQL's unique-violation state.</summary>
     private const string UniqueViolation = "23505";
 
+    /// <summary>Holds the name of the unique constraint on a source's type and address.</summary>
+    private const string PostSourceAddressConstraint = "ux_post_sources_address";
+
     private async Task<Result> ValidatePostSourcePipelineAsync(PostSourceEntity source, PipelineScope scope, PipelineLimits limits,
         CancellationToken ct)
     {
@@ -193,27 +196,27 @@ internal sealed class ModuleRegistrationBroker(ScfdDbContext db, TimeProvider ti
             return Result<PostSourceModel>.Fail(validationError);
 
         var spec = declaration.Spec;
-        var family = PostSourceSpecLegacy.FamilyOf(spec, declaration.Permission);
 
-        var (handle, handleError) = RegistrationRules.NormalizeHandle(family, PostSourceSpecLegacy.HandleOf(spec));
+        var (url, urlError) = RegistrationRules.NormalizeUrl(spec.Type, spec.Url);
 
-        if (handleError is not null)
-            return Result<PostSourceModel>.Fail(handleError);
+        if (urlError is not null)
+            return Result<PostSourceModel>.Fail(urlError);
 
-        var (name, nameError) = spec.Name is { } sourceName
-            ? RegistrationRules.NormalizeName(sourceName, PostSourceSpecConstants.MaxNameLength)
-            : (null, null);
+        var (name, nameError) = RegistrationRules.NormalizeName(spec.Name, PostSourceConstants.MaxNameLength);
+
         if (nameError is not null)
             return Result<PostSourceModel>.Fail(nameError);
 
-        if (RegistrationRules.ValidateDeclaredPostSource(declaration, handle!) is { } gateError)
+        if (RegistrationRules.ValidateDeclaredPostSource(declaration) is { } gateError)
             return Result<PostSourceModel>.Fail(gateError);
         if (RegistrationRules.ValidatePostSource(declaration) is { } postSourceError)
             return Result<PostSourceModel>.Fail(postSourceError);
         if (!await publishers.ExistsAsync(declaration.PostPublisherId, cancellationToken))
-            return Result<PostSourceModel>.Fail(RegistrationRules.PublisherNotDeclared(family, handle!, declaration.PostPublisherId));
-        if (await sources.ExistsAsync(family, handle!, cancellationToken))
-            return Result<PostSourceModel>.Fail(RegistrationErrors.PostSourceExists(handle!));
+            return Result<PostSourceModel>.Fail(RegistrationRules.PublisherNotDeclared(spec.Key, declaration.PostPublisherId));
+        if (await sources.ExistsAsync(spec.Key, cancellationToken))
+            return Result<PostSourceModel>.Fail(RegistrationErrors.PostSourceExists(spec.Key));
+        if (await sources.IsAddressTakenAsync(spec.Type, url!.AbsoluteUri, cancellationToken))
+            return Result<PostSourceModel>.Fail(RegistrationErrors.PostSourceAddressTaken(spec.Type, url.AbsoluteUri));
 
         Guid? checkPolicyId = declaration.CheckPolicy is { } checkPolicy
             ? await db.CheckPolicies.Where(row => row.Key == checkPolicy).Select(row => (Guid?)row.Id).SingleOrDefaultAsync(cancellationToken)
@@ -226,16 +229,15 @@ internal sealed class ModuleRegistrationBroker(ScfdDbContext db, TimeProvider ti
         var row = new PostSourceEntity
         {
             Id = Guid.CreateVersion7(now),
-
-            Family = family,
-            Handle = handle!,
-            Name = name,
+            Key = spec.Key,
+            Type = spec.Type,
+            Url = url!.AbsoluteUri,
+            ReadMethod = spec.ReadMethod,
+            Name = name!,
             PostPublisherId = declaration.PostPublisherId,
-            Posture = PostSourceSpecLegacy.PostureOf(spec, declaration.Permission),
             Permission = declaration.Permission,
             ModelProcessingModeType = declaration.ModelProcessingModeType,
             RobotsPolicyType = declaration.RobotsPolicyType,
-            Authority = (short)declaration.Authority,
             RetentionClass = declaration.RetentionClass,
             CheckPolicyId = checkPolicyId,
             CapabilityPolicy = StoreJson.Write(declaration.CapabilityPolicy ?? new CapabilityPolicy()),
@@ -247,7 +249,9 @@ internal sealed class ModuleRegistrationBroker(ScfdDbContext db, TimeProvider ti
         sources.Add(row);
         await sections.StageAsync(row.ToModel(declaration.CheckPolicy), cancellationToken);
 
-        return await SaveAsync(() => row.ToModel(declaration.CheckPolicy), () => RegistrationErrors.PostSourceExists(handle!), cancellationToken);
+        return await SaveAsync(() => row.ToModel(declaration.CheckPolicy), violation => violation.ConstraintName == PostSourceAddressConstraint
+            ? RegistrationErrors.PostSourceAddressTaken(spec.Type, url.AbsoluteUri)
+            : RegistrationErrors.PostSourceExists(spec.Key), cancellationToken);
     }
 
     /// <inheritdoc />
@@ -276,9 +280,9 @@ internal sealed class ModuleRegistrationBroker(ScfdDbContext db, TimeProvider ti
             return Result<PostSourceModel>.Fail(RegistrationErrors.Invalid("Model processing is off, manual or auto."));
 
         string? displayName = null;
-        if (update.Name is not null && !string.IsNullOrWhiteSpace(update.Name))
+        if (update.Name is not null)
         {
-            var (name, nameError) = RegistrationRules.NormalizeName(update.Name, PostSourceSpecConstants.MaxNameLength);
+            var (name, nameError) = RegistrationRules.NormalizeName(update.Name, PostSourceConstants.MaxNameLength);
 
             if (nameError is not null)
                 return Result<PostSourceModel>.Fail(nameError);
@@ -306,7 +310,7 @@ internal sealed class ModuleRegistrationBroker(ScfdDbContext db, TimeProvider ti
             row.PostPublisherId = postPublisherId;
         }
 
-        if (update.Name is not null)
+        if (displayName is not null)
             row.Name = displayName;
         if (update.IsPaused is { } isPaused && row.Status != (isPaused ? PostSourceStatus.Paused : PostSourceStatus.Active))
         {
@@ -561,7 +565,10 @@ internal sealed class ModuleRegistrationBroker(ScfdDbContext db, TimeProvider ti
     private static DateTimeOffset ToMicroseconds(DateTimeOffset value) => value.AddTicks(-(value.Ticks % 10));
 
     /// <summary>Saves the pending rows, mapping a unique violation that raced the pre-check to <paramref name="conflict"/>.</summary>
-    private async Task<Result<T>> SaveAsync<T>(Func<T> model, Func<AppError> conflict, CancellationToken cancellationToken) where T : notnull
+    private Task<Result<T>> SaveAsync<T>(Func<T> model, Func<AppError> conflict, CancellationToken cancellationToken) where T : notnull =>
+        SaveAsync(model, _ => conflict(), cancellationToken);
+
+    private async Task<Result<T>> SaveAsync<T>(Func<T> model, Func<PostgresException, AppError> conflict, CancellationToken cancellationToken) where T : notnull
     {
         try
         {
@@ -569,10 +576,10 @@ internal sealed class ModuleRegistrationBroker(ScfdDbContext db, TimeProvider ti
 
             return Result<T>.Ok(model());
         }
-        catch (DbUpdateException exception) when (exception.InnerException is PostgresException { SqlState: UniqueViolation })
+        catch (DbUpdateException exception) when (exception.InnerException is PostgresException { SqlState: UniqueViolation } violation)
         {
             db.ChangeTracker.Clear();
-            return Result<T>.Fail(conflict());
+            return Result<T>.Fail(conflict(violation));
         }
     }
 }

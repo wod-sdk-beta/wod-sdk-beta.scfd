@@ -79,9 +79,9 @@ public sealed class PostSourceConsoleEndpointTests(ScfdApiFixture fixture)
         var overview = (await DataAsync(await admin.GetAsync($"/api/post-sources/overview"))).EnumerateArray()
             .Single(source => source.GetProperty("postSourceId").GetString() == lane.PostSourceId);
 
-        Keys(overview).Should().BeEquivalentTo("postSourceId", "name", "family", "handle", "postPublisherId", "status", "postSourceStatus", "permission", "postCount", "processedCount", "newPostsDaily", "sections", "health");
+        Keys(overview).Should().BeEquivalentTo("postSourceId", "name", "key", "type", "url", "readMethod", "postPublisherId", "status", "postSourceStatus", "permission", "postCount", "processedCount", "newPostsDaily", "sections", "health");
         overview.GetProperty("name").GetString().Should().Be("Afisha.uz");
-        overview.GetProperty("family").GetString().Should().Be("site");
+        overview.GetProperty("type").GetString().Should().Be("web");
         overview.GetProperty("status").GetString().Should().Be("healthy");
         overview.GetProperty("newPostsDaily").EnumerateArray().Select(day => day.GetInt32()).Should().HaveCount(14).And.OnlyContain(day => day == 0);
         var section = overview.GetProperty("sections").EnumerateArray().Single();

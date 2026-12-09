@@ -56,7 +56,7 @@ namespace Scfd.Api.Pipelines;
 ///     <c>{"host","lane","wasPaused","before":{"lanes":[{"lane","pausedUntilUtc","consecutiveFailures","lastChallengeType"}],"hostPausedUntilUtc","retryAfterUntilUtc","pauseReasonType"},"cleared"}</c>,
 ///     <c>cleared</c> naming each value the write changed; a host with no pause in force says so and exits 0, and a host the
 ///     engine has planned no work for, or a lane it lacks, is refused
-///   - <c>pipelines pace --source &lt;id|family/handle&gt; --ms &lt;1000-60000&gt;</c> sets the least gap
+///   - <c>pipelines pace --source &lt;id|key&gt; --ms &lt;1000-60000&gt;</c> sets the least gap
 ///     between two requests to the source's host, which every source on that host shares; a source is named as
 ///     <c>sources processing</c> names it, and the last line is <c>{"postSourceId","host","minDelayMs"}</c>
 ///   - <c>pipelines schedule --pipeline &lt;id&gt; --kind capture|check|refresh|post_preview_capture|post_follow_up_capture
@@ -98,7 +98,7 @@ namespace Scfd.Api.Pipelines;
 ///     bytes (gzip/br as received) of a run since v0.2.67, the decoded bytes of an earlier one; <c>last24h</c> is
 ///     <c>{"since","runs","requests","bytes","byType":[{"type","runs","requests","bytes"}]}</c> over the pipeline's runs that
 ///     started (or, never started, were queued) since the UTC cutoff <c>since</c>, read in one read-only query
-///   - the sources are one shared pool, so no verb takes a tenant; a <c>family/handle</c> that matches several sources is refused
+///   - the sources are one shared pool, so no verb takes a tenant; a <c>key</c> that matches several sources is refused
 ///   - exit codes: <c>0</c> done, <c>1</c> refused, not found or a store error (the host's <see cref="VerbGuard"/>), <c>2</c> usage
 /// </remarks>
 public static partial class PipelinesVerb
@@ -120,7 +120,7 @@ public static partial class PipelinesVerb
                pipelines active
                pipelines hosts
                pipelines unpause-host <host> [--lane <lane>]
-               pipelines pace --source <id|family/handle> --ms <1000-60000>
+               pipelines pace --source <id|key> --ms <1000-60000>
                pipelines schedule --pipeline <id> --kind <capture|check|refresh|post_preview_capture|post_follow_up_capture>
                    (--every <15s|15m|1h|2h30m|01:00:00> | --cron '<expr>' [--tz <zone>]) [--off|--on]
                    [--walk <full|new|resume>] [--batch <1-500>] [--gap-ms <0-60000|host>] [--parallel <1-16>]
@@ -684,7 +684,7 @@ public static partial class PipelinesVerb
         CaseMapper.ToSnakeCase(value.ToString());
 
     private static string Label(PostSourceModel source) =>
-        CaseMapper.ToSnakeCase(source.Family.ToString()) + "/" + source.Handle;
+        source.Key ?? source.Id.ToString("D");
 
     private static async Task<List<Entry>> ReadPostSourcesAsync(IRegistrationBroker registry, CancellationToken ct) =>
         [.. Value(await registry.ListPostSourcesAsync(ct)).Select(source => new Entry(source, Label(source)))];

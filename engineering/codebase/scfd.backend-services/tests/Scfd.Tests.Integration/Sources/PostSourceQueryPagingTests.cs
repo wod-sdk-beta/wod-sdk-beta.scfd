@@ -172,7 +172,7 @@ public sealed class PostSourceQueryPagingTests
     private static async Task<Guid> RegisterAsync(PostSourceHost host, string handle) =>
         PostSourceHost.Value(await host.Registry.Declarer().DeclarePostSourceAsync(new PostSourceRegistration
         {
-            Spec = PostSourceSpecs.FromLegacy(PostSourceFamily.Site, handle),
+            Spec = PostSourceSpecs.Web(handle, PostSourceReadMethod.Sitemap),
             PostPublisherId = await host.Registry.Declarer().PublisherIdAsync(handle),
         })).Id;
 

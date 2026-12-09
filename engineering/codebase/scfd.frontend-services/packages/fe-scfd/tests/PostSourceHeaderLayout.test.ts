@@ -21,8 +21,10 @@ const band = '@min-[34rem]/source:';
 const source = {
   postSourceId: 'source-1',
   name: 'Afisha.uz',
-  family: 'site',
-  handle: 'www.afisha.uz',
+  key: 'www_afisha_uz',
+  type: 'web',
+  url: 'https://www.afisha.uz/',
+  readMethod: 'page',
   postPublisherId: 'group-1',
   status: 'healthy',
   postSourceStatus: 'active',
@@ -33,7 +35,7 @@ const source = {
 function mountHeader({
   group = { id: 'group-1', name: 'Afisha Uzbekistan' } as { id: string; name: string },
   operator = true,
-  family = 'site',
+  type = 'web',
   shown = {} as Partial<PostSourceOverviewModel>,
   overviews = [] as Partial<PostSourceOverviewModel>[],
   pipelines = [] as unknown[],
@@ -55,7 +57,7 @@ function mountHeader({
     stopPostSourceRuns: vi.fn(async () => true),
   };
   const wrapper = mount(PostSourceHeader, {
-    props: { source: { ...source, family, ...shown } as PostSourceOverviewModel },
+    props: { source: { ...source, type, ...shown } as PostSourceOverviewModel },
     global: { provide: { [ScfdConsoleKey as symbol]: session } },
   });
   wrappers.push(wrapper);
@@ -224,8 +226,8 @@ describe('source header layout', () => {
   });
 
   it('draws no type watermark: the breadcrumb shows the type, the state line names it for screen readers', () => {
-    for (const family of ['site', 'telegram'] as const) {
-      const { wrapper } = mountHeader({ family });
+    for (const type of ['web', 'telegram'] as const) {
+      const { wrapper } = mountHeader({ type });
       expect(wrapper.find('[data-source-watermark]').exists()).toBe(false);
       expect(wrapper.get('header').classes()).not.toContain('relative');
     }
@@ -237,22 +239,22 @@ describe('source header layout', () => {
       {
         postSourceId: 'other',
         postPublisherId: 'group-2',
-        family: 'site',
+        type: 'web',
         faviconUrl: 'https://other.example/favicon.ico',
       },
       {
         postSourceId: 'channel',
         postPublisherId: 'group-1',
-        family: 'telegram',
+        type: 'telegram',
         faviconUrl: 'https://t.me/favicon.ico',
       },
-      { postSourceId: 'site', postPublisherId: 'group-1', family: 'site', faviconUrl: brand },
+      { postSourceId: 'site', postPublisherId: 'group-1', type: 'web', faviconUrl: brand },
     ] as Partial<PostSourceOverviewModel>[];
-    const branded = mountHeader({ family: 'telegram', overviews }).wrapper;
+    const branded = mountHeader({ type: 'telegram', overviews }).wrapper;
     expect(branded.get('[data-source-avatar] img').attributes('src')).toBe(brand);
     expect(branded.find('[data-channel]').exists()).toBe(false);
 
-    const plain = mountHeader({ family: 'telegram' }).wrapper;
+    const plain = mountHeader({ type: 'telegram' }).wrapper;
     expect(plain.find('[data-source-avatar] img').exists()).toBe(false);
     expect(plain.get('[data-source-avatar]').text()).toBe('A');
   });
@@ -353,7 +355,7 @@ describe('source header controls', () => {
   });
 
   it('labels the avatar link "Open source" for a source that is not a website', () => {
-    const { wrapper } = mountHeader({ family: 'telegram', shown: { handle: 'afisha_uz' } });
+    const { wrapper } = mountHeader({ type: 'telegram', shown: { url: 'https://t.me/afisha_uz' } });
     const home = wrapper.get('[data-source-home]');
     expect(home.attributes()).toMatchObject({
       href: 'https://t.me/afisha_uz',
@@ -366,7 +368,7 @@ describe('source header controls', () => {
   });
 
   it('shows a plain avatar for a source with no site URL', () => {
-    const { wrapper } = mountHeader({ shown: { handle: 'not a url' } });
+    const { wrapper } = mountHeader({ shown: { url: 'not a url' } });
     expect(wrapper.find('[data-source-home]').exists()).toBe(false);
     expect(wrapper.find('[data-source-home-overlay]').exists()).toBe(false);
     expect(wrapper.find('[data-source-avatar]').exists()).toBe(true);
@@ -423,7 +425,7 @@ describe('source header controls', () => {
   });
 
   it('draws the run control without an action for a source that cannot be collected by hand', () => {
-    const { wrapper } = mountHeader({ family: 'instagram' });
+    const { wrapper } = mountHeader({ type: 'instagram' });
     expect(
       strip(wrapper)
         .findAll('button')

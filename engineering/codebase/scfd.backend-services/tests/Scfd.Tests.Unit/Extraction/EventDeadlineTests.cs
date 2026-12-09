@@ -113,7 +113,7 @@ public sealed class EventDeadlineTests
             ContentProjection = node.GetRawText(), Structured = [node],
         };
 
-        return (await new RulesPostExtractor().ExtractAsync(capture, new() { Family = PostSourceFamily.Site })).Data();
+        return (await new RulesPostExtractor().ExtractAsync(capture, new())).Data();
     }
 
     private static JsonElement Deadline(PostEnvelope post) => post.Extras["event"].GetProperty("deadlines").EnumerateArray().Single();

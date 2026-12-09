@@ -219,9 +219,8 @@ public sealed class ListingExtractionTests
     {
         public string Key => "olx_uz_website";
 
-        public PostSourceFamily Family => PostSourceFamily.Site;
 
-        public bool CanServe(PostSourceModel source) => source.Family == Family && source.Handle == "olx.uz";
+        public bool CanServe(PostSourceModel source) => source.Type == PostSourceType.Web && source.Url.IdnHost == "olx.uz";
 
         public AdapterDescriptor Describe(PostSourceModel source) => new()
         {

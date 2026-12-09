@@ -19,9 +19,9 @@ public static class PostSourceKeyRuleExtensions
 
         return rule
             .NotEmpty()
-            .MaximumLength(PostSourceSpecConstants.MaxKeyLength)
+            .MaximumLength(PostSourceConstants.MaxKeyLength)
             .MustBeTrimmed("Supply the post source key without leading or trailing whitespace.")
-            .Matches(PostSourceSpecConstants.KeyPattern)
+            .Matches(PostSourceConstants.KeyPattern)
             .WithMessage("Supply the post source key in lowercase snake_case.");
     }
 }

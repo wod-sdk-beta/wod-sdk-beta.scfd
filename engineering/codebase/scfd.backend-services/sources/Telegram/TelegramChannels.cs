@@ -1,20 +1,15 @@
 using System.Text.RegularExpressions;
-using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
 
 namespace WoW.Two.Sdk.Beta.Be.ScfdAdapters.Telegram;
 
 /// <summary>Names a public Telegram channel the way the registry, the preview page and the permalinks each spell it.</summary>
-/// <remarks>The registry stores a channel's handle as <c>tg:{username}</c>; the preview page is
+/// <remarks>A source's address is <c>https://t.me/{username}</c>; the preview page is
 /// <c>https://t.me/s/{username}</c> and the page before a message id adds <c>?before={id}</c>. Every channel shares the
 /// host <see cref="Host"/>, so all of them queue behind one polite lane.</remarks>
 public static partial class TelegramChannels
 {
     /// <summary>Holds the host every Telegram source shares: its pacing, its backoff and its health.</summary>
     public const string Host = "t.me";
-
-    /// <summary>Returns the registry handle of a channel, <c>tg:{username}</c>.</summary>
-    /// <param name="username">The channel's lowercase public username.</param>
-    public static string Handle(string username) => PostSourceConstants.TelegramHandlePrefix + username;
 
     /// <summary>Returns the public preview page of a channel's newest messages.</summary>
     /// <param name="username">The channel's lowercase public username.</param>
@@ -30,18 +25,25 @@ public static partial class TelegramChannels
     /// <param name="id">The message id.</param>
     public static string Permalink(string username, long id) => $"https://{Host}/{username}/{id}";
 
-    /// <summary>Reads the username out of a source handle in its registry form.</summary>
-    /// <param name="handle">A source handle, <c>tg:{username}</c>.</param>
-    /// <param name="username">The lowercase username when the handle is one.</param>
-    public static bool TryReadHandle(string? handle, out string username)
+    /// <summary>Reads the username out of a Telegram source's address: <c>https://t.me/{username}</c>, or the preview form
+    /// <c>https://t.me/s/{username}</c>.</summary>
+    /// <param name="url">The source's address.</param>
+    /// <param name="username">The lowercase username when the address is a channel's.</param>
+    public static bool TryReadSource(Uri? url, out string username)
     {
         username = string.Empty;
 
-        if (handle is null || !handle.StartsWith(PostSourceConstants.TelegramHandlePrefix, StringComparison.Ordinal)
-            || !Username().IsMatch(handle[PostSourceConstants.TelegramHandlePrefix.Length..]))
+        if (url is null || !url.IsAbsoluteUri || url.Scheme != Uri.UriSchemeHttps || !url.IsDefaultPort || url.UserInfo.Length > 0
+            || url.Query.Length > 0 || url.Fragment.Length > 0 || !url.IdnHost.Equals(Host, StringComparison.OrdinalIgnoreCase)
+            || ChannelPath().Match(url.AbsolutePath) is not { Success: true } path)
             return false;
 
-        username = handle[PostSourceConstants.TelegramHandlePrefix.Length..];
+        string name = path.Groups["name"].Value.ToLowerInvariant();
+
+        if (!Username().IsMatch(name))
+            return false;
+
+        username = name;
         return true;
     }
 
@@ -86,6 +88,9 @@ public static partial class TelegramChannels
 
     [GeneratedRegex("^[a-z][a-z0-9_]{3,31}$", RegexOptions.CultureInvariant)]
     private static partial Regex Username();
+
+    [GeneratedRegex("^/(?:s/)?(?<name>[A-Za-z][A-Za-z0-9_]{3,31})/?$", RegexOptions.CultureInvariant)]
+    private static partial Regex ChannelPath();
 
     [GeneratedRegex("^/s/(?<name>[A-Za-z][A-Za-z0-9_]{3,31})/?$", RegexOptions.CultureInvariant)]
     private static partial Regex PreviewPath();

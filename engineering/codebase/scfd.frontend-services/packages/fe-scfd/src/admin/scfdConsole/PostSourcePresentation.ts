@@ -16,8 +16,8 @@ export const PostSourceTypeLabels: Record<ReadMethod, string> = {
 };
 
 /** Names a source's channel without replacing its publisher logo. */
-export function postSourceTypeLabel(family: string) {
-  return PostSourceTypeLabels[readMethodOf(family)];
+export function postSourceTypeLabel(type: string) {
+  return PostSourceTypeLabels[readMethodOf(type)];
 }
 
 /** How each unchangeable source state reads in a sentence. @internal */

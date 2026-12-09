@@ -18,8 +18,10 @@ const wrappers: VueWrapper[] = [];
 const source: PostSourceOverviewModel = {
   postSourceId: 'source-1',
   name: 'Afisha',
-  family: 'site',
-  handle: 'afisha.uz',
+  key: 'afisha_uz',
+  type: 'web',
+  url: 'https://afisha.uz/',
+  readMethod: 'page',
   status: 'healthy',
   sections: [],
   newPostsDaily: [],

@@ -6,7 +6,7 @@ const wrappers: ReturnType<typeof mount>[] = [];
 const own = 'https://www.afisha.uz/favicon.ico';
 const brand = 'https://afisha.example/favicon.png';
 
-function render(props: { family: string; faviconUrl?: string; brandFaviconUrl?: string }) {
+function render(props: { type: string; faviconUrl?: string; brandFaviconUrl?: string }) {
   const wrapper = mount(PostSourceAvatar, { props: { name: 'afisha Uzbekistan', size: 'md', ...props } });
   wrappers.push(wrapper);
   return wrapper;
@@ -18,7 +18,7 @@ afterEach(() => {
 
 describe('PostSourceAvatar', () => {
   it('shows the name’s initial on the primary tile when no favicon is known', () => {
-    const tile = render({ family: 'site' }).get('[data-source-avatar]');
+    const tile = render({ type: 'web' }).get('[data-source-avatar]');
     expect(tile.text()).toBe('A');
     expect(tile.find('img').exists()).toBe(false);
     expect(tile.classes()).toEqual(
@@ -35,8 +35,8 @@ describe('PostSourceAvatar', () => {
   });
 
   it('draws no channel badge and no read-method words: the type is named elsewhere', () => {
-    for (const family of ['site', 'telegram', 'instagram']) {
-      const wrapper = render({ family });
+    for (const type of ['web', 'telegram', 'instagram']) {
+      const wrapper = render({ type });
       expect(wrapper.find('[data-channel]').exists()).toBe(false);
       expect(wrapper.find('svg').exists()).toBe(false);
       expect(wrapper.find('.sr-only').exists()).toBe(false);
@@ -44,7 +44,7 @@ describe('PostSourceAvatar', () => {
   });
 
   it('shows a website’s own favicon first, then the brand favicon, then the initial', async () => {
-    const wrapper = render({ family: 'site', faviconUrl: own, brandFaviconUrl: brand });
+    const wrapper = render({ type: 'web', faviconUrl: own, brandFaviconUrl: brand });
     expect(wrapper.get('[data-source-avatar] img').attributes('src')).toBe(own);
     await wrapper.get('[data-source-avatar] img').trigger('error');
     expect(wrapper.get('[data-source-avatar] img').attributes('src')).toBe(brand);
@@ -54,15 +54,15 @@ describe('PostSourceAvatar', () => {
   });
 
   it('shows the brand favicon, never the channel’s own picture, for Telegram and Instagram', () => {
-    for (const family of ['telegram', 'instagram']) {
-      expect(render({ family, faviconUrl: own, brandFaviconUrl: brand }).get('img').attributes('src')).toBe(brand);
-      expect(render({ family, faviconUrl: own }).find('img').exists()).toBe(false);
+    for (const type of ['telegram', 'instagram']) {
+      expect(render({ type, faviconUrl: own, brandFaviconUrl: brand }).get('img').attributes('src')).toBe(brand);
+      expect(render({ type, faviconUrl: own }).find('img').exists()).toBe(false);
     }
   });
 
   it('renders slot content inside the tile, last', () => {
     const wrapper = mount(PostSourceAvatar, {
-      props: { family: 'site', name: 'afisha Uzbekistan', size: 'md' },
+      props: { type: 'web', name: 'afisha Uzbekistan', size: 'md' },
       slots: { default: '<span data-overlay>open</span>' },
     });
     wrappers.push(wrapper);

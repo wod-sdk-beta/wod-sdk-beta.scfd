@@ -1,3 +1,4 @@
+using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostSources.Constants;
 using WoW.Two.Sdk.Beta.Be.Scfd.Testing.Registration;
 using Scfd.Tests.Shared;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources.Enums;
@@ -68,8 +69,8 @@ public sealed class PostSourceOverviewStoreTests
 
         var overview = PostSourceHost.Value(await host.Overview.ListOverviewAsync()).Should().ContainSingle().Subject;
 
-        overview.Should().Match<PostSourceOverviewModel>(value => value.PostSourceId == source && value.Name == "Afisha.uz" && value.Family == PostSourceFamily.Site
-            && value.Handle == Handle && value.PostPublisherId == publisher.Id && value.Status == PostSourceCollectionStatus.NeedsAttention && value.NextPostFollowUpCaptureAt == due);
+        overview.Should().Match<PostSourceOverviewModel>(value => value.PostSourceId == source && value.Name == "Afisha.uz" && value.Type == PostSourceType.Web
+            && value.Url.IdnHost == Handle && value.PostPublisherId == publisher.Id && value.Status == PostSourceCollectionStatus.NeedsAttention && value.NextPostFollowUpCaptureAt == due);
         overview.LastPostFollowUpCapture.Should().BeEquivalentTo(new PostSourcePostFollowUpCaptureModel
         {
             RunId = capture, PipelineId = fashion.Id, At = DayOne.AddMinutes(5), Status = RunStatus.Partial, ReasonType = RunReasonType.PageLimit, NewPosts = 4, Found = 23,
@@ -414,7 +415,7 @@ public sealed class PostSourceOverviewStoreTests
     private static async Task<Guid> RegisterAsync(PostSourceHost host, string handle = Handle) =>
         PostSourceHost.Value(await host.Registry.Declarer().DeclarePostSourceAsync(new PostSourceRegistration
         {
-            Spec = PostSourceSpecs.FromLegacy(PostSourceFamily.Site, handle),
+            Spec = PostSourceSpecs.Web(handle, PostSourceReadMethod.Sitemap),
             PostPublisherId = await host.Registry.Declarer().PublisherIdAsync(handle),
         })).Id;
 

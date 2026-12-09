@@ -24,10 +24,7 @@ public sealed class RealtingSourceAdapter : ISourceAdapter, IPostSourceConfigura
     public string Key => "realting-uz";
 
     /// <inheritdoc />
-    public PostSourceFamily Family => PostSourceFamily.Site;
-
-    /// <inheritdoc />
-    public bool CanServe(PostSourceModel source) => PostSourceSpecLegacy.IsWeb(source.Family) && source.Handle == Host;
+    public bool CanServe(PostSourceModel source) => source.Type == PostSourceType.Web && source.Url?.IdnHost == Host;
 
     /// <inheritdoc />
     public PostSourceConfigurationModel DescribeConfiguration(PostSourceModel source) => new()

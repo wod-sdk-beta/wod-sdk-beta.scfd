@@ -21,7 +21,15 @@ async function fixture(legacy = false) {
     }
     if (method === 'POST' && path === '/api/runs')
       return Response.json({ data: { id: 'new-run', status: 'queued', queuedAtUtc: '2026-11-17T00:00:00Z' } });
-    const source = { id: 'source', status: state, permission: 'open', family: 'site', handle: 'example.test' };
+    const source = {
+      id: 'source',
+      status: state,
+      permission: 'open',
+      key: 'example_test',
+      type: 'web',
+      url: 'https://example.test/',
+      readMethod: 'page',
+    };
     const data =
       path === '/api/post-sources'
         ? [source]
@@ -35,8 +43,10 @@ async function fixture(legacy = false) {
                 {
                   postSourceId: 'source',
                   name: 'Example',
-                  family: 'site',
-                  handle: 'example.test',
+                  key: 'example_test',
+                  type: 'web',
+                  url: 'https://example.test/',
+                  readMethod: 'page',
                   ...(legacy ? {} : { postSourceStatus: state }),
                   status: 'healthy',
                   newPostsDaily: [],

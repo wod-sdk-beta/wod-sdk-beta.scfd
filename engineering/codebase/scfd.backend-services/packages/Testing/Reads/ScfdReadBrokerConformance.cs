@@ -63,14 +63,14 @@ public abstract class ScfdReadBrokerConformance
     private async Task<PostSourceModel> RegisterPostSourceAsync(string name, PostSourcePermission permission) =>
         (await Declarer.DeclarePostSourceAsync(new PostSourceRegistration
         {
-            Spec = PostSourceSpecs.FromLegacy(PostSourceFamily.Site, $"{name}.example"),
+            Spec = PostSourceSpecs.Web($"{name}.example", PostSourceReadMethod.Sitemap),
             PostPublisherId = await Declarer.PublisherIdAsync($"{name}.example"),
             Permission = permission,
         })).ValueOrThrow();
 
     private async Task<Guid> SaveAsync(PostSourceModel source, string slug, string title, DateTimeOffset published)
     {
-        string url = $"https://{source.Handle}/{slug}";
+        string url = $"https://{source.Url.IdnHost}/{slug}";
         string text = $"Local prints from the city museum for {slug}.";
         var capture = new Capture
         {

@@ -205,7 +205,7 @@ public sealed class FakeSubjectsBroker(IRegistrationBroker registry, IPostBroker
             var link = post.FieldSources.TryGetValue("title", out var titleLink) ? post.Links.FirstOrDefault(candidate => candidate.Id == titleLink) : null;
             link ??= post.Links.FirstOrDefault();
             string? source = link is not null && await registry.GetPostSourceAsync(link.PostSourceId, ct) is Result<PostSourceModel>.Success { Value: var found }
-                ? found.Name ?? found.Handle : null;
+                ? found.Name ?? found.Url.IdnHost : null;
             string? posted = post.Base.PostedAt?.Value is { Length: > 0 } stated ? stated : null;
             var occurrence = subject.Occurrences.FirstOrDefault(candidate => candidate.Id == relation.OccurrenceId);
             int year = occurrence?.Starts.Year

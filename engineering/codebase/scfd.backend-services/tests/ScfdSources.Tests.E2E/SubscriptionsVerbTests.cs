@@ -3,7 +3,6 @@ using Scfd.Tests.Shared;
 using System.Text;
 using System.Text.Json;
 using AwesomeAssertions;
-using ScfdAdapters.Tests.Shared;
 using Scfd.Api.Configurations;
 using Scfd.Api.Subscriptions;
 using Microsoft.AspNetCore.Builder;
@@ -230,7 +229,7 @@ public sealed class SubscriptionsVerbTests
         (show.GetProperty("filter").GetString(), show.GetProperty("selectorVerdictType").GetString()).Should().Be(("no", "match"));
         Texts(show.GetProperty("clauses")).Should().Equal("type:event", "topic:fashion-show");
         show.GetProperty("title").GetString().Should().Be("Beauty expo");
-        show.GetProperty("postSource").GetString().Should().Be("site/afisha.example");
+        show.GetProperty("postSource").GetString().Should().Be("afisha_example_source");
         var build = items.Single(item => item.GetProperty("postId").GetGuid() == posts.Build);
         (build.GetProperty("filter").GetString(), build.GetProperty("selectorVerdictType").GetString()).Should().Be(("yes", "noMatch"));
         Texts(build.GetProperty("clauses")).Should().Equal("no-subject");
@@ -504,7 +503,7 @@ public sealed class SubscriptionsVerbTests
 
             async Task<PostSourceModel> PostSourceAsync(string handle) => (await registry.Declarer().DeclarePostSourceAsync(new PostSourceRegistration
             {
-                Spec = PostSourceSpecs.FromLegacy(PostSourceFamily.Site, handle),
+                Spec = PostSourceSpecs.Web(handle, PostSourceReadMethod.Sitemap),
                 PostPublisherId = await registry.Declarer().PublisherIdAsync(handle),
             })).ValueOrThrow();
 

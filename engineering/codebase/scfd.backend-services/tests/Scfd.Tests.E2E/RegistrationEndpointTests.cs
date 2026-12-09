@@ -112,7 +112,7 @@ public sealed class RegistrationEndpointTests(ScfdApiFixture fixture)
         var declarer = new HostSourceDeclarer(fixture.Host.Services);
         var declared = (await declarer.DeclarePostSourceAsync(new PostSourceRegistration
         {
-            Spec = PostSourceSpecs.FromLegacy(PostSourceFamily.Page, "https://Voyage.uz/events"),
+            Spec = PostSourceSpecs.Web("https://Voyage.uz/events"),
             PostPublisherId = await declarer.PublisherIdAsync("voyage"),
             CapabilityPolicy = new CapabilityPolicy
             {
@@ -126,9 +126,10 @@ public sealed class RegistrationEndpointTests(ScfdApiFixture fixture)
 
         var source = await DataAsync(response);
 
-        source.GetProperty("handle").GetString().Should().Be("voyage.uz");
-        source.GetProperty("family").GetString().Should().Be("page");
-        source.GetProperty("posture").GetString().Should().Be("ownFetch");
+        source.GetProperty("key").GetString().Should().Be("https_voyage_uz_events_source");
+        source.GetProperty("type").GetString().Should().Be("web");
+        source.GetProperty("url").GetString().Should().Be("https://voyage.uz/events");
+        source.GetProperty("readMethod").GetString().Should().Be("page");
         source.GetProperty("permission").GetString().Should().Be("open");
         source.GetProperty("robotsPolicyType").GetString().Should().Be("obey");
         source.GetProperty("capabilityPolicy").GetProperty("steps").GetProperty("detail").GetProperty("lane").GetString().Should().Be("detail");
@@ -246,7 +247,7 @@ public sealed class RegistrationEndpointTests(ScfdApiFixture fixture)
         var declarer = new HostSourceDeclarer(fixture.Host.Services);
         var source = (await declarer.DeclarePostSourceAsync(new PostSourceRegistration
         {
-            Spec = PostSourceSpecs.FromLegacy(PostSourceFamily.Youtube, "youtube.com"),
+            Spec = (PostSourceSpecs.Web("youtube.com") with { Type = PostSourceType.YouTube, Url = new Uri("https://www.youtube.com/@wowtwo") }),
             PostPublisherId = await declarer.PublisherIdAsync("youtube.com"),
         })).ValueOrThrow().Id;
         using var response = await admin.GetAsync($"/api/post-sources/{source}/capabilities");

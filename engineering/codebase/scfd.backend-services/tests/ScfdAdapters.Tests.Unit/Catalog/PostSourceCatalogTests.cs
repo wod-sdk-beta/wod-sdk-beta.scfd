@@ -35,9 +35,9 @@ public sealed class PostSourceCatalogTests
         afisha.Channels.Should().Be(3);
         afisha.Hosts.Should().BeEquivalentTo(new[]
         {
-            new CatalogHost(PostSourceFamily.Page, "www.afisha.uz"), new CatalogHost(PostSourceFamily.Instagram, "afishauzb"),
+            new CatalogHost(PostSourceType.Web, new Uri("https://www.afisha.uz/")), new CatalogHost(PostSourceType.Instagram, new Uri("https://www.instagram.com/afishauzb/")),
         });
-        entries.Where(entry => entry.Hosts.Any(host => host.Family == PostSourceFamily.Instagram)).Should().NotBeEmpty("an Instagram publisher is an entry too");
+        entries.Where(entry => entry.Hosts.Any(host => host.Type == PostSourceType.Instagram)).Should().NotBeEmpty("an Instagram publisher is an entry too");
     }
 
     [Fact]
@@ -49,11 +49,11 @@ public sealed class PostSourceCatalogTests
             "marketplace.hata_uz", "marketplace.realting_uz", "marketplace.realt24_uz", "marketplace.salomuy_uz", "marketplace.etagi_tashkent", "marketplace.immo_uz");
         entries.Should().OnlyContain(entry => entry.Catalog == "marketplace" && entry.Type == CatalogType.Listings);
         entries.Select(entry => entry.Channels).Should().Equal(10, 2, 2, 1, 1, 2, 2, 1, 2, 2);
-        entries.Single(entry => entry.Key == "marketplace.olx_uz").Hosts.Should().Equal([new CatalogHost(PostSourceFamily.Page, "www.olx.uz")]);
+        entries.Single(entry => entry.Key == "marketplace.olx_uz").Hosts.Should().Equal([new CatalogHost(PostSourceType.Web, new Uri("https://www.olx.uz/"))]);
         entries.Single(entry => entry.Key == "marketplace.birbir_uz").Hosts.Should().BeEquivalentTo(
         [
-            new CatalogHost(PostSourceFamily.Manual, BirBirSourceAdapter.Host), new CatalogHost(PostSourceFamily.Page, BirBirSourceAdapter.Host),
-        ], "BirBir's import and collection variants are two sources of one entry");
+            new CatalogHost(PostSourceType.Web, new Uri($"https://{BirBirSourceAdapter.Host}/import")), new CatalogHost(PostSourceType.Web, new Uri($"https://{BirBirSourceAdapter.Host}/")),
+        ], "BirBir's import and collection variants are two sources of one entry, at two addresses");
     }
 
     [Fact]

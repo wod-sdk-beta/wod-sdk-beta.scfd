@@ -20,12 +20,9 @@ public sealed partial class HataSourceAdapter : ISourceAdapter, IPostSourceConfi
     public string Key => "hata-uz";
 
     /// <inheritdoc />
-    public PostSourceFamily Family => PostSourceFamily.Site;
-
-    /// <inheritdoc />
     public bool CanServe(PostSourceModel source)
     {
-        return PostSourceSpecLegacy.IsWeb(source.Family) && source.Handle == Host;
+        return source.Type == PostSourceType.Web && source.Url?.IdnHost == Host;
     }
 
     /// <inheritdoc />

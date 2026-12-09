@@ -205,7 +205,7 @@ internal static class PostgresPostRepository
             SELECT l.id,r.fields::text FROM scfd.post_links l JOIN scfd.post_sources s ON s.id=l.post_source_id
             JOIN scfd.link_readings r ON r.link_id=l.id
             WHERE l.post_id=@post AND l.retired_at IS NULL
-            ORDER BY CASE WHEN l.status IN ('live','relisted') THEN 0 ELSE 1 END,s.authority DESC,r.captured_at DESC,l.id
+            ORDER BY CASE WHEN l.status IN ('live','relisted') THEN 0 ELSE 1 END,r.captured_at DESC,l.id
             """, ("post", postId));
         await using var reader = await command.ExecuteReaderAsync(ct);
         while (await reader.ReadAsync(ct)) readings.Add((reader.GetGuid(0), StoreJson.Read(reader.GetString(1), EmptyEnvelope())));

@@ -138,16 +138,15 @@ public sealed class InstagramPostSourceConfigurationTests
     {
         var adapter = new InstagramSourceAdapter();
         adapter.CanServe(PostSource(handle)).Should().BeFalse();
-        adapter.CanServe(PostSource() with { Family = PostSourceFamily.Site }).Should().BeFalse();
+        adapter.CanServe(PostSource() with { Type = PostSourceType.Web }).Should().BeFalse();
     }
 
     private static PostSourceModel PostSource(string handle = "www.instagram.com") => new()
     {
         PostPublisherId = Guid.CreateVersion7(),
-        Id = Guid.NewGuid(), Family = PostSourceFamily.Instagram, Handle = handle,
-        Posture = PostSourcePosture.Official,
+        Id = Guid.NewGuid(), Key = "test_source", Name = "Test source", Type = PostSourceType.Instagram, Url = new Uri($"https://www.instagram.com/{handle}/"), ReadMethod = PostSourceReadMethod.Api,
         Permission = PostSourcePermission.Open, IsAiAllowed = false, RobotsPolicyType = RobotsPolicyType.Obey,
-        Authority = 50, RetentionClass = "standard", CapabilityPolicy = new(),
+        RetentionClass = "standard", CapabilityPolicy = new(),
         Status = PostSourceStatus.Active, StateSinceUtc = DateTimeOffset.UnixEpoch, CreatedAtUtc = DateTimeOffset.UnixEpoch,
     };
 }

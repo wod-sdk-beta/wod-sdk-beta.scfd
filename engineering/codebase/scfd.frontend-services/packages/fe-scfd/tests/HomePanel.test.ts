@@ -40,8 +40,10 @@ function runOf(id: string, status: RunModel['status'], extra: Partial<RunModel> 
 const troubled: PostSourceOverviewModel = {
   postSourceId: 'afisha',
   name: 'Afisha.uz',
-  handle: 'afisha.uz',
-  family: 'site',
+  key: 'afisha_uz',
+  type: 'web',
+  url: 'https://afisha.uz/',
+  readMethod: 'page',
   status: 'needsAttention',
   postSourceStatus: 'active',
   newPostsDaily: [],

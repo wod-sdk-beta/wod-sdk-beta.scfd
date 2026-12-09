@@ -44,16 +44,15 @@ internal static class RegistrationMapper
     public static PostSourceModel ToModel(this PostSourceEntity row, string? checkPolicy, bool isTurnedOn = true) => new()
     {
         Id = row.Id,
-        
-        Family = row.Family,
-        Handle = row.Handle,
+        Key = row.Key,
+        Type = row.Type,
+        Url = new Uri(row.Url, UriKind.Absolute),
+        ReadMethod = row.ReadMethod,
         Name = row.Name,
         PostPublisherId = row.PostPublisherId,
-        Posture = row.Posture,
         Permission = row.Permission,
         ModelProcessingModeType = row.ModelProcessingModeType,
         RobotsPolicyType = row.RobotsPolicyType,
-        Authority = row.Authority,
         RetentionClass = row.RetentionClass,
         CheckPolicy = checkPolicy,
         CapabilityPolicy = StoreJson.Read(row.CapabilityPolicy, new CapabilityPolicy()),

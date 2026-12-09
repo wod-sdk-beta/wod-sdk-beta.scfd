@@ -18,11 +18,8 @@ public sealed partial class BirBirSourceAdapter : ISourceAdapter, IPostSourceCon
     public string Key => "birbir-uz";
 
     /// <inheritdoc />
-    public PostSourceFamily Family => PostSourceFamily.Site;
-
-    /// <inheritdoc />
     public bool CanServe(PostSourceModel source) =>
-        source.Handle == Host && PostSourceSpecLegacy.IsWeb(source.Family);
+        source.Type == PostSourceType.Web && source.Url?.IdnHost == Host;
 
     /// <inheritdoc />
     public PostSourceConfigurationModel DescribeConfiguration(PostSourceModel source) => new()
@@ -38,7 +35,7 @@ public sealed partial class BirBirSourceAdapter : ISourceAdapter, IPostSourceCon
     /// <inheritdoc />
     /// <remarks>The rental category implies <c>listing</c> and <c>real-estate/apartments</c>, as OLX's apartments section does, so a
     /// post it supplies is tagged in code, not by a model.</remarks>
-    public IReadOnlyList<PostSourceSectionDefinition> Sections(PostSourceModel source) => IsCollected(source.Family)
+    public IReadOnlyList<PostSourceSectionDefinition> Sections(PostSourceModel source) => IsCollected(source)
         ? [new("Tashkent apartment rentals", RentalCatalog, "ru")
             {
                 Key = "apartments-rent", IsRestrictedToPath = false, ShouldRegisterPassivePipeline = false,
@@ -69,9 +66,10 @@ public sealed partial class BirBirSourceAdapter : ISourceAdapter, IPostSourceCon
         };
     }
 
-    private static bool IsCollected(PostSourceFamily family) =>
-        PostSourceSpecLegacy.IsWeb(family) && family != PostSourceFamily.Manual;
+    // An import-only source is a web source whose permission is restricted: submitted listings reach it, the reader does not.
+    private static bool IsCollected(PostSourceModel source) =>
+        source.Type == PostSourceType.Web && source.Permission != PostSourcePermission.Restricted;
 
-    private static bool CanCollect(PostSourceModel source) => IsCollected(source.Family)
+    private static bool CanCollect(PostSourceModel source) => IsCollected(source)
         && source.Permission is PostSourcePermission.Open or PostSourcePermission.Granted && source.RobotsPolicyType == RobotsPolicyType.Obey;
 }

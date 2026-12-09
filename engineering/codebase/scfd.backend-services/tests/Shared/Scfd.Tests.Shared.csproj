@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    Test support, not a test tier: the Testcontainers PostgreSQL server and the declaration helpers the database tiers
+    share (Scfd.Tests.Integration, .Migrations, .Conformance, .E2E, ScfdAdapters.Tests.Integration,
+    ScfdSources.Tests.E2E). Each tier references this project instead of linking its files. It needs Docker only when
+    a tier starts the server.
+  -->
+  <ItemGroup>
+    <PackageReference Include="WoW2.Sdk.Beta.Be.Testing" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\packages\Module\WoW.Two.Sdk.Beta.Be.Scfd.Module.csproj" />
+    <ProjectReference Include="..\..\packages\Testing\WoW.Two.Sdk.Beta.Be.Scfd.Testing.csproj" />
+  </ItemGroup>
+
+</Project>

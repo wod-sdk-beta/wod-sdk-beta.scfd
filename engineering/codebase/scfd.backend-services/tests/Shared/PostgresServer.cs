@@ -1,12 +1,11 @@
 using Npgsql;
 using Testcontainers.PostgreSql;
 
-// ReSharper disable once CheckNamespace
 namespace Scfd.Tests.Shared;
 
 /// <summary>Runs one throwaway PostgreSQL server (the platform image, <c>postgres:18-alpine</c>) per test assembly and
 /// hands out a fresh database per fixture, so suites run in parallel and never share rows by accident.</summary>
-/// <remarks>Linked into each tier that needs a database; it needs Docker. The container outlives the fixtures and is
+/// <remarks>Referenced by each tier that needs a database; it needs Docker. The container outlives the fixtures and is
 /// removed with the test process by the Testcontainers reaper.</remarks>
 public sealed class PostgresServer
 {

@@ -14,7 +14,7 @@ import { Size } from '@wow-two-beta/fe/foundation/styles';
 defineOptions({ name: 'PostSourceAvatar' });
 const props = withDefaults(
   defineProps<{
-    family: string;
+    type: string;
     faviconUrl?: string;
     brandFaviconUrl?: string;
     name: string;
@@ -25,7 +25,7 @@ const props = withDefaults(
     brandFaviconUrl: undefined,
   },
 );
-const method = computed(() => readMethodOf(props.family));
+const method = computed(() => readMethodOf(props.type));
 const candidates = computed(() =>
   (method.value === ReadMethod.Site ? [props.faviconUrl, props.brandFaviconUrl] : [props.brandFaviconUrl])
     .map(imageSrcOf)

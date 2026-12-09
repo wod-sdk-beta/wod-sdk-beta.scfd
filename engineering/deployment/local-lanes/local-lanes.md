@@ -1,6 +1,6 @@
 # Local lanes
 
-*Last updated: 2026-11-25*
+*Last updated: 2026-12-09*
 
 Two local SCFD instances that keep running side by side, both from ONE image, `scfd:master-local`, built from this
 working tree: the Ocharo lane (Afisha and the other Ocharo publishers) and the Haven lane (listings). They let the
@@ -72,7 +72,7 @@ docker exec scfd-lane-ocharo-scfd-1 dotnet Scfd.Api.dll ocharo status
 ```
 
 `--run` queues one bounded capture per pipeline for the running worker. Never add `--schedules`: nothing in this lane
-runs by itself. Sourcing keeps its posture (read directly, identified, inside `robots.txt`, paced); a source that
+runs by itself. Sourcing keeps its rules (read directly, identified, inside `robots.txt`, paced); a source that
 refuses is left as it is. Posts are read with the operator key from the env file, inside the shell command:
 `KEY="$(sed -n 's/^SCFD_OPERATOR_KEY=//p' …/ocharo/.env)"` then `curl -H "X-Api-Key: $KEY" …`, never printed.
 

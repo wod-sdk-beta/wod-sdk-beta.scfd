@@ -24,7 +24,13 @@ const props = defineProps<{ source: PostSourceOverviewModel; trendMax?: number }
     class="relative grid min-h-14 min-w-0 grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2 border-t border-border px-4 py-2 transition-colors first:border-t-0 hover:bg-muted/40 has-[a:focus-visible]:outline-2 has-[a:focus-visible]:-outline-offset-2 has-[a:focus-visible]:outline-ring"
     :aria-label="props.source.name"
   >
-    <PostSourceIcon :family="props.source.family" :favicon-url="props.source.faviconUrl" :size="Size.Sm" decorative />
+    <PostSourceIcon
+      :type="props.source.type"
+      :read-method="props.source.readMethod"
+      :favicon-url="props.source.faviconUrl"
+      :size="Size.Sm"
+      decorative
+    />
     <Tooltip :content="props.source.name" :open-delay="200">
       <ConsoleLink
         :to="{ kind: PlaceKind.Source, id: props.source.postSourceId }"
@@ -44,8 +50,8 @@ const props = defineProps<{ source: PostSourceOverviewModel; trendMax?: number }
     </InertPill>
     <div class="col-span-full flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2 sm:col-start-2">
       <span class="inline-flex items-center gap-1 text-xs text-muted-foreground">
-        <PostSourceMethodIcon :method="readMethodOf(props.source.family)" />
-        {{ postSourceTypeLabel(props.source.family) }}
+        <PostSourceMethodIcon :method="readMethodOf(props.source.type)" />
+        {{ postSourceTypeLabel(props.source.type) }}
       </span>
       <LastPostFollowUpCapturePill
         :collection="props.source.lastPostFollowUpCapture"

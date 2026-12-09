@@ -1,7 +1,6 @@
 using WoW.Two.Sdk.Beta.Be.Scfd.Testing.Registration;
 using Scfd.Tests.Shared;
 using AwesomeAssertions;
-using ScfdAdapters.Tests.Shared;
 using Microsoft.Extensions.DependencyInjection;
 using WoW.Two.Sdk.Beta.Be.Foundation.Results;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module;
@@ -36,7 +35,7 @@ public sealed class InstagramRegistrationTests
         var tenant = Value(await registry.RegisterTenantAsync(new TenantRegistration { Slug = "registry-consumer", Name = "Registry consumer" }));
         var source = Value(await registry.Declarer().DeclarePostSourceAsync(new PostSourceRegistration
         {
-            Spec = PostSourceSpecs.FromLegacy(PostSourceFamily.Instagram, host),
+            Spec = PostSourceSpecs.Instagram(host),
             PostPublisherId = await registry.Declarer().PublisherIdAsync(host),
             IsAiAllowed = false,
             CheckPolicy = "none",

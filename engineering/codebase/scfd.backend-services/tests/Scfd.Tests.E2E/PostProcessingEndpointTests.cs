@@ -148,7 +148,7 @@ public sealed class PostProcessingEndpointTests(ScfdApiFixture fixture)
         var host = $"processing-{Guid.NewGuid():N}.example";
         var source = (await registry.Declarer().DeclarePostSourceAsync(new PostSourceRegistration
         {
-            Spec = PostSourceSpecs.FromLegacy(PostSourceFamily.Site, host),
+            Spec = PostSourceSpecs.Web(host, PostSourceReadMethod.Sitemap),
             PostPublisherId = await registry.Declarer().PublisherIdAsync(host),
         })).ValueOrThrow();
         var pipeline = (await registry.DeclarePipelineAsync(new PipelineDeclaration { PostSourceId = source.Id })).ValueOrThrow();

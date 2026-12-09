@@ -14,8 +14,10 @@ const scopes = ref<readonly string[]>([]);
 const source: PostSourceOverviewModel = {
   postSourceId: 'olx',
   name: 'OLX Uzbekistan',
-  handle: 'www.olx.uz',
-  family: 'site',
+  key: 'www_olx_uz',
+  type: 'web',
+  url: 'https://www.olx.uz/',
+  readMethod: 'page',
   status: 'healthy',
   postSourceStatus: 'active',
   newPostsDaily: [],

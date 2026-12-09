@@ -65,8 +65,10 @@ const gap = (el: Element, device: Device) => spacing(el, device, 'gap-y', 'gap')
 const source = {
   postSourceId: 'source-1',
   name: 'Afisha.uz',
-  family: 'site',
-  handle: 'www.afisha.uz',
+  key: 'www_afisha_uz',
+  type: 'web',
+  url: 'https://www.afisha.uz/',
+  readMethod: 'page',
   postCount: 88,
   processedCount: 12,
   sections: [],

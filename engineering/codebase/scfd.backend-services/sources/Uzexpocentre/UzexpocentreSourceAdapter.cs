@@ -18,16 +18,13 @@ public sealed class UzexpocentreSourceAdapter : ISourceAdapter, IPostSourceConfi
 
     /// <inheritdoc />
     public IReadOnlyList<PostSourceSectionDefinition> Sections(PostSourceModel source) =>
-        [new("Venue calendar", $"https://{source.Handle}/en/menu/krgazmalar-rezhasi", "en")
+        [new("Venue calendar", $"https://{source.Url?.IdnHost}/en/menu/krgazmalar-rezhasi", "en")
             { Key = "calendar", IsRestrictedToPath = false, ShouldRegisterPassivePipeline = false }];
 
     /// <inheritdoc />
-    public string Key => "uzexpocentre-uz";
-    /// <inheritdoc />
-    public PostSourceFamily Family => PostSourceFamily.Site;
-    /// <inheritdoc />
+    public string Key => "uzexpocentre-uz";    /// <inheritdoc />
     public bool CanServe(PostSourceModel source) =>
-        PostSourceSpecLegacy.IsWeb(source.Family) && source.Handle is "uzexpocentre.uz" or "www.uzexpocentre.uz";
+        source.Type == PostSourceType.Web && source.Url?.IdnHost is "uzexpocentre.uz" or "www.uzexpocentre.uz";
     /// <inheritdoc />
     public AdapterDescriptor Describe(PostSourceModel source) => new()
     {

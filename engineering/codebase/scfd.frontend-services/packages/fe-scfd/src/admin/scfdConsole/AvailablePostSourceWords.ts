@@ -1,5 +1,5 @@
 import { type CatalogPostSourceModel, CatalogPostSourceKind } from '../../contracts';
-import { dateOf, plural } from './PostSourceWords';
+import { addressOf, dateOf, plural } from './PostSourceWords';
 
 /**
  * The catalog sections of Available, in order, each with the pill and the heading a kind reads as. A pill is
@@ -14,14 +14,14 @@ export const CatalogKinds: readonly {
   { kind: CatalogPostSourceKind.Listings, pill: 'listings', heading: 'Listings' },
 ];
 
-/** How many handles a line names before it counts the rest. @internal */
+/** How many addresses a line names before it counts the rest. @internal */
 const NamedHosts = 3;
 
-/** The entry's addresses as a line: the first handles, then `+2` for the rest. */
+/** The entry's addresses as a line: the first addresses, then `+2` for the rest. */
 export function catalogHostsText(entry: Pick<CatalogPostSourceModel, 'hosts'>) {
-  const handles = entry.hosts.map((host) => host.handle);
-  const named = handles.slice(0, NamedHosts).join(', ');
-  return handles.length > NamedHosts ? `${named} +${handles.length - NamedHosts}` : named;
+  const addresses = entry.hosts.map((host) => addressOf(host.url));
+  const named = addresses.slice(0, NamedHosts).join(', ');
+  return addresses.length > NamedHosts ? `${named} +${addresses.length - NamedHosts}` : named;
 }
 
 /** The entry's channel count in words: `3 channels`. */
@@ -38,8 +38,6 @@ export function catalogOffText(entry: Pick<CatalogPostSourceModel, 'updatedAtUtc
 export function catalogMatches(entry: CatalogPostSourceModel, query: string) {
   return (
     !query ||
-    [entry.name, entry.key, ...entry.hosts.map((host) => host.handle)].some((text) =>
-      text.toLowerCase().includes(query),
-    )
+    [entry.name, entry.key, ...entry.hosts.map((host) => host.url)].some((text) => text.toLowerCase().includes(query))
   );
 }

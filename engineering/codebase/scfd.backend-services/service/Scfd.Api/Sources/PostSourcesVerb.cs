@@ -19,15 +19,15 @@ namespace Scfd.Api.Sources;
 ///     off; each writes one JSON line to stdout: <c>{"entries":[…]}</c> for the list, <c>{"entry":{…}}</c> for a switch
 ///   - a switch is recorded as changed by <c>operator-key</c>; an unknown key or a set-up that fails exits <c>1</c> with the reason
 ///     on stderr, and the record stays as it was
-///   - <c>sources processing (--source &lt;id|family/handle&gt;... | --publisher &lt;name&gt;...) --mode off|manual|auto</c>
-///     sets the mode of every source named; a source is an id or <c>family/handle</c> (<c>site/afisha.uz</c>), a publisher is
+///   - <c>sources processing (--source &lt;id|key&gt;... | --publisher &lt;name&gt;...) --mode off|manual|auto</c>
+///     sets the mode of every source named; a source is an id or <c>key</c> (<c>afisha_uz_website</c>), a publisher is
 ///     a post publisher's name without regard to case, and a source named by both is set once
 ///   - <c>sources processing --list [--source …]... [--publisher …]...</c> writes nothing; with no
 ///     <c>--source</c> or <c>--publisher</c> it lists every source
-///   - the sources are one shared pool, so the verb takes no tenant; a <c>family/handle</c> that matches several sources is refused,
+///   - the sources are one shared pool, so the verb takes no tenant; a <c>key</c> that matches several sources is refused,
 ///     and nothing is changed until every selector has resolved
-///   - stdout carries one line per source: <c>&lt;id&gt; &lt;family/handle&gt; &lt;old&gt; -&gt; &lt;new&gt;</c> when setting
-///     (an unchanged source reads <c>auto -&gt; auto</c> and is not written), <c>&lt;id&gt; &lt;family/handle&gt; &lt;mode&gt;</c>
+///   - stdout carries one line per source: <c>&lt;id&gt; &lt;key&gt; &lt;old&gt; -&gt; &lt;new&gt;</c> when setting
+///     (an unchanged source reads <c>auto -&gt; auto</c> and is not written), <c>&lt;id&gt; &lt;key&gt; &lt;mode&gt;</c>
 ///     when listing; stderr carries the refusals and a count
 ///   - exit codes: <c>0</c> done, <c>1</c> refused or nothing selected, <c>2</c> usage
 /// </remarks>
@@ -37,8 +37,8 @@ public static class PostSourcesVerb
     public const string Name = "sources";
 
     private const string Usage = """
-        Usage: sources processing (--source <id|family/handle>... | --publisher <name>...) --mode <off|manual|auto>
-               sources processing --list [--source <id|family/handle>...] [--publisher <name>...]
+        Usage: sources processing (--source <id|key>... | --publisher <name>...) --mode <off|manual|auto>
+               sources processing --list [--source <id|key>...] [--publisher <name>...]
                sources catalog [--state <new|on|off>]
                sources catalog (on|off) <key>
         """;
@@ -194,7 +194,7 @@ public static class PostSourcesVerb
     private static string Format(ModelProcessingModeType mode) => mode.ToString().ToLowerInvariant();
 
     private static string Label(PostSourceModel source) =>
-        CaseMapper.ToSnakeCase(source.Family.ToString()) + "/" + source.Handle;
+        source.Key ?? source.Id.ToString("D");
 
     private static async Task<List<Entry>> ReadAsync(IRegistrationBroker registry, CancellationToken ct)
     {

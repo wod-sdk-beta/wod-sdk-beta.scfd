@@ -77,7 +77,7 @@ public sealed class PostSourceAddressRoutingTests
         var overview = Data(await fixture.Overview.ListOverviewAsync());
 
         overview.Should().HaveCount(2).And.OnlyContain(row => row.Health.HostKey == "www.instagram.com" && row.Health.MinDelayMs == 5000);
-        overview.Select(row => row.Handle).Should().BeEquivalentTo(new[] { "teplofest", "teplostore_2022" });
+        overview.Select(row => row.Url.AbsolutePath.Trim('/')).Should().BeEquivalentTo(new[] { "teplofest", "teplostore_2022" });
     }
 
     [Fact]
@@ -167,7 +167,7 @@ public sealed class PostSourceAddressRoutingTests
         {
             var source = Data(await Registry.Declarer().DeclarePostSourceAsync(new()
             {
-                Spec = PostSourceSpecs.FromLegacy(PostSourceFamily.Instagram, handle),
+                Spec = PostSourceSpecs.Instagram(handle),
                 PostPublisherId = await Registry.Declarer().PublisherIdAsync(handle),
             }));
 
@@ -215,11 +215,10 @@ public sealed class PostSourceAddressRoutingTests
         public string Key => "publisher-fixture";
         public string AdapterKey => Key;
         public string StepKey => "profile";
-        public PostSourceFamily Family => PostSourceFamily.Instagram;
-        public bool CanServe(PostSourceModel source) => source.Family == Family;
+        public bool CanServe(PostSourceModel source) => source.Type == PostSourceType.Instagram;
         public AdapterDescriptor Describe(PostSourceModel source) => new()
         {
-            SourceUrl = $"https://{Host}/{source.Handle}/", HostKey = Host,
+            SourceUrl = $"https://{Host}/{source.Url.AbsolutePath.Trim('/')}/", HostKey = Host,
             Steps = [new() { Key = StepKey, RoleType = StepRoleType.Enumerate, Requires = new() { MinDelay = MinimumDelay } }],
             Plans = new Dictionary<WorkType, IReadOnlyList<string>> { [WorkType.Capture] = [StepKey] },
         };
@@ -232,7 +231,7 @@ public sealed class PostSourceAddressRoutingTests
             if (lease.OutcomeType != FetchOutcomeType.Ok)
                 return new() { OutcomeType = lease.OutcomeType, RetryAfter = lease.RetryAfter };
 
-            Calls.Add((context.PostSource.Handle, item.Target, context.Plan.HostKey));
+            Calls.Add((context.PostSource.Url.AbsolutePath.Trim('/'), item.Target, context.Plan.HostKey));
             RequestTimes.Add(context.Clock.GetUtcNow());
             AllowedDestinations.Add(context.IsDestinationAllowed(new Uri(item.Target)));
             await lease.CompleteAsync(FetchOutcomeType.Ok, cancellationToken);

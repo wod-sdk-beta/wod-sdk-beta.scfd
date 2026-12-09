@@ -11,12 +11,12 @@ public sealed record PostSearchSources(IReadOnlyList<PostSearchSource> PostSourc
 /// <summary>Represents a post source available as a search filter.</summary>
 /// <param name="Id">The UUID used in the source filters.</param>
 /// <param name="PostPublisherId">The source's publisher UUID.</param>
-/// <param name="Name">The source's display name or handle.</param>
-/// <param name="Handle">The source's registered handle.</param>
-/// <param name="Family">The family of the source, such as Instagram or site.</param>
+/// <param name="Name">The source's name.</param>
+/// <param name="Key">The source's unique key.</param>
+/// <param name="Type">The source's type, such as Instagram or web.</param>
 /// <param name="Status">The source's current availability.</param>
 /// <param name="ModelProcessingModeType">The source's model processing policy.</param>
-public sealed record PostSearchSource(Guid Id, Guid PostPublisherId, string Name, string Handle, PostSourceFamily Family, PostSourceStatus Status,
+public sealed record PostSearchSource(Guid Id, Guid PostPublisherId, string Name, string Key, PostSourceType Type, PostSourceStatus Status,
     ModelProcessingModeType ModelProcessingModeType);
 
 /// <summary>Represents a post publisher available as a search filter.</summary>

@@ -1,8 +1,8 @@
-using System.Globalization;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.RegularExpressions;
 using System.Text.Json;
+using System.Globalization;
 using WoW.Two.Sdk.Beta.Be.Foundation.Errors;
 using WoW.Two.Sdk.Beta.Be.Foundation.Results;
 using WoW.Two.Sdk.Beta.Be.Foundation.Validation;
@@ -32,12 +32,6 @@ public sealed partial class FakeRegistrationBroker(TimeProvider? time = null, IV
     IValidator<PostSourceSpec>? sourceValidator = null) : IRegistrationBroker, IPostSourceDeclarer
 {
     private const string Alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789";
-
-    private static readonly HashSet<PostSourceFamily> WebFamilies =
-    [
-        PostSourceFamily.Page, PostSourceFamily.Structured, PostSourceFamily.Site, PostSourceFamily.Render, PostSourceFamily.Api,
-        PostSourceFamily.Feed, PostSourceFamily.Link, PostSourceFamily.Listing,
-    ];
 
     private readonly Lock gate = new();
     private readonly List<TenantModel> tenants = [];
@@ -184,18 +178,16 @@ public sealed partial class FakeRegistrationBroker(TimeProvider? time = null, IV
             return Fail<PostSourceModel>(validationError);
 
         var spec = registration.Spec;
-        var family = PostSourceSpecLegacy.FamilyOf(spec, registration.Permission);
+        if (CanonicalUrl(spec.Type, spec.Url) is not { } url)
+            return Fail<PostSourceModel>(RegistrationErrors.Invalid("The address is malformed."));
         if (registration.PostPublisherId == Guid.Empty)
             return Fail<PostSourceModel>(RegistrationErrors.Invalid("A source names the publisher code declared for it."));
-        if (Handle(family, PostSourceSpecLegacy.HandleOf(spec)) is not { } handle)
-            return Fail<PostSourceModel>(RegistrationErrors.Invalid("The handle is malformed."));
-        var name = spec.Name?.Trim();
-        if (name is { Length: 0 or > PostSourceSpecConstants.MaxNameLength })
-            return Fail<PostSourceModel>(RegistrationErrors.Invalid($"The name must be 1–{PostSourceSpecConstants.MaxNameLength} characters."));
+        var name = spec.Name.Trim();
+        if (name is { Length: 0 or > PostSourceConstants.MaxNameLength })
+            return Fail<PostSourceModel>(RegistrationErrors.Invalid($"The name must be 1–{PostSourceConstants.MaxNameLength} characters."));
         if (registration.RobotsPolicyType != RobotsPolicyType.Obey)
             return Fail<PostSourceModel>(RegistrationErrors.Invalid("A declared source reads inside robots.txt: its robots policy is obey."));
-        if (registration.Authority is < 0 or > 100
-            || !PostSourceConstants.RetentionClasses.Contains(registration.RetentionClass)
+        if (!PostSourceConstants.RetentionClasses.Contains(registration.RetentionClass)
             || (registration.CheckPolicy is { } checkPolicy && !PostSourceConstants.CheckPolicies.Contains(checkPolicy))
             || !Enum.IsDefined(registration.ModelProcessingModeType)
             || (registration.CapabilityPolicy is { } policy && !IsValid(policy)))
@@ -206,23 +198,24 @@ public sealed partial class FakeRegistrationBroker(TimeProvider? time = null, IV
             if (!publishers.Exists(publisher => publisher.Id == registration.PostPublisherId))
                 return Fail<PostSourceModel>(RegistrationErrors.PostPublisherNotFound(registration.PostPublisherId));
 
-            if (sources.Any(source => source.Family == family && source.Handle == handle))
-                return Fail<PostSourceModel>(RegistrationErrors.PostSourceExists(handle));
+            if (sources.Any(source => source.Key == spec.Key))
+                return Fail<PostSourceModel>(RegistrationErrors.PostSourceExists(spec.Key));
+            if (sources.Any(source => source.Type == spec.Type && source.Url == url))
+                return Fail<PostSourceModel>(RegistrationErrors.PostSourceAddressTaken(spec.Type, url.AbsoluteUri));
 
             var now = Clock.GetUtcNow();
             var source = new PostSourceModel
             {
                 Id = Guid.CreateVersion7(now),
-                
-                Family = family,
-                Handle = handle,
+                Key = spec.Key,
+                Type = spec.Type,
+                Url = url,
+                ReadMethod = spec.ReadMethod,
                 Name = name,
                 PostPublisherId = registration.PostPublisherId,
-                Posture = PostSourceSpecLegacy.PostureOf(spec, registration.Permission),
                 Permission = registration.Permission,
                 ModelProcessingModeType = registration.ModelProcessingModeType,
                 RobotsPolicyType = registration.RobotsPolicyType,
-                Authority = registration.Authority,
                 RetentionClass = registration.RetentionClass,
                 CheckPolicy = registration.CheckPolicy,
                 CapabilityPolicy = registration.CapabilityPolicy ?? new CapabilityPolicy(),
@@ -250,7 +243,7 @@ public sealed partial class FakeRegistrationBroker(TimeProvider? time = null, IV
         lock (gate)
         {
             return Ok<IReadOnlyList<PostSourceModel>>([.. sources
-                .OrderBy(source => source.Family).ThenBy(source => source.Handle, StringComparer.Ordinal)]);
+                .OrderBy(source => source.Key, StringComparer.Ordinal)]);
         }
     }
 
@@ -262,10 +255,10 @@ public sealed partial class FakeRegistrationBroker(TimeProvider? time = null, IV
         if (hasModeConflict || mode is { } requested && !Enum.IsDefined(requested))
             return Fail<PostSourceModel>(RegistrationErrors.Invalid("Set modelProcessing, or isAiAllowed that agrees with it."));
 
-        // A blank name clears the display name; any other name must fit.
-        var displayName = string.IsNullOrWhiteSpace(update.Name) ? null : Name(update.Name, RegistrationConstants.MaxNameLength);
+        // A source always has a name: a blank or oversized one is refused.
+        var displayName = update.Name is null ? null : Name(update.Name, RegistrationConstants.MaxNameLength);
 
-        if (!string.IsNullOrWhiteSpace(update.Name) && displayName is null)
+        if (update.Name is not null && displayName is null)
             return Fail<PostSourceModel>(RegistrationErrors.Invalid("The name is malformed."));
 
         lock (gate)
@@ -287,7 +280,7 @@ public sealed partial class FakeRegistrationBroker(TimeProvider? time = null, IV
                 source = source with { PostPublisherId = postPublisherId };
             }
 
-            if (update.Name is not null)
+            if (displayName is not null)
                 source = source with { Name = displayName };
             if (update.IsPaused is { } isPaused && source.Status != (isPaused ? PostSourceStatus.Paused : PostSourceStatus.Active))
                 source = source with { Status = isPaused ? PostSourceStatus.Paused : PostSourceStatus.Active, StateSinceUtc = Clock.GetUtcNow() };
@@ -519,49 +512,34 @@ public sealed partial class FakeRegistrationBroker(TimeProvider? time = null, IV
 
     private static string? Optional(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
 
-    private static string? Handle(PostSourceFamily family, string? raw)
+    /// <summary>Returns a source address in its canonical form, as the module stores it: an absolute http or https URL with no
+    /// fragment, a Telegram channel as <c>https://t.me/{channel}</c> and an Instagram account as
+    /// <c>https://www.instagram.com/{account}/</c>; <c>null</c> when the address is malformed for the type.</summary>
+    private static Uri? CanonicalUrl(PostSourceType type, Uri? url)
     {
-        var value = raw?.Trim().ToLowerInvariant() ?? string.Empty;
-
-        if (value.Length == 0)
+        if (url is not { IsAbsoluteUri: true } || url.Scheme is not ("http" or "https"))
             return null;
 
-        if (WebFamilies.Contains(family))
+        var canonical = new UriBuilder(url) { Fragment = string.Empty }.Uri;
+        var segments = canonical.AbsolutePath.Split('/', StringSplitOptions.RemoveEmptyEntries).Select(Uri.UnescapeDataString).ToArray();
+
+        switch (type)
         {
-            var host = value.Contains("://", StringComparison.Ordinal) && Uri.TryCreate(value, UriKind.Absolute, out var uri)
-                ? uri.Host
-                : value.Split('/', 2)[0].Split(':', 2)[0];
-            host = host.TrimEnd('.');
+            case PostSourceType.Telegram:
+                var channel = (segments is ["s", { } named, ..] ? named : segments.FirstOrDefault() ?? string.Empty).ToLowerInvariant();
 
-            try
-            {
-                host = new IdnMapping().GetAscii(host).ToLowerInvariant();
-            }
-            catch (ArgumentException)
-            {
-                return null;
-            }
+                return canonical.IdnHost == PostSourceConstants.TelegramHost && System.Text.RegularExpressions.Regex.IsMatch(channel, "^[a-z][a-z0-9_]{3,31}$")
+                    ? new Uri($"https://{PostSourceConstants.TelegramHost}/{channel}")
+                    : null;
+            case PostSourceType.Instagram:
+                var account = (segments.FirstOrDefault() ?? string.Empty).ToLowerInvariant();
 
-            return Uri.CheckHostName(host) == UriHostNameType.Dns && host.Length <= PostSourceConstants.MaxHandleLength ? host : null;
+                return canonical.IdnHost is PostSourceConstants.InstagramApexHost or PostSourceConstants.InstagramHost && account.Length > 0
+                    ? new Uri($"https://{PostSourceConstants.InstagramHost}/{Uri.EscapeDataString(account)}/")
+                    : null;
+            default:
+                return canonical.AbsoluteUri.Length <= PostSourceConstants.MaxUrlLength ? canonical : null;
         }
-
-        if (family == PostSourceFamily.Telegram)
-        {
-            foreach (var prefix in new[] { "https://t.me/s/", "https://t.me/", "http://t.me/", "t.me/s/", "t.me/", PostSourceConstants.TelegramHandlePrefix, "@" })
-            {
-                if (value.StartsWith(prefix, StringComparison.Ordinal))
-                {
-                    value = value[prefix.Length..];
-                    break;
-                }
-            }
-
-            value = value.Split('/', 2)[0];
-            return TelegramRegex().IsMatch(value) ? PostSourceConstants.TelegramHandlePrefix + value : null;
-        }
-
-        value = value.TrimStart('@');
-        return value.Length is > 0 and <= PostSourceConstants.MaxHandleLength && !value.Any(char.IsWhiteSpace) ? value : null;
     }
 
     private static string? ScopeKey(PipelineScope? scope)
@@ -639,7 +617,4 @@ public sealed partial class FakeRegistrationBroker(TimeProvider? time = null, IV
 
     [GeneratedRegex(StepConstants.KeyPattern)]
     private static partial Regex StepKeyRegex();
-
-    [GeneratedRegex("^[a-z][a-z0-9_]{3,31}$")]
-    private static partial Regex TelegramRegex();
 }

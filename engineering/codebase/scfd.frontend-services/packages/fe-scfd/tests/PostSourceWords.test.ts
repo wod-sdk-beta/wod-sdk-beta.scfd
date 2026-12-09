@@ -14,7 +14,9 @@ import {
   nextRunTiming,
   paceWords,
   runProblem,
-  siteUrlOf,
+  addressOf,
+  readMethodOf,
+  readMethodTitleOf,
   timingOf,
   tookWords,
 } from '../src/admin/scfdConsole/PostSourceWords';
@@ -38,12 +40,24 @@ const run = (change: Partial<RunModel>): RunModel => ({
 });
 
 describe('source words', () => {
-  it('opens Instagram domain sources and individual profiles at their own addresses', () => {
-    expect(siteUrlOf('instagram', 'www.instagram.com')).toBe('https://www.instagram.com/');
-    expect(siteUrlOf('instagram', 'instagram.com')).toBe('https://instagram.com/');
-    expect(siteUrlOf('instagram', '@publisher')).toBe('https://www.instagram.com/publisher/');
-    expect(siteUrlOf('instagram', 'teplofest')).toBe('https://www.instagram.com/teplofest/');
-    expect(siteUrlOf('instagram', 'teplostore_2022')).toBe('https://www.instagram.com/teplostore_2022/');
+  it('shows a source address without its scheme, its www and its closing slash', () => {
+    expect(addressOf('https://www.afisha.uz/')).toBe('afisha.uz');
+    expect(addressOf('https://teplo.uz/chilonzor')).toBe('teplo.uz/chilonzor');
+    expect(addressOf('https://t.me/afisha_uz')).toBe('t.me/afisha_uz');
+    expect(addressOf('https://www.instagram.com/teplofest/')).toBe('instagram.com/teplofest');
+  });
+
+  it('draws a source by its type and names how a website is read in its title', () => {
+    expect(readMethodOf('web')).toBe('site');
+    expect(readMethodOf('telegram')).toBe('telegram');
+    expect(readMethodOf('instagram')).toBe('instagram');
+    for (const type of ['x', 'facebook', 'whatsApp', 'youTube', 'threads', 'tikTok']) {
+      expect(readMethodOf(type)).toBe('social');
+    }
+    expect(readMethodTitleOf('web')).toBe('read from its website');
+    expect(readMethodTitleOf('web', 'feed')).toBe('read from its website, from a feed');
+    expect(readMethodTitleOf('web', 'sitemap')).toBe('read from its website, from its sitemap');
+    expect(readMethodTitleOf('telegram', 'page')).toBe('read from Telegram');
   });
 
   it('splits a run problem into a short label and its own sentence', () => {

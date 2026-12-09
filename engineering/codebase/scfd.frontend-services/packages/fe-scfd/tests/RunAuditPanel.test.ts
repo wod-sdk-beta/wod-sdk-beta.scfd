@@ -74,7 +74,17 @@ function fetchOf() {
     const url = new URL(input instanceof Request ? input.url : String(input), 'https://scfd.example.test');
     const reply = (data: unknown) => Response.json({ data });
     if (url.pathname === '/api/post-sources')
-      return reply([{ id: 'source-1', name: 'Rentals', handle: 'rentals.example', family: 'site', status: 'active' }]);
+      return reply([
+        {
+          id: 'source-1',
+          name: 'Rentals',
+          key: 'rentals_example',
+          type: 'web',
+          url: 'https://rentals.example/',
+          readMethod: 'page',
+          status: 'active',
+        },
+      ]);
     if (url.pathname === '/api/pipelines')
       return reply([
         { id: 'pipeline-1', name: 'Rentals', status: 'active', postSourceId: 'source-1', scope: {}, schedules: [] },

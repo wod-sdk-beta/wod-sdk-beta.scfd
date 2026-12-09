@@ -2,7 +2,7 @@
 import { computed, ref } from 'vue';
 import { Tooltip } from '@wow-two-beta/fe/presentation/overlays';
 import PostSourceMethodIcon from './PostSourceMethodIcon.vue';
-import { imageSrcOf, ReadMethodWords, readMethodOf } from './PostSourceWords';
+import { imageSrcOf, readMethodOf, readMethodTitleOf } from './PostSourceWords';
 import { usePostSourceImages } from './UsePostSourceImages';
 import { Size } from '@wow-two-beta/fe/foundation/styles';
 
@@ -15,20 +15,24 @@ import { Size } from '@wow-two-beta/fe/foundation/styles';
 defineOptions({ name: 'PostSourceIcon' });
 const props = withDefaults(
   defineProps<{
-    family: string;
+    type: string;
+    /** The way the source is read; a website's title says it. */
+    readMethod?: string;
     faviconUrl?: string;
     size?: Extract<Size, 'xs' | 'sm' | 'md' | 'lg'>;
     bare?: boolean;
     decorative?: boolean;
   }>(),
   {
+    readMethod: undefined,
     faviconUrl: undefined,
     size: Size.Md,
     bare: false,
     decorative: false,
   },
 );
-const method = computed(() => readMethodOf(props.family));
+const method = computed(() => readMethodOf(props.type));
+const title = computed(() => readMethodTitleOf(props.type, props.readMethod));
 const failed = ref<string>();
 const images = usePostSourceImages(() => {
   const url = imageSrcOf(props.faviconUrl);
@@ -48,7 +52,7 @@ const Sizes = {
 </script>
 
 <template>
-  <Tooltip :content="ReadMethodWords[method]" :is-disabled="props.decorative" :open-delay="200">
+  <Tooltip :content="title" :is-disabled="props.decorative" :open-delay="200">
     <span
       class="inline-flex shrink-0 items-center justify-center text-primary"
       :class="props.bare ? '' : ['bg-primary-soft', Sizes[props.size].tile]"
@@ -66,7 +70,7 @@ const Sizes = {
         @error="failed = favicon"
       />
       <PostSourceMethodIcon v-else :method="method" :size="Sizes[props.size].glyph" />
-      <span v-if="!props.decorative" class="sr-only">{{ ReadMethodWords[method] }}</span>
+      <span v-if="!props.decorative" class="sr-only">{{ title }}</span>
     </span>
   </Tooltip>
 </template>

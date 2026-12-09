@@ -4,14 +4,11 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostSources.Enums;
 
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Extraction;
 
-/// <summary>Represents what an extractor needs beside the capture: the source family and the AI gates.</summary>
+/// <summary>Represents what an extractor needs beside the capture: the AI gates and the default kind.</summary>
 /// <remarks>The model ceiling is the lowest gate: the pipeline switch, the source's <c>isAiAllowed</c>, the host signal
 /// and the budget. Deterministic and rule tiers are never gated.</remarks>
 public sealed record ExtractionRequest
 {
-    /// <summary>Gets the family the capture came from.</summary>
-    public required PostSourceFamily Family { get; init; }
-
     /// <summary>Gets the pipeline's AI switch.</summary>
     public AiModeType AiModeType { get; init; } = AiModeType.Off;
 

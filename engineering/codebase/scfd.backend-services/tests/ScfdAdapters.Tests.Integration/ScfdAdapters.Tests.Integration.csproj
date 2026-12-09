@@ -16,10 +16,9 @@
   </ItemGroup>
 
   <ItemGroup>
-    <Compile Include="../Shared/PostSourcePostgres.cs" Link="Shared/PostSourcePostgres.cs" />
-    <Compile Include="../Shared/ModuleSourceDeclarer.cs" Link="Shared/ModuleSourceDeclarer.cs" />
     <ProjectReference Include="../../sources/Module/WoW.Two.Sdk.Beta.Be.ScfdAdapters.Module.csproj" />
     <ProjectReference Include="../../packages/Testing/WoW.Two.Sdk.Beta.Be.Scfd.Testing.csproj" />
+    <ProjectReference Include="../Shared/Scfd.Tests.Shared.csproj" />
   </ItemGroup>
 
   <ItemGroup>

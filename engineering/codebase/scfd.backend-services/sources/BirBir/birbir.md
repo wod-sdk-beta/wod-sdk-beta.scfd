@@ -32,6 +32,6 @@ Reference pages reviewed on 2026-11-14: [Russian example](https://birbir.uz/ru/t
 
 ## Live access
 
-Haven setup registers `birbir-collection` as a direct site source for private SCFD collection.
+Haven setup registers `birbir-collection` as a web source (read by `Page`) for private SCFD collection.
 The fetcher obeys robots rules and records an access challenge in the run audit. The collector and
-the import source expose the same listing schema.
+the import source (a web source with `Restricted` permission) expose the same listing schema.

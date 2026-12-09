@@ -54,10 +54,16 @@ public sealed class OcharoPostSourceCatalog(IRegistrationBroker registry, Ocharo
             || await registry.ListPostSourcesAsync(cancellationToken) is not Result<IReadOnlyList<PostSourceModel>>.Success { Value: var sources })
             return [];
 
+        var specs = OcharoPostSourceRegistry.Current
+            .Routes(includeInstagram: true, OcharoPostSourceRegistry.Current.PostPublishers.Select(publisher => publisher.Id).ToHashSet(StringComparer.Ordinal))
+            .Select(route => (Entry: EntryKey(route.PostPublisher.Id), Spec: OcharoPostSourceProvisioner.SpecOf(route)))
+            .Where(row => row.Spec is not null)
+            .ToArray();
         var links = new List<CatalogPostSourceLink>();
         foreach (var entry in All)
-            foreach (var host in entry.Hosts)
-                foreach (var source in sources.Where(item => item.Family == host.Family && item.Handle == host.Handle))
+            foreach (var spec in specs.Where(row => row.Entry == entry.Key).Select(row => row.Spec!))
+                if (OcharoPostSourceProvisioner.FindPostSource([.. sources], spec) is { } source
+                    && !links.Any(link => link.EntryKey == entry.Key && link.PostSourceId == source.Id))
                     links.Add(new CatalogPostSourceLink(entry.Key, source.Id));
 
         return links;
@@ -87,22 +93,12 @@ public sealed class OcharoPostSourceCatalog(IRegistrationBroker registry, Ocharo
         return entries;
     }
 
-    /// <summary>Names the host a channel's source is stored under: the family its specification maps to, and its
-    /// handle.</summary>
+    /// <summary>Names the host a channel's source is read from: its type and address.</summary>
     private static CatalogHost HostOf(OcharoPostSourceRegistry.CollectionRoute route)
     {
-        var handle = HandleOf(route.Profile.Family, route.Channel.PipelineUrl);
-        var family = OcharoPostSourceProvisioner.FamilyOf(
-            route.PostPublisher,
-            route.Channel,
-            route.Profile,
-            handle);
+        var spec = OcharoPostSourceProvisioner.SpecOf(route)
+            ?? throw new InvalidOperationException($"The channel {route.PostPublisher.Id}/{route.Channel.Id} has no source address.");
 
-        return new CatalogHost(family, handle);
+        return new CatalogHost(spec.Type, spec.Url);
     }
-
-    /// <summary>Names the host a channel's source carries: the seed's host, an Instagram account's username, or a Telegram
-    /// channel's <c>tg:{username}</c>.</summary>
-    private static string HandleOf(PostSourceFamily family, string seed) =>
-        OcharoPostSourceRegistry.TryReadHandle(family, seed, out string handle) ? handle : new Uri(seed).IdnHost;
 }

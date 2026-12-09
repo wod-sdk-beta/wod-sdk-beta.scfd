@@ -16,7 +16,7 @@ namespace Scfd.Api.Media;
 /// <remarks>
 ///   - <c>assets report [--sources &lt;id,id&gt;]</c> writes nothing (one read-only, repeatable-read transaction), prints one JSON line and
 ///     exits <c>0</c>: <c>generatedAt</c>, <c>sources</c> and <c>totals</c>; <c>--sources</c> limits it to the named sources
-///   - a source is listed when it is active and has any asset job or any linked post: <c>postSourceId</c>, <c>handle</c>, <c>family</c>,
+///   - a source is listed when it is active and has any asset job or any linked post: <c>postSourceId</c>, <c>key</c>, <c>type</c>,
 ///     <c>images</c> (<c>jobs</c>, <c>copied</c>, <c>due</c> not copied and due to retry, <c>deferred</c> not copied and waiting,
 ///     <c>byOutcome</c> per recorded outcome, <c>unrecorded</c> for an attempt older than <c>020-asset-outcomes</c> or not yet made),
 ///     <c>bytes</c> of the copied images (<c>sized</c>, <c>unsized</c>, and <c>total</c>, <c>min</c>, <c>median</c>, <c>max</c> over the
@@ -81,7 +81,7 @@ public static class AssetsVerb
     private static async Task<Report> ReadAsync(NpgsqlDataSource dataSource, IReadOnlyList<Guid> only, CancellationToken ct)
     {
         var read = await PostgresAssetsReportRepository.ReadAsync(dataSource, only, ct);
-        var sources = read.Sources.Select(source => new PostSourceReport(source.PostSourceId, source.Handle, source.Family, ImagesOf(source.Assets),
+        var sources = read.Sources.Select(source => new PostSourceReport(source.PostSourceId, source.Key, source.Type, ImagesOf(source.Assets),
             Sizes(source.Assets), new Favicon(source.Assets.IsFaviconCopied), Counts(source.Assets))).ToArray();
 
         return new Report(new DateTimeOffset(read.ReadAt).UtcDateTime.ToString("yyyy-MM-dd'T'HH:mm:ss'Z'", CultureInfo.InvariantCulture), sources,
@@ -110,7 +110,7 @@ public static class AssetsVerb
 
     private sealed record Report(string GeneratedAt, IReadOnlyList<PostSourceReport> PostSources, Totals Totals);
 
-    private sealed record PostSourceReport(Guid PostSourceId, string Handle, string Family, Images Images, Bytes Bytes, Favicon Favicon, Posts Posts);
+    private sealed record PostSourceReport(Guid PostSourceId, string Key, string Type, Images Images, Bytes Bytes, Favicon Favicon, Posts Posts);
 
     private sealed record Totals(int PostSources, Images Images, Bytes Bytes, Posts Posts);
 

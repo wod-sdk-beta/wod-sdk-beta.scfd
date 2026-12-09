@@ -12,9 +12,6 @@ public interface ISourceAdapter
     /// <summary>Gets the adapter's stable key, such as <c>jsonld-event</c> or <c>olx_uz_website</c>.</summary>
     string Key { get; }
 
-    /// <summary>Gets the family the adapter reads.</summary>
-    PostSourceFamily Family { get; }
-
     /// <summary>Tells whether the adapter serves a source; the most specific serving adapter wins.</summary>
     /// <param name="source">The registered source.</param>
     /// <returns><c>true</c> when the adapter can read the source.</returns>

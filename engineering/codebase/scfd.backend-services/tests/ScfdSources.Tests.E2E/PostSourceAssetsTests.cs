@@ -11,7 +11,6 @@ using System.Text;
 using System.Text.Json;
 using AwesomeAssertions;
 using Scfd.Tests.Shared;
-using ScfdAdapters.Tests.Shared;
 using Scfd.Api.Configurations;
 using Scfd.Api.Media;
 using Microsoft.AspNetCore.Builder;
@@ -33,6 +32,7 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Sources.Readers;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostSources.Enums;
 using WoW.Two.Sdk.Beta.Be.Scfd.Steps;
+using WoW.Two.Sdk.Beta.Be.Scfd.Testing.Registration;
 
 namespace ScfdSources.Tests.E2E;
 
@@ -208,7 +208,7 @@ public sealed partial class PostSourceAssetsTests
         await fixture.CaptureAsync(unofficial, SecondImage);
         await fixture.QueueAssetsAsync();
 
-        (await fixture.ScalarAsync<long>("SELECT count(*) FROM scfd.source_assets")).Should().Be(2);
+        (await fixture.ScalarAsync<long>("SELECT count(*) FROM scfd.source_assets")).Should().Be(3);
 
         await fixture.ExecuteAsync("UPDATE scfd.post_sources SET status='paused' WHERE id=@source", ("source", Guid.Parse(web.PostSource)));
         await fixture.ExecuteAsync("INSERT INTO scfd.host_state(host_key,paused_until) VALUES ('www.instagram.com',now()+interval '1 hour') ON CONFLICT(host_key) DO UPDATE SET paused_until=excluded.paused_until");
@@ -220,7 +220,7 @@ public sealed partial class PostSourceAssetsTests
         (await fixture.ClaimAssetAsync()).Should().BeNull();
 
         await fixture.ExecuteAsync("UPDATE scfd.host_state SET retry_after_until=NULL WHERE host_key='www.instagram.com'");
-        await fixture.ExecuteAsync("UPDATE scfd.post_sources SET permission='denied' WHERE id=@source", ("source", Guid.Parse(instagram.PostSource)));
+        await fixture.ExecuteAsync("UPDATE scfd.post_sources SET permission='denied' WHERE id=@source OR id=@unofficial", ("source", Guid.Parse(instagram.PostSource)), ("unofficial", Guid.Parse(unofficial.PostSource)));
 
         (await fixture.ClaimAssetAsync()).Should().BeNull();
 
@@ -577,16 +577,18 @@ public sealed partial class PostSourceAssetsTests
         }
 
         /// <summary>Declares a source in code, under a publisher named after its handle, and returns its identifier.</summary>
-        /// <remarks>A specification maps to own fetch, intake or official, so a source that states another posture gets it written to its row.</remarks>
+        /// <remarks>The family names the type and read method: <c>instagram</c> an Instagram account, <c>site</c> a sitemap-read website,
+        /// anything else a website read as a page. The posture a caller states is no longer stored.</remarks>
         public async Task<string> DeclarePostSourceAsync(string family, string handle, string posture)
         {
-            var source = (await new HostSourceDeclarer(Host.Services).DeclareAsync(Enum.Parse<PostSourceFamily>(family, ignoreCase: true), handle)).Id;
-            var stored = Enum.Parse<PostSourcePosture>(posture, ignoreCase: true);
+            var spec = family.ToLowerInvariant() switch
+            {
+                "instagram" => PostSourceSpecs.Instagram(handle),
+                "site" => PostSourceSpecs.Web(handle, PostSourceReadMethod.Sitemap),
+                _ => PostSourceSpecs.Web(handle),
+            };
 
-            await ExecuteAsync($"UPDATE scfd.post_sources SET posture='{System.Text.RegularExpressions.Regex.Replace(stored.ToString(), "(?<=[a-z])(?=[A-Z])", "_").ToLowerInvariant()}' WHERE id=@source",
-                ("source", source));
-
-            return source.ToString();
+            return (await new HostSourceDeclarer(Host.Services).DeclareAsync(spec, handle)).Id.ToString();
         }
 
         public async Task CaptureAsync(Lane lane, params string[] images)
@@ -650,8 +652,7 @@ public sealed partial class PostSourceAssetsTests
     private sealed class MediaAdapter(string handle, PostSourceMediaHosts? media) : ISourceAdapter
     {
         public string Key { get; } = "media-fixture-" + Guid.NewGuid().ToString("N");
-        public PostSourceFamily Family => PostSourceFamily.Site;
-        public bool CanServe(PostSourceModel source) => source.Family == Family && source.Handle == handle;
+        public bool CanServe(PostSourceModel source) => source.Url.IdnHost == handle || source.Url.AbsolutePath.Trim('/') == handle;
         public AdapterDescriptor Describe(PostSourceModel source) => new()
         {
             Media = media, Steps = [], Plans = new Dictionary<WorkType, IReadOnlyList<string>>(),

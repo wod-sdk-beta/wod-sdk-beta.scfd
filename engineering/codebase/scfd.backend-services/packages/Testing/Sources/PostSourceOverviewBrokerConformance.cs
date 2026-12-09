@@ -6,6 +6,7 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Delivery;
 using WoW.Two.Sdk.Beta.Be.Scfd.Extraction;
 using WoW.Two.Sdk.Beta.Be.Scfd.Pipelines;
 using WoW.Two.Sdk.Beta.Be.Scfd.Posts;
+using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostSources.Constants;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources.Readers;
 using WoW.Two.Sdk.Beta.Be.Scfd.Registration;
 using WoW.Two.Sdk.Beta.Be.Scfd.Runs;
@@ -108,9 +109,9 @@ public abstract class PostSourceOverviewBrokerConformance
 
         overviews.Select(overview => overview.PostSourceId).Should().Equal(second.Id, context.PostSource.Id);
         overviews[0].Should().Match<PostSourceOverviewModel>(overview => overview.Name == "A Second" && overview.PostPublisherId == publisherId
-            && overview.Handle == second.Handle && overview.Family == PostSourceFamily.Site);
+            && overview.Key == second.Key && overview.Type == PostSourceType.Web);
         var first = overviews[1];
-        first.Name.Should().Be(context.PostSource.Handle);
+        first.Name.Should().Be(context.PostSource.Url.IdnHost);
         first.PostPublisherId.Should().Be(context.PostSource.PostPublisherId);
         first.Status.Should().Be(PostSourceCollectionStatus.Idle);
         first.LastPostFollowUpCapture.Should().BeNull();
@@ -118,7 +119,7 @@ public abstract class PostSourceOverviewBrokerConformance
         first.NextPostFollowUpCaptureAt.Should().BeNull();
         first.Sections.Should().BeEmpty();
         first.NewPostsDaily.Should().HaveCount(PostSourceConstants.OverviewDays).And.OnlyContain(count => count == 0);
-        first.Health.Should().Match<PostSourceHealthModel>(health => health.HostKey == context.PostSource.Handle
+        first.Health.Should().Match<PostSourceHealthModel>(health => health.HostKey == context.PostSource.Url.IdnHost
             && health.MinDelayMs == PostSourceConstants.DefaultReadingDelayMs && health.PausedUntil == null && health.PauseReasonType == null
             && health.ConsecutiveFailures == 0 && health.LastRefusal == null);
     }
@@ -136,7 +137,7 @@ public abstract class PostSourceOverviewBrokerConformance
         healthy.Status.Should().Be(PostSourceCollectionStatus.Healthy);
         var section = healthy.Sections.Should().ContainSingle().Subject;
         section.Should().Match<PostSourceSectionModel>(value => value.PipelineId == pipeline.Id && value.Name == "Afisha · Events"
-            && value.Url == $"https://{context.PostSource.Handle}/ru/fashion" && value.IsCollecting && !value.IsPaused
+            && value.Url == $"https://{context.PostSource.Url.IdnHost}/ru/fashion" && value.IsCollecting && !value.IsPaused
             && value.CaptureEvery == TimeSpan.FromHours(6) && value.CheckEvery == TimeSpan.FromDays(1) && value.MaxPages == 5
             && value.LastRun == null && value.Posts == 0 && value.Subscribers == 0);
 
@@ -343,9 +344,9 @@ public abstract class PostSourceOverviewBrokerConformance
             PostedAt = new PostTimestamp { Value = "2026-11-12T09:30", PrecisionLevel = DatePrecisionLevel.Minute },
             Media =
             [
-                new PostMedia { Type = MediaType.Thumbnail, Url = $"https://{context.PostSource.Handle}/thumb.jpg" },
-                new PostMedia { Type = MediaType.Image, Url = $"https://{context.PostSource.Handle}/poster.jpg", FileRef = "files://stored/poster" },
-                new PostMedia { Type = MediaType.Image, Url = $"https://{context.PostSource.Handle}/second.jpg" },
+                new PostMedia { Type = MediaType.Thumbnail, Url = $"https://{context.PostSource.Url.IdnHost}/thumb.jpg" },
+                new PostMedia { Type = MediaType.Image, Url = $"https://{context.PostSource.Url.IdnHost}/poster.jpg", FileRef = "files://stored/poster" },
+                new PostMedia { Type = MediaType.Image, Url = $"https://{context.PostSource.Url.IdnHost}/second.jpg" },
             ],
         }));
         var untitled = Value(await Posts.SaveCaptureAsync(context.PostSource.Id, null, Capture(context, "untitled"),
@@ -356,11 +357,11 @@ public abstract class PostSourceOverviewBrokerConformance
         posts.Should().HaveCount(2).And.BeInDescendingOrder(post => post.FirstSeenAt);
         posts.Single(post => post.PostId == withRun.Post.Id).Should().Match<PostSourcePostModel>(post => post.Title == "Concert"
             && post.Type == PostType.Event && post.Status == PostStatus.Live && post.Revision == 1 && post.PipelineId == pipeline.Id
-            && post.StartsAt == "2026-11-20T19:00" && post.EndsAt == "2026-11-22" && post.PostedAt == "2026-11-12T09:30" && post.Url == $"https://{context.PostSource.Handle}/concert"
-            && post.ImageUrl == $"https://{context.PostSource.Handle}/poster.jpg"
-            && post.ImageUrls.SequenceEqual(new[] { $"https://{context.PostSource.Handle}/poster.jpg", $"https://{context.PostSource.Handle}/second.jpg" }));
+            && post.StartsAt == "2026-11-20T19:00" && post.EndsAt == "2026-11-22" && post.PostedAt == "2026-11-12T09:30" && post.Url == $"https://{context.PostSource.Url.IdnHost}/concert"
+            && post.ImageUrl == $"https://{context.PostSource.Url.IdnHost}/poster.jpg"
+            && post.ImageUrls.SequenceEqual(new[] { $"https://{context.PostSource.Url.IdnHost}/poster.jpg", $"https://{context.PostSource.Url.IdnHost}/second.jpg" }));
         posts.Single(post => post.PostId == untitled.Post.Id).Should().Match<PostSourcePostModel>(post =>
-            post.Title == $"https://{context.PostSource.Handle}/untitled" && post.Type == PostType.Other && post.PipelineId == null && post.StartsAt == null && post.EndsAt == null && post.PostedAt == null && post.ImageUrl == null && post.ImageUrls.Count == 0);
+            post.Title == $"https://{context.PostSource.Url.IdnHost}/untitled" && post.Type == PostType.Other && post.PipelineId == null && post.StartsAt == null && post.EndsAt == null && post.PostedAt == null && post.ImageUrl == null && post.ImageUrls.Count == 0);
         Value(await Overview.ListPostSourcePostsAsync(context.PostSource.Id, limit: 1)).Should().ContainSingle();
     }
 
@@ -459,9 +460,9 @@ public abstract class PostSourceOverviewBrokerConformance
             Language = new PostLanguage { Code = "ru" },
             Media =
             [
-                new PostMedia { Type = MediaType.Thumbnail, Url = $"https://{context.PostSource.Handle}/thumb.jpg" },
-                new PostMedia { Type = MediaType.Image, Url = $"https://{context.PostSource.Handle}/poster.jpg" },
-                new PostMedia { Type = MediaType.Image, Url = $"https://{context.PostSource.Handle}/second.jpg" },
+                new PostMedia { Type = MediaType.Thumbnail, Url = $"https://{context.PostSource.Url.IdnHost}/thumb.jpg" },
+                new PostMedia { Type = MediaType.Image, Url = $"https://{context.PostSource.Url.IdnHost}/poster.jpg" },
+                new PostMedia { Type = MediaType.Image, Url = $"https://{context.PostSource.Url.IdnHost}/second.jpg" },
             ],
         });
         var flat = await SavePostAsync(context, "flat", "2 xonali kvartira ijaraga");
@@ -506,10 +507,10 @@ public abstract class PostSourceOverviewBrokerConformance
         all.Items.Select(post => post.PostId).Should().BeEquivalentTo([runway, flat, essay]);
         var shown = all.Items.Single(post => post.PostId == runway);
         shown.Title.Should().Be("Tashkent Fashion Week");
-        shown.Url.Should().Be($"https://{context.PostSource.Handle}/runway");
+        shown.Url.Should().Be($"https://{context.PostSource.Url.IdnHost}/runway");
         shown.Should().Match<PostSourceProcessedPostModel>(post => post.Type == PostType.Event && post.Status == PostStatus.Live
             && post.PostedAt == "2026-11-12T09:30" && post.Language == "ru" && post.PipelineId == pipeline.Id
-            && post.ImageUrl == $"https://{context.PostSource.Handle}/poster.jpg");
+            && post.ImageUrl == $"https://{context.PostSource.Url.IdnHost}/poster.jpg");
         all.Items.Single(post => post.PostId == flat).Should().Match<PostSourceProcessedPostModel>(post => post.Type == PostType.Event
             && post.Status == PostStatus.Live && post.PostedAt == null && post.Language == null && post.PipelineId == null && post.ImageUrl == null);
         all.Items.Single(post => post.PostId == essay).Type.Should().Be(PostType.News);
@@ -810,7 +811,7 @@ public abstract class PostSourceOverviewBrokerConformance
             .OnlyContain(stage => stage.Every == null && stage.Pending == null && stage.Failed == null && !stage.IsOverdue && stage.LastRun == null);
         var section = summary.Sections.Single(value => value.PipelineId == listing.Id);
         section.Should().Match<PostSourceSummarySectionModel>(value => value.Name == "Afisha · Events"
-            && value.Url == $"https://{context.PostSource.Handle}/ru/fashion" && value.Subscribers == 0);
+            && value.Url == $"https://{context.PostSource.Url.IdnHost}/ru/fashion" && value.Subscribers == 0);
         section.Stages.Select(stage => stage.Type).Should().Equal([WorkType.PostFollowUpCapture, WorkType.PostContentProcessing], "a listing section has no discovery catalog");
         section.Stages.Should().OnlyContain(stage => stage.ModeType == PostSourceStageModeType.OnDemand);
 
@@ -1020,7 +1021,7 @@ public abstract class PostSourceOverviewBrokerConformance
     {
         var source = Value(await Declarer.DeclarePostSourceAsync(new PostSourceRegistration
         {
-            Spec = PostSourceSpecs.FromLegacy(PostSourceFamily.Site, handle),
+            Spec = PostSourceSpecs.Web(handle, PostSourceReadMethod.Sitemap),
             PostPublisherId = await Declarer.PublisherIdAsync(handle),
         }));
         ownPostSources.Add(source.Id);
@@ -1033,7 +1034,7 @@ public abstract class PostSourceOverviewBrokerConformance
     private async Task<PipelineModel> PipelineAsync(Context context) => Value(await Registry.DeclarePipelineAsync(new PipelineDeclaration
     {
         PostSourceId = context.PostSource.Id, Name = "Afisha · Events",
-        Scope = new PipelineScope { Url = $"https://{context.PostSource.Handle}/ru/fashion" },
+        Scope = new PipelineScope { Url = $"https://{context.PostSource.Url.IdnHost}/ru/fashion" },
         Limits = new PipelineLimits { MaxPages = 5 },
         Schedules =
         [
@@ -1052,8 +1053,8 @@ public abstract class PostSourceOverviewBrokerConformance
 
     private Capture Capture(Context context, string key) => new()
     {
-        ExternalKey = key, Url = $"https://{context.PostSource.Handle}/{key}", RequestUrl = $"https://{context.PostSource.Handle}/{key}",
-        FinalUrl = $"https://{context.PostSource.Handle}/{key}", CapturedAtUtc = Clock.GetUtcNow().ToUniversalTime(),
+        ExternalKey = key, Url = $"https://{context.PostSource.Url.IdnHost}/{key}", RequestUrl = $"https://{context.PostSource.Url.IdnHost}/{key}",
+        FinalUrl = $"https://{context.PostSource.Url.IdnHost}/{key}", CapturedAtUtc = Clock.GetUtcNow().ToUniversalTime(),
         Body = Encoding.UTF8.GetBytes(key), ContentProjection = key, ContentType = "text/html", HttpStatus = 200,
     };
 

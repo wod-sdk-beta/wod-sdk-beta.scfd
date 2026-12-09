@@ -132,12 +132,12 @@ public sealed partial class PostSourceAssetsTests
         using var document = JsonDocument.Parse(report.Output);
         var root = document.RootElement;
         DateTimeOffset.Parse(root.GetProperty("generatedAt").GetString()!).Should().BeCloseTo(DateTimeOffset.UtcNow, TimeSpan.FromMinutes(5));
-        root.GetProperty("postSources").EnumerateArray().Select(source => source.GetProperty("handle").GetString())
-            .Should().Equal("other.example.test", "quiet.example.test", "shop.example.test");
-        root.GetProperty("postSources").EnumerateArray().Select(source => source.GetProperty("family").GetString()).Should().OnlyContain(family => family == "site");
+        root.GetProperty("postSources").EnumerateArray().Select(source => source.GetProperty("key").GetString())
+            .Should().Equal("other_example_test_source", "quiet_example_test_source", "shop_example_test_source");
+        root.GetProperty("postSources").EnumerateArray().Select(source => source.GetProperty("type").GetString()).Should().OnlyContain(type => type == "web");
 
         var shopReport = PostSourceOf(root, shop.PostSource);
-        shopReport.GetProperty("handle").GetString().Should().Be("shop.example.test");
+        shopReport.GetProperty("key").GetString().Should().Be("shop_example_test_source");
         Same(shopReport.GetProperty("images"), """{"jobs":7,"copied":4,"due":2,"deferred":1,"byOutcome":{"copied":3,"fetch_gone":1,"too_large":1,"unrecorded":2}}""");
         Same(shopReport.GetProperty("bytes"), """{"sized":3,"unsized":1,"total":6000,"min":1000,"median":2000,"max":3000}""");
         Same(shopReport.GetProperty("favicon"), """{"isCopied":true}""");
@@ -165,8 +165,8 @@ public sealed partial class PostSourceAssetsTests
 
         limited.Exit.Should().Be(0, limited.Error);
         using var limitedDocument = JsonDocument.Parse(limited.Output);
-        limitedDocument.RootElement.GetProperty("postSources").EnumerateArray().Select(source => source.GetProperty("handle").GetString())
-            .Should().Equal("other.example.test", "quiet.example.test");
+        limitedDocument.RootElement.GetProperty("postSources").EnumerateArray().Select(source => source.GetProperty("key").GetString())
+            .Should().Equal("other_example_test_source", "quiet_example_test_source");
         Same(limitedDocument.RootElement.GetProperty("totals"), """
             {"postSources":2,"images":{"jobs":2,"copied":1,"due":1,"deferred":0,"byOutcome":{"copied":1,"files_declined":1}},
              "bytes":{"sized":1,"unsized":0,"total":500,"min":500,"median":500,"max":500},

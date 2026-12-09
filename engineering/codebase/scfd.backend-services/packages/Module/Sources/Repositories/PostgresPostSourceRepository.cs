@@ -27,9 +27,17 @@ internal sealed class PostgresPostSourceRepository(ScfdDbContext db)
         return source;
     }
 
-    /// <summary>Determines whether a source exists with the given family and handle.</summary>
-    public Task<bool> ExistsAsync(PostSourceFamily family, string handle, CancellationToken cancellationToken) =>
-        db.PostSources.AnyAsync(source => source.Family == family && source.Handle == handle, cancellationToken);
+    /// <summary>Gets the source by its key.</summary>
+    public Task<PostSourceEntity?> GetByKeyAsync(string key, CancellationToken cancellationToken) =>
+        db.PostSources.AsNoTracking().SingleOrDefaultAsync(source => source.Key == key, cancellationToken);
+
+    /// <summary>Determines whether a source holds the key.</summary>
+    public Task<bool> ExistsAsync(string key, CancellationToken cancellationToken) =>
+        db.PostSources.AnyAsync(source => source.Key == key, cancellationToken);
+
+    /// <summary>Determines whether a source of the type already reads the address.</summary>
+    public Task<bool> IsAddressTakenAsync(PostSourceType type, string url, CancellationToken cancellationToken) =>
+        db.PostSources.AnyAsync(source => source.Type == type && source.Url == url, cancellationToken);
 
     /// <summary>Adds the source to the current unit of work.</summary>
     public void Add(PostSourceEntity source) => db.PostSources.Add(source);
@@ -46,7 +54,7 @@ internal sealed class PostgresPostSourceRepository(ScfdDbContext db)
         return source.ToModel(checkPolicy, isTurnedOn);
     }
 
-    /// <summary>Gets all sources in family and handle order.</summary>
+    /// <summary>Gets all sources in key order.</summary>
     public async Task<IReadOnlyList<PostSourceModel>> GetAllAsync(CancellationToken cancellationToken)
     {
         var keys = await db.CheckPolicies.AsNoTracking().ToDictionaryAsync(policy => policy.Id, policy => policy.Key, cancellationToken);
@@ -55,7 +63,7 @@ internal sealed class PostgresPostSourceRepository(ScfdDbContext db)
         var off = offKeys.ToHashSet(StringComparer.Ordinal);
 
         return [.. rows
-            .OrderBy(row => row.Family).ThenBy(row => row.Handle, StringComparer.Ordinal)
+            .OrderBy(row => row.Key, StringComparer.Ordinal)
             .Select(row => row.ToModel(row.CheckPolicyId is { } id ? keys.GetValueOrDefault(id) : null,
                 row.CatalogKey is not { } key || !off.Contains(key)))];
     }

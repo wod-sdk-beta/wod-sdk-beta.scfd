@@ -5,7 +5,7 @@ import { ref } from 'vue';
 import { createMemoryHistory, createRouter } from 'vue-router';
 import ConsoleNav from '../src/presentation/shell/ConsoleNav.vue';
 
-type Overview = Pick<PostSourceOverviewModel, 'postSourceId' | 'name' | 'family' | 'postPublisherId' | 'sections'>;
+type Overview = Pick<PostSourceOverviewModel, 'postSourceId' | 'name' | 'type' | 'postPublisherId' | 'sections'>;
 type Publisher = Pick<PostPublisherModel, 'id' | 'name'>;
 
 /** The console's sources and publishers the mocked session serves. */
@@ -61,7 +61,7 @@ async function sidebarAt(id: string) {
 const overview = (postPublisherId: string): Overview => ({
   postSourceId: 'afisha-site',
   name: 'Afisha.uz',
-  family: 'site',
+  type: 'web',
   postPublisherId,
   sections: [],
 });

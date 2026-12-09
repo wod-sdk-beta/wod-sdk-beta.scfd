@@ -10,8 +10,7 @@
     <PackageReference Include="xunit.runner.visualstudio" PrivateAssets="all" />
     <ProjectReference Include="../../service/Scfd.Api/Scfd.Api.csproj" />
     <ProjectReference Include="../../packages/Testing/WoW.Two.Sdk.Beta.Be.Scfd.Testing.csproj" />
-    <Compile Include="../Shared/PostSourcePostgres.cs" Link="Shared/PostSourcePostgres.cs" />
-    <Compile Include="../Shared/ModuleSourceDeclarer.cs" Link="Shared/ModuleSourceDeclarer.cs" />
+    <ProjectReference Include="../Shared/Scfd.Tests.Shared.csproj" />
     <Using Include="Xunit" />
   </ItemGroup>
 </Project>

@@ -22,8 +22,10 @@ afterEach(() => {
 const source = {
   postSourceId: 'source-1',
   name: 'Afisha.uz',
-  family: 'site',
-  handle: 'www.afisha.uz',
+  key: 'www_afisha_uz',
+  type: 'web',
+  url: 'https://www.afisha.uz/',
+  readMethod: 'page',
   postPublisherId: 'group-1',
   status: 'healthy',
   postSourceStatus: 'active',

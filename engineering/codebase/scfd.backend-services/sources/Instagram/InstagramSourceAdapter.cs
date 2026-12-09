@@ -17,7 +17,7 @@ public sealed class InstagramSourceAdapter(IOptions<InstagramOptions>? options =
     {
         InstagramOptions settings = options?.Value ?? new();
         bool configured = CanServe(source) && InstagramConfiguration.IsValid(settings);
-        string? postSourceProfile = InstagramPublishers.TryReadPostSourceProfile(source.Handle, out _, out string profile) ? profile : null;
+        string? postSourceProfile = InstagramPublishers.TryReadPostSourceProfile(InstagramPublishers.HandleOf(source.Url), out _, out string profile) ? profile : null;
         return new()
         {
             DisplayName = "Instagram professional publishers",
@@ -47,7 +47,7 @@ public sealed class InstagramSourceAdapter(IOptions<InstagramOptions>? options =
     public Result ValidatePipeline(PostSourceModel source, PipelineScope scope, PipelineLimits limits)
     {
         if (!CanServe(source) || !InstagramPublishers.TryReadProfile(scope.Url, out _, out var profile)
-            || !InstagramPublishers.IsPostSourceMatch(source.Handle, profile) || scope.IsRestrictedToPath || scope.Parameters.Count > 0)
+            || !InstagramPublishers.IsPostSourceMatch(InstagramPublishers.HandleOf(source.Url), profile) || scope.IsRestrictedToPath || scope.Parameters.Count > 0)
             return Result.Fail(RegistrationErrors.Invalid("Instagram pipelines require the source's public publisher profile URL, without query overrides or path restriction."));
         if (limits.PageSize is < 1 or > 50 || limits.MaxPages is < 1 or > PipelineConstants.MaxPagesCap)
             return Result.Fail(RegistrationErrors.Invalid("Instagram page size must be 1–50 and the run page limit 1–100."));
@@ -68,17 +68,14 @@ public sealed class InstagramSourceAdapter(IOptions<InstagramOptions>? options =
     /// <summary>The stable private adapter key.</summary>
     public const string AdapterKey = "instagram-business-discovery";
     /// <inheritdoc />
-    public string Key => AdapterKey;
-    /// <inheritdoc />
-    public PostSourceFamily Family => PostSourceFamily.Instagram;
-    /// <inheritdoc />
-    public bool CanServe(PostSourceModel source) => source.Family == Family
-        && (InstagramPublishers.IsLegacyDomain(source.Handle) || InstagramPublishers.TryReadPostSourceProfile(source.Handle, out _, out _));
+    public string Key => AdapterKey;    /// <inheritdoc />
+    public bool CanServe(PostSourceModel source) => source.Type == PostSourceType.Instagram
+        && (InstagramPublishers.IsLegacyDomain(InstagramPublishers.HandleOf(source.Url)) || InstagramPublishers.TryReadPostSourceProfile(InstagramPublishers.HandleOf(source.Url), out _, out _));
     /// <inheritdoc />
     public AdapterDescriptor Describe(PostSourceModel source) => new()
     {
-        SourceUrl = InstagramPublishers.TryReadPostSourceProfile(source.Handle, out _, out string profile) ? profile : null,
-        HostKey = InstagramPublishers.IsLegacyDomain(source.Handle) ? null : "www.instagram.com",
+        SourceUrl = InstagramPublishers.TryReadPostSourceProfile(InstagramPublishers.HandleOf(source.Url), out _, out string profile) ? profile : null,
+        HostKey = InstagramPublishers.IsLegacyDomain(InstagramPublishers.HandleOf(source.Url)) ? null : "www.instagram.com",
         Steps = [new()
         {
             Key = "enumerate", RoleType = StepRoleType.Enumerate,

@@ -30,8 +30,10 @@ afterEach(() => {
 const source: PostSourceOverviewModel = {
   postSourceId: 'anons',
   name: 'Anons.uz',
-  handle: 'anons.uz',
-  family: 'site',
+  key: 'anons_uz',
+  type: 'web',
+  url: 'https://anons.uz/',
+  readMethod: 'page',
   status: 'healthy',
   postSourceStatus: 'active',
   newPostsDaily: [],

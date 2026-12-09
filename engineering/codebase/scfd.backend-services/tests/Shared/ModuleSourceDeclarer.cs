@@ -3,20 +3,20 @@ using WoW.Two.Sdk.Beta.Be.Foundation.Results;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module.Registration;
 using WoW.Two.Sdk.Beta.Be.Scfd.PostPublishers.Models;
 using WoW.Two.Sdk.Beta.Be.Scfd.Registration;
+using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostSources.Models;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostPublishers.Models;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostSources.Enums;
 using WoW.Two.Sdk.Beta.Be.Scfd.Testing.Registration;
 
-// ReSharper disable once CheckNamespace
 namespace Scfd.Tests.Shared;
 
 /// <summary>Holds the extension a test reaches a registry's code declarations through.</summary>
-internal static class PostSourceDeclarations
+public static class PostSourceDeclarations
 {
     /// <summary>Returns the declarations behind a registry: the fake declares for itself, the module through its internal ones.</summary>
     /// <param name="registry">The registry the test holds.</param>
-    internal static IPostSourceDeclarer Declarer(this IRegistrationBroker registry) => registry switch
+    public static IPostSourceDeclarer Declarer(this IRegistrationBroker registry) => registry switch
     {
         IPostSourceDeclarer declarer => declarer,
         IPostSourceDeclarations declarations => new ModuleSourceDeclarer(declarations),
@@ -25,11 +25,15 @@ internal static class PostSourceDeclarations
 }
 
 /// <summary>Hands a test the module's own source and publisher declarations, the way the test kit's suites reach them.</summary>
-internal sealed class ModuleSourceDeclarer(IPostSourceDeclarations declarations) : IPostSourceDeclarer
+public sealed class ModuleSourceDeclarer : IPostSourceDeclarer
 {
+    private readonly IPostSourceDeclarations declarations;
+
+    internal ModuleSourceDeclarer(IPostSourceDeclarations declarations) => this.declarations = declarations;
+
     /// <summary>Wraps the declarations a host's container holds.</summary>
     /// <param name="services">The container of the module under test.</param>
-    internal static ModuleSourceDeclarer From(IServiceProvider services) =>
+    public static ModuleSourceDeclarer From(IServiceProvider services) =>
         new(services.GetRequiredService<IPostSourceDeclarations>());
 
     /// <inheritdoc />
@@ -42,21 +46,21 @@ internal sealed class ModuleSourceDeclarer(IPostSourceDeclarations declarations)
 }
 
 /// <summary>Hands a test the declarations of an in-process service host, one scope per call: the host's module declares for it.</summary>
-internal sealed class HostSourceDeclarer(IServiceProvider services) : IPostSourceDeclarer
+public sealed class HostSourceDeclarer(IServiceProvider services) : IPostSourceDeclarer
 {
     /// <summary>Declares a source the way a provisioner does, under a publisher named after its handle.</summary>
-    /// <param name="family">The source's family.</param>
-    /// <param name="handle">The source's handle.</param>
-    internal async Task<PostSourceModel> DeclareAsync(PostSourceFamily family, string handle) =>
+    /// <param name="spec">The source's specification.</param>
+    /// <param name="handle">The name the source's publisher is known by.</param>
+    public async Task<PostSourceModel> DeclareAsync(PostSourceSpec spec, string handle) =>
         (await DeclarePostSourceAsync(new PostSourceRegistration
         {
-            Spec = PostSourceSpecs.FromLegacy(family, handle),
+            Spec = spec,
             PostPublisherId = await this.PublisherIdAsync(handle),
         })).ValueOrThrow();
 
     /// <summary>Declares an own-fetch site source the way a provisioner does, under a publisher named after its handle.</summary>
     /// <param name="handle">The source's host name.</param>
-    internal Task<PostSourceModel> DeclareSiteAsync(string handle) => DeclareAsync(PostSourceFamily.Site, handle);
+    public Task<PostSourceModel> DeclareSiteAsync(string handle) => DeclareAsync(PostSourceSpecs.Web(handle, PostSourceReadMethod.Sitemap), handle);
 
     /// <inheritdoc />
     public async Task<Result<PostPublisherModel>> DeclarePostPublisherAsync(PostPublisherSpec spec, CancellationToken cancellationToken = default)

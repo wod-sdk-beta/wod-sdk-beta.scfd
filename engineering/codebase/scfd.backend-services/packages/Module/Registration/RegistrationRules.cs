@@ -9,6 +9,7 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
 using WoW.Two.Sdk.Beta.Be.Scfd.Steps;
 using WoW.Two.Sdk.Beta.Be.Scfd.Tenants;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostPublishers.Models;
+using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostSources.Constants;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostSources.Enums;
 
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Registration;
@@ -27,15 +28,6 @@ internal static partial class RegistrationRules
 
     /// <summary>Names the gate that keeps a declared capability policy well formed.</summary>
     internal const string CapabilityPolicyRule = "capability-policy";
-
-    private static readonly IdnMapping Idn = new();
-
-    /// <summary>Lists the families whose handle is a host.</summary>
-    private static readonly HashSet<PostSourceFamily> WebFamilies =
-    [
-        PostSourceFamily.Page, PostSourceFamily.Structured, PostSourceFamily.Site, PostSourceFamily.Render, PostSourceFamily.Api,
-        PostSourceFamily.Feed, PostSourceFamily.Link, PostSourceFamily.Listing,
-    ];
 
     /// <summary>Normalizes a tenant slug: trimmed, lowercased, letters, digits and inner hyphens.</summary>
     public static (string? Slug, AppError? Error) NormalizeSlug(string? slug)
@@ -77,37 +69,49 @@ internal static partial class RegistrationRules
             : null;
     }
 
-    /// <summary>Normalizes a source handle by family: a host for web families, <c>tg:{username}</c> for Telegram, a
-    /// lowercased handle otherwise.</summary>
-    public static (string? Handle, AppError? Error) NormalizeHandle(PostSourceFamily family, string? handle)
+    /// <summary>Normalizes a source address to its canonical form: an absolute http or https URL with a lowercase host and no
+    /// fragment; a Telegram channel as <c>https://t.me/{channel}</c> without a <c>/s/</c> segment; an Instagram account as
+    /// <c>https://www.instagram.com/{account}/</c>.</summary>
+    /// <param name="type">The source's type.</param>
+    /// <param name="url">The address the source declares.</param>
+    public static (Uri? Url, AppError? Error) NormalizeUrl(PostSourceType type, Uri? url)
     {
-        var value = handle?.Trim() ?? string.Empty;
+        if (url is not { IsAbsoluteUri: true } || url.Scheme is not ("http" or "https"))
+            return (null, RegistrationErrors.Invalid("A source's address is an absolute http or https URL."));
 
-        if (value.Length == 0)
-            return (null, RegistrationErrors.Invalid("A source needs a handle."));
+        var canonical = new UriBuilder(url) { Fragment = string.Empty }.Uri;
+        var segments = canonical.AbsolutePath.Split('/', StringSplitOptions.RemoveEmptyEntries).Select(Uri.UnescapeDataString).ToArray();
+        var host = canonical.IdnHost;
 
-        var normalized = family switch
+        switch (type)
         {
-            _ when WebFamilies.Contains(family) => NormalizeHost(value),
-            PostSourceFamily.Telegram => NormalizeTelegram(value),
-            _ => NormalizePlain(value),
-        };
+            case PostSourceType.Telegram:
+            {
+                var channel = (segments is ["s", { } named, ..] ? named : segments.FirstOrDefault() ?? string.Empty).ToLowerInvariant();
 
-        return normalized is { Length: > 0 and <= PostSourceConstants.MaxHandleLength }
-            ? (normalized, null)
-            : (null, RegistrationErrors.Invalid(family == PostSourceFamily.Telegram
-                ? "A Telegram handle is a public username: 4–32 letters, digits and underscores."
-                : WebFamilies.Contains(family)
-                    ? "A web source's handle is a host name, such as mstar.uz."
-                    : "A source's handle must hold no whitespace."));
+                return host == PostSourceConstants.TelegramHost && TelegramRegex().IsMatch(channel)
+                    ? (new Uri($"https://{PostSourceConstants.TelegramHost}/{channel}"), null)
+                    : (null, RegistrationErrors.Invalid("A Telegram source's address is https://t.me/{channel}: a public username of 4–32 letters, digits and underscores."));
+            }
+            case PostSourceType.Instagram:
+            {
+                var account = (segments.FirstOrDefault() ?? string.Empty).ToLowerInvariant();
+
+                return host is PostSourceConstants.InstagramApexHost or PostSourceConstants.InstagramHost && account.Length > 0
+                    ? (new Uri($"https://{PostSourceConstants.InstagramHost}/{Uri.EscapeDataString(account)}/"), null)
+                    : (null, RegistrationErrors.Invalid("An Instagram source's address is https://www.instagram.com/{account}/."));
+            }
+            default:
+                return canonical.AbsoluteUri.Length <= PostSourceConstants.MaxUrlLength
+                    ? (canonical, null)
+                    : (null, RegistrationErrors.Invalid($"A source's address is at most {PostSourceConstants.MaxUrlLength} characters."));
+        }
     }
 
     /// <summary>Validates the source fields beyond its handle and the gates of a code declaration
     /// (<see cref="ValidateDeclaredPostSource"/>).</summary>
     public static AppError? ValidatePostSource(PostSourceRegistration registration)
     {
-        if (registration.Authority is < 0 or > 100)
-            return RegistrationErrors.Invalid("A source's authority must be 0–100.");
         if (!PostSourceConstants.RetentionClasses.Contains(registration.RetentionClass))
             return RegistrationErrors.Invalid($"The retention class '{registration.RetentionClass}' is not seeded.");
         if (registration.CheckPolicy is { } checkPolicy && !PostSourceConstants.CheckPolicies.Contains(checkPolicy))
@@ -118,17 +122,16 @@ internal static partial class RegistrationRules
 
     /// <summary>Holds a code declaration to the gates the removed registration handler enforced, which no caller can
     /// pass any more: the publisher it names, its robots posture and its capability policy. Every refusal names the source
-    /// (<see cref="SourceKey"/>) and the rule.</summary>
+    /// by its key and the rule.</summary>
     /// <remarks>The handler refused only callers that were not operators. A declaration has no caller, so each gate keeps its
     /// declaration half: the source names a publisher code declared (<see cref="PublisherNamingRule"/>), reads inside
     /// <c>robots.txt</c> with no operator to waive it (<see cref="RobotsIgnoreRule"/>), and carries only a capability policy
     /// that passes <see cref="ValidateCapabilityPolicy"/> (<see cref="CapabilityPolicyRule"/>). The tenant-bound refusal has
     /// nothing left to check: a declaration carries no tenant and no route takes one.</remarks>
     /// <param name="declaration">The declared source.</param>
-    /// <param name="handle">The declaration's handle, normalized.</param>
-    public static AppError? ValidateDeclaredPostSource(PostSourceRegistration declaration, string handle)
+    public static AppError? ValidateDeclaredPostSource(PostSourceRegistration declaration)
     {
-        var key = SourceKey(PostSourceSpecLegacy.FamilyOf(declaration.Spec, declaration.Permission), handle);
+        var key = declaration.Spec.Key;
 
         if (declaration.PostPublisherId == Guid.Empty)
             return RegistrationErrors.Invalid(BreaksRule(key, PublisherNamingRule, "A source names the publisher code declared for it."));
@@ -142,17 +145,11 @@ internal static partial class RegistrationRules
     }
 
     /// <summary>Creates the error for a declaration that names a publisher no code declared.</summary>
-    /// <param name="family">The declared source's family.</param>
-    /// <param name="handle">The declared source's handle, normalized.</param>
+    /// <param name="key">The declared source's key.</param>
     /// <param name="postPublisherId">The identifier no publisher has.</param>
-    public static AppError PublisherNotDeclared(PostSourceFamily family, string handle, Guid postPublisherId) =>
-        AppErrorFactory.NotFound(BreaksRule(SourceKey(family, handle), PublisherNamingRule,
+    public static AppError PublisherNotDeclared(string key, Guid postPublisherId) =>
+        AppErrorFactory.NotFound(BreaksRule(key, PublisherNamingRule,
             $"No publisher declared in code has the id {postPublisherId}."));
-
-    /// <summary>Names a source in a refusal: its family in lower case and its normalized handle, such as <c>site/olx.uz</c>.</summary>
-    /// <param name="family">The source's family.</param>
-    /// <param name="handle">The source's handle, normalized.</param>
-    public static string SourceKey(PostSourceFamily family, string handle) => $"{family.ToString().ToLowerInvariant()}/{handle}";
 
     private static string BreaksRule(string sourceKey, string rule, string reason) =>
         $"The source '{sourceKey}' breaks the declaration rule '{rule}': {reason}";
@@ -426,50 +423,6 @@ internal static partial class RegistrationRules
         WorkType.PostContentProcessing => "Post Content Processing",
         _ => kind.ToString().ToLowerInvariant(),
     };
-
-    private static string? NormalizeHost(string value)
-    {
-        var host = value.Contains("://", StringComparison.Ordinal) && Uri.TryCreate(value, UriKind.Absolute, out var uri)
-            ? uri.Host
-            : value.Split('/', 2)[0].Split(':', 2)[0];
-        host = host.Trim().TrimEnd('.');
-
-        if (host.Length == 0)
-            return null;
-
-        try
-        {
-            host = Idn.GetAscii(host).ToLowerInvariant();
-        }
-        catch (ArgumentException)
-        {
-            return null;
-        }
-
-        return Uri.CheckHostName(host) == UriHostNameType.Dns ? host : null;
-    }
-
-    private static string? NormalizeTelegram(string value)
-    {
-        var name = value.ToLowerInvariant();
-        foreach (var prefix in new[] { "https://t.me/s/", "https://t.me/", "http://t.me/", "t.me/s/", "t.me/", PostSourceConstants.TelegramHandlePrefix, "@" })
-        {
-            if (name.StartsWith(prefix, StringComparison.Ordinal))
-            {
-                name = name[prefix.Length..];
-                break;
-            }
-        }
-
-        name = name.Split('/', 2)[0];
-        return TelegramRegex().IsMatch(name) ? PostSourceConstants.TelegramHandlePrefix + name : null;
-    }
-
-    private static string? NormalizePlain(string value)
-    {
-        var handle = value.TrimStart('@').ToLowerInvariant();
-        return handle.Length > 0 && !handle.Any(char.IsWhiteSpace) ? handle : null;
-    }
 
     [GeneratedRegex("^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?$")]
     private static partial Regex SlugRegex();

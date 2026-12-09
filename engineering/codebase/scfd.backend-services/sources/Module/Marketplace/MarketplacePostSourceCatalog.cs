@@ -66,7 +66,7 @@ public sealed class MarketplacePostSourceCatalog(IRegistrationBroker registry, M
                 continue;
 
             foreach (MarketplaceSite site in profile.Searches.Select(search => search.Site).Distinct())
-                foreach (var source in sources.Where(item => item.Family == MarketplaceProvisioner.FamilyOf(site) && item.Handle == site.Handle))
+                if (MarketplaceProvisioner.FindPostSource(sources, site) is { } source)
                     links.Add(new CatalogPostSourceLink(EntryKey(site.Key), source.Id));
         }
 
@@ -79,8 +79,16 @@ public sealed class MarketplacePostSourceCatalog(IRegistrationBroker registry, M
         return [.. searches.GroupBy(search => search.Site.Key, StringComparer.Ordinal).Select(site => new CatalogEntry
         {
             Key = EntryKey(site.Key), Catalog = CatalogKey, Name = site.First().Site.Name, Type = CatalogType.Listings,
-            Hosts = [.. site.Select(search => new CatalogHost(MarketplaceProvisioner.FamilyOf(search.Site), search.Site.Handle)).Distinct()],
+            Hosts = [.. site.Select(search => HostOf(search.Site)).Distinct()],
             Channels = site.Count(),
         })];
+    }
+
+    /// <summary>Names the host a site's source is read from: its type and address.</summary>
+    private static CatalogHost HostOf(MarketplaceSite site)
+    {
+        var spec = MarketplaceProvisioner.SpecOf(site);
+
+        return new CatalogHost(spec.Type, spec.Url);
     }
 }

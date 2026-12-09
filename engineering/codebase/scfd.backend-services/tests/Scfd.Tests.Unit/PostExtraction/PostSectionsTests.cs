@@ -14,11 +14,11 @@ public sealed class PostSectionsTests
 
     private static readonly PostSourceModel PostSource = new()
     {
+        Key = "test_source", Name = "Test source", ReadMethod = PostSourceReadMethod.Page, Type = PostSourceType.Web, Url = new Uri("https://example.com/"),
         PostPublisherId = Guid.CreateVersion7(),
-        Id = Guid.NewGuid(), Family = PostSourceFamily.Site, Handle = "olx.uz",
-        Posture = default, Permission = default,
+        Id = Guid.NewGuid(), Permission = default,
         IsAiAllowed = true, RobotsPolicyType = RobotsPolicyType.Obey,
-        Authority = 50, RetentionClass = "default", CapabilityPolicy = new(), Status = default,
+        RetentionClass = "default", CapabilityPolicy = new(), Status = default,
         StateSinceUtc = DateTimeOffset.UnixEpoch, CreatedAtUtc = DateTimeOffset.UnixEpoch,
     };
 

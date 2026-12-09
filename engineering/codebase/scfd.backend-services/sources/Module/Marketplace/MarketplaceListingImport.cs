@@ -34,7 +34,7 @@ public sealed class MarketplaceListingImporter(
         if (search is null)
             return Result<CaptureSaveResult>.Fail(AppErrorFactory.NotFound("No marketplace import matches this search."));
         if (!Uri.TryCreate(item.Url, UriKind.Absolute, out var url) || !IsHttps(url)
-            || url.IdnHost != search.Site.Handle && url.IdnHost != "www." + search.Site.Handle)
+            || url.IdnHost != search.Site.Host && url.IdnHost != "www." + search.Site.Host)
             return Invalid("Use an HTTPS listing URL on the selected marketplace.");
 
         var externalId = item.ExternalId?.Trim();
@@ -98,7 +98,7 @@ public sealed class MarketplaceListingImporter(
         var capture = new Capture
         {
             ExternalKey = externalId, Url = canonical, RequestUrl = canonical, FinalUrl = canonical,
-            OriginKey = $"{search.Site.Handle}:ad:{externalId}", CapturedAtUtc = time.GetUtcNow(), PublishedAtUtc = published,
+            OriginKey = $"{search.Site.Host}:ad:{externalId}", CapturedAtUtc = time.GetUtcNow(), PublishedAtUtc = published,
             Body = ReadOnlyMemory<byte>.Empty,
             ContentProjection = JsonSerializer.Serialize(new { canonical, source }),
         };
@@ -121,7 +121,7 @@ public sealed class MarketplaceListingImporter(
 
     private static bool IsListingImage(MarketplaceSite site, string? image) => image is { Length: > 0 and <= 2048 }
         && Uri.TryCreate(image, UriKind.Absolute, out var address) && IsHttps(address)
-        && (address.IdnHost == site.Handle || address.IdnHost.EndsWith("." + site.Handle, StringComparison.Ordinal));
+        && (address.IdnHost == site.Host || address.IdnHost.EndsWith("." + site.Host, StringComparison.Ordinal));
 
     private static Result<CaptureSaveResult> Invalid(string message) => Result<CaptureSaveResult>.Fail(AppErrorFactory.Validation(message));
 }

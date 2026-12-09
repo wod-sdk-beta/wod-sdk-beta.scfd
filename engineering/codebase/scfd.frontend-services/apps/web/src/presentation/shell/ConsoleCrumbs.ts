@@ -23,17 +23,17 @@ export function publisherCrumbOf(publisher: Pick<PostPublisherModel, 'name'>, hr
  * type is labelled by the type.
  */
 export function showsNameBesideGlyph(
-  source: Pick<PostSourceOverviewModel, 'postSourceId' | 'family' | 'postPublisherId'>,
+  source: Pick<PostSourceOverviewModel, 'postSourceId' | 'type' | 'postPublisherId'>,
   publisher: Pick<PostPublisherModel, 'id'> | undefined,
-  overviews: readonly Pick<PostSourceOverviewModel, 'postSourceId' | 'family' | 'postPublisherId'>[],
+  overviews: readonly Pick<PostSourceOverviewModel, 'postSourceId' | 'type' | 'postPublisherId'>[],
 ): boolean {
   if (!publisher || !source.postPublisherId) return true;
-  const method = readMethodOf(source.family);
+  const method = readMethodOf(source.type);
   return overviews.some(
     (other) =>
       other.postSourceId !== source.postSourceId &&
       other.postPublisherId === source.postPublisherId &&
-      readMethodOf(other.family) === method,
+      readMethodOf(other.type) === method,
   );
 }
 
@@ -42,15 +42,15 @@ export function showsNameBesideGlyph(
  * `showsNameBesideGlyph` says so, else the type's label ("Website", "Instagram"). The hover title is always the name.
  */
 export function postSourceCrumbOf(
-  source: Pick<PostSourceOverviewModel, 'postSourceId' | 'name' | 'family' | 'postPublisherId'>,
+  source: Pick<PostSourceOverviewModel, 'postSourceId' | 'name' | 'type' | 'postPublisherId'>,
   publisher: Pick<PostPublisherModel, 'id'> | undefined,
-  overviews: readonly Pick<PostSourceOverviewModel, 'postSourceId' | 'family' | 'postPublisherId'>[],
+  overviews: readonly Pick<PostSourceOverviewModel, 'postSourceId' | 'type' | 'postPublisherId'>[],
   href?: string,
 ): TrailItem {
   return {
-    label: showsNameBesideGlyph(source, publisher, overviews) ? source.name : postSourceTypeLabel(source.family),
+    label: showsNameBesideGlyph(source, publisher, overviews) ? source.name : postSourceTypeLabel(source.type),
     title: source.name,
-    glyph: readMethodOf(source.family),
+    glyph: readMethodOf(source.type),
     ...(href ? { href } : {}),
   };
 }

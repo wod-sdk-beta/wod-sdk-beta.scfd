@@ -7,7 +7,7 @@ import AppLayout from '../src/bootstrap/AppLayout.vue';
 import ConsoleTrail from '../src/presentation/shell/ConsoleTrail.vue';
 import { publisherCrumbOf, showsNameBesideGlyph, postSourceCrumbOf } from '../src/presentation/shell/ConsoleCrumbs';
 
-type Overview = Pick<PostSourceOverviewModel, 'postSourceId' | 'name' | 'family' | 'postPublisherId'>;
+type Overview = Pick<PostSourceOverviewModel, 'postSourceId' | 'name' | 'type' | 'postPublisherId'>;
 type Publisher = Pick<PostPublisherModel, 'id' | 'name'>;
 
 /** The console's sources and publishers the mocked session serves. */
@@ -35,19 +35,14 @@ afterEach(() => {
   world.publishers = [];
 });
 
-const source = (
-  postSourceId: string,
-  name: string,
-  family: Overview['family'],
-  postPublisherId?: string,
-): Overview => ({
+const source = (postSourceId: string, name: string, type: Overview['type'], postPublisherId?: string): Overview => ({
   postSourceId,
   name,
-  family,
+  type,
   ...(postPublisherId ? { postPublisherId } : {}),
 });
 
-/** Afisha holds one website and one Telegram channel; Teplo two Instagram accounts; Domtut a site and a feed. */
+/** Afisha holds one website and one Telegram channel; Teplo two Instagram accounts; Domtut two websites. */
 function seedWorld() {
   world.publishers = [
     { id: 'afisha', name: 'Afisha Media Group' },
@@ -55,14 +50,14 @@ function seedWorld() {
     { id: 'domtut', name: 'Domtut Real Estate' },
   ];
   world.overviews = [
-    source('afisha-site', 'Afisha.uz', 'site', 'afisha'),
+    source('afisha-site', 'Afisha.uz', 'web', 'afisha'),
     source('afisha-tg', 'Afisha on Telegram', 'telegram', 'afisha'),
     source('teplo-main', 'teplo.main', 'instagram', 'teplo'),
     source('teplo-cafe', 'teplo.cafe', 'instagram', 'teplo'),
-    source('domtut-site', 'Domtut.uz', 'site', 'domtut'),
-    source('domtut-feed', 'Domtut feed', 'feed', 'domtut'),
-    source('haven-wiki', 'Haven Wiki', 'site'),
-    source('lost-site', 'Lost Site', 'site', 'deleted-group'),
+    source('domtut-site', 'Domtut.uz', 'web', 'domtut'),
+    source('domtut-feed', 'Domtut feed', 'web', 'domtut'),
+    source('haven-wiki', 'Haven Wiki', 'web'),
+    source('lost-site', 'Lost Site', 'web', 'deleted-group'),
   ];
 }
 
@@ -135,7 +130,7 @@ function phoneCrumbsOf(wrapper: Frame) {
 }
 
 describe('trail crumb rules', () => {
-  const afisha = source('afisha-site', 'Afisha.uz', 'site', 'afisha');
+  const afisha = source('afisha-site', 'Afisha.uz', 'web', 'afisha');
   const siblings = [afisha, source('afisha-tg', 'Afisha on Telegram', 'telegram', 'afisha')];
   const group = { id: 'afisha' };
 
@@ -157,7 +152,7 @@ describe('trail crumb rules', () => {
   });
 
   it('keeps the source name as the label when the group holds another source read the same way', () => {
-    const twin = source('afisha-feed', 'Afisha feed', 'feed', 'afisha');
+    const twin = source('afisha-feed', 'Afisha feed', 'web', 'afisha');
     expect(showsNameBesideGlyph(afisha, group, [...siblings, twin])).toBe(true);
     expect(showsNameBesideGlyph(twin, group, [...siblings, twin])).toBe(true);
     expect(postSourceCrumbOf(afisha, group, [...siblings, twin])).toEqual({
@@ -168,12 +163,12 @@ describe('trail crumb rules', () => {
   });
 
   it('ignores a same-type source that belongs to another group', () => {
-    const elsewhere = source('other-site', 'Other.uz', 'site', 'other');
+    const elsewhere = source('other-site', 'Other.uz', 'web', 'other');
     expect(showsNameBesideGlyph(afisha, group, [...siblings, elsewhere])).toBe(false);
   });
 
   it('keeps the name for a source with no group or an unknown group', () => {
-    const loose = source('loose', 'Loose', 'site');
+    const loose = source('loose', 'Loose', 'web');
     expect(showsNameBesideGlyph(loose, undefined, [loose])).toBe(true);
     expect(showsNameBesideGlyph(afisha, undefined, siblings)).toBe(true);
     expect(postSourceCrumbOf(loose, undefined, [loose])).toEqual({ label: 'Loose', title: 'Loose', glyph: 'site' });

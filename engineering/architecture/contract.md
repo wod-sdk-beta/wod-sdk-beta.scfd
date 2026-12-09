@@ -1,6 +1,6 @@
 # wow-two-sdk-beta.scfd — Contract
 
-*Last updated: 2026-12-06*
+*Last updated: 2026-12-09*
 
 > Everything in `packages/Abstractions`: the registry broker every form implements, and the seams the engine lanes and
 > source readers build against. Interfaces and models only — no DI, options or I/O. Rules:
@@ -19,32 +19,33 @@
 | `IssueApiKeyAsync(tenantId, ApiKeyIssue)` | `IssuedApiKeyModel`: the secret once, `hv_` + 32; only its SHA-256 is kept | `NotFound` tenant · `Validation` name, operator or unknown scope, past expiry |
 | `GetApiKeyAsync(keyId)` · `ListApiKeysAsync(tenantId)` | metadata and prefix, never the secret | `NotFound` |
 | `RevokeApiKeyAsync(tenantId, keyId)` | the key, revoked; idempotent | `NotFound` when the tenant holds no such key |
-| `GetPostSourceAsync(id)` · `ListPostSourcesAsync()` | one · by family and handle | `NotFound` |
-| `UpdatePostSourceAsync(id, PostSourceUpdate)` | `PostSourceModel` with its display `name`, `postPublisherId`, optional master `isPaused` state and `modelProcessing` mode (`off` · `manual` · `auto`; the older `isAiAllowed` sets `auto` or `off`); an omitted value keeps what is stored, a blank name clears it | `NotFound` source, publisher · `Validation` name over 200, `isAiAllowed` disagreeing with `modelProcessing` · `Conflict` master-pause change on an unavailable or retired source |
+| `GetPostSourceAsync(id)` · `ListPostSourcesAsync()` | one · by key | `NotFound` |
+| `UpdatePostSourceAsync(id, PostSourceUpdate)` | `PostSourceModel` with its `name`, `postPublisherId`, optional master `isPaused` state and `modelProcessing` mode (`off` · `manual` · `auto`; the older `isAiAllowed` sets `auto` or `off`); an omitted value keeps what is stored, a blank name is refused | `NotFound` source, publisher · `Validation` blank name or name over 200, `isAiAllowed` disagreeing with `modelProcessing` · `Conflict` master-pause change on an unavailable or retired source |
 | `ListPostPublishersAsync()` | the pool's publishers, by name, each with its `key` | |
 | `DeclarePipelineAsync(PipelineDeclaration)` | `PipelineModel` with its schedule rows; `active` over an open or granted source, else `pendingApproval` | `NotFound` source · `Validation` denied source, schedules, step overrides, limits · `Conflict` same `(source, scope key)` |
 | `GetPipelineAsync(id)` · `ListPipelinesAsync()` | one · oldest first | `NotFound` |
 | `UpdatePipelineAsync(id, PipelineUpdate)` | replaces name, full scope and schedules; sets each limit `Limits` states and keeps the rest; retains IDs/history, lifecycle and queued plans; omitted kinds disabled | `NotFound` pipeline · `Validation` as declaration, `maxPages` outside 1–50 · `Conflict` duplicate scope |
 
-- Normalization: web handles reduce to their IDNA host; Telegram handles become `tg:{username}`; the scope key is `*`
+- Normalization: a source's URL becomes absolute http or https with a lowercase host and no fragment (Telegram `t.me/<channel>`, Instagram `www.instagram.com/<account>`); the scope key is `*`
   for the whole source, else the normalized URL (sorted query, no fragment) and the parameters sorted by name.
-- Posture switches ship permissive (`permission` open, `modelProcessing` `auto`, `robotsPolicy` obey); a
-  ban or a takedown is one row's update. `posture` is required and gates nothing.
+- Switches ship permissive (`permission` open, `modelProcessing` `auto`, `robotsPolicy` obey); a
+  ban or a takedown is one row's update.
 - No contract member, client call, route, verb or console form registers a source (removed 2026-12-06): code declares every
   source. The Module-internal `IPostSourceDeclarations.DeclarePostSourceAsync(PostSourceRegistration)` (the Ocharo and
   marketplace provisioners call it) files the source under the code-declared publisher it names (`PostSourceRegistration.PostPublisherId`,
-  required): `Validation` when none is named, `NotFound` when that publisher is not declared, `Conflict` on a taken handle, and
-  the handle, authority, retention class, check policy and capability policy checks of the old registration still apply.
+  required): `Validation` when none is named, `NotFound` when that publisher is not declared, `Conflict` on a taken key or a taken type and URL, and
+  the key, URL, read method, retention class, check policy and capability policy checks of the old registration still apply.
   Tests seed through the Testing package's `IPostSourceDeclarer` (below).
+- `PostSourceModel` carries the source's `key`, `name` (required), `type`, `url` and `readMethod`; there is no family, handle, posture or authority. The unique keys are `key` and `(type, url)`. Link order has no authority rank: live first, newest, then id (2026-12-09).
 - Every source has a publisher: `PostSourceModel.postPublisherId` is always set and no update clears it. There is no placeholder
-  or site publisher derived from a handle: a declaration names its publisher
+  or site publisher derived from a URL: a declaration names its publisher
   (`../development/source-catalog.md` § Every source has a publisher).
 - The gates the removed registration handler ran are ported onto the declaration (`RegistrationRules.ValidateDeclaredPostSource`):
   `robots-ignore` (every declaration must keep `RobotsPolicy` at Obey; no operator waives it), `capability-policy` (the shape
   check of a declared capability policy), and `publisher-naming` (`Validation` when no publisher is named, `NotFound` when
-  the named one is not declared). The tenant-bound posture refusal has no meaning on a declaration: a declaration has no
+  the named one is not declared). The tenant-bound refusal has no meaning on a declaration: a declaration has no
   caller and no tenant. A provisioner's setup (the boot path that declares a registry) fails on the first breach with the
-  source key and the rule: `The source 'site/olx.uz' breaks the declaration rule 'robots-ignore': ...`.
+  source key and the rule: `The source 'olx_uz_website' breaks the declaration rule 'robots-ignore': ...`.
 - `modelProcessing` (`ModelProcessingModeType`, migration `016`): `off` sends nothing to a model; `manual` queues nothing on
   its own, but a re-run naming posts or listing sources, an eval item or a Post Content Processing stage started by hand may; `auto` also queues on
   every write and lets scheduled Post Content Processing stages run. `PostSourceModel.isAiAllowed` stays on the wire, true unless the mode is
@@ -118,7 +119,7 @@ the step contract. Every type references the BCL and the kernel only.
 
 | Seam | Namespace | Implemented by | Called by |
 |---|---|---|---|
-| `ISourceAdapter` → `AdapterDescriptor` (`StepDescriptor`, plans per `WorkType`, optional `PostSourceMediaHosts` for image domains beyond the source's own host) | `Steps` | Readers lane (generic family adapters) · `sources/*` (named sources) | Engine |
+| `ISourceAdapter` → `AdapterDescriptor` (`StepDescriptor`, plans per `WorkType`, optional `PostSourceMediaHosts` for image domains beyond the source's own host) | `Steps` | Readers lane (generic adapters) · `sources/*` (named sources) | Engine |
 | `IPostSourceConfigurationProvider` → `PostSourceConfigurationModel` | `Sources` | Optional adapter metadata: scope schema and local readiness | Authorized source-capabilities API and shared UI |
 | `IStepBroker.ExecuteAsync(StepItem, IStepContext)` → `StepResult` | `Steps` | the same adapters, one broker per step | Engine |
 | `IStepContext` (`ResolvedPlan`, `Observe(StepSignal)`) | `Steps` | Engine lane (iteration 3) | step brokers |
@@ -575,7 +576,7 @@ stores. Publishers and display names are `IRegistrationBroker`'s; the reading pa
   - `lastRun` is the stage's newest finished run (completed, partial, failed, cancelled, interrupted); `activeRun` is
     its queued, running or paused run. `pending` and `failed` (Post FollowUp Capture only) are the stage list's counts of
     discoveries with `detail_state` `pending` (queued) and `failed` (parked included). A section's `name` is the
-    pipeline's name, else its URL, else the source's name or handle.
+    pipeline's name, else its URL, else the source's name.
   - `attention` holds only problems that need action, danger before warning, then newest `at` first (none last);
     ties keep sections first, in stage order, then the host and runs. A cancelled or interrupted run resolves itself
     and a late schedule shows in the console's header, so neither raises an item:
@@ -664,7 +665,7 @@ operator setup (`Scfd:Sources:Audience` `internal` only):
 
 | Method | Route | Policy | Result |
 |---|---|---|---|
-| GET | `/api/ocharo/post-sources/presets` | operator `tenants:manage` | original preset keys, names, seeds and authority |
+| GET | `/api/ocharo/post-sources/presets` | operator `tenants:manage` | original preset keys, names, seeds |
 | GET | `/api/ocharo/post-sources/registry` | operator `tenants:manage` | `{ format, reviewedOn, postPublishers }`; a read neither provisions nor fetches |
 | POST | `/api/ocharo/post-sources/setup` | operator `tenants:manage` | `{ tenantId, postSources: [{ postSourceKey, seed, postPublisherId, channelId, eventFamily?, postSourceId, pipelineId, subscriptionId }], selectorSubscriptionId?, selectorVersion? }` |
 

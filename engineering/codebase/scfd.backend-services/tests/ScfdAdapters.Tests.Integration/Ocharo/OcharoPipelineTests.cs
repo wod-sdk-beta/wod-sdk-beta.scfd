@@ -1,7 +1,7 @@
 using System.Text;
 using System.Text.Json;
 using AwesomeAssertions;
-using ScfdAdapters.Tests.Shared;
+using Scfd.Tests.Shared;
 using Microsoft.Extensions.DependencyInjection;
 using WoW.Two.Sdk.Beta.Be.Foundation.Results;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources.Fetching;
@@ -54,8 +54,8 @@ public sealed class OcharoPipelineTests
         var festPostSource = Value(await registry.GetPostSourceAsync(fest.PostSourceId));
         var storePostSource = Value(await registry.GetPostSourceAsync(store.PostSourceId));
 
-        (festPostSource.Handle, festPostSource.Name).Should().Be(("teplofest", "Teplo Fest"));
-        (storePostSource.Handle, storePostSource.Name).Should().Be(("teplostore_2022", "Teplo Store"));
+        (festPostSource.Url.AbsolutePath.Trim('/'), festPostSource.Name).Should().Be(("teplofest", "Teplo Fest"));
+        (storePostSource.Url.AbsolutePath.Trim('/'), storePostSource.Name).Should().Be(("teplostore_2022", "Teplo Store"));
         storePostSource.PostPublisherId.Should().Be(festPostSource.PostPublisherId);
         Value(await registry.ListPostPublishersAsync()).Single(publisher => publisher.Id == festPostSource.PostPublisherId)
             .Name.Should().Be("Teplo Store");

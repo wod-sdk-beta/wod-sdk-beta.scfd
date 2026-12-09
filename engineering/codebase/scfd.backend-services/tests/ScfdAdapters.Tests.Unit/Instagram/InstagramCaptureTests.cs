@@ -39,7 +39,7 @@ public sealed class InstagramCaptureTests
         capture.PublishedAtUtc.Should().NotBeNull();
         capture.Warnings.Should().Contain(warning => warning.Contains("publication time"));
 
-        var result = await new RulesPostExtractor().ExtractAsync(capture, new() { Family = PostSourceFamily.Instagram });
+        var result = await new RulesPostExtractor().ExtractAsync(capture, new());
         var envelope = ((WoW.Two.Sdk.Beta.Be.Foundation.Results.Result<PostEnvelope>.Success)result).Value;
         envelope.Type.Should().Be(PostType.Event);
         envelope.Dates.Should().BeEmpty();
@@ -75,7 +75,7 @@ public sealed class InstagramCaptureTests
     public async Task Editorial_and_recap_captions_do_not_enter_the_event_stream(string caption)
     {
         var capture = InstagramCaptureReader.Read(Media(caption, 1), "teplofest", "https://www.instagram.com/teplofest/", DateTimeOffset.UtcNow)!;
-        var result = await new RulesPostExtractor().ExtractAsync(capture, new() { Family = PostSourceFamily.Instagram });
+        var result = await new RulesPostExtractor().ExtractAsync(capture, new());
 
         new OcharoFashionFilter().IsMatch(((WoW.Two.Sdk.Beta.Be.Foundation.Results.Result<PostEnvelope>.Success)result).Value).Should().BeFalse();
     }

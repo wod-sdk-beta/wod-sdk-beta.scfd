@@ -151,8 +151,8 @@ public sealed class PostSourceCatalogBrokerTests
 
         await host.Services.ReconcileScfdPostSourceCatalogAsync(CancellationToken.None);
 
-        (await host.ScalarAsync<string>("SELECT string_agg(handle || '=' || coalesce(catalog_key,'-'), ',' ORDER BY handle) FROM scfd.post_sources"))
-            .Should().Be("anons.uz=test.anons,by-hand.example=-,caex.uz=test.caex,mstar.uz=test.afisha");
+        (await host.ScalarAsync<string>("SELECT string_agg(key || '=' || coalesce(catalog_key,'-'), ',' ORDER BY key) FROM scfd.post_sources"))
+            .Should().Be("anons_uz_source=test.anons,by_hand_example_source=-,caex_uz_source=test.caex,mstar_uz_source=test.afisha");
         (await host.ScalarAsync<string>("SELECT string_agg(key || ':' || is_turned_on || ':' || updated_by, ',' ORDER BY key) FROM scfd.catalog_sources"))
             .Should().Be("test.afisha:true:existing,test.anons:false:test,test.caex:true:existing", "an existing record, the off one included, never changes");
 

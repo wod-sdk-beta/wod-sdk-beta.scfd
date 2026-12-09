@@ -2,7 +2,6 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Testing.Registration;
 using Scfd.Tests.Shared;
 using System.Text;
 using AwesomeAssertions;
-using ScfdAdapters.Tests.Shared;
 using Microsoft.Extensions.DependencyInjection;
 using WoW.Two.Sdk.Beta.Be.Foundation.Results;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources.Fetching;
@@ -166,15 +165,14 @@ public sealed class TelegramPipelineTests
             Value(await registry.RegisterTenantAsync(new() { Slug = "telegram-fixture", Name = "Telegram fixture", IsPlatformCredentialsAllowed = false }));
             var source = Value(await registry.Declarer().DeclarePostSourceAsync(new()
             {
-                Spec = PostSourceSpecs.FromLegacy(PostSourceFamily.Telegram, "demo_channel"),
+                Spec = PostSourceSpecs.Telegram("demo_channel"),
                 PostPublisherId = await registry.Declarer().PublisherIdAsync("demo_channel"),
                 ModelProcessingModeType = ModelProcessingModeType.Off,
                 RobotsPolicyType = RobotsPolicyType.Obey,
-                Authority = 80,
                 CheckPolicy = "none",
             }));
 
-            source.Handle.Should().Be("tg:demo_channel");
+            source.Url.AbsoluteUri.Should().Be("https://t.me/demo_channel");
 
             var pipeline = Value(await registry.DeclarePipelineAsync(new()
             {

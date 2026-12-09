@@ -220,7 +220,7 @@ public sealed class OcharoPostSourcesTests
 
         Value(await registry.ListPostPublishersAsync()).Select(publisher => publisher.Name).Should().Equal(
             "Afisha Uzbekistan", "ANONS Uzbekistan", "CAEx Uzbekistan", "Uzexpocentre");
-        Value(await registry.ListPostSourcesAsync()).Select(source => (source.Handle, source.Name)).Should().BeEquivalentTo(
+        Value(await registry.ListPostSourcesAsync()).Select(source => (source.Url.IdnHost, source.Name)).Should().BeEquivalentTo(
         [
             ("www.afisha.uz", "Afisha"), ("anons.uz", "ANONS"), ("caexuzbekistan.com", "CAEx Calendar"),
             ("caex-barakafriday.com", "CAEx Baraka Friday"), ("www.uzexpocentre.uz", "Uzexpocentre"),

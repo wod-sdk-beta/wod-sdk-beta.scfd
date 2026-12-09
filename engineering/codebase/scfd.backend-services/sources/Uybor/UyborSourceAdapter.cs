@@ -29,12 +29,9 @@ public sealed class UyborSourceAdapter : ISourceAdapter, IPostSourceConfiguratio
     public string Key => "uybor-uz";
 
     /// <inheritdoc />
-    public PostSourceFamily Family => PostSourceFamily.Site;
-
-    /// <inheritdoc />
     public bool CanServe(PostSourceModel source)
     {
-        return PostSourceSpecLegacy.IsWeb(source.Family) && source.Handle == Host;
+        return source.Type == PostSourceType.Web && source.Url?.IdnHost == Host;
     }
 
     /// <inheritdoc />

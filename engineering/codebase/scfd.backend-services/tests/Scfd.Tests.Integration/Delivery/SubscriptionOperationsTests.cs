@@ -89,7 +89,7 @@ public sealed class SubscriptionOperationsTests
         caex.SelectorVerdictType.Should().Be(SelectorVerdictType.NoMatch);
         caex.Clauses.Should().Equal("no-subject");
         caex.Title.Should().Be("Build & Co");
-        caex.PostSource.Should().Be("site/mstar.uz");
+        caex.PostSource.Should().Be("mstar_uz_source");
         caex.SubjectType.Should().Be("event");
         caex.Domains.Should().Equal("business-and-finance");
         caex.Topics.Should().Equal("building-materials");

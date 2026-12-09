@@ -1,6 +1,6 @@
 # Source catalog
 
-*Last updated: 2026-12-08*
+*Last updated: 2026-12-09*
 
 Each SCFD instance chooses which registered sources it ever uses. The image ships every registered source (the Ocharo
 registry, the marketplace sites); the instance's own database records which of them are turned on. The console's
@@ -49,7 +49,7 @@ site, channel, or feed from which SCFD collects that material. OLX is the publis
   source completely, we do it by code now"; "every source must have a publisher so we won't have a logic of placeholder
   publisher at all"). `PostSourceRegistration.PostPublisherId` is required: the Module-internal declare
   (`IPostSourceDeclarations.DeclarePostSourceAsync`) fails with a validation error when none is named and with not found
-  when that publisher is not declared, and no publisher is derived from a handle. The old derivation (the handle as name,
+  when that publisher is not declared, and no publisher is derived from a URL. The old derivation (the handle as name,
   its snake_case slug as key) and its helper `RegistrationRules.SitePublisher` are gone; migration 055 filed the sources
   that stood without a publisher under their site's publisher once, and stays applied.
 - **Key.** The publisher's logical registry identity. The registry supplies up to 64 characters in lowercase
@@ -83,50 +83,35 @@ A registry groups each source under its owning publisher. `PostSourceSpec` carri
 The validator also checks the key's, the publisher key's and the name's shape and bounds, and that the read method is a
 defined value for every type.
 
-Every source states its read method, a named-reader source included. A named web reader claims a web source by its host,
-whichever web family the read method stores it under; it does not look at the read method. So Uybor and Joymee state
-`Api`, the other named web readers state `Page`, a generic site states `Sitemap`, Telegram states `Page` (the public
-`t.me/s` preview) and Instagram states `Api` (Business Discovery).
+Every source states its read method, a named-reader source included. A named web reader claims a web source by its host;
+it does not look at the read method. So Uybor and Joymee state `Api`, the other named web readers state `Page`, a generic
+site states `Sitemap`, Telegram states `Page` (the public `t.me/s` preview) and Instagram states `Api` (Business
+Discovery).
 
-In SCFD, `scfd.post_sources.id` is the source's UUID and `post_publisher_id` is required. The table's unique
-`(family, handle)` pair identifies a source across the host. SCFD stores the name in `display_name` and uses the handle as the
-display fallback. Migration 053 bounds the handle and name at 255 and 200 characters. The EF mapping uses
-`PostSourceConstants.MaxHandleLength` and `PostSourceSpecConstants.MaxNameLength`. SCFD does not store the key yet.
+In SCFD, `scfd.post_sources.id` is the source's UUID and `post_publisher_id` is required. The stored source carries the
+spec's fields: `key` (unique), `name` (required), `type`, `url` (the canonical absolute URI) and `read_method`. The unique
+`(type, url)` pair identifies the address across the host, so two sources cannot read the same address. The EF mapping
+widths come from `PostSourceConstants`, the one constants class the spec validator and the entity share.
 
-### Temporary mapping to the stored family, handle and posture
+Registration normalizes the URL by type (absolute http or https, lowercase host, no fragment; Telegram `t.me/<channel>`
+without a `/s/` segment; Instagram `www.instagram.com/<account>`) and validates the supplied name and host settings
+before writing. It stages the source and its passive sections in one unit of work. A repeated key produces a conflict
+that names the key, and a repeated type and URL produces a conflict that names the address.
+`PostSourceModel` carries the registered source and its host state to SCFD clients.
 
-The stored source keeps the legacy family, handle and posture until the entity layer stores the type, URL,
-read method and render flag. The registration boundary, the module's declare path and `FakeRegistrationBroker`, maps the
-spec and the registration's `Permission` through one class, [PostSourceSpecLegacy](../codebase/scfd.backend-services/packages/Abstractions/Sources/PostSourceSpecLegacy.cs),
-and then normalizes the handle as before. Remove the class when the entity layer stores the new fields.
+An import-only marketplace site is a `Web` source registered with `Permission.Restricted`. The permission stays as it is
+until the permission pass (developer, 2026-12-09: "we'll get to permissions and we may change them").
 
-| Stored | Rule |
-|---|---|
-| Family | `Manual` for a `Web` source registered with `Permission.Restricted`, the import-only marketplace sites. Any other source of a non-web type gives that type's family (`Telegram`, `Instagram`, `X`, `Facebook`, `Whatsapp`, `Youtube`, `Threads`, `Tiktok`). Any other web source gives `Page`, `Site`, `Feed` or `Api` for the read method `Page`, `Sitemap`, `Feed` or `Api`. No source gives `Intake`. |
-| Handle | The URL's host for a web source; `tg:` and the channel name for Telegram, without a `/s/` segment; the first path segment of the URL for any other type; the key when the URL is not absolute. |
-| Posture | `ConsentedIntake` for a `Web` source registered with `Permission.Restricted`, `Official` for Instagram, otherwise `OwnFetch`. The media-copy rule and the marketplace import-only check read it. |
+A page that carries JSON-LD is declared as `ReadMethod.Page`. The generic readers choose by the fetched document and the
+source's read method, and the JSON-LD reader runs before the page reader, so a `Page` source reads JSON-LD when a page
+carries it.
 
-The permission carries the import-only case because the unique `(family, handle)` index must keep BirBir's import and
-collection sources in different families.
-
-`Structured` is no longer a declarable family: a page that carries JSON-LD is declared as `ReadMethod.Page`. The generic
-readers choose by the fetched document, not by family, and the JSON-LD reader runs before the page reader for every
-family, so a `Page` source reads JSON-LD when a page carries it. A row stored as `Structured` keeps its adapter,
-`generic-structured`, and keeps working.
-
-The Marketplace setup declares each site as a web source at `https://{site.Handle}/` with the site's read method (`Api`
-for Joymee and Uybor, `Page` for the others); an import-only site registers with `Permission.Restricted`, which stores
-it as `Manual`. The Ocharo setup maps each profile's family to the new shape: `Site` is a web source read by `Sitemap`
-for the `generic-site` profile and by `Page` for a named reader, `Structured` and `Page` read as `Page`, `Feed` as
-`Feed`, `Render` has no specification because the reader finds a JavaScript-only page while reading it, `Telegram` reads
-as `Page` at `https://t.me/{name}` and `Instagram` as `Api` at `https://www.instagram.com/{name}/`. Both look up a
-source by the family its specification maps to, so a named-reader site stores `Page` or `Api`, not `Site`, and a
-`Structured` profile stores `Page`.
-
-Registration normalizes handles by family and validates the supplied name and host settings before writing. It stages
-the source and its passive sections in one unit of work. A repeated family and handle produces a conflict.
-`PostSourceModel` carries the registered source and its host state to SCFD clients. A TikTok source needs a
-`tiktok` label in the `post_source_family` store type, which no migration adds yet.
+The Marketplace setup declares each site as a web source at `https://{site host}/` with the site's read method (`Api`
+for Joymee and Uybor, `Page` for the others); an import-only site registers with `Permission.Restricted`. The Ocharo
+setup declares each profile as a web source read by `Sitemap` for the `generic-site` profile and by `Page` for a named
+reader, a Telegram source at `https://t.me/{name}` read by `Page` and an Instagram source at
+`https://www.instagram.com/{name}/` read by `Api`. `Render` has no specification because the reader finds a JavaScript-only
+page while reading it.
 
 ## Publisher registration today
 
@@ -241,8 +226,8 @@ it, and every gate reads it when it acts, not when the work was queued.
 
 ## Defaults
 
-- Existing sources stay on: at boot, each catalog stamps `catalog_key` on the sources it set up, matched by family and
-  handle, and writes `on` (`updated_by` `existing`) for each stamped key with no record. An existing
+- Existing sources stay on: at boot, each catalog stamps `catalog_key` on the sources it set up, matched by key or by type and
+  URL, and writes `on` (`updated_by` `existing`) for each stamped key with no record. An existing
   record never changes, and a rerun changes nothing.
 - On `harvest-dev`, Afisha, ANONS, CAEx, Uzexpocentre and Haven's listing sites therefore stay on.
 - A fresh instance starts with every entry `new`.

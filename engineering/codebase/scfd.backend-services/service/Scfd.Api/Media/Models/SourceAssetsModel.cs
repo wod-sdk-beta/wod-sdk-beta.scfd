@@ -6,11 +6,11 @@ internal sealed record SourceAssetsModel
     /// <summary>Gets the source.</summary>
     public required Guid PostSourceId { get; init; }
 
-    /// <summary>Gets the source's handle.</summary>
-    public required string Handle { get; init; }
+    /// <summary>Gets the source's key.</summary>
+    public required string Key { get; init; }
 
-    /// <summary>Gets the source's family.</summary>
-    public required string Family { get; init; }
+    /// <summary>Gets the source's type: the stored label, such as <c>web</c>.</summary>
+    public required string Type { get; init; }
 
     /// <summary>Gets what the store holds for the source.</summary>
     public required AssetsModel Assets { get; init; }

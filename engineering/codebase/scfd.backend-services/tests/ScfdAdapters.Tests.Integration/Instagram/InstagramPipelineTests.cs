@@ -6,7 +6,6 @@ using System.Net.Http.Headers;
 using System.Text;
 using System.Text.Json;
 using AwesomeAssertions;
-using ScfdAdapters.Tests.Shared;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Time.Testing;
@@ -483,7 +482,7 @@ public sealed class InstagramPipelineTests
             var tenant = Value(await registry.RegisterTenantAsync(new TenantRegistration { Slug = "generic-instagram", Name = "Generic Instagram consumer" }));
             var source = Value(await registry.Declarer().DeclarePostSourceAsync(new PostSourceRegistration
             {
-                Spec = PostSourceSpecs.FromLegacy(PostSourceFamily.Instagram, "www.instagram.com"),
+                Spec = PostSourceSpecs.Instagram("www.instagram.com"),
                 PostPublisherId = await registry.Declarer().PublisherIdAsync("www.instagram.com"),
                 IsAiAllowed = false,
                 CheckPolicy = "none",
@@ -535,7 +534,7 @@ public sealed class InstagramPipelineTests
             var registry = Services.GetRequiredService<IRegistrationBroker>();
             var source = Value(await registry.Declarer().DeclarePostSourceAsync(new()
             {
-                Spec = PostSourceSpecs.FromLegacy(PostSourceFamily.Instagram, username),
+                Spec = PostSourceSpecs.Instagram(username),
                 PostPublisherId = await registry.Declarer().PublisherIdAsync(username),
                 IsAiAllowed = false,
                 CheckPolicy = "none",

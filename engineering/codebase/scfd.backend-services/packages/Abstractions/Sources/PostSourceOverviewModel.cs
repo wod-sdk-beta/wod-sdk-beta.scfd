@@ -8,14 +8,20 @@ public sealed record PostSourceOverviewModel
     /// <summary>Gets the source's identifier.</summary>
     public required Guid PostSourceId { get; init; }
 
-    /// <summary>Gets the display name, else the handle.</summary>
+    /// <summary>Gets the source's name.</summary>
     public required string Name { get; init; }
 
-    /// <summary>Gets the kind of origin the source is.</summary>
-    public required PostSourceFamily Family { get; init; }
+    /// <summary>Gets the source's unique snake_case key.</summary>
+    public required string Key { get; init; }
 
-    /// <summary>Gets the source's normalized identity.</summary>
-    public required string Handle { get; init; }
+    /// <summary>Gets the source's type: the platform it publishes on.</summary>
+    public required PostSourceType Type { get; init; }
+
+    /// <summary>Gets the source's canonical address.</summary>
+    public required Uri Url { get; init; }
+
+    /// <summary>Gets the way the source is read.</summary>
+    public required PostSourceReadMethod ReadMethod { get; init; }
 
     /// <summary>Gets the catalog entry the source was set up for; null for a source registered by hand.</summary>
     public string? CatalogKey { get; init; }

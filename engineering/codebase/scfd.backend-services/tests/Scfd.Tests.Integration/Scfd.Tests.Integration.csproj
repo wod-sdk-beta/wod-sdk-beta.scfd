@@ -25,11 +25,10 @@
     <ProjectReference Include="..\..\packages\Module\WoW.Two.Sdk.Beta.Be.Scfd.Module.csproj" />
     <ProjectReference Include="..\..\packages\Testing\WoW.Two.Sdk.Beta.Be.Scfd.Testing.csproj" />
     <ProjectReference Include="..\..\sources\OlxAdapter\WoW.Two.Sdk.Beta.Be.ScfdAdapters.Olx.csproj" />
+    <ProjectReference Include="..\Shared\Scfd.Tests.Shared.csproj" />
   </ItemGroup>
 
   <ItemGroup>
-    <Compile Include="..\Shared\PostgresServer.cs" Link="Shared\PostgresServer.cs" />
-    <Compile Include="..\Shared\ModuleSourceDeclarer.cs" Link="Shared\ModuleSourceDeclarer.cs" />
     <Using Include="Xunit" />
   </ItemGroup>
 

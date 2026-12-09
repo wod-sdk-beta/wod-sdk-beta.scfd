@@ -252,7 +252,6 @@ public sealed class ScfdEngine(
                     {
                         Result<PostEnvelope> extraction = await extractor.ExtractAsync(capture, new ExtractionRequest
                         {
-                            Family = claim.Frozen.PostSource.Family,
                             AiModeType = AiModeType.Off,
                             IsAiAllowed = false,
                             IsAiWithinBudget = false,

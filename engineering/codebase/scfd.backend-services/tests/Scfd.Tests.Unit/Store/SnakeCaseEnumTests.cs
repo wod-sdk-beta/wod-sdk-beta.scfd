@@ -10,17 +10,16 @@ namespace Scfd.Tests.Unit.Store;
 public sealed class SnakeCaseEnumTests
 {
     [Theory]
-    [InlineData(PostSourcePosture.LicensedProvider, "licensed_provider")]
+    [InlineData(PostSourceType.YouTube, "you_tube")]
     [InlineData(PostSourceStatus.PreviewUnavailable, "preview_unavailable")]
-    [InlineData(PostSourceFamily.Whatsapp, "whatsapp")]
-    [InlineData(PostSourceFamily.X, "x")]
+    [InlineData(PostSourceType.WhatsApp, "whats_app")]
+    [InlineData(PostSourceType.TikTok, "tik_tok")]
     public void ToText_ShouldWriteSnakeCase_WhenTheNameHasSeveralWords(Enum value, string expected)
     {
         var text = value switch
         {
-            PostSourcePosture posture => SnakeCaseEnum<PostSourcePosture>.ToText(posture),
+            PostSourceType type => SnakeCaseEnum<PostSourceType>.ToText(type),
             PostSourceStatus state => SnakeCaseEnum<PostSourceStatus>.ToText(state),
-            PostSourceFamily family => SnakeCaseEnum<PostSourceFamily>.ToText(family),
             _ => throw new ArgumentOutOfRangeException(nameof(value)),
         };
 

@@ -4,6 +4,7 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Delivery;
 using WoW.Two.Sdk.Beta.Be.Scfd.Extraction;
 using WoW.Two.Sdk.Beta.Be.Scfd.Pipelines;
 using WoW.Two.Sdk.Beta.Be.Scfd.Posts;
+using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostSources.Constants;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources.Readers;
 using WoW.Two.Sdk.Beta.Be.Scfd.Registration;
 using WoW.Two.Sdk.Beta.Be.Scfd.Runs;
@@ -87,9 +88,11 @@ public sealed class FakePostSourceOverviewBroker(
             overviews.Add(new PostSourceOverviewModel
             {
                 PostSourceId = source.Id,
-                Name = source.Name ?? source.Handle,
-                Family = source.Family,
-                Handle = source.Handle,
+                Name = source.Name,
+                Key = source.Key,
+                Type = source.Type,
+                Url = source.Url,
+                ReadMethod = source.ReadMethod,
                 CatalogKey = source.CatalogKey,
                 PostPublisherId = source.PostPublisherId,
                 Status = state,
@@ -147,7 +150,7 @@ public sealed class FakePostSourceOverviewBroker(
             var url = string.IsNullOrWhiteSpace(pipeline.Scope.Url) ? null : pipeline.Scope.Url;
             sections.Add(new PostSourceSummarySectionModel
             {
-                PipelineId = pipeline.Id, Name = pipeline.Name ?? url ?? source.Name ?? source.Handle, Url = url,
+                PipelineId = pipeline.Id, Name = pipeline.Name ?? url ?? source.Name, Url = url,
                 Subscribers = subscriptions.Count(subscription => subscription.PipelineId == pipeline.Id), Stages = stages,
             });
         }
@@ -343,13 +346,13 @@ public sealed class FakePostSourceOverviewBroker(
         if (pipeline.Status != PipelineStatus.Active || !PostSourceCollectionSelection.CanRead(source))
             return false;
 
-        var generic = source.Family is PostSourceFamily.Site or PostSourceFamily.Page or PostSourceFamily.Structured or PostSourceFamily.Feed or PostSourceFamily.Link;
+        var generic = source.Type == PostSourceType.Web && source.ReadMethod is PostSourceReadMethod.Sitemap or PostSourceReadMethod.Page or PostSourceReadMethod.Feed;
         return stage switch
         {
             WorkType.PostFollowUpCapture => generic,
-            WorkType.PostPreviewCapture => source.Family == PostSourceFamily.Site && pipeline.Scope.Parameters.Count == 0
+            WorkType.PostPreviewCapture => source.Type == PostSourceType.Web && source.ReadMethod == PostSourceReadMethod.Sitemap && pipeline.Scope.Parameters.Count == 0
                 && (string.IsNullOrWhiteSpace(pipeline.Scope.Url)
-                    || string.Equals(pipeline.Scope.Url, $"https://{source.Handle}/sitemap.xml", StringComparison.OrdinalIgnoreCase)),
+                    || string.Equals(pipeline.Scope.Url, $"https://{source.Url.IdnHost}/sitemap.xml", StringComparison.OrdinalIgnoreCase)),
             WorkType.PostContentProcessing => true,
             _ => false,
         };

@@ -109,7 +109,7 @@ describe('SCFD console client', () => {
       name: 'Afisha',
       description: null,
       type: 'events',
-      hosts: [{ family: 'site', handle: 'www.afisha.uz' }],
+      hosts: [{ type: 'web', url: 'https://www.afisha.uz/' }],
       channels: 4,
       status: 'new',
       updatedAtUtc: null,

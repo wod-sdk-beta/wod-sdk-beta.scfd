@@ -16,7 +16,7 @@ afterEach(() => {
 const source = {
   postSourceId: 'instagram',
   name: 'Teplo Store',
-  family: 'instagram',
+  type: 'instagram',
   sections: [],
 } as unknown as PostSourceOverviewModel;
 

@@ -21,7 +21,7 @@ public interface IPostSourceCatalog
     /// <returns>The sources the entry covers after the call; a failure carries the reason, and the caller records nothing.</returns>
     Task<Result<CatalogSetUp>> SetUpAsync(string entryKey, CancellationToken cancellationToken = default);
 
-    /// <summary>Finds the stored sources that belong to this catalog's entries, by family and handle in the containers the
+    /// <summary>Finds the stored sources that belong to this catalog's entries, by key, else by type and address, in the containers the
     /// catalog's setup uses; it reads and writes nothing else.</summary>
     /// <param name="cancellationToken">The token that cancels the call.</param>
     /// <returns>One link per source and entry; a source no entry names is left out.</returns>
@@ -46,7 +46,7 @@ public sealed record CatalogEntry
     /// <summary>Gets what the entry collects.</summary>
     public required CatalogType Type { get; init; }
 
-    /// <summary>Gets the hosts the entry's sources read, one per family and handle.</summary>
+    /// <summary>Gets the hosts the entry's sources read, one per type and address.</summary>
     public required IReadOnlyList<CatalogHost> Hosts { get; init; }
 
     /// <summary>Gets how many channels or searches turn on and off with the entry.</summary>
@@ -63,10 +63,10 @@ public enum CatalogType
     Listings,
 }
 
-/// <summary>Represents a host a catalog entry reads: the family and handle its source row carries.</summary>
-/// <param name="Family">The kind of origin.</param>
-/// <param name="Handle">The source's normalized identity: a host, or an account username.</param>
-public sealed record CatalogHost(PostSourceFamily Family, string Handle);
+/// <summary>Represents a host a catalog entry reads: the type and address its source row carries.</summary>
+/// <param name="Type">The platform the source publishes on.</param>
+/// <param name="Url">The source's canonical address.</param>
+public sealed record CatalogHost(PostSourceType Type, Uri Url);
 
 /// <summary>Represents the sources one entry covers after its set-up.</summary>
 /// <param name="PostSourceIds">The sources, one per host the set-up created or found.</param>

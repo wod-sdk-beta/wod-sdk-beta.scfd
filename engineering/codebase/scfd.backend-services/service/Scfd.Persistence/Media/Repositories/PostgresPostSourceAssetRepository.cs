@@ -3,6 +3,7 @@ using Scfd.Domain.Media.Models;
 using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module;
+using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostSources.Constants;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
 
 namespace Scfd.Persistence.Media.Repositories;
@@ -16,15 +17,16 @@ public sealed class PostgresPostSourceAssetRepository([FromKeyedServices(ScfdMod
     /// <inheritdoc />
     public async Task QueueMissingAsync(IReadOnlyCollection<PostSourceMediaRule> rules, CancellationToken ct)
     {
+        // The source's own host comes from its URL; a web source's favicon is read from that host's root.
         // A declared domain matches only a plain https authority (letters, digits, dots and hyphens), so a URL with
         // userinfo or an explicit port never reads as a host.
         await using var connection = await database.OpenConnectionAsync(ct);
-        await using var command = new NpgsqlCommand("""
+        await using var command = new NpgsqlCommand($"""
             INSERT INTO scfd.source_assets(id,post_source_id,kind,origin_url)
-            SELECT scfd.new_uuid_v7(),s.id,'favicon','https://' || s.handle || '/'
-            FROM scfd.post_sources s
-            WHERE s.family IN ('site','page','structured','render','api','feed','listing') AND s.status='active'
-                AND s.permission IN ('open','granted') AND s.posture='own_fetch'
+            SELECT scfd.new_uuid_v7(),s.id,'favicon','https://' || sh.host || '/'
+            FROM scfd.post_sources s CROSS JOIN LATERAL (SELECT {HostOf("s")} AS host) sh
+            WHERE s.type='web' AND sh.host IS NOT NULL AND s.status='active'
+                AND s.permission IN ('open','granted')
                 AND EXISTS (SELECT 1 FROM scfd.pipelines p WHERE p.post_source_id=s.id)
             ON CONFLICT DO NOTHING;
 
@@ -37,6 +39,7 @@ public sealed class PostgresPostSourceAssetRepository([FromKeyedServices(ScfdMod
                 SELECT DISTINCT l.post_source_id,m.value->>'url' AS url
                 FROM scfd.posts p JOIN scfd.post_links l ON l.post_id=p.id
                 JOIN scfd.post_sources s ON s.id=l.post_source_id
+                CROSS JOIN LATERAL (SELECT {HostOf("s")} AS host) sh
                 LEFT JOIN limits lim ON lim.post_source_id=s.id
                 CROSS JOIN LATERAL jsonb_array_elements(CASE WHEN jsonb_typeof(p.base->'media')='array'
                     THEN p.base->'media' ELSE '[]'::jsonb END) WITH ORDINALITY m(value,position)
@@ -46,11 +49,11 @@ public sealed class PostgresPostSourceAssetRepository([FromKeyedServices(ScfdMod
                     AND l.first_seen_at >= (SELECT collect_after FROM scfd.source_image_policy WHERE is_singleton)
                     AND m.value->>'type'='image' AND m.position<=COALESCE(lim.max_images,@images)
                     AND length(m.value->>'url')<=2000
-                    AND ((s.family IN ('site','page','structured','render','api','feed','listing') AND s.posture='own_fetch'
-                            AND (starts_with(m.value->>'url','https://' || s.handle || '/')
+                    AND ((s.type<>'instagram' AND sh.host IS NOT NULL
+                            AND (starts_with(m.value->>'url','https://' || sh.host || '/')
                                 OR EXISTS (SELECT 1 FROM rules r WHERE r.post_source_id=s.id
                                     AND (h.host=r.domain OR right(h.host,length(r.domain)+1)='.' || r.domain))))
-                        OR (s.family='instagram' AND s.posture='official'
+                        OR (s.type='instagram'
                             AND m.value->>'url' ~* '^https://([a-z0-9-]+\.)+(cdninstagram\.com|fbcdn\.net)(:443)?/'
                             AND position('access_token' in lower(m.value->>'url'))=0))
             )
@@ -70,17 +73,16 @@ public sealed class PostgresPostSourceAssetRepository([FromKeyedServices(ScfdMod
     public async Task<PostSourceAsset?> ClaimAsync(IReadOnlyCollection<PostSourceMediaRule> rules, CancellationToken ct)
     {
         await using var connection = await database.OpenConnectionAsync(ct);
-        await using var command = new NpgsqlCommand("""
+        await using var command = new NpgsqlCommand($"""
             WITH limits AS (
                 SELECT r.post_source_id,min(r.max_images) AS max_images
                 FROM unnest(@rule_sources,@rule_domains,@rule_limits) AS r(post_source_id,domain,max_images) GROUP BY r.post_source_id
             ), next AS (
-                SELECT a.id,s.handle,s.family FROM scfd.source_assets a JOIN scfd.post_sources s ON s.id=a.post_source_id
-                LEFT JOIN scfd.host_state h ON h.host_key=CASE WHEN s.family='instagram' THEN 'www.instagram.com' ELSE s.handle END
+                SELECT a.id,sh.host,s.type='instagram' AS is_instagram FROM scfd.source_assets a JOIN scfd.post_sources s ON s.id=a.post_source_id
+                CROSS JOIN LATERAL (SELECT {HostOf("s")} AS host) sh
+                LEFT JOIN scfd.host_state h ON h.host_key=sh.host
                 WHERE a.file_id IS NULL AND a.retry_at<=now() AND s.status='active'
-                    AND s.permission IN ('open','granted')
-                    AND ((s.family IN ('site','page','structured','render','api','feed','listing') AND s.posture='own_fetch')
-                        OR (s.family='instagram' AND s.posture='official' AND a.kind='image'))
+                    AND s.permission IN ('open','granted') AND sh.host IS NOT NULL
                     AND (a.kind='favicon' OR EXISTS (
                         SELECT 1 FROM scfd.posts p JOIN scfd.post_links l ON l.post_id=p.id
                         CROSS JOIN LATERAL jsonb_array_elements(CASE WHEN jsonb_typeof(p.base->'media')='array'
@@ -99,16 +101,20 @@ public sealed class PostgresPostSourceAssetRepository([FromKeyedServices(ScfdMod
                 LIMIT 1 FOR UPDATE OF a SKIP LOCKED
             )
             UPDATE scfd.source_assets a SET retry_at=now()+interval '15 minutes'
-            FROM next WHERE a.id=next.id RETURNING a.id,a.post_source_id,a.kind,a.origin_url,next.handle,next.family::text
+            FROM next WHERE a.id=next.id RETURNING a.id,a.post_source_id,a.kind,a.origin_url,next.host,next.is_instagram
             """, connection);
         command.Parameters.AddWithValue("images", PostSourceConstants.MaxPostImages);
         AddRules(command, rules);
         await using var reader = await command.ExecuteReaderAsync(ct);
 
         return await reader.ReadAsync(ct)
-            ? new PostSourceAsset(reader.GetGuid(0), reader.GetGuid(1), reader.GetString(2) == "favicon", reader.GetString(3), reader.GetString(4), reader.GetString(5) == "instagram")
+            ? new PostSourceAsset(reader.GetGuid(0), reader.GetGuid(1), reader.GetString(2) == "favicon", reader.GetString(3), reader.GetString(4), reader.GetBoolean(5))
             : null;
     }
+
+    /// <summary>Returns the SQL that reads a source's own host from its URL: lower case, without userinfo or port; null for a URL with no host.</summary>
+    /// <param name="alias">The alias of the <c>scfd.post_sources</c> row.</param>
+    private static string HostOf(string alias) => $"lower(substring({alias}.url from '^https?://(?:[^/?#@]*@)?([^/?#:]+)'))";
 
     /// <summary>Passes the declared media rules as parallel arrays, one entry per source and domain, so no SQL is built from them.</summary>
     private static void AddRules(NpgsqlCommand command, IReadOnlyCollection<PostSourceMediaRule> rules)

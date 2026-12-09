@@ -18,16 +18,13 @@ public sealed class CraftfairSourceAdapter : ISourceAdapter, IPostSourceConfigur
 
     /// <inheritdoc />
     public IReadOnlyList<PostSourceSectionDefinition> Sections(PostSourceModel source) =>
-        [new("Events", $"https://{source.Handle}/events?lang=en", "en")
+        [new("Events", $"https://{source.Url?.IdnHost}/events?lang=en", "en")
             { Key = "events", IsRestrictedToPath = false, ShouldRegisterPassivePipeline = false }];
 
     /// <inheritdoc />
-    public string Key => "craftfair-uz";
-    /// <inheritdoc />
-    public PostSourceFamily Family => PostSourceFamily.Site;
-    /// <inheritdoc />
+    public string Key => "craftfair-uz";    /// <inheritdoc />
     public bool CanServe(PostSourceModel source) =>
-        PostSourceSpecLegacy.IsWeb(source.Family) && source.Handle is "craftfair.uz" or "www.craftfair.uz";
+        source.Type == PostSourceType.Web && source.Url?.IdnHost is "craftfair.uz" or "www.craftfair.uz";
     /// <inheritdoc />
     public AdapterDescriptor Describe(PostSourceModel source) => new()
     {

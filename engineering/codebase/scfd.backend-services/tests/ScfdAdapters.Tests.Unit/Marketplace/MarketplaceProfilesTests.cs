@@ -42,14 +42,10 @@ public sealed class MarketplaceProfilesTests
             var spec = MarketplaceProvisioner.SpecOf(site);
 
             validator.Validate(spec).Should().BeNull($"site '{site.Key}' yields a valid source specification");
-            PostSourceFamily expectedFamily = site.IsImportOnly ? PostSourceFamily.Manual
-                : site == MarketplaceSite.Joymee || site == MarketplaceSite.Uybor ? PostSourceFamily.Api
-                : PostSourceFamily.Page;
-
-            PostSourceSpecLegacy.FamilyOf(spec, MarketplaceProvisioner.PermissionOf(site))
-                .Should().Be(expectedFamily, $"site '{site.Key}' stores the family its read method maps to");
-            MarketplaceProvisioner.FamilyOf(site).Should().Be(expectedFamily, $"site '{site.Key}' keeps its stored family");
-            PostSourceSpecLegacy.HandleOf(spec).Should().Be(site.Handle, $"site '{site.Key}' keeps its stored handle");
+            spec.Type.Should().Be(PostSourceType.Web, $"site '{site.Key}' is a web source");
+            spec.ReadMethod.Should().Be(site.ReadMethod, $"site '{site.Key}' reads the way its profile says");
+            spec.Url.AbsolutePath.Should().Be(site.IsImportOnly ? "/import" : "/", $"site '{site.Key}' keeps an import source apart from a collection source of its host");
+            spec.Url.IdnHost.Should().Be(site.Host, $"site '{site.Key}' keeps its host");
         }
     }
 
@@ -77,7 +73,7 @@ public sealed class MarketplaceProfilesTests
         foreach (MarketplaceSearch search in MarketplaceProfiles.All.SelectMany(profile => profile.Searches))
         {
             var url = new Uri(search.Url);
-            url.IdnHost.Should().Be(search.Site.Handle, search.Key);
+            url.IdnHost.Should().Be(search.Site.Host, search.Key);
 
             if (search.Site != MarketplaceSite.Olx)
                 continue;

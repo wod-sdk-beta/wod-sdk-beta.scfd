@@ -16,58 +16,42 @@ export const ApiKeyStatus = {
 } as const;
 
 export type ApiKeyStatus = (typeof ApiKeyStatus)[keyof typeof ApiKeyStatus];
-/** Defines the source family. */
-export const PostSourceFamily = {
-  /** Refers to the page family. */
-  Page: 'page',
-  /** Refers to the structured family. */
-  Structured: 'structured',
-  /** Refers to the site family. */
-  Site: 'site',
-  /** Refers to the render family. */
-  Render: 'render',
-  /** Refers to the api family. */
-  Api: 'api',
-  /** Refers to the feed family. */
-  Feed: 'feed',
-  /** Refers to the link family. */
-  Link: 'link',
-  /** Refers to the listing family. */
-  Listing: 'listing',
-  /** Refers to the telegram family. */
+/** Defines the platform a source publishes on. */
+export const PostSourceType = {
+  /** Refers to the web type: a website. */
+  Web: 'web',
+  /** Refers to the telegram type. */
   Telegram: 'telegram',
-  /** Refers to the whatsapp family. */
-  Whatsapp: 'whatsapp',
-  /** Refers to the instagram family. */
+  /** Refers to the instagram type. */
   Instagram: 'instagram',
-  /** Refers to the facebook family. */
-  Facebook: 'facebook',
-  /** Refers to the youtube family. */
-  Youtube: 'youtube',
-  /** Refers to the threads family. */
-  Threads: 'threads',
-  /** Refers to the x family. */
+  /** Refers to the x type. */
   X: 'x',
-  /** Refers to the intake family. */
-  Intake: 'intake',
-  /** Refers to the manual family. */
-  Manual: 'manual',
+  /** Refers to the facebook type. */
+  Facebook: 'facebook',
+  /** Refers to the whatsapp type. */
+  WhatsApp: 'whatsApp',
+  /** Refers to the youtube type. */
+  YouTube: 'youTube',
+  /** Refers to the threads type. */
+  Threads: 'threads',
+  /** Refers to the tiktok type. */
+  TikTok: 'tikTok',
 } as const;
 
-export type PostSourceFamily = (typeof PostSourceFamily)[keyof typeof PostSourceFamily];
-/** Defines the source posture. */
-export const PostSourcePosture = {
-  /** Refers to the official posture. */
-  Official: 'official',
-  /** Refers to the licensed provider posture. */
-  LicensedProvider: 'licensedProvider',
-  /** Refers to the own fetch posture. */
-  OwnFetch: 'ownFetch',
-  /** Refers to the consented intake posture. */
-  ConsentedIntake: 'consentedIntake',
+export type PostSourceType = (typeof PostSourceType)[keyof typeof PostSourceType];
+/** Defines the way a source is read. */
+export const PostSourceReadMethod = {
+  /** Refers to the page method: an HTML page and the posts it links. */
+  Page: 'page',
+  /** Refers to the sitemap method: every address the site's sitemap lists. */
+  Sitemap: 'sitemap',
+  /** Refers to the feed method: an RSS, Atom or ICS feed. */
+  Feed: 'feed',
+  /** Refers to the api method: a provider's API. */
+  Api: 'api',
 } as const;
 
-export type PostSourcePosture = (typeof PostSourcePosture)[keyof typeof PostSourcePosture];
+export type PostSourceReadMethod = (typeof PostSourceReadMethod)[keyof typeof PostSourceReadMethod];
 /** Defines the source permission. */
 export const PostSourcePermission = {
   /** Refers to the open permission. */

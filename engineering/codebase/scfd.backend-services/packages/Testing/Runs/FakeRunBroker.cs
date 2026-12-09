@@ -3,6 +3,7 @@ using WoW.Two.Sdk.Beta.Be.Foundation.Results;
 using WoW.Two.Sdk.Beta.Be.Scfd.Pipelines;
 using WoW.Two.Sdk.Beta.Be.Scfd.Registration;
 using WoW.Two.Sdk.Beta.Be.Scfd.Runs;
+using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostSources.Constants;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostSources.Enums;
 using WoW.Two.Sdk.Beta.Be.Scfd.Steps;
@@ -53,7 +54,7 @@ public sealed class FakeRunBroker(FakeRegistrationBroker registry, TimeProvider?
             if (sameSlot is not null)
                 return Result<RunModel>.Ok(sameSlot);
 
-            bool available = source.Family is PostSourceFamily.Site or PostSourceFamily.Page or PostSourceFamily.Structured or PostSourceFamily.Feed or PostSourceFamily.Link
+            bool available = source.Type == PostSourceType.Web && source.ReadMethod is PostSourceReadMethod.Sitemap or PostSourceReadMethod.Page or PostSourceReadMethod.Feed
                 && kind is WorkType.Capture or WorkType.PostPreviewCapture or WorkType.Refresh or WorkType.Sweep or WorkType.Check or WorkType.Link;
             bool empty = kind is WorkType.Check or WorkType.Refresh;
             var run = new RunModel
@@ -68,7 +69,7 @@ public sealed class FakeRunBroker(FakeRegistrationBroker registry, TimeProvider?
             };
             runs[run.Id] = run;
             if (available && !empty)
-                hosts[run.Id] = source.Handle;
+                hosts[run.Id] = source.Url.IdnHost;
 
             return Result<RunModel>.Ok(run);
         }
@@ -218,7 +219,7 @@ public sealed class FakeRunBroker(FakeRegistrationBroker registry, TimeProvider?
             return Result<PostSourceHealthModel>.Fail(RegistrationErrors.PostSourceNotFound(postSourceId));
 
         lock (gate)
-            paces[source.Handle] = minDelayMs;
+            paces[source.Url.IdnHost] = minDelayMs;
 
         return Result<PostSourceHealthModel>.Ok(await HealthAsync(source, cancellationToken));
     }
@@ -245,8 +246,8 @@ public sealed class FakeRunBroker(FakeRegistrationBroker registry, TimeProvider?
                 .OrderByDescending(run => run.QueuedAtUtc).ThenByDescending(run => run.Id).FirstOrDefault();
             return new PostSourceHealthModel
             {
-                HostKey = source.Handle,
-                MinDelayMs = paces.GetValueOrDefault(source.Handle, PostSourceConstants.DefaultReadingDelayMs),
+                HostKey = source.Url.IdnHost,
+                MinDelayMs = paces.GetValueOrDefault(source.Url.IdnHost, PostSourceConstants.DefaultReadingDelayMs),
                 ConsecutiveFailures = 0,
                 LastRefusal = refused is null ? null : new PostSourceRefusalModel
                 {

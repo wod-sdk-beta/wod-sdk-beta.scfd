@@ -49,7 +49,7 @@ public sealed class MarketplacePostPublisherRuleTests
                 .Should().BeEmpty($"every source the {profile.Key} profile sets up must be in a publisher; these are not");
             foreach (MarketplaceSite site in profile.Searches.Select(search => search.Site).Distinct())
             {
-                var source = sources.Single(item => item.Family == MarketplaceProvisioner.FamilyOf(site) && item.Handle == site.Handle);
+                var source = MarketplaceProvisioner.FindPostSource(sources, site)!;
                 publishers[source.PostPublisherId].Name.Should().Be(site.PostPublisher, site.Key);
                 publishers[source.PostPublisherId].Key.Should().Be(site.Key);
             }
@@ -62,7 +62,7 @@ public sealed class MarketplacePostPublisherRuleTests
         var registry = new FakeRegistrationBroker();
         var provisioner = Provisioner(registry);
         Value(await provisioner.EnsureAsync(MarketplaceProfiles.Haven));
-        var olx = Value(await registry.ListPostSourcesAsync()).Single(source => source.Handle == MarketplaceSite.Olx.Handle);
+        var olx = Value(await registry.ListPostSourcesAsync()).Single(source => source.Url?.IdnHost == MarketplaceSite.Olx.Host);
 
         var operatorPublisher = Value(await registry.DeclarePostPublisherAsync(new() { Logo = PostPublisherTestLogo.Svg, Key = "operators_own_publisher", Name = "Operator's own publisher", Description = "A publisher the operator declared." }));
         Value(await registry.UpdatePostSourceAsync(olx.Id, new() { PostPublisherId = operatorPublisher.Id }));
@@ -79,7 +79,7 @@ public sealed class MarketplacePostPublisherRuleTests
             .Select(entry => $"{entry.profile.Key}/{entry.search.Key} ({entry.search.Site.Key})"),
     ];
 
-    private static string Describe(PostSourceModel source) => $"{source.Family}/{source.Handle}";
+    private static string Describe(PostSourceModel source) => $"{source.Type}/{source.Url}";
 
     private static MarketplaceProvisioner Provisioner(FakeRegistrationBroker registry) =>
         new(registry, new FakePostSourceDeclarations(registry), new FakeDeliveryBroker(new FakePostBroker(registry), registry, null, [new MarketplaceListingFilter()]));

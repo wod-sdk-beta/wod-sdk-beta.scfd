@@ -5,7 +5,6 @@ using System.Net.Http.Json;
 using System.Text;
 using System.Text.Json;
 using AwesomeAssertions;
-using ScfdAdapters.Tests.Shared;
 using Scfd.Api.Configurations;
 using Scfd.Api.Processing;
 using Microsoft.AspNetCore.Builder;
@@ -186,7 +185,7 @@ public sealed class ProcessingRoutesTests
         var registry = scope.ServiceProvider.GetRequiredService<IRegistrationBroker>();
         var source = (await registry.Declarer().DeclarePostSourceAsync(new PostSourceRegistration
         {
-            Spec = PostSourceSpecs.FromLegacy(PostSourceFamily.Site, "fashion.example"),
+            Spec = PostSourceSpecs.Web("fashion.example", PostSourceReadMethod.Sitemap),
             PostPublisherId = await registry.Declarer().PublisherIdAsync("fashion.example"),
             ModelProcessingModeType = ModelProcessingModeType.Manual,
         })).ValueOrThrow();

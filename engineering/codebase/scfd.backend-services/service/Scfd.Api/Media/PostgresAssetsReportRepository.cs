@@ -11,11 +11,11 @@ namespace Scfd.Api.Media;
 internal static class PostgresAssetsReportRepository
 {
     private const string PostSourcesSql = """
-        SELECT s.id,s.handle,s.family::text FROM scfd.post_sources s
+        SELECT s.id,s.key,s.type::text FROM scfd.post_sources s
         WHERE s.status='active' AND (cardinality(@ids)=0 OR s.id=ANY(@ids))
             AND (EXISTS (SELECT 1 FROM scfd.source_assets a WHERE a.post_source_id=s.id)
                 OR EXISTS (SELECT 1 FROM scfd.post_links l WHERE l.post_source_id=s.id))
-        ORDER BY s.family::text,s.handle,s.id
+        ORDER BY s.key,s.id
         """;
 
     // A post_source_id of NULL is the row over every listed source.
@@ -131,8 +131,8 @@ internal static class PostgresAssetsReportRepository
         var sources = listed.Select(source => new SourceAssetsModel
         {
             PostSourceId = source.Id,
-            Handle = source.Handle,
-            Family = source.Family,
+            Key = source.Key,
+            Type = source.Type,
             Assets = AssetsOf(images.GetValueOrDefault(source.Id, NoImages), outcomes.GetValueOrDefault(source.Id) ?? new(StringComparer.Ordinal),
                 posts.GetValueOrDefault(source.Id, NoPosts)),
         }).ToArray();
@@ -172,7 +172,7 @@ internal static class PostgresAssetsReportRepository
 
     private static long? OptionalLong(NpgsqlDataReader reader, int ordinal) => reader.IsDBNull(ordinal) ? null : reader.GetInt64(ordinal);
 
-    private sealed record PostSource(Guid Id, string Handle, string Family);
+    private sealed record PostSource(Guid Id, string Key, string Type);
 
     private static readonly ImageReadProjection NoImages = new(0, 0, 0, 0, 0, 0, null, null, null, null, null);
 

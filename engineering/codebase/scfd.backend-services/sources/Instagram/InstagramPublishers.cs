@@ -3,6 +3,20 @@ namespace WoW.Two.Sdk.Beta.Be.ScfdAdapters.Instagram;
 /// <summary>Validates professional publisher names and the profile scopes saved in the registry.</summary>
 public static class InstagramPublishers
 {
+    /// <summary>Names the account an Instagram source's address carries.</summary>
+    /// <param name="url">The source's address, <c>https://www.instagram.com/{account}/</c>.</param>
+    /// <returns>The first path segment: the account's username; the host for an address with no path, which is a legacy multi-publisher
+    /// source; empty when there is no absolute address or the path holds more than the account.</returns>
+    public static string HandleOf(Uri? url)
+    {
+        if (url is not { IsAbsoluteUri: true })
+            return string.Empty;
+
+        string[] segments = url.AbsolutePath.Split('/', StringSplitOptions.RemoveEmptyEntries);
+
+        return segments.Length switch { 0 => url.IdnHost, 1 => Uri.UnescapeDataString(segments[0]), _ => string.Empty };
+    }
+
     /// <summary>Identifies the domain handles used by legacy multi-publisher sources.</summary>
     public static bool IsLegacyDomain(string handle) => handle is "www.instagram.com" or "instagram.com";
 

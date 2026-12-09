@@ -39,7 +39,7 @@ import { ExtendedPlacement } from './ExtendedPlacement';
 defineOptions({ name: 'ProcessedPostHeader' });
 const props = withDefaults(
   defineProps<{
-    source: Pick<PostSourceOverviewModel, 'postSourceId' | 'family' | 'faviconUrl'>;
+    source: Pick<PostSourceOverviewModel, 'postSourceId' | 'type' | 'faviconUrl'>;
     post: PostSourceProcessedPostModel;
     /** The source's images in capture order, including private copies when available. */
     imageUrls?: readonly string[];
@@ -158,7 +158,7 @@ const offer = computed(() => listingOfferOf(props.listing?.transactionType));
     <PhotoGallery v-else-if="!props.to && photos.length" :images="photos" :is-muted="removed" fixed-height />
     <div v-else class="absolute end-4 top-1/2 -z-10 -translate-y-1/2 opacity-35" aria-hidden="true">
       <PostSourceIcon
-        :family="props.source.family"
+        :type="props.source.type"
         :favicon-url="props.source.faviconUrl"
         :size="Size.Lg"
         bare

@@ -4,8 +4,9 @@ import type { FetchOutcomeType, PostType, RunReasonType } from './WireVocabulari
 import type {
   ModelProcessingModeType,
   PostSourcePermission,
-  PostSourceFamily,
+  PostSourceReadMethod,
   PostSourceStatus,
+  PostSourceType,
   WorkType,
 } from './RegistrationEnums';
 
@@ -123,10 +124,15 @@ export interface PostSourceHealthModel {
 /** Mirrors `PostSourceOverviewModel`: one registered source as the console's Sources area shows it. */
 export interface PostSourceOverviewModel {
   readonly postSourceId: string;
-  /** The display name, falling back to the handle. */
+  /** The source's unique snake_case key. */
+  readonly key: string;
   readonly name: string;
-  readonly family: PostSourceFamily;
-  readonly handle: string;
+  /** The platform the source publishes on. */
+  readonly type: PostSourceType;
+  /** The source's canonical address. */
+  readonly url: string;
+  /** The way the source is read. */
+  readonly readMethod: PostSourceReadMethod;
   /** Same-origin address of the source icon when a copy has been stored. */
   readonly faviconUrl?: string;
   /** Omitted when the source belongs to no publisher. */
