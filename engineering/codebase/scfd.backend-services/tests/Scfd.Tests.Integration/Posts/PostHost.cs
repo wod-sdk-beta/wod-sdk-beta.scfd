@@ -45,17 +45,16 @@ internal sealed class PostHost(ServiceProvider services, AsyncServiceScope scope
         host.PipelineId = Value(await host.Registry.DeclarePipelineAsync(new PipelineDeclaration
         {
             PostSourceId = host.PostSourceId,
-            Schedules = [new ScheduleDeclaration { Type = WorkType.Capture, ModeType = ScheduleModeType.Interval, Every = TimeSpan.FromHours(1) }],
+            Schedules = [new ScheduleDeclaration { Type = WorkType.Capture, ModeType = ScheduleModeType.Interval, Every = TimeSpan.FromHours(1) }, new ScheduleDeclaration { Type = WorkType.Check, ModeType = ScheduleModeType.Interval, Every = TimeSpan.FromHours(6) }],
         })).Id;
 
         return host;
     }
 
-    internal async Task<Guid> PostSourceAsync(string handle, string checkPolicy = "web-direct") =>
+    internal async Task<Guid> PostSourceAsync(string handle) =>
         Value(await Registry.Declarer().DeclarePostSourceAsync(new PostSourceRegistration
         {
             Spec = PostSourceSpecs.Web(handle, PostSourceReadMethod.Sitemap) with { PostPublisherKey = await Registry.Declarer().PublisherKeyAsync(handle) },
-            CheckPolicy = checkPolicy,
         })).Id;
 
     internal async Task<T> ScalarAsync<T>(string sql, params (string Name, object Value)[] parameters)

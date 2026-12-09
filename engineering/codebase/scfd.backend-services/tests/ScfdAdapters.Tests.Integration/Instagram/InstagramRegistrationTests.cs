@@ -37,7 +37,6 @@ public sealed class InstagramRegistrationTests
         {
             Spec = PostSourceSpecs.Instagram(host) with { PostPublisherKey = await registry.Declarer().PublisherKeyAsync(host) },
             IsAiAllowed = false,
-            CheckPolicy = "none",
         }));
 
         Value(await registry.ListPipelinesAsync()).Should().BeEmpty();

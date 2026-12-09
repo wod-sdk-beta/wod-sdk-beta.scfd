@@ -14,8 +14,7 @@ schedules. Form 1 of the contract's core broker; Client's `ApiRegistrationBroker
   `PUT api/post-sources/{id}` change an existing source.
 
 - Writes: `scfd.tenants`, `scfd.api_keys`, `scfd.post_sources`, `scfd.pipelines`, `scfd.schedules`
-  (migration `001-baseline`) and `scfd.post_publishers` (`006-source-groups`). Reads only: the seeded
-  `scfd.check_policies` and the instance's `scfd.catalog_sources` (`019-source-catalog`), so an off catalog entry
+  (migration `001-baseline`) and `scfd.post_publishers` (`006-source-groups`). Reads only: the instance's `scfd.catalog_sources` (`019-source-catalog`), so an off catalog entry
   reads as turned off.
 - SQL it issues beside the context: `SELECT … FOR UPDATE` on the source and the pipeline it updates. A pipeline
   update always takes `pg_advisory_xact_lock(hashtextextended('scfd:scheduler',0))` (the scheduler's gate) first, so a

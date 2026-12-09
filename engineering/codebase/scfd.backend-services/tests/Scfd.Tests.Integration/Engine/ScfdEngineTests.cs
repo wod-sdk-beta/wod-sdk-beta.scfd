@@ -337,7 +337,7 @@ public sealed class ScfdEngineTests
     public async Task PageLimit_ShouldLeaveARefreshOfKnownLinksToItsOtherBudgets()
     {
         await using var host = await EngineHost.StartAsync();
-        var registration = await host.RegisterAsync(limits: new() { MaxPages = 3 });
+        var registration = await host.RegisterAsync(limits: new() { MaxPages = 3 }, schedules: [new ScheduleDeclaration { Type = WorkType.Check, ModeType = ScheduleModeType.Manual }]);
         host.Fetcher.Set("https://mstar.uz/sitemap.xml",
             "<urlset><url><loc>https://mstar.uz/events/1</loc></url><url><loc>https://mstar.uz/events/2</loc></url></urlset>",
             "application/xml");
@@ -647,7 +647,7 @@ public sealed class ScfdEngineTests
     public async Task Check_ShouldMoveAMissingFixtureFromLiveToSuspectThenGone()
     {
         await using var host = await EngineHost.StartAsync();
-        var registration = await host.RegisterAsync();
+        var registration = await host.RegisterAsync(schedules: [new ScheduleDeclaration { Type = WorkType.Check, ModeType = ScheduleModeType.Manual }]);
         Fixtures(host, "mstar.uz", count: 1);
         using var scope = host.Services.CreateScope();
         var runs = scope.ServiceProvider.GetRequiredService<IRunBroker>();

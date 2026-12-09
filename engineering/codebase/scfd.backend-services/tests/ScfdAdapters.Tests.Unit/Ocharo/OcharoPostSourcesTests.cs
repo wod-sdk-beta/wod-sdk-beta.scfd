@@ -72,8 +72,6 @@ public sealed class OcharoPostSourcesTests
 
         sources.Should().OnlyContain(source => !source.IsAiAllowed
             && source.RobotsPolicyType == RobotsPolicyType.Obey);
-        var uzexpocentre = first.PostSources.Where(route => route.PostSourceKey == "uzexpocentre-uz").Select(route => route.PostSourceId).Distinct().Single();
-        sources.Single(source => source.Id == uzexpocentre).CheckPolicy.Should().Be("none");
 
         var pipelines = Value(await registry.ListPipelinesAsync());
 

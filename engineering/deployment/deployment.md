@@ -161,7 +161,7 @@ runs on the target's own settings through Wheelhouse Run, with no listener and n
   subscription.
 - Schedules stay off unless `--schedules` is given; the flag also switches on the registry cadences of existing
   pipelines (capture on the cron `0 1,7,13,19 * * *` in `Asia/Tashkent`, four windows a day, plus a 24 h check where
-  the source's check policy is `web-direct`; Instagram capture stays off), keeping the rows a pipeline holds, such as
+  the source's profile declares one; Instagram capture stays off), keeping the rows a pipeline holds, such as
   a tuned interval or the old fixed 6 h capture, and adding the ones it lacks. Every profile takes that capture
   cadence, the generic routes (`generic-feed`, `generic-structured`, `generic-site`) and `telegram-preview` included.
 - `--model-processing off|manual|auto` sets that model-processing mode (`engineering/development/ai-operations.md`) on

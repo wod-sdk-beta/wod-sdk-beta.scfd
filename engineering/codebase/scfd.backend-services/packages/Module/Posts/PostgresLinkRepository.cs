@@ -127,14 +127,16 @@ internal static class PostgresLinkRepository
             : null;
     }
 
-    /// <summary>Inserts a link of a post for a capture, with the check capability its source's check policy gives.</summary>
+    /// <summary>Inserts a link of a post for a capture. Its check capability is full when its source declares a check schedule on a
+    /// pipeline, and none otherwise.</summary>
     internal static Task<int> InsertAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid linkId, Guid postSourceId, Guid postId,
         Capture capture, byte[] urlKey, DateTimeOffset now, CancellationToken ct) =>
         connection.ExecuteAsync(transaction, """
             INSERT INTO scfd.post_links(id,post_source_id,post_id,external_key,url,url_key,origin_key,role_type,locale,state_since,first_seen_at,last_updated_at,check_capability)
             SELECT @id,@source,@post,@external,@url,@key,@origin,@role,@locale,@now,@now,@now,
-                CASE WHEN cp.key='none' THEN 'none' ELSE 'full' END
-            FROM scfd.post_sources s LEFT JOIN scfd.check_policies cp ON cp.id=s.check_policy_id WHERE s.id=@source
+                CASE WHEN EXISTS (SELECT 1 FROM scfd.pipelines p JOIN scfd.schedules sc ON sc.pipeline_id=p.id
+                                  WHERE p.post_source_id=s.id AND sc.type='check') THEN 'full' ELSE 'none' END
+            FROM scfd.post_sources s WHERE s.id=@source
             """, ct, ("id", linkId), ("source", postSourceId),
             ("post", postId), ("external", capture.ExternalKey), ("url", capture.Url),
             ("key", urlKey),

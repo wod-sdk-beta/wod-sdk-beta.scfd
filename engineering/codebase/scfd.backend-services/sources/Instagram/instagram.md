@@ -18,7 +18,7 @@ Only connection details belong in host configuration:
 | `BaseAddress` | Guarded HTTPS Graph origin; default `https://graph.facebook.com/` |
 
 Code declares one source per account (the Ocharo registry through `ocharo setup`; no API call creates a source): family
-`instagram`, handle `USERNAME`, posture `official` and check policy `none`, each naming its code-declared publisher.
+`instagram`, handle `USERNAME`, posture `official` and no check schedule, each naming its code-declared publisher.
 Registry declarations supply publisher names and groups. Teplo Fest and Teplo Store are
 separate sources under Teplo Store, backed by the same provider implementation. Each source has a persisted pipeline
 with `scope.url=https://www.instagram.com/USERNAME/`,

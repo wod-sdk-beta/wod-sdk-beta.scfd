@@ -153,7 +153,7 @@ public sealed class FakeDeliveryFilterTests
         var pipeline = Value(await registry.DeclarePipelineAsync(new PipelineDeclaration
         {
             PostSourceId = source.Id,
-            Schedules = [new ScheduleDeclaration { Type = WorkType.Capture, ModeType = ScheduleModeType.Interval, Every = TimeSpan.FromHours(1) }],
+            Schedules = [new ScheduleDeclaration { Type = WorkType.Capture, ModeType = ScheduleModeType.Interval, Every = TimeSpan.FromHours(1) }, new ScheduleDeclaration { Type = WorkType.Check, ModeType = ScheduleModeType.Interval, Every = TimeSpan.FromHours(6) }],
         }));
         var posts = new FakePostBroker(registry, clock);
         return new Context(tenant.Id, source.Id, pipeline.Id, clock, posts, new FakeDeliveryBroker(posts, registry, clock, filters));

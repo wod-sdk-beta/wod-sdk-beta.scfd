@@ -168,7 +168,6 @@ public sealed class TelegramPipelineTests
                 Spec = PostSourceSpecs.Telegram("demo_channel") with { PostPublisherKey = await registry.Declarer().PublisherKeyAsync("demo_channel") },
                 ModelProcessingModeType = ModelProcessingModeType.Off,
                 RobotsPolicyType = RobotsPolicyType.Obey,
-                CheckPolicy = "none",
             }));
 
             source.Url.AbsoluteUri.Should().Be("https://t.me/demo_channel");

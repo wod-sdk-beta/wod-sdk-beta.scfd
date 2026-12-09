@@ -2,6 +2,7 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Testing.Registration;
 using Scfd.Tests.Shared;
 using AwesomeAssertions;
 using WoW.Two.Sdk.Beta.Be.Scfd.Extraction;
+using WoW.Two.Sdk.Beta.Be.Scfd.Pipelines;
 using WoW.Two.Sdk.Beta.Be.Scfd.Posts;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources.Readers;
@@ -169,11 +170,20 @@ public sealed class PostSourceQueryPagingTests
         exact.Items.Should().ContainSingle().Which.EventTimingType.Should().Be(EventTimingType.EndUnknown);
     }
 
-    private static async Task<Guid> RegisterAsync(PostSourceHost host, string handle) =>
-        PostSourceHost.Value(await host.Registry.Declarer().DeclarePostSourceAsync(new PostSourceRegistration
+    private static async Task<Guid> RegisterAsync(PostSourceHost host, string handle)
+    {
+        var source = PostSourceHost.Value(await host.Registry.Declarer().DeclarePostSourceAsync(new PostSourceRegistration
         {
             Spec = PostSourceSpecs.Web(handle, PostSourceReadMethod.Sitemap) with { PostPublisherKey = await host.Registry.Declarer().PublisherKeyAsync(handle) },
         })).Id;
+        PostSourceHost.Value(await host.Registry.DeclarePipelineAsync(new PipelineDeclaration
+        {
+            PostSourceId = source,
+            Schedules = [new ScheduleDeclaration { Type = WorkType.Check, ModeType = ScheduleModeType.Interval, Every = TimeSpan.FromHours(6) }],
+        }));
+
+        return source;
+    }
 
     /// <summary>Saves a post a minute after the previous one, so each is first seen at its own time.</summary>
     private static async Task<Guid> SaveAsync(PostSourceHost host, Guid source, string name, string? posted,

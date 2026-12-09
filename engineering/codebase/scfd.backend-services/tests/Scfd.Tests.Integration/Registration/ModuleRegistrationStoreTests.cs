@@ -53,15 +53,12 @@ public sealed class ModuleRegistrationStoreTests
         var source = Value(await broker.Declarer().DeclarePostSourceAsync(new PostSourceRegistration
         {
             Spec = (PostSourceSpecs.Web("@WoWTwo") with { Type = PostSourceType.YouTube, Url = new Uri("https://www.youtube.com/@wowtwo") }) with { PostPublisherKey = await broker.Declarer().PublisherKeyAsync("@WoWTwo") },
-            CheckPolicy = "none",
             CapabilityPolicy = new CapabilityPolicy { MonthUsd = 30m },
         }));
 
         (await host.ScalarAsync<string>($"SELECT type::text || '|' || key || '|' || url FROM scfd.post_sources WHERE id = '{source.Id}'"))
             .Should().Be("you_tube|wowtwo_source|https://www.youtube.com/@wowtwo");
         (await host.ScalarAsync<string>($"SELECT capability_policy ->> 'monthUsd' FROM scfd.post_sources WHERE id = '{source.Id}'")).Should().Be("30");
-        (await host.ScalarAsync<string>($"SELECT p.key FROM scfd.post_sources s JOIN scfd.check_policies p ON p.id = s.check_policy_id WHERE s.id = '{source.Id}'"))
-            .Should().Be("none");
     }
 
     [Fact]

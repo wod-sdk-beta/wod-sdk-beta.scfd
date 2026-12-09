@@ -5,6 +5,7 @@ using WoW.Two.Sdk.Beta.Be.Foundation.Errors;
 using WoW.Two.Sdk.Beta.Be.Foundation.Results;
 using WoW.Two.Sdk.Beta.Be.Scfd.Delivery.Enums;
 using WoW.Two.Sdk.Beta.Be.Scfd.Extraction;
+using WoW.Two.Sdk.Beta.Be.Scfd.Pipelines;
 using WoW.Two.Sdk.Beta.Be.Scfd.Posts;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources.Readers;
 using WoW.Two.Sdk.Beta.Be.Scfd.Registration;
@@ -41,8 +42,10 @@ public sealed class FakePostBroker(IRegistrationBroker registry, TimeProvider? c
         if (capture is null || envelope?.Extraction is null || capture.ContentProjection is null || string.IsNullOrWhiteSpace(capture.ExternalKey)
             || !IsWeb(capture.Url) || !IsWeb(capture.RequestUrl) || !IsWeb(capture.FinalUrl) || capture.CapturedAtUtc.Offset != TimeSpan.Zero)
             return Invalid<CaptureSaveResult>("A capture requires its identity, HTTP(S) URLs, UTC timestamp and extraction stamp.");
-        if (await registry.GetPostSourceAsync(postSourceId, cancellationToken) is not Result<PostSourceModel>.Success { Value: var source })
+        if (await registry.GetPostSourceAsync(postSourceId, cancellationToken) is not Result<PostSourceModel>.Success)
             return Missing<CaptureSaveResult>("Source not found.");
+        var hasCheckSchedule = await registry.ListPipelinesAsync(cancellationToken) is Result<IReadOnlyList<PipelineModel>>.Success { Value: var pipelines }
+            && pipelines.Any(pipeline => pipeline.PostSourceId == postSourceId && pipeline.Schedules.Any(schedule => schedule.Type == WorkType.Check));
 
         lock (Gate)
         {
@@ -66,7 +69,7 @@ public sealed class FakePostBroker(IRegistrationBroker registry, TimeProvider? c
                     posts[postId] = new PostModel { Id = postId, Status = PostStatus.Live, Revision = 1,
                         Base = envelope, FirstSeenAtUtc = now, LastUpdatedAtUtc = now };
                 entry = new LinkEntry { Id = Guid.CreateVersion7(now), PostId = postId, PostSourceId = postSourceId, Key = capture.ExternalKey,
-                    Url = capture.Url, Status = LinkStatus.Live, StateSince = now, RoleType = capture.RoleType, Envelope = envelope, IsCheckable = source.CheckPolicy != "none",
+                    Url = capture.Url, Status = LinkStatus.Live, StateSince = now, RoleType = capture.RoleType, Envelope = envelope, IsCheckable = hasCheckSchedule,
                     FirstSeen = now, FirstRun = runId };
                 links.Add(entry.Id, entry);
             }

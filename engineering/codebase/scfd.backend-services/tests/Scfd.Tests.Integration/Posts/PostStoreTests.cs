@@ -226,10 +226,10 @@ public sealed class PostStoreTests
     }
 
     [Fact]
-    public async Task Observe_ShouldAbstainFromRollup_WhenPostSourceHasNoExistenceChecks()
+    public async Task Observe_ShouldAbstainFromRollup_WhenPostSourceDeclaresNoCheckSchedule()
     {
         await using var host = await PostHost.StartAsync();
-        var source = await host.PostSourceAsync("feed.example", checkPolicy: "none");
+        var source = await host.PostSourceAsync("feed.example");
         var capture = Capture(host, "item", "A feed entry", "feed.example");
         PostHost.Value(await host.Posts.SaveCaptureAsync(source, null, capture, Envelope("Feed", capture.ContentProjection)));
         var post = PostHost.Value(await host.Posts.ObserveLinkAsync(source,

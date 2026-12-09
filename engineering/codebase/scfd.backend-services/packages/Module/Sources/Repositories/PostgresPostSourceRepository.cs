@@ -45,26 +45,21 @@ internal sealed class PostgresPostSourceRepository(ScfdDbContext db)
     /// <summary>Gets the source's registered configuration and catalog state.</summary>
     public async Task<PostSourceModel> GetModelAsync(PostSourceEntity source, CancellationToken cancellationToken)
     {
-        var checkPolicy = source.CheckPolicyId is { } id
-            ? await db.CheckPolicies.AsNoTracking().Where(policy => policy.Id == id).Select(policy => policy.Key).SingleOrDefaultAsync(cancellationToken)
-            : null;
         var isTurnedOn = source.CatalogKey is not { } key
             || !await db.CatalogRecords.AnyAsync(record => record.Key == key && !record.IsTurnedOn, cancellationToken);
 
-        return source.ToModel(checkPolicy, isTurnedOn);
+        return source.ToModel(isTurnedOn);
     }
 
     /// <summary>Gets all sources in key order.</summary>
     public async Task<IReadOnlyList<PostSourceModel>> GetAllAsync(CancellationToken cancellationToken)
     {
-        var keys = await db.CheckPolicies.AsNoTracking().ToDictionaryAsync(policy => policy.Id, policy => policy.Key, cancellationToken);
         var rows = await db.PostSources.AsNoTracking().ToListAsync(cancellationToken);
         var offKeys = await db.CatalogRecords.Where(record => !record.IsTurnedOn).Select(record => record.Key).ToListAsync(cancellationToken);
         var off = offKeys.ToHashSet(StringComparer.Ordinal);
 
         return [.. rows
             .OrderBy(row => row.Key, StringComparer.Ordinal)
-            .Select(row => row.ToModel(row.CheckPolicyId is { } id ? keys.GetValueOrDefault(id) : null,
-                row.CatalogKey is not { } key || !off.Contains(key)))];
+            .Select(row => row.ToModel(row.CatalogKey is not { } key || !off.Contains(key)))];
     }
 }

@@ -315,7 +315,6 @@ public sealed class OcharoRegistryTests
 
         var source = Value(await registry.ListPostSourcesAsync()).Single(item => item.Id == route.PostSourceId);
 
-        source.CheckPolicy.Should().Be("none");
         source.RobotsPolicyType.Should().Be(RobotsPolicyType.Obey);
 
         var pipeline = Value(await registry.ListPipelinesAsync()).Single(item => item.PostSourceId == route.PostSourceId);
@@ -572,7 +571,7 @@ public sealed class OcharoRegistryTests
 
         sources.Select(source => source.Url.AbsolutePath.Trim('/')).Should().BeEquivalentTo(Wave2.Select(row => row.Username));
         sources.Should().OnlyContain(source => source.Permission == PostSourcePermission.Open
-            && source.RobotsPolicyType == RobotsPolicyType.Obey && source.CheckPolicy == "none");
+            && source.RobotsPolicyType == RobotsPolicyType.Obey);
         sources.Select(source => source.Name).Should().BeEquivalentTo(Wave2.Select(row => "@" + row.Username));
         var adapter = new TelegramSourceAdapter();
         sources.Should().OnlyContain(source => adapter.CanServe(source));

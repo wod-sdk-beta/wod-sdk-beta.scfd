@@ -51,9 +51,6 @@ public sealed record PostSourceModel : IHasId<Guid>
     /// <summary>Gets the source's retention class.</summary>
     public required string RetentionClass { get; init; }
 
-    /// <summary>Gets the source's check policy key.</summary>
-    public string? CheckPolicy { get; init; }
-
     /// <summary>Gets the source's capability policy.</summary>
     public required CapabilityPolicy CapabilityPolicy { get; init; }
 

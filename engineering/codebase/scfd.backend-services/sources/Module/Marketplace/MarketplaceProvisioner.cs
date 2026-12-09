@@ -233,7 +233,6 @@ public sealed class MarketplaceProvisioner
                 Permission = PermissionOf(site),
                 ModelProcessingModeType = requested ?? ModelProcessingModeType.Off,
                 RobotsPolicyType = RobotsPolicyType.Obey,
-                CheckPolicy = site.CheckPolicy,
             }, cancellationToken));
         }
 

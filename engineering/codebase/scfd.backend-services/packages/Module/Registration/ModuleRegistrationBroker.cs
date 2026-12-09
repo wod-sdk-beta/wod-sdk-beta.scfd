@@ -44,13 +44,9 @@ internal sealed class ModuleRegistrationBroker(ScfdDbContext db, TimeProvider ti
     /// <summary>Holds the name of the unique constraint on a source's type and address.</summary>
     private const string PostSourceAddressConstraint = "ux_post_sources_address";
 
-    private async Task<Result> ValidatePostSourcePipelineAsync(PostSourceEntity source, PipelineScope scope, PipelineLimits limits,
-        CancellationToken ct)
+    private Result ValidatePostSourcePipeline(PostSourceEntity source, PipelineScope scope, PipelineLimits limits)
     {
-        var checkPolicy = source.CheckPolicyId is { } id
-            ? await db.CheckPolicies.AsNoTracking().Where(policy => policy.Id == id).Select(policy => policy.Key).SingleOrDefaultAsync(ct)
-            : null;
-        PostSourceModel model = source.ToModel(checkPolicy);
+        PostSourceModel model = source.ToModel();
         return adapters.LastOrDefault(adapter => adapter.CanServe(model)) is IPostSourcePipelineValidator validator
             ? validator.ValidatePipeline(model, scope, limits) : Result.Ok();
     }
@@ -66,11 +62,7 @@ internal sealed class ModuleRegistrationBroker(ScfdDbContext db, TimeProvider ti
             if ((options.IsDisabled ?? old?.IsDisabled) is true || CaptureProcessors.ResolveKey(options) == ICaptureProcessor.DefaultKey)
                 continue;
 
-            var checkPolicy = source.CheckPolicyId is { } id
-                ? await db.CheckPolicies.AsNoTracking().Where(policy => policy.Id == id).Select(policy => policy.Key).SingleOrDefaultAsync(ct)
-                : null;
-
-            if (await CaptureProcessors.PreflightAsync(CaptureProcessors.Resolve(services, options), source.ToModel(checkPolicy), options, ct,
+            if (await CaptureProcessors.PreflightAsync(CaptureProcessors.Resolve(services, options), source.ToModel(), options, ct,
                     automatic: true) is { } error)
                 return error;
         }
@@ -218,13 +210,6 @@ internal sealed class ModuleRegistrationBroker(ScfdDbContext db, TimeProvider ti
         if (await sources.IsAddressTakenAsync(spec.Type, spec.Url.AbsoluteUri, cancellationToken))
             return Result<PostSourceModel>.Fail(RegistrationErrors.PostSourceAddressTaken(spec.Type, spec.Url.AbsoluteUri));
 
-        Guid? checkPolicyId = declaration.CheckPolicy is { } checkPolicy
-            ? await db.CheckPolicies.Where(row => row.Key == checkPolicy).Select(row => (Guid?)row.Id).SingleOrDefaultAsync(cancellationToken)
-            : null;
-
-        if (declaration.CheckPolicy is not null && checkPolicyId is null)
-            return Result<PostSourceModel>.Fail(RegistrationErrors.Invalid($"The check policy '{declaration.CheckPolicy}' is not seeded."));
-
         var now = Now();
         var row = new PostSourceEntity
         {
@@ -239,7 +224,6 @@ internal sealed class ModuleRegistrationBroker(ScfdDbContext db, TimeProvider ti
             ModelProcessingModeType = declaration.ModelProcessingModeType,
             RobotsPolicyType = declaration.RobotsPolicyType,
             RetentionClass = declaration.RetentionClass,
-            CheckPolicyId = checkPolicyId,
             CapabilityPolicy = StoreJson.Write(declaration.CapabilityPolicy ?? new CapabilityPolicy()),
             Status = PostSourceStatus.Active,
             StateSince = now,
@@ -247,9 +231,9 @@ internal sealed class ModuleRegistrationBroker(ScfdDbContext db, TimeProvider ti
             CreatedAt = now,
         };
         sources.Add(row);
-        await sections.StageAsync(row.ToModel(declaration.CheckPolicy), cancellationToken);
+        await sections.StageAsync(row.ToModel(), cancellationToken);
 
-        return await SaveAsync(() => row.ToModel(declaration.CheckPolicy), violation => violation.ConstraintName == PostSourceAddressConstraint
+        return await SaveAsync(() => row.ToModel(), violation => violation.ConstraintName == PostSourceAddressConstraint
             ? RegistrationErrors.PostSourceAddressTaken(spec.Type, spec.Url.AbsoluteUri)
             : RegistrationErrors.PostSourceExists(spec.Key), cancellationToken,
             () => RegistrationErrors.Invalid($"The retention class '{declaration.RetentionClass}' is not seeded."));
@@ -361,7 +345,7 @@ internal sealed class ModuleRegistrationBroker(ScfdDbContext db, TimeProvider ti
 
         if (scopeError is not null)
             return Result<PipelineModel>.Fail(scopeError);
-        if (await ValidatePostSourcePipelineAsync(source, declaration.Scope ?? new(), declaration.Limits, cancellationToken)
+        if (ValidatePostSourcePipeline(source, declaration.Scope ?? new(), declaration.Limits)
             is Result.Failure { Error: var adapterError })
             return Result<PipelineModel>.Fail(adapterError);
         if (await db.Pipelines.AnyAsync(
@@ -455,7 +439,7 @@ internal sealed class ModuleRegistrationBroker(ScfdDbContext db, TimeProvider ti
 
         if (limitsError is not null)
             return Result<PipelineModel>.Fail(limitsError);
-        if (await ValidatePostSourcePipelineAsync(source, update.Scope, limits, cancellationToken)
+        if (ValidatePostSourcePipeline(source, update.Scope, limits)
             is Result.Failure { Error: var adapterError })
             return Result<PipelineModel>.Fail(adapterError);
         if (await db.Pipelines.AnyAsync(row => row.Id != pipelineId

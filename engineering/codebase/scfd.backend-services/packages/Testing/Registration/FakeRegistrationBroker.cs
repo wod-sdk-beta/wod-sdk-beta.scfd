@@ -188,8 +188,7 @@ public sealed partial class FakeRegistrationBroker(TimeProvider? time = null, IV
             return Fail<PostSourceModel>(RegistrationErrors.Invalid("A declared post source reads inside robots.txt: its robots policy is obey."));
         if (!SeededRetentionClasses.Contains(registration.RetentionClass))
             return Fail<PostSourceModel>(RegistrationErrors.Invalid($"The retention class '{registration.RetentionClass}' is not seeded."));
-        if ((registration.CheckPolicy is { } checkPolicy && !PostSourceConstants.CheckPolicies.Contains(checkPolicy))
-            || !Enum.IsDefined(registration.ModelProcessingModeType)
+        if (!Enum.IsDefined(registration.ModelProcessingModeType)
             || (registration.CapabilityPolicy is { } policy && !IsValid(policy)))
             return Fail<PostSourceModel>(RegistrationErrors.Invalid("The post source is malformed."));
 
@@ -217,7 +216,6 @@ public sealed partial class FakeRegistrationBroker(TimeProvider? time = null, IV
                 ModelProcessingModeType = registration.ModelProcessingModeType,
                 RobotsPolicyType = registration.RobotsPolicyType,
                 RetentionClass = registration.RetentionClass,
-                CheckPolicy = registration.CheckPolicy,
                 CapabilityPolicy = registration.CapabilityPolicy ?? new CapabilityPolicy(),
                 Status = PostSourceStatus.Active,
                 StateSinceUtc = now,

@@ -196,7 +196,7 @@ public abstract class RegistrationBrokerConformance
         source.Should().Match<PostSourceModel>(model => model.Url.OriginalString == "https://www.mstar.uz/events?page=2"
             && model.Permission == PostSourcePermission.Open && model.IsAiAllowed
             && model.RobotsPolicyType == RobotsPolicyType.Obey
-            && model.RetentionClass == PostSourceConstants.StandardRetentionClass && model.CheckPolicy == null && model.Status == PostSourceStatus.Active);
+            && model.RetentionClass == PostSourceConstants.StandardRetentionClass && model.Status == PostSourceStatus.Active);
         Value(await Broker.GetPostSourceAsync(source.Id)).Should().BeEquivalentTo(source);
         Value(await Broker.ListPostSourcesAsync()).Should().ContainSingle(item => item.Id == source.Id);
     }
@@ -264,7 +264,6 @@ public abstract class RegistrationBrokerConformance
             valid with { Spec = valid.Spec with { Url = null! } },
             valid with { RobotsPolicyType = RobotsPolicyType.Ignore },
             valid with { RetentionClass = "forever" },
-            valid with { CheckPolicy = "hourly" },
             valid with { CapabilityPolicy = new CapabilityPolicy { Defaults = new StepCapabilityPolicy { Lane = "Lane One" } } },
             valid with { CapabilityPolicy = new CapabilityPolicy { Steps = new Dictionary<string, StepCapabilityPolicy> { ["detail"] = new() { MaxUsdPerMonth = -1 } } } },
             valid with { CapabilityPolicy = new CapabilityPolicy { Steps = new Dictionary<string, StepCapabilityPolicy> { ["has_underscore"] = new() } } },
@@ -274,7 +273,7 @@ public abstract class RegistrationBrokerConformance
             Error(await Declarer.DeclarePostSourceAsync(registration)).Type.Should().Be(AppErrorType.Validation, registration.ToString());
     }
 
-    /// <summary>A source's posture switches, check policy and capability policy read back as registered.</summary>
+    /// <summary>A source's posture switches and capability policy read back as registered.</summary>
     [Fact]
     public async Task DeclarePostSource_ShouldKeepThePostureAndCapabilityPolicy_WhenTheyAreGiven()
     {
@@ -295,12 +294,11 @@ public abstract class RegistrationBrokerConformance
             Permission = PostSourcePermission.Restricted,
             IsAiAllowed = false,
             RetentionClass = "telegram",
-            CheckPolicy = "web-direct",
             CapabilityPolicy = policy,
         }));
 
         source.Should().Match<PostSourceModel>(model => model.Permission == PostSourcePermission.Restricted && !model.IsAiAllowed
-            && model.RobotsPolicyType == RobotsPolicyType.Obey && model.RetentionClass == "telegram" && model.CheckPolicy == "web-direct");
+            && model.RobotsPolicyType == RobotsPolicyType.Obey && model.RetentionClass == "telegram");
         source.CapabilityPolicy.Should().BeEquivalentTo(policy);
         source.Name.Should().Be("OLX");
         var stored = Value(await Broker.GetPostSourceAsync(source.Id));

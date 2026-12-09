@@ -41,7 +41,7 @@ internal static class RegistrationMapper
 
 
     /// <summary>Maps a source row; <paramref name="isTurnedOn"/> is false when the instance turned the row's catalog entry off.</summary>
-    public static PostSourceModel ToModel(this PostSourceEntity row, string? checkPolicy, bool isTurnedOn = true) => new()
+    public static PostSourceModel ToModel(this PostSourceEntity row, bool isTurnedOn = true) => new()
     {
         Id = row.Id,
         Key = row.Key,
@@ -54,7 +54,6 @@ internal static class RegistrationMapper
         ModelProcessingModeType = row.ModelProcessingModeType,
         RobotsPolicyType = row.RobotsPolicyType,
         RetentionClass = row.RetentionClass,
-        CheckPolicy = checkPolicy,
         CapabilityPolicy = StoreJson.Read(row.CapabilityPolicy, new CapabilityPolicy()),
         CatalogKey = row.CatalogKey,
         IsTurnedOn = isTurnedOn,

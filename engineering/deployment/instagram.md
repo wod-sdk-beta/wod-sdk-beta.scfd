@@ -31,7 +31,7 @@ through the normal SCFD registry; fixed provider transport safety bounds are cod
 ## Profiles and limits in tables
 
 Code declares one source per Instagram account (the Ocharo registry and `ocharo setup`, below; no API call creates a source)
-with `type=instagram`, `url=https://www.instagram.com/teplofest/`, `readMethod=api`, `checkPolicy=none` and `modelProcessing=off`. Each source
+with `type=instagram`, `url=https://www.instagram.com/teplofest/`, `readMethod=api` and `modelProcessing=off`, and no check schedule. Each source
 names its code-declared publisher; the registry declares the publisher name and account URL. Teplo Fest (`teplofest`)
 and Teplo Store (`teplostore_2022`) are distinct sources under the Teplo Store publisher, using the same Instagram adapter
 and Meta connection. A source's Pipelines view manages only its declared publisher profile. Its ordinary pipeline

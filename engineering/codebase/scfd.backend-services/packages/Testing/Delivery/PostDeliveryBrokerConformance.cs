@@ -232,7 +232,7 @@ public abstract class PostDeliveryBrokerConformance
         var pipeline = Value(await Registry.DeclarePipelineAsync(new PipelineDeclaration
         {
             PostSourceId = source.Id,
-            Schedules = [new ScheduleDeclaration { Type = WorkType.Capture, ModeType = ScheduleModeType.Interval, Every = TimeSpan.FromHours(1) }],
+            Schedules = [new ScheduleDeclaration { Type = WorkType.Capture, ModeType = ScheduleModeType.Interval, Every = TimeSpan.FromHours(1) }, new ScheduleDeclaration { Type = WorkType.Check, ModeType = ScheduleModeType.Interval, Every = TimeSpan.FromHours(6) }],
         }));
 
         return new Context(tenant.Id, source.Id, pipeline.Id);

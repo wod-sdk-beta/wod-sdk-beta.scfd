@@ -267,7 +267,6 @@ public sealed class ReprocessingTests
         var tenantPostSource = PostHost.Value(await host.Registry.Declarer().DeclarePostSourceAsync(new PostSourceRegistration
         {
             Spec = PostSourceSpecs.Web("other.example", PostSourceReadMethod.Sitemap) with { PostPublisherKey = await host.Registry.Declarer().PublisherKeyAsync("other.example") },
-            CheckPolicy = "web-direct",
         })).Id;
         var pooled = await host.SaveAsync("a", Title, Text);
         var capture = new Capture

@@ -74,7 +74,8 @@ public sealed class EventContractPagesTests
         // provisions it, live from now on. Every post below passes the filter unless a case says otherwise.
         string tenantId = await CreateAsync(client, "/api/tenants", new { slug = "events-contract", name = "Events contract" });
         string postSourceId = (await new HostSourceDeclarer(host.Services).DeclareSiteAsync(PostSourceHost)).Id.ToString();
-        string pipelineId = await CreateAsync(client, "/api/pipelines", new { postSourceId });
+        string pipelineId = await CreateAsync(client, "/api/pipelines",
+            new { postSourceId, schedules = new object[] { new { type = "check", modeType = "interval", every = "PT6H" } } });
         Tick();
         string subscriptionId = await CreateAsync(client, "/api/subscriptions", new
         {

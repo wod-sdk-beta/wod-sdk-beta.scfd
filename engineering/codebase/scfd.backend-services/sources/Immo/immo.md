@@ -33,7 +33,7 @@ API results sit under hashed keys, so the reader finds each one by its shape, ne
   null, and every capture carries the warning `publication_time_unresolved`.
 
 Register `immo.uz` as a site source with its group first, the same way as Realt24. `MarketplaceSite.Immo` (key
-`immo_uz`, check policy `none`) is ready for a profile search, but no profile uses it yet.
+`immo_uz`, no check schedule) is ready for a profile search, but no profile uses it yet.
 
 ## Envelope `immo.ad.v1` (parser `immo-nuxt@1`)
 

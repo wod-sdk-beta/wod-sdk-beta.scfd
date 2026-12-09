@@ -57,13 +57,13 @@ public sealed class OlxPipelineTests
         {
             Spec = PostSourceSpecs.Web("www.olx.uz", PostSourceReadMethod.Sitemap) with { PostPublisherKey = await registry.Declarer().PublisherKeyAsync("www.olx.uz") },
             IsAiAllowed = false,
-            CheckPolicy = "web-direct",
         })).Id;
         Guid pipeline = Value(await registry.DeclarePipelineAsync(new PipelineDeclaration
         {
             PostSourceId = source, Name = "OLX fixture",
             Scope = new() { Url = "https://www.olx.uz/oz/elektronika/?q=desk&search%5Bfilter_float_price%3Ato%5D=10000000" },
             Limits = new() { MaxPages = 10, MaxItems = 10, MaxRequests = 20 },
+            Schedules = [new ScheduleDeclaration { Type = WorkType.Check, ModeType = ScheduleModeType.Manual }],
         })).Id;
         var delivery = scope.ServiceProvider.GetRequiredService<IDeliveryBroker>();
         Guid subscription = Value(await delivery.SubscribeAsync(new SubscriptionDeclaration
@@ -151,7 +151,6 @@ public sealed class OlxPipelineTests
         {
             Spec = PostSourceSpecs.Web("www.olx.uz", PostSourceReadMethod.Sitemap) with { PostPublisherKey = await registry.Declarer().PublisherKeyAsync("www.olx.uz") },
             IsAiAllowed = false,
-            CheckPolicy = "web-direct",
         })).Id;
         Guid pipeline = Value(await registry.DeclarePipelineAsync(new PipelineDeclaration
         {

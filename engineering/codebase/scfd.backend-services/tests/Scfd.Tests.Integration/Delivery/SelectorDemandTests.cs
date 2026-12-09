@@ -308,7 +308,6 @@ public sealed class SelectorDemandTests
         var source = PostHost.Value(await host.Registry.Declarer().DeclarePostSourceAsync(new PostSourceRegistration
         {
             Spec = PostSourceSpecs.Web($"{slug}.uz", PostSourceReadMethod.Sitemap) with { PostPublisherKey = await host.Registry.Declarer().PublisherKeyAsync($"{slug}.uz") },
-            CheckPolicy = "web-direct",
         })).Id;
 
         return new TenantSpace(tenant, source, $"{slug}.uz");

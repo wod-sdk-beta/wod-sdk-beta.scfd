@@ -288,6 +288,7 @@ public sealed class PostSourceOverviewStoreTests
         await using var host = await PostSourceHost.StartAsync(DayOne);
         const string handle = "events.example";
         var source = await RegisterAsync(host, handle);
+        await CheckableAsync(host, source);
         (string Name, string Posted, string? Start, string? End)[] events =
         [
             ("ongoing-late", "2026-11-04", "2026-11-06", "2026-11-25"),
@@ -367,6 +368,7 @@ public sealed class PostSourceOverviewStoreTests
     {
         await using var host = await PostSourceHost.StartAsync(DayOne);
         var source = await RegisterAsync(host);
+        await CheckableAsync(host, source);
         var capture = host.Capture(Handle, "concert", "A concert");
         var created = PostSourceHost.Value(await host.Posts.SaveCaptureAsync(source, null, capture, PostSourceHost.Envelope("Concert", "A concert")));
         var post = created.Post.Id;
@@ -417,6 +419,13 @@ public sealed class PostSourceOverviewStoreTests
         {
             Spec = PostSourceSpecs.Web(handle, PostSourceReadMethod.Sitemap) with { PostPublisherKey = await host.Registry.Declarer().PublisherKeyAsync(handle) },
         })).Id;
+
+    private static async Task CheckableAsync(PostSourceHost host, Guid source) =>
+        PostSourceHost.Value(await host.Registry.DeclarePipelineAsync(new PipelineDeclaration
+        {
+            PostSourceId = source, Name = "Checkable", Scope = new PipelineScope { Url = "https://checkable.example/" },
+            Schedules = [new ScheduleDeclaration { Type = WorkType.Check, ModeType = ScheduleModeType.Manual }],
+        }));
 
     private static async Task<PipelineModel> FashionAsync(PostSourceHost host, Guid source) =>
         PostSourceHost.Value(await host.Registry.DeclarePipelineAsync(new PipelineDeclaration

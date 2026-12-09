@@ -76,9 +76,6 @@ internal static partial class RegistrationRules
     /// and the declaration path refuses an unseeded one when it writes the row.</remarks>
     public static AppError? ValidatePostSource(PostSourceRegistration registration)
     {
-        if (registration.CheckPolicy is { } checkPolicy && !PostSourceConstants.CheckPolicies.Contains(checkPolicy))
-            return RegistrationErrors.Invalid($"The check policy '{checkPolicy}' is not seeded.");
-
         return Enum.IsDefined(registration.ModelProcessingModeType) ? null : RegistrationErrors.Invalid("Model processing is off, manual or auto.");
     }
 

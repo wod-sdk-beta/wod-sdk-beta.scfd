@@ -57,7 +57,8 @@ public sealed record MarketplaceSearch(string Key, string Name, string Url, Mark
 /// <param name="Name">The source's display name in the console.</param>
 /// <param name="PostPublisher">The publisher's name.</param>
 /// <param name="Description">The publisher's description.</param>
-/// <param name="CheckPolicy">How known ads are re-checked.</param>
+/// <param name="CheckPolicy">Whether the provisioner declares a check schedule for the site's source: <c>web-direct</c> declares one and
+/// <c>none</c> none. A provisioner setting; the post source names no check policy.</param>
 /// <param name="IsImportOnly">Whether listings arrive from an operator or an authorized feed.</param>
 /// <param name="ReadMethod">How the site's own reader reads it.</param>
 public sealed record MarketplaceSite(string Key, string Host, string Name, string PostPublisher, string Description,

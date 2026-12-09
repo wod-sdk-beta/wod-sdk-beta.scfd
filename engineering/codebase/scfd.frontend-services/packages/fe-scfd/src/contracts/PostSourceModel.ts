@@ -33,7 +33,6 @@ export interface PostSourceModel {
   readonly modelProcessingModeType: ModelProcessingModeType;
   readonly robotsPolicyType: RobotsPolicyType;
   readonly retentionClass: string;
-  readonly checkPolicy?: string;
   readonly capabilityPolicy: Readonly<Record<string, unknown>>;
   readonly status: PostSourceStatus;
   readonly stateSinceUtc: string;

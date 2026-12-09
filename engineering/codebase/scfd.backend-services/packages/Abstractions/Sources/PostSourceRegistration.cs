@@ -35,9 +35,6 @@ public sealed record PostSourceRegistration
     /// <summary>Gets the classification for how long the source's records are kept.</summary>
     public string RetentionClass { get; init; } = PostSourceConstants.StandardRetentionClass;
 
-    /// <summary>Gets the source's deletion-check policy key.</summary>
-    public string? CheckPolicy { get; init; }
-
     /// <summary>Gets the operator's capability limits for the source's steps.</summary>
     public CapabilityPolicy? CapabilityPolicy { get; init; }
 }

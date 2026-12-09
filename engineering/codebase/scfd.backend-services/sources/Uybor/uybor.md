@@ -21,7 +21,7 @@ least three seconds apart, as for Joymee.
   `uybor.uz:ad:{id}`. `PublishedAtUtc` is `createdAt`.
 
 Register `api.uybor.uz` as a site source with its group first, the same way as Joymee. `MarketplaceSite.Uybor` (key
-`uybor_uz`, check policy `none`) is ready for a profile search, but no profile uses it yet.
+`uybor_uz`, no check schedule) is ready for a profile search, but no profile uses it yet.
 
 ## Route: API catalog vs. ad page
 

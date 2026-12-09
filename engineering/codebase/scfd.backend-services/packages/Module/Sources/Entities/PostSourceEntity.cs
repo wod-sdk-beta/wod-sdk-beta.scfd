@@ -40,9 +40,6 @@ internal sealed record PostSourceEntity : IEntityWithId<Guid>, ICreatedTimeAudit
     /// <summary>Gets or sets the source's retention class.</summary>
     public required string RetentionClass { get; set; }
 
-    /// <summary>Gets or sets the source's check policy identifier.</summary>
-    public Guid? CheckPolicyId { get; set; }
-
     /// <summary>Gets or sets the source's serialized capability policy.</summary>
     public required string CapabilityPolicy { get; set; }
 

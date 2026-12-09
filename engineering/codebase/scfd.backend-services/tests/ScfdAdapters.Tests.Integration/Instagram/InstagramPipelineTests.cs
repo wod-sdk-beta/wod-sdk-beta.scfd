@@ -484,7 +484,6 @@ public sealed class InstagramPipelineTests
             {
                 Spec = PostSourceSpecs.Instagram("www.instagram.com") with { PostPublisherKey = await registry.Declarer().PublisherKeyAsync("www.instagram.com") },
                 IsAiAllowed = false,
-                CheckPolicy = "none",
             }));
 
             Value(await registry.ListPipelinesAsync()).Should().BeEmpty();
@@ -535,7 +534,6 @@ public sealed class InstagramPipelineTests
             {
                 Spec = PostSourceSpecs.Instagram(username) with { PostPublisherKey = await registry.Declarer().PublisherKeyAsync(username) },
                 IsAiAllowed = false,
-                CheckPolicy = "none",
             }));
 
             return Value(await registry.DeclarePipelineAsync(new()

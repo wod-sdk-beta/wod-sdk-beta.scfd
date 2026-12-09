@@ -32,9 +32,9 @@
   ban or a takedown is one row's update.
 - No contract member, client call, route, verb or console form registers a source (removed 2026-12-06): code declares every
   source. The Module-internal `IPostSourceDeclarations.DeclarePostSourceAsync(PostSourceRegistration)` (the Ocharo and
-  marketplace provisioners call it) files the source under the code-declared publisher it names (`PostSourceRegistration.PostPublisherId`,
+  marketplace provisioners call it) files the source under the code-declared publisher it names (`PostSourceRegistration.PostPublisherKey`,
   required): `Validation` when none is named, `NotFound` when that publisher is not declared, `Conflict` on a taken key or a taken type and URL, and
-  the key, URL, read method, retention class, check policy and capability policy checks of the old registration still apply.
+  the key, URL, read method, retention class and capability policy checks of the old registration still apply. A post source names no check policy (decided 2026-12-09).
   Tests seed through the Testing package's `IPostSourceDeclarer` (below).
 - `PostSourceModel` carries the source's `key`, `name` (required), `type`, `url` and `readMethod`; there is no family, handle, posture or authority. The unique keys are `key` and `(type, url)`. Link order has no authority rank: live first, newest, then id (2026-12-09).
 - Every source has a publisher: `PostSourceModel.postPublisherId` is always set and no update clears it. There is no placeholder
@@ -220,7 +220,7 @@ the step contract. Every type references the BCL and the kernel only.
 - delivery carries a post as stored: a subscriber's feed is defined only by its subscription, and no link or field source is withheld from a tenant
 - HTTP capture/observation/merge controls require operator scope; no tenant can ingest into or merge the shared pool
 - a hash-identical capture creates no new capture or delivery revision; replayed negative observations count once per run
-- 404/410 evidence follows the source's check policy; challenges and rate limits never establish disappearance
+- 404/410 evidence counts only for a link whose source declares a check schedule (check capability `full`); challenges and rate limits never establish disappearance
 - post links expose the last recorded availability observation and last confirmed-present time separately from
   their immutable content-capture time; outcome, HTTP status, run ID/kind and observation count explain the evidence
 - next-check eligibility does not promise execution; the console separately reports enabled check schedules

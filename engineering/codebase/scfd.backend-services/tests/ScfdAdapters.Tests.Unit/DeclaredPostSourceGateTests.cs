@@ -55,7 +55,6 @@ public sealed class DeclaredPostSourceGateTests
             declaration.Spec.Type.Should().Be(PostSourceType.Instagram);
             declaration.RobotsPolicyType.Should().Be(RobotsPolicyType.Obey);
             declaration.ModelProcessingModeType.Should().Be(ModelProcessingModeType.Off);
-            declaration.CheckPolicy.Should().Be("none");
             declaration.Spec.PostPublisherKey.Should().Be(publisher.Key);
             sources.Should().ContainSingle(source => source.Type == PostSourceType.Instagram && source.Url.AbsolutePath.Trim('/') == handle);
         }

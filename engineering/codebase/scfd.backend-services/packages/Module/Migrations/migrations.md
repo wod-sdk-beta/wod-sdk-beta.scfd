@@ -260,6 +260,10 @@ pair; a change takes the next free number. Source readers add no schema.
   renames `name` back to a nullable `display_name`, then drops the key check, the new columns and types, in reverse order of
   Apply; it does not restore a retired row, and a row that shares a family and handle with an older row takes its id as a
   suffix.
+- A post source names no check policy (decided 2026-12-09): `082-drop-source-check-policy` drops
+  `scfd.post_sources.check_policy_id` with its foreign key `fk_sources_check_policy`. `scfd.check_policies` and its two rows
+  stay for the re-check contract. A new link takes `check_capability` `full` when its source's pipelines declare a check
+  schedule and `none` when they declare none. Its Rollback adds the column back nullable and empty, with the foreign key.
 - A new table is created as `scfd.<plain name>`. The unified listings table will be `scfd.residential`; it does not
   exist yet.
 - No plain name is a Postgres reserved word, so every object kept its old name minus `harvest_`.

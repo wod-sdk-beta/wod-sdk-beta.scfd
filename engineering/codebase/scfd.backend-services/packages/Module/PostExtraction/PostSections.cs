@@ -29,7 +29,7 @@ internal sealed class PostSections(IServiceProvider services)
         if (row is null)
             return subject.Section;
 
-        var source = row.ToModel(null);
+        var source = row.ToModel();
         var adapter = services.GetServices<ISourceAdapter>().LastOrDefault(candidate => candidate.CanServe(source));
         return Key(adapter as IPostSourceSectionCatalog, source, address) ?? subject.Section;
     }

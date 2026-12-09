@@ -152,7 +152,6 @@ public sealed class OcharoPostSourceProvisioner
                         Spec = spec,
                         ModelProcessingModeType = modelProcessing ?? ModelProcessingModeType.Off,
                         RobotsPolicyType = RobotsPolicyType.Obey,
-                        CheckPolicy = profile.CheckPolicy,
                     }, cancellationToken));
                     sources.Add(source);
                     // The registry may have declared the adapter's passive sections with the source.

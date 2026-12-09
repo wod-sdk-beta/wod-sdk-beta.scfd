@@ -67,7 +67,7 @@ internal sealed class ImpliedTagResolver(IServiceProvider services)
             if (await db.PostSources.AsNoTracking().FirstOrDefaultAsync(source => source.Id == postSourceId, ct) is not { } row)
                 return null;
 
-            var source = row.ToModel(null);
+            var source = row.ToModel();
 
             if (adapters.LastOrDefault(adapter => adapter.CanServe(source)) is not IPostSourceSectionCatalog catalog
                 || catalog.Sections(source).FirstOrDefault(section => PostSections.IsSameSection(section.Url, address))?.ImpliedTags is not { } implied)

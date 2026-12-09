@@ -8,7 +8,7 @@ access-failure reporting. No login, session, bot or proxy is involved.
 ## Sources
 
 One source per channel: type `Telegram`, URL `https://t.me/{username}` (no `/s/` segment), read method `Page`
-and check policy `none`. Every channel source declares the host key
+and no check schedule. Every channel source declares the host key
 `t.me`, so all channels share one lane and one polite pace, however many are registered. The Ocharo registry seeds each
 channel at `https://t.me/s/{username}` (`adapterKey` `telegram-preview`); only an `owned` channel collects.
 

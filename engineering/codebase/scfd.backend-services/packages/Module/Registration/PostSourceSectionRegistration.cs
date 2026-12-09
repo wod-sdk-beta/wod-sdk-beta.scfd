@@ -25,14 +25,14 @@ internal sealed class PostSourceSectionRegistration(ScfdDbContext db, IEnumerabl
             && row.Permission != PostSourcePermission.Denied && (row.CatalogKey == null || !off.Contains(row.CatalogKey))).ToListAsync(ct);
         foreach (PostSourceEntity row in sources)
         {
-            if (PassiveSections(row.ToModel(null)).Count == 0)
+            if (PassiveSections(row.ToModel()).Count == 0)
                 continue;
 
             await using var transaction = await db.Database.BeginTransactionAsync(ct);
             PostSourceEntity? current = await RelationalQueryableExtensions.FromSql(db.PostSources,
                 $"SELECT * FROM scfd.post_sources WHERE id = {row.Id} FOR UPDATE").AsNoTracking().SingleOrDefaultAsync(ct);
             if (current is { Status: PostSourceStatus.Active })
-                await StageAsync(current.ToModel(null), ct);
+                await StageAsync(current.ToModel(), ct);
             await db.SaveChangesAsync(ct);
             await transaction.CommitAsync(ct);
             db.ChangeTracker.Clear();

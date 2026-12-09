@@ -50,7 +50,6 @@ public sealed class PostSourceHostTests
         var registration = new PostSourceRegistration
         {
             Spec = PostSourceSpecs.Web("www.afisha.uz", PostSourceReadMethod.Sitemap) with { PostPublisherKey = await declarer.PublisherKeyAsync("afisha.uz") },
-            CheckPolicy = "web-direct",
             RobotsPolicyType = RobotsPolicyType.Obey,
         };
         string afisha = (await declarer.DeclarePostSourceAsync(registration)).ValueOrThrow().Id.ToString();
