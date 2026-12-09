@@ -56,6 +56,40 @@ public sealed class OcharoRegistryTests
         }
     }
 
+    /// <summary>The registry declares every source address in the exact form its type takes, so the validator accepts it as stated and
+    /// setup rewrites nothing: a Telegram seed is the lowercase preview page, an Instagram seed the account's own address, a feed its own
+    /// address.</summary>
+    [Fact]
+    public void Every_route_declares_a_source_address_the_validator_accepts_exactly_as_the_registry_states_it()
+    {
+        IValidator<PostSourceSpec> validator = new FluentValidationAdapter<PostSourceSpec>([new PostSourceSpecValidator()]);
+
+        foreach (var route in OcharoPostSourceRegistry.Current.Routes(includeInstagram: true))
+        {
+            var channel = $"{route.PostPublisher.Id}/{route.Channel.Id}";
+            var spec = OcharoPostSourceProvisioner.SpecOf(route);
+
+            spec.Should().NotBeNull(channel);
+            validator.Validate(spec!).Should().BeNull($"channel '{channel}' declares {spec!.Url}");
+            spec.Url.OriginalString.Should().Be(spec.Url.AbsoluteUri, channel);
+
+            switch (route.Profile.Type)
+            {
+                case PostSourceType.Telegram:
+                    TelegramChannels.TryReadSeed(route.Channel.PipelineUrl, out string username).Should().BeTrue(channel);
+                    route.Channel.PipelineUrl.Should().Be(TelegramChannels.PreviewUrl(username), channel);
+                    break;
+                case PostSourceType.Instagram:
+                    route.Channel.PipelineUrl.Should().Be(spec.Url.AbsoluteUri, channel);
+                    break;
+                default:
+                    if (route.Profile.ReadMethod == PostSourceReadMethod.Feed)
+                        spec.Url.OriginalString.Should().Be(route.Channel.PipelineUrl, channel);
+                    break;
+            }
+        }
+    }
+
     [Fact]
     public void Publisher_roles_and_event_families_are_independent_of_host_and_rank()
     {

@@ -158,10 +158,8 @@ public sealed partial record OcharoPostSourceRegistry
                 if (!Uri.TryCreate(seed, UriKind.Absolute, out Uri? address))
                     return false;
 
-                // A feed is its own address, so a site and its feed on one host stay two sources.
-                url = profile.ReadMethod == PostSourceReadMethod.Feed
-                    ? new UriBuilder(address) { Fragment = string.Empty }.Uri
-                    : new Uri($"https://{address.IdnHost}/");
+                // A feed is its own address, declared as the registry states it, so a site and its feed on one host stay two sources.
+                url = profile.ReadMethod == PostSourceReadMethod.Feed ? address : new Uri($"https://{address.IdnHost}/");
                 return true;
         }
     }

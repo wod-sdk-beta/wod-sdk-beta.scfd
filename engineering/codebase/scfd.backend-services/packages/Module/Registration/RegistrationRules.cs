@@ -11,13 +11,12 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Tenants;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostPublishers.Models;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostSources.Constants;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostSources.Enums;
-using WoW.Two.Sdk.Beta.Be.SocialMedia.Instagram.Constants;
-using WoW.Two.Sdk.Beta.Be.SocialMedia.Telegram.Constants;
 
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Registration;
 
 /// <summary>Normalizes and validates registration requests — the registry's pure rules, with no store access.</summary>
-/// <remarks>Each rule returns the error for the first problem it finds, or null; normalizers return the stored form.</remarks>
+/// <remarks>Each rule returns the error for the first problem it finds, or null; normalizers return the stored form. A source's address is
+/// not normalized: the source validator refuses any address not in its exact form, and the registry stores the declared one.</remarks>
 internal static partial class RegistrationRules
 {
     internal const string SchedulePathConflict = "A section runs either capture or the Post Preview Capture and Post FollowUp Capture stages.";
@@ -69,45 +68,6 @@ internal static partial class RegistrationRules
         return issue.ExpiresAtUtc is { } expires && expires <= now
             ? RegistrationErrors.Invalid("An API key must expire in the future.")
             : null;
-    }
-
-    /// <summary>Normalizes a source address to its canonical form: an absolute http or https URL with a lowercase host and no
-    /// fragment; a Telegram channel as <c>https://t.me/{channel}</c> without a <c>/s/</c> segment; an Instagram account as
-    /// <c>https://www.instagram.com/{account}/</c>.</summary>
-    /// <param name="type">The source's type.</param>
-    /// <param name="url">The address the source declares.</param>
-    public static (Uri? Url, AppError? Error) NormalizeUrl(PostSourceType type, Uri? url)
-    {
-        if (url is not { IsAbsoluteUri: true } || url.Scheme is not ("http" or "https"))
-            return (null, RegistrationErrors.Invalid("A source's address is an absolute http or https URL."));
-
-        var canonical = new UriBuilder(url) { Fragment = string.Empty }.Uri;
-        var segments = canonical.AbsolutePath.Split('/', StringSplitOptions.RemoveEmptyEntries).Select(Uri.UnescapeDataString).ToArray();
-        var host = canonical.IdnHost;
-
-        switch (type)
-        {
-            case PostSourceType.Telegram:
-            {
-                var channel = (segments is ["s", { } named, ..] ? named : segments.FirstOrDefault() ?? string.Empty).ToLowerInvariant();
-
-                return host == TelegramConstants.Host && TelegramRegex().IsMatch(channel)
-                    ? (new Uri($"https://{TelegramConstants.Host}/{channel}"), null)
-                    : (null, RegistrationErrors.Invalid($"A Telegram source's address is https://{TelegramConstants.Host}/{{channel}}: a public username of 4–32 letters, digits and underscores."));
-            }
-            case PostSourceType.Instagram:
-            {
-                var account = (segments.FirstOrDefault() ?? string.Empty).ToLowerInvariant();
-
-                return host is InstagramConstants.ApexHost or InstagramConstants.Host && account.Length > 0
-                    ? (new Uri($"https://{InstagramConstants.Host}/{Uri.EscapeDataString(account)}/"), null)
-                    : (null, RegistrationErrors.Invalid($"An Instagram source's address is https://{InstagramConstants.Host}/{{account}}/."));
-            }
-            default:
-                return canonical.AbsoluteUri.Length <= PostSourceConstants.MaxUrlLength
-                    ? (canonical, null)
-                    : (null, RegistrationErrors.Invalid($"A source's address is at most {PostSourceConstants.MaxUrlLength} characters."));
-        }
     }
 
     /// <summary>Validates the source fields beyond its handle and the gates of a code declaration
@@ -431,7 +391,4 @@ internal static partial class RegistrationRules
 
     [GeneratedRegex(StepConstants.KeyPattern)]
     private static partial Regex StepKeyRegex();
-
-    [GeneratedRegex("^[a-z][a-z0-9_]{3,31}$")]
-    private static partial Regex TelegramRegex();
 }

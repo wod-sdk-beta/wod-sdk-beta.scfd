@@ -92,7 +92,7 @@ public sealed class PostSourceSpecValidatorTests
     {
         foreach (var type in Enum.GetValues<PostSourceType>())
         foreach (var readMethod in Enum.GetValues<PostSourceReadMethod>())
-            validator.Validate(CreateSpec() with { Type = type, ReadMethod = readMethod }).Should().BeNull();
+            validator.Validate(CreateSpec(type) with { ReadMethod = readMethod }).Should().BeNull();
     }
 
     [Fact]
@@ -100,17 +100,22 @@ public sealed class PostSourceSpecValidatorTests
     {
         foreach (var type in Enum.GetValues<PostSourceType>())
             AssertInvalid(
-                validator.Validate(CreateSpec() with { Type = type, ReadMethod = (PostSourceReadMethod)int.MaxValue }),
+                validator.Validate(CreateSpec(type) with { ReadMethod = (PostSourceReadMethod)int.MaxValue }),
                 nameof(PostSourceSpec.ReadMethod));
     }
 
-    private static PostSourceSpec CreateSpec() => new()
+    private static PostSourceSpec CreateSpec(PostSourceType type = PostSourceType.Web) => new()
     {
         Key = "olx_uz_website",
         PostPublisherKey = "olx_uz",
         Name = "OLX",
-        Type = PostSourceType.Web,
-        Url = new Uri("https://olx.uz/"),
+        Type = type,
+        Url = new Uri(type switch
+        {
+            PostSourceType.Telegram => "https://t.me/olx_uz",
+            PostSourceType.Instagram => "https://www.instagram.com/olx_uz/",
+            _ => "https://olx.uz/",
+        }),
         ReadMethod = PostSourceReadMethod.Page,
     };
 

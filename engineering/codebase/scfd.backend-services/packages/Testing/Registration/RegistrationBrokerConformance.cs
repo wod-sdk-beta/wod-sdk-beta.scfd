@@ -183,18 +183,18 @@ public abstract class RegistrationBrokerConformance
 
     // ── Sources ─────────────────────────────────────────────────────────────────────────────────────────────────────
 
-    /// <summary>A web source keeps its host as handle and ships with the permissive posture switches.</summary>
+    /// <summary>A web source is stored at the address it declares, unchanged, and ships with the permissive posture switches.</summary>
     [Fact]
-    public async Task DeclarePostSource_ShouldReduceAUrlToItsHostAndApplyPermissiveDefaults_WhenOnlyTheRequiredFieldsAreGiven()
+    public async Task DeclarePostSource_ShouldStoreTheUrlAsGivenAndApplyPermissiveDefaults_WhenOnlyTheRequiredFieldsAreGiven()
     {
 
         var source = Value(await Declarer.DeclarePostSourceAsync(new PostSourceRegistration
         {
-            Spec = PostSourceSpecs.Web("https://WWW.Mstar.UZ/events?page=2"),
+            Spec = PostSourceSpecs.Web("https://www.mstar.uz/events?page=2"),
             PostPublisherId = await Declarer.PublisherIdAsync("mstar_uz"),
         }));
 
-        source.Should().Match<PostSourceModel>(model => model.Url.AbsoluteUri == "https://www.mstar.uz/events?page=2"
+        source.Should().Match<PostSourceModel>(model => model.Url.OriginalString == "https://www.mstar.uz/events?page=2"
             && model.Permission == PostSourcePermission.Open && model.IsAiAllowed
             && model.RobotsPolicyType == RobotsPolicyType.Obey
             && model.RetentionClass == PostSourceConstants.StandardRetentionClass && model.CheckPolicy == null && model.Status == PostSourceStatus.Active);
@@ -202,16 +202,45 @@ public abstract class RegistrationBrokerConformance
         Value(await Broker.ListPostSourcesAsync()).Should().ContainSingle(item => item.Id == source.Id);
     }
 
-    /// <summary>A Telegram address normalizes to <c>https://t.me/{username}</c>, so two spellings of one channel conflict.</summary>
+    /// <summary>A Telegram source is stored at <c>https://t.me/{username}</c> as declared, so a second source at the same address conflicts.</summary>
     [Fact]
-    public async Task DeclarePostSource_ShouldConflict_WhenAnotherSpellingOfTheAddressExists()
+    public async Task DeclarePostSource_ShouldConflict_WhenTheAddressExists()
     {
 
-        var first = Value(await Declarer.DeclarePostSourceAsync(await PostSource(PostSourceSpecs.Telegram("@AfishaUz"), "@AfishaUz")));
-        var second = await Declarer.DeclarePostSourceAsync(await PostSource(PostSourceSpecs.Telegram("https://t.me/s/afishauz"), "https://t.me/s/afishauz"));
+        var first = Value(await Declarer.DeclarePostSourceAsync(await PostSource(PostSourceSpecs.Telegram("@afishauz"), "@afishauz")));
+        var second = await Declarer.DeclarePostSourceAsync(await PostSource(PostSourceSpecs.Telegram("https://t.me/afishauz"), "https://t.me/afishauz"));
 
-        first.Url.AbsoluteUri.Should().Be("https://t.me/afishauz");
+        first.Url.OriginalString.Should().Be("https://t.me/afishauz");
         Error(second).Type.Should().Be(AppErrorType.Conflict);
+    }
+
+    /// <summary>An address is refused, never rewritten: another spelling of an address the registry would accept fails validation and stores nothing.</summary>
+    [Fact]
+    public async Task DeclarePostSource_ShouldFailValidation_WhenTheAddressIsNotInItsExactForm()
+    {
+        PostSourceSpec[] spellings =
+        [
+            PostSourceSpecs.Web("https://Voyage.uz/events"),
+            PostSourceSpecs.Web("https://voyage.uz"),
+            PostSourceSpecs.Web("https://voyage.uz:443/events"),
+            PostSourceSpecs.Web("https://voyage.uz/events#top"),
+            PostSourceSpecs.Web("https://voyage.uz/events list"),
+            PostSourceSpecs.Telegram("https://t.me/s/afishauz"),
+            PostSourceSpecs.Telegram("https://t.me/AfishaUz"),
+            PostSourceSpecs.Telegram("https://t.me/afishauz/"),
+            PostSourceSpecs.Telegram("https://t.me/afishauz?before=1"),
+            PostSourceSpecs.Instagram("https://instagram.com/mstar.uz/"),
+            PostSourceSpecs.Instagram("https://www.instagram.com/Mstar.uz/"),
+            PostSourceSpecs.Instagram("https://www.instagram.com/mstar.uz"),
+            PostSourceSpecs.Instagram("https://www.instagram.com/mstar.uz/?hl=en"),
+        ];
+
+        var before = Value(await Broker.ListPostSourcesAsync()).Count;
+
+        foreach (var spec in spellings)
+            Error(await Declarer.DeclarePostSourceAsync(await PostSource(spec, "spelling"))).Type.Should().Be(AppErrorType.Validation, spec.Url.OriginalString);
+
+        Value(await Broker.ListPostSourcesAsync()).Should().HaveCount(before);
     }
 
     /// <summary>An unknown source is not found.</summary>

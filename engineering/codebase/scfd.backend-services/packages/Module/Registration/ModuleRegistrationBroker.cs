@@ -202,12 +202,6 @@ internal sealed class ModuleRegistrationBroker(ScfdDbContext db, TimeProvider ti
             return Result<PostSourceModel>.Fail(validationError);
 
         var spec = declaration.Spec;
-
-        var (url, urlError) = RegistrationRules.NormalizeUrl(spec.Type, spec.Url);
-
-        if (urlError is not null)
-            return Result<PostSourceModel>.Fail(urlError);
-
         var (name, nameError) = RegistrationRules.NormalizeName(spec.Name, PostSourceConstants.MaxNameLength);
 
         if (nameError is not null)
@@ -221,8 +215,8 @@ internal sealed class ModuleRegistrationBroker(ScfdDbContext db, TimeProvider ti
             return Result<PostSourceModel>.Fail(RegistrationRules.PublisherNotDeclared(spec.Key, declaration.PostPublisherId));
         if (await sources.ExistsAsync(spec.Key, cancellationToken))
             return Result<PostSourceModel>.Fail(RegistrationErrors.PostSourceExists(spec.Key));
-        if (await sources.IsAddressTakenAsync(spec.Type, url!.AbsoluteUri, cancellationToken))
-            return Result<PostSourceModel>.Fail(RegistrationErrors.PostSourceAddressTaken(spec.Type, url.AbsoluteUri));
+        if (await sources.IsAddressTakenAsync(spec.Type, spec.Url.AbsoluteUri, cancellationToken))
+            return Result<PostSourceModel>.Fail(RegistrationErrors.PostSourceAddressTaken(spec.Type, spec.Url.AbsoluteUri));
 
         Guid? checkPolicyId = declaration.CheckPolicy is { } checkPolicy
             ? await db.CheckPolicies.Where(row => row.Key == checkPolicy).Select(row => (Guid?)row.Id).SingleOrDefaultAsync(cancellationToken)
@@ -237,7 +231,7 @@ internal sealed class ModuleRegistrationBroker(ScfdDbContext db, TimeProvider ti
             Id = Guid.CreateVersion7(now),
             Key = spec.Key,
             Type = spec.Type,
-            Url = url!.AbsoluteUri,
+            Url = spec.Url.AbsoluteUri,
             ReadMethod = spec.ReadMethod,
             Name = name!,
             PostPublisherId = declaration.PostPublisherId,
@@ -256,7 +250,7 @@ internal sealed class ModuleRegistrationBroker(ScfdDbContext db, TimeProvider ti
         await sections.StageAsync(row.ToModel(declaration.CheckPolicy), cancellationToken);
 
         return await SaveAsync(() => row.ToModel(declaration.CheckPolicy), violation => violation.ConstraintName == PostSourceAddressConstraint
-            ? RegistrationErrors.PostSourceAddressTaken(spec.Type, url.AbsoluteUri)
+            ? RegistrationErrors.PostSourceAddressTaken(spec.Type, spec.Url.AbsoluteUri)
             : RegistrationErrors.PostSourceExists(spec.Key), cancellationToken,
             () => RegistrationErrors.Invalid($"The retention class '{declaration.RetentionClass}' is not seeded."));
     }

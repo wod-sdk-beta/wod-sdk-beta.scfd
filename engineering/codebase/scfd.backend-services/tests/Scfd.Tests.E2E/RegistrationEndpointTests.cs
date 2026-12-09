@@ -112,7 +112,7 @@ public sealed class RegistrationEndpointTests(ScfdApiFixture fixture)
         var declarer = new HostSourceDeclarer(fixture.Host.Services);
         var declared = (await declarer.DeclarePostSourceAsync(new PostSourceRegistration
         {
-            Spec = PostSourceSpecs.Web("https://Voyage.uz/events"),
+            Spec = PostSourceSpecs.Web("https://voyage.uz/events"),
             PostPublisherId = await declarer.PublisherIdAsync("voyage"),
             CapabilityPolicy = new CapabilityPolicy
             {

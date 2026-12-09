@@ -9,6 +9,7 @@
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
     <PackageReference Include="WoW2.Sdk.Beta.Be" />
     <ProjectReference Include="..\Abstractions\WoW.Two.Sdk.Beta.Be.Scfd.Sources.Abstractions.csproj" />
+    <ProjectReference Include="..\..\to-extract\social-media\packages\Abstractions\WoW.Two.Sdk.Beta.Be.SocialMedia.Abstractions.csproj" />
   </ItemGroup>
 
 </Project>

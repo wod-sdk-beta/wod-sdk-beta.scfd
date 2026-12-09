@@ -26,7 +26,7 @@
 | `GetPipelineAsync(id)` · `ListPipelinesAsync()` | one · oldest first | `NotFound` |
 | `UpdatePipelineAsync(id, PipelineUpdate)` | replaces name, full scope and schedules; sets each limit `Limits` states and keeps the rest; retains IDs/history, lifecycle and queued plans; omitted kinds disabled | `NotFound` pipeline · `Validation` as declaration, `maxPages` outside 1–50 · `Conflict` duplicate scope |
 
-- Normalization: a source's URL becomes absolute http or https with a lowercase host and no fragment (Telegram `t.me/<channel>`, Instagram `www.instagram.com/<account>`); the scope key is `*`
+- URL form: registration stores a source's URL as declared; the validator refuses any URL not already exact (every type: absolute http or https, no fragment, equal to its `AbsoluteUri`, at most `MaxUrlLength`; Telegram exactly `https://t.me/{channel}`, lowercase 4-32 `[a-z0-9_]`; Instagram exactly `https://www.instagram.com/{account}/`); the scope key is `*`
   for the whole source, else the normalized URL (sorted query, no fragment) and the parameters sorted by name.
 - Switches ship permissive (`permission` open, `modelProcessing` `auto`, `robotsPolicy` obey); a
   ban or a takedown is one row's update.

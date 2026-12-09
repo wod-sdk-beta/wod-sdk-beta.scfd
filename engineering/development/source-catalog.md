@@ -93,9 +93,10 @@ spec's fields: `key` (unique), `name` (required), `type`, `url` (the canonical a
 `(type, url)` pair identifies the address across the host, so two sources cannot read the same address. The EF mapping
 widths come from `PostSourceConstants`, the one constants class the spec validator and the entity share.
 
-Registration normalizes the URL by type (absolute http or https, lowercase host, no fragment; Telegram `t.me/<channel>`
-without a `/s/` segment; Instagram `www.instagram.com/<account>`) and validates the supplied name and host settings
-before writing. It stages the source and its passive sections in one unit of work. A repeated key produces a conflict
+Registration stores the declared URL as given; the validator refuses any URL not already in its exact form (every type:
+absolute http or https, no fragment, the string equals its `AbsoluteUri`, at most `MaxUrlLength`; Telegram exactly
+`https://t.me/{channel}` with a lowercase 4-32 `[a-z0-9_]` channel; Instagram exactly `https://www.instagram.com/{account}/`)
+and validates the supplied name and host settings before writing. It stages the source and its passive sections in one unit of work. A repeated key produces a conflict
 that names the key, and a repeated type and URL produces a conflict that names the address.
 `PostSourceModel` carries the registered source and its host state to SCFD clients.
 

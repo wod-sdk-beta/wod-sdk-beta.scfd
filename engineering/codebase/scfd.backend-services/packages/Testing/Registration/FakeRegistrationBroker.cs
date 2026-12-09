@@ -20,8 +20,6 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Tenants.Enums;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostPublishers.Models;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostPublishers.Validators;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostSources.Enums;
-using WoW.Two.Sdk.Beta.Be.SocialMedia.Instagram.Constants;
-using WoW.Two.Sdk.Beta.Be.SocialMedia.Telegram.Constants;
 
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Testing.Registration;
 
@@ -183,8 +181,6 @@ public sealed partial class FakeRegistrationBroker(TimeProvider? time = null, IV
             return Fail<PostSourceModel>(validationError);
 
         var spec = registration.Spec;
-        if (CanonicalUrl(spec.Type, spec.Url) is not { } url)
-            return Fail<PostSourceModel>(RegistrationErrors.Invalid("The address is malformed."));
         if (registration.PostPublisherId == Guid.Empty)
             return Fail<PostSourceModel>(RegistrationErrors.Invalid("A source names the publisher code declared for it."));
         var name = spec.Name.Trim();
@@ -206,8 +202,8 @@ public sealed partial class FakeRegistrationBroker(TimeProvider? time = null, IV
 
             if (sources.Any(source => source.Key == spec.Key))
                 return Fail<PostSourceModel>(RegistrationErrors.PostSourceExists(spec.Key));
-            if (sources.Any(source => source.Type == spec.Type && source.Url == url))
-                return Fail<PostSourceModel>(RegistrationErrors.PostSourceAddressTaken(spec.Type, url.AbsoluteUri));
+            if (sources.Any(source => source.Type == spec.Type && source.Url.AbsoluteUri == spec.Url.AbsoluteUri))
+                return Fail<PostSourceModel>(RegistrationErrors.PostSourceAddressTaken(spec.Type, spec.Url.AbsoluteUri));
 
             var now = Clock.GetUtcNow();
             var source = new PostSourceModel
@@ -215,7 +211,7 @@ public sealed partial class FakeRegistrationBroker(TimeProvider? time = null, IV
                 Id = Guid.CreateVersion7(now),
                 Key = spec.Key,
                 Type = spec.Type,
-                Url = url,
+                Url = spec.Url,
                 ReadMethod = spec.ReadMethod,
                 Name = name,
                 PostPublisherId = registration.PostPublisherId,
@@ -517,36 +513,6 @@ public sealed partial class FakeRegistrationBroker(TimeProvider? time = null, IV
         value?.Trim() is { Length: > 0 } trimmed && trimmed.Length <= maxLength ? trimmed : null;
 
     private static string? Optional(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
-
-    /// <summary>Returns a source address in its canonical form, as the module stores it: an absolute http or https URL with no
-    /// fragment, a Telegram channel as <c>https://t.me/{channel}</c> and an Instagram account as
-    /// <c>https://www.instagram.com/{account}/</c>; <c>null</c> when the address is malformed for the type.</summary>
-    private static Uri? CanonicalUrl(PostSourceType type, Uri? url)
-    {
-        if (url is not { IsAbsoluteUri: true } || url.Scheme is not ("http" or "https"))
-            return null;
-
-        var canonical = new UriBuilder(url) { Fragment = string.Empty }.Uri;
-        var segments = canonical.AbsolutePath.Split('/', StringSplitOptions.RemoveEmptyEntries).Select(Uri.UnescapeDataString).ToArray();
-
-        switch (type)
-        {
-            case PostSourceType.Telegram:
-                var channel = (segments is ["s", { } named, ..] ? named : segments.FirstOrDefault() ?? string.Empty).ToLowerInvariant();
-
-                return canonical.IdnHost == TelegramConstants.Host && System.Text.RegularExpressions.Regex.IsMatch(channel, "^[a-z][a-z0-9_]{3,31}$")
-                    ? new Uri($"https://{TelegramConstants.Host}/{channel}")
-                    : null;
-            case PostSourceType.Instagram:
-                var account = (segments.FirstOrDefault() ?? string.Empty).ToLowerInvariant();
-
-                return canonical.IdnHost is InstagramConstants.ApexHost or InstagramConstants.Host && account.Length > 0
-                    ? new Uri($"https://{InstagramConstants.Host}/{Uri.EscapeDataString(account)}/")
-                    : null;
-            default:
-                return canonical.AbsoluteUri.Length <= PostSourceConstants.MaxUrlLength ? canonical : null;
-        }
-    }
 
     private static string? ScopeKey(PipelineScope? scope)
     {
