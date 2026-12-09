@@ -3,17 +3,18 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostSourceCategories.Enums;
 
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostSourceCategories;
 
-/// <summary>Points at one category of one source's tree: the source key, the layer and the category key, such as
-/// OLX.uz's internal <c>real-estate/apartments</c>.</summary>
-/// <remarks>A registry derives its typed refs from this class, such as a generated <c>OlxInternalCategory</c>.
-/// Equality reads the source, the layer and the key alone, whatever the runtime type, so a typed ref equals the same
-/// ref read from the wire. The wire form is <c>{"source":"olx_uz_website","layerType":"internal","key":"real-estate/apartments"}</c>.</remarks>
+/// <summary>Points at one category of one source: the source key, the layer and the category key, such as OLX.uz's
+/// internal <c>RealEstateApartments</c>.</summary>
+/// <remarks>The key is the name of the member of the registry's category enum for the layer. A registry makes its refs from
+/// its enums, such as <c>OlxInternalCategoryType.RealEstateApartments.ToRef()</c>. Equality reads the source, the layer and the
+/// key alone, whatever the runtime type, so a ref equals the same ref read from the wire. The wire form is
+/// <c>{"source":"olx_uz_website","layerType":"internal","key":"RealEstateApartments"}</c>.</remarks>
 public class PostSourceCategoryRef : IEquatable<PostSourceCategoryRef>
 {
     /// <summary>Initializes a ref.</summary>
     /// <param name="source">The post source's key, such as <c>olx_uz_website</c>.</param>
-    /// <param name="layerType">The tree the key belongs to.</param>
-    /// <param name="key">The category's key in that tree, such as <c>real-estate/apartments</c>.</param>
+    /// <param name="layerType">The category enum the key belongs to.</param>
+    /// <param name="key">The name of the category's enum member, such as <c>RealEstateApartments</c>.</param>
     /// <remarks>The constructor checks no data: a ref read from the wire is valid only after its validator passed it.</remarks>
     [JsonConstructor]
     public PostSourceCategoryRef(string source, CategoryLayerType layerType, string key)
@@ -30,11 +31,11 @@ public class PostSourceCategoryRef : IEquatable<PostSourceCategoryRef>
     [JsonPropertyName("source")]
     public string Source { get; }
 
-    /// <summary>Gets the tree the key belongs to.</summary>
+    /// <summary>Gets the category enum the key belongs to.</summary>
     [JsonPropertyName("layerType")]
     public CategoryLayerType LayerType { get; }
 
-    /// <summary>Gets the category's key in that tree.</summary>
+    /// <summary>Gets the name of the category's enum member.</summary>
     [JsonPropertyName("key")]
     public string Key { get; }
 
@@ -80,7 +81,7 @@ public class PostSourceCategoryRef : IEquatable<PostSourceCategoryRef>
     }
 
     /// <summary>Gets the ref as <c>{source}:{layer}:{key}</c>, such as
-    /// <c>olx_uz_website:internal:real-estate/apartments</c>.</summary>
+    /// <c>olx_uz_website:internal:RealEstateApartments</c>.</summary>
     /// <returns>The ref's text.</returns>
     public override string ToString()
     {

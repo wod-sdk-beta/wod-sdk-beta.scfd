@@ -24,12 +24,14 @@ normalises them to E.164 into the post's `contacts` as plain text; the reader ad
 
 A capture's photos are `*.olxcdn.com` URLs; the reader itself fetches no image.
 
-Its category tree is declared in C#: the specs of OLX.uz's 917 categories sit in `OlxCategoryTrees.External.cs`, keyed by
-our English path (`real-estate/apartments`), with uz and ru names and picker flags; OLX's own codes stay only in the
-stored route (`/nedvizhimost/kvartiry/`) and the OLX id. The constants sit in `OlxExternalCategories.cs`.
-`OlxCategoryTrees.External` gives the loaded tree. An OLX change is a hand edit of both files, matched by native id
-(`engineering/research/olx-category-registry.md` records the 2026-11-29 read that seeded them); `OlxCategoryTreesTests`
-and `OlxExternalCategoriesTests` fail on a broken tree or a constant out of step.
+Its categories are declared in C# as two enums: `OlxExternalCategoryType` names OLX.uz's 917 categories by our English path
+(`RealEstateApartmentsSale`), its summaries holding OLX's Russian labels, and `OlxInternalCategoryType` the 89 internal ones
+(a deal is a child: `RealEstateApartmentsRental`). `OlxCategories.External.cs` pairs each external member with its route
+(`/nedvizhimost/kvartiry/prodazha/`), the only place OLX's own codes sit; `OlxCategories.Internal.cs` gives each internal
+member its parent; `OlxCategories.Map.cs` maps the internal leaves to the external members they cover, each with its
+whole route subtree, and a parent gets everything its descendants map. `OlxCategories.Current` gives the lookups. An OLX
+change is a hand edit of these files, matched by route (`engineering/research/olx-category-registry.md` records the
+2026-11-29 read that seeded them); `OlxCategoriesTests` fails on a broken declaration.
 
 ## Fields an ad always carries
 

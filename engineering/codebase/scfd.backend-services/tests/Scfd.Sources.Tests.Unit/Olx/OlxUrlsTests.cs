@@ -10,14 +10,13 @@ public sealed class OlxUrlsTests
     public void Allows_ShouldAcceptEveryRouteOfTheExternalTree()
     {
         var reader = new OlxCaptureReader();
-        var tree = OlxCategoryTrees.External;
+        var routes = OlxCategories.External.Select(category => category.Route).ToList();
 
-        var refused = tree.Nodes
-            .Where(node => !reader.IsAllowed(new Uri(OlxConstants.WebsiteUrl, node.Route)))
-            .Select(node => node.Route)
+        var refused = routes
+            .Where(route => !reader.IsAllowed(new Uri(OlxConstants.WebsiteUrl, route)))
             .ToList();
 
-        tree.Nodes.Should().NotBeEmpty();
+        routes.Should().NotBeEmpty();
         refused.Should().BeEmpty($"the URL rules must allow every category route, yet refused {string.Join(", ", refused)}");
     }
 }

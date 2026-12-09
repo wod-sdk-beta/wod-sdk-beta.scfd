@@ -20,7 +20,7 @@ public sealed class OlxSourceCollectionBrokerConformanceTests : SourceCollection
 
     protected override SourceGetAllRequest CatalogRequest => new OlxGetAllRequest
     {
-        Category = OlxExternalCategories.RealEstate.Apartments.Sale, Region = "tashkent",
+        Category = OlxExternalCategoryType.RealEstateApartmentsSale.ToRef(), Region = "tashkent",
     };
 
     protected override SourceGetByIdRequest ItemRequest => new() { Url = OlxPages.Ad };

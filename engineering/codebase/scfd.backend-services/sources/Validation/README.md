@@ -1,11 +1,11 @@
 # WoW2.Sdk.Beta.Be.Scfd.Sources.Validation
 
-Validate registry declarations through the backend SDK's `IValidator<T>`: publishers, post sources and their category
-trees. This file is the rule reference; the validators' XML docs carry only what each type is.
+Validate registry declarations through the backend SDK's `IValidator<T>`: publishers, post sources and category refs.
+This file is the rule reference; the validators' XML docs carry only what each type is.
 
 A host using dependency injection scans the rule assembly with
 `AddFluentValidatorsFromAssemblies(typeof(PostPublisherSpecValidator).Assembly)` and resolves `IValidator<T>` for
-`PostPublisherSpec`, `PostSourceSpec`, `ExternalCategoryTreeSpec`, `CategoryMapSpec` and `PostSourceCategoryRef`.
+`PostPublisherSpec`, `PostSourceSpec` and `PostSourceCategoryRef`.
 
 ```csharp
 ValidationError? error = publisherValidator.Validate(publisherSpec);
@@ -62,23 +62,12 @@ address; each refusal message above is this package's own.
 
 ## Post source categories
 
-A source has two trees: its own (external) tree and our curated (internal) tree mapped onto it.
+A registry's categories are enums, declared in C# and checked by the registry's own unit tests, not by validators
+(`engineering/development/source-categories.md`). Only a reference to one category is validated.
 
 | Validator | Checks |
 |---|---|
-| `ExternalCategoryTreeSpecValidator` | the source's tree: a post source key; each category through `ExternalCategorySpecValidator`; no repeated key, native id or route; every parent present; every route a relative path |
-| `CategoryMapSpecValidator` | the map: the external tree through the validator above; each internal category through `InternalCategorySpecValidator`; merges, deals and exclusions naming existing external keys; no merge or deal under another; no merge touching an excluded subtree; every external leaf merged or excluded |
-| `PostSourceCategoryRefValidator` | a ref: a post source key, a defined layer, a key of the category key form |
+| `PostSourceCategoryRefValidator` | a ref: a post source key, a defined layer, a non-empty key of at most 128 characters |
 
-- a key is the category's English path: lowercase kebab-case segments joined by `/`, at most `CategoryConstants.MaxDepth`
-  deep; its parent and depth follow from it
-- the source's own codes stay in `NativeId`, which survives a route rename, and `Route`
-- a category hidden from the source's picker (`IsInPicker` false) still has a route
-- categories may come in any order; a parent may follow its children
-- a merge, a deal or an exclusion takes the external category with its whole subtree
-- an internal category with no merges only groups its internal children
-- `CategoryMapSpec` carries the external tree, because merges, deals, exclusions and leaf coverage are checked against it
-- a spec holds no host: `ExternalCategoryTree.Load` and `CategoryMap.Build` match each route's host against the post
-  source's `Url`
-- only a passing spec loads an `ExternalCategoryTree` or builds a `CategoryMap`; neither checks the data again
-- whether a tree has a ref's key is a lookup in `PostSourceCategoryLayers`, not a validation
+- the key is the name of a member of the registry's category enum for the layer, such as `RealEstateApartmentsSale`
+- whether the layer's enum has the member is a lookup in the registry (`Enum.TryParse` in its broker), not a validation

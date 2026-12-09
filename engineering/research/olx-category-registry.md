@@ -3,15 +3,18 @@
 *Last updated: 2026-12-09*
 
 The 2026-11-29 read of OLX.uz's category list (917 categories at depths 1-4) seeded
-[`OlxCategoryTrees.External.cs`](../codebase/scfd.backend-services/sources/Olx/OlxCategoryTrees.External.cs) and
-[`OlxExternalCategories.cs`](../codebase/scfd.backend-services/sources/Olx/OlxExternalCategories.cs), which are now the
-source of truth: an OLX change is a hand edit of both, matched by native id. This page records that read and its checks.
+[`OlxCategories.External.cs`](../codebase/scfd.backend-services/sources/Olx/OlxCategories.External.cs) and
+[`OlxExternalCategoryType.cs`](../codebase/scfd.backend-services/sources/Olx/OlxExternalCategoryType.cs), which are now the
+source of truth: an OLX change is a hand edit of both, matched by route. The code keeps each category's route and its
+Russian label (the member's summary); the OLX ids and uz labels below are the read's record, not code. This page records
+that read and its checks.
 
 ## Source
 
 - read: `window.__PRERENDERED_STATE__.categories.list` of `https://www.olx.uz/oz/adding/` (uz) and
   `https://www.olx.uz/adding/` (ru), 2026-11-29.
-- key: our English kebab-case path from the meaning, `real-estate/apartments`; each segment matches
+- key: our English kebab-case path from the meaning, `real-estate/apartments` (the enum member is this path in PascalCase,
+  `RealEstateApartments`); each segment matches
   `[a-z0-9]+(-[a-z0-9]+)*`, and parent and depth follow from it. A repeated sibling segment gets `-{code}` appended,
   underscores as hyphens.
 - route: OLX's own `normalizedName` codes along the path, `/nedvizhimost/kvartiry/`, stored per node.

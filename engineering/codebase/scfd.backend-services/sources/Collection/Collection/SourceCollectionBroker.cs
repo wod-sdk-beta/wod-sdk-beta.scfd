@@ -111,7 +111,7 @@ public abstract class SourceCollectionBroker : ISourceCollectionBroker
     /// alone, and a <see cref="SourceGetAllRequest.Category"/> fails validation (a registry without a category tree).</summary>
     /// <param name="request">The checked request: exactly one of Category or Url, a category of this registry, a URL on its host.</param>
     /// <returns>The routes, each on the registry's host; a validation failure for a request the registry cannot serve, such
-    /// as a deal the category does not have.</returns>
+    /// as a category the registry lacks.</returns>
     protected virtual Result<IReadOnlyList<Uri>> RoutesFor(SourceGetAllRequest request)
     {
         ArgumentNullException.ThrowIfNull(request);
@@ -158,7 +158,7 @@ public abstract class SourceCollectionBroker : ISourceCollectionBroker
     /// <param name="capture">The ad's capture.</param>
     /// <param name="resourceUsage">What the read spent.</param>
     /// <returns>The item a <see cref="GetByIdAsync"/> call returns.</returns>
-    protected virtual SourceCollectionItem Describe(Capture capture, FetchResourceUsage resourceUsage) => new(capture, null, null, null, resourceUsage);
+    protected virtual SourceCollectionItem Describe(Capture capture, FetchResourceUsage resourceUsage) => new(capture, null, null, resourceUsage);
 
     /// <summary>Reads one page in the broker's mode.</summary>
     private protected abstract Task<CollectedPage> CollectAsync(PageCollectionRequest request, CancellationToken cancellationToken);

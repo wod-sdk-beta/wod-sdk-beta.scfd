@@ -1,5 +1,3 @@
-using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostSourceCategories.Constants;
-
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostSourceCategories;
 
 /// <summary>Reads the path a category route or URL names on a source's host.</summary>
@@ -8,6 +6,10 @@ namespace WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostSourceCategories;
 /// on the host do not matter.</remarks>
 public static class CategoryRoute
 {
+    /// <summary>Holds the root a relative route resolves against, so a route reads as the same path whichever source it is
+    /// bound to.</summary>
+    private static readonly Uri RouteRoot = new("http://route.invalid/");
+
     /// <summary>Reads the normalized path of a route or URL on a source's host.</summary>
     /// <param name="sourceUrl">The absolute URL of the post source; only its host is matched.</param>
     /// <param name="route">A relative route, or an absolute URL on the host of <paramref name="sourceUrl"/>.</param>
@@ -43,8 +45,8 @@ public static class CategoryRoute
         var path = end < 0 ? route : route[..end];
 
         return Uri.TryCreate(path, UriKind.Relative, out var relative)
-            && Uri.TryCreate(CategoryConstants.RouteRoot, relative, out var resolved)
-            && string.Equals(resolved.Host, CategoryConstants.RouteRoot.Host, StringComparison.Ordinal)
+            && Uri.TryCreate(RouteRoot, relative, out var resolved)
+            && string.Equals(resolved.Host, RouteRoot.Host, StringComparison.Ordinal)
                 ? Normalize(resolved.AbsolutePath)
                 : null;
     }

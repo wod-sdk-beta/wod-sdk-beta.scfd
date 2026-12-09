@@ -31,7 +31,7 @@ public sealed class OlxSourceCollectionBrokerTests
     [InlineData(null, "https://www.olx.uz/nedvizhimost/kvartiry/prodazha/?search%5Border%5D=created_at%3Adesc")]
     public async Task GetAll_ShouldReadTheCategoryNewestFirst(string? region, string route)
     {
-        var page = Value(await broker.GetAllAsync(new OlxGetAllRequest { Category = OlxExternalCategories.RealEstate.Apartments.Sale, Region = region }));
+        var page = Value(await broker.GetAllAsync(new OlxGetAllRequest { Category = OlxExternalCategoryType.RealEstateApartmentsSale.ToRef(), Region = region }));
 
         page.RequestUrl.AbsoluteUri.Should().Be(route);
         page.Items.Select(item => item.ExternalKey).Should().Equal("Ab12", "Cd34");
@@ -53,43 +53,117 @@ public sealed class OlxSourceCollectionBrokerTests
     }
 
     [Theory]
-    [InlineData("tashkent", null, false)]
-    [InlineData(null, "studio", false)]
-    [InlineData(null, null, true)]
-    public async Task GetAll_ShouldFailValidation_WhenAFilterIsSetBesideAUrl(string? region, string? query, bool deal)
+    [InlineData("tashkent", null)]
+    [InlineData(null, "studio")]
+    public async Task GetAll_ShouldFailValidation_WhenAFilterIsSetBesideAUrl(string? region, string? query)
     {
-        var request = new OlxGetAllRequest { Url = OlxPages.Sale, Region = region, Query = query, Deals = deal ? [CategoryDealType.Sale] : [] };
+        var request = new OlxGetAllRequest { Url = OlxPages.Sale, Region = region, Query = query };
 
         ShouldBeRefused(await broker.GetAllAsync(request));
     }
 
     [Theory]
-    [InlineData(null, "studio", false)]
-    [InlineData(null, null, true)]
-    [InlineData("", null, false)]
-    [InlineData("Tashkent", null, false)]
-    [InlineData("tashkent/", null, false)]
-    [InlineData("tash kent", null, false)]
-    [InlineData("-tashkent", null, false)]
-    [InlineData("tashkent\n", null, false)]
-    public async Task GetAll_ShouldFailValidation_WhenACategoryFilterCannotBeServed(string? region, string? query, bool deal)
+    [InlineData(null, "studio")]
+    [InlineData("", null)]
+    [InlineData("Tashkent", null)]
+    [InlineData("tashkent/", null)]
+    [InlineData("tash kent", null)]
+    [InlineData("-tashkent", null)]
+    [InlineData("tashkent\n", null)]
+    public async Task GetAll_ShouldFailValidation_WhenACategoryFilterCannotBeServed(string? region, string? query)
     {
         var request = new OlxGetAllRequest
         {
-            Category = OlxExternalCategories.RealEstate.Apartments.Sale, Region = region, Query = query, Deals = deal ? [CategoryDealType.Sale] : [],
+            Category = OlxExternalCategoryType.RealEstateApartmentsSale.ToRef(), Region = region, Query = query,
         };
 
         ShouldBeRefused(await broker.GetAllAsync(request));
     }
 
     [Theory]
-    [InlineData(CategoryLayerType.Internal, "real-estate", "OLX has no internal categories yet.")]
-    [InlineData(CategoryLayerType.External, "real-estate/castles", "OLX has no category real-estate/castles.")]
-    public async Task GetAll_ShouldFailValidation_WhenTheCategoryIsNotOneOfOlxsTree(CategoryLayerType layer, string key, string message)
+    [InlineData(CategoryLayerType.Internal, "real-estate", "OLX has no internal category real-estate.")]
+    [InlineData(CategoryLayerType.External, "real-estate/castles", "OLX has no external category real-estate/castles.")]
+    [InlineData(CategoryLayerType.External, "RealEstateCastles", "OLX has no external category RealEstateCastles.")]
+    [InlineData(CategoryLayerType.Internal, "realestateapartments", "OLX has no internal category realestateapartments.")]
+    [InlineData(CategoryLayerType.External, "OtherBarter", "OLX has no external category OtherBarter.")]
+    [InlineData(CategoryLayerType.Internal, "RealEstate,Transport", "OLX has no internal category RealEstate,Transport.")]
+    [InlineData(CategoryLayerType.Internal, "1", "OLX has no internal category 1.")]
+    [InlineData(CategoryLayerType.External, "RealEstateApartmentsSale ", "OLX has no external category RealEstateApartmentsSale .")]
+    public async Task GetAll_ShouldFailValidation_WhenTheCategoryIsNotAMemberOfTheLayersEnum(CategoryLayerType layer, string key, string message)
     {
         var request = new OlxGetAllRequest { Category = new PostSourceCategoryRef("olx_uz_website", layer, key) };
 
         ShouldBeRefused(await broker.GetAllAsync(request)).Message.Should().Be(message);
+    }
+
+    [Fact]
+    public async Task GetAll_ShouldReadAnInternalCategoryByEveryRouteOfTheOlxCategoriesItCovers()
+    {
+        var routes = new[]
+        {
+            "kvartiry/arenda-dolgosrochnaya", "kvartiry/prodazha", "kvartiry/obmen", "posutochno_pochasovo/kvartira",
+        }.Select(route => new Uri($"https://www.olx.uz/nedvizhimost/{route}/?search%5Border%5D=created_at%3Adesc")).ToList();
+        foreach (var route in routes)
+            pages.Page(route, OlxPages.Catalog);
+        var request = new OlxGetAllRequest { Category = OlxInternalCategoryType.RealEstateApartments.ToRef() };
+
+        var read = new List<Uri>();
+        string? cursor = null;
+        do
+        {
+            var page = Value(await broker.GetAllAsync(request with { Cursor = cursor }));
+            read.Add(page.RequestUrl);
+            cursor = page.Next;
+        }
+        while (cursor is not null);
+
+        read.Should().Equal(routes);
+        pages.Requests.Select(sent => sent.Uri).Should().Equal(routes);
+    }
+
+    [Fact]
+    public async Task GetAll_ShouldAddTheRegionToTheRoutesOfAnInternalCategory()
+    {
+        var page = Value(await broker.GetAllAsync(new OlxGetAllRequest
+        {
+            Category = OlxInternalCategoryType.RealEstateApartmentsSale.ToRef(), Region = "tashkent",
+        }));
+
+        page.RequestUrl.Should().Be(OlxPages.SaleInTashkent);
+    }
+
+    [Fact]
+    public async Task GetAll_ShouldAcceptTheRefOfEveryExternalCategory_AndReadItsRoute()
+    {
+        foreach (var member in Enum.GetValues<OlxExternalCategoryType>())
+        {
+            var fetched = new FakePageFetcher();
+            var olx = new OlxSourceCollectionBroker(new StaticPageCollector(fetched), new OlxCaptureReader());
+
+            var result = await olx.GetAllAsync(new OlxGetAllRequest { Category = member.ToRef() });
+
+            fetched.Requests.Should().ContainSingle(member.ToString()).Which.Uri.AbsoluteUri.Should().Be(
+                "https://www.olx.uz" + OlxCategories.Current.RouteOf(member) + "?search%5Border%5D=created_at%3Adesc");
+            if (result is Result<SourceCollectionPage>.Failure failure)
+                failure.Error.Type.Should().NotBe(AppErrorType.Validation, member.ToString());
+        }
+    }
+
+    [Fact]
+    public async Task GetAll_ShouldAcceptTheRefOfEveryInternalCategory_AndReadItsFirstRoute()
+    {
+        foreach (var member in Enum.GetValues<OlxInternalCategoryType>())
+        {
+            var fetched = new FakePageFetcher();
+            var olx = new OlxSourceCollectionBroker(new StaticPageCollector(fetched), new OlxCaptureReader());
+
+            var result = await olx.GetAllAsync(new OlxGetAllRequest { Category = member.ToRef() });
+
+            fetched.Requests.Should().ContainSingle(member.ToString()).Which.Uri.AbsoluteUri.Should().Be(
+                "https://www.olx.uz" + OlxCategories.Current.RoutesFor(member)[0] + "?search%5Border%5D=created_at%3Adesc");
+            if (result is Result<SourceCollectionPage>.Failure failure)
+                failure.Error.Type.Should().NotBe(AppErrorType.Validation, member.ToString());
+        }
     }
 
     [Fact]
@@ -99,21 +173,22 @@ public sealed class OlxSourceCollectionBrokerTests
     }
 
     [Theory]
-    [InlineData("/nedvizhimost/kvartiry/prodazha/", "real-estate/apartments/sale")]
-    [InlineData("/nedvizhimost/kvartiry/prodazha/tashkent/", "real-estate/apartments/sale")]
-    [InlineData("/oz/nedvizhimost/kvartiry/prodazha/tashkent/", "real-estate/apartments/sale")]
-    [InlineData("/ru/nedvizhimost/kvartiry/arenda-dolgosrochnaya/", "real-estate/apartments/long-term-rent")]
-    [InlineData(null, null)]
-    public async Task GetById_ShouldPlaceTheAdInTheCategoryItsPagePublishes(string? published, string? key)
+    [InlineData("/nedvizhimost/kvartiry/prodazha/", "RealEstateApartmentsSale", "RealEstateApartmentsSale")]
+    [InlineData("/nedvizhimost/kvartiry/prodazha/tashkent/", "RealEstateApartmentsSale", "RealEstateApartmentsSale")]
+    [InlineData("/oz/nedvizhimost/kvartiry/prodazha/tashkent/", "RealEstateApartmentsSale", "RealEstateApartmentsSale")]
+    [InlineData("/ru/nedvizhimost/kvartiry/arenda-dolgosrochnaya/", "RealEstateApartmentsLongTermRent", "RealEstateApartmentsRental")]
+    [InlineData("/nedvizhimost/kvartiry/arenda-dolgosrochnaya/komnaty_arenda/tashkent/", "RealEstateApartmentsLongTermRentRooms", "RealEstateApartmentsRental")]
+    [InlineData("/nedvizhimost/kvartiry/", "RealEstateApartments", null)]
+    [InlineData(null, null, null)]
+    public async Task GetById_ShouldPlaceTheAdInTheCategoriesItsPagePublishes(string? published, string? external, string? inner)
     {
         pages.Page(OlxPages.Ad, OlxPages.AdPage(published));
 
         var item = Value(await broker.GetByIdAsync(new SourceGetByIdRequest { Url = OlxPages.Ad }));
 
         item.Capture.ExternalKey.Should().Be("Ab12");
-        item.ExternalCategory.Should().Be(key is null ? null : new PostSourceCategoryRef("olx_uz_website", CategoryLayerType.External, key));
-        item.InternalCategory.Should().BeNull();
-        item.DealType.Should().BeNull();
+        item.ExternalCategory.Should().Be(external is null ? null : new PostSourceCategoryRef("olx_uz_website", CategoryLayerType.External, external));
+        item.InternalCategory.Should().Be(inner is null ? null : new PostSourceCategoryRef("olx_uz_website", CategoryLayerType.Internal, inner));
     }
 
     [Fact]
@@ -124,6 +199,7 @@ public sealed class OlxSourceCollectionBrokerTests
         var item = Value(await broker.GetByIdAsync(new SourceGetByIdRequest { Url = OlxPages.Ad }));
 
         item.ExternalCategory.Should().BeNull();
+        item.InternalCategory.Should().BeNull();
     }
 
     [Theory]

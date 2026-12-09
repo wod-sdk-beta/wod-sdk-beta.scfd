@@ -69,7 +69,7 @@ public abstract partial class SourceCollectionBrokerConformance
     {
         var request = new SourceGetAllRequest
         {
-            Category = new PostSourceCategoryRef(Broker.SourceKey, CategoryLayerType.External, "any"), Url = new Uri("https://example.invalid/"),
+            Category = new PostSourceCategoryRef(Broker.SourceKey, CategoryLayerType.External, "Any"), Url = new Uri("https://example.invalid/"),
         };
 
         Error(await Broker.GetAllAsync(request)).Type.Should().Be(AppErrorType.Validation);
@@ -79,7 +79,7 @@ public abstract partial class SourceCollectionBrokerConformance
     [Fact]
     public async Task GetAll_ShouldFailValidation_WhenTheCategoryBelongsToAnotherRegistry()
     {
-        var request = new SourceGetAllRequest { Category = new PostSourceCategoryRef("another-registry", CategoryLayerType.Internal, "real-estate") };
+        var request = new SourceGetAllRequest { Category = new PostSourceCategoryRef("another-registry", CategoryLayerType.Internal, "RealEstate") };
 
         Error(await Broker.GetAllAsync(request)).Type.Should().Be(AppErrorType.Validation);
     }

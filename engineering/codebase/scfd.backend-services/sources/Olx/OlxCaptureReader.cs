@@ -6,8 +6,6 @@ using AngleSharp.Dom;
 using AngleSharp.Html.Parser;
 using WoW.Two.Sdk.Beta.Be.Foundation.Errors;
 using WoW.Two.Sdk.Beta.Be.Foundation.Results;
-using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostSourceCategories;
-using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostSourceCategories.Models;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources.Challenges;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources.Olx.Constants;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources.Readers;
@@ -324,33 +322,35 @@ public sealed partial class OlxCaptureReader : ICaptureReader, ILinkAvailability
         // The deepest category of the tree wins, so a city and district behind a parent never outrank its child. Between
         // two paths to one depth, the longer one is published.
         return candidates.Select(candidate => OlxUrls.RealEstateCategoryPath(basis, candidate)).OfType<string>()
-            .OrderByDescending(path => CategoryNode(path)?.Depth ?? 0)
+            .OrderByDescending(DepthOf)
             .ThenByDescending(path => path.Count(character => character == '/'))
             .FirstOrDefault();
     }
 
     /// <summary>Finds the deepest category of OLX's tree that the capture's published category path names; none without
     /// a path, or with one of any other shape.</summary>
-    internal static ExternalCategorySpec? CategoryNode(Capture capture)
+    internal static OlxExternalCategoryType? CategoryOf(Capture capture)
     {
-        return PublishedCategoryPath(capture) is { } path ? CategoryNode(path) : null;
+        return PublishedCategoryPath(capture) is { } path ? CategoryOf(path) : null;
     }
 
     /// <summary>Finds the deepest category of OLX's tree that a category path names; none for a path of any other
     /// shape.</summary>
-    private static ExternalCategorySpec? CategoryNode(string path)
+    private static OlxExternalCategoryType? CategoryOf(string path)
     {
         string[] segments = path.Split('/', StringSplitOptions.RemoveEmptyEntries);
         if (segments is ["oz" or "ru", ..]) segments = segments[1..];
 
         // The path itself, then each parent: OLX often appends the city or region as one more segment.
-        for (int length = segments.Length; length > 0; length--)
-        {
-            if (OlxCategoryTrees.External.TryFindByRoute("/" + string.Join('/', segments[..length]), out var node))
-                return node;
-        }
+        return OlxCategories.Current.TryFindExternal("/" + string.Join('/', segments), out var category) ? category : null;
+    }
 
-        return null;
+    /// <summary>Counts the route segments of the deepest category a path names; 0 for a path that names none.</summary>
+    private static int DepthOf(string path)
+    {
+        return CategoryOf(path) is { } category
+            ? OlxCategories.Current.RouteOf(category).Split('/', StringSplitOptions.RemoveEmptyEntries).Length
+            : 0;
     }
 
     /// <summary>Reads <c>sourceFields.fields.categoryPath</c> from the capture's structured nodes.</summary>

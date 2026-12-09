@@ -10,11 +10,12 @@ The registry-neutral Sources contract used by registry libraries, readers and SC
 | `Fetching` | `IPageFetcher`, `IFetchClientFactory`, transport and destination seams, `FetchRequest` / `FetchResponse`, `FetchOutcomeType`, `FetchResourceUsage`, `RobotsPolicyType`, `RequestPace` |
 | `Challenges` | `IChallengeDetector` — a challenge, block or rate limit seen in place of content |
 | `Rendering` | `IBrowserRenderer`, `RenderRequest` / `RenderResult`, `RenderNeedType` |
-| `PostSourceCategories` | `Models/` — `ExternalCategorySpec`, `ExternalCategoryTreeSpec`, `InternalCategorySpec`, `CategoryMapSpec`; `CategoryConstants`; `CategoryLayerType`, `CategoryDealType`; the runtime `ExternalCategoryTree`, `CategoryMap`, `PostSourceCategoryRef`, `PostSourceCategoryLayers` |
+| `PostSourceCategories` | `ExternalCategory<T>` — a source category's enum member and route; `InternalCategory<T>` — an internal category's enum member and parent; `PostSourceCategories<TExternal, TInternal>` — a registry's categories, with the routes, the tree, the map and the lookups; `PostSourceCategoryRef`, `CategoryLayerType` and `CategoryRoute` |
 | `PostPublishers` | `Models/PostPublisherSpec` — a publisher declared in code; `PostPublisherConstants` — its bounds and key pattern |
 | `PostSources` | `Models/PostSourceSpec` — a source's key, publisher key, name, type, URL and read method; `PostSourceConstants`; the `PostSourceType` and `PostSourceReadMethod` enums come from `WoW2.Sdk.Beta.Be.SocialMedia.Abstractions` |
 
-The rules a declaration must pass are in `WoW2.Sdk.Beta.Be.Scfd.Sources.Validation`'s README.
+The rules a publisher, a source or a category ref must pass are in `WoW2.Sdk.Beta.Be.Scfd.Sources.Validation`'s README; a
+registry's categories are checked by its own unit tests (`engineering/development/source-categories.md`).
 
 ```bash
 dotnet add package WoW2.Sdk.Beta.Be.Scfd.Sources.Abstractions --prerelease

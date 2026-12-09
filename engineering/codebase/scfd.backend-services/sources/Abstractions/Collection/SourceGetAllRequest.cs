@@ -1,5 +1,4 @@
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostSourceCategories;
-using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostSourceCategories.Enums;
 
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Sources.Collection;
 
@@ -11,9 +10,6 @@ public record SourceGetAllRequest
 
     /// <summary>Gets the URL of a catalog view.</summary>
     public Uri? Url { get; init; }
-
-    /// <summary>Gets the deals to read, such as rent.</summary>
-    public IReadOnlyList<CategoryDealType> Deals { get; init; } = [];
 
     /// <summary>Gets the region filter.</summary>
     public string? Region { get; init; }

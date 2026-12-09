@@ -1,13 +1,14 @@
 using FluentValidation;
 using FluentValidation.Results;
-using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostSourceCategories.Constants;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources.Extensions;
 
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostSourceCategories.Validators;
 
-/// <summary>Validates a reference to one category of a post source's tree.</summary>
+/// <summary>Validates a reference to one category of a post source.</summary>
 public sealed class PostSourceCategoryRefValidator : AbstractValidator<PostSourceCategoryRef>
 {
+    private const int MaxKeyLength = 128;
+
     /// <summary>Initializes the rules for category references.</summary>
     public PostSourceCategoryRefValidator()
     {
@@ -21,8 +22,7 @@ public sealed class PostSourceCategoryRefValidator : AbstractValidator<PostSourc
 
         RuleFor(category => category.Key)
             .NotEmpty()
-            .Matches(CategoryConstants.KeyPattern)
-            .WithMessage("Supply the category key as lowercase English kebab-case segments separated by '/'.");
+            .MaximumLength(MaxKeyLength);
     }
 
     /// <inheritdoc />

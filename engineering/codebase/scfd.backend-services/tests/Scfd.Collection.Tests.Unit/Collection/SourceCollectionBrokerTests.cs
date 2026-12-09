@@ -110,7 +110,6 @@ public sealed class SourceCollectionBrokerTests
 
         item.Capture.ExternalKey.Should().Be("7");
         item.ExternalCategory.Should().BeNull();
-        item.DealType.Should().BeNull();
         item.ResourceUsage.Requests.Should().Be(1);
         pages.Requests.Should().ContainSingle().Which.HtmlPrefixPolicy.Should().BeNull();
     }
