@@ -5,15 +5,13 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostSourceCategories.Constants;
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostSourceCategories.Extensions;
 
 /// <summary>Extends FluentValidation rule builders with the category key and category tree checks.</summary>
-public static class CategoryTreeRuleExtensions
+public static class CategoryTreeValidationExtensions
 {
     /// <summary>Requires the text to be a category key: lowercase English kebab-case segments separated by <c>/</c>,
     /// no deeper than <see cref="CategoryConstants.MaxDepth"/>.</summary>
     /// <param name="rule">The rule builder of the category key member.</param>
     /// <typeparam name="T">The validated type.</typeparam>
     /// <returns>The rule builder options, for chaining.</returns>
-    /// <remarks>The rule stops at its first failure only under a validator that sets
-    /// <see cref="AbstractValidator{T}.RuleLevelCascadeMode"/> to <see cref="CascadeMode.Stop"/>.</remarks>
     public static IRuleBuilderOptions<T, string> MustBeCategoryKey<T>(this IRuleBuilder<T, string> rule)
     {
         ArgumentNullException.ThrowIfNull(rule);

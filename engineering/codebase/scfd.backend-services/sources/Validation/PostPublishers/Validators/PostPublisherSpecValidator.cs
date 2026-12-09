@@ -16,11 +16,7 @@ public sealed class PostPublisherSpecValidator : AbstractValidator<PostPublisher
         RuleLevelCascadeMode = CascadeMode.Stop;
 
         RuleFor(spec => spec.Key)
-            .NotEmpty()
-            .MaximumLength(PostPublisherConstants.MaxKeyLength)
-            .MustBeTrimmed("Supply the publisher key without leading or trailing whitespace.")
-            .Matches(PostPublisherConstants.KeyPattern)
-            .WithMessage("Supply the publisher key in lowercase snake_case.");
+            .MustBeAPostPublisherKey();
 
         RuleFor(spec => spec.Name)
             .NotEmpty()

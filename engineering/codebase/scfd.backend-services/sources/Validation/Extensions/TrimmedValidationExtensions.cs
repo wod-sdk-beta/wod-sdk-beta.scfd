@@ -3,7 +3,7 @@ using FluentValidation;
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Sources.Extensions;
 
 /// <summary>Extends FluentValidation rule builders with the trimmed-text check.</summary>
-public static class TrimmedRuleExtensions
+public static class TrimmedValidationExtensions
 {
     /// <summary>Requires the text to carry no leading or trailing whitespace.</summary>
     /// <param name="rule">The rule builder of the text member.</param>

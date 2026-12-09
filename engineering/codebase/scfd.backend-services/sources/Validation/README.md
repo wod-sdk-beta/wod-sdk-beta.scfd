@@ -18,7 +18,7 @@ registration, and nothing rewrites a declared value.
 
 | Member | Rule |
 |---|---|
-| `Key` | lowercase snake_case, at most `PostPublisherConstants.MaxKeyLength`, no surrounding whitespace |
+| `Key` | lowercase snake_case, at most `PostPublisherConstants.MaxKeyLength` |
 | `Name` | at most `MaxNameLength`, no surrounding whitespace |
 | `Description` | at most `MaxDescriptionLength`, no surrounding whitespace |
 | `Logo` | an SVG (`LogoContentType`) of 1 to `MaxLogoSizeBytes` bytes |

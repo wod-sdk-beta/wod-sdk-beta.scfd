@@ -44,10 +44,7 @@ public sealed partial class PostSourceSpecValidator : AbstractValidator<PostSour
             .MustBeAPostSourceKey();
 
         RuleFor(spec => spec.PostPublisherKey)
-            .NotEmpty()
-            .MaximumLength(PostPublisherConstants.MaxKeyLength)
-            .Matches(PostPublisherConstants.KeyPattern)
-            .WithMessage("Supply the publisher key in lowercase snake_case.");
+            .MustBeAPostPublisherKey();
 
         RuleFor(spec => spec.Name)
             .NotEmpty()

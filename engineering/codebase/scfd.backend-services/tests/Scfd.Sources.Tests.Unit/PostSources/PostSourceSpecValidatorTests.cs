@@ -52,6 +52,15 @@ public sealed class PostSourceSpecValidatorTests
     }
 
     [Fact]
+    public void Validate_ShouldExplainAWhitespaceKeyAsNotSnakeCase()
+    {
+        var error = validator.Validate(CreateSpec() with { Key = " olx_uz_website" });
+
+        error!.Failures.Should().ContainSingle(failure => failure.Property == nameof(PostSourceSpec.Key))
+            .Which.Message.Should().Be("Supply the post source key in lowercase snake_case.");
+    }
+
+    [Fact]
     public void Validate_ShouldAcceptAKeyThatDoesNotStartWithThePublisherKey()
     {
         validator.Validate(CreateSpec() with { Key = "other_publisher_website" }).Should().BeNull();

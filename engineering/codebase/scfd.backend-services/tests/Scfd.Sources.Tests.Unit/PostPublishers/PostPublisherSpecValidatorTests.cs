@@ -68,6 +68,15 @@ public sealed class PostPublisherSpecValidatorTests
     }
 
     [Fact]
+    public void Validate_ShouldExplainAWhitespaceKeyAsNotSnakeCase()
+    {
+        var error = validator.Validate(CreateSpec() with { Key = " publisher" });
+
+        error!.Failures.Should().ContainSingle(failure => failure.Property == nameof(PostPublisherSpec.Key))
+            .Which.Message.Should().Be("Supply the publisher key in lowercase snake_case.");
+    }
+
+    [Fact]
     public void Validate_ShouldRejectTextWithOuterWhitespace()
     {
         AssertInvalid(validator.Validate(CreateSpec() with { Name = " Publisher" }), nameof(PostPublisherSpec.Name));
