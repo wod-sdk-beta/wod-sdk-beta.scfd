@@ -28,10 +28,11 @@ Its categories are declared in C# as two enums: `OlxExternalCategoryType` names 
 (`RealEstateApartmentsSale`), its summaries holding OLX's Russian labels, and `OlxInternalCategoryType` the 89 internal ones
 (a deal is a child: `RealEstateApartmentsRental`). `OlxCategories.External.cs` pairs each external member with its route
 (`/nedvizhimost/kvartiry/prodazha/`), the only place OLX's own codes sit; `OlxCategories.Internal.cs` gives each internal
-member its parent; `OlxCategories.Map.cs` maps the internal leaves to the external members they cover, each with its
-whole route subtree, and a parent gets everything its descendants map. `OlxCategories.Current` gives the lookups. An OLX
-change is a hand edit of these files, matched by route (`engineering/research/olx-category-registry.md` records the
-2026-11-29 read that seeded them); `OlxCategoriesTests` fails on a broken declaration.
+member its parent; `Mappers/OlxCategoryMapper.cs` maps the internal leaves to the external members they cover, each with
+its whole route subtree, and a parent gets everything its descendants map. `OlxCategories.Current` gives the lookups. An
+OLX change is a hand edit of these files, matched by route (`engineering/research/olx-category-registry.md` records the
+2026-11-29 read that seeded them); `OlxCategoriesTests` runs `PostSourceCategoriesValidator` over them and fails on a
+broken declaration.
 
 ## Fields an ad always carries
 

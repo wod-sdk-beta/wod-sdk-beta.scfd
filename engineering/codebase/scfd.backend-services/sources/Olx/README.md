@@ -52,9 +52,10 @@ OlxInternalCategoryType? leaf = categories.InternalOf(OlxExternalCategoryType.Re
 - `OlxUrls.IsHost` answers whether a host is OLX Uzbekistan's.
 - `OlxSourceFields` names the native field schema `olx.ad.v1` and gives its JSON Schema.
 - `OlxExternalCategoryType` is an enum with one member per category of OLX.uz's own tree (917), and `OlxInternalCategoryType` one
-  per internal category (89). `OlxCategories.External`, `.Internal` and `.Map` declare their routes, parents and mapping;
-  `OlxCategories.Current` holds the lookups, and `ToRef()` makes the `PostSourceCategoryRef` of a member (source
-  `olx_uz_website`, the layer and the member's name as key). A test checks the declarations.
+  per internal category (89). `OlxCategories.External` and `.Internal` declare their routes and parents, and
+  `OlxCategoryMapper` maps each internal leaf to the OLX categories it covers; `OlxCategories.Current` holds the lookups,
+  and `ToRef()` makes the `PostSourceCategoryRef` of a member (source `olx_uz_website`, the layer and the member's name
+  as key). A test runs the declaration validator over them.
 
 ```bash
 dotnet add package WoW2.Sdk.Beta.Be.Scfd.Sources.Olx --prerelease

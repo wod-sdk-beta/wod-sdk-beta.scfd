@@ -31,13 +31,13 @@ public sealed class PostSourceCategoriesTests
             new(ShopInternal.Work, null),
             new(ShopInternal.Vacancies, ShopInternal.Work),
         ],
-        new Dictionary<ShopInternal, IReadOnlyList<ShopExternal>>
+        new DictionaryCategoryMapper<ShopInternal, ShopExternal>(new Dictionary<ShopInternal, ShopExternal[]>
         {
             [ShopInternal.FlatsRental] = [ShopExternal.EstateFlatsRent],
             [ShopInternal.FlatsSale] = [ShopExternal.EstateFlatsSale],
             [ShopInternal.FlatsDaily] = [ShopExternal.EstateDailyFlats],
             [ShopInternal.Vacancies] = [ShopExternal.Jobs],
-        });
+        }));
 
     [Fact]
     public void RouteOf_ShouldGiveTheRouteAsDeclared()
@@ -191,17 +191,67 @@ public sealed class PostSourceCategoriesTests
         var noUrl = () => new PostSourceCategories<ShopExternal, ShopInternal>(null!, [], [], Empty());
         var noExternal = () => new PostSourceCategories<ShopExternal, ShopInternal>(SourceUrl, null!, [], Empty());
         var noInternal = () => new PostSourceCategories<ShopExternal, ShopInternal>(SourceUrl, [], null!, Empty());
-        var noMap = () => new PostSourceCategories<ShopExternal, ShopInternal>(SourceUrl, [], [], null!);
+        var noMapper = () => new PostSourceCategories<ShopExternal, ShopInternal>(SourceUrl, [], [], null!);
         var relative = () => new PostSourceCategories<ShopExternal, ShopInternal>(new Uri("/olx", UriKind.Relative), [], [], Empty());
 
         noUrl.Should().Throw<ArgumentNullException>();
         noExternal.Should().Throw<ArgumentNullException>();
         noInternal.Should().Throw<ArgumentNullException>();
-        noMap.Should().Throw<ArgumentNullException>();
+        noMapper.Should().Throw<ArgumentNullException>();
         relative.Should().Throw<ArgumentException>();
     }
 
-    private static Dictionary<ShopInternal, IReadOnlyList<ShopExternal>> Empty() => [];
+    [Fact]
+    public void Externals_Internals_AndMapper_ShouldGiveTheDeclarationsAsGiven()
+    {
+        ExternalCategory<ShopExternal>[] external =
+            [new(ShopExternal.Jobs, "/rabota/"), new(ShopExternal.Jobs, "/rabota-2/")];
+        InternalCategory<ShopInternal>[] internals =
+            [new(ShopInternal.Work, null), new(ShopInternal.Vacancies, ShopInternal.Work)];
+        var mapper = Empty();
+
+        var categories = new PostSourceCategories<ShopExternal, ShopInternal>(SourceUrl, external, internals, mapper);
+
+        categories.Externals.Should().Equal(external);
+        categories.Internals.Should().Equal(internals);
+        categories.Mapper.Should().BeSameAs(mapper);
+    }
+
+    [Fact]
+    public void Constructor_ShouldTolerateBadDeclarations_TheFirstRowOfAMemberWinning()
+    {
+        var mapper = new DictionaryCategoryMapper<ShopInternal, ShopExternal>(new Dictionary<ShopInternal, ShopExternal[]>
+        {
+            [ShopInternal.Estate] = [ShopExternal.Jobs],
+            [ShopInternal.Flats] = [ShopExternal.Jobs, ShopExternal.Jobs, (ShopExternal)99],
+            [ShopInternal.Work] = [ShopExternal.Jobs],
+        });
+
+        var categories = new PostSourceCategories<ShopExternal, ShopInternal>(
+            SourceUrl,
+            [
+                new(ShopExternal.Jobs, "/rabota/"),
+                new(ShopExternal.Jobs, "/other/"),
+                new(ShopExternal.Estate, "https://example.com/x/"),
+            ],
+            [
+                new(ShopInternal.Flats, ShopInternal.Flats),
+                new(ShopInternal.Flats, null),
+                new(ShopInternal.Estate, ShopInternal.Flats),
+                new(ShopInternal.Work, null),
+            ],
+            mapper);
+
+        categories.RouteOf(ShopExternal.Jobs).Should().Be("/rabota/");
+        categories.ParentOf(ShopInternal.Flats).Should().Be(ShopInternal.Flats);
+        categories.ExternalsOf(ShopInternal.Flats).Should().Equal(ShopExternal.Jobs);
+        categories.InternalOf(ShopExternal.Jobs).Should().Be(ShopInternal.Flats);
+    }
+
+    private static DictionaryCategoryMapper<ShopInternal, ShopExternal> Empty()
+    {
+        return new(new Dictionary<ShopInternal, ShopExternal[]>());
+    }
 
     public enum ShopExternal
     {

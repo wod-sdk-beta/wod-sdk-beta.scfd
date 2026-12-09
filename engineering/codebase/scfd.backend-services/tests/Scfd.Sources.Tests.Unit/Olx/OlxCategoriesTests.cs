@@ -1,33 +1,35 @@
 using System.Text.Json;
 using AwesomeAssertions;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources.Olx;
+using WoW.Two.Sdk.Beta.Be.Scfd.Sources.Olx.Mappers;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostSourceCategories;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostSourceCategories.Enums;
+using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostSourceCategories.Validators;
 
 namespace Scfd.Sources.Tests.Unit.Olx;
 
-/// <summary>Pins OLX.uz's declared categories: a registry checks its real declaration data, so
-/// <see cref="OlxCategories.Current"/> trusts it.</summary>
+/// <summary>Pins OLX.uz's declared categories: the validator checks the declaration data, so
+/// <see cref="OlxCategories.Current"/> trusts it, and these tests pin what the lookups give on it.</summary>
 public sealed class OlxCategoriesTests
 {
     private static readonly PostSourceCategories<OlxExternalCategoryType, OlxInternalCategoryType> Categories = OlxCategories.Current;
 
-    private static readonly IReadOnlyList<OlxInternalCategoryType> Leaves = OlxCategories.Internal
-        .Select(category => category.Category)
-        .Where(category => Categories.ChildrenOf(category).Count == 0)
-        .ToList();
+    [Fact]
+    public void Current_ShouldBeValid_ByThePostSourceCategoriesValidator()
+    {
+        var validator = new PostSourceCategoriesValidator<OlxExternalCategoryType, OlxInternalCategoryType>();
+
+        var result = validator.Validate(OlxCategories.Current);
+
+        result.IsValid.Should().BeTrue(string.Join(Environment.NewLine, result.Errors.Select(error => error.ErrorMessage)));
+    }
 
     [Fact]
-    public void External_ShouldDeclareEveryMemberOnce_EachWithOneUniqueRoute()
+    public void Declarations_ShouldHoldOlxs917CategoriesAndTheCurated89()
     {
-        var declared = OlxCategories.External.Select(category => category.Category).ToList();
-
-        declared.Should().HaveCount(917).And.OnlyHaveUniqueItems();
-        declared.Should().BeEquivalentTo(Enum.GetValues<OlxExternalCategoryType>());
-        OlxCategories.External.Select(category => category.Route).Should().OnlyHaveUniqueItems();
+        OlxCategories.External.Should().HaveCount(917);
+        OlxCategories.Internal.Should().HaveCount(89);
         OlxCategories.External.Should().OnlyContain(category => category.Route.StartsWith('/') && category.Route.EndsWith('/'));
-        OlxCategories.External.Select(category => CategoryRoute.RelativePathOf(category.Route)).Should().OnlyContain(path => path != null)
-            .And.OnlyHaveUniqueItems();
     }
 
     [Fact]
@@ -39,45 +41,14 @@ public sealed class OlxCategoriesTests
     }
 
     [Fact]
-    public void Internal_ShouldDeclareEveryMemberOnce_ByTheMembersOfTheEnum()
+    public void Internal_ShouldHoldTwelveVerticalsWithNoParent()
     {
-        var declared = OlxCategories.Internal.Select(category => category.Category).ToList();
-
-        declared.Should().HaveCount(89).And.OnlyHaveUniqueItems();
-        declared.Should().BeEquivalentTo(Enum.GetValues<OlxInternalCategoryType>());
-    }
-
-    [Fact]
-    public void Internal_ShouldHoldTwelveVerticalsWithNoParent_AndEveryOtherNodeUnderADeclaredParent()
-    {
-        var declared = OlxCategories.Internal.Select(category => category.Category).ToHashSet();
         var verticals = OlxCategories.Internal.Where(category => category.Parent is null).Select(category => category.Category).ToList();
 
         verticals.Should().Equal(
             OlxInternalCategoryType.RealEstate, OlxInternalCategoryType.Transport, OlxInternalCategoryType.Electronics, OlxInternalCategoryType.HomeGarden,
             OlxInternalCategoryType.Fashion, OlxInternalCategoryType.Kids, OlxInternalCategoryType.Animals, OlxInternalCategoryType.HobbiesSport,
             OlxInternalCategoryType.Services, OlxInternalCategoryType.Business, OlxInternalCategoryType.Jobs, OlxInternalCategoryType.Other);
-        OlxCategories.Internal.Where(category => category.Parent is not null)
-            .Select(category => category.Parent!.Value).Should().BeSubsetOf(declared);
-    }
-
-    [Fact]
-    public void Internal_ShouldFormATree_WhereEveryNodeReachesAVerticalAndNoNodeIsItsOwnAncestor()
-    {
-        foreach (var category in OlxCategories.Internal.Select(row => row.Category))
-        {
-            var seen = new HashSet<OlxInternalCategoryType> { category };
-            var node = category;
-
-            while (Categories.ParentOf(node) is { } parent)
-            {
-                Categories.ChildrenOf(parent).Should().Contain(node);
-                seen.Add(parent).Should().BeTrue($"{category} must not be its own ancestor");
-                node = parent;
-            }
-
-            OlxCategories.Internal.Single(row => row.Category == node).Parent.Should().BeNull();
-        }
     }
 
     [Fact]
@@ -90,44 +61,15 @@ public sealed class OlxCategoriesTests
     }
 
     [Fact]
-    public void Map_ShouldGiveEveryInternalLeafOneOrMoreOlxCategories_AndNoParentAny()
+    public void Mapper_ShouldMapALeafToItsOlxCategories_AndAParentToNone()
     {
-        Leaves.Should().HaveCount(OlxCategories.Map.Count);
-        OlxCategories.Map.Keys.Should().BeEquivalentTo(Leaves);
-        OlxCategories.Map.Values.Should().OnlyContain(mapped => mapped.Count > 0);
-        OlxCategories.Map.Values.Should().OnlyContain(mapped => mapped.Distinct().Count() == mapped.Count);
-    }
-
-    [Fact]
-    public void Map_ShouldMapEachOlxCategoryAtMostOnce_AndNoneUnderAnotherMappedOne()
-    {
-        var mapped = OlxCategories.Map.Values.SelectMany(members => members).ToList();
-
-        mapped.Should().OnlyHaveUniqueItems();
-
-        var routeOf = OlxCategories.External.ToDictionary(category => category.Category, category => PathOf(category.Route));
-        var mappedPaths = mapped.Select(member => routeOf[member]).ToHashSet(StringComparer.Ordinal);
-        var underAnother = mapped.Where(member => Ancestors(routeOf[member]).Any(mappedPaths.Contains)).ToList();
-
-        underAnother.Should().BeEmpty("a mapped category covers its whole route subtree");
-    }
-
-    [Fact]
-    public void Map_ShouldCoverEveryOlxLeafExactlyOnce_ByAMappedCategoryAtOrAboveItOnItsRoutePath()
-    {
-        var paths = OlxCategories.External.Select(category => PathOf(category.Route)).ToHashSet(StringComparer.Ordinal);
-        var parents = paths.SelectMany(Ancestors).Where(paths.Contains).ToHashSet(StringComparer.Ordinal);
-        var mappedPaths = OlxCategories.Map.Values.SelectMany(members => members)
-            .Select(member => PathOf(Categories.RouteOf(member))).ToHashSet(StringComparer.Ordinal);
-
-        var leaves = OlxCategories.External.Where(category => !parents.Contains(PathOf(category.Route))).ToList();
-        var miscovered = leaves
-            .Select(leaf => (leaf.Category, Covers: mappedPaths.Count(mapped => IsAtOrAbove(mapped, PathOf(leaf.Route)))))
-            .Where(leaf => leaf.Covers != 1)
-            .ToList();
-
-        leaves.Should().NotBeEmpty();
-        miscovered.Should().BeEmpty("every OLX leaf is covered by exactly one mapped category");
+        Categories.Mapper.Should().BeOfType<OlxCategoryMapper>();
+        Categories.Mapper.Map(OlxInternalCategoryType.RealEstateAccommodation).Should().Equal(
+            OlxExternalCategoryType.RealEstateDailyRentHostels, OlxExternalCategoryType.RealEstateDailyRentHotels,
+            OlxExternalCategoryType.RealEstateDailyRentSanatoriumsResorts);
+        Categories.Mapper.Map(OlxInternalCategoryType.OtherBarter).Should().Equal(OlxExternalCategoryType.Exchange);
+        Categories.Mapper.Map(OlxInternalCategoryType.RealEstateApartments).Should().BeEmpty();
+        Categories.Mapper.Map(OlxInternalCategoryType.RealEstate).Should().BeEmpty();
     }
 
     [Fact]
@@ -165,8 +107,9 @@ public sealed class OlxCategoriesTests
     [Fact]
     public void InternalOf_ShouldGiveEveryOlxCategoryAtOrBelowAMappedOneItsLeaf_AndNullAboveEveryMappedOne()
     {
-        var ownerOfPath = OlxCategories.Map
-            .SelectMany(pair => pair.Value.Select(member => (Path: PathOf(Categories.RouteOf(member)), Owner: pair.Key)))
+        var ownerOfPath = OlxCategories.Internal
+            .SelectMany(row => Categories.Mapper.Map(row.Category)
+                .Select(member => (Path: PathOf(Categories.RouteOf(member)), Owner: row.Category)))
             .ToDictionary(row => row.Path, row => row.Owner, StringComparer.Ordinal);
 
         foreach (var category in OlxCategories.External)
@@ -228,7 +171,4 @@ public sealed class OlxCategoriesTests
         for (var cut = path.LastIndexOf('/'); cut > 0; cut = path.LastIndexOf('/', cut - 1))
             yield return path[..cut];
     }
-
-    private static bool IsAtOrAbove(string ancestor, string path) =>
-        path == ancestor || path.StartsWith(ancestor + "/", StringComparison.Ordinal);
 }

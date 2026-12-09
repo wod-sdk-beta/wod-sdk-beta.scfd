@@ -1,14 +1,16 @@
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostSourceCategories;
 
-/// <summary>Holds one registry's categories: the source's own, the curated internal tree and the map between them.</summary>
+/// <summary>Holds one registry's categories: the source's own, the curated internal tree and the mapper between
+/// them.</summary>
 /// <typeparam name="TExternal">The registry's external category enum, such as <c>OlxExternalCategoryType</c>.</typeparam>
 /// <typeparam name="TInternal">The registry's internal category enum, such as <c>OlxInternalCategoryType</c>.</typeparam>
 /// <remarks>
-/// - An external category is an enum member and its route; an internal category is an enum member and its parent; the map
-///   gives each internal leaf the external members it covers, each with its whole route subtree.
+/// - An external category is an enum member and its route; an internal category is an enum member and its parent; the
+///   mapper gives each internal leaf the external members it covers, each with its whole route subtree.
 /// - A parent gets everything its descendants map.
-/// - The class trusts its declarations and checks none of them; the registry's unit tests do. Lists keep the order the
-///   declarations were given in.
+/// - The class checks no declaration: a bad one does not throw, the first row of a member wins, and the registry's
+///   unit test runs <c>PostSourceCategoriesValidator</c> over <see cref="Externals"/>, <see cref="Internals"/> and
+///   <see cref="Mapper"/>. Lists keep the order the declarations were given in.
 /// - A lookup of a member the registry did not declare throws <see cref="ArgumentException"/>.
 /// </remarks>
 public sealed class PostSourceCategories<TExternal, TInternal>
@@ -21,32 +23,35 @@ public sealed class PostSourceCategories<TExternal, TInternal>
     private readonly Dictionary<TInternal, TInternal?> parents = [];
     private readonly Dictionary<TInternal, List<TInternal>> children = [];
     private readonly Dictionary<TInternal, List<TExternal>> mapped = [];
-    private readonly Dictionary<TInternal, List<TExternal>> externals = [];
+    private readonly Dictionary<TInternal, List<TExternal>> covers = [];
     private readonly Dictionary<TExternal, TInternal> owners = [];
 
     /// <summary>Initializes the categories of one registry.</summary>
     /// <param name="sourceUrl">The absolute URL of the post source; a route's host is matched against its host.</param>
     /// <param name="external">The source's own categories, in declaration order.</param>
     /// <param name="internals">The internal categories, in declaration order; a parent may follow its children.</param>
-    /// <param name="map">The external members each internal leaf covers.</param>
+    /// <param name="mapper">The map from each declared internal category to the external members it covers.</param>
     /// <exception cref="ArgumentException"><paramref name="sourceUrl"/> is not an absolute URL.</exception>
     public PostSourceCategories(
         Uri sourceUrl,
         IReadOnlyList<ExternalCategory<TExternal>> external,
         IReadOnlyList<InternalCategory<TInternal>> internals,
-        IReadOnlyDictionary<TInternal, IReadOnlyList<TExternal>> map)
+        IPostSourceCategoryMapper<TInternal, TExternal> mapper)
     {
         ArgumentNullException.ThrowIfNull(sourceUrl);
         ArgumentNullException.ThrowIfNull(external);
         ArgumentNullException.ThrowIfNull(internals);
-        ArgumentNullException.ThrowIfNull(map);
+        ArgumentNullException.ThrowIfNull(mapper);
 
         if (!sourceUrl.IsAbsoluteUri)
             throw new ArgumentException("Supply the post source's URL as an absolute URL.", nameof(sourceUrl));
 
         this.sourceUrl = sourceUrl;
+        Mapper = mapper;
+        Externals = [.. external];
+        Internals = [.. internals];
 
-        foreach (var category in external)
+        foreach (var category in Externals)
         {
             ArgumentNullException.ThrowIfNull(category, nameof(external));
 
@@ -56,7 +61,7 @@ public sealed class PostSourceCategories<TExternal, TInternal>
 
         var declared = new List<TInternal>();
 
-        foreach (var category in internals)
+        foreach (var category in Internals)
         {
             ArgumentNullException.ThrowIfNull(category, nameof(internals));
 
@@ -74,23 +79,31 @@ public sealed class PostSourceCategories<TExternal, TInternal>
                 siblings.Add(category);
         }
 
-        foreach (var (category, covered) in map)
+        foreach (var category in declared)
         {
-            ArgumentNullException.ThrowIfNull(covered, nameof(map));
+            var merged = mapper.Map(category);
 
-            if (!mapped.TryGetValue(category, out var own))
-                continue;
+            ArgumentNullException.ThrowIfNull(merged, nameof(mapper));
 
-            foreach (var member in covered)
+            foreach (var member in merged)
             {
                 if (routes.ContainsKey(member) && owners.TryAdd(member, category))
-                    own.Add(member);
+                    mapped[category].Add(member);
             }
         }
 
         foreach (var category in declared)
-            externals[category] = [.. Covered(category, [])];
+            covers[category] = [.. Covered(category, [])];
     }
+
+    /// <summary>Gets the source's own categories, as declared.</summary>
+    public IReadOnlyList<ExternalCategory<TExternal>> Externals { get; }
+
+    /// <summary>Gets the internal categories, as declared.</summary>
+    public IReadOnlyList<InternalCategory<TInternal>> Internals { get; }
+
+    /// <summary>Gets the map from each internal category to the external categories it merges.</summary>
+    public IPostSourceCategoryMapper<TInternal, TExternal> Mapper { get; }
 
     /// <summary>Gets the route of a source category, as declared.</summary>
     /// <param name="external">The source category.</param>
@@ -154,7 +167,7 @@ public sealed class PostSourceCategories<TExternal, TInternal>
     /// <exception cref="ArgumentException">The registry did not declare <paramref name="category"/>.</exception>
     public IReadOnlyList<TExternal> ExternalsOf(TInternal category)
     {
-        return externals.TryGetValue(category, out var list) ? list : throw Lacks(category);
+        return covers.TryGetValue(category, out var list) ? list : throw Lacks(category);
     }
 
     /// <summary>Lists the routes to walk for an internal category.</summary>

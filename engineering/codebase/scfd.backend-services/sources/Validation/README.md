@@ -1,11 +1,13 @@
 # WoW2.Sdk.Beta.Be.Scfd.Sources.Validation
 
-Validate registry declarations through the backend SDK's `IValidator<T>`: publishers, post sources and category refs.
+Validate registry declarations through the backend SDK's `IValidator<T>`: publishers, post sources, category refs and a
+registry's category declarations.
 This file is the rule reference; the validators' XML docs carry only what each type is.
 
 A host using dependency injection scans the rule assembly with
 `AddFluentValidatorsFromAssemblies(typeof(PostPublisherSpecValidator).Assembly)` and resolves `IValidator<T>` for
-`PostPublisherSpec`, `PostSourceSpec` and `PostSourceCategoryRef`.
+`PostPublisherSpec`, `PostSourceSpec` and `PostSourceCategoryRef`. The scan skips the open generic
+`PostSourceCategoriesValidator<TExternal, TInternal>`: a registry's unit test runs it on its own registry.
 
 ```csharp
 ValidationError? error = publisherValidator.Validate(publisherSpec);
@@ -62,12 +64,40 @@ address; each refusal message above is this package's own.
 
 ## Post source categories
 
-A registry's categories are enums, declared in C# and checked by the registry's own unit tests, not by validators
-(`engineering/development/source-categories.md`). Only a reference to one category is validated.
+A registry's categories are enums, declared in C# with their data and a mapper
+(`engineering/development/source-categories.md`).
 
 | Validator | Checks |
 |---|---|
 | `PostSourceCategoryRefValidator` | a ref: a post source key, a defined layer, a non-empty key of at most 128 characters |
+| `PostSourceCategoriesValidator<TExternal, TInternal>` | a registry's declarations: both enums' pairing with their data, and the mapper; each message names the member |
 
 - the key is the name of a member of the registry's category enum for the layer, such as `RealEstateApartmentsSale`
 - whether the layer's enum has the member is a lookup in the registry (`Enum.TryParse` in its broker), not a validation
+- the declaration validator reports every offending member, not the first one
+- a pass of the declaration validator says the rows and the mapper are whole and consistent; it does not say a route
+  exists on the source's site
+
+```csharp
+var result = new PostSourceCategoriesValidator<OlxExternalCategoryType, OlxInternalCategoryType>()
+    .Validate(OlxCategories.Current);
+```
+
+The nine rules of `PostSourceCategoriesValidator`:
+
+| # | Part | Rule |
+|---|---|---|
+| 1 | external members | every member of the external enum is declared exactly once, and no row names a value that is not a member |
+| 2 | external routes | every route is a relative path (`CategoryRoute.RelativePathOf` is not null) |
+| 3 | external routes | routes are unique after normalisation (a trailing `/`, the query and the fragment do not count) |
+| 4 | internal members | every member of the internal enum is declared exactly once, and no row names a value that is not a member |
+| 5 | internal parents | a parent is a declared member, never the member itself, and no parent chain loops, so every sub-category has exactly one parent and the tree is rooted |
+| 6 | mapper | a parent (an internal member with children) maps nothing; every internal leaf maps at least one declared external |
+| 7 | mapper | no external is mapped twice, by two leaves or twice by one |
+| 8 | mapper | no mapped external nests under another mapped external (route prefix), which keeps a parent's routes free of another category's ads |
+| 9 | mapper | every external leaf (an external no other external nests under) is covered by a mapped external at or above it |
+
+Rules 7, 8 and 9 together cover every external leaf exactly once, chosen over "at least one" because the registry's
+`InternalOf` gives an ad one internal category. A failure's property is `Externals`, `Internals` or `Mapper`, and its
+error code names the rule (`ExternalDeclaredOnce`, `ExternalRouteRelative`, `ExternalRouteUnique`, `InternalDeclaredOnce`,
+`InternalParentValid`, `MapperLeafOnly`, `MapperExternalOnce`, `MapperExternalNotNested`, `MapperExternalLeafCovered`).

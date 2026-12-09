@@ -5,7 +5,7 @@ namespace WoW.Two.Sdk.Beta.Be.Scfd.Sources.Olx;
 /// <summary>Names one internal category of OLX.uz, the curated set a product picks from; each member's summary is its English
 /// label.</summary>
 /// <remarks>A member's parent is declared in <c>OlxCategories.Internal.cs</c> and its OLX categories in
-/// <c>OlxCategories.Map.cs</c>. A deal is a child, such as <c>RealEstateApartmentsRental</c>. Stored and sent by name.</remarks>
+/// <c>OlxCategoryMapper</c>. A deal is a child, such as <c>RealEstateApartmentsRental</c>. Stored and sent by name.</remarks>
 [JsonConverter(typeof(JsonStringEnumConverter<OlxInternalCategoryType>))]
 public enum OlxInternalCategoryType
 {

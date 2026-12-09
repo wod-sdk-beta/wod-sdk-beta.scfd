@@ -1,12 +1,14 @@
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources.Olx.Constants;
+using WoW.Two.Sdk.Beta.Be.Scfd.Sources.Olx.Mappers;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostSourceCategories;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostSourceCategories.Enums;
 
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Sources.Olx;
 
 /// <summary>Holds OLX Uzbekistan's categories.</summary>
-/// <remarks>The categories are declared in C# (<c>OlxCategories.External.cs</c>, <c>.Internal.cs</c> and <c>.Map.cs</c>); the
-/// registry tests in <c>Scfd.Sources.Tests.Unit</c> check them, so <see cref="Current"/> trusts them.</remarks>
+/// <remarks>The categories are declared in C# (<c>OlxCategories.External.cs</c> and <c>.Internal.cs</c>) and mapped by
+/// <see cref="OlxCategoryMapper"/>; the registry test in <c>Scfd.Sources.Tests.Unit</c> runs
+/// <c>PostSourceCategoriesValidator</c> over them, so <see cref="Current"/> trusts them.</remarks>
 public static partial class OlxCategories
 {
     private static readonly Lazy<PostSourceCategories<OlxExternalCategoryType, OlxInternalCategoryType>> Registry = new(Build);
@@ -33,6 +35,7 @@ public static partial class OlxCategories
 
     private static PostSourceCategories<OlxExternalCategoryType, OlxInternalCategoryType> Build()
     {
-        return new PostSourceCategories<OlxExternalCategoryType, OlxInternalCategoryType>(OlxConstants.WebsiteUrl, External, Internal, Map);
+        return new PostSourceCategories<OlxExternalCategoryType, OlxInternalCategoryType>(
+            OlxConstants.WebsiteUrl, External, Internal, new OlxCategoryMapper());
     }
 }
