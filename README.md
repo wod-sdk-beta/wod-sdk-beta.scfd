@@ -33,6 +33,7 @@ See [Source inventory](engineering/sources.md) for named website readers, publis
 | `WoW2.Sdk.Beta.Be.Scfd.Sources.Testing` — Sources fakes and conformance suite | nuget.org | `11.y.z-beta` · `be-v*` | `dotnet add package WoW2.Sdk.Beta.Be.Scfd.Sources.Testing --prerelease` |
 | `WoW2.Sdk.Beta.Be.Scfd.Delivery.Abstractions` — post query constants: the page limits and the overview window | nuget.org | `11.y.z-beta` · `be-v*` | `dotnet add package WoW2.Sdk.Beta.Be.Scfd.Delivery.Abstractions --prerelease` |
 | `WoW2.Sdk.Beta.Be.SocialMedia.Abstractions` — Telegram and Instagram host constants, bound for the social media repo | nuget.org | `11.y.z-beta` · `be-v*` | `dotnet add package WoW2.Sdk.Beta.Be.SocialMedia.Abstractions --prerelease` |
+| `WoW2.Sdk.Beta.Be.Validation.Formats` — FluentValidation rules for trimmed text and an http address's form, bound for the SDK | nuget.org | `11.y.z-beta` · `be-v*` | `dotnet add package WoW2.Sdk.Beta.Be.Validation.Formats --prerelease` |
 | `@wow-two-beta/fe-scfd` — contract mirror, registry client, admin panels | npm | `0.0.z` · `fe-v*` | `pnpm add @wow-two-beta/fe-scfd` |
 | `harvest` service image — engine, API and source readers | GHCR | `X.Y.Z` · `v*` | `ghcr.io/wow-two-sdk-beta/wow-two-sdk-beta.scfd/harvest`, deployed by Wheelhouse |
 

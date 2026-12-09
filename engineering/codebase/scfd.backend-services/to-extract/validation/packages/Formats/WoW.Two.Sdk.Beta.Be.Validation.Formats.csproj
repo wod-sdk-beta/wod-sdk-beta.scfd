@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    The generic rule sets a FluentValidation validator reuses: trimmed text and the form of an http address. Bound for the
+    SDK, so it lives under to-extract/validation/ shaped as that repo will be, is named for it, references no SCFD project
+    and is read by SCFD (wow-two-ws conventions/development/repo/structure/domain-structure.md § To extract;
+    Directory.Build.targets checks the isolation).
+  -->
+  <PropertyGroup>
+    <RootNamespace>WoW.Two.Sdk.Beta.Be.Validation.Formats</RootNamespace>
+    <Description>FluentValidation rule extensions for generic formats: trimmed text and the form of an http address.</Description>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="FluentValidation" />
+  </ItemGroup>
+</Project>

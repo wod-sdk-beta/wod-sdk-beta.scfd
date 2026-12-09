@@ -159,3 +159,25 @@ accepts 'an SCFD package on the social media package at the release version is a
 
 pack "WoW2.Sdk.Beta.Be=$core" "WoW2.Sdk.Beta.Be.Scfd.Abstractions=$version" "WoW2.Sdk.Beta.Be.SocialMedia.Abstractions=11.0.0-beta"
 rejects "a social media dependency is not at $version" 'a mismatched social media dependency is rejected'
+
+pack "WoW2.Sdk.Beta.Be=$core" "WoW2.Sdk.Beta.Be.Scfd.Abstractions=$version" "WoW2.Sdk.Beta.Be.Validation.Formats=$version"
+accepts 'an SCFD package on the validation package at the release version is accepted'
+
+pack "WoW2.Sdk.Beta.Be=$core" "WoW2.Sdk.Beta.Be.Scfd.Abstractions=$version" "WoW2.Sdk.Beta.Be.Validation.Formats=11.0.0-beta"
+rejects "a validation dependency is not at $version" 'a mismatched validation dependency is rejected'
+
+setup to-extract/validation/packages/Formats WoW.Two.Sdk.Beta.Be.Validation.Formats
+pack "FluentValidation=12.2.0"
+accepts 'the validation package on FluentValidation alone is accepted'
+
+pack "FluentValidation=12.2.0" "WoW2.Sdk.Beta.Be.Abstractions=$core"
+accepts 'a validation package on FluentValidation and the kernel is accepted'
+
+pack "FluentValidation=12.2.0" "WoW2.Sdk.Beta.Be.Scfd.Sources.Abstractions=$version"
+rejects 'a validation package depends on more than FluentValidation, the kernel and its own packages' 'a validation package on a Sources package is rejected'
+
+pack "FluentValidation=12.2.0" "WoW2.Sdk.Beta.Be.Scfd.Abstractions=$version"
+rejects 'a validation package depends on more than FluentValidation, the kernel and its own packages' 'a validation package on an SCFD package is rejected'
+
+pack "FluentValidation=12.2.0" "Microsoft.Extensions.Options=10.0.0"
+rejects 'a validation package depends on more than FluentValidation, the kernel and its own packages' 'a validation package on another third-party package is rejected'

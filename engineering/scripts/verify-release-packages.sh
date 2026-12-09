@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Verifies the packed NuGet families before anything is tagged or pushed: one nupkg and snupkg per project
-# packable-projects.sh prints (Scfd.*, Scfd.Sources.*, Scfd.Collection, Scfd.Delivery.* and the to-extract SocialMedia.*), each at the release version, MIT, README, the
+# packable-projects.sh prints (Scfd.*, Scfd.Sources.*, Scfd.Collection, Scfd.Delivery.* and the to-extract SocialMedia.* and Validation.*), each at the release version, MIT, README, the
 # release commit, its assembly; family dependencies (SCFD, Sources and Collection, one be line) at the same version; every
 # dependency on the be sdk at the core pin; the pure Scfd.Domain package on the BCL; Scfd.Sources.Abstractions on the
 # kernel, Files.Abstractions and SocialMedia.Abstractions, Scfd.Sources.Aggregates on Scfd.Sources.Abstractions, the kernel and the be data abstractions, and
@@ -8,8 +8,9 @@
 # reference; no Scfd.Sources or Scfd.Collection package on an SCFD engine package or on Scfd.Delivery (the family after
 # them); a Scfd.Delivery package on the SDK, the earlier families and its own packages, never an SCFD engine package,
 # and Scfd.Delivery.Abstractions on the kernel and Scfd.Sources.Abstractions; a SocialMedia package on the kernel and
-# its own packages alone, never on an SCFD package, and its dependents at the release version; test frameworks only in
-# the Testing packages.
+# its own packages alone, never on an SCFD package, and its dependents at the release version; a Validation package on
+# FluentValidation, the kernel and its own packages alone, never on an SCFD package, and its dependents at the release
+# version; test frameworks only in the Testing packages.
 #
 #   verify-release-packages.sh <artifact-dir> <version> <commit>
 set -euo pipefail
@@ -55,6 +56,7 @@ for project in "${projects[@]}"; do
   sdk=$(grep -oE 'dependency id="WoW2\.Sdk\.Beta\.Be(\.Abstractions|\.Data\.Abstractions|\.Testing[A-Za-z.]*)?" version="[^"]+"' <<< "$nuspec" || true)
   family=$(grep -oE 'dependency id="WoW2\.Sdk\.Beta\.Be\.Scfd\.[A-Za-z.]+" version="[^"]+"' <<< "$nuspec" || true)
   social=$(grep -oE 'dependency id="WoW2\.Sdk\.Beta\.Be\.SocialMedia\.[A-Za-z.]+" version="[^"]+"' <<< "$nuspec" || true)
+  validation=$(grep -oE 'dependency id="WoW2\.Sdk\.Beta\.Be\.Validation\.[A-Za-z.]+" version="[^"]+"' <<< "$nuspec" || true)
   if [[ "$id" == WoW2.Sdk.Beta.Be.SocialMedia.* ]]; then
     # A to-extract package is free of the host: the kernel and its own target's packages, never an SCFD package
     # (domain-structure.md § To extract). The constants-only start depends on nothing, so no dependency is required.
@@ -62,6 +64,13 @@ for project in "${projects[@]}"; do
       | grep -vE '^dependency id="WoW2\.Sdk\.Beta\.Be(\.Abstractions|\.SocialMedia\.[A-Za-z.]+)"$' || true)
     [ -z "$others" ] || fail "$id: a social media package depends on more than the kernel and its own packages: $others"
     if grep -q 'frameworkReference' <<< "$nuspec"; then fail "$id: a social media package carries a framework reference"; fi
+  elif [[ "$id" == WoW2.Sdk.Beta.Be.Validation.* ]]; then
+    # A to-extract package is free of the host: FluentValidation, the kernel and its own target's packages, never an
+    # SCFD package (domain-structure.md § To extract).
+    others=$(grep -oE 'dependency id="[^"]+"' <<< "$nuspec" \
+      | grep -vE '^dependency id="(FluentValidation|WoW2\.Sdk\.Beta\.Be(\.Abstractions|\.Validation\.[A-Za-z.]+))"$' || true)
+    [ -z "$others" ] || fail "$id: a validation package depends on more than FluentValidation, the kernel and its own packages: $others"
+    if grep -q 'frameworkReference' <<< "$nuspec"; then fail "$id: a validation package carries a framework reference"; fi
   elif [[ "$id" == WoW2.Sdk.Beta.Be.Scfd.Delivery.* ]]; then
     # The Delivery family comes after Sources and Collection: it depends on the SDK, those families and its own packages,
     # never on an SCFD engine package (sources-family.md). The constants-only start depends on nothing, so no dependency
@@ -90,6 +99,9 @@ for project in "${projects[@]}"; do
   fi
   if [ -n "$social" ] && grep -v "version=\"$version\"" <<< "$social" | grep -q .; then
     fail "$id: a social media dependency is not at $version"
+  fi
+  if [ -n "$validation" ] && grep -v "version=\"$version\"" <<< "$validation" | grep -q .; then
+    fail "$id: a validation dependency is not at $version"
   fi
   # The Sources and Collection families are registry-neutral: they never depend on the SCFD engine, only on Scfd.Sources.*
   # and Scfd.Collection (engineering/development/sources-family.md); Scfd.Delivery, the family after them, is an engine

@@ -2,7 +2,7 @@ using FluentValidation;
 using FluentValidation.Results;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostSourceCategories.Extensions;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostSourceCategories.Models;
-using WoW.Two.Sdk.Beta.Be.Scfd.Sources.Extensions;
+using WoW.Two.Sdk.Beta.Be.Validation.Formats.Extensions;
 
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostSourceCategories.Validators;
 

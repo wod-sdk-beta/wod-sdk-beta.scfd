@@ -1,9 +1,9 @@
 using FluentValidation;
 
-namespace WoW.Two.Sdk.Beta.Be.Scfd.Sources.Extensions;
+namespace WoW.Two.Sdk.Beta.Be.Validation.Formats.Extensions;
 
-/// <summary>Extends FluentValidation rule builders with the trimmed-text check.</summary>
-public static class TrimmedValidationExtensions
+/// <summary>Extends FluentValidation rule builders with the text-form checks.</summary>
+public static class TextValidationExtensions
 {
     /// <summary>Requires the text to carry no leading or trailing whitespace.</summary>
     /// <param name="rule">The rule builder of the text member.</param>

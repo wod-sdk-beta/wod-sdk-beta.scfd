@@ -16,6 +16,7 @@ using WoW.Two.Sdk.Beta.Be.SocialMedia.TikTok.Constants;
 using WoW.Two.Sdk.Beta.Be.SocialMedia.WhatsApp.Constants;
 using WoW.Two.Sdk.Beta.Be.SocialMedia.X.Constants;
 using WoW.Two.Sdk.Beta.Be.SocialMedia.YouTube.Constants;
+using WoW.Two.Sdk.Beta.Be.Validation.Formats.Extensions;
 
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostSources.Validators;
 
@@ -57,17 +58,18 @@ public sealed partial class PostSourceSpecValidator : AbstractValidator<PostSour
         RuleFor(spec => spec.Url)
             .NotNull()
             .WithMessage("Supply the post source URL.")
-            .Must(IsHttpUrl)
+            .MustBeHttpUrl()
             .WithMessage("Supply the post source URL as an absolute http or https address.")
-            .Must(HasNoUserInfo)
+            .MustHaveNoUserInfo()
             .WithMessage("Supply the post source URL without user information: credentials never belong in a stored address.")
-            .Must((spec, url) => spec.Type != PostSourceType.Web || !IsIpLiteralHost(url))
+            .MustNotUseIpLiteralHost()
+            .When(spec => spec.Type == PostSourceType.Web, ApplyConditionTo.CurrentValidator)
             .WithMessage("Supply a web post source URL by its DNS host name, not an IP address.")
-            .Must(HasNoFragment)
+            .MustHaveNoFragment()
             .WithMessage("Supply the post source URL without a fragment.")
-            .Must(IsAbsoluteForm)
+            .MustBeAbsoluteForm()
             .WithMessage("Supply the post source URL exactly as its absolute form: a lowercase scheme and host, a root path, no default port and no unescaped character.")
-            .Must(IsWithinMaxUrlLength)
+            .MustFitLength(PostSourceConstants.MaxUrlLength)
             .WithMessage($"Supply the post source URL within {PostSourceConstants.MaxUrlLength} characters.")
             .Must((spec, url) => HasExactAddress(spec.Type, url))
             .WithMessage(spec => $"Supply a {spec.Type} post source as {Shapes[spec.Type].Describe()}, with no query, fragment or other segment.");
@@ -87,22 +89,6 @@ public sealed partial class PostSourceSpecValidator : AbstractValidator<PostSour
         result.Errors.Add(new ValidationFailure(string.Empty, "Supply a post source specification.") { ErrorCode = "NotNullValidator" });
         return false;
     }
-
-    private static bool IsHttpUrl(Uri url) =>
-        url.IsAbsoluteUri && (url.Scheme == Uri.UriSchemeHttp || url.Scheme == Uri.UriSchemeHttps);
-
-    /// <summary>Checks that the address carries no user information.</summary>
-    private static bool HasNoUserInfo(Uri url) => url.UserInfo.Length == 0;
-
-    /// <summary>Checks whether the address names its host by an IP literal.</summary>
-    private static bool IsIpLiteralHost(Uri url) => url.HostNameType is UriHostNameType.IPv4 or UriHostNameType.IPv6;
-
-    private static bool HasNoFragment(Uri url) => !url.AbsoluteUri.Contains('#');
-
-    private static bool IsAbsoluteForm(Uri url) => string.Equals(url.OriginalString, url.AbsoluteUri, StringComparison.Ordinal);
-
-    /// <summary>Checks that the address fits the maximum URL length.</summary>
-    private static bool IsWithinMaxUrlLength(Uri url) => url.AbsoluteUri.Length <= PostSourceConstants.MaxUrlLength;
 
     /// <summary>Checks that a platform's address is exactly its shape.</summary>
     private static bool HasExactAddress(PostSourceType type, Uri url)

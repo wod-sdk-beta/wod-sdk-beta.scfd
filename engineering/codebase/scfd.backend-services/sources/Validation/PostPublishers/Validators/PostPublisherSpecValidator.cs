@@ -4,6 +4,7 @@ using WoW.Two.Sdk.Beta.Be.Files.Content;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources.Extensions;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostPublishers.Constants;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostPublishers.Models;
+using WoW.Two.Sdk.Beta.Be.Validation.Formats.Extensions;
 
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostPublishers.Validators;
 
