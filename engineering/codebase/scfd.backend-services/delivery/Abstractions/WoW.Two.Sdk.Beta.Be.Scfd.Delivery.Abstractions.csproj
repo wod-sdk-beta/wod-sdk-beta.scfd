@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    The Delivery contract: the feed-delivery and querying side of SCFD, the family after Sources and Collection. It starts
+    with the post query constants, the limits and the day window a post query uses, which a source does not define. It
+    references the SDK and the earlier families only, never an SCFD engine project (Directory.Build.targets,
+    engineering/development/sources-family.md).
+  -->
+  <PropertyGroup>
+    <RootNamespace>WoW.Two.Sdk.Beta.Be.Scfd.Delivery</RootNamespace>
+    <Description>Delivery contracts: the post query constants, the page limits and the overview window a post query uses.</Description>
+  </PropertyGroup>
+</Project>

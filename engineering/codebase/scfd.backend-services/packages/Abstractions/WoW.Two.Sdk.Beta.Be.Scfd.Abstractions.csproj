@@ -3,7 +3,7 @@
     The SCFD contract: the registration broker and its models, the step-broker contract source adapters implement,
     extraction output, and delivery types. The capability seams (fetching, challenge detection, rendering) and reader
     output come from the registry-neutral Sources contract.
-    It references the shared SCFD Domain, the Sources contract, the AI contract WoW2.Sdk.Beta.Be.Ai.Abstractions
+    It references the shared SCFD Domain, the Sources and Delivery contracts, the AI contract WoW2.Sdk.Beta.Be.Ai.Abstractions
     (the call outcome and error kind a processed post reports) and the kernel WoW2.Sdk.Beta.Be.Abstractions
     (Result, AppError, IEvent).
   -->
@@ -16,6 +16,7 @@
     <PackageReference Include="WoW2.Sdk.Beta.Be.Ai.Abstractions" />
     <ProjectReference Include="../Domain/WoW.Two.Sdk.Beta.Be.Scfd.Domain.csproj" />
     <ProjectReference Include="../../sources/Abstractions/WoW.Two.Sdk.Beta.Be.Scfd.Sources.Abstractions.csproj" />
+    <ProjectReference Include="../../delivery/Abstractions/WoW.Two.Sdk.Beta.Be.Scfd.Delivery.Abstractions.csproj" />
   </ItemGroup>
   <!-- The strict enum converter and the listing's write check are shared with the engine and the fakes, not published. -->
   <ItemGroup>

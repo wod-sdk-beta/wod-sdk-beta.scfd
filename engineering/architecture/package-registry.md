@@ -8,7 +8,7 @@
 | Package | Layer | References | Heavy deps | Forms | Consumers |
 |---|---|---|---|---|---|
 | `WoW2.Sdk.Beta.Be.Scfd.Domain` | domain | BCL | none | all | SCFD Abstractions and its consumers |
-| `WoW2.Sdk.Beta.Be.Scfd.Abstractions` | contract | SCFD Domain, `Scfd.Sources.Abstractions`, the AI contract `WoW2.Sdk.Beta.Be.Ai.Abstractions` and the kernel `WoW2.Sdk.Beta.Be.Abstractions` | none | all | product Domain/Application projects and `sources/*` |
+| `WoW2.Sdk.Beta.Be.Scfd.Abstractions` | contract | SCFD Domain, `Scfd.Sources.Abstractions`, `Scfd.Delivery.Abstractions`, the AI contract `WoW2.Sdk.Beta.Be.Ai.Abstractions` and the kernel `WoW2.Sdk.Beta.Be.Abstractions` | none | all | product Domain/Application projects and `sources/*` |
 | `WoW2.Sdk.Beta.Be.Scfd.Module` | forms | Abstractions, `Scfd.Sources.Aggregates`, `Scfd.Sources.Validation`, `Scfd.Collection`, core (Npgsql, EF Core, SQL migrator), Identity.Auth, the AI contract `WoW2.Sdk.Beta.Be.Ai.Abstractions` (post-tags, extraction), AngleSharp, Cronos | HTML parser; no browser engine | 1 | products (Form 1), `sources/Module`, both hosts |
 | `WoW2.Sdk.Beta.Be.Scfd.Client` | forms | Abstractions, core, Identity.Auth | none | 2, 3 | Events, Haven, the ListingShelf view |
 | `WoW2.Sdk.Beta.Be.Scfd.Hosting` | hosting | Module, core, Identity.Client, ASP.NET shared framework | optional durable BFF session cache; no source or provider dependency | 2, 3 | `service/Scfd.Api` |
@@ -19,10 +19,17 @@
 | `WoW2.Sdk.Beta.Be.Scfd.Collection` | edge (Collection family) | Scfd.Sources.Abstractions, core, ASP.NET shared framework | none | all | Scfd.Module, `Scfd.Sources.Olx`, `ScfdAdapters.Integrations`, products that read one registry without SCFD |
 | `WoW2.Sdk.Beta.Be.Scfd.Sources.Testing` | test kit (Sources family) | Scfd.Sources.Abstractions, `WoW2.Sdk.Beta.Be.Testing` | xunit (via be Testing) | all | `Scfd.Sources.Tests.Unit`, `Scfd.Collection.Tests.Unit`, test projects |
 | `WoW2.Sdk.Beta.Be.Scfd.Sources.Olx` | edge (Sources family) | Scfd.Sources.Abstractions, Scfd.Collection, AngleSharp | HTML parser; no browser engine | all | `ScfdAdapters.Olx`, products that read one registry without SCFD |
+| `WoW2.Sdk.Beta.Be.Scfd.Delivery.Abstractions` | contract (Delivery family) | none (BCL only) | none | all | SCFD Abstractions and through it Module, Client, Hosting and Testing; products that query posts without SCFD |
 | `WoW2.Sdk.Beta.Be.SocialMedia.Abstractions` | contract (to-extract, social media) | none (BCL only) | none | all | Scfd.Module, Scfd.Testing, `ScfdAdapters.Telegram`, `ScfdAdapters.Instagram`, `ScfdAdapters.Module`, `Scfd.Infrastructure`, `Scfd.Persistence`; the social media repo once it exists |
 | `@wow-two-beta/fe-scfd` | fe | peers `@wow-two-beta/fe` `>=0.0.81 <0.1.0`, `lucide-vue-next`, `vue` | none | all | `apps/web`, consoles and product admin pages |
 
-The Sources and Collection families release on the same `be-v*` line. [Family layout](../development/sources-family.md)
+The Sources, Collection and Delivery families release on the same `be-v*` line. [Family layout](../development/sources-family.md)
+
+`WoW2.Sdk.Beta.Be.Scfd.Delivery.Abstractions` opens the Delivery family, the feed-delivery and querying side listed after Sources and
+Collection: it lives in `delivery/Abstractions` and holds `PostQueryConstants` (`DefaultPostsLimit`, `MaxPostsLimit`,
+`OverviewDays`), which moved out of the post source constants because a source does not define how much a query returns. It
+references the SDK and the earlier families only (an MSBuild error in `Directory.Build.targets`, and `verify-release-packages.sh`
+on the nuspec).
 
 `WoW2.Sdk.Beta.Be.SocialMedia.Abstractions` is the first to-extract package: bound for a social media repo that does not exist yet, it
 lives in `to-extract/social-media/packages/Abstractions`, is named for that repo, ships on the same `be-v*` line until then and

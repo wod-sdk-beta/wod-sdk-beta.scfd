@@ -14,6 +14,7 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Posts;
 using WoW.Two.Sdk.Beta.Be.Scfd.Registration;
 using WoW.Two.Sdk.Beta.Be.Scfd.Runs;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources.Enums;
+using WoW.Two.Sdk.Beta.Be.Scfd.Delivery.Posts.Constants;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostSources.Constants;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
 using WoW.Two.Sdk.Beta.Be.Scfd.Steps;
@@ -242,7 +243,7 @@ internal static partial class PostgresPostSourceOverviewReadRepository
             SELECT post_source_id,CAST(first_seen_at AT TIME ZONE 'UTC' AS date),count(*)::int FROM scfd.post_links
             WHERE first_seen_at>=@from AND first_seen_at<@to
             GROUP BY 1,2
-            """, ("from", start), ("to", start.AddDays(PostSourceConstants.OverviewDays)));
+            """, ("from", start), ("to", start.AddDays(PostQueryConstants.OverviewDays)));
         await using var reader = await command.ExecuteReaderAsync(ct);
         while (await reader.ReadAsync(ct))
         {

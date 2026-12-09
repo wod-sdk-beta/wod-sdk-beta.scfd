@@ -12,7 +12,7 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Pipelines;
 using WoW.Two.Sdk.Beta.Be.Scfd.Posts;
 using WoW.Two.Sdk.Beta.Be.Scfd.Registration;
 using WoW.Two.Sdk.Beta.Be.Scfd.Runs;
-using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostSources.Constants;
+using WoW.Two.Sdk.Beta.Be.Scfd.Delivery.Posts.Constants;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
 using static WoW.Two.Sdk.Beta.Be.Scfd.Module.Sources.ProcessedAnswerText;
 using WoW.Two.Sdk.Beta.Be.Scfd.Steps;
@@ -122,11 +122,11 @@ internal sealed partial class ModulePostSourceOverviewBroker(
     }
 
     /// <inheritdoc />
-    public async Task<Result<IReadOnlyList<PostSourcePostModel>>> ListPostSourcePostsAsync(Guid postSourceId, int limit = PostSourceConstants.DefaultPostsLimit, CancellationToken cancellationToken = default)
+    public async Task<Result<IReadOnlyList<PostSourcePostModel>>> ListPostSourcePostsAsync(Guid postSourceId, int limit = PostQueryConstants.DefaultPostsLimit, CancellationToken cancellationToken = default)
     {
-        if (limit is < 1 or > PostSourceConstants.MaxPostsLimit)
+        if (limit is < 1 or > PostQueryConstants.MaxPostsLimit)
             return Result<IReadOnlyList<PostSourcePostModel>>.Fail(
-                RegistrationErrors.Invalid($"The limit must be between 1 and {PostSourceConstants.MaxPostsLimit}."));
+                RegistrationErrors.Invalid($"The limit must be between 1 and {PostQueryConstants.MaxPostsLimit}."));
         if (await registry.GetPostSourceAsync(postSourceId, cancellationToken) is not Result<PostSourceModel>.Success { Value: var source })
             return Result<IReadOnlyList<PostSourcePostModel>>.Fail(RegistrationErrors.PostSourceNotFound(postSourceId));
 

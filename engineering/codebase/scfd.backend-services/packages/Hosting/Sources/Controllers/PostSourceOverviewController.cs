@@ -6,7 +6,7 @@ using WoW.Two.Sdk.Beta.Be.Foundation.Results;
 using WoW.Two.Sdk.Beta.Be.Scfd.Extraction;
 using WoW.Two.Sdk.Beta.Be.Scfd.Posts;
 using WoW.Two.Sdk.Beta.Be.Scfd.Registration;
-using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostSources.Constants;
+using WoW.Two.Sdk.Beta.Be.Scfd.Delivery.Posts.Constants;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
 using WoW.Two.Sdk.Beta.Be.Scfd.Tenants;
 using WoW.Two.Sdk.Beta.Be.Web.Contracts;
@@ -60,7 +60,7 @@ public sealed class PostSourceOverviewController(ISender sender, CallerResolver 
     [HttpGet("/" + RegistrationRouteConstants.PostSources + "/{postSourceId:guid}/" + PostSourceRouteConstants.Posts)]
     [Authorize(Policy = ScfdScopeConstants.PostsRead)]
     [ProducesResponseType<ApiResponse<IReadOnlyList<PostSourcePostModel>>>(StatusCodes.Status200OK)]
-    public async Task<IActionResult> Posts(Guid postSourceId, [FromQuery(Name = PostSourceRouteConstants.LimitParameter)] int limit = PostSourceConstants.DefaultPostsLimit,
+    public async Task<IActionResult> Posts(Guid postSourceId, [FromQuery(Name = PostSourceRouteConstants.LimitParameter)] int limit = PostQueryConstants.DefaultPostsLimit,
         CancellationToken ct = default)
     {
         var resolvedCaller = await callers.ResolveAsync(User, ct);

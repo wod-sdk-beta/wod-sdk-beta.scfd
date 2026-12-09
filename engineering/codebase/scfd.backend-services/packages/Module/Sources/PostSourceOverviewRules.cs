@@ -1,6 +1,7 @@
 using WoW.Two.Sdk.Beta.Be.Scfd.Module.Persistence;
 using WoW.Two.Sdk.Beta.Be.Scfd.Pipelines;
 using WoW.Two.Sdk.Beta.Be.Scfd.Runs;
+using WoW.Two.Sdk.Beta.Be.Scfd.Delivery.Posts.Constants;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostSources.Constants;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
 using WoW.Two.Sdk.Beta.Be.Scfd.Steps;
@@ -46,21 +47,21 @@ internal static class PostSourceOverviewRules
         return sections.Any(section => section.IsCollecting) ? PostSourceCollectionStatus.Healthy : PostSourceCollectionStatus.Idle;
     }
 
-    /// <summary>Returns the first moment the daily series counts: midnight UTC <see cref="PostSourceConstants.OverviewDays"/>
+    /// <summary>Returns the first moment the daily series counts: midnight UTC <see cref="PostQueryConstants.OverviewDays"/>
     /// − 1 days before today.</summary>
     /// <param name="now">The clock's time.</param>
     internal static DateTimeOffset SeriesStart(DateTimeOffset now) =>
         new DateTimeOffset(DateOnly.FromDateTime(now.UtcDateTime).ToDateTime(TimeOnly.MinValue), TimeSpan.Zero)
-            .AddDays(-(PostSourceConstants.OverviewDays - 1));
+            .AddDays(-(PostQueryConstants.OverviewDays - 1));
 
-    /// <summary>Spreads counts by UTC day over the last <see cref="PostSourceConstants.OverviewDays"/> days, oldest first,
+    /// <summary>Spreads counts by UTC day over the last <see cref="PostQueryConstants.OverviewDays"/> days, oldest first,
     /// today last; days outside the window are dropped and missing days count zero.</summary>
     /// <param name="counts">The counts by UTC day.</param>
     /// <param name="now">The clock's time.</param>
     internal static IReadOnlyList<int> DailySeries(IReadOnlyDictionary<DateOnly, int> counts, DateTimeOffset now)
     {
         var today = DateOnly.FromDateTime(now.UtcDateTime);
-        var series = new int[PostSourceConstants.OverviewDays];
+        var series = new int[PostQueryConstants.OverviewDays];
         for (var index = 0; index < series.Length; index++)
             series[index] = counts.GetValueOrDefault(today.AddDays(index - (series.Length - 1)));
 

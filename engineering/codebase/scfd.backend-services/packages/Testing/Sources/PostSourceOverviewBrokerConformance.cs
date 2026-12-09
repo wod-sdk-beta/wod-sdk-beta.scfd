@@ -6,6 +6,7 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Delivery;
 using WoW.Two.Sdk.Beta.Be.Scfd.Extraction;
 using WoW.Two.Sdk.Beta.Be.Scfd.Pipelines;
 using WoW.Two.Sdk.Beta.Be.Scfd.Posts;
+using WoW.Two.Sdk.Beta.Be.Scfd.Delivery.Posts.Constants;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostSources.Constants;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources.Readers;
 using WoW.Two.Sdk.Beta.Be.Scfd.Registration;
@@ -118,7 +119,7 @@ public abstract class PostSourceOverviewBrokerConformance
         first.LastSuccessfulPostFollowUpCapture.Should().BeNull();
         first.NextPostFollowUpCaptureAt.Should().BeNull();
         first.Sections.Should().BeEmpty();
-        first.NewPostsDaily.Should().HaveCount(PostSourceConstants.OverviewDays).And.OnlyContain(count => count == 0);
+        first.NewPostsDaily.Should().HaveCount(PostQueryConstants.OverviewDays).And.OnlyContain(count => count == 0);
         first.Health.Should().Match<PostSourceHealthModel>(health => health.HostKey == context.PostSource.Url.IdnHost
             && health.MinDelayMs == PostSourceConstants.DefaultReadingDelayMs && health.PausedUntil == null && health.PauseReasonType == null
             && health.ConsecutiveFailures == 0 && health.LastRefusal == null);
@@ -372,7 +373,7 @@ public abstract class PostSourceOverviewBrokerConformance
         var context = await ContextAsync();
 
         Error(await Overview.ListPostSourcePostsAsync(context.PostSource.Id, limit: 0)).Type.Should().Be(AppErrorType.Validation);
-        Error(await Overview.ListPostSourcePostsAsync(context.PostSource.Id, limit: PostSourceConstants.MaxPostsLimit + 1)).Type.Should().Be(AppErrorType.Validation);
+        Error(await Overview.ListPostSourcePostsAsync(context.PostSource.Id, limit: PostQueryConstants.MaxPostsLimit + 1)).Type.Should().Be(AppErrorType.Validation);
         Error(await Overview.ListPostSourcePostsAsync(Guid.NewGuid())).Type.Should().Be(AppErrorType.NotFound);
     }
 

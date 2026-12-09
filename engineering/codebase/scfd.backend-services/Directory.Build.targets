@@ -24,6 +24,24 @@
            Text="$(MSBuildProjectName): a Sources or Collection project opens its internals to Scfd.Sources.Tests.* and Scfd.Collection.Tests.* only, not %(InternalsVisibleTo.Identity)." />
   </Target>
 
+  <!--
+    The Delivery family's layer rules, checked before any reference resolves (engineering/development/sources-family.md):
+    Delivery comes after Sources and Collection, so a WoW.Two.Sdk.Beta.Be.Scfd.Delivery.* or Scfd.Delivery.Tests.* project
+    references the SDK, the earlier families (Scfd.Sources.*, Scfd.Collection) and its own family only - no SCFD engine
+    project and no WoW2.Sdk.Beta.Be.Scfd.* engine package (an analyzer, ReferenceOutputAssembly=false, is no reference). The
+    Sources and Collection check above already refuses the reverse: a Sources or Collection project cannot reference Delivery.
+  -->
+  <Target Name="CheckDeliveryFamilySeparation"
+          BeforeTargets="CollectPackageReferences;ResolveProjectReferences;PrepareForBuild"
+          Condition="'$(IsDeliveryFamily)' == 'true'">
+    <Error Condition="'%(ProjectReference.Identity)' != '' And '%(ProjectReference.ReferenceOutputAssembly)' != 'false' And ($([System.String]::Copy('%(ProjectReference.Filename)').StartsWith('WoW.Two.Sdk.Beta.Be.Scfd')) Or $([System.String]::Copy('%(ProjectReference.Filename)').StartsWith('Scfd'))) And !$([System.String]::Copy('%(ProjectReference.Filename)').StartsWith('WoW.Two.Sdk.Beta.Be.Scfd.Sources.')) And '%(ProjectReference.Filename)' != 'WoW.Two.Sdk.Beta.Be.Scfd.Collection' And !$([System.String]::Copy('%(ProjectReference.Filename)').StartsWith('WoW.Two.Sdk.Beta.Be.Scfd.Delivery.'))"
+           Text="$(MSBuildProjectName): the Delivery family references the SDK, the earlier families (Sources, Collection) and its own packages only, not the SCFD engine project %(ProjectReference.Filename) (engineering/development/sources-family.md)." />
+    <Error Condition="'%(PackageReference.Identity)' != '' And $([System.String]::Copy('%(PackageReference.Identity)').StartsWith('WoW2.Sdk.Beta.Be.Scfd')) And !$([System.String]::Copy('%(PackageReference.Identity)').StartsWith('WoW2.Sdk.Beta.Be.Scfd.Sources.')) And '%(PackageReference.Identity)' != 'WoW2.Sdk.Beta.Be.Scfd.Collection' And !$([System.String]::Copy('%(PackageReference.Identity)').StartsWith('WoW2.Sdk.Beta.Be.Scfd.Delivery.'))"
+           Text="$(MSBuildProjectName): the Delivery family references the SDK, the earlier families (Sources, Collection) and its own packages only, not the SCFD engine package %(PackageReference.Identity) (engineering/development/sources-family.md)." />
+    <Error Condition="'%(InternalsVisibleTo.Identity)' != '' And !$([System.String]::Copy('%(InternalsVisibleTo.Identity)').StartsWith('Scfd.Delivery.Tests.'))"
+           Text="$(MSBuildProjectName): a Delivery project opens its internals to Scfd.Delivery.Tests.* only, not %(InternalsVisibleTo.Identity)." />
+  </Target>
+
   <Target Name="CheckSourcesAggregatesReferences"
           BeforeTargets="CollectPackageReferences;ResolveProjectReferences;PrepareForBuild"
           Condition="'$(MSBuildProjectName)' == 'WoW.Two.Sdk.Beta.Be.Scfd.Sources.Aggregates'">

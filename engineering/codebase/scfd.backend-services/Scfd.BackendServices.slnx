@@ -16,6 +16,9 @@
     <Project Path="tests/Scfd.Collection.Tests.Architecture/Scfd.Collection.Tests.Architecture.csproj" />
     <Project Path="tests/Scfd.Collection.Tests.Unit/Scfd.Collection.Tests.Unit.csproj" />
   </Folder>
+  <Folder Name="/Packages/Delivery/">
+    <Project Path="delivery/Abstractions/WoW.Two.Sdk.Beta.Be.Scfd.Delivery.Abstractions.csproj" />
+  </Folder>
   <Folder Name="/Packages/Registries/">
     <Project Path="sources/Afisha/WoW.Two.Sdk.Beta.Be.ScfdAdapters.Afisha.csproj" />
     <Project Path="sources/Anons/WoW.Two.Sdk.Beta.Be.ScfdAdapters.Anons.csproj" />

@@ -4,6 +4,7 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Delivery;
 using WoW.Two.Sdk.Beta.Be.Scfd.Extraction;
 using WoW.Two.Sdk.Beta.Be.Scfd.Pipelines;
 using WoW.Two.Sdk.Beta.Be.Scfd.Posts;
+using WoW.Two.Sdk.Beta.Be.Scfd.Delivery.Posts.Constants;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostSources.Constants;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources.Readers;
 using WoW.Two.Sdk.Beta.Be.Scfd.Registration;
@@ -172,10 +173,10 @@ public sealed class FakePostSourceOverviewBroker(
     }
 
     /// <inheritdoc />
-    public async Task<Result<IReadOnlyList<PostSourcePostModel>>> ListPostSourcePostsAsync(Guid postSourceId, int limit = PostSourceConstants.DefaultPostsLimit, CancellationToken cancellationToken = default)
+    public async Task<Result<IReadOnlyList<PostSourcePostModel>>> ListPostSourcePostsAsync(Guid postSourceId, int limit = PostQueryConstants.DefaultPostsLimit, CancellationToken cancellationToken = default)
     {
-        if (limit is < 1 or > PostSourceConstants.MaxPostsLimit)
-            return Result<IReadOnlyList<PostSourcePostModel>>.Fail(RegistrationErrors.Invalid($"The limit must be between 1 and {PostSourceConstants.MaxPostsLimit}."));
+        if (limit is < 1 or > PostQueryConstants.MaxPostsLimit)
+            return Result<IReadOnlyList<PostSourcePostModel>>.Fail(RegistrationErrors.Invalid($"The limit must be between 1 and {PostQueryConstants.MaxPostsLimit}."));
         if (await registry.GetPostSourceAsync(postSourceId, cancellationToken) is not Result<PostSourceModel>.Success { Value: var source })
             return Result<IReadOnlyList<PostSourcePostModel>>.Fail(RegistrationErrors.PostSourceNotFound(postSourceId));
 
@@ -539,8 +540,8 @@ public sealed class FakePostSourceOverviewBroker(
     {
         var today = DateOnly.FromDateTime(now.UtcDateTime);
         var counts = links.GroupBy(link => DateOnly.FromDateTime(link.FirstSeen.UtcDateTime)).ToDictionary(group => group.Key, group => group.Count());
-        return [.. Enumerable.Range(0, PostSourceConstants.OverviewDays)
-            .Select(index => counts.GetValueOrDefault(today.AddDays(index - (PostSourceConstants.OverviewDays - 1))))];
+        return [.. Enumerable.Range(0, PostQueryConstants.OverviewDays)
+            .Select(index => counts.GetValueOrDefault(today.AddDays(index - (PostQueryConstants.OverviewDays - 1))))];
     }
 
     /// <summary>Shows a run as a source's Post FollowUp Capture, as the store reads it; null for no run.</summary>

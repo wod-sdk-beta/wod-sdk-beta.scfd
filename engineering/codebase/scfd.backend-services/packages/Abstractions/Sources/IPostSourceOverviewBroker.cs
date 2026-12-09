@@ -1,6 +1,6 @@
 using WoW.Two.Sdk.Beta.Be.Foundation.Results;
 using WoW.Two.Sdk.Beta.Be.Scfd.Posts;
-using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostSources.Constants;
+using WoW.Two.Sdk.Beta.Be.Scfd.Delivery.Posts.Constants;
 
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Sources;
 
@@ -28,7 +28,7 @@ public interface IPostSourceOverviewBroker
     /// <param name="limit">The most posts to return, 1–500.</param>
     /// <param name="cancellationToken">The token that cancels the call.</param>
     /// <returns>The posts; <c>NotFound</c> for an unknown source, <c>Validation</c> for a limit outside 1–500.</returns>
-    Task<Result<IReadOnlyList<PostSourcePostModel>>> ListPostSourcePostsAsync(Guid postSourceId, int limit = PostSourceConstants.DefaultPostsLimit, CancellationToken cancellationToken = default);
+    Task<Result<IReadOnlyList<PostSourcePostModel>>> ListPostSourcePostsAsync(Guid postSourceId, int limit = PostQueryConstants.DefaultPostsLimit, CancellationToken cancellationToken = default);
 
     /// <summary>Searches a source's posts with counts across the full result set and an optional continuation.</summary>
     /// <param name="postSourceId">The source.</param>

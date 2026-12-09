@@ -29,15 +29,6 @@ public static class PostSourceConstants
     /// <summary>Holds the gap between two requests to a host that has no stored pace, in milliseconds.</summary>
     public const int DefaultReadingDelayMs = 2000;
 
-    /// <summary>Holds the UTC days a source overview counts new posts over, today included.</summary>
-    public const int OverviewDays = 14;
-
-    /// <summary>Holds the most posts a source's post list returns unless the caller asks for fewer.</summary>
-    public const int DefaultPostsLimit = 200;
-
-    /// <summary>Holds the most posts a source's post list may return.</summary>
-    public const int MaxPostsLimit = 500;
-
     /// <summary>Holds the most image URLs a post in a source's post list carries.</summary>
     public const int MaxPostImages = 20;
 

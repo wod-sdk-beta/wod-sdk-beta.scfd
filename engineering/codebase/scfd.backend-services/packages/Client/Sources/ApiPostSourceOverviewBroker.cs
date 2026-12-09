@@ -2,7 +2,7 @@ using WoW.Two.Sdk.Beta.Be.Foundation.Results;
 using WoW.Two.Sdk.Beta.Be.Scfd.Client.Delivery;
 using WoW.Two.Sdk.Beta.Be.Scfd.Posts;
 using WoW.Two.Sdk.Beta.Be.Scfd.Registration;
-using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostSources.Constants;
+using WoW.Two.Sdk.Beta.Be.Scfd.Delivery.Posts.Constants;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
 
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Client.Sources;
@@ -21,7 +21,7 @@ internal sealed class ApiPostSourceOverviewBroker(HttpClient http) : IPostSource
             $"{RegistrationRouteConstants.PostSources}/{postSourceId}/{PostSourceRouteConstants.Summary}", null, cancellationToken);
 
     /// <inheritdoc />
-    public Task<Result<IReadOnlyList<PostSourcePostModel>>> ListPostSourcePostsAsync(Guid postSourceId, int limit = PostSourceConstants.DefaultPostsLimit, CancellationToken cancellationToken = default) =>
+    public Task<Result<IReadOnlyList<PostSourcePostModel>>> ListPostSourcePostsAsync(Guid postSourceId, int limit = PostQueryConstants.DefaultPostsLimit, CancellationToken cancellationToken = default) =>
         ScfdDataHttp.SendAsync<IReadOnlyList<PostSourcePostModel>>(http, HttpMethod.Get,
             $"{RegistrationRouteConstants.PostSources}/{postSourceId}/{PostSourceRouteConstants.Posts}?{PostSourceRouteConstants.LimitParameter}={limit}", null, cancellationToken);
 

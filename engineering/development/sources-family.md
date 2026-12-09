@@ -1,6 +1,6 @@
 # Sources family
 
-*Last updated: 2026-12-07*
+*Last updated: 2026-12-09*
 
 `WoW2.Sdk.Beta.Be.Scfd.Sources.*` is the registry-neutral package family: the seams and captures a registry reader needs,
 with no SCFD store, run, post or delivery type. A product injects one registry (OLX) without SCFD; SCFD
@@ -10,7 +10,9 @@ we'll have strict separation".
 Code: `B/sources/Abstractions` (`WoW.Two.Sdk.Beta.Be.Scfd.Sources.Abstractions`) and `B/sources/Aggregates`
 (`WoW.Two.Sdk.Beta.Be.Scfd.Sources.Aggregates`), both on the namespace root `WoW.Two.Sdk.Beta.Be.Scfd.Sources`, their tests
 in `B/tests/Scfd.Sources.Tests.Unit` and `B/tests/Scfd.Sources.Tests.Architecture`; `B` =
-`engineering/codebase/scfd.backend-services`. The Collection family, `Scfd.Collection`, is its own family after Sources (below).
+`engineering/codebase/scfd.backend-services`. The family order is Sources, Collection, Delivery: `Scfd.Collection` is its own
+family after Sources, and `Scfd.Delivery`, the feed-delivery and querying side, comes after both (below). A family references
+only the families before it and the SDK.
 
 ## Packages
 
@@ -49,11 +51,33 @@ and `B/tests/Scfd.Collection.Tests.Architecture`.
 - Its seams (`ISourceCollectionBroker`, the readers, fetching, rendering) stay in `Scfd.Sources.Abstractions` for now and move in the sources phase.
 - must reference only `Scfd.Sources.*`, the kernel, core and the ASP.NET framework, never a `Scfd.*` engine package.
 
+## Delivery family
+
+`WoW2.Sdk.Beta.Be.Scfd.Delivery.Abstractions` opens the Delivery family, listed after Sources and Collection: the feed-delivery
+and querying side. Packages are `WoW2.Sdk.Beta.Be.Scfd.Delivery.{Layer}` on the namespace root
+`WoW.Two.Sdk.Beta.Be.Scfd.Delivery`, in `B/delivery/{Layer}`. Its tests will be `Scfd.Delivery.Tests.{Tier}`.
+Developer, 2026-12-09: sources must not define how much a query returns; querying is delivery logic.
+
+| Package | Folder | Layer | References | Holds |
+|---|---|---|---|---|
+| `WoW2.Sdk.Beta.Be.Scfd.Delivery.Abstractions` | `delivery/Abstractions` | contract | nothing yet; at most the kernel `WoW2.Sdk.Beta.Be.Abstractions` and `Scfd.Sources.Abstractions` | `Posts.Constants` (`PostQueryConstants`: `DefaultPostsLimit`, `MaxPostsLimit`, `OverviewDays`) |
+
+- `Scfd.Abstractions` references `Scfd.Delivery.Abstractions`: its post source overview contract defaults a query's limit to
+  `PostQueryConstants.DefaultPostsLimit`, and `Scfd.Module`, `Scfd.Client`, `Scfd.Hosting` and `Scfd.Testing` read the limits through it.
+- The delivery types already in `Scfd.Abstractions` (`WoW.Two.Sdk.Beta.Be.Scfd.Delivery`) share the namespace root and
+  stay there until a later split of the family.
+- must reference only the SDK, `Scfd.Sources.*`, `Scfd.Collection` and `Scfd.Delivery.*`, never an SCFD engine package.
+
 ## Layer rules
 
 - must not reference any `Scfd.*`, `ScfdAdapters.*` or `SCFD.*` project, or any `WoW2.Sdk.Beta.Be.Scfd.*`
   package, from a `Scfd.Sources.*` or `Scfd.Collection` project or a `Scfd.Sources.Tests.*` or `Scfd.Collection.Tests.*` tier;
-  the `Scfd.Sources.*` and `Scfd.Collection` names are the families', not the engine's.
+  the `Scfd.Sources.*` and `Scfd.Collection` names are the families', not the engine's. `Scfd.Delivery.*` is after them, so
+  to them it is an engine package.
+- must reference, from a `Scfd.Delivery.*` project or a `Scfd.Delivery.Tests.*` tier, only the SDK, `Scfd.Sources.*`,
+  `Scfd.Collection` and `Scfd.Delivery.*`: no other `Scfd.*`, `ScfdAdapters.*` or `SCFD.*` project and no other
+  `WoW2.Sdk.Beta.Be.Scfd.*` package.
+- must give no `InternalsVisibleTo` from a `Scfd.Delivery.*` project to anything but `Scfd.Delivery.Tests.*`.
 - must keep `Scfd.Sources.Abstractions` to the kernel and Files abstractions. `PostPublisherSpec.Logo` uses the Files
   package's `FileContentSpec`. The runtime supplies framework types.
 - must keep `Scfd.Sources.Aggregates` to `Scfd.Sources.Abstractions`, the kernel and `WoW2.Sdk.Beta.Be.Data.Abstractions`: no
@@ -63,7 +87,7 @@ and `B/tests/Scfd.Collection.Tests.Architecture`.
 - must keep the entities' EF mapping and migrations in `Scfd.Module`.
 - must keep a static broker free of `IBrowserRenderer`; only a `BrowserRendered` broker takes it.
 - must give no `InternalsVisibleTo` from a `Scfd.Sources.*` or `Scfd.Collection` project to anything but `Scfd.Sources.Tests.*` and `Scfd.Collection.Tests.*`.
-- must release `Scfd.Sources.*` and `Scfd.Collection` on SCFD's `be-v*` line beside `Scfd.*`: one repository, one version line.
+- must release `Scfd.Sources.*`, `Scfd.Collection` and `Scfd.Delivery.*` on SCFD's `be-v*` line beside `Scfd.*`: one repository, one version line.
 
 ## Enforcement
 
@@ -71,15 +95,16 @@ and `B/tests/Scfd.Collection.Tests.Architecture`.
 |---|---|---|
 | MSBuild error before references resolve | `B/Directory.Build.targets` | a forbidden project or package reference; a contract or aggregates package, project or framework reference beyond its row; a foreign `InternalsVisibleTo` |
 | `SourcesSeparationTests` | `B/tests/Scfd.Sources.Tests.Architecture` (`--filter FullyQualifiedName~SourcesSeparation`; NetArchTest type rules, reflection for references and friend assemblies) | a built `Scfd.Sources.*` assembly that references SCFD, a contract or aggregates reference beyond its row, a public type outside the namespace root, a foreign friend assembly |
+| `CheckDeliveryFamilySeparation` | `B/Directory.Build.targets` | a `Scfd.Delivery.*` project or package reference on an SCFD engine project or package (the earlier families and its own are allowed); a foreign `InternalsVisibleTo`. The Sources and Collection check refuses the reverse |
 | `CollectionDependencyTests` | `B/tests/Scfd.Collection.Tests.Architecture` | a Collection assembly reference beyond `Scfd.Sources.*`, the kernel, core and the ASP.NET framework (any `Scfd.*` engine package) |
 | `EntityNamingTests` | `B/tests/Scfd.Sources.Tests.Architecture` | a Sources aggregates entity not named `*Entity`, singular |
-| `verify-release-packages.sh` | `engineering/scripts/` | a `Scfd.Sources.*` or `Scfd.Collection` nuspec on a `Scfd.*` engine package; the Sources contract or aggregates on more than its row |
+| `verify-release-packages.sh` | `engineering/scripts/` | a `Scfd.Sources.*` or `Scfd.Collection` nuspec on a `Scfd.*` engine package (`Scfd.Delivery` included); a `Scfd.Delivery.*` nuspec on an engine package; the Sources contract or aggregates, or the Delivery contract, on more than its row |
 
 ## Release
 
-- `B/Directory.Build.props` packs `sources/` projects named `WoW.Two.Sdk.Beta.Be.Scfd.Sources.*` and `WoW.Two.Sdk.Beta.Be.Scfd.Collection`; the other `sources/`
+- `B/Directory.Build.props` packs `delivery/` projects named `WoW.Two.Sdk.Beta.Be.Scfd.Delivery.*` and `sources/` projects named `WoW.Two.Sdk.Beta.Be.Scfd.Sources.*` and `WoW.Two.Sdk.Beta.Be.Scfd.Collection`; the other `sources/`
   projects stay image-only: the `ScfdAdapters.*` readers not yet split, and the OLX adapter in `sources/OlxAdapter`.
 - `engineering/scripts/packable-projects.sh` prints the packable set; `publish-packages.yml` packs it, runs
-  the `Scfd.Sources` and `Scfd.Collection` unit and architecture tiers in the package gate and releases on a change under `sources/`.
-- A new `Scfd.Sources.*` or `Scfd.Collection` package id needs nuget.org to accept it under the existing trusted-publishing policy on its first
+  the `Scfd.Sources` and `Scfd.Collection` unit and architecture tiers in the package gate and releases on a change under `sources/` or `delivery/`.
+- A new `Scfd.Sources.*`, `Scfd.Collection` or `Scfd.Delivery.*` package id needs nuget.org to accept it under the existing trusted-publishing policy on its first
   push; unverified until the first release.

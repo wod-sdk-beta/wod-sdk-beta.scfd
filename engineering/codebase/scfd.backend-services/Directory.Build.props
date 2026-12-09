@@ -7,6 +7,9 @@
                  (project names WoW.Two.Sdk.Beta.Be.Scfd.Sources.* and WoW.Two.Sdk.Beta.Be.Scfd.Collection)
                  — packable like packages/; the other projects there are the source readers and their composition
                  — not packable, built into the image
+      delivery/  the Delivery family WoW2.Sdk.Beta.Be.Scfd.Delivery.* (project names WoW.Two.Sdk.Beta.Be.Scfd.Delivery.*),
+                 the feed-delivery and querying side, after Sources and Collection — packable like packages/; it references
+                 the SDK and the earlier families only (Directory.Build.targets, engineering/development/sources-family.md)
       to-extract/{target}/packages/{Layer}  packages bound for a repo that does not exist yet, named for that repo
                  (WoW.Two.Sdk.Beta.Be.SocialMedia.*) — packable like packages/, packed on the same line, and free of SCFD
                  (Directory.Build.targets); SCFD references them
@@ -22,20 +25,22 @@
     <IsPackable>false</IsPackable>
     <DomainProjectFolder>$([MSBuild]::MakeRelative($(MSBuildThisFileDirectory), $(MSBuildProjectDirectory)).Replace('\', '/'))</DomainProjectFolder>
     <IsSourcesFamily Condition="$(MSBuildProjectName.StartsWith('WoW.Two.Sdk.Beta.Be.Scfd.Sources.')) Or '$(MSBuildProjectName)' == 'WoW.Two.Sdk.Beta.Be.Scfd.Collection' Or $(MSBuildProjectName.StartsWith('Scfd.Sources.Tests.')) Or $(MSBuildProjectName.StartsWith('Scfd.Collection.Tests.'))">true</IsSourcesFamily>
+    <IsDeliveryFamily Condition="$(MSBuildProjectName.StartsWith('WoW.Two.Sdk.Beta.Be.Scfd.Delivery.')) Or $(MSBuildProjectName.StartsWith('Scfd.Delivery.Tests.'))">true</IsDeliveryFamily>
     <IsToExtract Condition="$(DomainProjectFolder.StartsWith('to-extract/'))">true</IsToExtract>
     <IsDomainPackage Condition="$(DomainProjectFolder.StartsWith('packages/'))">true</IsDomainPackage>
     <IsDomainPackage Condition="'$(IsToExtract)' == 'true' And $(DomainProjectFolder.Contains('/packages/'))">true</IsDomainPackage>
     <IsDomainPackage Condition="$(DomainProjectFolder.StartsWith('sources/')) And '$(IsSourcesFamily)' == 'true'">true</IsDomainPackage>
+    <IsDomainPackage Condition="$(DomainProjectFolder.StartsWith('delivery/')) And '$(IsDeliveryFamily)' == 'true'">true</IsDomainPackage>
     <IsSourceReader Condition="$(DomainProjectFolder.StartsWith('sources/')) And '$(IsSourcesFamily)' != 'true'">true</IsSourceReader>
   </PropertyGroup>
 
   <!--
     The Sources contract's namespaces, global in every project that reaches it through SCFD (not the Sources family,
-    which names its own, and not the projects that reference no contract), so code that used a moved type from a
+    which names its own, not the Delivery family, which names its own, and not the projects that reference no contract), so code that used a moved type from a
     SCFD namespace compiles unchanged.
   -->
   <PropertyGroup>
-    <UsesSourcesContract Condition="'$(IsSourcesFamily)' != 'true' And '$(IsToExtract)' != 'true' And '$(DomainProjectFolder)' != 'packages/Domain' And '$(DomainProjectFolder)' != 'service/Scfd.Domain' And '$(DomainProjectFolder)' != 'tools/InterfaceDocumentation'">true</UsesSourcesContract>
+    <UsesSourcesContract Condition="'$(IsSourcesFamily)' != 'true' And '$(IsDeliveryFamily)' != 'true' And '$(IsToExtract)' != 'true' And '$(DomainProjectFolder)' != 'packages/Domain' And '$(DomainProjectFolder)' != 'service/Scfd.Domain' And '$(DomainProjectFolder)' != 'tools/InterfaceDocumentation'">true</UsesSourcesContract>
   </PropertyGroup>
   <ItemGroup Condition="'$(UsesSourcesContract)' == 'true'">
     <Using Include="WoW.Two.Sdk.Beta.Be.Scfd.Sources.Readers" />
@@ -74,7 +79,8 @@
     <RepositoryType>git</RepositoryType>
     <PublishRepositoryUrl>true</PublishRepositoryUrl>
     <PackageReadmeFile>README.md</PackageReadmeFile>
-    <PackageTags Condition="'$(IsSourcesFamily)' != 'true' And '$(IsToExtract)' != 'true'">wow2;sdk;scfd</PackageTags>
+    <PackageTags Condition="'$(IsSourcesFamily)' != 'true' And '$(IsDeliveryFamily)' != 'true' And '$(IsToExtract)' != 'true'">wow2;sdk;scfd</PackageTags>
+    <PackageTags Condition="'$(IsDeliveryFamily)' == 'true'">wow2;sdk;delivery</PackageTags>
     <PackageTags Condition="'$(IsToExtract)' == 'true'">wow2;sdk;social-media</PackageTags>
     <PackageTags Condition="'$(IsSourcesFamily)' == 'true'">wow2;sdk;sources</PackageTags>
     <IncludeSymbols>true</IncludeSymbols>
@@ -103,7 +109,7 @@
 
   <!-- W2DOC001 (.editorconfig): every implementation of an interface member in the contract projects, their implementers,
        the source composition and the service layer's infrastructure and persistence carries a root-level <inheritdoc />. -->
-  <ItemGroup Condition="'$(DomainProjectFolder)' == 'packages/Abstractions' Or '$(DomainProjectFolder)' == 'packages/Client' Or '$(DomainProjectFolder)' == 'packages/Module' Or '$(DomainProjectFolder)' == 'sources/Abstractions' Or '$(DomainProjectFolder)' == 'sources/Collection' Or '$(DomainProjectFolder)' == 'sources/Instagram' Or '$(DomainProjectFolder)' == 'sources/Integrations' Or '$(DomainProjectFolder)' == 'sources/Module' Or '$(DomainProjectFolder)' == 'service/Scfd.Infrastructure' Or '$(DomainProjectFolder)' == 'service/Scfd.Persistence'">
+  <ItemGroup Condition="'$(DomainProjectFolder)' == 'packages/Abstractions' Or '$(DomainProjectFolder)' == 'packages/Client' Or '$(DomainProjectFolder)' == 'packages/Module' Or '$(DomainProjectFolder)' == 'delivery/Abstractions' Or '$(DomainProjectFolder)' == 'sources/Abstractions' Or '$(DomainProjectFolder)' == 'sources/Collection' Or '$(DomainProjectFolder)' == 'sources/Instagram' Or '$(DomainProjectFolder)' == 'sources/Integrations' Or '$(DomainProjectFolder)' == 'sources/Module' Or '$(DomainProjectFolder)' == 'service/Scfd.Infrastructure' Or '$(DomainProjectFolder)' == 'service/Scfd.Persistence'">
     <ProjectReference Include="$(MSBuildThisFileDirectory)tools/InterfaceDocumentation/Scfd.InterfaceDocumentation.csproj"
                       OutputItemType="Analyzer" ReferenceOutputAssembly="false" PrivateAssets="all" />
   </ItemGroup>

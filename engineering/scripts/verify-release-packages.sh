@@ -1,11 +1,13 @@
 #!/usr/bin/env bash
 # Verifies the packed NuGet families before anything is tagged or pushed: one nupkg and snupkg per project
-# packable-projects.sh prints (Scfd.*, Scfd.Sources.*, Scfd.Collection and the to-extract SocialMedia.*), each at the release version, MIT, README, the
+# packable-projects.sh prints (Scfd.*, Scfd.Sources.*, Scfd.Collection, Scfd.Delivery.* and the to-extract SocialMedia.*), each at the release version, MIT, README, the
 # release commit, its assembly; family dependencies (SCFD, Sources and Collection, one be line) at the same version; every
 # dependency on the be sdk at the core pin; the pure Scfd.Domain package on the BCL; Scfd.Sources.Abstractions on the
 # kernel and Files.Abstractions, Scfd.Sources.Aggregates on Scfd.Sources.Abstractions, the kernel and the be data abstractions, and
 # Scfd.Abstractions on the kernel, Scfd.Domain, Scfd.Sources.Abstractions and the AI contract, none with a framework
-# reference; no Scfd.Sources or Scfd.Collection package on an SCFD engine package; a SocialMedia package on the kernel and
+# reference; no Scfd.Sources or Scfd.Collection package on an SCFD engine package or on Scfd.Delivery (the family after
+# them); a Scfd.Delivery package on the SDK, the earlier families and its own packages, never an SCFD engine package,
+# and Scfd.Delivery.Abstractions on the kernel and Scfd.Sources.Abstractions; a SocialMedia package on the kernel and
 # its own packages alone, never on an SCFD package, and its dependents at the release version; test frameworks only in
 # the Testing packages.
 #
@@ -60,6 +62,13 @@ for project in "${projects[@]}"; do
       | grep -vE '^dependency id="WoW2\.Sdk\.Beta\.Be(\.Abstractions|\.SocialMedia\.[A-Za-z.]+)"$' || true)
     [ -z "$others" ] || fail "$id: a social media package depends on more than the kernel and its own packages: $others"
     if grep -q 'frameworkReference' <<< "$nuspec"; then fail "$id: a social media package carries a framework reference"; fi
+  elif [[ "$id" == WoW2.Sdk.Beta.Be.Scfd.Delivery.* ]]; then
+    # The Delivery family comes after Sources and Collection: it depends on the SDK, those families and its own packages,
+    # never on an SCFD engine package (sources-family.md). The constants-only start depends on nothing, so no dependency
+    # is required.
+    engine=$(grep -oE 'dependency id="WoW2\.Sdk\.Beta\.Be\.Scfd[A-Za-z.]*"' <<< "$nuspec" \
+      | grep -vE '^dependency id="WoW2\.Sdk\.Beta\.Be\.Scfd\.(Sources\.[A-Za-z.]+|Collection|Delivery\.[A-Za-z.]+)"$' || true)
+    [ -z "$engine" ] || fail "$id: a Delivery package depends on an SCFD engine package: $engine"
   elif [[ "$id" == WoW2.Sdk.Beta.Be.Scfd.Sources.Aggregates ]]; then
     # The Sources entities implement the sdk's keyed contract: the kernel and the data abstractions, both BCL-only,
     # beside the Sources contract.
@@ -83,7 +92,8 @@ for project in "${projects[@]}"; do
     fail "$id: a social media dependency is not at $version"
   fi
   # The Sources and Collection families are registry-neutral: they never depend on the SCFD engine, only on Scfd.Sources.*
-  # and Scfd.Collection (engineering/development/sources-family.md).
+  # and Scfd.Collection (engineering/development/sources-family.md); Scfd.Delivery, the family after them, is an engine
+  # package to them.
   if [[ "$id" == WoW2.Sdk.Beta.Be.Scfd.Sources.* || "$id" == WoW2.Sdk.Beta.Be.Scfd.Collection ]] \
     && grep -oE 'dependency id="WoW2\.Sdk\.Beta\.Be\.Scfd[A-Za-z.]*"' <<< "$nuspec" \
       | grep -vE '^dependency id="WoW2\.Sdk\.Beta\.Be\.Scfd\.(Sources\.[A-Za-z.]+|Collection)"$' | grep -q .; then
@@ -92,10 +102,12 @@ for project in "${projects[@]}"; do
   if [[ "$id" == *.Abstractions ]]; then
     if [[ "$id" == WoW2.Sdk.Beta.Be.Scfd.Sources.Abstractions ]]; then
       allowed='^dependency id="WoW2\.Sdk\.Beta\.Be\.(Files\.)?Abstractions"$'
+    elif [[ "$id" == WoW2.Sdk.Beta.Be.Scfd.Delivery.Abstractions ]]; then
+      allowed='^dependency id="WoW2\.Sdk\.Beta\.Be\.(Abstractions|Scfd\.Sources\.Abstractions)"$'
     elif [[ "$id" == WoW2.Sdk.Beta.Be.SocialMedia.Abstractions ]]; then
       allowed='^dependency id="WoW2\.Sdk\.Beta\.Be\.Abstractions"$'
     else
-      allowed='^dependency id="WoW2\.Sdk\.Beta\.Be\.(Abstractions|Ai\.Abstractions|Scfd\.Domain|Scfd\.Sources\.Abstractions)"$'
+      allowed='^dependency id="WoW2\.Sdk\.Beta\.Be\.(Abstractions|Ai\.Abstractions|Scfd\.Domain|Scfd\.Sources\.Abstractions|Scfd\.Delivery\.Abstractions)"$'
     fi
     others=$(grep -oE 'dependency id="[^"]+"' <<< "$nuspec" | grep -vE "$allowed" || true)
     [ -z "$others" ] || fail "$id: the contract depends on more than its allowed contracts: $others"

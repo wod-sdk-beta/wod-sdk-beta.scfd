@@ -1,6 +1,6 @@
 # Publishes the domain's packages from main, with versions derived from tags — CI never commits a version:
 #   line be  the NuGet families WoW2.Sdk.Beta.Be.Scfd.* and the registry-neutral WoW2.Sdk.Beta.Be.Scfd.Sources.* and WoW2.Sdk.Beta.Be.Scfd.Collection,
-#            plus the to-extract WoW2.Sdk.Beta.Be.SocialMedia.* packages bound for their own repo, one
+#            plus the Delivery family WoW2.Sdk.Beta.Be.Scfd.Delivery.* and the to-extract WoW2.Sdk.Beta.Be.SocialMedia.* packages bound for their own repo, one
 #            line 11.y.z-beta, tag be-v{version}, nuget.org; engineering/scripts/packable-projects.sh lists the projects
 #   line fe  @wow-two-beta/fe-scfd, line 0.0.z, tag fe-v{version}, npm
 #   job unlist  a manual dispatch with `unlist` hides versions on nuget.org instead (engineering/scripts/unlist-packages.sh)
@@ -22,6 +22,7 @@ on:
     # The be paths match the plan job's: the packable project folders, the shared build files and the contract analyzer.
     paths:
       - 'engineering/codebase/scfd.backend-services/packages/**'
+      - 'engineering/codebase/scfd.backend-services/delivery/**'
       - 'engineering/codebase/scfd.backend-services/sources/Abstractions/**'
       - 'engineering/codebase/scfd.backend-services/sources/Aggregates/**'
       - 'engineering/codebase/scfd.backend-services/sources/Collection/**'
