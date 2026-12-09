@@ -54,10 +54,11 @@ An address is validated strictly and stored as declared:
 | `Threads` | `https://www.threads.com/@{handle}` | `Page` |
 | `TikTok` | `https://www.tiktok.com/@{handle}` | `Page` |
 
-The social media package (`WoW2.Sdk.Beta.Be.SocialMedia.Abstractions`) holds the enums, the allowed pairs and each
-platform's host, address shape and handle pattern. The validation formats package (`WoW2.Sdk.Beta.Be.Validation.Formats`,
-bound for the SDK) holds the generic checks: trimmed text and the form of an http address; each refusal message above is
-this package's own.
+The social media packages hold what a platform is: `WoW2.Sdk.Beta.Be.SocialMedia.Abstractions` the enums, the allowed
+pairs and each platform's host, address shape and handle pattern, and `WoW2.Sdk.Beta.Be.SocialMedia.Validation` the rule
+that an address is exactly its platform's (`MustBeAPlatformAddress`). The validation formats package
+(`WoW2.Sdk.Beta.Be.Validation.Formats`, bound for the SDK) holds the generic checks: trimmed text and the form of an http
+address; each refusal message above is this package's own.
 
 ## Post source categories
 

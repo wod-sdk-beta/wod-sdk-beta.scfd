@@ -15,12 +15,13 @@
 | `WoW2.Sdk.Beta.Be.Scfd.Testing` | test kit | Abstractions, `Scfd.Sources.Validation`, `WoW2.Sdk.Beta.Be.Testing`; declared exception: core `WoW2.Sdk.Beta.Be` for its keyset paging (`Web.Contracts.Paging` in the fakes) | xunit (via be Testing) | all | test projects |
 | `WoW2.Sdk.Beta.Be.Scfd.Sources.Abstractions` | contract (Sources family) | the kernel `WoW2.Sdk.Beta.Be.Abstractions` and `WoW2.Sdk.Beta.Be.Files.Abstractions` | none | all | SCFD Abstractions, the Sources family, registry consumers that declare publishers and sources or read one registry without SCFD |
 | `WoW2.Sdk.Beta.Be.Scfd.Sources.Aggregates` | aggregates (Sources family) | Scfd.Sources.Abstractions, the kernel `WoW2.Sdk.Beta.Be.Abstractions`, `WoW2.Sdk.Beta.Be.Data.Abstractions` | none | all | Scfd.Module, products that store what the family declares |
-| `WoW2.Sdk.Beta.Be.Scfd.Sources.Validation` | edge (Sources family) | Scfd.Sources.Abstractions, `WoW2.Sdk.Beta.Be.Validation.Formats`, core `WoW2.Sdk.Beta.Be`, ASP.NET shared framework | none | all | SCFD Module, SCFD Testing and registry consumers that validate publisher declarations |
+| `WoW2.Sdk.Beta.Be.Scfd.Sources.Validation` | edge (Sources family) | Scfd.Sources.Abstractions, `WoW2.Sdk.Beta.Be.SocialMedia.Validation`, `WoW2.Sdk.Beta.Be.Validation.Formats`, core `WoW2.Sdk.Beta.Be`, ASP.NET shared framework | none | all | SCFD Module, SCFD Testing and registry consumers that validate publisher declarations |
 | `WoW2.Sdk.Beta.Be.Scfd.Collection` | edge (Collection family) | Scfd.Sources.Abstractions, core, ASP.NET shared framework | none | all | Scfd.Module, `Scfd.Sources.Olx`, `ScfdAdapters.Integrations`, products that read one registry without SCFD |
 | `WoW2.Sdk.Beta.Be.Scfd.Sources.Testing` | test kit (Sources family) | Scfd.Sources.Abstractions, `WoW2.Sdk.Beta.Be.Testing` | xunit (via be Testing) | all | `Scfd.Sources.Tests.Unit`, `Scfd.Collection.Tests.Unit`, test projects |
 | `WoW2.Sdk.Beta.Be.Scfd.Sources.Olx` | edge (Sources family) | Scfd.Sources.Abstractions, Scfd.Collection, AngleSharp | HTML parser; no browser engine | all | `ScfdAdapters.Olx`, products that read one registry without SCFD |
 | `WoW2.Sdk.Beta.Be.Scfd.Delivery.Abstractions` | contract (Delivery family) | none (BCL only) | none | all | SCFD Abstractions and through it Module, Client, Hosting and Testing; products that query posts without SCFD |
-| `WoW2.Sdk.Beta.Be.SocialMedia.Abstractions` | contract (to-extract, social media) | none (BCL only) | none | all | Scfd.Sources.Abstractions (the post source type and read method), Scfd.Sources.Validation, Scfd.Module, Scfd.Testing, `ScfdAdapters.Telegram`, `ScfdAdapters.Instagram`, `ScfdAdapters.Module`, `Scfd.Infrastructure`, `Scfd.Persistence`; the social media repo once it exists |
+| `WoW2.Sdk.Beta.Be.SocialMedia.Abstractions` | contract (to-extract, social media) | none (BCL only) | none | all | `SocialMedia.Validation`, Scfd.Sources.Abstractions (the post source type and read method), Scfd.Sources.Validation, Scfd.Module, Scfd.Testing, `ScfdAdapters.Telegram`, `ScfdAdapters.Instagram`, `ScfdAdapters.Module`, `Scfd.Infrastructure`, `Scfd.Persistence`; the social media repo once it exists |
+| `WoW2.Sdk.Beta.Be.SocialMedia.Validation` | edge (to-extract, social media) | `WoW2.Sdk.Beta.Be.SocialMedia.Abstractions`, FluentValidation | FluentValidation | all | Scfd.Sources.Validation (and through it Scfd.Module and Scfd.Testing); the social media repo once it exists |
 | `WoW2.Sdk.Beta.Be.Validation.Formats` | edge (to-extract, validation) | FluentValidation | FluentValidation | all | Scfd.Sources.Validation (and through it Scfd.Module and Scfd.Testing); the SDK once it takes the package |
 | `@wow-two-beta/fe-scfd` | fe | peers `@wow-two-beta/fe` `>=0.0.81 <0.1.0`, `lucide-vue-next`, `vue` | none | all | `apps/web`, consoles and product admin pages |
 
@@ -34,7 +35,8 @@ on the nuspec).
 
 `WoW2.Sdk.Beta.Be.SocialMedia.Abstractions` is the first to-extract package: bound for a social media repo that does not exist yet, it
 lives in `to-extract/social-media/packages/Abstractions`, is named for that repo, ships on the same `be-v*` line until then and
-holds the Telegram and Instagram host constants. It references no SCFD project or package (an MSBuild error in
+holds the post source type and read method, and each platform's host, address shape (`PostSourceAddressShape`, in
+`PostSourceTypeConstants.AddressShapes`) and handle pattern. It references no SCFD project or package (an MSBuild error in
 `Directory.Build.targets`, and `verify-release-packages.sh` on the nuspec); SCFD references it.
 (wow-two-ws `conventions/development/repo/structure/domain-structure.md` § To extract)
 
@@ -44,6 +46,15 @@ validations") -- `TextValidationExtensions` (`MustBeTrimmed`) and `UrlValidation
 It references FluentValidation and no SCFD project or package (an MSBuild error in `Directory.Build.targets`, and
 `verify-release-packages.sh` on the nuspec); `Scfd.Sources.Validation` references it and keeps its own refusal messages with
 `.WithMessage(...)`. It is extracted once v0.4 passes.
+
+`WoW2.Sdk.Beta.Be.SocialMedia.Validation` is the third: bound for the social media repo beside its Abstractions, it lives in
+`to-extract/social-media/packages/Validation` and holds the FluentValidation rule over a platform's own facts --
+`PostSourceAddressValidationExtensions.MustBeAPlatformAddress` (a post source's address is exactly its platform's shape; a
+type with no shape passes), because SocialMedia owns each platform's host, address shape and handle pattern (developer,
+2026-12-09: "let's extract them now"). It references `SocialMedia.Abstractions` and FluentValidation, which the contract
+itself never takes, and no SCFD project or package (an MSBuild error in `Directory.Build.targets`, and
+`verify-release-packages.sh` on the nuspec); `Scfd.Sources.Validation` references it and keeps its own refusal message with
+`.WithMessage(...)`.
 
 ## Source readers
 

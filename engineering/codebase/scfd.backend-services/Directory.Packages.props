@@ -52,11 +52,11 @@
     <PackageVersion Include="WoW2.Sdk.Beta.Be.Ai.Testing" Version="$(AiSdkVersion)" />
   </ItemGroup>
 
-  <!-- FluentValidation, at the version the be sdk takes: versioned for the one project that names it, so no other project
-       pins it or lists it as a direct dependency. -->
+  <!-- FluentValidation, at the version the be sdk takes: versioned for the two to-extract projects that name it, so no
+       other project pins it or lists it as a direct dependency. -->
   <ItemGroup>
     <PackageVersion Include="FluentValidation" Version="12.2.0"
-                    Condition="'$(MSBuildProjectName)' == 'WoW.Two.Sdk.Beta.Be.Validation.Formats'" />
+                    Condition="'$(MSBuildProjectName)' == 'WoW.Two.Sdk.Beta.Be.Validation.Formats' Or '$(MSBuildProjectName)' == 'WoW.Two.Sdk.Beta.Be.SocialMedia.Validation'" />
   </ItemGroup>
 
   <!-- Tests. -->

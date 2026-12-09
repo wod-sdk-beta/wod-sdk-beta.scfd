@@ -8,9 +8,9 @@
 # reference; no Scfd.Sources or Scfd.Collection package on an SCFD engine package or on Scfd.Delivery (the family after
 # them); a Scfd.Delivery package on the SDK, the earlier families and its own packages, never an SCFD engine package,
 # and Scfd.Delivery.Abstractions on the kernel and Scfd.Sources.Abstractions; a SocialMedia package on the kernel and
-# its own packages alone, never on an SCFD package, and its dependents at the release version; a Validation package on
-# FluentValidation, the kernel and its own packages alone, never on an SCFD package, and its dependents at the release
-# version; test frameworks only in the Testing packages.
+# its own packages alone, never on an SCFD package, and its dependents at the release version -- SocialMedia.Validation
+# on FluentValidation as well; a Validation package on FluentValidation, the kernel and its own packages alone, never on
+# an SCFD package, and its dependents at the release version; test frameworks only in the Testing packages.
 #
 #   verify-release-packages.sh <artifact-dir> <version> <commit>
 set -euo pipefail
@@ -57,7 +57,14 @@ for project in "${projects[@]}"; do
   family=$(grep -oE 'dependency id="WoW2\.Sdk\.Beta\.Be\.Scfd\.[A-Za-z.]+" version="[^"]+"' <<< "$nuspec" || true)
   social=$(grep -oE 'dependency id="WoW2\.Sdk\.Beta\.Be\.SocialMedia\.[A-Za-z.]+" version="[^"]+"' <<< "$nuspec" || true)
   validation=$(grep -oE 'dependency id="WoW2\.Sdk\.Beta\.Be\.Validation\.[A-Za-z.]+" version="[^"]+"' <<< "$nuspec" || true)
-  if [[ "$id" == WoW2.Sdk.Beta.Be.SocialMedia.* ]]; then
+  if [[ "$id" == WoW2.Sdk.Beta.Be.SocialMedia.Validation ]]; then
+    # The social media rules take FluentValidation beside the kernel and their own target's packages, never an SCFD
+    # package (domain-structure.md § To extract); the contract they check stays free of FluentValidation.
+    others=$(grep -oE 'dependency id="[^"]+"' <<< "$nuspec" \
+      | grep -vE '^dependency id="(FluentValidation|WoW2\.Sdk\.Beta\.Be(\.Abstractions|\.SocialMedia\.[A-Za-z.]+))"$' || true)
+    [ -z "$others" ] || fail "$id: a social media validation package depends on more than FluentValidation, the kernel and its own packages: $others"
+    if grep -q 'frameworkReference' <<< "$nuspec"; then fail "$id: a social media validation package carries a framework reference"; fi
+  elif [[ "$id" == WoW2.Sdk.Beta.Be.SocialMedia.* ]]; then
     # A to-extract package is free of the host: the kernel and its own target's packages, never an SCFD package
     # (domain-structure.md § To extract). The constants-only start depends on nothing, so no dependency is required.
     others=$(grep -oE 'dependency id="[^"]+"' <<< "$nuspec" \

@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    The FluentValidation rules over a post source's social media facts: its address is exactly its platform's. Bound for
+    the social media repo with SocialMedia.Abstractions, which holds the shapes it checks, so it lives under
+    to-extract/social-media/ shaped as that repo will be, is named for it, references no SCFD project and is read by SCFD
+    (wow-two-ws conventions/development/repo/structure/domain-structure.md § To extract; Directory.Build.targets checks
+    the isolation).
+  -->
+  <PropertyGroup>
+    <RootNamespace>WoW.Two.Sdk.Beta.Be.SocialMedia</RootNamespace>
+    <Description>FluentValidation rule extensions for social media post sources: an address that is exactly its platform's.</Description>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="FluentValidation" />
+    <ProjectReference Include="..\Abstractions\WoW.Two.Sdk.Beta.Be.SocialMedia.Abstractions.csproj" />
+  </ItemGroup>
+</Project>

@@ -153,6 +153,9 @@ rejects 'a social media package depends on more than the kernel and its own pack
 pack "WoW2.Sdk.Beta.Be.Scfd.Abstractions=$version"
 rejects 'a social media package depends on more than the kernel and its own packages' 'a social media package on an SCFD package is rejected'
 
+pack "FluentValidation=12.2.0"
+rejects 'a social media package depends on more than the kernel and its own packages' 'a social media contract on FluentValidation is rejected'
+
 setup packages/Module WoW.Two.Sdk.Beta.Be.Scfd.Module
 pack "WoW2.Sdk.Beta.Be=$core" "WoW2.Sdk.Beta.Be.Scfd.Abstractions=$version" "WoW2.Sdk.Beta.Be.SocialMedia.Abstractions=$version"
 accepts 'an SCFD package on the social media package at the release version is accepted'
@@ -181,3 +184,19 @@ rejects 'a validation package depends on more than FluentValidation, the kernel 
 
 pack "FluentValidation=12.2.0" "Microsoft.Extensions.Options=10.0.0"
 rejects 'a validation package depends on more than FluentValidation, the kernel and its own packages' 'a validation package on another third-party package is rejected'
+
+setup to-extract/social-media/packages/Validation WoW.Two.Sdk.Beta.Be.SocialMedia.Validation
+pack "FluentValidation=12.2.0" "WoW2.Sdk.Beta.Be.SocialMedia.Abstractions=$version"
+accepts 'the social media validation package on FluentValidation and the social media contract is accepted'
+
+pack "FluentValidation=12.2.0" "WoW2.Sdk.Beta.Be.SocialMedia.Abstractions=11.0.0-beta"
+rejects "a social media dependency is not at $version" 'a mismatched social media contract dependency is rejected'
+
+pack "FluentValidation=12.2.0" "WoW2.Sdk.Beta.Be.SocialMedia.Abstractions=$version" "WoW2.Sdk.Beta.Be.Scfd.Sources.Abstractions=$version"
+rejects 'a social media validation package depends on more than FluentValidation, the kernel and its own packages' 'a social media validation package on a Sources package is rejected'
+
+pack "FluentValidation=12.2.0" "WoW2.Sdk.Beta.Be.SocialMedia.Abstractions=$version" "WoW2.Sdk.Beta.Be.Scfd.Abstractions=$version"
+rejects 'a social media validation package depends on more than FluentValidation, the kernel and its own packages' 'a social media validation package on an SCFD package is rejected'
+
+pack "FluentValidation=12.2.0" "WoW2.Sdk.Beta.Be.SocialMedia.Abstractions=$version" "Microsoft.Extensions.Options=10.0.0"
+rejects 'a social media validation package depends on more than FluentValidation, the kernel and its own packages' 'a social media validation package on another third-party package is rejected'

@@ -10,6 +10,7 @@
     <PackageReference Include="WoW2.Sdk.Beta.Be" />
     <ProjectReference Include="..\Abstractions\WoW.Two.Sdk.Beta.Be.Scfd.Sources.Abstractions.csproj" />
     <ProjectReference Include="..\..\to-extract\social-media\packages\Abstractions\WoW.Two.Sdk.Beta.Be.SocialMedia.Abstractions.csproj" />
+    <ProjectReference Include="..\..\to-extract\social-media\packages\Validation\WoW.Two.Sdk.Beta.Be.SocialMedia.Validation.csproj" />
     <ProjectReference Include="..\..\to-extract\validation\packages\Formats\WoW.Two.Sdk.Beta.Be.Validation.Formats.csproj" />
   </ItemGroup>
 

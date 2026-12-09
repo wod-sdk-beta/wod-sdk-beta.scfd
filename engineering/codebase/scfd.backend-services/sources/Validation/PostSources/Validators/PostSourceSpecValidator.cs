@@ -1,41 +1,19 @@
-using System.Collections.Frozen;
-using System.Text.RegularExpressions;
 using FluentValidation;
 using FluentValidation.Results;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources.Extensions;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostPublishers.Constants;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostSources.Constants;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostSources.Models;
-using WoW.Two.Sdk.Beta.Be.SocialMedia.Facebook.Constants;
-using WoW.Two.Sdk.Beta.Be.SocialMedia.Instagram.Constants;
 using WoW.Two.Sdk.Beta.Be.SocialMedia.PostSources.Constants;
 using WoW.Two.Sdk.Beta.Be.SocialMedia.PostSources.Enums;
-using WoW.Two.Sdk.Beta.Be.SocialMedia.Telegram.Constants;
-using WoW.Two.Sdk.Beta.Be.SocialMedia.Threads.Constants;
-using WoW.Two.Sdk.Beta.Be.SocialMedia.TikTok.Constants;
-using WoW.Two.Sdk.Beta.Be.SocialMedia.WhatsApp.Constants;
-using WoW.Two.Sdk.Beta.Be.SocialMedia.X.Constants;
-using WoW.Two.Sdk.Beta.Be.SocialMedia.YouTube.Constants;
+using WoW.Two.Sdk.Beta.Be.SocialMedia.PostSources.Extensions;
 using WoW.Two.Sdk.Beta.Be.Validation.Formats.Extensions;
 
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostSources.Validators;
 
 /// <summary>Validates a post source's declaration specification.</summary>
-public sealed partial class PostSourceSpecValidator : AbstractValidator<PostSourceSpec>
+public sealed class PostSourceSpecValidator : AbstractValidator<PostSourceSpec>
 {
-    /// <summary>Holds the exact address shape of each platform's type; a website has none.</summary>
-    private static readonly FrozenDictionary<PostSourceType, AddressShape> Shapes = new Dictionary<PostSourceType, AddressShape>
-    {
-        [PostSourceType.Telegram] = new(TelegramConstants.UrlPrefix, string.Empty, "channel", TelegramConstants.ChannelPattern, TelegramChannel()),
-        [PostSourceType.Instagram] = new(InstagramConstants.UrlPrefix, InstagramConstants.UrlSuffix, "account", InstagramConstants.AccountPattern, InstagramAccount()),
-        [PostSourceType.X] = new(XConstants.UrlPrefix, string.Empty, "handle", XConstants.HandlePattern, XHandle()),
-        [PostSourceType.Facebook] = new(FacebookConstants.UrlPrefix, string.Empty, "username", FacebookConstants.UsernamePattern, FacebookUsername()),
-        [PostSourceType.WhatsApp] = new(WhatsAppConstants.UrlPrefix, string.Empty, "id", WhatsAppConstants.ChannelIdPattern, WhatsAppChannelId()),
-        [PostSourceType.YouTube] = new(YouTubeConstants.UrlPrefix, string.Empty, "handle", YouTubeConstants.HandlePattern, YouTubeHandle()),
-        [PostSourceType.Threads] = new(ThreadsConstants.UrlPrefix, string.Empty, "handle", ThreadsConstants.HandlePattern, ThreadsHandle()),
-        [PostSourceType.TikTok] = new(TikTokConstants.UrlPrefix, string.Empty, "handle", TikTokConstants.HandlePattern, TikTokHandle()),
-    }.ToFrozenDictionary();
-
     /// <summary>Initializes the rules for post source specifications.</summary>
     public PostSourceSpecValidator()
     {
@@ -71,8 +49,8 @@ public sealed partial class PostSourceSpecValidator : AbstractValidator<PostSour
             .WithMessage("Supply the post source URL exactly as its absolute form: a lowercase scheme and host, a root path, no default port and no unescaped character.")
             .MustFitLength(PostSourceConstants.MaxUrlLength)
             .WithMessage($"Supply the post source URL within {PostSourceConstants.MaxUrlLength} characters.")
-            .Must((spec, url) => HasExactAddress(spec.Type, url))
-            .WithMessage(spec => $"Supply a {spec.Type} post source as {Shapes[spec.Type].Describe()}, with no query, fragment or other segment.");
+            .MustBeAPlatformAddress(spec => spec.Type)
+            .WithMessage(spec => $"Supply a {spec.Type} post source as {PostSourceTypeConstants.AddressShapes[spec.Type].Describe()}, with no query, fragment or other segment.");
 
         RuleFor(spec => spec.ReadMethod)
             .IsInEnum()
@@ -88,62 +66,5 @@ public sealed partial class PostSourceSpecValidator : AbstractValidator<PostSour
 
         result.Errors.Add(new ValidationFailure(string.Empty, "Supply a post source specification.") { ErrorCode = "NotNullValidator" });
         return false;
-    }
-
-    /// <summary>Checks that a platform's address is exactly its shape.</summary>
-    private static bool HasExactAddress(PostSourceType type, Uri url)
-    {
-        if (!Shapes.TryGetValue(type, out var shape))
-            return true;
-
-        var address = url.AbsoluteUri;
-
-        return address.Length > shape.Prefix.Length + shape.Suffix.Length
-            && address.StartsWith(shape.Prefix, StringComparison.Ordinal)
-            && address.EndsWith(shape.Suffix, StringComparison.Ordinal)
-            && shape.Pattern.IsMatch(address[shape.Prefix.Length..^shape.Suffix.Length]);
-    }
-
-    /// <summary>Matches a Telegram channel's public username.</summary>
-    [GeneratedRegex(TelegramConstants.ChannelPattern, RegexOptions.CultureInvariant)]
-    private static partial Regex TelegramChannel();
-
-    /// <summary>Matches an Instagram account's name.</summary>
-    [GeneratedRegex(InstagramConstants.AccountPattern, RegexOptions.CultureInvariant)]
-    private static partial Regex InstagramAccount();
-
-    /// <summary>Matches an X account's handle.</summary>
-    [GeneratedRegex(XConstants.HandlePattern, RegexOptions.CultureInvariant)]
-    private static partial Regex XHandle();
-
-    /// <summary>Matches a Facebook page's or profile's username.</summary>
-    [GeneratedRegex(FacebookConstants.UsernamePattern, RegexOptions.CultureInvariant)]
-    private static partial Regex FacebookUsername();
-
-    /// <summary>Matches a WhatsApp channel's id.</summary>
-    [GeneratedRegex(WhatsAppConstants.ChannelIdPattern, RegexOptions.CultureInvariant)]
-    private static partial Regex WhatsAppChannelId();
-
-    /// <summary>Matches a YouTube channel's handle.</summary>
-    [GeneratedRegex(YouTubeConstants.HandlePattern, RegexOptions.CultureInvariant)]
-    private static partial Regex YouTubeHandle();
-
-    /// <summary>Matches a Threads account's handle.</summary>
-    [GeneratedRegex(ThreadsConstants.HandlePattern, RegexOptions.CultureInvariant)]
-    private static partial Regex ThreadsHandle();
-
-    /// <summary>Matches a TikTok account's handle.</summary>
-    [GeneratedRegex(TikTokConstants.HandlePattern, RegexOptions.CultureInvariant)]
-    private static partial Regex TikTokHandle();
-
-    /// <summary>Holds what surrounds a platform address's handle and the pattern the handle matches.</summary>
-    /// <param name="Prefix">What precedes the handle, the scheme and host included.</param>
-    /// <param name="Suffix">What follows the handle.</param>
-    /// <param name="Handle">What the handle is called in a refusal message.</param>
-    /// <param name="PatternText">The handle pattern as the social media package states it.</param>
-    /// <param name="Pattern">The compiled handle pattern.</param>
-    private sealed record AddressShape(string Prefix, string Suffix, string Handle, string PatternText, Regex Pattern)
-    {
-        public string Describe() => $"{Prefix}{{{Handle}}}{Suffix} where the {Handle} matches {PatternText}";
     }
 }

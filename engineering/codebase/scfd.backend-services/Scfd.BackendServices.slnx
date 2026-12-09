@@ -78,6 +78,7 @@
   </Folder>
   <Folder Name="/ToExtract/SocialMedia/Packages/">
     <Project Path="to-extract/social-media/packages/Abstractions/WoW.Two.Sdk.Beta.Be.SocialMedia.Abstractions.csproj" />
+    <Project Path="to-extract/social-media/packages/Validation/WoW.Two.Sdk.Beta.Be.SocialMedia.Validation.csproj" />
   </Folder>
   <Folder Name="/ToExtract/Validation/Packages/">
     <Project Path="to-extract/validation/packages/Formats/WoW.Two.Sdk.Beta.Be.Validation.Formats.csproj" />

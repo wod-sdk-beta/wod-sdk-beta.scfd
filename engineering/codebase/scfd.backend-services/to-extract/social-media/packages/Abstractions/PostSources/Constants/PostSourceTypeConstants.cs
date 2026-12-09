@@ -1,9 +1,18 @@
 using System.Collections.Frozen;
+using WoW.Two.Sdk.Beta.Be.SocialMedia.Facebook.Constants;
+using WoW.Two.Sdk.Beta.Be.SocialMedia.Instagram.Constants;
 using WoW.Two.Sdk.Beta.Be.SocialMedia.PostSources.Enums;
+using WoW.Two.Sdk.Beta.Be.SocialMedia.PostSources.Models;
+using WoW.Two.Sdk.Beta.Be.SocialMedia.Telegram.Constants;
+using WoW.Two.Sdk.Beta.Be.SocialMedia.Threads.Constants;
+using WoW.Two.Sdk.Beta.Be.SocialMedia.TikTok.Constants;
+using WoW.Two.Sdk.Beta.Be.SocialMedia.WhatsApp.Constants;
+using WoW.Two.Sdk.Beta.Be.SocialMedia.X.Constants;
+using WoW.Two.Sdk.Beta.Be.SocialMedia.YouTube.Constants;
 
 namespace WoW.Two.Sdk.Beta.Be.SocialMedia.PostSources.Constants;
 
-/// <summary>Holds the rules a post source's type sets: the ways a source of each platform is read.</summary>
+/// <summary>Holds the rules a post source's type sets: the ways a source of each platform is read and the address shape it takes.</summary>
 public static class PostSourceTypeConstants
 {
     /// <summary>Holds the read methods each type allows: a Telegram source is read as a page and an Instagram source through its API;
@@ -21,6 +30,20 @@ public static class PostSourceTypeConstants
             [PostSourceType.YouTube] = Set(PostSourceReadMethod.Page),
             [PostSourceType.Threads] = Set(PostSourceReadMethod.Page),
             [PostSourceType.TikTok] = Set(PostSourceReadMethod.Page),
+        }.ToFrozenDictionary();
+
+    /// <summary>Holds the exact address shape of each platform's type; a website has none.</summary>
+    public static IReadOnlyDictionary<PostSourceType, PostSourceAddressShape> AddressShapes { get; } =
+        new Dictionary<PostSourceType, PostSourceAddressShape>
+        {
+            [PostSourceType.Telegram] = new(TelegramConstants.UrlPrefix, string.Empty, "channel", PostSourceHandlePatterns.TelegramChannel()),
+            [PostSourceType.Instagram] = new(InstagramConstants.UrlPrefix, InstagramConstants.UrlSuffix, "account", PostSourceHandlePatterns.InstagramAccount()),
+            [PostSourceType.X] = new(XConstants.UrlPrefix, string.Empty, "handle", PostSourceHandlePatterns.XHandle()),
+            [PostSourceType.Facebook] = new(FacebookConstants.UrlPrefix, string.Empty, "username", PostSourceHandlePatterns.FacebookUsername()),
+            [PostSourceType.WhatsApp] = new(WhatsAppConstants.UrlPrefix, string.Empty, "id", PostSourceHandlePatterns.WhatsAppChannelId()),
+            [PostSourceType.YouTube] = new(YouTubeConstants.UrlPrefix, string.Empty, "handle", PostSourceHandlePatterns.YouTubeHandle()),
+            [PostSourceType.Threads] = new(ThreadsConstants.UrlPrefix, string.Empty, "handle", PostSourceHandlePatterns.ThreadsHandle()),
+            [PostSourceType.TikTok] = new(TikTokConstants.UrlPrefix, string.Empty, "handle", PostSourceHandlePatterns.TikTokHandle()),
         }.ToFrozenDictionary();
 
     /// <summary>Tells whether a source of the type is read by the method.</summary>
