@@ -50,7 +50,7 @@ PostSourceCategoryRef sale = OlxExternalCategories.RealEstate.Apartments.Sale; /
 - `OlxCategoryTrees.External` is OLX.uz's own category tree.
 - `OlxExternalCategories` holds one constant per node of that tree, nested as the tree nests: a node with children is
   itself a value (`RealEstate.Apartments`). Each is an `OlxExternalCategory`, a `PostSourceCategoryRef` of source `olx_uz_website`,
-  layer external. `tools/olx-categories.py` generates them from the data file.
+  layer external. They are declared in `OlxExternalCategories.cs` and kept in step with the specs by a test.
 
 ```bash
 dotnet add package WoW2.Sdk.Beta.Be.Scfd.Sources.Olx --prerelease

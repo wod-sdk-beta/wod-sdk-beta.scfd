@@ -19,11 +19,6 @@
     <ProjectReference Include="..\Collection\WoW.Two.Sdk.Beta.Be.Scfd.Collection.csproj" />
   </ItemGroup>
 
-  <ItemGroup>
-    <!-- OLX.uz's category tree; tools/olx-categories.py regenerates it from a fresh read. -->
-    <EmbeddedResource Include="olx_uz_website.categories.json" LogicalName="olx_uz_website.categories.json" />
-  </ItemGroup>
-
   <!-- The Collection family names its own namespaces; the seams stay in Scfd.Sources.* until the sources phase. -->
   <ItemGroup>
     <Using Include="WoW.Two.Sdk.Beta.Be.Scfd.Collection" />

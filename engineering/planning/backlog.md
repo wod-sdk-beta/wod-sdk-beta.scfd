@@ -1,6 +1,6 @@
 # SCFD — Backlog
 
-*Last updated: 2026-12-08*
+*Last updated: 2026-12-09*
 
 Every unbuilt item, grouped; top of each group = next. Shipped work lives in [`version-track/`](version-track/).
 Shape: wow-two-ws/conventions/planning/version-track/version-track.md
@@ -379,6 +379,7 @@ ChatGPT builds these in the pull order of wow-two-ws `system/sessions/events-int
 | Broader date and language rules | feature | current text dates cover ISO and DD.MM.YYYY; unresolved text stays unresolved |
 | Hunarmand bot check | decision | 2026-11-21: hunarmandlar.uz (`hunarmand/association-calls`) and craftfair.uz answer a captcha or a JavaScript interstitial on dev, so both hosts pause; never bypassed. A dedicated outgoing server per source is allowed, rotating proxies are not |
 | Zero-post sitemap seeds | feature | 2026-11-21: texworld-apparel.uz, emkp.org and visituzbek.uz hold 0 posts after their sitemap runs at `MaxPages` 5; seed an events page or let the site reader follow event paths first |
+| Category search and subscription across post sources | feature | today a consumer lists the internal categories of each post source it includes; let it search categories and subscribe to them across post sources (developer, 2026-12-09) |
 
 ## Engine
 

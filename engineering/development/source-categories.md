@@ -1,26 +1,25 @@
 # Source categories
 
-*Last updated: 2026-12-08*
+*Last updated: 2026-12-09*
 
-How SCFD names a registry's categories in code. The data rules — a data file, English kebab-case keys, the registry's
-codes only in `nativeId` and `route`, labels, stable keys, generated constants — are the w2 convention
+How SCFD names a post source's categories in code. The data rules — C# declarations, English kebab-case keys, the
+registry's codes only in `nativeId` and `route`, labels, stable keys, constants — are the w2 convention
 wow-two-ws/conventions/development/backend/dotnet/core/mla/constructs/data/reference-data.md; this doc adds SCFD's
 names (developer, 2026-11-29).
 
-## Three layers
+## Two layers per post source
 
-- deferred (developer, 2026-12-06): the SCFD category layer — consumers filter by topic words for now; Internal
-  categories stay as configuration, and External exists to apply that configuration.
-- must keep three category layers, each with its own generated constants (developer, 2026-11-29):
+- must keep two category layers per post source, each with its own constants (developer, 2026-12-09):
   - `{Registry}ExternalCategories` — the registry's own tree, one constant per native node:
     `OlxExternalCategories.RealEstate.Apartments.Sale` → key `real-estate/apartments/sale`, route
     `/nedvizhimost/kvartiry/prodazha/`.
   - `{Registry}InternalCategories` — the registry library's own categories, each merging one or more external nodes:
     `OlxInternalCategories.RealEstate.Apartments` merges long-term rent, sale, exchange and daily-rent apartments.
-  - `ScfdCategories` — SCFD's abstract tree across every source ever added, so it holds more categories than any
-    one registry: `ScfdCategories.RealEstate.Apartments`.
-- must keep an internal or SCFD category abstract: one subject, cut at SCFD's level-2 grain, never one per registry
-  section (OLX: 60 internal categories under 11 verticals) (developer, 2026-11-29).
+    It exists because an external tree is not always fit to select by: split by deal, too fine, or mixing subjects.
+- must not keep an SCFD-wide category tree: a consumer selects by the internal categories of each post source it
+  includes; search and subscription across post sources improve later (developer, 2026-12-09).
+- must keep an internal category abstract: one subject, cut at a level-2 grain, never one per registry section
+  (OLX: 60 internal categories under 11 verticals) (developer, 2026-11-29).
   - Apartments covers every deal, building height and building age; the request's filter parameters carry that
     specificity, never a finer category.
   - An apartment is residential: a flat used commercially belongs to Commercial premises, as on OLX.uz, uybor,
@@ -29,13 +28,10 @@ names (developer, 2026-11-29).
     routes (Apartments: long-term rent, sale, exchange, daily rent).
 - must ship External, Internal and the External → Internal map inside the registry library, so a product that
   integrates only that registry (no SCFD) can send a request with either an external or an internal category.
-- must keep the Internal → `ScfdCategories` map in SCFD; the registry library references no SCFD package,
-  `Scfd.Abstractions` included, and the types both use live in a registry-neutral package (developer, 2026-11-29:
-  split now, for strict separation).
+- must keep the registry library free of SCFD packages, `Scfd.Abstractions` included; the category types live in a
+  registry-neutral package (developer, 2026-11-29: split now, for strict separation).
 - must name a category by its subject noun, never by an adjective or a deal that reads as a filter:
   `real-estate/residential-complexes` (ЖК, one page per complex), never `new-developments` (developer, 2026-11-29).
-- may give an internal category the same key as an SCFD category when both mean the same set
-  (`real-estate/apartments`); they stay separate constants in separate packages, joined by the map.
 - must not name any layer `{Registry}Categories`: the External or Internal word states which tree a constant comes
   from.
 
@@ -82,8 +78,8 @@ validators, with the runtime trees trusting validated specs.
 - must keep the runtime types free of data validation: `CategoryTree`, `ExternalCategoryTree`, `CategoryMap` and
   `PostSourceCategoryRef` guard against `null` only and expect a spec its validator passed. Lookups keep their
   `ArgumentException` for a caller's mistake: a key the tree lacks, or a ref for another source in `PostSourceCategoryLayers`.
-- must validate a registry's real declaration data in a registry test: `OlxCategoryTreesTests` runs the embedded OLX
-  file through `ExternalCategoryTreeSpecValidator`, so `OlxCategoryTrees.External` loads without a check of its own.
+- must validate a registry's real declaration data in a registry test: `OlxCategoryTreesTests` runs the declared OLX
+  spec through `ExternalCategoryTreeSpecValidator`, so `OlxCategoryTrees.External` loads without a check of its own.
 - must target a category at its post source's key: `PostSourceCategoryRef.Source`, `ExternalCategoryTreeSpec.PostSourceKey`
   and `PostSourceCategoryLayers.Source` hold the post source key, a snake_case key that starts with the publisher key and `_`
   (`olx_uz_website`), never a registry name such as `olx-uz`.
@@ -94,8 +90,11 @@ validators, with the runtime trees trusting validated specs.
 
 ## Where they come from
 
-- the OLX tree: `scfd.backend-services/sources/Olx/olx_uz_website.categories.json`, regenerated by
-  `scfd.backend-services/tools/olx-categories.py`; the registry doc is
-  [olx-category-registry.md](../research/olx-category-registry.md).
-- a registry change ships as a new package version: a rename or a moved route changes no constant; a new node adds one;
-  a removed node's constant turns `[Obsolete]` first and goes at the next major.
+- must declare a registry's trees in C# only, in its library: the specs in `{Registry}CategoryTrees` and the
+  constants in `{Registry}ExternalCategories` and `{Registry}InternalCategories`; no data file, generator or script
+  is kept (developer, 2026-12-09).
+- the OLX tree: `scfd.backend-services/sources/Olx/OlxCategoryTrees.External.cs` and `OlxExternalCategories.cs`,
+  seeded once from the 2026-11-29 read recorded in [olx-category-registry.md](../research/olx-category-registry.md).
+- a registry change is a hand edit of the spec and its constant, matched by native id, shipped as a new package
+  version: a rename or a moved route changes no constant; a new node adds a spec and a constant; a removed node's
+  constant turns `[Obsolete]` first and goes at the next major.

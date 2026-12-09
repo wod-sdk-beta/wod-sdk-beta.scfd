@@ -24,11 +24,12 @@ normalises them to E.164 into the post's `contacts` as plain text; the reader ad
 
 A capture's photos are `*.olxcdn.com` URLs; the reader itself fetches no image.
 
-Its category tree is data, not code: `olx_uz_website.categories.json`, embedded, holds OLX.uz's 917 categories keyed by our
-English path (`real-estate/apartments`), with uz and ru names and picker flags; OLX's own codes stay only in the stored
-route (`/nedvizhimost/kvartiry/`) and the OLX id. `OlxCategoryTrees.External` gives the parsed tree. An OLX change is an
-edit to that file: `tools/olx-categories.py` regenerates it from a fresh read
-(`engineering/research/olx-category-registry.md`), and `OlxCategoryTreeTests` fail on a broken tree.
+Its category tree is declared in C#: the specs of OLX.uz's 917 categories sit in `OlxCategoryTrees.External.cs`, keyed by
+our English path (`real-estate/apartments`), with uz and ru names and picker flags; OLX's own codes stay only in the
+stored route (`/nedvizhimost/kvartiry/`) and the OLX id. The constants sit in `OlxExternalCategories.cs`.
+`OlxCategoryTrees.External` gives the loaded tree. An OLX change is a hand edit of both files, matched by native id
+(`engineering/research/olx-category-registry.md` records the 2026-11-29 read that seeded them); `OlxCategoryTreesTests`
+and `OlxExternalCategoriesTests` fail on a broken tree or a constant out of step.
 
 ## Fields an ad always carries
 
