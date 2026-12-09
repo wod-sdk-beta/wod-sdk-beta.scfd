@@ -20,6 +20,8 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Tenants.Enums;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostPublishers.Models;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostPublishers.Validators;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostSources.Enums;
+using WoW.Two.Sdk.Beta.Be.SocialMedia.Instagram.Constants;
+using WoW.Two.Sdk.Beta.Be.SocialMedia.Telegram.Constants;
 
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Testing.Registration;
 
@@ -528,14 +530,14 @@ public sealed partial class FakeRegistrationBroker(TimeProvider? time = null, IV
             case PostSourceType.Telegram:
                 var channel = (segments is ["s", { } named, ..] ? named : segments.FirstOrDefault() ?? string.Empty).ToLowerInvariant();
 
-                return canonical.IdnHost == PostSourceConstants.TelegramHost && System.Text.RegularExpressions.Regex.IsMatch(channel, "^[a-z][a-z0-9_]{3,31}$")
-                    ? new Uri($"https://{PostSourceConstants.TelegramHost}/{channel}")
+                return canonical.IdnHost == TelegramConstants.Host && System.Text.RegularExpressions.Regex.IsMatch(channel, "^[a-z][a-z0-9_]{3,31}$")
+                    ? new Uri($"https://{TelegramConstants.Host}/{channel}")
                     : null;
             case PostSourceType.Instagram:
                 var account = (segments.FirstOrDefault() ?? string.Empty).ToLowerInvariant();
 
-                return canonical.IdnHost is PostSourceConstants.InstagramApexHost or PostSourceConstants.InstagramHost && account.Length > 0
-                    ? new Uri($"https://{PostSourceConstants.InstagramHost}/{Uri.EscapeDataString(account)}/")
+                return canonical.IdnHost is InstagramConstants.ApexHost or InstagramConstants.Host && account.Length > 0
+                    ? new Uri($"https://{InstagramConstants.Host}/{Uri.EscapeDataString(account)}/")
                     : null;
             default:
                 return canonical.AbsoluteUri.Length <= PostSourceConstants.MaxUrlLength ? canonical : null;

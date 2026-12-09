@@ -46,4 +46,19 @@
            Text="$(MSBuildProjectName): the Sources contract carries no framework reference: %(FrameworkReference.Identity)." />
   </Target>
 
+  <!--
+    The to-extract rules (wow-two-ws conventions/development/repo/structure/domain-structure.md § To extract), checked
+    before any reference resolves: a package under to-extract/social-media/ references the SDK and its own target's
+    packages only - no SCFD project, no SCFD package. SCFD references it, never the other way. Register each new
+    to-extract target here with its folder and its project-name prefix.
+  -->
+  <Target Name="CheckSocialMediaIsolation"
+          BeforeTargets="CollectPackageReferences;ResolveProjectReferences;PrepareForBuild"
+          Condition="$(DomainProjectFolder.StartsWith('to-extract/social-media/'))">
+    <Error Condition="'%(ProjectReference.Identity)' != '' And '%(ProjectReference.ReferenceOutputAssembly)' != 'false' And !$([System.String]::Copy('%(ProjectReference.Filename)').StartsWith('WoW.Two.Sdk.Beta.Be.SocialMedia.'))"
+           Text="$(MSBuildProjectName): a social media package references the SDK and its own packages only, not the project %(ProjectReference.Identity) (domain-structure.md § To extract)." />
+    <Error Condition="'%(PackageReference.Identity)' != '' And $([System.String]::Copy('%(PackageReference.Identity)').StartsWith('WoW2.Sdk.Beta.Be.Scfd'))"
+           Text="$(MSBuildProjectName): a social media package must not reference the SCFD package %(PackageReference.Identity) (domain-structure.md § To extract)." />
+  </Target>
+
 </Project>

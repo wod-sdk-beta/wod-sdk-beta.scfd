@@ -2,6 +2,7 @@ using System.Text;
 using System.Text.RegularExpressions;
 using AngleSharp.Dom;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources.Readers;
+using WoW.Two.Sdk.Beta.Be.SocialMedia.Telegram.Constants;
 
 namespace WoW.Two.Sdk.Beta.Be.ScfdAdapters.Telegram;
 
@@ -76,7 +77,7 @@ internal static partial class TelegramMessageText
         if (string.IsNullOrWhiteSpace(href) || !Uri.TryCreate(basis, href.Trim(), out Uri? url)
             || url.Scheme is not ("http" or "https") || url.UserInfo.Length > 0)
             return null;
-        if (url.IdnHost.Equals(TelegramChannels.Host, StringComparison.OrdinalIgnoreCase)
+        if (url.IdnHost.Equals(TelegramConstants.Host, StringComparison.OrdinalIgnoreCase)
             && url.AbsolutePath.StartsWith("/s/", StringComparison.Ordinal) && url.Query.StartsWith("?q=", StringComparison.Ordinal))
             return null;
 

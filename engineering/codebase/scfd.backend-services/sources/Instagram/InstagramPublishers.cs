@@ -1,3 +1,5 @@
+using WoW.Two.Sdk.Beta.Be.SocialMedia.Instagram.Constants;
+
 namespace WoW.Two.Sdk.Beta.Be.ScfdAdapters.Instagram;
 
 /// <summary>Validates professional publisher names and the profile scopes saved in the registry.</summary>
@@ -18,7 +20,7 @@ public static class InstagramPublishers
     }
 
     /// <summary>Identifies the domain handles used by legacy multi-publisher sources.</summary>
-    public static bool IsLegacyDomain(string handle) => handle is "www.instagram.com" or "instagram.com";
+    public static bool IsLegacyDomain(string handle) => handle is InstagramConstants.Host or InstagramConstants.ApexHost;
 
     /// <summary>Resolves a publisher source's username and public entry URL independently of the provider transport.</summary>
     public static bool TryReadPostSourceProfile(string handle, out string username, out string profile)
@@ -28,7 +30,7 @@ public static class InstagramPublishers
         if (IsLegacyDomain(handle) || Normalize([handle]) is not { Count: 1 } names) return false;
 
         username = names[0];
-        profile = $"https://www.instagram.com/{username}/";
+        profile = $"https://{InstagramConstants.Host}/{username}/";
         return true;
     }
 
@@ -65,7 +67,7 @@ public static class InstagramPublishers
 
         if (!Uri.TryCreate(value, UriKind.Absolute, out var uri) || uri.Scheme != "https" || !uri.IsDefaultPort
             || uri.UserInfo.Length > 0 || uri.Query.Length > 0 || uri.Fragment.Length > 0
-            || uri.IdnHost is not ("www.instagram.com" or "instagram.com")) return false;
+            || uri.IdnHost is not (InstagramConstants.Host or InstagramConstants.ApexHost)) return false;
 
         string[] segments = uri.AbsolutePath.Split('/', StringSplitOptions.RemoveEmptyEntries);
 

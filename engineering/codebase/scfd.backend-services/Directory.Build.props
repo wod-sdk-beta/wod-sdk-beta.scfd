@@ -7,6 +7,9 @@
                  (project names WoW.Two.Sdk.Beta.Be.Scfd.Sources.* and WoW.Two.Sdk.Beta.Be.Scfd.Collection)
                  — packable like packages/; the other projects there are the source readers and their composition
                  — not packable, built into the image
+      to-extract/{target}/packages/{Layer}  packages bound for a repo that does not exist yet, named for that repo
+                 (WoW.Two.Sdk.Beta.Be.SocialMedia.*) — packable like packages/, packed on the same line, and free of SCFD
+                 (Directory.Build.targets); SCFD references them
       service/   the deployable hosts — not packable
       tests/     the test tiers — not packable
     Per-project .csproj files stay minimal: they declare only references and a package description.
@@ -19,7 +22,9 @@
     <IsPackable>false</IsPackable>
     <DomainProjectFolder>$([MSBuild]::MakeRelative($(MSBuildThisFileDirectory), $(MSBuildProjectDirectory)).Replace('\', '/'))</DomainProjectFolder>
     <IsSourcesFamily Condition="$(MSBuildProjectName.StartsWith('WoW.Two.Sdk.Beta.Be.Scfd.Sources.')) Or '$(MSBuildProjectName)' == 'WoW.Two.Sdk.Beta.Be.Scfd.Collection' Or $(MSBuildProjectName.StartsWith('Scfd.Sources.Tests.')) Or $(MSBuildProjectName.StartsWith('Scfd.Collection.Tests.'))">true</IsSourcesFamily>
+    <IsToExtract Condition="$(DomainProjectFolder.StartsWith('to-extract/'))">true</IsToExtract>
     <IsDomainPackage Condition="$(DomainProjectFolder.StartsWith('packages/'))">true</IsDomainPackage>
+    <IsDomainPackage Condition="'$(IsToExtract)' == 'true' And $(DomainProjectFolder.Contains('/packages/'))">true</IsDomainPackage>
     <IsDomainPackage Condition="$(DomainProjectFolder.StartsWith('sources/')) And '$(IsSourcesFamily)' == 'true'">true</IsDomainPackage>
     <IsSourceReader Condition="$(DomainProjectFolder.StartsWith('sources/')) And '$(IsSourcesFamily)' != 'true'">true</IsSourceReader>
   </PropertyGroup>
@@ -30,7 +35,7 @@
     SCFD namespace compiles unchanged.
   -->
   <PropertyGroup>
-    <UsesSourcesContract Condition="'$(IsSourcesFamily)' != 'true' And '$(DomainProjectFolder)' != 'packages/Domain' And '$(DomainProjectFolder)' != 'service/Scfd.Domain' And '$(DomainProjectFolder)' != 'tools/InterfaceDocumentation'">true</UsesSourcesContract>
+    <UsesSourcesContract Condition="'$(IsSourcesFamily)' != 'true' And '$(IsToExtract)' != 'true' And '$(DomainProjectFolder)' != 'packages/Domain' And '$(DomainProjectFolder)' != 'service/Scfd.Domain' And '$(DomainProjectFolder)' != 'tools/InterfaceDocumentation'">true</UsesSourcesContract>
   </PropertyGroup>
   <ItemGroup Condition="'$(UsesSourcesContract)' == 'true'">
     <Using Include="WoW.Two.Sdk.Beta.Be.Scfd.Sources.Readers" />
@@ -69,7 +74,8 @@
     <RepositoryType>git</RepositoryType>
     <PublishRepositoryUrl>true</PublishRepositoryUrl>
     <PackageReadmeFile>README.md</PackageReadmeFile>
-    <PackageTags Condition="'$(IsSourcesFamily)' != 'true'">wow2;sdk;scfd</PackageTags>
+    <PackageTags Condition="'$(IsSourcesFamily)' != 'true' And '$(IsToExtract)' != 'true'">wow2;sdk;scfd</PackageTags>
+    <PackageTags Condition="'$(IsToExtract)' == 'true'">wow2;sdk;social-media</PackageTags>
     <PackageTags Condition="'$(IsSourcesFamily)' == 'true'">wow2;sdk;sources</PackageTags>
     <IncludeSymbols>true</IncludeSymbols>
     <SymbolPackageFormat>snupkg</SymbolPackageFormat>

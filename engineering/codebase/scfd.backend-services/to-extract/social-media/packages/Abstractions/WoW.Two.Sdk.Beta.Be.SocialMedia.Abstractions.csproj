@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    The social media constants the SCFD readers and registration share: the Telegram and Instagram hosts. Bound for its
+    own repo, so it lives under to-extract/social-media/ shaped as that repo will be, is named for it, references no SCFD
+    project and is read by SCFD (wow-two-ws conventions/development/repo/structure/domain-structure.md § To extract;
+    Directory.Build.targets checks the isolation).
+  -->
+  <PropertyGroup>
+    <RootNamespace>WoW.Two.Sdk.Beta.Be.SocialMedia</RootNamespace>
+    <Description>Social media constants: the Telegram and Instagram hosts a reader, a registration rule and a media policy share.</Description>
+  </PropertyGroup>
+</Project>

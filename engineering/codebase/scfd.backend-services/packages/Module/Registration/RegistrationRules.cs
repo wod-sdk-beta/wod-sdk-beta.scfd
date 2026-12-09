@@ -11,6 +11,8 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Tenants;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostPublishers.Models;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostSources.Constants;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostSources.Enums;
+using WoW.Two.Sdk.Beta.Be.SocialMedia.Instagram.Constants;
+using WoW.Two.Sdk.Beta.Be.SocialMedia.Telegram.Constants;
 
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Registration;
 
@@ -89,17 +91,17 @@ internal static partial class RegistrationRules
             {
                 var channel = (segments is ["s", { } named, ..] ? named : segments.FirstOrDefault() ?? string.Empty).ToLowerInvariant();
 
-                return host == PostSourceConstants.TelegramHost && TelegramRegex().IsMatch(channel)
-                    ? (new Uri($"https://{PostSourceConstants.TelegramHost}/{channel}"), null)
-                    : (null, RegistrationErrors.Invalid("A Telegram source's address is https://t.me/{channel}: a public username of 4–32 letters, digits and underscores."));
+                return host == TelegramConstants.Host && TelegramRegex().IsMatch(channel)
+                    ? (new Uri($"https://{TelegramConstants.Host}/{channel}"), null)
+                    : (null, RegistrationErrors.Invalid($"A Telegram source's address is https://{TelegramConstants.Host}/{{channel}}: a public username of 4–32 letters, digits and underscores."));
             }
             case PostSourceType.Instagram:
             {
                 var account = (segments.FirstOrDefault() ?? string.Empty).ToLowerInvariant();
 
-                return host is PostSourceConstants.InstagramApexHost or PostSourceConstants.InstagramHost && account.Length > 0
-                    ? (new Uri($"https://{PostSourceConstants.InstagramHost}/{Uri.EscapeDataString(account)}/"), null)
-                    : (null, RegistrationErrors.Invalid("An Instagram source's address is https://www.instagram.com/{account}/."));
+                return host is InstagramConstants.ApexHost or InstagramConstants.Host && account.Length > 0
+                    ? (new Uri($"https://{InstagramConstants.Host}/{Uri.EscapeDataString(account)}/"), null)
+                    : (null, RegistrationErrors.Invalid($"An Instagram source's address is https://{InstagramConstants.Host}/{{account}}/."));
             }
             default:
                 return canonical.AbsoluteUri.Length <= PostSourceConstants.MaxUrlLength

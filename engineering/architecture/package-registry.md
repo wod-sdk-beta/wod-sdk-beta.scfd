@@ -1,6 +1,6 @@
 # wow-two-sdk-beta.scfd — Package registry
 
-*Last updated: 2026-12-06*
+*Last updated: 2026-12-09*
 
 > Every package this repo publishes, one version line per registry, then the source readers that ship only inside the
 > image. Layer rules: wow-two-ws/conventions/development/repo/structure/domain-structure.md § Layers.
@@ -19,9 +19,16 @@
 | `WoW2.Sdk.Beta.Be.Scfd.Collection` | edge (Collection family) | Scfd.Sources.Abstractions, core, ASP.NET shared framework | none | all | Scfd.Module, `Scfd.Sources.Olx`, `ScfdAdapters.Integrations`, products that read one registry without SCFD |
 | `WoW2.Sdk.Beta.Be.Scfd.Sources.Testing` | test kit (Sources family) | Scfd.Sources.Abstractions, `WoW2.Sdk.Beta.Be.Testing` | xunit (via be Testing) | all | `Scfd.Sources.Tests.Unit`, `Scfd.Collection.Tests.Unit`, test projects |
 | `WoW2.Sdk.Beta.Be.Scfd.Sources.Olx` | edge (Sources family) | Scfd.Sources.Abstractions, Scfd.Collection, AngleSharp | HTML parser; no browser engine | all | `ScfdAdapters.Olx`, products that read one registry without SCFD |
+| `WoW2.Sdk.Beta.Be.SocialMedia.Abstractions` | contract (to-extract, social media) | none (BCL only) | none | all | Scfd.Module, Scfd.Testing, `ScfdAdapters.Telegram`, `ScfdAdapters.Instagram`, `ScfdAdapters.Module`, `Scfd.Infrastructure`, `Scfd.Persistence`; the social media repo once it exists |
 | `@wow-two-beta/fe-scfd` | fe | peers `@wow-two-beta/fe` `>=0.0.81 <0.1.0`, `lucide-vue-next`, `vue` | none | all | `apps/web`, consoles and product admin pages |
 
 The Sources and Collection families release on the same `be-v*` line. [Family layout](../development/sources-family.md)
+
+`WoW2.Sdk.Beta.Be.SocialMedia.Abstractions` is the first to-extract package: bound for a social media repo that does not exist yet, it
+lives in `to-extract/social-media/packages/Abstractions`, is named for that repo, ships on the same `be-v*` line until then and
+holds the Telegram and Instagram host constants. It references no SCFD project or package (an MSBuild error in
+`Directory.Build.targets`, and `verify-release-packages.sh` on the nuspec); SCFD references it.
+(wow-two-ws `conventions/development/repo/structure/domain-structure.md` § To extract)
 
 ## Source readers
 

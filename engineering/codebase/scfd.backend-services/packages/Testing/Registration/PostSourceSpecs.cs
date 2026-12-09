@@ -1,6 +1,8 @@
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostSources.Enums;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostSources.Models;
+using WoW.Two.Sdk.Beta.Be.SocialMedia.Instagram.Constants;
+using WoW.Two.Sdk.Beta.Be.SocialMedia.Telegram.Constants;
 
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Testing.Registration;
 
@@ -63,8 +65,8 @@ public static class PostSourceSpecs
 
         return new Uri(type switch
         {
-            PostSourceType.Telegram => $"https://t.me/{account.TrimStart('@')}",
-            PostSourceType.Instagram => $"https://www.instagram.com/{account}/",
+            PostSourceType.Telegram => $"https://{TelegramConstants.Host}/{account.TrimStart('@')}",
+            PostSourceType.Instagram => $"https://{InstagramConstants.Host}/{account}/",
             PostSourceType.X => $"https://x.com/{account}",
             PostSourceType.Facebook => $"https://www.facebook.com/{account}",
             PostSourceType.WhatsApp => $"https://wa.me/{account}",

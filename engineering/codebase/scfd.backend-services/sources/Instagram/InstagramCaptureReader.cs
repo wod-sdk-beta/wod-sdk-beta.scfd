@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources.Readers;
+using WoW.Two.Sdk.Beta.Be.SocialMedia.Instagram.Constants;
 using Capture = WoW.Two.Sdk.Beta.Be.Scfd.Sources.Readers.Capture;
 
 namespace WoW.Two.Sdk.Beta.Be.ScfdAdapters.Instagram;
@@ -21,7 +22,7 @@ public static partial class InstagramCaptureReader
 
         if (id is null || !MediaId().IsMatch(id) || !Uri.TryCreate(rawUrl, UriKind.Absolute, out var uri)
             || uri.Scheme != "https" || !uri.IsDefaultPort || uri.UserInfo.Length > 0
-            || uri.IdnHost is not ("www.instagram.com" or "instagram.com") || !Permalink().IsMatch(uri.AbsolutePath))
+            || uri.IdnHost is not (InstagramConstants.Host or InstagramConstants.ApexHost) || !Permalink().IsMatch(uri.AbsolutePath))
             return null;
 
         string url = new UriBuilder(uri) { Query = "", Fragment = "" }.Uri.AbsoluteUri;
@@ -86,7 +87,7 @@ public static partial class InstagramCaptureReader
         value ??= InstagramConfiguration.Text(node, "thumbnail_url");
 
         if (!Uri.TryCreate(value, UriKind.Absolute, out var uri) || uri.Scheme != "https" || !uri.IsDefaultPort || uri.UserInfo.Length > 0
-            || !(uri.IdnHost.EndsWith(".cdninstagram.com", StringComparison.OrdinalIgnoreCase) || uri.IdnHost.EndsWith(".fbcdn.net", StringComparison.OrdinalIgnoreCase))
+            || !(uri.IdnHost.EndsWith(InstagramConstants.CdnHostSuffix, StringComparison.OrdinalIgnoreCase) || uri.IdnHost.EndsWith(InstagramConstants.FacebookCdnHostSuffix, StringComparison.OrdinalIgnoreCase))
             || uri.Query.Contains("access_token", StringComparison.OrdinalIgnoreCase))
             return;
         if (media.Any(item => item.Url == uri.AbsoluteUri)) return;

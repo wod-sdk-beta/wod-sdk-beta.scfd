@@ -1,4 +1,5 @@
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources.Fetching;
+using WoW.Two.Sdk.Beta.Be.SocialMedia.Instagram.Constants;
 
 namespace Scfd.Infrastructure.Media.Policies;
 
@@ -13,8 +14,8 @@ internal sealed class PostSourceAssetDestination(string host, bool isInstagram, 
         && destination.IsDefaultPort && destination.UserInfo.Length == 0
         && (isInstagram
             ? !destination.Query.Contains("access_token", StringComparison.OrdinalIgnoreCase)
-                && (destination.IdnHost.EndsWith(".cdninstagram.com", StringComparison.OrdinalIgnoreCase)
-                    || destination.IdnHost.EndsWith(".fbcdn.net", StringComparison.OrdinalIgnoreCase))
+                && (destination.IdnHost.EndsWith(InstagramConstants.CdnHostSuffix, StringComparison.OrdinalIgnoreCase)
+                    || destination.IdnHost.EndsWith(InstagramConstants.FacebookCdnHostSuffix, StringComparison.OrdinalIgnoreCase))
             : string.Equals(destination.IdnHost, host, StringComparison.OrdinalIgnoreCase) || IsOnDeclaredDomain(destination.IdnHost));
 
     /// <summary>Tells whether a host is a declared domain or a subdomain of one.</summary>

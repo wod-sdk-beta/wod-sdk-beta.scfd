@@ -7,6 +7,8 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostSources.Enums;
 using WoW.Two.Sdk.Beta.Be.ScfdAdapters.Caex;
 using WoW.Two.Sdk.Beta.Be.ScfdAdapters.Instagram;
 using WoW.Two.Sdk.Beta.Be.ScfdAdapters.Telegram;
+using WoW.Two.Sdk.Beta.Be.SocialMedia.Instagram.Constants;
+using WoW.Two.Sdk.Beta.Be.SocialMedia.Telegram.Constants;
 
 namespace WoW.Two.Sdk.Beta.Be.ScfdAdapters.Module.Ocharo;
 
@@ -144,13 +146,13 @@ public sealed partial record OcharoPostSourceRegistry
                 if (!InstagramPublishers.TryReadProfile(seed, out username, out _))
                     return false;
 
-                url = new Uri($"https://www.instagram.com/{username}/");
+                url = new Uri($"https://{InstagramConstants.Host}/{username}/");
                 return true;
             case PostSourceType.Telegram:
                 if (!TelegramChannels.TryReadSeed(seed, out username))
                     return false;
 
-                url = new Uri($"https://t.me/{username}");
+                url = new Uri($"https://{TelegramConstants.Host}/{username}");
                 return true;
             default:
                 if (!Uri.TryCreate(seed, UriKind.Absolute, out Uri? address))

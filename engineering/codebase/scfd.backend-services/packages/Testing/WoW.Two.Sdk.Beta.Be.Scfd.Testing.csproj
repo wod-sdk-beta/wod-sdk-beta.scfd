@@ -15,6 +15,7 @@
   <ItemGroup>
     <ProjectReference Include="..\Abstractions\WoW.Two.Sdk.Beta.Be.Scfd.Abstractions.csproj" />
     <ProjectReference Include="..\..\sources\Validation\WoW.Two.Sdk.Beta.Be.Scfd.Sources.Validation.csproj" />
+    <ProjectReference Include="../../to-extract/social-media/packages/Abstractions/WoW.Two.Sdk.Beta.Be.SocialMedia.Abstractions.csproj" />
   </ItemGroup>
 
   <!-- These tiers seed publishers in the fake, which the contract does not let a consumer declare. -->

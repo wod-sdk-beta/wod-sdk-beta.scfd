@@ -111,3 +111,23 @@ accepts 'the SCFD contract on the kernel, its Domain and the Sources contract is
 pack "WoW2.Sdk.Beta.Be.Abstractions=$core" "WoW2.Sdk.Beta.Be.Scfd.Domain=$version" \
   "WoW2.Sdk.Beta.Be.Scfd.Collection=$version"
 rejects 'the contract depends on more than its allowed contracts' 'the SCFD contract on a Sources implementation is rejected'
+
+setup to-extract/social-media/packages/Abstractions WoW.Two.Sdk.Beta.Be.SocialMedia.Abstractions
+pack
+accepts 'the social media constants package with no dependency is accepted'
+
+pack "WoW2.Sdk.Beta.Be.Abstractions=$core"
+accepts 'a social media package on the kernel is accepted'
+
+pack "WoW2.Sdk.Beta.Be.Abstractions=$core" "WoW2.Sdk.Beta.Be.Scfd.Sources.Abstractions=$version"
+rejects 'a social media package depends on more than the kernel and its own packages' 'a social media package on a Sources package is rejected'
+
+pack "WoW2.Sdk.Beta.Be.Scfd.Abstractions=$version"
+rejects 'a social media package depends on more than the kernel and its own packages' 'a social media package on an SCFD package is rejected'
+
+setup packages/Module WoW.Two.Sdk.Beta.Be.Scfd.Module
+pack "WoW2.Sdk.Beta.Be=$core" "WoW2.Sdk.Beta.Be.Scfd.Abstractions=$version" "WoW2.Sdk.Beta.Be.SocialMedia.Abstractions=$version"
+accepts 'an SCFD package on the social media package at the release version is accepted'
+
+pack "WoW2.Sdk.Beta.Be=$core" "WoW2.Sdk.Beta.Be.Scfd.Abstractions=$version" "WoW2.Sdk.Beta.Be.SocialMedia.Abstractions=11.0.0-beta"
+rejects "a social media dependency is not at $version" 'a mismatched social media dependency is rejected'

@@ -4,6 +4,7 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Extraction;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module.Persistence;
 using WoW.Two.Sdk.Beta.Be.Scfd.Posts;
 using WoW.Two.Sdk.Beta.Be.Scfd.Posts.Enums;
+using WoW.Two.Sdk.Beta.Be.SocialMedia.Instagram.Constants;
 
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Posts;
 
@@ -109,8 +110,8 @@ internal sealed partial class ModulePostBroker
     {
         if (!Uri.TryCreate(value, UriKind.Absolute, out var uri))
             return value;
-        if (uri.IdnHost.EndsWith(".cdninstagram.com", StringComparison.Ordinal)
-            || uri.IdnHost.EndsWith(".fbcdn.net", StringComparison.Ordinal))
+        if (uri.IdnHost.EndsWith(InstagramConstants.CdnHostSuffix, StringComparison.Ordinal)
+            || uri.IdnHost.EndsWith(InstagramConstants.FacebookCdnHostSuffix, StringComparison.Ordinal))
             return uri.AbsolutePath;
 
         return NormalizeUrl(value);

@@ -5,6 +5,7 @@ using Npgsql;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostSources.Constants;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
+using WoW.Two.Sdk.Beta.Be.SocialMedia.Instagram.Constants;
 
 namespace Scfd.Persistence.Media.Repositories;
 
@@ -14,6 +15,10 @@ namespace Scfd.Persistence.Media.Repositories;
 public sealed class PostgresPostSourceAssetRepository([FromKeyedServices(ScfdModuleConstants.ServiceKey)] NpgsqlDataSource database)
     : IPostSourceAssetRepository
 {
+    /// <summary>Holds the pattern an official Instagram image URL matches: https on one of Meta's media CDNs, the default port at most.</summary>
+    private static readonly string InstagramMediaPattern =
+        $@"^https://([a-z0-9-]+\.)+({System.Text.RegularExpressions.Regex.Escape(InstagramConstants.CdnHostSuffix[1..])}|{System.Text.RegularExpressions.Regex.Escape(InstagramConstants.FacebookCdnHostSuffix[1..])})(:443)?/";
+
     /// <inheritdoc />
     public async Task QueueMissingAsync(IReadOnlyCollection<PostSourceMediaRule> rules, CancellationToken ct)
     {
@@ -54,7 +59,7 @@ public sealed class PostgresPostSourceAssetRepository([FromKeyedServices(ScfdMod
                                 OR EXISTS (SELECT 1 FROM rules r WHERE r.post_source_id=s.id
                                     AND (h.host=r.domain OR right(h.host,length(r.domain)+1)='.' || r.domain))))
                         OR (s.type='instagram'
-                            AND m.value->>'url' ~* '^https://([a-z0-9-]+\.)+(cdninstagram\.com|fbcdn\.net)(:443)?/'
+                            AND m.value->>'url' ~* '{InstagramMediaPattern}'
                             AND position('access_token' in lower(m.value->>'url'))=0))
             )
             INSERT INTO scfd.source_assets(id,post_source_id,kind,origin_url)

@@ -11,6 +11,7 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostSources.Enums;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostSources.Models;
 using WoW.Two.Sdk.Beta.Be.Scfd.Tenants;
 using WoW.Two.Sdk.Beta.Be.ScfdAdapters.Module.PostPublishers;
+using WoW.Two.Sdk.Beta.Be.SocialMedia.Telegram.Constants;
 
 namespace WoW.Two.Sdk.Beta.Be.ScfdAdapters.Module.Ocharo;
 
@@ -128,7 +129,7 @@ public sealed class OcharoPostSourceProvisioner
 
                 if (!OcharoPostSourceRegistry.TryReadUrl(profile, seed, out Uri address))
                     return Invalid(instagram ? "An Instagram registry channel needs a public publisher profile URL."
-                        : "A Telegram registry channel needs the public preview URL of one channel, https://t.me/s/{username}.");
+                        : $"A Telegram registry channel needs the public preview URL of one channel, https://{TelegramConstants.Host}/s/{{username}}.");
 
                 var spec = SpecOf(publisher, channel, profile, address);
                 PostSourceModel? source = FindPostSource(sources, spec);

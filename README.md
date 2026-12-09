@@ -31,6 +31,7 @@ See [Source inventory](engineering/sources.md) for named website readers, publis
 | `WoW2.Sdk.Beta.Be.Scfd.Sources.Aggregates` — the Sources entities, over the Sources contract | nuget.org | `11.y.z-beta` · `be-v*` | `dotnet add package WoW2.Sdk.Beta.Be.Scfd.Sources.Aggregates --prerelease` |
 | `WoW2.Sdk.Beta.Be.Scfd.Collection` — paced, robots-aware fetching | nuget.org | `11.y.z-beta` · `be-v*` | `dotnet add package WoW2.Sdk.Beta.Be.Scfd.Collection --prerelease` |
 | `WoW2.Sdk.Beta.Be.Scfd.Sources.Testing` — Sources fakes and conformance suite | nuget.org | `11.y.z-beta` · `be-v*` | `dotnet add package WoW2.Sdk.Beta.Be.Scfd.Sources.Testing --prerelease` |
+| `WoW2.Sdk.Beta.Be.SocialMedia.Abstractions` — Telegram and Instagram host constants, bound for the social media repo | nuget.org | `11.y.z-beta` · `be-v*` | `dotnet add package WoW2.Sdk.Beta.Be.SocialMedia.Abstractions --prerelease` |
 | `@wow-two-beta/fe-scfd` — contract mirror, registry client, admin panels | npm | `0.0.z` · `fe-v*` | `pnpm add @wow-two-beta/fe-scfd` |
 | `harvest` service image — engine, API and source readers | GHCR | `X.Y.Z` · `v*` | `ghcr.io/wow-two-sdk-beta/wow-two-sdk-beta.scfd/harvest`, deployed by Wheelhouse |
 

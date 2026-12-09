@@ -1,19 +1,17 @@
 using System.Text.RegularExpressions;
+using WoW.Two.Sdk.Beta.Be.SocialMedia.Telegram.Constants;
 
 namespace WoW.Two.Sdk.Beta.Be.ScfdAdapters.Telegram;
 
 /// <summary>Names a public Telegram channel the way the registry, the preview page and the permalinks each spell it.</summary>
 /// <remarks>A source's address is <c>https://t.me/{username}</c>; the preview page is
 /// <c>https://t.me/s/{username}</c> and the page before a message id adds <c>?before={id}</c>. Every channel shares the
-/// host <see cref="Host"/>, so all of them queue behind one polite lane.</remarks>
+/// host <see cref="TelegramConstants.Host"/>, so all of them queue behind one polite lane.</remarks>
 public static partial class TelegramChannels
 {
-    /// <summary>Holds the host every Telegram source shares: its pacing, its backoff and its health.</summary>
-    public const string Host = "t.me";
-
     /// <summary>Returns the public preview page of a channel's newest messages.</summary>
     /// <param name="username">The channel's lowercase public username.</param>
-    public static string PreviewUrl(string username) => $"https://{Host}/s/{username}";
+    public static string PreviewUrl(string username) => $"https://{TelegramConstants.Host}/s/{username}";
 
     /// <summary>Returns the preview page of the messages older than a message id.</summary>
     /// <param name="username">The channel's lowercase public username.</param>
@@ -23,7 +21,7 @@ public static partial class TelegramChannels
     /// <summary>Returns the public permalink of one message, the credit link every item carries.</summary>
     /// <param name="username">The channel's lowercase public username.</param>
     /// <param name="id">The message id.</param>
-    public static string Permalink(string username, long id) => $"https://{Host}/{username}/{id}";
+    public static string Permalink(string username, long id) => $"https://{TelegramConstants.Host}/{username}/{id}";
 
     /// <summary>Reads the username out of a Telegram source's address: <c>https://t.me/{username}</c>, or the preview form
     /// <c>https://t.me/s/{username}</c>.</summary>
@@ -34,7 +32,7 @@ public static partial class TelegramChannels
         username = string.Empty;
 
         if (url is null || !url.IsAbsoluteUri || url.Scheme != Uri.UriSchemeHttps || !url.IsDefaultPort || url.UserInfo.Length > 0
-            || url.Query.Length > 0 || url.Fragment.Length > 0 || !url.IdnHost.Equals(Host, StringComparison.OrdinalIgnoreCase)
+            || url.Query.Length > 0 || url.Fragment.Length > 0 || !url.IdnHost.Equals(TelegramConstants.Host, StringComparison.OrdinalIgnoreCase)
             || ChannelPath().Match(url.AbsolutePath) is not { Success: true } path)
             return false;
 
@@ -57,7 +55,7 @@ public static partial class TelegramChannels
         before = null;
 
         if (url is null || !url.IsAbsoluteUri || url.Scheme != Uri.UriSchemeHttps || !url.IsDefaultPort || url.UserInfo.Length > 0
-            || url.Fragment.Length > 0 || !url.IdnHost.Equals(Host, StringComparison.OrdinalIgnoreCase)
+            || url.Fragment.Length > 0 || !url.IdnHost.Equals(TelegramConstants.Host, StringComparison.OrdinalIgnoreCase)
             || PreviewPath().Match(url.AbsolutePath) is not { Success: true } path)
             return false;
 

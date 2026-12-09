@@ -1,12 +1,13 @@
 #!/usr/bin/env bash
 # Verifies the packed NuGet families before anything is tagged or pushed: one nupkg and snupkg per project
-# packable-projects.sh prints (Scfd.*, Scfd.Sources.* and Scfd.Collection), each at the release version, MIT, README, the
+# packable-projects.sh prints (Scfd.*, Scfd.Sources.*, Scfd.Collection and the to-extract SocialMedia.*), each at the release version, MIT, README, the
 # release commit, its assembly; family dependencies (SCFD, Sources and Collection, one be line) at the same version; every
 # dependency on the be sdk at the core pin; the pure Scfd.Domain package on the BCL; Scfd.Sources.Abstractions on the
 # kernel and Files.Abstractions, Scfd.Sources.Aggregates on Scfd.Sources.Abstractions, the kernel and the be data abstractions, and
 # Scfd.Abstractions on the kernel, Scfd.Domain, Scfd.Sources.Abstractions and the AI contract, none with a framework
-# reference; no Scfd.Sources or Scfd.Collection package on an SCFD engine package; test frameworks only in the Testing
-# packages.
+# reference; no Scfd.Sources or Scfd.Collection package on an SCFD engine package; a SocialMedia package on the kernel and
+# its own packages alone, never on an SCFD package, and its dependents at the release version; test frameworks only in
+# the Testing packages.
 #
 #   verify-release-packages.sh <artifact-dir> <version> <commit>
 set -euo pipefail
@@ -51,7 +52,15 @@ for project in "${projects[@]}"; do
   # Implementation and contract packages reach the SDK directly or through the SCFD or Sources family.
   sdk=$(grep -oE 'dependency id="WoW2\.Sdk\.Beta\.Be(\.Abstractions|\.Data\.Abstractions|\.Testing[A-Za-z.]*)?" version="[^"]+"' <<< "$nuspec" || true)
   family=$(grep -oE 'dependency id="WoW2\.Sdk\.Beta\.Be\.Scfd\.[A-Za-z.]+" version="[^"]+"' <<< "$nuspec" || true)
-  if [[ "$id" == WoW2.Sdk.Beta.Be.Scfd.Sources.Aggregates ]]; then
+  social=$(grep -oE 'dependency id="WoW2\.Sdk\.Beta\.Be\.SocialMedia\.[A-Za-z.]+" version="[^"]+"' <<< "$nuspec" || true)
+  if [[ "$id" == WoW2.Sdk.Beta.Be.SocialMedia.* ]]; then
+    # A to-extract package is free of the host: the kernel and its own target's packages, never an SCFD package
+    # (domain-structure.md § To extract). The constants-only start depends on nothing, so no dependency is required.
+    others=$(grep -oE 'dependency id="[^"]+"' <<< "$nuspec" \
+      | grep -vE '^dependency id="WoW2\.Sdk\.Beta\.Be(\.Abstractions|\.SocialMedia\.[A-Za-z.]+)"$' || true)
+    [ -z "$others" ] || fail "$id: a social media package depends on more than the kernel and its own packages: $others"
+    if grep -q 'frameworkReference' <<< "$nuspec"; then fail "$id: a social media package carries a framework reference"; fi
+  elif [[ "$id" == WoW2.Sdk.Beta.Be.Scfd.Sources.Aggregates ]]; then
     # The Sources entities implement the sdk's keyed contract: the kernel and the data abstractions, both BCL-only,
     # beside the Sources contract.
     others=$(grep -oE 'dependency id="[^"]+"' <<< "$nuspec" \
@@ -70,6 +79,9 @@ for project in "${projects[@]}"; do
   if [ -n "$family" ] && grep -v "version=\"$version\"" <<< "$family" | grep -q .; then
     fail "$id: a family dependency is not at $version"
   fi
+  if [ -n "$social" ] && grep -v "version=\"$version\"" <<< "$social" | grep -q .; then
+    fail "$id: a social media dependency is not at $version"
+  fi
   # The Sources and Collection families are registry-neutral: they never depend on the SCFD engine, only on Scfd.Sources.*
   # and Scfd.Collection (engineering/development/sources-family.md).
   if [[ "$id" == WoW2.Sdk.Beta.Be.Scfd.Sources.* || "$id" == WoW2.Sdk.Beta.Be.Scfd.Collection ]] \
@@ -80,6 +92,8 @@ for project in "${projects[@]}"; do
   if [[ "$id" == *.Abstractions ]]; then
     if [[ "$id" == WoW2.Sdk.Beta.Be.Scfd.Sources.Abstractions ]]; then
       allowed='^dependency id="WoW2\.Sdk\.Beta\.Be\.(Files\.)?Abstractions"$'
+    elif [[ "$id" == WoW2.Sdk.Beta.Be.SocialMedia.Abstractions ]]; then
+      allowed='^dependency id="WoW2\.Sdk\.Beta\.Be\.Abstractions"$'
     else
       allowed='^dependency id="WoW2\.Sdk\.Beta\.Be\.(Abstractions|Ai\.Abstractions|Scfd\.Domain|Scfd\.Sources\.Abstractions)"$'
     fi

@@ -6,6 +6,7 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Registration;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostSources.Enums;
 using WoW.Two.Sdk.Beta.Be.Scfd.Steps;
+using WoW.Two.Sdk.Beta.Be.SocialMedia.Instagram.Constants;
 
 namespace WoW.Two.Sdk.Beta.Be.ScfdAdapters.Instagram;
 
@@ -75,7 +76,7 @@ public sealed class InstagramSourceAdapter(IOptions<InstagramOptions>? options =
     public AdapterDescriptor Describe(PostSourceModel source) => new()
     {
         SourceUrl = InstagramPublishers.TryReadPostSourceProfile(InstagramPublishers.HandleOf(source.Url), out _, out string profile) ? profile : null,
-        HostKey = InstagramPublishers.IsLegacyDomain(InstagramPublishers.HandleOf(source.Url)) ? null : "www.instagram.com",
+        HostKey = InstagramPublishers.IsLegacyDomain(InstagramPublishers.HandleOf(source.Url)) ? null : InstagramConstants.Host,
         Steps = [new()
         {
             Key = "enumerate", RoleType = StepRoleType.Enumerate,

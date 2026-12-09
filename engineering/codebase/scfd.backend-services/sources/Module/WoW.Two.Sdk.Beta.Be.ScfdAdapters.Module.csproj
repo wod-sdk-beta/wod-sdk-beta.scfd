@@ -30,6 +30,7 @@
     <ProjectReference Include="..\Uybor\WoW.Two.Sdk.Beta.Be.ScfdAdapters.Uybor.csproj" />
     <ProjectReference Include="..\Joymee\WoW.Two.Sdk.Beta.Be.ScfdAdapters.Joymee.csproj" />
     <ProjectReference Include="../../packages/Module/WoW.Two.Sdk.Beta.Be.Scfd.Module.csproj" />
+    <ProjectReference Include="../../to-extract/social-media/packages/Abstractions/WoW.Two.Sdk.Beta.Be.SocialMedia.Abstractions.csproj" />
   </ItemGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="ScfdAdapters.Tests.Unit" />

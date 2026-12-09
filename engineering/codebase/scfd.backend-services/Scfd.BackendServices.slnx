@@ -73,6 +73,9 @@
   <Folder Name="/Services/RealEstate/">
     <Project Path="service/Scfd.RealEstate.Api/Scfd.RealEstate.Api.csproj" />
   </Folder>
+  <Folder Name="/ToExtract/SocialMedia/Packages/">
+    <Project Path="to-extract/social-media/packages/Abstractions/WoW.Two.Sdk.Beta.Be.SocialMedia.Abstractions.csproj" />
+  </Folder>
   <Folder Name="/Tools/">
     <Project Path="tools/InterfaceDocumentation/Scfd.InterfaceDocumentation.csproj" />
     <Project Path="tools/ListingReplay/ListingReplay.csproj" />
