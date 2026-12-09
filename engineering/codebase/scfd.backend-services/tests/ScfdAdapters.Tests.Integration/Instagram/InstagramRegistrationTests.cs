@@ -35,8 +35,7 @@ public sealed class InstagramRegistrationTests
         var tenant = Value(await registry.RegisterTenantAsync(new TenantRegistration { Slug = "registry-consumer", Name = "Registry consumer" }));
         var source = Value(await registry.Declarer().DeclarePostSourceAsync(new PostSourceRegistration
         {
-            Spec = PostSourceSpecs.Instagram(host),
-            PostPublisherId = await registry.Declarer().PublisherIdAsync(host),
+            Spec = PostSourceSpecs.Instagram(host) with { PostPublisherKey = await registry.Declarer().PublisherKeyAsync(host) },
             IsAiAllowed = false,
             CheckPolicy = "none",
         }));

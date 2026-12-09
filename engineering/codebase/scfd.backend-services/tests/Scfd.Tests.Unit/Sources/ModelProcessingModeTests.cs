@@ -58,11 +58,9 @@ public sealed class ModelProcessingModeTests
     {
         new PostSourceRegistration {
             Spec = PostSourceSpecs.Web("a", PostSourceReadMethod.Sitemap),
-            PostPublisherId = Guid.NewGuid(),
         }.ModelProcessingModeType.Should().Be(ModelProcessingModeType.Auto);
         new PostSourceRegistration {
             Spec = PostSourceSpecs.Web("a", PostSourceReadMethod.Sitemap),
-            PostPublisherId = Guid.NewGuid(),
             IsAiAllowed = false,
         }.ModelProcessingModeType.Should().Be(ModelProcessingModeType.Off);
     }

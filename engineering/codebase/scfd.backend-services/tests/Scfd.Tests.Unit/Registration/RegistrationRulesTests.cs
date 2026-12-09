@@ -172,7 +172,7 @@ public sealed class RegistrationRulesTests
             [new() { Type = WorkType.PostPreviewCapture, ModeType = ScheduleModeType.Manual,
                 Stage = new() { BatchSize = 1, CatalogUrl = "https://catalog.example.test/alternate" } }]);
 
-        (error?.Message).Should().Be("Discovery entry points come from the source catalog.");
+        (error?.Message).Should().Be("Discovery entry points come from the post source catalog.");
     }
 
     [Theory]
@@ -416,21 +416,20 @@ public sealed class RegistrationRulesTests
     }
 
     [Fact]
-    public void ValidateDeclaredPostSource_ShouldNameTheSourceAndThePublisherNamingRule_WhenNoPublisherIsNamed()
+    public void PublisherNotDeclared_ShouldNameThePostSourceTheRuleAndTheKey()
     {
-        var error = RegistrationRules.ValidateDeclaredPostSource(DeclaredPostSource() with { PostPublisherId = Guid.Empty });
+        var error = RegistrationRules.PublisherNotDeclared("anons_telegram", "anons");
 
-        error!.Type.Should().Be(AppErrorType.Validation);
-        error.Message.Should().Contain("'olx_uz_source'").And.Contain("'publisher-naming'");
+        error.Type.Should().Be(AppErrorType.NotFound);
+        error.Message.Should().Contain("post source 'anons_telegram'").And.Contain("'publisher-naming'").And.Contain("the key 'anons'");
     }
 
     [Fact]
-    public void PublisherNotDeclared_ShouldNameTheSourceAndThePublisherNamingRule()
+    public void ValidateDeclaredPostSource_ShouldSayPostSource_WhenTheRobotsPolicyIsNotObey()
     {
-        var error = RegistrationRules.PublisherNotDeclared("anons_telegram", Guid.NewGuid());
+        var error = RegistrationRules.ValidateDeclaredPostSource(DeclaredPostSource() with { RobotsPolicyType = RobotsPolicyType.Ignore });
 
-        error.Type.Should().Be(AppErrorType.NotFound);
-        error.Message.Should().Contain("'anons_telegram'").And.Contain("'publisher-naming'");
+        error!.Message.Should().Contain("The post source 'olx_uz_source'").And.Contain("A declared post source reads inside robots.txt");
     }
 
     [Fact]
@@ -479,6 +478,5 @@ public sealed class RegistrationRulesTests
     private static PostSourceRegistration DeclaredPostSource() => new()
     {
         Spec = PostSourceSpecs.Web("olx.uz", PostSourceReadMethod.Sitemap),
-        PostPublisherId = Guid.NewGuid(),
     };
 }

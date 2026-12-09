@@ -17,8 +17,8 @@ public sealed class PostSourceCapabilitiesResolver(IEnumerable<ISourceAdapter> a
             {
                 DisplayName = adapter?.Key ?? "No installed adapter",
                 ReadinessType = adapter is null ? PostSourceReadinessType.Unavailable : PostSourceReadinessType.Ready,
-                Message = adapter is null ? "This runtime has no adapter for this source family." : "Remote access is checked during execution.",
-                ScopeSchema = PostSourceScopeSchemas.WebUrl("Use a URL on the registered source host, including its filters.", false),
+                Message = adapter is null ? "This runtime has no adapter for this post source family." : "Remote access is checked during execution.",
+                ScopeSchema = PostSourceScopeSchemas.WebUrl("Use a URL on the registered post source host, including its filters.", false),
             };
         return new()
         {

@@ -49,8 +49,7 @@ public sealed class PostSourceCatalogSectionsTests
     private static async Task<Guid> RegisterAsync(IRegistrationBroker registry, string handle) =>
         Value(await registry.Declarer().DeclarePostSourceAsync(new PostSourceRegistration
         {
-            Spec = PostSourceSpecs.Instagram(handle),
-            PostPublisherId = await registry.Declarer().PublisherIdAsync(handle),
+            Spec = PostSourceSpecs.Instagram(handle) with { PostPublisherKey = await registry.Declarer().PublisherKeyAsync(handle) },
         })).Id;
 
     private static async Task<Guid[]> PipelinePostSourcesAsync(IRegistrationBroker registry) =>

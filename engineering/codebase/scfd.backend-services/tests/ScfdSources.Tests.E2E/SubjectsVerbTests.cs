@@ -281,8 +281,7 @@ public sealed class SubjectsVerbTests
         foreach (var handle in new[] { "fashion.example", "moda.example" })
             sources.Add((await registry.Declarer().DeclarePostSourceAsync(new PostSourceRegistration
             {
-                Spec = PostSourceSpecs.Web(handle, PostSourceReadMethod.Sitemap),
-                PostPublisherId = await registry.Declarer().PublisherIdAsync(handle),
+                Spec = PostSourceSpecs.Web(handle, PostSourceReadMethod.Sitemap) with { PostPublisherKey = await registry.Declarer().PublisherKeyAsync(handle) },
             })).ValueOrThrow().Id);
 
         return (sources[0], sources[1]);

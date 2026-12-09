@@ -211,8 +211,8 @@ internal sealed class ModuleRegistrationBroker(ScfdDbContext db, TimeProvider ti
             return Result<PostSourceModel>.Fail(gateError);
         if (RegistrationRules.ValidatePostSource(declaration) is { } postSourceError)
             return Result<PostSourceModel>.Fail(postSourceError);
-        if (!await publishers.ExistsAsync(declaration.PostPublisherId, cancellationToken))
-            return Result<PostSourceModel>.Fail(RegistrationRules.PublisherNotDeclared(spec.Key, declaration.PostPublisherId));
+        if (await publishers.GetByKeyAsync(spec.PostPublisherKey, cancellationToken) is not { } publisher)
+            return Result<PostSourceModel>.Fail(RegistrationRules.PublisherNotDeclared(spec.Key, spec.PostPublisherKey));
         if (await sources.ExistsAsync(spec.Key, cancellationToken))
             return Result<PostSourceModel>.Fail(RegistrationErrors.PostSourceExists(spec.Key));
         if (await sources.IsAddressTakenAsync(spec.Type, spec.Url.AbsoluteUri, cancellationToken))
@@ -234,7 +234,7 @@ internal sealed class ModuleRegistrationBroker(ScfdDbContext db, TimeProvider ti
             Url = spec.Url.AbsoluteUri,
             ReadMethod = spec.ReadMethod,
             Name = name!,
-            PostPublisherId = declaration.PostPublisherId,
+            PostPublisherId = publisher.Id,
             Permission = declaration.Permission,
             ModelProcessingModeType = declaration.ModelProcessingModeType,
             RobotsPolicyType = declaration.RobotsPolicyType,
@@ -301,7 +301,7 @@ internal sealed class ModuleRegistrationBroker(ScfdDbContext db, TimeProvider ti
             return Result<PostSourceModel>.Fail(RegistrationErrors.PostSourceNotFound(postSourceId));
 
         if (update.IsPaused is not null && row.Status is not (PostSourceStatus.Active or PostSourceStatus.Paused))
-            return Result<PostSourceModel>.Fail(AppErrorFactory.Conflict("The source cannot change its master pause while unavailable or retired."));
+            return Result<PostSourceModel>.Fail(AppErrorFactory.Conflict("The post source cannot change its master pause while unavailable or retired."));
 
         if (update.PostPublisherId is { } postPublisherId)
         {

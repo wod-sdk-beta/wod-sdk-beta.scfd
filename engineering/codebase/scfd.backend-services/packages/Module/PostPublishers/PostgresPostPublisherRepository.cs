@@ -34,6 +34,13 @@ internal sealed class PostgresPostPublisherRepository(ScfdDbContext db, TimeProv
     public Task<bool> ExistsAsync(Guid id, CancellationToken cancellationToken) =>
         db.PostPublishers.AnyAsync(publisher => publisher.Id == id, cancellationToken);
 
+    /// <summary>Gets the publisher that holds a key.</summary>
+    /// <param name="key">The publisher's key.</param>
+    /// <param name="cancellationToken">The token that cancels the call.</param>
+    /// <returns>The publisher, or none when no publisher holds the key.</returns>
+    public Task<PostPublisherEntity?> GetByKeyAsync(string key, CancellationToken cancellationToken) =>
+        db.PostPublishers.AsNoTracking().SingleOrDefaultAsync(publisher => publisher.Key == key, cancellationToken);
+
     /// <summary>Gets all publishers in case-insensitive display-name order.</summary>
     public async Task<IReadOnlyList<PostPublisherEntity>> GetAllAsync(CancellationToken cancellationToken)
     {

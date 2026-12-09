@@ -185,8 +185,7 @@ public sealed class ProcessingRoutesTests
         var registry = scope.ServiceProvider.GetRequiredService<IRegistrationBroker>();
         var source = (await registry.Declarer().DeclarePostSourceAsync(new PostSourceRegistration
         {
-            Spec = PostSourceSpecs.Web("fashion.example", PostSourceReadMethod.Sitemap),
-            PostPublisherId = await registry.Declarer().PublisherIdAsync("fashion.example"),
+            Spec = PostSourceSpecs.Web("fashion.example", PostSourceReadMethod.Sitemap) with { PostPublisherKey = await registry.Declarer().PublisherKeyAsync("fashion.example") },
             ModelProcessingModeType = ModelProcessingModeType.Manual,
         })).ValueOrThrow();
         const string text = "Moda haftaligi dekabrda bo'ladi.";

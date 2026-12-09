@@ -503,8 +503,7 @@ public sealed class SubscriptionsVerbTests
 
             async Task<PostSourceModel> PostSourceAsync(string handle) => (await registry.Declarer().DeclarePostSourceAsync(new PostSourceRegistration
             {
-                Spec = PostSourceSpecs.Web(handle, PostSourceReadMethod.Sitemap),
-                PostPublisherId = await registry.Declarer().PublisherIdAsync(handle),
+                Spec = PostSourceSpecs.Web(handle, PostSourceReadMethod.Sitemap) with { PostPublisherKey = await registry.Declarer().PublisherKeyAsync(handle) },
             })).ValueOrThrow();
 
             var source = await PostSourceAsync("afisha.example");

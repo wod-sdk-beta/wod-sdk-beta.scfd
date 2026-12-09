@@ -56,7 +56,7 @@ public sealed class DeclaredPostSourceGateTests
             declaration.RobotsPolicyType.Should().Be(RobotsPolicyType.Obey);
             declaration.ModelProcessingModeType.Should().Be(ModelProcessingModeType.Off);
             declaration.CheckPolicy.Should().Be("none");
-            declaration.PostPublisherId.Should().Be(publisher.Id);
+            declaration.Spec.PostPublisherKey.Should().Be(publisher.Key);
             sources.Should().ContainSingle(source => source.Type == PostSourceType.Instagram && source.Url.AbsolutePath.Trim('/') == handle);
         }
 
@@ -118,7 +118,7 @@ public sealed class DeclaredPostSourceGateTests
 
         var failure = Error(await NewOcharo(registry, declarations).EnsureAsync(postPublisherIds: ["afisha"]));
 
-        failure.Type.Should().Be(AppErrorType.Validation);
+        failure.Type.Should().Be(rule == "publisher-naming" ? AppErrorType.NotFound : AppErrorType.Validation);
         failure.Message.Should().Contain($"'{spec.Key}'").And.Contain($"'{rule}'");
         declarations.Declared.Should().BeEmpty();
         Value(await registry.ListPostSourcesAsync()).Should().BeEmpty("a refused declaration writes nothing");
@@ -138,7 +138,7 @@ public sealed class DeclaredPostSourceGateTests
 
         var failure = Error(await NewMarketplace(registry, declarations).EnsureAsync(MarketplaceProfiles.Haven));
 
-        failure.Type.Should().Be(AppErrorType.Validation);
+        failure.Type.Should().Be(rule == "publisher-naming" ? AppErrorType.NotFound : AppErrorType.Validation);
         failure.Message.Should().Contain($"'{key}'").And.Contain($"'{rule}'");
         declarations.Declared.Should().BeEmpty();
         Value(await registry.ListPostSourcesAsync()).Should().BeEmpty("a refused declaration writes nothing");
@@ -147,7 +147,7 @@ public sealed class DeclaredPostSourceGateTests
     /// <summary>Stands in for a registry whose code declares a source that breaks the rule.</summary>
     private static PostSourceRegistration Break(string rule, PostSourceRegistration declaration) => rule switch
     {
-        "publisher-naming" => declaration with { PostPublisherId = Guid.Empty },
+        "publisher-naming" => declaration with { Spec = declaration.Spec with { PostPublisherKey = "undeclared_publisher" } },
         "robots-ignore" => declaration with { RobotsPolicyType = RobotsPolicyType.Ignore },
         "capability-policy" => declaration with { CapabilityPolicy = new CapabilityPolicy { MonthUsd = -1 } },
         _ => throw new ArgumentOutOfRangeException(nameof(rule), rule, "Not a declaration rule."),

@@ -60,7 +60,7 @@ public static class PostSourceSpecs
         ArgumentNullException.ThrowIfNull(handle);
 
         if (type is PostSourceType.Web or PostSourceType.Telegram or PostSourceType.Instagram)
-            throw new ArgumentException($"Declare a {type} source with its own builder.", nameof(type));
+            throw new ArgumentException($"Declare a {type} post source with its own builder.", nameof(type));
 
         return Build(type, handle, PostSourceTypeConstants.ReadMethods[type].Single(), name);
     }

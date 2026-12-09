@@ -68,8 +68,7 @@ public sealed class SelectorContractPagesTests
         string postPublisherId = postPublisher.Id.ToString();
         string postSourceId = (await declarer.DeclarePostSourceAsync(new PostSourceRegistration
         {
-            Spec = PostSourceSpecs.Web(PostSourceHost, PostSourceReadMethod.Sitemap),
-            PostPublisherId = postPublisher.Id,
+            Spec = PostSourceSpecs.Web(PostSourceHost, PostSourceReadMethod.Sitemap) with { PostPublisherKey = postPublisher.Key },
         })).ValueOrThrow().Id.ToString();
 
         // The subscription every page comes from: Ocharo's name, schema and catalog, over style-fashion events of that publisher,

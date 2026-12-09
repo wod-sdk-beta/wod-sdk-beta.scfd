@@ -415,8 +415,7 @@ public sealed class PostSourceOverviewStoreTests
     private static async Task<Guid> RegisterAsync(PostSourceHost host, string handle = Handle) =>
         PostSourceHost.Value(await host.Registry.Declarer().DeclarePostSourceAsync(new PostSourceRegistration
         {
-            Spec = PostSourceSpecs.Web(handle, PostSourceReadMethod.Sitemap),
-            PostPublisherId = await host.Registry.Declarer().PublisherIdAsync(handle),
+            Spec = PostSourceSpecs.Web(handle, PostSourceReadMethod.Sitemap) with { PostPublisherKey = await host.Registry.Declarer().PublisherKeyAsync(handle) },
         })).Id;
 
     private static async Task<PipelineModel> FashionAsync(PostSourceHost host, Guid source) =>

@@ -89,8 +89,7 @@ internal sealed class EngineHost : IAsyncDisposable
                 && string.Equals(existing.Url.IdnHost, host, StringComparison.OrdinalIgnoreCase))
             ?? Data(await registry.Declarer().DeclarePostSourceAsync(new()
             {
-                Spec = PostSourceSpecs.Web(host, readMethod),
-                PostPublisherId = await registry.Declarer().PublisherIdAsync(host),
+                Spec = PostSourceSpecs.Web(host, readMethod) with { PostPublisherKey = await registry.Declarer().PublisherKeyAsync(host) },
             }));
         var pipeline = Data(await registry.DeclarePipelineAsync(new()
         {

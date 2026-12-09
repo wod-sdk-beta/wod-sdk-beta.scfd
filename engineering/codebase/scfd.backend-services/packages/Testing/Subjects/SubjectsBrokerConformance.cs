@@ -279,8 +279,7 @@ public abstract class SubjectsBrokerConformance
     private async Task<PostSourceModel> PostSourceAsync(string handle) =>
         Value(await Declarer.DeclarePostSourceAsync(new PostSourceRegistration
         {
-            Spec = PostSourceSpecs.Web(handle, PostSourceReadMethod.Sitemap),
-            PostPublisherId = await Declarer.PublisherIdAsync(handle),
+            Spec = PostSourceSpecs.Web(handle, PostSourceReadMethod.Sitemap) with { PostPublisherKey = await Declarer.PublisherKeyAsync(handle) },
         }));
 
     private async Task<Guid> PostAsync(PostSourceModel source, string key, string title, string? postedAt)

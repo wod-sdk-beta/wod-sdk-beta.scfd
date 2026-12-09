@@ -50,8 +50,7 @@ public sealed class StoreBootTests
         var broker = scope.ServiceProvider.GetRequiredService<IRegistrationBroker>();
         var registered = (await broker.Declarer().DeclarePostSourceAsync(new PostSourceRegistration
         {
-            Spec = PostSourceSpecs.Web("enums.example"),
-            PostPublisherId = await broker.Declarer().PublisherIdAsync("enums.example"),
+            Spec = PostSourceSpecs.Web("enums.example") with { PostPublisherKey = await broker.Declarer().PublisherKeyAsync("enums.example") },
         })).ValueOrThrow();
         // A multi-word enum label is written to the row directly.
         var dataSource = host.Services.GetRequiredKeyedService<NpgsqlDataSource>(ScfdModuleConstants.ServiceKey);

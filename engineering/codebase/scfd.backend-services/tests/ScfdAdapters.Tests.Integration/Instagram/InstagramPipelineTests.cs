@@ -482,8 +482,7 @@ public sealed class InstagramPipelineTests
             var tenant = Value(await registry.RegisterTenantAsync(new TenantRegistration { Slug = "generic-instagram", Name = "Generic Instagram consumer" }));
             var source = Value(await registry.Declarer().DeclarePostSourceAsync(new PostSourceRegistration
             {
-                Spec = PostSourceSpecs.Instagram("www.instagram.com"),
-                PostPublisherId = await registry.Declarer().PublisherIdAsync("www.instagram.com"),
+                Spec = PostSourceSpecs.Instagram("www.instagram.com") with { PostPublisherKey = await registry.Declarer().PublisherKeyAsync("www.instagram.com") },
                 IsAiAllowed = false,
                 CheckPolicy = "none",
             }));
@@ -534,8 +533,7 @@ public sealed class InstagramPipelineTests
             var registry = Services.GetRequiredService<IRegistrationBroker>();
             var source = Value(await registry.Declarer().DeclarePostSourceAsync(new()
             {
-                Spec = PostSourceSpecs.Instagram(username),
-                PostPublisherId = await registry.Declarer().PublisherIdAsync(username),
+                Spec = PostSourceSpecs.Instagram(username) with { PostPublisherKey = await registry.Declarer().PublisherKeyAsync(username) },
                 IsAiAllowed = false,
                 CheckPolicy = "none",
             }));

@@ -47,7 +47,7 @@ site, channel, or feed from which SCFD collects that material. OLX is the publis
   existing source keeps its publisher, as it keeps its name.
 - **No placeholder publisher.** Code declares every source (removed 2026-12-06, developer: "remove the logic to register a
   source completely, we do it by code now"; "every source must have a publisher so we won't have a logic of placeholder
-  publisher at all"). `PostSourceRegistration.PostPublisherId` is required: the Module-internal declare
+  publisher at all"). `PostSourceRegistration.PostPublisherKey` is required: the Module-internal declare
   (`IPostSourceDeclarations.DeclarePostSourceAsync`) fails with a validation error when none is named and with not found
   when that publisher is not declared, and no publisher is derived from a URL. The old derivation (the handle as name,
   its snake_case slug as key) and its helper `RegistrationRules.SitePublisher` are gone; migration 055 filed the sources

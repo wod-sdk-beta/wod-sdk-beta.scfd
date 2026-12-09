@@ -230,7 +230,6 @@ public sealed class MarketplaceProvisioner
             source = Value(await declarations.DeclarePostSourceAsync(new()
             {
                 Spec = SpecOf(site),
-                PostPublisherId = publisher.Id,
                 Permission = PermissionOf(site),
                 ModelProcessingModeType = requested ?? ModelProcessingModeType.Off,
                 RobotsPolicyType = RobotsPolicyType.Obey,
@@ -240,11 +239,11 @@ public sealed class MarketplaceProvisioner
 
         if (source.RobotsPolicyType != RobotsPolicyType.Obey || (site.IsImportOnly && source.IsAiAllowed))
             throw new ProvisioningFailure(AppErrorFactory.Conflict(
-                $"The existing {site.Name} source has a different AI or robots posture. Review it before applying this profile."));
+                $"The existing {site.Name} post source has a different AI or robots posture. Review it before applying this profile."));
         if (site.IsImportOnly != (source.Permission == PostSourcePermission.Restricted))
             throw new ProvisioningFailure(AppErrorFactory.Conflict(site.IsImportOnly
-                ? $"The existing {site.Name} source is not restricted to imports."
-                : $"The existing {site.Name} source is restricted to imports."));
+                ? $"The existing {site.Name} post source is not restricted to imports."
+                : $"The existing {site.Name} post source is restricted to imports."));
 
         bool setsMode = requested is { } mode && source.ModelProcessingModeType != mode
             && (!opensOnly || source.ModelProcessingModeType == ModelProcessingModeType.Off);

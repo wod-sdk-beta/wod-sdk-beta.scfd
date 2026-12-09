@@ -167,8 +167,7 @@ public sealed class PostSourceAddressRoutingTests
         {
             var source = Data(await Registry.Declarer().DeclarePostSourceAsync(new()
             {
-                Spec = PostSourceSpecs.Instagram(handle),
-                PostPublisherId = await Registry.Declarer().PublisherIdAsync(handle),
+                Spec = PostSourceSpecs.Instagram(handle) with { PostPublisherKey = await Registry.Declarer().PublisherKeyAsync(handle) },
             }));
 
             if (Adapter.IsPassive)

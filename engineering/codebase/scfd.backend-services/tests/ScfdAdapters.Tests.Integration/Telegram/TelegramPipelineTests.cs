@@ -165,8 +165,7 @@ public sealed class TelegramPipelineTests
             Value(await registry.RegisterTenantAsync(new() { Slug = "telegram-fixture", Name = "Telegram fixture", IsPlatformCredentialsAllowed = false }));
             var source = Value(await registry.Declarer().DeclarePostSourceAsync(new()
             {
-                Spec = PostSourceSpecs.Telegram("demo_channel"),
-                PostPublisherId = await registry.Declarer().PublisherIdAsync("demo_channel"),
+                Spec = PostSourceSpecs.Telegram("demo_channel") with { PostPublisherKey = await registry.Declarer().PublisherKeyAsync("demo_channel") },
                 ModelProcessingModeType = ModelProcessingModeType.Off,
                 RobotsPolicyType = RobotsPolicyType.Obey,
                 CheckPolicy = "none",

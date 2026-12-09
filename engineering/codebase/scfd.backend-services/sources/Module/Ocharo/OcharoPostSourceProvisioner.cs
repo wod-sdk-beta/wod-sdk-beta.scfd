@@ -81,7 +81,7 @@ public sealed class OcharoPostSourceProvisioner
 
         if (selection is not null && (selection.Count == 0 || selection.Count != postPublisherIds!.Count
             || selection.Any(id => !catalog.PostPublishers.Any(publisher => publisher.Id == id))))
-            return Invalid("Select one or more distinct publisher IDs from the Ocharo source registry.");
+            return Invalid("Select one or more distinct publisher IDs from the Ocharo post source registry.");
 
         var routes = catalog.Routes(includeInstagram || instagramHourly.HasValue, selection)
             .Where(route => instagramHourly is null || route.Profile.Type == PostSourceType.Instagram).ToArray();
@@ -133,13 +133,11 @@ public sealed class OcharoPostSourceProvisioner
 
                 var spec = SpecOf(publisher, channel, profile, address);
                 PostSourceModel? source = FindPostSource(sources, spec);
-                PostPublisherModel? stored = null;
                 if (source is null || source.Name is null)
                 {
                     publishers ??= Value(await registry.ListPostPublishersAsync(cancellationToken)).ToList();
-                    stored = publishers.FirstOrDefault(item => item.Key == publisher.Id);
-                    if (stored is null)
-                        publishers.Add(stored = Value(await declarations.DeclarePostPublisherAsync(new()
+                    if (!publishers.Exists(item => item.Key == publisher.Id))
+                        publishers.Add(Value(await declarations.DeclarePostPublisherAsync(new()
                         {
                             Key = publisher.Id,
                             Name = publisher.Name,
@@ -152,7 +150,6 @@ public sealed class OcharoPostSourceProvisioner
                     source = Value(await declarations.DeclarePostSourceAsync(new()
                     {
                         Spec = spec,
-                        PostPublisherId = stored!.Id,
                         ModelProcessingModeType = modelProcessing ?? ModelProcessingModeType.Off,
                         RobotsPolicyType = RobotsPolicyType.Obey,
                         CheckPolicy = profile.CheckPolicy,
@@ -163,7 +160,7 @@ public sealed class OcharoPostSourceProvisioner
                 }
 
                 if (source.RobotsPolicyType != RobotsPolicyType.Obey)
-                    return Conflict("An existing source has a different robots posture. Review it before applying this registry.");
+                    return Conflict("An existing post source has a different robots posture. Review it before applying this registry.");
 
                 if (modelProcessing is { } mode && source.ModelProcessingModeType != mode)
                 {
@@ -339,7 +336,7 @@ public sealed class OcharoPostSourceProvisioner
 
         if (selection is not null && (selection.Count == 0 || selection.Count != postPublisherIds!.Count
             || selection.Any(id => !catalog.PostPublishers.Any(publisher => publisher.Id == id))))
-            return Result<OcharoStatus>.Fail(AppErrorFactory.Validation("Select one or more distinct publisher IDs from the Ocharo source registry."));
+            return Result<OcharoStatus>.Fail(AppErrorFactory.Validation("Select one or more distinct publisher IDs from the Ocharo post source registry."));
 
         try
         {

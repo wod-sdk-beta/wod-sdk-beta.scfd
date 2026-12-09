@@ -11,7 +11,7 @@ internal static class PipelineRules
     /// <summary>Validates that the source can carry a pipeline: its permission is not denied.</summary>
     public static AppError? ValidatePostSource(PostSourcePermission permission) =>
         permission == PostSourcePermission.Denied
-            ? RegistrationErrors.Invalid("The source's permission is denied; nothing may be scheduled over it.")
+            ? RegistrationErrors.Invalid("The post source's permission is denied; nothing may be scheduled over it.")
             : null;
 
     /// <summary>Returns a new pipeline's state: active over an open or granted source, else waiting for approval.</summary>

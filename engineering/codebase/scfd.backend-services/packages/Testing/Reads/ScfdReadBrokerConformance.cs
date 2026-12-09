@@ -63,8 +63,7 @@ public abstract class ScfdReadBrokerConformance
     private async Task<PostSourceModel> RegisterPostSourceAsync(string name, PostSourcePermission permission) =>
         (await Declarer.DeclarePostSourceAsync(new PostSourceRegistration
         {
-            Spec = PostSourceSpecs.Web($"{name}.example", PostSourceReadMethod.Sitemap),
-            PostPublisherId = await Declarer.PublisherIdAsync($"{name}.example"),
+            Spec = PostSourceSpecs.Web($"{name}.example", PostSourceReadMethod.Sitemap) with { PostPublisherKey = await Declarer.PublisherKeyAsync($"{name}.example") },
             Permission = permission,
         })).ValueOrThrow();
 

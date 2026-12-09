@@ -323,8 +323,7 @@ public sealed class SubscriptionPreviewTests
         internal async Task<Guid> PostSourceAsync(string handle) =>
             PostHost.Value(await Registry.Declarer().DeclarePostSourceAsync(new PostSourceRegistration
             {
-                Spec = PostSourceSpecs.Web(handle, PostSourceReadMethod.Sitemap),
-                PostPublisherId = await Registry.Declarer().PublisherIdAsync(handle),
+                Spec = PostSourceSpecs.Web(handle, PostSourceReadMethod.Sitemap) with { PostPublisherKey = await Registry.Declarer().PublisherKeyAsync(handle) },
             })).Id;
 
         /// <summary>Saves one capture whose envelope carries the Layer 1 tags, as a resolved answer would; captures that name

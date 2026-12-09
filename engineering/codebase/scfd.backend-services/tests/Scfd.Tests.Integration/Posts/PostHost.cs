@@ -54,8 +54,7 @@ internal sealed class PostHost(ServiceProvider services, AsyncServiceScope scope
     internal async Task<Guid> PostSourceAsync(string handle, string checkPolicy = "web-direct") =>
         Value(await Registry.Declarer().DeclarePostSourceAsync(new PostSourceRegistration
         {
-            Spec = PostSourceSpecs.Web(handle, PostSourceReadMethod.Sitemap),
-            PostPublisherId = await Registry.Declarer().PublisherIdAsync(handle),
+            Spec = PostSourceSpecs.Web(handle, PostSourceReadMethod.Sitemap) with { PostPublisherKey = await Registry.Declarer().PublisherKeyAsync(handle) },
             CheckPolicy = checkPolicy,
         })).Id;
 

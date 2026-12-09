@@ -6,11 +6,10 @@ namespace WoW.Two.Sdk.Beta.Be.Scfd.Sources;
 /// <summary>Represents a post source registration in an SCFD host.</summary>
 public sealed record PostSourceRegistration
 {
-    /// <summary>Gets the source's specification.</summary>
+    /// <summary>Gets the post source's specification.</summary>
+    /// <remarks>Its <see cref="PostSourceSpec.PostPublisherKey"/> names the publisher the post source is filed under; registration
+    /// refuses a key no code declared a publisher for.</remarks>
     public required PostSourceSpec Spec { get; init; }
-
-    /// <summary>Gets the source's publisher identifier.</summary>
-    public required Guid PostPublisherId { get; init; }
 
     /// <summary>Gets the operator's collecting switch.</summary>
     public PostSourcePermission Permission { get; init; } = PostSourcePermission.Open;

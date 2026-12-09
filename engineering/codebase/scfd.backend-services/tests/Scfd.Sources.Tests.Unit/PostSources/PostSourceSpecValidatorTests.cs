@@ -1,3 +1,4 @@
+using System.Text.RegularExpressions;
 using AwesomeAssertions;
 using WoW.Two.Sdk.Beta.Be.Foundation.Validation;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostSources.Constants;
@@ -252,6 +253,82 @@ public sealed class PostSourceSpecValidatorTests
             validator.Validate(CreateSpec() with { Url = CreateSpec(type).Url }).Should().BeNull();
 
         validator.Validate(CreateSpec() with { Url = new Uri("https://olx.uz/events?page=2") }).Should().BeNull();
+    }
+
+    [Theory]
+    [InlineData("http://127.0.0.1/")]
+    [InlineData("https://10.0.0.5/")]
+    [InlineData("https://192.168.1.10:8443/events")]
+    [InlineData("http://2130706433/")]
+    [InlineData("https://[::1]/")]
+    [InlineData("https://[2001:db8::1]/")]
+    [InlineData("https://[2001:db8::1]:8443/events")]
+    public void Validate_ShouldRefuseAnIpLiteralHostFromAWebsiteAsAFailureOnTheUrl(string url)
+    {
+        var error = validator.Validate(CreateSpec() with { Url = new Uri(url) });
+
+        AssertInvalid(error, nameof(PostSourceSpec.Url));
+        error!.Failures.Single().Message.Should().Contain("DNS host name").And.Contain("post source");
+    }
+
+    [Theory]
+    [InlineData("https://olx.uz:8443/events")]
+    [InlineData("https://1.2.3.4.nip.io/")]
+    [InlineData("https://xn--80aswg.xn--p1ai/")]
+    [InlineData("http://localhost/")]
+    public void Validate_ShouldAcceptADnsHostFromAWebsiteEvenWhenItLooksLikeAnAddress(string url)
+    {
+        validator.Validate(CreateSpec() with { Url = new Uri(url) }).Should().BeNull();
+    }
+
+    [Theory]
+    [InlineData("https://user:pw@olx.uz/")]
+    [InlineData("https://user@olx.uz/events")]
+    [InlineData("https://user:pw@olx.uz:8443/")]
+    [InlineData("https://user:pw@[2001:db8::1]/")]
+    public void Validate_ShouldRefuseUserInfoFromAWebsiteAsAFailureOnTheUrl(string url)
+    {
+        var error = validator.Validate(CreateSpec() with { Url = new Uri(url) });
+
+        AssertInvalid(error, nameof(PostSourceSpec.Url));
+        error!.Failures.Single().Message.Should().Contain("user information").And.Contain("post source");
+    }
+
+    [Fact]
+    public void Validate_ShouldRefuseUserInfoFromEveryType()
+    {
+        foreach (var type in Enum.GetValues<PostSourceType>())
+        {
+            var address = CreateSpec(type).Url.AbsoluteUri;
+            var withCredentials = new Uri(address.Replace("://", "://user:pw@", StringComparison.Ordinal));
+            var error = validator.Validate(CreateSpec(type) with { Url = withCredentials });
+
+            AssertInvalid(error, nameof(PostSourceSpec.Url));
+            error!.Failures.Single().Message.Should().Contain("user information", type.ToString());
+        }
+    }
+
+    [Fact]
+    public void Validate_ShouldSayPostSourceInEveryRefusal_NeverBareSource()
+    {
+        var refused = new List<ValidationError?>
+        {
+            validator.Validate(null!),
+            validator.Validate(CreateSpec() with { Name = "OLX " }),
+            validator.Validate(CreateSpec() with { Url = null! }),
+            validator.Validate(CreateSpec() with { Url = new Uri("ftp://olx.uz/") }),
+            validator.Validate(CreateSpec() with { Url = new Uri("https://user:pw@olx.uz/") }),
+            validator.Validate(CreateSpec() with { Url = new Uri("https://10.0.0.5/") }),
+            validator.Validate(CreateSpec() with { Url = new Uri("https://olx.uz/#top") }),
+            validator.Validate(CreateSpec() with { Url = new Uri("HTTPS://olx.uz/") }),
+            validator.Validate(CreateSpec() with { Url = new Uri("https://olx.uz/" + new string('p', PostSourceConstants.MaxUrlLength)) }),
+            validator.Validate(CreateSpec(PostSourceType.Telegram) with { Url = new Uri("https://t.me/s/olx_uz") }),
+            validator.Validate(CreateSpec(PostSourceType.Telegram) with { ReadMethod = PostSourceReadMethod.Api }),
+        };
+
+        refused.Should().OnlyContain(error => error != null);
+        refused.SelectMany(error => error!.Failures).Select(failure => failure.Message).Should()
+            .OnlyContain(message => !Regex.IsMatch(message, @"(?<!post )\b[Ss]ource\b"));
     }
 
     [Fact]

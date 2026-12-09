@@ -227,8 +227,7 @@ public abstract class PostDeliveryBrokerConformance
         var tenant = Value(await Registry.RegisterTenantAsync(new TenantRegistration { Slug = "posts-" + unique, Name = "Posts conformance" }));
         var source = Value(await Declarer.DeclarePostSourceAsync(new PostSourceRegistration
         {
-            Spec = PostSourceSpecs.Web(unique + ".example", PostSourceReadMethod.Sitemap),
-            PostPublisherId = await Declarer.PublisherIdAsync(unique + ".example"),
+            Spec = PostSourceSpecs.Web(unique + ".example", PostSourceReadMethod.Sitemap) with { PostPublisherKey = await Declarer.PublisherKeyAsync(unique + ".example") },
         }));
         var pipeline = Value(await Registry.DeclarePipelineAsync(new PipelineDeclaration
         {

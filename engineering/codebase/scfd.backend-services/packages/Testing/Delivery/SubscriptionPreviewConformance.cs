@@ -135,8 +135,7 @@ public abstract class SubscriptionPreviewConformance
         var tenant = Value(await Registry.RegisterTenantAsync(new TenantRegistration { Slug = "preview-" + unique, Name = "Preview conformance" }));
         var source = Value(await Declarer.DeclarePostSourceAsync(new PostSourceRegistration
         {
-            Spec = PostSourceSpecs.Web(unique + ".example", PostSourceReadMethod.Sitemap),
-            PostPublisherId = await Declarer.PublisherIdAsync(unique + ".example"),
+            Spec = PostSourceSpecs.Web(unique + ".example", PostSourceReadMethod.Sitemap) with { PostPublisherKey = await Declarer.PublisherKeyAsync(unique + ".example") },
         }));
 
         return new Context(unique, tenant.Id, source.Id);
@@ -145,8 +144,7 @@ public abstract class SubscriptionPreviewConformance
     private async Task<Guid> PostSourceAsync(Context context, string name) =>
         Value(await Declarer.DeclarePostSourceAsync(new PostSourceRegistration
         {
-            Spec = PostSourceSpecs.Web($"{name}.{context.Unique}.example", PostSourceReadMethod.Sitemap),
-            PostPublisherId = await Declarer.PublisherIdAsync($"{name}.{context.Unique}.example"),
+            Spec = PostSourceSpecs.Web($"{name}.{context.Unique}.example", PostSourceReadMethod.Sitemap) with { PostPublisherKey = await Declarer.PublisherKeyAsync($"{name}.{context.Unique}.example") },
         })).Id;
 
     /// <summary>Saves one capture whose envelope carries the Layer 1 tags, as a resolved answer would, and returns its post.</summary>

@@ -83,8 +83,7 @@ public sealed class TenantRouteGuardTests
 
     private static async Task<PostSourceRegistration> PostSource(World world, string handle) => new()
     {
-        Spec = PostSourceSpecs.Web(handle, PostSourceReadMethod.Sitemap),
-        PostPublisherId = await world.Registry.PublisherIdAsync(handle),
+        Spec = PostSourceSpecs.Web(handle, PostSourceReadMethod.Sitemap) with { PostPublisherKey = await world.Registry.PublisherKeyAsync(handle) },
     };
 
     private static T Value<T>(Result<T> result) where T : notnull => Assert.IsType<Result<T>.Success>(result).Value;

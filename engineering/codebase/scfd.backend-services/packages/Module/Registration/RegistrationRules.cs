@@ -70,7 +70,7 @@ internal static partial class RegistrationRules
             : null;
     }
 
-    /// <summary>Validates the source fields beyond its handle and the gates of a code declaration
+    /// <summary>Validates the post source fields beyond its handle and the gates of a code declaration
     /// (<see cref="ValidateDeclaredPostSource"/>).</summary>
     /// <remarks>The retention class is not checked here: the store's retention policies decide which classes are seeded,
     /// and the declaration path refuses an unseeded one when it writes the row.</remarks>
@@ -83,23 +83,22 @@ internal static partial class RegistrationRules
     }
 
     /// <summary>Holds a code declaration to the gates the removed registration handler enforced, which no caller can
-    /// pass any more: the publisher it names, its robots posture and its capability policy. Every refusal names the source
-    /// by its key and the rule.</summary>
+    /// pass any more: its robots posture and its capability policy. Every refusal names the post source by its key and the
+    /// rule.</summary>
     /// <remarks>The handler refused only callers that were not operators. A declaration has no caller, so each gate keeps its
-    /// declaration half: the source names a publisher code declared (<see cref="PublisherNamingRule"/>), reads inside
-    /// <c>robots.txt</c> with no operator to waive it (<see cref="RobotsIgnoreRule"/>), and carries only a capability policy
-    /// that passes <see cref="ValidateCapabilityPolicy"/> (<see cref="CapabilityPolicyRule"/>). The tenant-bound refusal has
-    /// nothing left to check: a declaration carries no tenant and no route takes one.</remarks>
-    /// <param name="declaration">The declared source.</param>
+    /// declaration half: the post source reads inside <c>robots.txt</c> with no operator to waive it
+    /// (<see cref="RobotsIgnoreRule"/>), and carries only a capability policy that passes <see cref="ValidateCapabilityPolicy"/>
+    /// (<see cref="CapabilityPolicyRule"/>). The publisher gate (<see cref="PublisherNamingRule"/>) is held where the broker resolves
+    /// the specification's publisher key (<see cref="PublisherNotDeclared"/>). The tenant-bound refusal has nothing left to check:
+    /// a declaration carries no tenant and no route takes one.</remarks>
+    /// <param name="declaration">The declared post source.</param>
     public static AppError? ValidateDeclaredPostSource(PostSourceRegistration declaration)
     {
         var key = declaration.Spec.Key;
 
-        if (declaration.PostPublisherId == Guid.Empty)
-            return RegistrationErrors.Invalid(BreaksRule(key, PublisherNamingRule, "A source names the publisher code declared for it."));
         if (declaration.RobotsPolicyType != RobotsPolicyType.Obey)
             return RegistrationErrors.Invalid(BreaksRule(key, RobotsIgnoreRule,
-                $"A declared source reads inside robots.txt, so its robots policy is {RobotsPolicyType.Obey}, not {declaration.RobotsPolicyType}."));
+                $"A declared post source reads inside robots.txt, so its robots policy is {RobotsPolicyType.Obey}, not {declaration.RobotsPolicyType}."));
 
         return declaration.CapabilityPolicy is { } policy && ValidateCapabilityPolicy(policy) is { } policyError
             ? RegistrationErrors.Invalid(BreaksRule(key, CapabilityPolicyRule, policyError.Message))
@@ -107,14 +106,14 @@ internal static partial class RegistrationRules
     }
 
     /// <summary>Creates the error for a declaration that names a publisher no code declared.</summary>
-    /// <param name="key">The declared source's key.</param>
-    /// <param name="postPublisherId">The identifier no publisher has.</param>
-    public static AppError PublisherNotDeclared(string key, Guid postPublisherId) =>
+    /// <param name="key">The declared post source's key.</param>
+    /// <param name="postPublisherKey">The key no publisher holds.</param>
+    public static AppError PublisherNotDeclared(string key, string postPublisherKey) =>
         AppErrorFactory.NotFound(BreaksRule(key, PublisherNamingRule,
-            $"No publisher declared in code has the id {postPublisherId}."));
+            $"No publisher declared in code has the key '{postPublisherKey}'."));
 
     private static string BreaksRule(string sourceKey, string rule, string reason) =>
-        $"The source '{sourceKey}' breaks the declaration rule '{rule}': {reason}";
+        $"The post source '{sourceKey}' breaks the declaration rule '{rule}': {reason}";
 
     /// <summary>Validates a capability policy: step keys and lanes, non-negative caps.</summary>
     public static AppError? ValidateCapabilityPolicy(CapabilityPolicy policy)
@@ -165,7 +164,7 @@ internal static partial class RegistrationRules
             if (schedule.Stage is { } stage)
             {
                 if (stage.CatalogUrl is not null)
-                    return RegistrationErrors.Invalid("Discovery entry points come from the source catalog.");
+                    return RegistrationErrors.Invalid("Discovery entry points come from the post source catalog.");
                 if (schedule.Type == WorkType.PostFollowUpCapture && stage.BatchSize is < 1 or > PipelineConstants.MaxPostFollowUpCaptureBatch)
                     return RegistrationErrors.Invalid($"The Post FollowUp Capture batch size must be 1–{PipelineConstants.MaxPostFollowUpCaptureBatch}.");
                 if (schedule.Type == WorkType.PostContentProcessing && stage.BatchSize is < 1 or > PipelineConstants.MaxItemsCap)

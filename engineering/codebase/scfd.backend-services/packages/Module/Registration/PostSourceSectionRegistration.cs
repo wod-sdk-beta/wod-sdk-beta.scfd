@@ -51,7 +51,7 @@ internal sealed class PostSourceSectionRegistration(ScfdDbContext db, IEnumerabl
 
         var descriptor = adapters.LastOrDefault(adapter => adapter.CanServe(source))?.Describe(source);
         var address = PostSourceAddress.Resolve(source, descriptor)
-            ?? throw new InvalidOperationException("The adapter's source address is invalid.");
+            ?? throw new InvalidOperationException("The adapter's post source address is invalid.");
         var scopes = await db.Pipelines.AsNoTracking().Where(row => row.PostSourceId == source.Id)
             .Select(row => row.Scope).ToListAsync(ct);
         var urls = scopes.Select(json => StoreJson.Read(json, new PipelineScope()).Url)
@@ -62,7 +62,7 @@ internal sealed class PostSourceSectionRegistration(ScfdDbContext db, IEnumerabl
             if (!Uri.TryCreate(section.Url, UriKind.Absolute, out Uri? url) || url.Scheme != Uri.UriSchemeHttps
                 || !url.IsDefaultPort || url.UserInfo.Length != 0
                 || !address.HasOrigin(url))
-                throw new InvalidOperationException("The adapter's section must be on the registered source host.");
+                throw new InvalidOperationException("The adapter's section must be on the registered post source host.");
             if (!urls.Add(section.Url.TrimEnd('/')))
                 continue;
 

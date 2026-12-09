@@ -181,24 +181,22 @@ public sealed partial class FakeRegistrationBroker(TimeProvider? time = null, IV
             return Fail<PostSourceModel>(validationError);
 
         var spec = registration.Spec;
-        if (registration.PostPublisherId == Guid.Empty)
-            return Fail<PostSourceModel>(RegistrationErrors.Invalid("A source names the publisher code declared for it."));
         var name = spec.Name.Trim();
         if (name is { Length: 0 or > PostSourceConstants.MaxNameLength })
             return Fail<PostSourceModel>(RegistrationErrors.Invalid($"The name must be 1–{PostSourceConstants.MaxNameLength} characters."));
         if (registration.RobotsPolicyType != RobotsPolicyType.Obey)
-            return Fail<PostSourceModel>(RegistrationErrors.Invalid("A declared source reads inside robots.txt: its robots policy is obey."));
+            return Fail<PostSourceModel>(RegistrationErrors.Invalid("A declared post source reads inside robots.txt: its robots policy is obey."));
         if (!SeededRetentionClasses.Contains(registration.RetentionClass))
             return Fail<PostSourceModel>(RegistrationErrors.Invalid($"The retention class '{registration.RetentionClass}' is not seeded."));
         if ((registration.CheckPolicy is { } checkPolicy && !PostSourceConstants.CheckPolicies.Contains(checkPolicy))
             || !Enum.IsDefined(registration.ModelProcessingModeType)
             || (registration.CapabilityPolicy is { } policy && !IsValid(policy)))
-            return Fail<PostSourceModel>(RegistrationErrors.Invalid("The source is malformed."));
+            return Fail<PostSourceModel>(RegistrationErrors.Invalid("The post source is malformed."));
 
         lock (gate)
         {
-            if (!publishers.Exists(publisher => publisher.Id == registration.PostPublisherId))
-                return Fail<PostSourceModel>(RegistrationErrors.PostPublisherNotFound(registration.PostPublisherId));
+            if (publishers.Find(item => item.Key == spec.PostPublisherKey) is not { } publisher)
+                return Fail<PostSourceModel>(RegistrationErrors.PostPublisherKeyNotFound(spec.PostPublisherKey));
 
             if (sources.Any(source => source.Key == spec.Key))
                 return Fail<PostSourceModel>(RegistrationErrors.PostSourceExists(spec.Key));
@@ -214,7 +212,7 @@ public sealed partial class FakeRegistrationBroker(TimeProvider? time = null, IV
                 Url = spec.Url,
                 ReadMethod = spec.ReadMethod,
                 Name = name,
-                PostPublisherId = registration.PostPublisherId,
+                PostPublisherId = publisher.Id,
                 Permission = registration.Permission,
                 ModelProcessingModeType = registration.ModelProcessingModeType,
                 RobotsPolicyType = registration.RobotsPolicyType,
@@ -273,7 +271,7 @@ public sealed partial class FakeRegistrationBroker(TimeProvider? time = null, IV
             var source = sources[index];
 
             if (update.IsPaused is not null && source.Status is not (PostSourceStatus.Active or PostSourceStatus.Paused))
-                return Fail<PostSourceModel>(AppErrorFactory.Conflict("The source cannot change its master pause while unavailable or retired."));
+                return Fail<PostSourceModel>(AppErrorFactory.Conflict("The post source cannot change its master pause while unavailable or retired."));
 
             if (update.PostPublisherId is { } postPublisherId)
             {

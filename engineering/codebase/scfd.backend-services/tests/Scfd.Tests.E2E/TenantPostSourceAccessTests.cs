@@ -102,8 +102,7 @@ public sealed class TenantPostSourceAccessTests(ScfdApiFixture fixture)
 
         return (await registry.Declarer().DeclarePostSourceAsync(new PostSourceRegistration
         {
-            Spec = PostSourceSpecs.Web(handle, PostSourceReadMethod.Sitemap),
-            PostPublisherId = await registry.Declarer().PublisherIdAsync(handle),
+            Spec = PostSourceSpecs.Web(handle, PostSourceReadMethod.Sitemap) with { PostPublisherKey = await registry.Declarer().PublisherKeyAsync(handle) },
         })).ValueOrThrow();
     }
 

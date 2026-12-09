@@ -45,8 +45,7 @@ public sealed class RentalTermsProcessingTests
         var tenant = Value(await registry.RegisterTenantAsync(new TenantRegistration { Slug = "rental-fixture", Name = "Rental fixture" }));
         var source = Value(await registry.Declarer().DeclarePostSourceAsync(new PostSourceRegistration
         {
-            Spec = PostSourceSpecs.Web("rentals.example", PostSourceReadMethod.Sitemap),
-            PostPublisherId = await registry.Declarer().PublisherIdAsync("rentals.example"),
+            Spec = PostSourceSpecs.Web("rentals.example", PostSourceReadMethod.Sitemap) with { PostPublisherKey = await registry.Declarer().PublisherKeyAsync("rentals.example") },
             IsAiAllowed = true,
         }));
         var pipeline = Value(await registry.DeclarePipelineAsync(ProcessPipeline(source.Id, null)));

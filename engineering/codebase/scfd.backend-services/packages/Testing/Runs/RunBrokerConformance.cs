@@ -418,8 +418,7 @@ public abstract class RunBrokerConformance
         string host = unique + ".example";
         var source = Value(await Declarer.DeclarePostSourceAsync(new PostSourceRegistration
         {
-            Spec = PostSourceSpecs.Web(host, PostSourceReadMethod.Sitemap),
-            PostPublisherId = await Declarer.PublisherIdAsync(host),
+            Spec = PostSourceSpecs.Web(host, PostSourceReadMethod.Sitemap) with { PostPublisherKey = await Declarer.PublisherKeyAsync(host) },
         }));
         var pipeline = Value(await Registry.DeclarePipelineAsync(new PipelineDeclaration { PostSourceId = source.Id }));
 

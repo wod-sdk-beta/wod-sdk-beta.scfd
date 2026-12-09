@@ -112,8 +112,7 @@ public sealed class RegistrationEndpointTests(ScfdApiFixture fixture)
         var declarer = new HostSourceDeclarer(fixture.Host.Services);
         var declared = (await declarer.DeclarePostSourceAsync(new PostSourceRegistration
         {
-            Spec = PostSourceSpecs.Web("https://voyage.uz/events"),
-            PostPublisherId = await declarer.PublisherIdAsync("voyage"),
+            Spec = PostSourceSpecs.Web("https://voyage.uz/events") with { PostPublisherKey = await declarer.PublisherKeyAsync("voyage") },
             CapabilityPolicy = new CapabilityPolicy
             {
                 Steps = new Dictionary<string, StepCapabilityPolicy> { ["detail"] = new() { Lane = "detail", MaxUsdPerMonth = 3 } },
@@ -247,8 +246,7 @@ public sealed class RegistrationEndpointTests(ScfdApiFixture fixture)
         var declarer = new HostSourceDeclarer(fixture.Host.Services);
         var source = (await declarer.DeclarePostSourceAsync(new PostSourceRegistration
         {
-            Spec = (PostSourceSpecs.Web("youtube.com") with { Type = PostSourceType.YouTube, Url = new Uri("https://www.youtube.com/@wowtwo") }),
-            PostPublisherId = await declarer.PublisherIdAsync("youtube.com"),
+            Spec = (PostSourceSpecs.Web("youtube.com") with { Type = PostSourceType.YouTube, Url = new Uri("https://www.youtube.com/@wowtwo") }) with { PostPublisherKey = await declarer.PublisherKeyAsync("youtube.com") },
         })).ValueOrThrow().Id;
         using var response = await admin.GetAsync($"/api/post-sources/{source}/capabilities");
         JsonElement metadata = await DataAsync(response);

@@ -52,8 +52,7 @@ public sealed class ModuleRegistrationStoreTests
 
         var source = Value(await broker.Declarer().DeclarePostSourceAsync(new PostSourceRegistration
         {
-            Spec = (PostSourceSpecs.Web("@WoWTwo") with { Type = PostSourceType.YouTube, Url = new Uri("https://www.youtube.com/@wowtwo") }),
-            PostPublisherId = await broker.Declarer().PublisherIdAsync("@WoWTwo"),
+            Spec = (PostSourceSpecs.Web("@WoWTwo") with { Type = PostSourceType.YouTube, Url = new Uri("https://www.youtube.com/@wowtwo") }) with { PostPublisherKey = await broker.Declarer().PublisherKeyAsync("@WoWTwo") },
             CheckPolicy = "none",
             CapabilityPolicy = new CapabilityPolicy { MonthUsd = 30m },
         }));
@@ -71,8 +70,7 @@ public sealed class ModuleRegistrationStoreTests
         await using var host = await ModuleHost.StartAsync();
         var source = Value(await Broker(host).Declarer().DeclarePostSourceAsync(new PostSourceRegistration
         {
-            Spec = PostSourceSpecs.Web("afisha.uz", PostSourceReadMethod.Sitemap),
-            PostPublisherId = await Broker(host).Declarer().PublisherIdAsync("afisha.uz"),
+            Spec = PostSourceSpecs.Web("afisha.uz", PostSourceReadMethod.Sitemap) with { PostPublisherKey = await Broker(host).Declarer().PublisherKeyAsync("afisha.uz") },
         }));
         var sourceTime = $"SELECT updated_at FROM scfd.post_sources WHERE id = '{source.Id}'";
         var sourceCreationTime = $"SELECT created_at FROM scfd.post_sources WHERE id = '{source.Id}'";
@@ -119,8 +117,7 @@ public sealed class ModuleRegistrationStoreTests
         var tenant = Value(await broker.RegisterTenantAsync(new TenantRegistration { Slug = "events", Name = "Events" }));
         var source = Value(await broker.Declarer().DeclarePostSourceAsync(new PostSourceRegistration
         {
-            Spec = PostSourceSpecs.Web("afisha.uz", PostSourceReadMethod.Sitemap),
-            PostPublisherId = await broker.Declarer().PublisherIdAsync("afisha.uz"),
+            Spec = PostSourceSpecs.Web("afisha.uz", PostSourceReadMethod.Sitemap) with { PostPublisherKey = await broker.Declarer().PublisherKeyAsync("afisha.uz") },
             Permission = PostSourcePermission.Restricted,
         }));
 
@@ -206,8 +203,7 @@ public sealed class ModuleRegistrationStoreTests
 
         var error = Error(await declarer.DeclarePostSourceAsync(new PostSourceRegistration
         {
-            Spec = PostSourceSpecs.Web("olx.uz", PostSourceReadMethod.Sitemap),
-            PostPublisherId = await declarer.PublisherIdAsync("olx.uz"),
+            Spec = PostSourceSpecs.Web("olx.uz", PostSourceReadMethod.Sitemap) with { PostPublisherKey = await declarer.PublisherKeyAsync("olx.uz") },
             RobotsPolicyType = RobotsPolicyType.Ignore,
         }));
 
@@ -224,8 +220,7 @@ public sealed class ModuleRegistrationStoreTests
 
         var error = Error(await declarer.DeclarePostSourceAsync(new PostSourceRegistration
         {
-            Spec = PostSourceSpecs.Web("olx.uz", PostSourceReadMethod.Sitemap),
-            PostPublisherId = await declarer.PublisherIdAsync("olx.uz"),
+            Spec = PostSourceSpecs.Web("olx.uz", PostSourceReadMethod.Sitemap) with { PostPublisherKey = await declarer.PublisherKeyAsync("olx.uz") },
             CapabilityPolicy = new CapabilityPolicy { MonthUsd = -1 },
         }));
 
@@ -235,23 +230,24 @@ public sealed class ModuleRegistrationStoreTests
     }
 
     [Fact]
-    public async Task DeclarePostSource_ShouldRefuseAPublisherNoCodeDeclared_NamingTheSourceAndTheRule()
+    public async Task DeclarePostSource_ShouldRefuseAPublisherKeyNoCodeDeclared_NamingThePostSourceTheRuleAndTheKey()
     {
         await using var host = await ModuleHost.StartAsync();
         var declarer = Broker(host).Declarer();
-        var declaration = new PostSourceRegistration
-        {
-            Spec = PostSourceSpecs.Web("olx.uz", PostSourceReadMethod.Sitemap),
-            PostPublisherId = Guid.Empty,
-        };
+        var declaration = new PostSourceRegistration { Spec = PostSourceSpecs.Web("olx.uz", PostSourceReadMethod.Sitemap) };
 
-        var none = Error(await declarer.DeclarePostSourceAsync(declaration));
-        var unknown = Error(await declarer.DeclarePostSourceAsync(declaration with { PostPublisherId = Guid.NewGuid() }));
+        var unknown = Error(await declarer.DeclarePostSourceAsync(declaration));
+        await declarer.PublisherIdAsync("other.uz");
+        var wrong = Error(await declarer.DeclarePostSourceAsync(declaration));
+        var blank = Error(await declarer.DeclarePostSourceAsync(declaration with { Spec = declaration.Spec with { PostPublisherKey = string.Empty } }));
 
-        none.Type.Should().Be(AppErrorType.Validation);
-        unknown.Type.Should().Be(AppErrorType.NotFound);
-        new[] { none, unknown }.Should().OnlyContain(error => error.Message.Contains("'olx_uz_source'") && error.Message.Contains("'publisher-naming'"));
+        blank.Type.Should().Be(AppErrorType.Validation);
+        new[] { unknown, wrong }.Should().OnlyContain(error => error.Type == AppErrorType.NotFound && error.Message.Contains("'olx_uz_source'")
+            && error.Message.Contains("'publisher-naming'") && error.Message.Contains("'olx_uz'") && error.Message.Contains("post source"));
         Value(await Broker(host).ListPostSourcesAsync()).Should().BeEmpty();
+
+        var filed = Value(await declarer.DeclarePostSourceAsync(declaration with { Spec = declaration.Spec with { PostPublisherKey = await declarer.PublisherKeyAsync("olx.uz") } }));
+        filed.PostPublisherId.Should().Be(await declarer.PublisherIdAsync("olx.uz"));
     }
 
     private static IRegistrationBroker Broker(ModuleHost host) =>

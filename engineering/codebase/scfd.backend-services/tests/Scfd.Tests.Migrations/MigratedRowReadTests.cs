@@ -96,8 +96,7 @@ public sealed class MigratedRowReadTests : IAsyncLifetime
         var tenant = (await registry.RegisterTenantAsync(new TenantRegistration { Slug = "events", Name = "Events" })).ValueOrThrow();
         var source = (await registry.Declarer().DeclarePostSourceAsync(new PostSourceRegistration
         {
-            Spec = PostSourceSpecs.Web("mstar.uz", PostSourceReadMethod.Sitemap),
-            PostPublisherId = await registry.Declarer().PublisherIdAsync("mstar.uz"),
+            Spec = PostSourceSpecs.Web("mstar.uz", PostSourceReadMethod.Sitemap) with { PostPublisherKey = await registry.Declarer().PublisherKeyAsync("mstar.uz") },
         })).ValueOrThrow();
         var pipeline = (await registry.DeclarePipelineAsync(new PipelineDeclaration
         {
@@ -291,8 +290,7 @@ public sealed class MigratedRowReadTests : IAsyncLifetime
 
         var source = (await registry.Declarer().DeclarePostSourceAsync(new PostSourceRegistration
         {
-            Spec = PostSourceSpecs.Web("mstar.uz", PostSourceReadMethod.Sitemap),
-            PostPublisherId = await registry.Declarer().PublisherIdAsync("mstar.uz"),
+            Spec = PostSourceSpecs.Web("mstar.uz", PostSourceReadMethod.Sitemap) with { PostPublisherKey = await registry.Declarer().PublisherKeyAsync("mstar.uz") },
         })).ValueOrThrow();
         var pipeline = (await registry.DeclarePipelineAsync(new PipelineDeclaration
         {
@@ -446,13 +444,11 @@ public sealed class MigratedRowReadTests : IAsyncLifetime
 
         var source = (await registry.Declarer().DeclarePostSourceAsync(new PostSourceRegistration
         {
-            Spec = PostSourceSpecs.Web("mstar.uz", PostSourceReadMethod.Sitemap),
-            PostPublisherId = await registry.Declarer().PublisherIdAsync("mstar.uz"),
+            Spec = PostSourceSpecs.Web("mstar.uz", PostSourceReadMethod.Sitemap) with { PostPublisherKey = await registry.Declarer().PublisherKeyAsync("mstar.uz") },
         })).ValueOrThrow();
         var other = (await registry.Declarer().DeclarePostSourceAsync(new PostSourceRegistration
         {
-            Spec = PostSourceSpecs.Web("other.uz", PostSourceReadMethod.Sitemap),
-            PostPublisherId = await registry.Declarer().PublisherIdAsync("other.uz"),
+            Spec = PostSourceSpecs.Web("other.uz", PostSourceReadMethod.Sitemap) with { PostPublisherKey = await registry.Declarer().PublisherKeyAsync("other.uz") },
         })).ValueOrThrow();
         var pipeline = (await registry.DeclarePipelineAsync(new PipelineDeclaration
         {
@@ -541,8 +537,7 @@ public sealed class MigratedRowReadTests : IAsyncLifetime
 
         var source = (await registry.Declarer().DeclarePostSourceAsync(new PostSourceRegistration
         {
-            Spec = PostSourceSpecs.Web("mstar.uz", PostSourceReadMethod.Sitemap),
-            PostPublisherId = await registry.Declarer().PublisherIdAsync("mstar.uz"),
+            Spec = PostSourceSpecs.Web("mstar.uz", PostSourceReadMethod.Sitemap) with { PostPublisherKey = await registry.Declarer().PublisherKeyAsync("mstar.uz") },
         })).ValueOrThrow();
         var pipeline = (await registry.DeclarePipelineAsync(new PipelineDeclaration
         {

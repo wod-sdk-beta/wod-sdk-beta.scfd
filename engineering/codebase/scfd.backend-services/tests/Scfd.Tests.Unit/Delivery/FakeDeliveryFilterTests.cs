@@ -148,8 +148,7 @@ public sealed class FakeDeliveryFilterTests
         var tenant = Value(await registry.RegisterTenantAsync(new TenantRegistration { Slug = "events", Name = "Events" }));
         var source = Value(await registry.DeclarePostSourceAsync(new PostSourceRegistration
         {
-            Spec = PostSourceSpecs.Web("fixture.example", PostSourceReadMethod.Sitemap),
-            PostPublisherId = await registry.PublisherIdAsync("fixture.example"),
+            Spec = PostSourceSpecs.Web("fixture.example", PostSourceReadMethod.Sitemap) with { PostPublisherKey = await registry.PublisherKeyAsync("fixture.example") },
         }));
         var pipeline = Value(await registry.DeclarePipelineAsync(new PipelineDeclaration
         {

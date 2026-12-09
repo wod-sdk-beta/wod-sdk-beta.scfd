@@ -428,8 +428,7 @@ public sealed class SectionImpliedTagsTests
     {
         var source = PostHost.Value(await host.Registry.Declarer().DeclarePostSourceAsync(new PostSourceRegistration
         {
-            Spec = PostSourceSpecs.Web("olx.uz", PostSourceReadMethod.Sitemap),
-            PostPublisherId = await host.Registry.Declarer().PublisherIdAsync("olx.uz"),
+            Spec = PostSourceSpecs.Web("olx.uz", PostSourceReadMethod.Sitemap) with { PostPublisherKey = await host.Registry.Declarer().PublisherKeyAsync("olx.uz") },
             CheckPolicy = "web-direct",
             ModelProcessingModeType = mode,
         }));

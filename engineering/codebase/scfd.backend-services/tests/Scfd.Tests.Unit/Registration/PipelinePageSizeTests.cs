@@ -57,8 +57,7 @@ public sealed class PipelinePageSizeTests
         var tenant = Value(await registry.RegisterTenantAsync(new() { Slug = "page-size", Name = "Page size" }));
         var source = Value(await registry.DeclarePostSourceAsync(new()
         {
-            Spec = PostSourceSpecs.Web("example.test", PostSourceReadMethod.Sitemap),
-            PostPublisherId = await registry.PublisherIdAsync("example.test"),
+            Spec = PostSourceSpecs.Web("example.test", PostSourceReadMethod.Sitemap) with { PostPublisherKey = await registry.PublisherKeyAsync("example.test") },
         }));
         var declaration = new PipelineDeclaration
         {

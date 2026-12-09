@@ -190,8 +190,7 @@ public abstract class RegistrationBrokerConformance
 
         var source = Value(await Declarer.DeclarePostSourceAsync(new PostSourceRegistration
         {
-            Spec = PostSourceSpecs.Web("https://www.mstar.uz/events?page=2"),
-            PostPublisherId = await Declarer.PublisherIdAsync("mstar_uz"),
+            Spec = PostSourceSpecs.Web("https://www.mstar.uz/events?page=2") with { PostPublisherKey = await Declarer.PublisherKeyAsync("mstar_uz") },
         }));
 
         source.Should().Match<PostSourceModel>(model => model.Url.OriginalString == "https://www.mstar.uz/events?page=2"
@@ -593,13 +592,12 @@ public abstract class RegistrationBrokerConformance
     {
         var host = $"bound-{Unique()}.example";
         var atLimit = new Uri($"https://{host}/".PadRight(PostSourceConstants.MaxUrlLength, 'p'));
-        var spec = PostSourceSpecs.Web(host) with { Url = atLimit };
-        var source = Value(await Declarer.DeclarePostSourceAsync(new PostSourceRegistration { Spec = spec, PostPublisherId = await Declarer.PublisherIdAsync(host) }));
+        var spec = PostSourceSpecs.Web(host) with { Url = atLimit, PostPublisherKey = await Declarer.PublisherKeyAsync(host) };
+        var source = Value(await Declarer.DeclarePostSourceAsync(new PostSourceRegistration { Spec = spec }));
         source.Url.Should().Be(atLimit);
         Error(await Declarer.DeclarePostSourceAsync(new PostSourceRegistration
         {
             Spec = spec with { Url = new Uri(atLimit.AbsoluteUri + "p") },
-            PostPublisherId = source.PostPublisherId,
         })).Type.Should().Be(AppErrorType.Validation);
 
         var sourceName = Unique().PadRight(RegistrationConstants.MaxNameLength, 'n');
@@ -607,37 +605,62 @@ public abstract class RegistrationBrokerConformance
         Error(await Broker.UpdatePostSourceAsync(source.Id, new PostSourceUpdate { Name = sourceName + "n" })).Type.Should().Be(AppErrorType.Validation);
     }
 
-    /// <summary>A source files under the publisher it names, whatever its handle; an unknown publisher is refused.</summary>
+    /// <summary>A post source files under the publisher its specification's key names, whatever its handle; a key no publisher holds is
+    /// refused and the refusal names the key.</summary>
     [Fact]
-    public async Task DeclarePostSource_ShouldFileItUnderTheNamedPublisher()
+    public async Task DeclarePostSource_ShouldFileItUnderThePublisherItsKeyNames()
     {
         var host = $"bare-{Guid.NewGuid():N}.example";
         var site = Value(await Declarer.DeclarePostSourceAsync(new PostSourceRegistration
         {
-            Spec = PostSourceSpecs.Web(host, PostSourceReadMethod.Sitemap),
-            PostPublisherId = await Declarer.PublisherIdAsync(host),
+            Spec = PostSourceSpecs.Web(host, PostSourceReadMethod.Sitemap) with { PostPublisherKey = await Declarer.PublisherKeyAsync(host) },
         }));
         Value(await Broker.ListPostPublishersAsync()).Single(publisher => publisher.Id == site.PostPublisherId)
             .Should().Match<PostPublisherModel>(publisher => publisher.Name == host.Replace('.', '_').Replace('-', '_'));
 
+        var siteKey = Value(await Broker.ListPostPublishersAsync()).Single(publisher => publisher.Id == site.PostPublisherId).Key;
         var channel = "t" + Guid.NewGuid().ToString("N")[..12];
         var telegram = Value(await Declarer.DeclarePostSourceAsync(new PostSourceRegistration
         {
-            Spec = PostSourceSpecs.Telegram(channel),
-            PostPublisherId = site.PostPublisherId,
+            Spec = PostSourceSpecs.Telegram(channel) with { PostPublisherKey = siteKey },
         }));
-        telegram.PostPublisherId.Should().Be(site.PostPublisherId, "the publisher a declaration names holds every source filed under it");
+        telegram.PostPublisherId.Should().Be(site.PostPublisherId, "the publisher a declaration names holds every post source filed under it");
         Value(await Broker.GetPostSourceAsync(telegram.Id)).PostPublisherId.Should().Be(site.PostPublisherId);
 
-        Error(await Declarer.DeclarePostSourceAsync(new PostSourceRegistration
+        var unknownKey = PostSourceKeys.PublisherKey($"unknown-{Unique()}");
+        var unknown = Error(await Declarer.DeclarePostSourceAsync(new PostSourceRegistration
         {
-            Spec = PostSourceSpecs.Web(host),
-            PostPublisherId = Guid.NewGuid(),
-        })).Type.Should().Be(AppErrorType.NotFound);
+            Spec = PostSourceSpecs.Web(host) with { PostPublisherKey = unknownKey },
+        }));
+        unknown.Type.Should().Be(AppErrorType.NotFound);
+        unknown.Message.Should().Contain(unknownKey, "the refusal names the key no publisher holds");
         Value(await Broker.ListPostSourcesAsync()).Where(source => source.Url.IdnHost == host).Select(source => source.Id).Should().Equal(site.Id);
     }
 
-    /// <summary>A source that names no publisher is refused: no publisher is derived from its handle.</summary>
+    /// <summary>The publisher is resolved by the key alone: a key that names no declared publisher is refused though other publishers are
+    /// declared, and one that names the second of two declared publishers files the post source under it.</summary>
+    [Fact]
+    public async Task DeclarePostSource_ShouldResolveThePublisherByItsKey_WhateverOtherPublishersExist()
+    {
+        var first = $"first-{Unique()}.example";
+        var second = $"second-{Unique()}.example";
+        var firstId = await Declarer.PublisherIdAsync(first);
+        var secondKey = await Declarer.PublisherKeyAsync(second);
+        var host = $"keyed-{Unique()}.example";
+
+        var undeclared = Error(await Declarer.DeclarePostSourceAsync(new PostSourceRegistration { Spec = PostSourceSpecs.Web(host) }));
+        undeclared.Type.Should().Be(AppErrorType.NotFound);
+        undeclared.Message.Should().Contain(PostSourceKeys.PublisherKey(host), "the refusal names the key the specification carries");
+        Value(await Broker.ListPostSourcesAsync()).Should().NotContain(source => source.Key == PostSourceKeys.SourceKey(host));
+
+        var filed = Value(await Declarer.DeclarePostSourceAsync(new PostSourceRegistration
+        {
+            Spec = PostSourceSpecs.Web(host) with { PostPublisherKey = secondKey },
+        }));
+        filed.PostPublisherId.Should().NotBe(firstId).And.Be(Value(await Broker.ListPostPublishersAsync()).Single(publisher => publisher.Key == secondKey).Id);
+    }
+
+    /// <summary>A post source whose specification names no publisher is refused: no publisher is derived from its handle.</summary>
     [Fact]
     public async Task DeclarePostSource_ShouldFail_WhenNoPublisherIsNamed()
     {
@@ -645,8 +668,7 @@ public abstract class RegistrationBrokerConformance
 
         var refused = Error(await Declarer.DeclarePostSourceAsync(new PostSourceRegistration
         {
-            Spec = PostSourceSpecs.Web(handle),
-            PostPublisherId = Guid.Empty,
+            Spec = PostSourceSpecs.Web(handle) with { PostPublisherKey = string.Empty },
         }));
 
         refused.Type.Should().Be(AppErrorType.Validation);
@@ -701,12 +723,12 @@ public abstract class RegistrationBrokerConformance
     {
         var source = await PostSourceAsync();
 
-        source.ModelProcessingModeType.Should().Be(ModelProcessingModeType.Auto, "a declared source starts with automatic processing");
+        source.ModelProcessingModeType.Should().Be(ModelProcessingModeType.Auto, "a declared post source starts with automatic processing");
 
         var manual = Value(await Broker.UpdatePostSourceAsync(source.Id, new PostSourceUpdate { ModelProcessingModeType = ModelProcessingModeType.Manual }));
 
         manual.ModelProcessingModeType.Should().Be(ModelProcessingModeType.Manual);
-        manual.IsAiAllowed.Should().BeTrue("a manual source may still reach a model on an operator run");
+        manual.IsAiAllowed.Should().BeTrue("a manual post source may still reach a model on an operator run");
         Value(await Broker.UpdatePostSourceAsync(source.Id, new PostSourceUpdate { Name = "Kept" })).ModelProcessingModeType.Should().Be(ModelProcessingModeType.Manual);
         Value(await Broker.UpdatePostSourceAsync(source.Id, new PostSourceUpdate { IsAiAllowed = false })).ModelProcessingModeType.Should().Be(ModelProcessingModeType.Off);
         Value(await Broker.UpdatePostSourceAsync(source.Id, new PostSourceUpdate { IsAiAllowed = true })).ModelProcessingModeType.Should().Be(ModelProcessingModeType.Auto);
@@ -718,16 +740,14 @@ public abstract class RegistrationBrokerConformance
 
         var registered = Value(await Declarer.DeclarePostSourceAsync(new PostSourceRegistration
         {
-            Spec = PostSourceSpecs.Web("manual.example", PostSourceReadMethod.Sitemap),
-            PostPublisherId = await Declarer.PublisherIdAsync("manual.example"),
+            Spec = PostSourceSpecs.Web("manual.example", PostSourceReadMethod.Sitemap) with { PostPublisherKey = await Declarer.PublisherKeyAsync("manual.example") },
             ModelProcessingModeType = ModelProcessingModeType.Manual,
         }));
 
         registered.ModelProcessingModeType.Should().Be(ModelProcessingModeType.Manual);
         Value(await Declarer.DeclarePostSourceAsync(new PostSourceRegistration
         {
-            Spec = PostSourceSpecs.Web("closed.example", PostSourceReadMethod.Sitemap),
-            PostPublisherId = await Declarer.PublisherIdAsync("closed.example"),
+            Spec = PostSourceSpecs.Web("closed.example", PostSourceReadMethod.Sitemap) with { PostPublisherKey = await Declarer.PublisherKeyAsync("closed.example") },
             IsAiAllowed = false,
         })).ModelProcessingModeType.Should().Be(ModelProcessingModeType.Off);
     }
@@ -792,8 +812,7 @@ public abstract class RegistrationBrokerConformance
     /// <param name="publisher">The name the publisher is known by.</param>
     protected async Task<PostSourceRegistration> PostSource(PostSourceSpec spec, string publisher) => new()
     {
-        Spec = spec,
-        PostPublisherId = await Declarer.PublisherIdAsync(publisher),
+        Spec = spec with { PostPublisherKey = await Declarer.PublisherKeyAsync(publisher) },
     };
 
     /// <summary>Declares a fresh web source.</summary>

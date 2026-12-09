@@ -265,8 +265,7 @@ public sealed class OcharoRegistryTests
         var initial = Value(await provisioner.EnsureAsync(postPublisherIds: ["afisha"]));
         var legacy = Value(await registry.DeclarePostSourceAsync(new()
         {
-            Spec = PostSourceSpecs.Instagram("www.instagram.com"),
-            PostPublisherId = await registry.PublisherIdAsync("www.instagram.com"),
+            Spec = PostSourceSpecs.Instagram("www.instagram.com") with { PostPublisherKey = await registry.PublisherKeyAsync("www.instagram.com") },
         }));
         var legacyPipeline = Value(await registry.DeclarePipelineAsync(new()
         {

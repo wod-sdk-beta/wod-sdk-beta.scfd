@@ -925,8 +925,7 @@ public sealed class PostSearchEndpointTests(ScfdApiFixture fixture)
         var host = $"search-{Guid.NewGuid():N}.example";
         var source = (await registry.Declarer().DeclarePostSourceAsync(new PostSourceRegistration
         {
-            Spec = PostSourceSpecs.Web(host, PostSourceReadMethod.Sitemap),
-            PostPublisherId = await registry.Declarer().PublisherIdAsync(host),
+            Spec = PostSourceSpecs.Web(host, PostSourceReadMethod.Sitemap) with { PostPublisherKey = await registry.Declarer().PublisherKeyAsync(host) },
         })).ValueOrThrow();
 
         return new(tenantId, source.Id, $"https://{host}/events/post");

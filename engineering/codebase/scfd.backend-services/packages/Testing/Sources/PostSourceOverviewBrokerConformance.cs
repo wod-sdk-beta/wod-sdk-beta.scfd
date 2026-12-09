@@ -1022,8 +1022,7 @@ public abstract class PostSourceOverviewBrokerConformance
     {
         var source = Value(await Declarer.DeclarePostSourceAsync(new PostSourceRegistration
         {
-            Spec = PostSourceSpecs.Web(handle, PostSourceReadMethod.Sitemap),
-            PostPublisherId = await Declarer.PublisherIdAsync(handle),
+            Spec = PostSourceSpecs.Web(handle, PostSourceReadMethod.Sitemap) with { PostPublisherKey = await Declarer.PublisherKeyAsync(handle) },
         }));
         ownPostSources.Add(source.Id);
         return source;

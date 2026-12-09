@@ -22,24 +22,28 @@ public static class RegistrationErrors
     /// <param name="keyId">The identifier no key has.</param>
     public static AppError ApiKeyNotFound(Guid keyId) => AppErrorFactory.NotFound($"No API key has the id {keyId}.");
 
-    /// <summary>Creates the error for an unknown source.</summary>
-    /// <param name="postSourceId">The identifier no source has.</param>
-    public static AppError PostSourceNotFound(Guid postSourceId) => AppErrorFactory.NotFound($"No source has the id {postSourceId}.");
+    /// <summary>Creates the error for an unknown post source.</summary>
+    /// <param name="postSourceId">The identifier no post source has.</param>
+    public static AppError PostSourceNotFound(Guid postSourceId) => AppErrorFactory.NotFound($"No post source has the id {postSourceId}.");
 
-    /// <summary>Creates the error for a source key another source already holds.</summary>
+    /// <summary>Creates the error for a post source key another post source already holds.</summary>
     /// <param name="key">The taken key.</param>
     public static AppError PostSourceExists(string key) =>
-        AppErrorFactory.Conflict($"The pool already has a source with the key '{key}'.");
+        AppErrorFactory.Conflict($"The pool already has a post source with the key '{key}'.");
 
-    /// <summary>Creates the error for an address another source of the same type already reads.</summary>
-    /// <param name="type">The source's type.</param>
+    /// <summary>Creates the error for an address another post source of the same type already reads.</summary>
+    /// <param name="type">The post source's type.</param>
     /// <param name="url">The taken address, canonical.</param>
     public static AppError PostSourceAddressTaken(PostSourceType type, string url) =>
-        AppErrorFactory.Conflict($"The pool already has a {type} source at '{url}'.");
+        AppErrorFactory.Conflict($"The pool already has a {type} post source at '{url}'.");
 
     /// <summary>Creates the error for an unknown post publisher.</summary>
     /// <param name="postPublisherId">The identifier no publisher has.</param>
     public static AppError PostPublisherNotFound(Guid postPublisherId) => AppErrorFactory.NotFound($"No post publisher has the id {postPublisherId}.");
+
+    /// <summary>Creates the error for a post publisher key no publisher holds.</summary>
+    /// <param name="postPublisherKey">The key no publisher holds.</param>
+    public static AppError PostPublisherKeyNotFound(string postPublisherKey) => AppErrorFactory.NotFound($"No post publisher has the key '{postPublisherKey}'.");
 
     /// <summary>Creates the error for an unknown pipeline.</summary>
     /// <param name="pipelineId">The identifier no pipeline has.</param>
@@ -48,5 +52,5 @@ public static class RegistrationErrors
     /// <summary>Creates the error for a pipeline identity that exists.</summary>
     /// <param name="scopeKey">The scope key both share.</param>
     public static AppError PipelineExists(string scopeKey) =>
-        AppErrorFactory.Conflict($"A pipeline over this source with the scope '{scopeKey}' exists; join it instead.");
+        AppErrorFactory.Conflict($"A pipeline over this post source with the scope '{scopeKey}' exists; join it instead.");
 }

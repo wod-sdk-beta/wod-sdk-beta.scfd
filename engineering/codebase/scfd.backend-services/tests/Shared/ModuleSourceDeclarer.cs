@@ -54,8 +54,7 @@ public sealed class HostSourceDeclarer(IServiceProvider services) : IPostSourceD
     public async Task<PostSourceModel> DeclareAsync(PostSourceSpec spec, string handle) =>
         (await DeclarePostSourceAsync(new PostSourceRegistration
         {
-            Spec = spec,
-            PostPublisherId = await this.PublisherIdAsync(handle),
+            Spec = spec with { PostPublisherKey = await this.PublisherKeyAsync(handle) },
         })).ValueOrThrow();
 
     /// <summary>Declares an own-fetch site source the way a provisioner does, under a publisher named after its handle.</summary>

@@ -172,8 +172,7 @@ public sealed class PostSourceQueryPagingTests
     private static async Task<Guid> RegisterAsync(PostSourceHost host, string handle) =>
         PostSourceHost.Value(await host.Registry.Declarer().DeclarePostSourceAsync(new PostSourceRegistration
         {
-            Spec = PostSourceSpecs.Web(handle, PostSourceReadMethod.Sitemap),
-            PostPublisherId = await host.Registry.Declarer().PublisherIdAsync(handle),
+            Spec = PostSourceSpecs.Web(handle, PostSourceReadMethod.Sitemap) with { PostPublisherKey = await host.Registry.Declarer().PublisherKeyAsync(handle) },
         })).Id;
 
     /// <summary>Saves a post a minute after the previous one, so each is first seen at its own time.</summary>

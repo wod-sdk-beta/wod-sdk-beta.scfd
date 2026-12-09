@@ -49,8 +49,7 @@ public sealed class PostSourceHostTests
         var declarer = new HostSourceDeclarer(host.Services);
         var registration = new PostSourceRegistration
         {
-            Spec = PostSourceSpecs.Web("www.afisha.uz", PostSourceReadMethod.Sitemap),
-            PostPublisherId = await declarer.PublisherIdAsync("afisha.uz"),
+            Spec = PostSourceSpecs.Web("www.afisha.uz", PostSourceReadMethod.Sitemap) with { PostPublisherKey = await declarer.PublisherKeyAsync("afisha.uz") },
             CheckPolicy = "web-direct",
             RobotsPolicyType = RobotsPolicyType.Obey,
         };
@@ -62,7 +61,7 @@ public sealed class PostSourceHostTests
             .Should().BeFalse();
 
         string listing = (await declarer.DeclarePostSourceAsync(
-            registration with { Spec = (PostSourceSpecs.Web("olx.uz") with { Type = PostSourceType.YouTube, Url = new Uri("https://www.youtube.com/@wowtwo") }) })).ValueOrThrow().Id.ToString();
+            registration with { Spec = (PostSourceSpecs.Web("olx.uz") with { Type = PostSourceType.YouTube, Url = new Uri("https://www.youtube.com/@wowtwo"), PostPublisherKey = registration.Spec.PostPublisherKey }) })).ValueOrThrow().Id.ToString();
 
         (await Data(await client.GetAsync($"/api/post-sources/{listing}/capabilities"))).GetProperty("configuration")
             .GetProperty("readinessType").GetString().Should().Be("unavailable");

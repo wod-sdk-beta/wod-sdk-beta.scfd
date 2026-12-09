@@ -55,8 +55,7 @@ public sealed class OlxPipelineTests
         Guid tenant = Value(await registry.RegisterTenantAsync(new TenantRegistration { Slug = "olx-test", Name = "OLX test" })).Id;
         Guid source = Value(await registry.Declarer().DeclarePostSourceAsync(new PostSourceRegistration
         {
-            Spec = PostSourceSpecs.Web("www.olx.uz", PostSourceReadMethod.Sitemap),
-            PostPublisherId = await registry.Declarer().PublisherIdAsync("www.olx.uz"),
+            Spec = PostSourceSpecs.Web("www.olx.uz", PostSourceReadMethod.Sitemap) with { PostPublisherKey = await registry.Declarer().PublisherKeyAsync("www.olx.uz") },
             IsAiAllowed = false,
             CheckPolicy = "web-direct",
         })).Id;
@@ -150,8 +149,7 @@ public sealed class OlxPipelineTests
         Value(await registry.RegisterTenantAsync(new TenantRegistration { Slug = "olx-test", Name = "OLX test" }));
         Guid source = Value(await registry.Declarer().DeclarePostSourceAsync(new PostSourceRegistration
         {
-            Spec = PostSourceSpecs.Web("www.olx.uz", PostSourceReadMethod.Sitemap),
-            PostPublisherId = await registry.Declarer().PublisherIdAsync("www.olx.uz"),
+            Spec = PostSourceSpecs.Web("www.olx.uz", PostSourceReadMethod.Sitemap) with { PostPublisherKey = await registry.Declarer().PublisherKeyAsync("www.olx.uz") },
             IsAiAllowed = false,
             CheckPolicy = "web-direct",
         })).Id;

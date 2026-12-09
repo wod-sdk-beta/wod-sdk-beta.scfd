@@ -14,13 +14,26 @@ public static class PostSourceDeclarerExtensions
     /// <param name="cancellationToken">The token that cancels the call.</param>
     /// <returns>The publisher's identifier.</returns>
     /// <exception cref="InvalidOperationException">Thrown when the key leaves nothing to declare with, or the declaration fails.</exception>
-    public static async Task<Guid> PublisherIdAsync(this IPostSourceDeclarer declarer, string key, CancellationToken cancellationToken = default)
+    public static async Task<Guid> PublisherIdAsync(this IPostSourceDeclarer declarer, string key, CancellationToken cancellationToken = default) =>
+        (await DeclarePublisherAsync(declarer, key, cancellationToken)).Id;
+
+    /// <summary>Declares a publisher a test names and returns its key, the one a post source's specification names to be filed under it;
+    /// the same name returns the same key.</summary>
+    /// <param name="declarer">The declarations to declare through.</param>
+    /// <param name="key">The publisher's name; any letters and digits, normalized by <see cref="PostSourceKeys.PublisherKey"/>.</param>
+    /// <param name="cancellationToken">The token that cancels the call.</param>
+    /// <returns>The publisher's key.</returns>
+    /// <exception cref="InvalidOperationException">Thrown when the name leaves nothing to declare with, or the declaration fails.</exception>
+    public static async Task<string> PublisherKeyAsync(this IPostSourceDeclarer declarer, string key, CancellationToken cancellationToken = default) =>
+        (await DeclarePublisherAsync(declarer, key, cancellationToken)).Key;
+
+    private static async Task<PostPublisherModel> DeclarePublisherAsync(IPostSourceDeclarer declarer, string key, CancellationToken cancellationToken)
     {
         var slug = PostSourceKeys.PublisherKey(key);
 
         return await declarer.DeclarePostPublisherAsync(new PostPublisherSpec { Logo = PostPublisherTestLogo.Svg, Key = slug, Name = slug, Description = $"The publisher {slug}." }, cancellationToken)
             is Result<PostPublisherModel>.Success { Value: var publisher }
-            ? publisher.Id
+            ? publisher
             : throw new InvalidOperationException($"The publisher '{slug}' was not declared.");
     }
 }
