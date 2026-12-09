@@ -23,7 +23,7 @@ const source: PostSourceOverviewModel = {
   name: 'Bakery site',
   handle: 'bakery.example',
   family: 'site',
-  state: 'healthy',
+  status: 'healthy',
   newPostsDaily: [],
   sections: [],
   health: { hostKey: 'bakery.example', minDelayMs: 5000, consecutiveFailures: 0 },

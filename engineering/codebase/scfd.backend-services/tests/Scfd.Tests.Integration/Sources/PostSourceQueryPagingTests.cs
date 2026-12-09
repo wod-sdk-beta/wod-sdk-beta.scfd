@@ -7,6 +7,7 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources.Readers;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources.Enums;
 using WoW.Two.Sdk.Beta.Be.Scfd.Posts.Enums;
+using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostSources.Enums;
 
 namespace Scfd.Tests.Integration.Sources;
 
@@ -30,9 +31,9 @@ public sealed class PostSourceQueryPagingTests
         var a = await SaveAsync(host, source, "a-event", "2026-11-05");
         var b = await SaveAsync(host, source, "b-listing", "2026-11-07", envelope => envelope with
         {
-            Kind = PostKind.Listing, Language = new PostLanguage { Code = "uz" },
+            Type = PostType.Listing, Language = new PostLanguage { Code = "uz" },
         });
-        var c = await SaveAsync(host, source, "c-news", null, envelope => envelope with { Kind = PostKind.News });
+        var c = await SaveAsync(host, source, "c-news", null, envelope => envelope with { Type = PostType.News });
         var d = await SaveAsync(host, source, "d-unsure", "2026-11-01", envelope => envelope with { Text = "A coat in green velvet" });
         var e = await SaveAsync(host, source, "e-gone", "2026-11-06");
         var f = await SaveAsync(host, source, "f-retagged", "2026-11-03");
@@ -46,7 +47,7 @@ public sealed class PostSourceQueryPagingTests
         {
             PostSourceHost.Value(await host.Posts.ObserveLinkAsync(source, new LinkObservation
             {
-                ExternalKey = "e-gone", Signal = LinkSignal.StrongNegative, Reason = "direct_404", HttpStatus = 404,
+                ExternalKey = "e-gone", SignalType = LinkSignalType.StrongNegative, Reason = "direct_404", HttpStatus = 404,
             }));
             host.Clock.Advance(TimeSpan.FromHours(6));
         }
@@ -92,7 +93,7 @@ public sealed class PostSourceQueryPagingTests
                 "a list item is the post the one-post read returns");
         shown.Single(post => post.PostId == f).Tags.Should().Match<ProcessedTagsModel>(tags => tags.SubjectType == PostSubjectType.Listing && tags.IsCurrent);
         shown.Single(post => post.PostId == g).Url.Should().Be($"https://{Handle}/g-kept", "a merged post shows its first link");
-        shown.Single(post => post.PostId == e).Should().Match<PostSourceProcessedPostModel>(post => post.State == PostState.Gone && post.GoneAt != null);
+        shown.Single(post => post.PostId == e).Should().Match<PostSourceProcessedPostModel>(post => post.Status == PostStatus.Gone && post.GoneAt != null);
         shown.Single(post => post.PostId == a).Tags.Domains.Should().Equal(
             new ProcessedDomainModel("style-fashion/womens-fashion", "Women's Fashion", true), new ProcessedDomainModel("zz-unknown", "zz-unknown", false));
         shown.Select(post => post.PostId).Should().NotContain([h, untagged, failed, foreign]);
@@ -128,25 +129,25 @@ public sealed class PostSourceQueryPagingTests
     {
         await using var host = await PostSourceHost.StartAsync(DayOne);
         var source = await RegisterAsync(host, Handle);
-        (string Name, PostKind Kind, string? Start, string? End, bool IsInline, EventTiming? Timing)[] posts =
+        (string Name, PostType Kind, string? Start, string? End, bool IsInline, EventTimingType? Timing)[] posts =
         [
-            ("finished", PostKind.Event, "2026-11-01", "2026-11-02", false, EventTiming.Finished),
-            ("ongoing", PostKind.Event, "2026-11-08", "2026-11-12", false, EventTiming.Ongoing),
-            ("range", PostKind.Event, "2026-11-08", "2026-11-11", true, EventTiming.Ongoing),
-            ("range-over", PostKind.Event, "2026-11-01", "2026-11-03", true, EventTiming.Finished),
-            ("open", PostKind.Event, "2026-11-05", null, false, EventTiming.EndUnknown),
-            ("upcoming", PostKind.Event, "2026-12-01", null, false, EventTiming.Upcoming),
-            ("undated", PostKind.Event, null, null, false, EventTiming.Undated),
-            ("news", PostKind.News, "2026-11-08", null, false, null),
+            ("finished", PostType.Event, "2026-11-01", "2026-11-02", false, EventTimingType.Finished),
+            ("ongoing", PostType.Event, "2026-11-08", "2026-11-12", false, EventTimingType.Ongoing),
+            ("range", PostType.Event, "2026-11-08", "2026-11-11", true, EventTimingType.Ongoing),
+            ("range-over", PostType.Event, "2026-11-01", "2026-11-03", true, EventTimingType.Finished),
+            ("open", PostType.Event, "2026-11-05", null, false, EventTimingType.EndUnknown),
+            ("upcoming", PostType.Event, "2026-12-01", null, false, EventTimingType.Upcoming),
+            ("undated", PostType.Event, null, null, false, EventTimingType.Undated),
+            ("news", PostType.News, "2026-11-08", null, false, null),
         ];
         foreach (var (name, kind, start, end, isInline, _) in posts)
         {
             var dates = new List<PostDate>();
             if (start is not null)
-                dates.Add(new() { Role = DateRole.Start, Value = start, End = isInline ? end : null, Precision = DatePrecision.Day });
+                dates.Add(new() { RoleType = DateRoleType.Start, Value = start, End = isInline ? end : null, PrecisionLevel = DatePrecisionLevel.Day });
             if (end is not null && !isInline)
-                dates.Add(new() { Role = DateRole.End, Value = end, Precision = DatePrecision.Day });
-            await SaveAsync(host, source, name, null, envelope => envelope with { Kind = kind, Dates = dates });
+                dates.Add(new() { RoleType = DateRoleType.End, Value = end, PrecisionLevel = DatePrecisionLevel.Day });
+            await SaveAsync(host, source, name, null, envelope => envelope with { Type = kind, Dates = dates });
         }
 
         var shown = new List<PostSourcePostModel>();
@@ -154,25 +155,25 @@ public sealed class PostSourceQueryPagingTests
         do
         {
             var page = PostSourceHost.Value(await host.Overview.QueryPostSourcePostsAsync(source,
-                new PostSourcePostQuery { Sort = PostSourcePostSort.Collected, Limit = 3, Cursor = cursor }));
+                new PostSourcePostQuery { SortType = PostSourcePostSortType.Collected, Limit = 3, Cursor = cursor }));
             shown.AddRange(page.Items);
             cursor = page.NextCursor;
         }
         while (cursor is not null);
 
-        shown.Select(post => (post.Title, post.EventTiming)).Should().BeEquivalentTo(posts.Select(post => (post.Name, post.Timing)));
+        shown.Select(post => (post.Title, post.EventTimingType)).Should().BeEquivalentTo(posts.Select(post => (post.Name, post.Timing)));
         shown.Single(post => post.Title == "range").Should().Match<PostSourcePostModel>(post => post.StartsAt == "2026-11-08" && post.EndsAt == "2026-11-11");
         shown.Single(post => post.Title == "ongoing").EndsAt.Should().Be("2026-11-12");
         var exact = PostSourceHost.Value(await host.Overview.QueryPostSourcePostsAsync(source,
             new PostSourcePostQuery { PostId = shown.Single(post => post.Title == "open").PostId, Limit = 1 }));
-        exact.Items.Should().ContainSingle().Which.EventTiming.Should().Be(EventTiming.EndUnknown);
+        exact.Items.Should().ContainSingle().Which.EventTimingType.Should().Be(EventTimingType.EndUnknown);
     }
 
     private static async Task<Guid> RegisterAsync(PostSourceHost host, string handle) =>
         PostSourceHost.Value(await host.Registry.Declarer().DeclarePostSourceAsync(new PostSourceRegistration
         {
-            Family = PostSourceFamily.Site, PostPublisherId = await host.Registry.Declarer().PublisherIdAsync(handle), Handle = handle,
-            Posture = PostSourcePosture.OwnFetch,
+            Spec = PostSourceSpecs.FromLegacy(PostSourceFamily.Site, handle),
+            PostPublisherId = await host.Registry.Declarer().PublisherIdAsync(handle),
         })).Id;
 
     /// <summary>Saves a post a minute after the previous one, so each is first seen at its own time.</summary>
@@ -182,7 +183,7 @@ public sealed class PostSourceQueryPagingTests
         host.Clock.Advance(TimeSpan.FromMinutes(1));
         var envelope = PostSourceHost.Envelope(name, name) with
         {
-            PostedAt = posted is null ? null : new PostTimestamp { Value = posted, Precision = DatePrecision.Day },
+            PostedAt = posted is null ? null : new PostTimestamp { Value = posted, PrecisionLevel = DatePrecisionLevel.Day },
         };
         return PostSourceHost.Value(await host.Posts.SaveCaptureAsync(source, null, host.Capture(handle, name, name),
             shape is null ? envelope : shape(envelope))).Post.Id;
@@ -192,7 +193,7 @@ public sealed class PostSourceQueryPagingTests
     private static Task<int> TagAsync(PostSourceHost host, Guid post, string? type, DateTimeOffset at, string status = "done",
         bool current = true, string domains = "[]") =>
         host.ExecuteAsync($"""
-            INSERT INTO scfd.post_tags(post_id,content_hash,revision,prompt_version,model,subject_type,domains,timeframe,
+            INSERT INTO scfd.post_tags(post_id,content_hash,revision,prompt_version,model,subject_type,domains,timeframe_type,
                 status,error,created_at)
             SELECT p.id,CASE WHEN @current THEN {Hash} ELSE sha256(convert_to('earlier ' || p.id::text,'UTF8')) END,p.revision,
                 1,'anthropic/claude-haiku-5-5',NULLIF(@type,''),CAST(@domains AS jsonb),CASE WHEN @status='done' THEN 'upcoming' END,

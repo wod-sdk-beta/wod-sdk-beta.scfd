@@ -7,6 +7,7 @@ using WoW.Two.Sdk.Beta.Be.Foundation.Results;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module;
 using WoW.Two.Sdk.Beta.Be.Scfd.Registration;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
+using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostSources.Enums;
 
 namespace Scfd.Tests.Integration.Store;
 
@@ -33,7 +34,7 @@ public sealed class StoreBootTests
             "055-post-source-publisher-required", "056-drop-post-source-defaults", "057-update-times", "058-declared-flag",
             "059-publisher-snake-keys",
             "060-publisher-update-time-required", "061-drop-post-embeddings", "062-resource-usage", "063-capture-retention",
-            "064-capture-scrub-index", "065-drop-capture-expiry-index", "066-payload-stage-kinds", "067-flag-and-update-names", "068-subject-type-values", "069-predicate-and-update-keys", "070-stored-predicate-and-update-names", "071-post-update-and-result-names", "072-saved-reading-listing-names", "073-drop-link-reading-ai", "074-reader-evidence-names", "075-opengraph-reader-keys", "076-publisher-description-required", "077-post-publisher-logo", "078-publisher-registration-flag", "079-source-asset-uuid-v7");
+            "064-capture-scrub-index", "065-drop-capture-expiry-index", "066-payload-stage-kinds", "067-flag-and-update-names", "068-subject-type-values", "069-predicate-and-update-keys", "070-stored-predicate-and-update-names", "071-post-update-and-result-names", "072-saved-reading-listing-names", "073-drop-link-reading-ai", "074-reader-evidence-names", "075-opengraph-reader-keys", "076-publisher-description-required", "077-post-publisher-logo", "078-publisher-registration-flag", "079-source-asset-uuid-v7", "080-enum-member-names");
         second.Should().BeEmpty();
         (await host.ScalarAsync<long>("SELECT count(*) FROM scfd_migration_history")).Should().Be(first.Count);
         (await host.ScalarAsync<bool>("SELECT EXISTS (SELECT 1 FROM pg_extension WHERE extname = 'pg_trgm')")).Should().BeTrue();
@@ -49,18 +50,22 @@ public sealed class StoreBootTests
         var broker = scope.ServiceProvider.GetRequiredService<IRegistrationBroker>();
         var registered = (await broker.Declarer().DeclarePostSourceAsync(new PostSourceRegistration
         {
-            Family = PostSourceFamily.Site, PostPublisherId = await broker.Declarer().PublisherIdAsync("enums.example"), Handle = "enums.example", Posture = PostSourcePosture.LicensedProvider,
+            Spec = PostSourceSpecs.FromLegacy(PostSourceFamily.Site, "enums.example"),
+            PostPublisherId = await broker.Declarer().PublisherIdAsync("enums.example"),
         })).ValueOrThrow();
-        var read = (await broker.GetPostSourceAsync(registered.Id)).ValueOrThrow();
-        (read.Family, read.Posture, read.State).Should().Be((PostSourceFamily.Site, PostSourcePosture.LicensedProvider, PostSourceState.Active));
-
+        // A specification maps to own fetch, intake or official; the multi-word label is written to the row directly.
         var dataSource = host.Services.GetRequiredKeyedService<NpgsqlDataSource>(ScfdModuleConstants.ServiceKey);
-        await using var command = dataSource.CreateCommand("SELECT posture, state, family::text FROM scfd.post_sources WHERE family = $1");
+        await using (var update = dataSource.CreateCommand($"UPDATE scfd.post_sources SET posture = 'licensed_provider' WHERE id = '{registered.Id}'"))
+            await update.ExecuteNonQueryAsync();
+        var read = (await broker.GetPostSourceAsync(registered.Id)).ValueOrThrow();
+        (read.Family, read.Posture, read.Status).Should().Be((PostSourceFamily.Site, PostSourcePosture.LicensedProvider, PostSourceStatus.Active));
+
+        await using var command = dataSource.CreateCommand("SELECT posture, status, family::text FROM scfd.post_sources WHERE family = $1");
         command.Parameters.Add(new NpgsqlParameter<PostSourceFamily> { TypedValue = PostSourceFamily.Site });
         await using var reader = await command.ExecuteReaderAsync();
         (await reader.ReadAsync()).Should().BeTrue();
         reader.GetFieldValue<PostSourcePosture>(0).Should().Be(PostSourcePosture.LicensedProvider);
-        reader.GetFieldValue<PostSourceState>(1).Should().Be(PostSourceState.Active);
+        reader.GetFieldValue<PostSourceStatus>(1).Should().Be(PostSourceStatus.Active);
         reader.GetString(2).Should().Be("site");
     }
 
@@ -113,7 +118,7 @@ public sealed class StoreBootTests
             WITH publisher AS (INSERT INTO scfd.post_publishers (id, key, name, description, created_at, updated_at, is_registered)
                                VALUES (gen_random_uuid(), 'mstar_uz', 'mstar.uz', 'The mstar.uz site.', now(), now(), true) RETURNING id),
                  source AS (INSERT INTO scfd.post_sources (id, family, handle, posture, state_since, created_at, post_publisher_id,
-                     permission, robots_policy, authority, retention_class, capability_policy, state, model_processing, is_declared)
+                     permission, robots_policy_type, authority, retention_class, capability_policy, status, model_processing_mode_type, is_declared)
                             VALUES (gen_random_uuid(), 'site', 'mstar.uz', 'own_fetch', now(), now(), (SELECT id FROM publisher),
                      'open', 'obey', 50, 'standard', jsonb_build_object(), 'active', 'off', true) RETURNING id),
                  capture AS (INSERT INTO scfd.captures (id, post_source_id, captured_at, request_url, final_url, posture, raw_hash, content_hash, retention_class)

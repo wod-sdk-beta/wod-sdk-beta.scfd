@@ -48,9 +48,9 @@ internal sealed partial class ModulePostSourceOverviewBroker(
         await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
         var lastRuns = await PostgresPostSourceOverviewReadRepository.LastRunsAsync(connection, cancellationToken);
         // The state still weighs the newest collection or processing run; the last collects count only the details runs.
-        var lastCollections = await PostgresPostSourceOverviewReadRepository.LastPostFollowUpCapturesAsync(connection, CollectionKinds, successful: false, cancellationToken);
-        var lastPostFollowUpCaptures = await PostgresPostSourceOverviewReadRepository.LastPostFollowUpCapturesAsync(connection, PostSourceCollectionSelection.DetailsKinds, successful: false, cancellationToken);
-        var lastSuccessfulPostFollowUpCaptures = await PostgresPostSourceOverviewReadRepository.LastPostFollowUpCapturesAsync(connection, PostSourceCollectionSelection.DetailsKinds, successful: true, cancellationToken);
+        var lastCollections = await PostgresPostSourceOverviewReadRepository.LastPostFollowUpCapturesAsync(connection, CollectionTypes, successful: false, cancellationToken);
+        var lastPostFollowUpCaptures = await PostgresPostSourceOverviewReadRepository.LastPostFollowUpCapturesAsync(connection, PostSourceCollectionSelection.DetailsTypes, successful: false, cancellationToken);
+        var lastSuccessfulPostFollowUpCaptures = await PostgresPostSourceOverviewReadRepository.LastPostFollowUpCapturesAsync(connection, PostSourceCollectionSelection.DetailsTypes, successful: true, cancellationToken);
         var active = await PostgresPostSourceOverviewReadRepository.ActivePostSourcesAsync(connection, cancellationToken);
         var daily = await PostgresPostSourceOverviewReadRepository.DailyAsync(connection, now, cancellationToken);
         var (postSourcePosts, sectionPosts) = await PostgresPostSourceOverviewReadRepository.PostCountsAsync(connection, cancellationToken);
@@ -99,9 +99,9 @@ internal sealed partial class ModulePostSourceOverviewBroker(
                 CatalogKey = source.CatalogKey,
                 FaviconUrl = favicons.TryGetValue(source.Id, out Guid icon) ? PostSourceRouteConstants.AssetUrl(source.Id, icon) : null,
                 PostPublisherId = source.PostPublisherId,
-                State = readable ? PostSourceOverviewRules.State(active.Contains(source.Id), health, lastCollection, sections, stages)
-                    : source.State == PostSourceState.Paused ? PostSourceCollectionState.Idle : PostSourceCollectionState.NeedsAttention,
-                PostSourceState = source.State,
+                Status = readable ? PostSourceOverviewRules.State(active.Contains(source.Id), health, lastCollection, sections, stages)
+                    : source.Status == PostSourceStatus.Paused ? PostSourceCollectionStatus.Idle : PostSourceCollectionStatus.NeedsAttention,
+                PostSourceStatus = source.Status,
                 Permission = source.Permission,
                 LastPostFollowUpCapture = lastPostFollowUpCaptures.GetValueOrDefault(source.Id),
                 LastSuccessfulPostFollowUpCapture = lastSuccessfulPostFollowUpCaptures.GetValueOrDefault(source.Id),
@@ -180,11 +180,11 @@ internal sealed partial class ModulePostSourceOverviewBroker(
             Name = pipeline.Name,
             Url = string.IsNullOrWhiteSpace(pipeline.Scope.Url) ? null : pipeline.Scope.Url,
             IsCollecting = collecting,
-            IsPaused = pipeline.State == PipelineState.Paused,
-            PostFollowUpCaptureKind = readable ? PostSourceCollectionSelection.ManualKind(pipeline) : null,
-            NextWorkKind = next?.Kind,
-            CaptureEvery = PostSourceOverviewRules.Enabled(pipeline, WorkKind.Capture)?.Every,
-            CheckEvery = PostSourceOverviewRules.Enabled(pipeline, WorkKind.Check)?.Every,
+            IsPaused = pipeline.Status == PipelineStatus.Paused,
+            PostFollowUpCaptureType = readable ? PostSourceCollectionSelection.ManualKind(pipeline) : null,
+            NextWorkType = next?.Type,
+            CaptureEvery = PostSourceOverviewRules.Enabled(pipeline, WorkType.Capture)?.Every,
+            CheckEvery = PostSourceOverviewRules.Enabled(pipeline, WorkType.Check)?.Every,
             MaxPages = pipeline.Limits.MaxPages,
             LastRun = lastRuns.GetValueOrDefault(pipeline.Id),
             NextDueAt = next?.NextDueAtUtc,
@@ -195,6 +195,6 @@ internal sealed partial class ModulePostSourceOverviewBroker(
 
     /// <summary>Holds the collection and processing work (<see cref="PostSourceCollectionSelection.IsCollection"/>) whose newest run
     /// decides the state.</summary>
-    private static readonly WorkKind[] CollectionKinds = [.. Enum.GetValues<WorkKind>().Where(PostSourceCollectionSelection.IsCollection)];
+    private static readonly WorkType[] CollectionTypes = [.. Enum.GetValues<WorkType>().Where(PostSourceCollectionSelection.IsCollection)];
 
 }

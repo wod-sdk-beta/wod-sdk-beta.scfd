@@ -8,6 +8,7 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Sources.Readers;
 using WoW.Two.Sdk.Beta.Be.Scfd.Registration;
 using WoW.Two.Sdk.Beta.Be.Scfd.Search;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
+using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostSources.Enums;
 using WoW.Two.Sdk.Beta.Be.Scfd.Tenants;
 using WoW.Two.Sdk.Beta.Be.Scfd.Testing.Registration;
 using Xunit;
@@ -62,8 +63,9 @@ public abstract class ScfdReadBrokerConformance
     private async Task<PostSourceModel> RegisterPostSourceAsync(string name, PostSourcePermission permission) =>
         (await Declarer.DeclarePostSourceAsync(new PostSourceRegistration
         {
-            Family = PostSourceFamily.Site, PostPublisherId = await Declarer.PublisherIdAsync($"{name}.example"), Handle = $"{name}.example", Permission = permission,
-            Posture = PostSourcePosture.OwnFetch,
+            Spec = PostSourceSpecs.FromLegacy(PostSourceFamily.Site, $"{name}.example"),
+            PostPublisherId = await Declarer.PublisherIdAsync($"{name}.example"),
+            Permission = permission,
         })).ValueOrThrow();
 
     private async Task<Guid> SaveAsync(PostSourceModel source, string slug, string title, DateTimeOffset published)
@@ -77,9 +79,9 @@ public abstract class ScfdReadBrokerConformance
         };
         var post = new PostEnvelope
         {
-            Title = title, Text = text, Kind = PostKind.Event,
-            Dates = [new() { Role = DateRole.Start, Value = published.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture),
-                Precision = DatePrecision.Day }],
+            Title = title, Text = text, Type = PostType.Event,
+            Dates = [new() { RoleType = DateRoleType.Start, Value = published.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture),
+                PrecisionLevel = DatePrecisionLevel.Day }],
             Extraction = new ExtractionStamp { NormVersion = "test@1", RulesVersion = "test@1" },
         };
 

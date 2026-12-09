@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { createDemoScfdClient } from '../src/integration/demo/CreateDemoScfdClient';
-import { RunReason } from '@wow-two-beta/fe-scfd/contracts';
+import { RunReasonType } from '@wow-two-beta/fe-scfd/contracts';
 
 describe('standalone demo client', () => {
   it('edits sections, runs collections and pulls delivery without calling a backend or real source', async () => {
@@ -10,7 +10,7 @@ describe('standalone demo client', () => {
     if (!pipelines.ok) throw new Error('Demo pipelines missing');
     const original = pipelines.value[0]!;
     const metadata = await api.getPostSourceCapabilities(original.postSourceId);
-    expect(metadata.ok && metadata.value.configuration.readiness).toBe('ready');
+    expect(metadata.ok && metadata.value.configuration.readinessType).toBe('ready');
     const saved = await api.updatePipeline(original.id, {
       name: 'Edited synthetic section',
       scope: original.scope,
@@ -44,7 +44,7 @@ describe('standalone demo client', () => {
     const afisha = overview.value[0]!;
     expect(afisha).toMatchObject({
       name: 'Afisha.uz',
-      state: 'healthy',
+      status: 'healthy',
       lastPostFollowUpCapture: { status: 'partial', newPosts: 4 },
     });
     expect(afisha.newPostsDaily).toHaveLength(14);
@@ -56,17 +56,17 @@ describe('standalone demo client', () => {
     if (!posts.ok) throw new Error('Demo posts missing');
     expect(posts.value).toHaveLength(15);
     // News, listing and gone posts give every general filter and the Deleted sort something to show.
-    expect(new Set(posts.value.map((post) => post.kind))).toEqual(new Set(['event', 'news', 'listing']));
-    expect(posts.value.filter((post) => post.state === 'gone')).toHaveLength(3);
+    expect(new Set(posts.value.map((post) => post.type))).toEqual(new Set(['event', 'news', 'listing']));
+    expect(posts.value.filter((post) => post.status === 'gone')).toHaveLength(3);
     expect(posts.value.filter((row) => row.imageUrl)).toHaveLength(7);
     expect(posts.value.slice(0, 2)).toMatchObject([
-      { kind: 'event', startsAt: '2025-11-18', endsAt: '2025-11-18', postedAt: '2025-11-01' },
-      { kind: 'event', startsAt: '2026-03-05', endsAt: '2027-06-10', postedAt: '2026-07-21' },
+      { type: 'event', startsAt: '2025-11-18', endsAt: '2025-11-18', postedAt: '2025-11-01' },
+      { type: 'event', startsAt: '2026-03-05', endsAt: '2027-06-10', postedAt: '2026-07-21' },
     ]);
     const fashionShow = posts.value.find((row) => row.title === 'Показ мод The Fashion Show Line 2026')!;
     expect(fashionShow.imageUrl).toMatch(/^data:image\/svg\+xml/);
     const show = await api.getPost(fashionShow.postId);
-    expect(show.ok && show.value.base.media?.filter((item) => item.kind === 'image')).toHaveLength(3);
+    expect(show.ok && show.value.base.media?.filter((item) => item.type === 'image')).toHaveLength(3);
     const revisions = await api.listPostRevisions(fashionShow.postId);
     expect(revisions.ok && revisions.value.map((row) => row.updatedFields)).toEqual([['location'], ['created']]);
     const reading = await api.setPostSourceReading(afisha.postSourceId, { minDelayMs: 10000 });
@@ -100,12 +100,12 @@ describe('standalone demo client', () => {
     };
 
     const entries = await read();
-    const ofState = (state: string) => entries.filter((entry) => entry.state === state);
+    const ofState = (state: string) => entries.filter((entry) => entry.status === state);
     expect(ofState('on')).toHaveLength(7);
     expect(ofState('new')).toHaveLength(5);
     expect(ofState('off')).toHaveLength(1);
-    expect(ofState('new').filter((entry) => entry.kind === 'events')).toHaveLength(3);
-    expect(ofState('new').filter((entry) => entry.kind === 'listings')).toHaveLength(2);
+    expect(ofState('new').filter((entry) => entry.type === 'events')).toHaveLength(3);
+    expect(ofState('new').filter((entry) => entry.type === 'listings')).toHaveLength(2);
     expect(ofState('new').every((entry) => entry.postSources.length === 0 && entry.hosts.length > 0)).toBe(true);
     expect(ofState('on').flatMap((entry) => entry.postSources)).toHaveLength(12);
     const off = ofState('off')[0]!;
@@ -126,21 +126,21 @@ describe('standalone demo client', () => {
     expect(registered.value.filter((source) => source.isTurnedOn)).toHaveLength(12);
 
     const back = await api.setCatalogPostSourceTurnedOn(off.key, true);
-    expect(back.ok && back.value.state).toBe('on');
+    expect(back.ok && back.value.status).toBe('on');
     expect(await overview()).toHaveLength(13);
 
     const birbir = ofState('new').find((entry) => entry.key === 'marketplace.birbir_uz')!;
     const setUp = await api.setCatalogPostSourceTurnedOn(birbir.key, true);
-    expect(setUp.ok && setUp.value.state).toBe('on');
+    expect(setUp.ok && setUp.value.status).toBe('on');
     expect(setUp.ok && setUp.value.postSources.map((source) => source.name)).toEqual(['birbir.uz']);
     const withSetUp = await overview();
     expect(withSetUp).toHaveLength(14);
     expect(withSetUp.find((source) => source.name === 'birbir.uz')?.catalogKey).toBe(birbir.key);
 
     const afisha = await api.setCatalogPostSourceTurnedOn('ocharo.afisha', false);
-    expect(afisha.ok && afisha.value.state).toBe('off');
+    expect(afisha.ok && afisha.value.status).toBe('off');
     expect(await overview()).toHaveLength(11);
-    expect((await read()).filter((entry) => entry.state !== 'on')).toHaveLength(5);
+    expect((await read()).filter((entry) => entry.status !== 'on')).toHaveLength(5);
     const missing = await api.setCatalogPostSourceTurnedOn('ocharo.unknown', true);
     expect(!missing.ok && missing.failure.status).toBe(404);
   });
@@ -178,7 +178,9 @@ describe('standalone demo client', () => {
 
     expect(whole.counts.all).toBe(whole.totalCount);
     expect(whole.counts.pipelines.reduce((sum, pipeline) => sum + pipeline.all, 0)).toBe(whole.counts.all);
-    expect(whole.items.find((run) => run.completionReason === RunReason.PageLimit)?.isAttentionNeeded).toBe(false);
+    expect(whole.items.find((run) => run.completionReasonType === RunReasonType.PageLimit)?.isAttentionNeeded).toBe(
+      false,
+    );
     const attention = await read({ isAttentionNeeded: true });
     expect(attention.items.length).toBeGreaterThan(0);
     expect(attention.items.every((run) => run.isAttentionNeeded && run.status === 'failed')).toBe(true);
@@ -210,7 +212,7 @@ describe('standalone demo client', () => {
     const pipeline = pipelines.value[0]!;
     await first.setPipelinePaused(pipeline.id, true);
     const untouched = await second.listPipelines();
-    expect(untouched.ok && untouched.value[0]?.state).toBe('active');
+    expect(untouched.ok && untouched.value[0]?.status).toBe('active');
     const controller = new AbortController();
     controller.abort();
     expect((await first.listPostSources(controller.signal)).ok).toBe(false);
@@ -233,15 +235,15 @@ describe('standalone demo client', () => {
     expect(flash?.tags.answer).toMatchObject({ model: 'gemini-2.5-flash' });
     expect(typeof flash?.tags.answer.inputTokens).toBe('number');
     expect(typeof flash?.tags.answer.outputTokens).toBe('number');
-    expect(processed.value.items.every((post) => !!post.state && !!post.kind && !!post.pipelineId)).toBe(true);
+    expect(processed.value.items.every((post) => !!post.status && !!post.type && !!post.pipelineId)).toBe(true);
     expect(new Set(processed.value.items.map((post) => post.language))).toEqual(new Set(['ru', 'en']));
     const show = processed.value.items.find((post) => post.title.startsWith('Показ мод'));
-    expect(show).toMatchObject({ kind: 'event', language: 'ru', postedAt: '2026-10-14T09:00:00Z' });
+    expect(show).toMatchObject({ type: 'event', language: 'ru', postedAt: '2026-10-14T09:00:00Z' });
     expect(show?.imageUrl).toBeTruthy();
-    const events = await api.queryPostSourceProcessed!(afisha, { filters: { type: ['event'] }, sort: 'collected' });
+    const events = await api.queryPostSourceProcessed!(afisha, { filters: { type: ['event'] }, sortType: 'collected' });
     if (!events.ok) throw new Error('Demo processed query failed');
     expect(events.value.items.length).toBeGreaterThan(0);
-    expect(events.value.items.every((post) => post.kind === 'event')).toBe(true);
+    expect(events.value.items.every((post) => post.type === 'event')).toBe(true);
     expect(events.value.matched).toBe(events.value.items.length);
     expect(events.value.total).toBe(processed.value.total);
     expect(events.value.facets.map((facet) => facet.key)).toEqual(['type', 'section', 'language', 'availability']);
@@ -251,7 +253,7 @@ describe('standalone demo client', () => {
     const opened = await api.getPostSourceProcessedPost!(afisha, show!.postId);
     if (!opened.ok) throw new Error('Demo processed post missing');
     expect(opened.value.post).toEqual(show);
-    expect(opened.value.passes.map((pass) => pass.pass)).toEqual(['post-tags', 'extract-event']);
+    expect(opened.value.passes.map((pass) => pass.passType)).toEqual(['post-tags', 'extract-event']);
     expect(opened.value.passes.every((pass) => !!pass.inferenceId && typeof pass.answer.latencyMs === 'number')).toBe(
       true,
     );
@@ -264,19 +266,19 @@ describe('standalone demo client', () => {
     const plain = processed.value.items.find((post) => !post.extraction)!;
     const bare = await api.getPostSourceProcessedPost!(afisha, plain.postId);
     expect(bare.ok && bare.value.evidence).toEqual([]);
-    expect(bare.ok && bare.value.passes.map((pass) => pass.pass)).toEqual(['post-tags']);
+    expect(bare.ok && bare.value.passes.map((pass) => pass.passType)).toEqual(['post-tags']);
     expect((await api.getPostSourceProcessedPost!(afisha, 'unknown-post')).ok).toBe(false);
 
     const subjects = api.subjects!;
     const found = await subjects.search({ q: 'fashion week' });
     if (!found.ok) throw new Error('Demo subjects missing');
     const week = found.value[0]!;
-    expect(week).toMatchObject({ name: 'Tashkent Fashion Week', cadence: 'annual' });
+    expect(week).toMatchObject({ name: 'Tashkent Fashion Week', cadenceType: 'annual' });
     expect(week.years.some((year) => year.isPredicted)).toBe(true);
     const timeline = await subjects.get(week.id);
     expect(timeline.ok && timeline.value.years.length).toBeGreaterThan(2);
     const posts = await subjects.posts(week.id, { limit: 200 });
-    expect(posts.ok && posts.value.data.map((post) => post.role)).toContain('update');
+    expect(posts.ok && posts.value.data.map((post) => post.roleType)).toContain('update');
     const today = new Date();
     const next = new Date(today);
     next.setDate(next.getDate() + 365);

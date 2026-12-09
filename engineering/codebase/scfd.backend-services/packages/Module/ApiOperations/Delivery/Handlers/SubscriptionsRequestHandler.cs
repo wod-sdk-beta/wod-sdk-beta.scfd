@@ -83,7 +83,7 @@ internal sealed class SubscriptionsRequestHandler(IDeliveryBroker delivery)
         if (caller is null || await OwnedAsync(caller, subscriptionId, ct, resolvedCaller) is null)
             return AppResult<SubscriptionModel>.Fail(AppErrorFactory.NotFound("The subscription was not found."));
 
-        return (await delivery.SetStateAsync(subscriptionId, change.State, ct)).ToAppResult();
+        return (await delivery.SetStateAsync(subscriptionId, change.Status, ct)).ToAppResult();
     }
 
     private async Task<SubscriptionModel?> OwnedAsync(Guid id, CancellationToken ct, Caller? resolvedCaller) =>

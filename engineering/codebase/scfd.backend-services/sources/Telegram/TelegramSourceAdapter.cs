@@ -3,6 +3,7 @@ using WoW.Two.Sdk.Beta.Be.Foundation.Results;
 using WoW.Two.Sdk.Beta.Be.Scfd.Pipelines;
 using WoW.Two.Sdk.Beta.Be.Scfd.Registration;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
+using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostSources.Enums;
 using WoW.Two.Sdk.Beta.Be.Scfd.Steps;
 
 namespace WoW.Two.Sdk.Beta.Be.ScfdAdapters.Telegram;
@@ -36,11 +37,11 @@ public sealed class TelegramSourceAdapter : ISourceAdapter, IPostSourceConfigura
     {
         SourceUrl = TelegramChannels.TryReadHandle(source.Handle, out string username) ? TelegramChannels.PreviewUrl(username) : null,
         HostKey = TelegramChannels.Host,
-        Steps = [new() { Key = "enumerate", Role = StepRole.Enumerate, Requires = new() { MinDelay = RequestGap } }],
-        Plans = new Dictionary<WorkKind, IReadOnlyList<string>>
+        Steps = [new() { Key = "enumerate", RoleType = StepRoleType.Enumerate, Requires = new() { MinDelay = RequestGap } }],
+        Plans = new Dictionary<WorkType, IReadOnlyList<string>>
         {
-            [WorkKind.Capture] = ["enumerate"],
-            [WorkKind.Sweep] = ["enumerate"],
+            [WorkType.Capture] = ["enumerate"],
+            [WorkType.Sweep] = ["enumerate"],
         },
     };
 
@@ -91,8 +92,8 @@ public sealed class TelegramSourceAdapter : ISourceAdapter, IPostSourceConfigura
     }
 
     /// <inheritdoc />
-    public PipelineLimits ResolveRunLimits(PostSourceModel source, PipelineLimits limits, WorkKind kind) =>
-        kind is WorkKind.Capture or WorkKind.Sweep
+    public PipelineLimits ResolveRunLimits(PostSourceModel source, PipelineLimits limits, WorkType kind) =>
+        kind is WorkType.Capture or WorkType.Sweep
             ? limits with { MaxPages = Math.Min(limits.MaxPages ?? MaxPagesPerRun, MaxPagesPerRun) }
             : limits;
 }

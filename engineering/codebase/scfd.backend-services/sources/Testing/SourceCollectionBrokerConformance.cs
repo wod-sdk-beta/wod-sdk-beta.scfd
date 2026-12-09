@@ -2,9 +2,11 @@ using System.Text.RegularExpressions;
 using AwesomeAssertions;
 using WoW.Two.Sdk.Beta.Be.Foundation.Errors;
 using WoW.Two.Sdk.Beta.Be.Foundation.Results;
-using WoW.Two.Sdk.Beta.Be.Scfd.Sources.Categories;
+using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostSourceCategories;
+using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostSourceCategories.Enums;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources.Collection;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources.Fetching;
+using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostSources.Constants;
 using Xunit;
 
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Sources.Testing;
@@ -28,17 +30,18 @@ public abstract partial class SourceCollectionBrokerConformance
     protected abstract Uri ItemUrl { get; }
 
     /// <summary>Makes every later read of the broker answer one outcome.</summary>
-    /// <param name="outcome">The outcome, one of <see cref="FetchOutcome.Gone"/>, <see cref="FetchOutcome.RobotsDisallowed"/>,
-    /// <see cref="FetchOutcome.RateLimited"/> or <see cref="FetchOutcome.HttpError"/>.</param>
+    /// <param name="outcome">The outcome, one of <see cref="FetchOutcomeType.Gone"/>, <see cref="FetchOutcomeType.RobotsDisallowed"/>,
+    /// <see cref="FetchOutcomeType.RateLimited"/> or <see cref="FetchOutcomeType.HttpError"/>.</param>
     /// <param name="retryAfter">The host's wait, for a rate limit.</param>
-    protected abstract void AnswerEveryRead(FetchOutcome outcome, TimeSpan? retryAfter = null);
+    protected abstract void AnswerEveryRead(FetchOutcomeType outcome, TimeSpan? retryAfter = null);
 
-    /// <summary>The key is lowercase kebab-case and the mode is defined.</summary>
+    /// <summary>The key is a post source key (lowercase snake_case within the key length) and the mode is defined.</summary>
     [Fact]
-    public void Broker_ShouldNameAKebabKeyAndADefinedMode()
+    public void Broker_ShouldNameAPostSourceKeyAndADefinedMode()
     {
-        KebabKey().IsMatch(Broker.SourceKey).Should().BeTrue($"'{Broker.SourceKey}' is the DI key");
-        Enum.IsDefined(Broker.Mode).Should().BeTrue();
+        PostSourceKey().IsMatch(Broker.SourceKey).Should().BeTrue($"'{Broker.SourceKey}' is the DI key");
+        Broker.SourceKey.Length.Should().BeLessThanOrEqualTo(PostSourceSpecConstants.MaxKeyLength);
+        Enum.IsDefined(Broker.ModeType).Should().BeTrue();
     }
 
     /// <summary>A catalog page lists absolute ads, and its cursor and completeness agree.</summary>
@@ -66,7 +69,7 @@ public abstract partial class SourceCollectionBrokerConformance
     {
         var request = new SourceGetAllRequest
         {
-            Category = new SourceCategoryRef(Broker.SourceKey, CategoryLayer.External, "any"), Url = new Uri("https://example.invalid/"),
+            Category = new PostSourceCategoryRef(Broker.SourceKey, CategoryLayerType.External, "any"), Url = new Uri("https://example.invalid/"),
         };
 
         Error(await Broker.GetAllAsync(request)).Type.Should().Be(AppErrorType.Validation);
@@ -76,7 +79,7 @@ public abstract partial class SourceCollectionBrokerConformance
     [Fact]
     public async Task GetAll_ShouldFailValidation_WhenTheCategoryBelongsToAnotherRegistry()
     {
-        var request = new SourceGetAllRequest { Category = new SourceCategoryRef("another-registry", CategoryLayer.Internal, "real-estate") };
+        var request = new SourceGetAllRequest { Category = new PostSourceCategoryRef("another-registry", CategoryLayerType.Internal, "real-estate") };
 
         Error(await Broker.GetAllAsync(request)).Type.Should().Be(AppErrorType.Validation);
     }
@@ -117,22 +120,22 @@ public abstract partial class SourceCollectionBrokerConformance
     /// <param name="type">The error type it maps to.</param>
     /// <param name="group">The group of the typed failure.</param>
     [Theory]
-    [InlineData(FetchOutcome.Gone, AppErrorType.NotFound, SourceFailureGroup.Content)]
-    [InlineData(FetchOutcome.RobotsDisallowed, AppErrorType.Forbidden, SourceFailureGroup.Blocker)]
-    [InlineData(FetchOutcome.RateLimited, AppErrorType.ExternalUnavailable, SourceFailureGroup.Blocker)]
-    [InlineData(FetchOutcome.HttpError, AppErrorType.ExternalUnavailable, SourceFailureGroup.Network)]
-    public async Task GetById_ShouldMapTheOutcome_WhenTheHostRefusesOrFails(FetchOutcome outcome, AppErrorType type, SourceFailureGroup group)
+    [InlineData(FetchOutcomeType.Gone, AppErrorType.NotFound, SourceFailureGroupType.Content)]
+    [InlineData(FetchOutcomeType.RobotsDisallowed, AppErrorType.Forbidden, SourceFailureGroupType.Blocker)]
+    [InlineData(FetchOutcomeType.RateLimited, AppErrorType.ExternalUnavailable, SourceFailureGroupType.Blocker)]
+    [InlineData(FetchOutcomeType.HttpError, AppErrorType.ExternalUnavailable, SourceFailureGroupType.Network)]
+    public async Task GetById_ShouldMapTheOutcome_WhenTheHostRefusesOrFails(FetchOutcomeType outcome, AppErrorType type, SourceFailureGroupType group)
     {
-        AnswerEveryRead(outcome, outcome == FetchOutcome.RateLimited ? TimeSpan.FromMinutes(2) : null);
+        AnswerEveryRead(outcome, outcome == FetchOutcomeType.RateLimited ? TimeSpan.FromMinutes(2) : null);
 
         var error = Error(await Broker.GetByIdAsync(ItemRequest));
 
         error.Type.Should().Be(type);
         var failure = SourceCollectionErrors.Failure(error);
         failure.Should().NotBeNull();
-        failure!.Outcome.Should().Be(outcome);
-        failure.Group.Should().Be(group);
-        if (outcome == FetchOutcome.RateLimited)
+        failure!.OutcomeType.Should().Be(outcome);
+        failure.GroupType.Should().Be(group);
+        if (outcome == FetchOutcomeType.RateLimited)
             failure.RetryAfter.Should().BeGreaterThan(TimeSpan.Zero);
     }
 
@@ -140,12 +143,12 @@ public abstract partial class SourceCollectionBrokerConformance
     [Fact]
     public async Task GetById_ShouldFailNotFound_WhenTheAdNamedByUrlIsGone()
     {
-        AnswerEveryRead(FetchOutcome.Gone);
+        AnswerEveryRead(FetchOutcomeType.Gone);
 
         var error = Error(await Broker.GetByIdAsync(new SourceGetByIdRequest { Url = ItemUrl }));
 
         error.Type.Should().Be(AppErrorType.NotFound);
-        SourceCollectionErrors.Outcome(error).Should().Be(FetchOutcome.Gone);
+        SourceCollectionErrors.Outcome(error).Should().Be(FetchOutcomeType.Gone);
     }
 
     /// <summary>Reads a success.</summary>
@@ -168,6 +171,6 @@ public abstract partial class SourceCollectionBrokerConformance
         return ((Result<T>.Failure)result).Error;
     }
 
-    [GeneratedRegex("^[a-z0-9]+(-[a-z0-9]+)*$", RegexOptions.CultureInvariant)]
-    private static partial Regex KebabKey();
+    [GeneratedRegex(PostSourceSpecConstants.KeyPattern, RegexOptions.CultureInvariant)]
+    private static partial Regex PostSourceKey();
 }

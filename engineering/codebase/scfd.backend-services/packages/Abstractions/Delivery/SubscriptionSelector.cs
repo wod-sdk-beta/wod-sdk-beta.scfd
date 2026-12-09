@@ -27,8 +27,8 @@ public sealed record SubscriptionSelector
 
     /// <summary>Gets the timeframes (<c>upcoming</c>, <c>ongoing</c>, <c>past</c>, <c>evergreen</c>, <c>unsure</c>) that
     /// veto a post whose <c>timeframe:</c> tag names one. A post without that tag is not vetoed, and never pending.</summary>
-    [JsonConverter(typeof(EnumNameListConverter<PostTimeframe>))]
-    public IReadOnlyList<PostTimeframe> ExcludeTimeframes { get; init; } = [];
+    [JsonConverter(typeof(EnumNameListConverter<PostTimeframeType>))]
+    public IReadOnlyList<PostTimeframeType> ExcludeTimeframes { get; init; } = [];
 
     /// <summary>Gets the sources the post must come from; empty includes mean the whole container.</summary>
     public SelectorPostSources PostSources { get; init; } = new();

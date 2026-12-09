@@ -19,6 +19,7 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Module.Reprocessing;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module.Tagging;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources.Enums;
+using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostSources.Enums;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources.Readers;
 
 namespace Scfd.Tests.Integration.Reprocessing;
@@ -42,7 +43,7 @@ public sealed class ReprocessingTests
 
         (await WorkAsync(host, queued.Post.Id, "post-tags")).Should().Be(1, "the source is automatic");
 
-        await ModeAsync(host, host.PostSourceId, ModelProcessingMode.Manual);
+        await ModeAsync(host, host.PostSourceId, ModelProcessingModeType.Manual);
 
         (await host.Tags.ProcessDueAsync()).Should().Be(1);
         (await WorkAsync(host, queued.Post.Id, "post-tags")).Should().Be(0, "the worker reads the mode now and drops the row");
@@ -56,7 +57,7 @@ public sealed class ReprocessingTests
         host.Caller.Enqueue(ScriptedAiModelCaller.Answer(TagsHost.Answer()));
         (await host.Tags.RunAsync(later.Post.Id)).ValueOrThrow().Status.Should().Be(ExtractionStatus.Done, "an operator names the post");
 
-        await ModeAsync(host, host.PostSourceId, ModelProcessingMode.Off);
+        await ModeAsync(host, host.PostSourceId, ModelProcessingModeType.Off);
 
         (await host.Tags.RunAsync(later.Post.Id)).Should().BeOfType<Result<PostTagsRunModel>.Failure>()
             .Which.Error.Type.Should().Be(AppErrorType.Forbidden);
@@ -77,8 +78,8 @@ public sealed class ReprocessingTests
         await using var host = await StartAsync();
         var manualPostSource = await host.PostSourceAsync("manual.example");
         var offPostSource = await host.PostSourceAsync("off.example");
-        await ModeAsync(host, manualPostSource, ModelProcessingMode.Manual);
-        await ModeAsync(host, offPostSource, ModelProcessingMode.Off);
+        await ModeAsync(host, manualPostSource, ModelProcessingModeType.Manual);
+        await ModeAsync(host, offPostSource, ModelProcessingModeType.Off);
         var manual = await host.SaveAsync("m", Title, Text, manualPostSource, "manual.example");
         var off = await host.SaveAsync("o", "Bridal show", "Kelinlik liboslari ko'rgazmasi.", offPostSource, "off.example");
 
@@ -215,7 +216,7 @@ public sealed class ReprocessingTests
 
         var before = PostHost.Value(await host.Posts.GetPostAsync(saved.Post.Id));
 
-        before.Base.EventKind.Should().Be("runway");
+        before.Base.FormatType.Should().Be("runway");
 
         await SavePromptAsync(host, PostTagsConstants.UseCase, "Version 2. " + TagsHost.SystemTemplate, TagsHost.UserTemplate);
 
@@ -243,9 +244,9 @@ public sealed class ReprocessingTests
 
         host.Caller.Enqueue(ScriptedAiModelCaller.Answer(PostExtractionTests.EventAnswer().Replace("\"runway\"", "\"festival\"", StringComparison.Ordinal)));
         (await Extraction(host).ProcessDueAsync()).Should().Be(1);
-        (await host.ScalarAsync<string>("SELECT answer->>'format' FROM scfd.post_extractions WHERE post_id=@post", ("post", saved.Post.Id)))
+        (await host.ScalarAsync<string>("SELECT answer->>'formatType' FROM scfd.post_extractions WHERE post_id=@post", ("post", saved.Post.Id)))
             .Should().Be("festival");
-        PostHost.Value(await host.Posts.GetPostAsync(saved.Post.Id)).Base.EventKind.Should().Be("festival");
+        PostHost.Value(await host.Posts.GetPostAsync(saved.Post.Id)).Base.FormatType.Should().Be("festival");
         (await WorkAsync(host, saved.Post.Id, SubjectConstants.WorkKind)).Should().Be(1);
         (await Reruns(host).GetRunAsync(runId)).ValueOrThrow().Remaining.Keys.Should().Equal(SubjectConstants.WorkKind);
 
@@ -265,8 +266,10 @@ public sealed class ReprocessingTests
         await using var host = await StartAsync(demand);
         var tenantPostSource = PostHost.Value(await host.Registry.Declarer().DeclarePostSourceAsync(new PostSourceRegistration
         {
-            Family = PostSourceFamily.Site, PostPublisherId = await host.Registry.Declarer().PublisherIdAsync("other.example"), Handle = "other.example",
-            Posture = PostSourcePosture.OwnFetch, Authority = 50, CheckPolicy = "web-direct",
+            Spec = PostSourceSpecs.FromLegacy(PostSourceFamily.Site, "other.example"),
+            PostPublisherId = await host.Registry.Declarer().PublisherIdAsync("other.example"),
+            Authority = 50,
+            CheckPolicy = "web-direct",
         })).Id;
         var pooled = await host.SaveAsync("a", Title, Text);
         var capture = new Capture
@@ -337,11 +340,11 @@ public sealed class ReprocessingTests
             .Should().BeNull("the post is tagged an event");
         (await source.ResolveAsync(PostTagsConstants.UseCase, $"scfd:post:{saved.Post.Id:D}"))!["title"].Should().Be(Title);
 
-        await ModeAsync(host, host.PostSourceId, ModelProcessingMode.Manual);
+        await ModeAsync(host, host.PostSourceId, ModelProcessingModeType.Manual);
 
         (await source.ResolveAsync(PostExtractionConstants.EventUseCase, $"scfd:post:{saved.Post.Id:D}")).Should().NotBeNull();
 
-        await ModeAsync(host, host.PostSourceId, ModelProcessingMode.Off);
+        await ModeAsync(host, host.PostSourceId, ModelProcessingModeType.Off);
 
         (await source.ResolveAsync(PostExtractionConstants.EventUseCase, $"scfd:post:{saved.Post.Id:D}")).Should().BeNull();
     }
@@ -434,8 +437,8 @@ public sealed class ReprocessingTests
             UseCase = useCase, SystemTemplate = system, UserTemplate = user, By = "test",
         })).ValueOrThrow();
 
-    private static async Task ModeAsync(TagsHost host, Guid postSourceId, ModelProcessingMode mode) =>
-        PostHost.Value(await host.Registry.UpdatePostSourceAsync(postSourceId, new PostSourceUpdate { ModelProcessing = mode })).ModelProcessing.Should().Be(mode);
+    private static async Task ModeAsync(TagsHost host, Guid postSourceId, ModelProcessingModeType mode) =>
+        PostHost.Value(await host.Registry.UpdatePostSourceAsync(postSourceId, new PostSourceUpdate { ModelProcessingModeType = mode })).ModelProcessingModeType.Should().Be(mode);
 
     private static IPostReprocessingBroker Reruns(TagsHost host) => host.Scoped.GetRequiredService<IPostReprocessingBroker>();
 

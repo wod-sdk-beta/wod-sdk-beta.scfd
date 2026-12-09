@@ -1,5 +1,6 @@
 using WoW.Two.Sdk.Beta.Be.Scfd.Pipelines;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
+using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostSources.Enums;
 using WoW.Two.Sdk.Beta.Be.Scfd.Steps;
 
 namespace WoW.Two.Sdk.Beta.Be.ScfdAdapters.Caex;
@@ -20,7 +21,7 @@ public sealed class CaexSourceAdapter : ISourceAdapter, IPostSourceConfiguration
     public PostSourceFamily Family => PostSourceFamily.Site;
 
     /// <inheritdoc />
-    public bool CanServe(PostSourceModel source) => source.Family == Family && source.Handle == Host;
+    public bool CanServe(PostSourceModel source) => PostSourceSpecLegacy.IsWeb(source.Family) && source.Handle == Host;
 
     /// <inheritdoc />
     public PostSourceConfigurationModel DescribeConfiguration(PostSourceModel source) => new()
@@ -38,12 +39,12 @@ public sealed class CaexSourceAdapter : ISourceAdapter, IPostSourceConfiguration
     /// <inheritdoc />
     public AdapterDescriptor Describe(PostSourceModel source) => new()
     {
-        Steps = [new() { Key = "enumerate", Role = StepRole.Enumerate, Requires = new() { MinDelay = TimeSpan.FromSeconds(2) } }],
-        Plans = new Dictionary<WorkKind, IReadOnlyList<string>>
+        Steps = [new() { Key = "enumerate", RoleType = StepRoleType.Enumerate, Requires = new() { MinDelay = TimeSpan.FromSeconds(2) } }],
+        Plans = new Dictionary<WorkType, IReadOnlyList<string>>
         {
-            [WorkKind.Capture] = ["enumerate"],
-            [WorkKind.PostPreviewCapture] = ["enumerate"],
-            [WorkKind.Sweep] = ["enumerate"],
+            [WorkType.Capture] = ["enumerate"],
+            [WorkType.PostPreviewCapture] = ["enumerate"],
+            [WorkType.Sweep] = ["enumerate"],
         },
     };
 }

@@ -1,4 +1,5 @@
-using WoW.Two.Sdk.Beta.Be.Scfd.Sources.Categories;
+using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostSourceCategories;
+using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostSourceCategories.Enums;
 
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Sources.Collection;
 
@@ -6,13 +7,13 @@ namespace WoW.Two.Sdk.Beta.Be.Scfd.Sources.Collection;
 public record SourceGetAllRequest
 {
     /// <summary>Gets the registry's external or internal category.</summary>
-    public SourceCategoryRef? Category { get; init; }
+    public PostSourceCategoryRef? Category { get; init; }
 
     /// <summary>Gets the URL of a catalog view.</summary>
     public Uri? Url { get; init; }
 
     /// <summary>Gets the deals to read, such as rent.</summary>
-    public IReadOnlyList<SourceDeal> Deals { get; init; } = [];
+    public IReadOnlyList<CategoryDealType> Deals { get; init; } = [];
 
     /// <summary>Gets the region filter.</summary>
     public string? Region { get; init; }

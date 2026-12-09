@@ -11,6 +11,7 @@ using Scfd.Tests.Shared;
 using WoW.Two.Sdk.Beta.Be.Foundation.Results;
 using WoW.Two.Sdk.Beta.Be.Scfd.Registration;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
+using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostSources.Enums;
 using WoW.Two.Sdk.Beta.Be.Scfd.Testing.Registration;
 using WoW.Two.Sdk.Beta.Be.Testing;
 using RealEstateProgram = Scfd.RealEstate.Api.Program;
@@ -36,14 +37,14 @@ public sealed class StrictEnumInputEndpointTests(ScfdApiFixture fixture)
         var response = await PostRawAsync(client, "/api/pipelines", Pipeline(postSourceId, "\"gaps\""));
         response.StatusCode.Should().Be(HttpStatusCode.Created);
         var declared = await DataAsync(response);
-        declared.GetProperty("ai").GetString().Should().Be("gaps");
+        declared.GetProperty("aiModeType").GetString().Should().Be("gaps");
     }
 
     [Theory]
-    [InlineData("envelope.kind", "\"event,listing\"")]
-    [InlineData("envelope.kind", "1")]
-    [InlineData("capture.role", "\"primary,alternate\"")]
-    [InlineData("capture.role", "1")]
+    [InlineData("envelope.type", "\"event,listing\"")]
+    [InlineData("envelope.type", "1")]
+    [InlineData("capture.roleType", "\"primary,alternate\"")]
+    [InlineData("capture.roleType", "1")]
     [InlineData("envelope.extraction.tiersRun", "[\"deterministic,rules\"]")]
     [InlineData("envelope.extraction.tiersRun", "[1]")]
     public async Task Capture_ShouldAnswerBadRequestAndStoreNothing_WhenACoreReadEnumFieldHoldsNoSingleName(string path, string refused)
@@ -63,8 +64,8 @@ public sealed class StrictEnumInputEndpointTests(ScfdApiFixture fixture)
         // The same capture with one name is stored, so the refusal above was the combined or numeric value.
         var single = path switch
         {
-            "envelope.kind" => "\"event\"",
-            "capture.role" => "\"primary\"",
+            "envelope.type" => "\"event\"",
+            "capture.roleType" => "\"primary\"",
             _ => "[\"deterministic\"]",
         };
         await ExpectAsync(PostRawAsync(client, "/api/posts/captures", Capture(postSourceId, url, path, single)), HttpStatusCode.OK);
@@ -95,13 +96,13 @@ public sealed class StrictEnumInputEndpointTests(ScfdApiFixture fixture)
         using var reader = realEstate.CreateClient();
         reader.DefaultRequestHeaders.Add("X-Api-Key", key.GetProperty("secret").GetString());
 
-        await ExpectAsync(reader.GetAsync($"/api/apartments/search?transaction={Uri.EscapeDataString(transaction)}"), HttpStatusCode.BadRequest);
+        await ExpectAsync(reader.GetAsync($"/api/apartments/search?transactionType={Uri.EscapeDataString(transaction)}"), HttpStatusCode.BadRequest);
 
         // One name still filters, so the refusal above was the combined or numeric value.
-        await ExpectAsync(reader.GetAsync("/api/apartments/search?transaction=sale"), HttpStatusCode.OK);
+        await ExpectAsync(reader.GetAsync("/api/apartments/search?transactionType=sale"), HttpStatusCode.OK);
     }
 
-    private static string Pipeline(string postSourceId, string ai) => $$"""{"postSourceId":"{{postSourceId}}","ai":{{ai}}}""";
+    private static string Pipeline(string postSourceId, string ai) => $$"""{"postSourceId":"{{postSourceId}}","aiModeType":{{ai}}}""";
 
     private static string Capture(string postSourceId, string url, string path, string value)
     {
@@ -114,7 +115,7 @@ public sealed class StrictEnumInputEndpointTests(ScfdApiFixture fixture)
                 "contentProjection": "Flat", "contentType": "text/plain"
               },
               "envelope": {
-                "schema": "wow2.post.v1", "kind": "event", "title": "Flat", "text": "Flat",
+                "schema": "wow2.post.v1", "type": "event", "title": "Flat", "text": "Flat",
                 "extraction": { "normVersion": "norm@1", "rulesVersion": "rules@1", "tiersRun": ["deterministic", "rules"] }
               }
             }
@@ -137,8 +138,8 @@ public sealed class StrictEnumInputEndpointTests(ScfdApiFixture fixture)
         var host = "strict-" + Unique() + ".example";
         var source = (await declarer.DeclarePostSourceAsync(new PostSourceRegistration
         {
-            Family = PostSourceFamily.Site, PostPublisherId = await declarer.PublisherIdAsync(host), Handle = host,
-            Posture = PostSourcePosture.OwnFetch,
+            Spec = PostSourceSpecs.FromLegacy(PostSourceFamily.Site, host),
+            PostPublisherId = await declarer.PublisherIdAsync(host),
         })).ValueOrThrow();
 
         return source.Id.ToString();

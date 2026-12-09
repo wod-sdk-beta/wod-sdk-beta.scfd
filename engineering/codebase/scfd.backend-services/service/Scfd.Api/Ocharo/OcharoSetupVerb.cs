@@ -70,7 +70,7 @@ public static class OcharoSetupVerb
 
             return 2;
         }
-        if (includeInstagram && kinds.Contains(WorkKind.Refresh))
+        if (includeInstagram && kinds.Contains(WorkType.Refresh))
         {
             await error.WriteLineAsync("ocharo setup: --instagram cannot be combined with --refresh. Use --run for a bounded recent-media capture.");
 
@@ -113,7 +113,7 @@ public static class OcharoSetupVerb
                     return 1;
                 }
 
-                runs.Add(new { pipelineId = source.PipelineId, kind = kind == WorkKind.Refresh ? "refresh" : "capture", runId = queued.Id });
+                runs.Add(new { pipelineId = source.PipelineId, type = kind == WorkType.Refresh ? "refresh" : "capture", runId = queued.Id });
             }
         }
 
@@ -206,12 +206,12 @@ public static class OcharoSetupVerb
 
             IReadOnlyList<RunModel> recent = await runs.ListAsync(pipeline.Id, 20, ct) is Result<IReadOnlyList<RunModel>>.Success { Value: var list }
                 ? list : [];
-            var parts = pipeline.Schedules.OrderBy(schedule => schedule.Kind).Select(schedule =>
+            var parts = pipeline.Schedules.OrderBy(schedule => schedule.Type).Select(schedule =>
             {
                 string cadence = schedule.IsEnabled ? Cadence(schedule) + " due " + Time(schedule.NextDueAtUtc) : "off";
-                RunModel? last = recent.Where(run => run.Kind == schedule.Kind).MaxBy(run => run.QueuedAtUtc);
-                return $"{Snake(schedule.Kind)} {cadence}" + (last is null ? "" : $" last {Snake(last.Status)}"
-                    + (last.CompletionReason is { } reason ? "/" + Snake(reason) : "") + " " + Time(last.FinishedAtUtc ?? last.QueuedAtUtc));
+                RunModel? last = recent.Where(run => run.Type == schedule.Type).MaxBy(run => run.QueuedAtUtc);
+                return $"{Snake(schedule.Type)} {cadence}" + (last is null ? "" : $" last {Snake(last.Status)}"
+                    + (last.CompletionReasonType is { } reason ? "/" + Snake(reason) : "") + " " + Time(last.FinishedAtUtc ?? last.QueuedAtUtc));
             });
             string schedules = string.Join("; ", parts);
             string line = name + " " + (schedules.Length == 0 ? "no schedules" : schedules);
@@ -238,7 +238,7 @@ public static class OcharoSetupVerb
     private static string Snake<TEnum>(TEnum value) where TEnum : struct, Enum => CaseMapper.ToSnakeCase(value.ToString());
 
     private static bool TryParse(IReadOnlyList<string> arguments, out List<string> publishers, out string tenant, out bool schedules,
-        out bool includeInstagram, out List<WorkKind> kinds, out ModelProcessingMode? modelProcessing, out bool selector, out bool selectorReset,
+        out bool includeInstagram, out List<WorkType> kinds, out ModelProcessingModeType? modelProcessing, out bool selector, out bool selectorReset,
         out bool? instagramHourly)
     {
         publishers = [];
@@ -285,11 +285,11 @@ public static class OcharoSetupVerb
                 case "--selector-reset":
                     selectorReset = true;
                     break;
-                case "--run" when !kinds.Contains(WorkKind.Capture):
-                    kinds.Add(WorkKind.Capture);
+                case "--run" when !kinds.Contains(WorkType.Capture):
+                    kinds.Add(WorkType.Capture);
                     break;
-                case "--refresh" when !kinds.Contains(WorkKind.Refresh):
-                    kinds.Add(WorkKind.Refresh);
+                case "--refresh" when !kinds.Contains(WorkType.Refresh):
+                    kinds.Add(WorkType.Refresh);
                     break;
                 case "--run" or "--refresh":
                     break;

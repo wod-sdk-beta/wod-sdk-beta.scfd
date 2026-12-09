@@ -7,7 +7,7 @@ public sealed record LinkObservation
     public required string ExternalKey { get; init; }
 
     /// <summary>Gets what the step learned.</summary>
-    public required LinkSignal Signal { get; init; }
+    public required LinkSignalType SignalType { get; init; }
 
     /// <summary>Gets the reason, such as <c>direct_404</c>, <c>soft_404</c> or <c>absent_from_enumeration</c>.</summary>
     public required string Reason { get; init; }

@@ -13,6 +13,7 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Subjects.Enums;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources.Readers;
 using WoW.Two.Sdk.Beta.Be.Scfd.Registration;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
+using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostSources.Enums;
 using WoW.Two.Sdk.Beta.Be.Scfd.Steps;
 using WoW.Two.Sdk.Beta.Be.Scfd.Tenants;
 using WoW.Two.Sdk.Beta.Be.Scfd.Testing.Registration;
@@ -86,12 +87,12 @@ public abstract class SelectorDeliveryConformance
         var subscription = Value(await Delivery.SubscribeAsync(Declaration(context, Fashion)));
         var after = await SaveAsync(context, "after", FashionTags);
 
-        subscription.Kind.Should().Be(SubscriptionKind.Selector);
+        subscription.Type.Should().Be(SubscriptionType.Selector);
         subscription.PipelineId.Should().BeNull();
         subscription.Name.Should().Be(SubscriptionName);
         subscription.SelectorVersion.Should().Be(1);
         subscription.Selector.Should().BeEquivalentTo(Fashion);
-        subscription.State.Should().Be(SubscriptionState.Active);
+        subscription.Status.Should().Be(SubscriptionStatus.Active);
         Value(await Delivery.GetSubscriptionAsync(subscription.Id)).Selector.Should().BeEquivalentTo(Fashion);
         Value(await Delivery.ListSubscriptionsAsync(context.Tenant)).Should().ContainSingle(item => item.Id == subscription.Id);
 
@@ -102,7 +103,7 @@ public abstract class SelectorDeliveryConformance
         page.Data.Select(item => item.Reason).Should().Equal("backfill", "ingest");
         page.Data.Should().OnlyContain(item => item.Type == DeliveryEventType.PostNew && item.Revision == 1 && item.PipelineId == null);
         page.Data.Should().OnlyContain(item => item.Context["catalog"] == "events-fashion");
-        page.Data.Should().OnlyContain(item => item.Match != null && item.Match.SelectorVersion == 1 && item.Match.Verdict == SelectorVerdict.Match);
+        page.Data.Should().OnlyContain(item => item.Match != null && item.Match.SelectorVersion == 1 && item.Match.VerdictType == SelectorVerdictType.Match);
         page.Data.Should().OnlyContain(item => item.Match!.Clauses.SequenceEqual(new[] { "type:event", "domain:style-fashion" }));
         page.Data.Select(item => item.ItemId).Should().Equal(Item(before.Post.Id, 1, DeliveryEventType.PostNew), Item(after.Post.Id, 1, DeliveryEventType.PostNew));
     }
@@ -129,7 +130,7 @@ public abstract class SelectorDeliveryConformance
         item.PostId.Should().Be(waiting.Post.Id);
         item.Revision.Should().Be(2);
         item.Reason.Should().Be("ingest");
-        item.Match!.Verdict.Should().Be(SelectorVerdict.Match);
+        item.Match!.VerdictType.Should().Be(SelectorVerdictType.Match);
         item.Match.Clauses.Should().Equal("type:event", "domain:style-fashion");
         item.ItemId.Should().Be(Item(waiting.Post.Id, 2, DeliveryEventType.PostNew));
     }
@@ -164,9 +165,9 @@ public abstract class SelectorDeliveryConformance
         next.Data.Select(item => item.Type).Should().Equal(DeliveryEventType.PostUnmatched, DeliveryEventType.PostChanged);
         next.Data.Should().OnlyContain(item => item.PostId == show.Post.Id);
         next.Data.Select(item => item.Revision).Should().Equal(2, 4);
-        next.Data[0].Match!.Verdict.Should().Be(SelectorVerdict.NoMatch);
+        next.Data[0].Match!.VerdictType.Should().Be(SelectorVerdictType.NoMatch);
         next.Data[0].Match!.Clauses.Should().Equal("except:" + Beauty);
-        next.Data[1].Match!.Verdict.Should().Be(SelectorVerdict.Match);
+        next.Data[1].Match!.VerdictType.Should().Be(SelectorVerdictType.Match);
         next.Data[1].Match!.Clauses.Should().Equal("type:event", "topic:fashion-show");
     }
 
@@ -251,12 +252,12 @@ public abstract class SelectorDeliveryConformance
         var added = page.Data.Single(item => item.PostId == joining.Post.Id);
         unmatched.Type.Should().Be(DeliveryEventType.PostUnmatched);
         unmatched.Reason.Should().Be("resync");
-        unmatched.Match!.Verdict.Should().Be(SelectorVerdict.NoMatch);
+        unmatched.Match!.VerdictType.Should().Be(SelectorVerdictType.NoMatch);
         unmatched.Match.Clauses.Should().Equal("no-subject");
         unmatched.ItemId.Should().Be(Item(leaving.Post.Id, 1, DeliveryEventType.PostUnmatched, ":s2"));
         added.Type.Should().Be(DeliveryEventType.PostNew);
         added.Reason.Should().Be("backfill");
-        added.Match!.Verdict.Should().Be(SelectorVerdict.Match);
+        added.Match!.VerdictType.Should().Be(SelectorVerdictType.Match);
         added.Match.Clauses.Should().Equal("type:event", "domain:sports");
         added.ItemId.Should().Be(Item(joining.Post.Id, 1, DeliveryEventType.PostNew, ":s2"));
         page.Data.Should().OnlyContain(item => item.Match!.SelectorVersion == 2);
@@ -322,7 +323,7 @@ public abstract class SelectorDeliveryConformance
         await RefusedAsync(Declaration(context, Fashion, name: "Not A Slug"), AppErrorType.Validation);
         await RefusedAsync(Declaration(context, Fashion, name: "with-pipeline") with { PipelineId = context.Pipeline }, AppErrorType.Validation);
         await RefusedAsync(Declaration(context, Fashion, name: "with-filter") with { FilterKey = "tag:concert" }, AppErrorType.Validation);
-        await RefusedAsync(Declaration(context, Fashion, name: "bad-since") with { Backfill = BackfillMode.Since }, AppErrorType.Validation);
+        await RefusedAsync(Declaration(context, Fashion, name: "bad-since") with { BackfillModeType = BackfillModeType.Since }, AppErrorType.Validation);
         await RefusedAsync(Declaration(context, Fashion with { SubjectTypes = [(SubjectType)99] }, name: "bad-type"), AppErrorType.Validation);
         await RefusedAsync(Declaration(context, Fashion with { Domains = [new SelectorDomain { Key = "Not A Key" }] }, name: "bad-key"), AppErrorType.Validation);
         await RefusedAsync(Declaration(context, Fashion with { Domains = [new SelectorDomain { Key = "style-fashion", Except = ["sports"] }] }, name: "bad-except"), AppErrorType.Validation);
@@ -365,7 +366,7 @@ public abstract class SelectorDeliveryConformance
         await UpdateRefusedAsync(Guid.NewGuid(), new SelectorUpdate { Selector = Sports }, AppErrorType.NotFound);
         await UpdateRefusedAsync(channel.Id, new SelectorUpdate { Selector = Sports }, AppErrorType.Validation);
 
-        Value(await Delivery.SetStateAsync(subscription.Id, SubscriptionState.Archived));
+        Value(await Delivery.SetStateAsync(subscription.Id, SubscriptionStatus.Archived));
 
         await UpdateRefusedAsync(subscription.Id, new SelectorUpdate { Selector = Sports }, AppErrorType.Conflict);
 
@@ -401,26 +402,26 @@ public abstract class SelectorDeliveryConformance
         var subscription = Value(await Delivery.SubscribeAsync(Declaration(context, Fashion)));
         var first = await SaveAsync(context, "first", FashionTags);
 
-        Value(await Delivery.SetStateAsync(subscription.Id, SubscriptionState.Suspended)).State.Should().Be(SubscriptionState.Suspended);
+        Value(await Delivery.SetStateAsync(subscription.Id, SubscriptionStatus.Suspended)).Status.Should().Be(SubscriptionStatus.Suspended);
 
         await SaveAsync(context, "while-suspended", FashionTags);
 
-        Value(await Delivery.SetStateAsync(subscription.Id, SubscriptionState.Suspended)).State.Should().Be(SubscriptionState.Suspended);
-        Value(await Delivery.SetStateAsync(subscription.Id, SubscriptionState.Active)).State.Should().Be(SubscriptionState.Active);
+        Value(await Delivery.SetStateAsync(subscription.Id, SubscriptionStatus.Suspended)).Status.Should().Be(SubscriptionStatus.Suspended);
+        Value(await Delivery.SetStateAsync(subscription.Id, SubscriptionStatus.Active)).Status.Should().Be(SubscriptionStatus.Active);
 
         var resumed = await SaveAsync(context, "resumed", FashionTags);
 
         (await PollAsync(subscription.Id, page => page.Data.Count >= 2)).Data.Select(item => item.PostId).Should().Equal(first.Post.Id, resumed.Post.Id);
 
-        Value(await Delivery.SetStateAsync(subscription.Id, SubscriptionState.Archived)).State.Should().Be(SubscriptionState.Archived);
+        Value(await Delivery.SetStateAsync(subscription.Id, SubscriptionStatus.Archived)).Status.Should().Be(SubscriptionStatus.Archived);
 
         await SaveAsync(context, "after-archive", FashionTags);
 
-        Value(await Delivery.SetStateAsync(subscription.Id, SubscriptionState.Archived)).State.Should().Be(SubscriptionState.Archived);
+        Value(await Delivery.SetStateAsync(subscription.Id, SubscriptionStatus.Archived)).Status.Should().Be(SubscriptionStatus.Archived);
         Value(await Delivery.PullAsync(subscription.Id)).Data.Should().HaveCount(2);
-        Error(await Delivery.SetStateAsync(subscription.Id, SubscriptionState.Active)).Type.Should().Be(AppErrorType.Conflict);
-        Error(await Delivery.SetStateAsync(subscription.Id, SubscriptionState.Suspended)).Type.Should().Be(AppErrorType.Conflict);
-        Error(await Delivery.SetStateAsync(Guid.NewGuid(), SubscriptionState.Active)).Type.Should().Be(AppErrorType.NotFound);
+        Error(await Delivery.SetStateAsync(subscription.Id, SubscriptionStatus.Active)).Type.Should().Be(AppErrorType.Conflict);
+        Error(await Delivery.SetStateAsync(subscription.Id, SubscriptionStatus.Suspended)).Type.Should().Be(AppErrorType.Conflict);
+        Error(await Delivery.SetStateAsync(Guid.NewGuid(), SubscriptionStatus.Active)).Type.Should().Be(AppErrorType.NotFound);
         Error(await Delivery.SetSelectorAsync(subscription.Id, new SelectorUpdate { Selector = Sports })).Type.Should().Be(AppErrorType.Conflict);
         Error(await Delivery.SetSelectorAsync(Guid.NewGuid(), new SelectorUpdate { Selector = Sports })).Type.Should().Be(AppErrorType.NotFound);
         Value(await Delivery.GetSubscriptionAsync(subscription.Id)).SelectorVersion.Should().Be(1);
@@ -440,13 +441,13 @@ public abstract class SelectorDeliveryConformance
         var tenant = Value(await Registry.RegisterTenantAsync(new TenantRegistration { Slug = "selector-" + unique, Name = "Selector conformance" }));
         var source = Value(await Declarer.DeclarePostSourceAsync(new PostSourceRegistration
         {
-            Family = PostSourceFamily.Site, PostPublisherId = await Declarer.PublisherIdAsync(unique + ".example"), Handle = unique + ".example",
-            Posture = PostSourcePosture.OwnFetch,
+            Spec = PostSourceSpecs.FromLegacy(PostSourceFamily.Site, unique + ".example"),
+            PostPublisherId = await Declarer.PublisherIdAsync(unique + ".example"),
         }));
         var pipeline = Value(await Registry.DeclarePipelineAsync(new PipelineDeclaration
         {
             PostSourceId = source.Id,
-            Schedules = [new ScheduleDeclaration { Kind = WorkKind.Capture, Mode = ScheduleMode.Interval, Every = TimeSpan.FromHours(1) }],
+            Schedules = [new ScheduleDeclaration { Type = WorkType.Capture, ModeType = ScheduleModeType.Interval, Every = TimeSpan.FromHours(1) }],
         }));
 
         ownPostSources.Add(source.Id);
@@ -458,8 +459,8 @@ public abstract class SelectorDeliveryConformance
     {
         var id = Value(await Declarer.DeclarePostSourceAsync(new PostSourceRegistration
         {
-            Family = PostSourceFamily.Site, PostPublisherId = await Declarer.PublisherIdAsync($"{name}.{context.Unique}.example"), Handle = $"{name}.{context.Unique}.example",
-            Posture = PostSourcePosture.OwnFetch,
+            Spec = PostSourceSpecs.FromLegacy(PostSourceFamily.Site, $"{name}.{context.Unique}.example"),
+            PostPublisherId = await Declarer.PublisherIdAsync($"{name}.{context.Unique}.example"),
         })).Id;
         ownPostSources.Add(id);
 
@@ -480,8 +481,8 @@ public abstract class SelectorDeliveryConformance
 
         return Value(await Posts.SaveCaptureAsync(source ?? context.PostSource, null, capture, new PostEnvelope
         {
-            Kind = PostKind.Event, Title = $"Title of {key} {context.Unique}", Text = projection,
-            Tags = [.. (tags ?? []).Select(tag => new PostTag { Tag = tag, Tier = ExtractionTier.SmallModel })],
+            Type = PostType.Event, Title = $"Title of {key} {context.Unique}", Text = projection,
+            Tags = [.. (tags ?? []).Select(tag => new PostTag { Tag = tag, TierLevel = ExtractionTierLevel.SmallModel })],
             Extraction = new ExtractionStamp { NormVersion = "test@1", RulesVersion = "test@1" },
         }));
     }

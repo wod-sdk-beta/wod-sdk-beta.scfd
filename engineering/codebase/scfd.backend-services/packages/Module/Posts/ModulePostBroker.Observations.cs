@@ -19,7 +19,7 @@ internal sealed partial class ModulePostBroker
     /// <inheritdoc />
     public async Task<Result<PostModel>> ObserveLinkAsync(Guid postSourceId, LinkObservation observation, Guid? runId = null, CancellationToken cancellationToken = default)
     {
-        if (string.IsNullOrWhiteSpace(observation.ExternalKey) || !ObservationReasons.Contains(observation.Reason) || !Enum.IsDefined(observation.Signal))
+        if (string.IsNullOrWhiteSpace(observation.ExternalKey) || !ObservationReasons.Contains(observation.Reason) || !Enum.IsDefined(observation.SignalType))
             return Invalid<PostModel>("The observation requires a source-local key, a supported reason and a valid signal.");
 
         await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
@@ -34,7 +34,7 @@ internal sealed partial class ModulePostBroker
         var now = Now();
         var checkable = await PostgresLinkRepository.IsCheckableAsync(connection, transaction, link.Id, cancellationToken);
 
-        if (!checkable && observation.Signal != LinkSignal.Present)
+        if (!checkable && observation.SignalType != LinkSignalType.Present)
         {
             var abstained = (await PostgresPostRepository.ReadPostAsync(listingMaps, connection, transaction, link.PostId, cancellationToken))!;
             await transaction.CommitAsync(cancellationToken);
@@ -52,20 +52,20 @@ internal sealed partial class ModulePostBroker
             return Result<PostModel>.Ok(replay);
         }
 
-        var missing = await PostgresLinkRepository.RecordCheckAsync(connection, transaction, link.Id, now, observation.Signal, cancellationToken);
-        var next = observation.Signal switch
+        var missing = await PostgresLinkRepository.RecordCheckAsync(connection, transaction, link.Id, now, observation.SignalType, cancellationToken);
+        var next = observation.SignalType switch
         {
-            LinkSignal.Present when link.State == LinkState.Gone => LinkState.Relisted,
-            LinkSignal.Present => LinkState.Live,
-            LinkSignal.StrongNegative when observation.Reason is "direct_410" or "compliance_delete" or "delete_update" => LinkState.Gone,
-            LinkSignal.StrongNegative when missing >= 2 => LinkState.Gone,
-            _ when link.State == LinkState.Gone => LinkState.Gone,
-            _ => LinkState.Suspect,
+            LinkSignalType.Present when link.Status == LinkStatus.Gone => LinkStatus.Relisted,
+            LinkSignalType.Present => LinkStatus.Live,
+            LinkSignalType.StrongNegative when observation.Reason is "direct_410" or "compliance_delete" or "delete_update" => LinkStatus.Gone,
+            LinkSignalType.StrongNegative when missing >= 2 => LinkStatus.Gone,
+            _ when link.Status == LinkStatus.Gone => LinkStatus.Gone,
+            _ => LinkStatus.Suspect,
         };
 
-        if (next != link.State)
+        if (next != link.Status)
         {
-            await PostgresLinkRepository.SetStateAsync(connection, transaction, link.Id, link.State, next, observation.Reason, runId, now, cancellationToken);
+            await PostgresLinkRepository.SetStateAsync(connection, transaction, link.Id, link.Status, next, observation.Reason, runId, now, cancellationToken);
             await ResolveAsync(connection, transaction, link.PostId, now, true, cancellationToken);
             var changed = (await PostgresPostRepository.ReadPostAsync(listingMaps, connection, transaction, link.PostId, cancellationToken))!;
             await DeliveryEventWriter.AppendAsync(connection, transaction, changed, DeliveryEventType.LinkState, runId, link.Id, now, postFilters, cancellationToken);

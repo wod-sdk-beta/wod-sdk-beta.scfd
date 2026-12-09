@@ -39,7 +39,7 @@ await app.Services.MigrateScfdOnStartupAsync(); // create, check, migrate, check
   never writes the post.
 - `IPostReprocessingBroker` — the operators' controls over the AI passes: `AddScfdPostReprocessing()`; re-runs over
   named posts, listed sources or every source through the passes' own queue (dry runs priced from the inference log),
-  their progress, and eval sets sampled from stored posts. Each source's `ModelProcessingMode` (`off`, `manual`,
+  their progress, and eval sets sampled from stored posts. Each source's `ModelProcessingModeType` (`off`, `manual`,
   `auto`) gates what reaches a model.
 - `ISubjectBroker` — the subject layer over the stored extraction answers, no model call: `AddScfdSubjects()` and
   `AddScfdSubjectsWorker()`; a done answer queues resolution only when `SubjectOptions.Enabled` is set. Each post binds

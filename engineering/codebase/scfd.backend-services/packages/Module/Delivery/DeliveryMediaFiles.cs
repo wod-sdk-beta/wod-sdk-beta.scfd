@@ -97,8 +97,8 @@ internal static class DeliveryMediaFiles
     {
         url = string.Empty;
 
-        if (!item.TryGetProperty("kind", out var kind) || kind.ValueKind != JsonValueKind.String
-            || !string.Equals(kind.GetString(), "image", StringComparison.OrdinalIgnoreCase)
+        if (!item.TryGetProperty("type", out var mediaType) || mediaType.ValueKind != JsonValueKind.String
+            || !string.Equals(mediaType.GetString(), "image", StringComparison.OrdinalIgnoreCase)
             || !item.TryGetProperty("url", out var source) || source.ValueKind != JsonValueKind.String
             || source.GetString() is not { Length: > 0 } text
             || item.TryGetProperty(FileRefKey, out var existing) && existing.ValueKind is not JsonValueKind.Null)

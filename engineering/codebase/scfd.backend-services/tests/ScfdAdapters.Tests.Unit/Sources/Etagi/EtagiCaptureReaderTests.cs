@@ -100,12 +100,12 @@ public sealed class EtagiCaptureReaderTests
         var fields = envelope.GetProperty("fields");
         fields.GetProperty("externalId").GetString().Should().Be("100");
         fields.GetProperty("url").GetString().Should().Be(SaleAd);
-        fields.GetProperty("locale").GetString().Should().Be("ru");
+        fields.GetProperty("localeType").GetString().Should().Be("ru");
         fields.GetProperty("title").GetString().Should().Be("4-комн. квартира, 125м², 11/12 этаж");
         fields.GetProperty("pageTitle").GetString().Should().Be("4к, 125м², 11/12 этаж, ул. Тестовая, 4а, Ташкент, квартира");
         fields.GetProperty("description").GetString().Should().Be("Synthetic description.\nЗвоните: [phone]");
         fields.GetProperty("status").GetString().Should().Be("active");
-        fields.GetProperty("transaction").GetString().Should().Be("sale");
+        fields.GetProperty("transactionType").GetString().Should().Be("sale");
         fields.GetProperty("realtyClass").GetString().Should().Be("flats");
         fields.GetProperty("objectType").GetString().Should().Be("flat");
         fields.GetProperty("objectTypeText").GetString().Should().Be("квартиры");
@@ -113,7 +113,7 @@ public sealed class EtagiCaptureReaderTests
         fields.GetProperty("ticketTypeId").GetInt32().Should().Be(1);
         fields.GetProperty("propertyId").GetString().Should().Be("900");
         fields.GetProperty("priceAmount").GetDecimal().Should().Be(269000m);
-        fields.GetProperty("priceCurrency").GetString().Should().Be("UE");
+        fields.GetProperty("priceCurrencyType").GetString().Should().Be("UE");
         fields.GetProperty("pricePerSquareMetre").GetDecimal().Should().Be(2152m);
         fields.GetProperty("priceText").GetString().Should().Be("269 000 у.е.");
         fields.GetProperty("pricePeriodText").ValueKind.Should().Be(JsonValueKind.Null);
@@ -210,7 +210,7 @@ public sealed class EtagiCaptureReaderTests
 
         var fields = capture.Structured[1].GetProperty("sourceFields").GetProperty("fields");
         fields.GetProperty("url").GetString().Should().Be(RentAd);
-        fields.GetProperty("transaction").GetString().Should().Be("lease");
+        fields.GetProperty("transactionType").GetString().Should().Be("lease");
         fields.GetProperty("priceAmount").GetDecimal().Should().Be(850m);
         fields.GetProperty("priceText").GetString().Should().Be("850 у.е.");
         fields.GetProperty("pricePeriodText").GetString().Should().Be("мес.");

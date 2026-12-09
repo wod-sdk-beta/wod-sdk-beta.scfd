@@ -133,7 +133,7 @@ public sealed partial class SalomUyCaptureReader : ICaptureReader, IFetchDestina
                     Body = document.Body, CapturedAtUtc = document.FetchedAtUtc, Locale = "ru",
                     ContentProjection = sourceFields.GetRawText(),
                     Structured = [listing, JsonSerializer.SerializeToElement(new { reader = "page", source = Key, sourceFields })],
-                    Media = photos.Select((url, index) => new CaptureMedia { Url = url, Kind = MediaKind.Image, Position = index }).ToArray(),
+                    Media = photos.Select((url, index) => new CaptureMedia { Url = url, Type = MediaType.Image, Position = index }).ToArray(),
                 },
             ],
         });

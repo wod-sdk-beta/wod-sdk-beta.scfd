@@ -1,10 +1,10 @@
 import {
   type PipelineAutoOffModel,
-  RunTrigger,
+  RunTriggerType,
   type ScheduleModel,
-  DiscoveryWalk,
+  DiscoveryWalkType,
   PipelineStageKind,
-  ScheduleMode,
+  ScheduleModeType,
 } from '../../contracts';
 import { latencyText } from './ProcessedWords';
 import { clockOf, outcomeWords, plural } from './PostSourceWords';
@@ -70,13 +70,13 @@ const PostFollowUpCaptureMinimumInterval = 15;
 const MinimumInterval = 300;
 
 /** What queued a run, in words. */
-export const TriggerWords: Record<RunTrigger, string> = {
-  [RunTrigger.Manual]: 'run now',
-  [RunTrigger.Schedule]: 'schedule',
-  [RunTrigger.Continuation]: 'previous run',
-  [RunTrigger.Join]: 'new subscriber',
-  [RunTrigger.Intake]: 'submission',
-  [RunTrigger.Link]: 'submitted link',
+export const TriggerWords: Record<RunTriggerType, string> = {
+  [RunTriggerType.Manual]: 'run now',
+  [RunTriggerType.Schedule]: 'schedule',
+  [RunTriggerType.Continuation]: 'previous run',
+  [RunTriggerType.Join]: 'new subscriber',
+  [RunTriggerType.Intake]: 'submission',
+  [RunTriggerType.Link]: 'submitted link',
 };
 
 /**
@@ -198,23 +198,23 @@ function calendarWords(schedule: ScheduleModel) {
 }
 
 export function scheduleWords(schedule?: ScheduleModel) {
-  if (!schedule || schedule.mode === ScheduleMode.Manual) return 'On demand';
+  if (!schedule || schedule.modeType === ScheduleModeType.Manual) return 'On demand';
   const cadence =
-    schedule.mode === ScheduleMode.Cron ? calendarWords(schedule) : `Every ${intervalWords(schedule.every)}`;
+    schedule.modeType === ScheduleModeType.Cron ? calendarWords(schedule) : `Every ${intervalWords(schedule.every)}`;
   return [cadence, schedule.stage?.startsOn ? `From ${schedule.stage.startsOn}` : '', schedule.isEnabled ? '' : 'Off']
     .filter(Boolean)
     .join(' · ');
 }
 
 export function isAutomaticSchedule(schedule: ScheduleModel) {
-  return schedule.isEnabled && schedule.mode !== ScheduleMode.Manual && schedule.stage?.isDisabled !== true;
+  return schedule.isEnabled && schedule.modeType !== ScheduleModeType.Manual && schedule.stage?.isDisabled !== true;
 }
 
 /** What a turned-off pipeline says: the count it took, and the run that reached it with when. */
 export function autoOffWords(autoOff: PipelineAutoOffModel) {
   return {
     words: `Turned off after ${plural(autoOff.failures, 'failed run')}`,
-    detail: `Last run ended${autoOff.reason ? ` ${outcomeWords(autoOff.reason)}` : ''} · ${clockOf(autoOff.atUtc)}`,
+    detail: `Last run ended${autoOff.reasonType ? ` ${outcomeWords(autoOff.reasonType)}` : ''} · ${clockOf(autoOff.atUtc)}`,
   };
 }
 
@@ -227,7 +227,7 @@ export function postBatchLimit(
 }
 
 /** The shortest interval a schedule of a kind may run at, in seconds: 15 s for Post FollowUp Capture, 5 minutes for every other kind. */
-export function minimumInterval(kind: ScheduleModel['kind']) {
+export function minimumInterval(kind: ScheduleModel['type']) {
   return kind === PipelineStageKind.PostFollowUpCapture ? PostFollowUpCaptureMinimumInterval : MinimumInterval;
 }
 
@@ -237,9 +237,9 @@ export const MaxGapMs = MillisecondsPerMinute;
 export const MaxParallel = 16;
 
 /** How a Post Preview Capture stage walks its catalog, in words. */
-export function walkWords(walk?: DiscoveryWalk) {
-  if (walk === DiscoveryWalk.Full) return 'Whole catalog each run';
-  if (walk === DiscoveryWalk.New) return 'Newest pages until a known page';
+export function walkWords(walk?: DiscoveryWalkType) {
+  if (walk === DiscoveryWalkType.Full) return 'Whole catalog each run';
+  if (walk === DiscoveryWalkType.New) return 'Newest pages until a known page';
   return 'Resumes its cursor';
 }
 

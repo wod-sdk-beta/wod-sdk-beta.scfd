@@ -4,11 +4,11 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostPublishers.Entities;
 
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.PostPublishers;
 
-/// <summary>Reads and declares the publishers stored in <c>scfd.post_publishers</c>.</summary>
+/// <summary>Accesses registered post publishers.</summary>
 internal sealed class PostgresPostPublisherRepository(ScfdDbContext db, TimeProvider time)
 {
     /// <summary>Inserts a publisher or reads the current holder, giving key matches precedence over name matches.</summary>
-    public async Task<PostPublisherEntity> DeclareAsync(string key, string name, string description, CancellationToken cancellationToken)
+    public async Task<PostPublisherEntity> GetOrCreateAsync(string key, string name, string description, CancellationToken cancellationToken)
     {
         var now = time.GetUtcNow();
         var id = Guid.CreateVersion7(now);
@@ -30,12 +30,12 @@ internal sealed class PostgresPostPublisherRepository(ScfdDbContext db, TimeProv
             .SingleAsync(cancellationToken);
     }
 
-    /// <summary>Checks whether a source can keep a reference to this publisher.</summary>
+    /// <summary>Determines whether a publisher exists with the given identifier.</summary>
     public Task<bool> ExistsAsync(Guid id, CancellationToken cancellationToken) =>
         db.PostPublishers.AnyAsync(publisher => publisher.Id == id, cancellationToken);
 
-    /// <summary>Lists all publishers in case-insensitive display-name order.</summary>
-    public async Task<IReadOnlyList<PostPublisherEntity>> ListAsync(CancellationToken cancellationToken)
+    /// <summary>Gets all publishers in case-insensitive display-name order.</summary>
+    public async Task<IReadOnlyList<PostPublisherEntity>> GetAllAsync(CancellationToken cancellationToken)
     {
         var publishers = await db.PostPublishers.AsNoTracking().ToListAsync(cancellationToken);
         return [.. publishers.OrderBy(publisher => publisher.Name, StringComparer.OrdinalIgnoreCase).ThenBy(publisher => publisher.Id)];

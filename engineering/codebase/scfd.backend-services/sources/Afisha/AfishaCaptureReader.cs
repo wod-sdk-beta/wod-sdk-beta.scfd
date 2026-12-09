@@ -55,7 +55,7 @@ public sealed partial class AfishaCaptureReader : ICaptureReader, IFetchDestinat
         if (!CanCheck(document) || !IsAllowed(document.FinalUrl) || AfishaUrls.Identity(document.FinalUrl) != requested)
             return null;
         if (document.StatusCode is 404 or 410)
-            return new() { ExternalKey = externalKey, Signal = LinkSignal.StrongNegative, Reason = "direct_" + document.StatusCode, HttpStatus = document.StatusCode };
+            return new() { ExternalKey = externalKey, SignalType = LinkSignalType.StrongNegative, Reason = "direct_" + document.StatusCode, HttpStatus = document.StatusCode };
         if (document.StatusCode != 200)
             return null;
 
@@ -69,7 +69,7 @@ public sealed partial class AfishaCaptureReader : ICaptureReader, IFetchDestinat
         Result<CaptureReadResult> read = await ReadAsync(document, cancellationToken);
 
         return read is Result<CaptureReadResult>.Success { Value.Captures: [{ } capture] } && capture.ExternalKey == requested
-            ? new() { ExternalKey = externalKey, Signal = LinkSignal.Present, Reason = "seen_again", HttpStatus = 200 } : null;
+            ? new() { ExternalKey = externalKey, SignalType = LinkSignalType.Present, Reason = "seen_again", HttpStatus = 200 } : null;
     }
 
     /// <inheritdoc />
@@ -242,7 +242,7 @@ public sealed partial class AfishaCaptureReader : ICaptureReader, IFetchDestinat
             urls.AddRange(content.QuerySelectorAll("img[src]").Select(element => WebUrl(basis, element.GetAttribute("src"))));
         urls.Add(WebUrl(basis, html.QuerySelector("meta[property='og:image']")?.GetAttribute("content")));
         return urls.Where(url => url is not null).Cast<string>().Distinct(StringComparer.Ordinal)
-            .Select((url, index) => new CaptureMedia { Url = url, Kind = MediaKind.Image, Position = index }).ToArray();
+            .Select((url, index) => new CaptureMedia { Url = url, Type = MediaType.Image, Position = index }).ToArray();
     }
 
     private static string? WebUrl(Uri basis, string? raw)

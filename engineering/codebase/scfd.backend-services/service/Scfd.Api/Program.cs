@@ -14,6 +14,7 @@ using Scfd.Api.Tagging;
 return await Verbs.RunAsync(args, builder => builder.Configure(), app => app.ConfigureAsync());
 
 /// <summary>The deployed host's entry point.</summary>
+// ReSharper disable once CheckNamespace
 public partial class Program
 {
     /// <summary>Gets the host's own verbs behind <see cref="VerbGuard"/>: a first word that names none of them exits 2 before any

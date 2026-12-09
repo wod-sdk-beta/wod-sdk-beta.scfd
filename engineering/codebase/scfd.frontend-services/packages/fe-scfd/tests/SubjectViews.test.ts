@@ -31,7 +31,7 @@ const week: SubjectSummaryModel = {
   aliases: ['Ташкентская неделя моды'],
   primaryDomain: 'style-fashion/womens-fashion',
   status: 'active',
-  cadence: 'annual',
+  cadenceType: 'annual',
   years: [
     { year: 2025, occurrences: 1, posts: 2 },
     { year: 2026, occurrences: 1, posts: 1 },
@@ -50,7 +50,7 @@ const flatSummary: SubjectSummaryModel = {
   aliases: [],
   primaryDomain: 'real-estate/apartments',
   status: 'active',
-  cadence: 'unknown',
+  cadenceType: 'unknown',
   years: [{ year: 2024, occurrences: 0, posts: 1 }],
   occurrences: 0,
   posts: 1,
@@ -60,14 +60,14 @@ const flatSummary: SubjectSummaryModel = {
 
 describe('subject words', () => {
   it('writes dates at their precision, cadence, domain and roles', () => {
-    expect(occurrenceDates({ starts: '2026-10-01', precision: 'month' })).toBe('Oct 2026');
-    expect(occurrenceDates({ starts: '2027-01-01', precision: 'year' })).toBe('2027');
+    expect(occurrenceDates({ starts: '2026-10-01', precisionLevel: 'month' })).toBe('Oct 2026');
+    expect(occurrenceDates({ starts: '2027-01-01', precisionLevel: 'year' })).toBe('2027');
     expect(
-      occurrenceDates({ starts: '2026-11-21', ends: '2026-11-23', precision: 'day' }, new Date('2026-01-01')),
+      occurrenceDates({ starts: '2026-11-21', ends: '2026-11-23', precisionLevel: 'day' }, new Date('2026-01-01')),
     ).toBe('21–23 Nov');
     expect(cadenceWords('annual')).toBe('Every year');
     expect(domainWords('style-fashion/womens-fashion')).toBe('Womens fashion');
-    expect(roleWords({ role: 'update', updates: ['dates', 'place'] })).toBe('update: dates, place');
+    expect(roleWords({ roleType: 'update', updates: ['dates', 'place'] })).toBe('update: dates, place');
   });
 });
 
@@ -80,15 +80,15 @@ describe('subjects page', () => {
           subjectId: 'week',
           subjectType: 'event',
           name: 'Tashkent Fashion Week',
-          cadence: 'annual',
+          cadenceType: 'annual',
           posts: 1,
           occurrence: {
             id: 'o1',
             label: '2026',
             starts: '2026-11-21',
             ends: '2026-11-23',
-            precision: 'day',
-            certainty: 'stated',
+            precisionLevel: 'day',
+            certaintyType: 'stated',
             status: 'scheduled',
             place: { city: 'Tashkent' },
           },
@@ -97,14 +97,14 @@ describe('subjects page', () => {
           subjectId: 'week',
           subjectType: 'event',
           name: 'Tashkent Fashion Week',
-          cadence: 'annual',
+          cadenceType: 'annual',
           posts: 0,
           occurrence: {
             id: 'o2',
             label: '2027',
             starts: '2027-11-21',
-            precision: 'day',
-            certainty: 'estimated',
+            precisionLevel: 'day',
+            certaintyType: 'estimated',
             isPredicted: true,
             status: 'scheduled',
           },
@@ -178,7 +178,7 @@ describe('subject page', () => {
     aliases: ['Ташкентская неделя моды', 'Toshkent moda haftaligi'],
     primaryDomain: 'style-fashion/womens-fashion',
     status: 'active',
-    cadence: 'annual',
+    cadenceType: 'annual',
     cadenceConfidence: 0.86,
     firstSeenAtUtc: '2025-10-01T09:00:00Z',
     lastSeenAtUtc: '2026-11-19T09:00:00Z',
@@ -194,8 +194,8 @@ describe('subject page', () => {
             label: '2025',
             starts: '2025-11-24',
             ends: '2025-11-26',
-            precision: 'day',
-            certainty: 'stated',
+            precisionLevel: 'day',
+            certaintyType: 'stated',
             status: 'held',
             place: { venue: 'Hilton', city: 'Tashkent', country: 'UZ' },
           },
@@ -209,8 +209,8 @@ describe('subject page', () => {
             id: 'o27',
             label: '2027',
             starts: '2027-11-21',
-            precision: 'day',
-            certainty: 'estimated',
+            precisionLevel: 'day',
+            certaintyType: 'estimated',
             isPredicted: true,
             status: 'scheduled',
           },
@@ -221,7 +221,7 @@ describe('subject page', () => {
   const posts: SubjectPostModel[] = [
     {
       postId: 'p1',
-      role: 'update',
+      roleType: 'update',
       updates: ['place'],
       year: 2026,
       title: 'Fashion week moves to the Youth Palace',
@@ -233,7 +233,7 @@ describe('subject page', () => {
     },
     {
       postId: 'p2',
-      role: 'report',
+      roleType: 'report',
       updates: [],
       year: 2025,
       title: 'Fashion week: the collections',

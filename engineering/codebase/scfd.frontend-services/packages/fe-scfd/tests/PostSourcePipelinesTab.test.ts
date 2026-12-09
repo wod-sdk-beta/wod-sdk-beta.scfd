@@ -30,7 +30,7 @@ function show() {
     pending: shallowRef(false),
     can: () => false,
     sectionLabel: () => '',
-    postSourceOf: () => ({ modelProcessing: 'auto' }),
+    postSourceOf: () => ({ modelProcessingModeType: 'auto' }),
     updatePostSource: vi.fn(),
   } as unknown as ScfdConsole;
   const wrapper = mount(PostSourcePipelinesTab, {

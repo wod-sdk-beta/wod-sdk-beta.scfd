@@ -8,7 +8,7 @@ public sealed record PostTimestamp
     public required string Value { get; init; }
 
     /// <summary>Gets the finest unit the value states.</summary>
-    public required DatePrecision Precision { get; init; }
+    public required DatePrecisionLevel PrecisionLevel { get; init; }
 
     /// <summary>Gets the time zone associated with the publication time, when known.</summary>
     /// <remarks>Uses an IANA time zone name.</remarks>

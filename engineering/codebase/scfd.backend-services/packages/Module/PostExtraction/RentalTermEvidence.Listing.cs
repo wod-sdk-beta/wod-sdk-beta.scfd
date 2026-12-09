@@ -45,7 +45,7 @@ internal static partial class RentalTermEvidence
 
         if (value.Percent is { } percent)
         {
-            if (value.Amount is not null || value.Currency is not null || value.RentMultiple is not null || percent is <= 0 or > 100)
+            if (value.Amount is not null || value.CurrencyType is not null || value.RentMultiple is not null || percent is <= 0 or > 100)
                 return false;
 
             var found = PercentValue().Matches(quote);
@@ -54,10 +54,10 @@ internal static partial class RentalTermEvidence
         }
         if (PercentValue().IsMatch(quote))
             return false;
-        if (value is { Amount: null, Currency: null, RentMultiple: null })
+        if (value is { Amount: null, CurrencyType: null, RentMultiple: null })
             return !Quantity().IsMatch(quote) && (CommissionCharged().IsMatch(quote) || RequiredPayment().IsMatch(quote));
 
-        return IsPayment(value.Amount, CurrencyName(value.Currency), value.RentMultiple, quote, cue, conventionalUnits: true);
+        return IsPayment(value.Amount, CurrencyName(value.CurrencyType), value.RentMultiple, quote, cue, conventionalUnits: true);
     }
 
     /// <summary>Maps a term's claims to the shared version-2 value types; null when one claim holds a value they cannot read.</summary>
@@ -85,41 +85,41 @@ internal static partial class RentalTermEvidence
         return new RentalTerm<TTo>(term.Status, claims);
     }
 
-    private static RentalDeposit ToDeposit(ListingDeposit value) => new(value.Amount, CurrencyName(value.Currency), value.RentMultiple);
+    private static RentalDeposit ToDeposit(ListingDeposit value) => new(value.Amount, CurrencyName(value.CurrencyType), value.RentMultiple);
 
     private static RentalAdvance? ToAdvance(ListingAdvance value)
     {
         if (value.Duration is null)
-            return new RentalAdvance(value.Amount, CurrencyName(value.Currency), value.RentMultiple, null);
+            return new RentalAdvance(value.Amount, CurrencyName(value.CurrencyType), value.RentMultiple, null);
 
         return ToDuration(value.Duration) is { } duration
-            ? new RentalAdvance(value.Amount, CurrencyName(value.Currency), value.RentMultiple, duration) : null;
+            ? new RentalAdvance(value.Amount, CurrencyName(value.CurrencyType), value.RentMultiple, duration) : null;
     }
 
-    private static RentalDuration? ToDuration(ListingDuration value) => value.Unit switch
+    private static RentalDuration? ToDuration(ListingDuration value) => value.UnitType switch
     {
-        ListingDurationUnit.Night => new RentalDuration(value.Count, RentalDurationUnit.Night),
-        ListingDurationUnit.Day => new RentalDuration(value.Count, RentalDurationUnit.Day),
-        ListingDurationUnit.Week => new RentalDuration(value.Count, RentalDurationUnit.Week),
-        ListingDurationUnit.Month => new RentalDuration(value.Count, RentalDurationUnit.Month),
-        ListingDurationUnit.Year => new RentalDuration(value.Count, RentalDurationUnit.Year),
+        ListingDurationUnitType.Night => new RentalDuration(value.Count, RentalDurationUnitType.Night),
+        ListingDurationUnitType.Day => new RentalDuration(value.Count, RentalDurationUnitType.Day),
+        ListingDurationUnitType.Week => new RentalDuration(value.Count, RentalDurationUnitType.Week),
+        ListingDurationUnitType.Month => new RentalDuration(value.Count, RentalDurationUnitType.Month),
+        ListingDurationUnitType.Year => new RentalDuration(value.Count, RentalDurationUnitType.Year),
         _ => null,
     };
 
-    private static RentalUtilities? ToUtilities(ListingUtilities value) => value.Billing switch
+    private static RentalUtilities? ToUtilities(ListingUtilities value) => value.BillingType switch
     {
-        ListingUtilitiesBilling.Included => new RentalUtilities(RentalUtilitiesBilling.Included),
-        ListingUtilitiesBilling.Separate => new RentalUtilities(RentalUtilitiesBilling.Separate),
-        ListingUtilitiesBilling.Partial => new RentalUtilities(RentalUtilitiesBilling.Partial),
+        ListingUtilitiesBillingType.Included => new RentalUtilities(RentalUtilitiesBillingType.Included),
+        ListingUtilitiesBillingType.Separate => new RentalUtilities(RentalUtilitiesBillingType.Separate),
+        ListingUtilitiesBillingType.Partial => new RentalUtilities(RentalUtilitiesBillingType.Partial),
         _ => null,
     };
 
     /// <summary>Names a currency enum as the version-2 check reads it; <c>unsure</c> and none read as no currency, which only a
     /// quote that names none can back.</summary>
-    private static string? CurrencyName(ListingCurrency? currency) => currency switch
+    private static string? CurrencyName(ListingCurrencyType? currency) => currency switch
     {
-        ListingCurrency.Usd => "USD",
-        ListingCurrency.Uzs => "UZS",
+        ListingCurrencyType.Usd => "USD",
+        ListingCurrencyType.Uzs => "UZS",
         _ => null,
     };
 

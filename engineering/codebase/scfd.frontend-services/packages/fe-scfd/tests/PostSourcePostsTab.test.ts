@@ -20,7 +20,7 @@ const source: PostSourceOverviewModel = {
   name: 'Afisha',
   family: 'site',
   handle: 'afisha.uz',
-  state: 'healthy',
+  status: 'healthy',
   sections: [],
   newPostsDaily: [],
   health: { hostKey: 'afisha.uz', minDelayMs: 5000, consecutiveFailures: 0 },
@@ -29,8 +29,8 @@ const source: PostSourceOverviewModel = {
 const post = (id: string, extra: Partial<PostSourcePostModel> = {}): PostSourcePostModel => ({
   postId: id,
   title: 'Concert ' + id,
-  kind: 'event',
-  state: 'live',
+  type: 'event',
+  status: 'live',
   revision: 1,
   firstSeenAt: '2026-11-16T00:00:00Z',
   lastUpdatedAt: '2026-11-16T00:00:00Z',
@@ -129,7 +129,7 @@ describe('posts cards', () => {
   it('opens the original through the shared button, or says why it cannot', async () => {
     const wrapper = await mountTab('cards', [
       post('one'),
-      post('gone', { state: 'gone' }),
+      post('gone', { status: 'gone' }),
       post('nolink', { url: 'javascript:alert(1)' }),
     ]);
     const [live, gone, noLink] = wrapper.findAll('ul[aria-label="Posts"] > li');

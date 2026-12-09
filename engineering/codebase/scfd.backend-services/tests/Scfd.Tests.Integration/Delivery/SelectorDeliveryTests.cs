@@ -47,12 +47,12 @@ public sealed class SelectorDeliveryTests
 
         var subscription = PostHost.Value(await host.Delivery.SubscribeAsync(Declaration(host, Fashion)));
 
-        subscription.Kind.Should().Be(SubscriptionKind.Selector);
+        subscription.Type.Should().Be(SubscriptionType.Selector);
         subscription.PipelineId.Should().BeNull();
         subscription.Name.Should().Be("ocharo-events");
         subscription.SelectorVersion.Should().Be(1);
         subscription.Selector.Should().BeEquivalentTo(Fashion);
-        subscription.State.Should().Be(SubscriptionState.Active);
+        subscription.Status.Should().Be(SubscriptionStatus.Active);
 
         var page = await host.PullUntilAsync(subscription.Id, page => page.Data.Count >= 1);
         var item = page.Data.Should().ContainSingle().Subject;
@@ -63,7 +63,7 @@ public sealed class SelectorDeliveryTests
         item.Context["catalog"].Should().Be("ocharo-fashion");
         item.Match.Should().NotBeNull();
         item.Match!.SelectorVersion.Should().Be(1);
-        item.Match.Verdict.Should().Be(SelectorVerdict.Match);
+        item.Match.VerdictType.Should().Be(SelectorVerdictType.Match);
         item.Match.Clauses.Should().Equal("type:event", "domain:style-fashion");
         item.ItemId.Should().Be(Item(fashion.Post.Id, 1, DeliveryEventType.PostNew));
         (await host.ScalarAsync<string>("""
@@ -111,7 +111,7 @@ public sealed class SelectorDeliveryTests
 
         var subscription = PostHost.Value(await host.Delivery.SubscribeAsync(Declaration(host, Fashion) with
         {
-            Backfill = BackfillMode.Since, BackfillSinceUtc = bound,
+            BackfillModeType = BackfillModeType.Since, BackfillSinceUtc = bound,
         }));
 
         var page = await host.PullUntilAsync(subscription.Id, page => page.Data.Count >= 1);
@@ -133,7 +133,7 @@ public sealed class SelectorDeliveryTests
         await ExpectFailureAsync(host, Declaration(host, Fashion) with { Name = "Not A Slug" }, AppErrorType.Validation);
         await ExpectFailureAsync(host, Declaration(host, Fashion) with { Name = "with-pipeline", PipelineId = host.PipelineId }, AppErrorType.Validation);
         await ExpectFailureAsync(host, Declaration(host, Fashion) with { Name = "with-filter", FilterKey = "tag:concert" }, AppErrorType.Validation);
-        await ExpectFailureAsync(host, Declaration(host, Fashion) with { Name = "bad-since", Backfill = BackfillMode.Since }, AppErrorType.Validation);
+        await ExpectFailureAsync(host, Declaration(host, Fashion) with { Name = "bad-since", BackfillModeType = BackfillModeType.Since }, AppErrorType.Validation);
         await ExpectFailureAsync(host, Declaration(host, Fashion with { SubjectTypes = [(SubjectType)99] }) with { Name = "bad-type" }, AppErrorType.Validation);
         await ExpectFailureAsync(host, Declaration(host, Fashion) with { Name = "foreign-tenant", TenantId = Guid.NewGuid() }, AppErrorType.NotFound);
         await ExpectFailureAsync(host, new SubscriptionDeclaration
@@ -167,7 +167,7 @@ public sealed class SelectorDeliveryTests
         item.PostId.Should().Be(saved.Post.Id);
         item.Revision.Should().Be(2);
         item.Reason.Should().Be("ingest");
-        item.Match!.Verdict.Should().Be(SelectorVerdict.Match);
+        item.Match!.VerdictType.Should().Be(SelectorVerdictType.Match);
         item.Match.Clauses.Should().Equal("type:event", "domain:style-fashion");
         item.ItemId.Should().Be(Item(saved.Post.Id, 2, DeliveryEventType.PostNew));
     }
@@ -186,7 +186,7 @@ public sealed class SelectorDeliveryTests
 
         page.Data.Select(item => item.Type).Should().Equal(DeliveryEventType.PostNew, DeliveryEventType.PostUnmatched, DeliveryEventType.PostChanged);
         page.Data.Select(item => item.Revision).Should().Equal(1, 2, 4);
-        page.Data.Select(item => item.Match!.Verdict).Should().Equal(SelectorVerdict.Match, SelectorVerdict.NoMatch, SelectorVerdict.Match);
+        page.Data.Select(item => item.Match!.VerdictType).Should().Equal(SelectorVerdictType.Match, SelectorVerdictType.NoMatch, SelectorVerdictType.Match);
         page.Data[1].Match!.Clauses.Should().Equal("no-subject");
         page.Data.Should().OnlyContain(item => item.PostId == saved.Post.Id && item.Reason == "ingest" && item.Match!.SelectorVersion == 1);
         page.Data.Select(item => item.ItemId).Distinct().Should().HaveCount(3);
@@ -202,13 +202,13 @@ public sealed class SelectorDeliveryTests
 
         foreach (var key in new[] { "held", "never" })
             PostHost.Value(await host.Posts.ObserveLinkAsync(host.PostSourceId,
-                new LinkObservation { ExternalKey = key, Signal = LinkSignal.StrongNegative, Reason = "direct_410", HttpStatus = 410 }));
+                new LinkObservation { ExternalKey = key, SignalType = LinkSignalType.StrongNegative, Reason = "direct_410", HttpStatus = 410 }));
 
         var page = await host.PullUntilAsync(subscription.Id, page => page.Data.Count >= 2);
 
         page.Data.Select(item => item.Type).Should().Equal(DeliveryEventType.PostNew, DeliveryEventType.LinkState);
         page.Data.Should().OnlyContain(item => item.PostId == held.Post.Id);
-        page.Data[1].Match!.Verdict.Should().Be(SelectorVerdict.Match);
+        page.Data[1].Match!.VerdictType.Should().Be(SelectorVerdictType.Match);
     }
 
     [Fact]
@@ -268,7 +268,7 @@ public sealed class SelectorDeliveryTests
         page.Data.Select(item => item.Reason).Should().Equal("resync", "backfill");
         page.Data.Select(item => item.PostId).Should().Equal(leaving.Post.Id, joining.Post.Id);
         page.Data.Should().OnlyContain(item => item.Match!.SelectorVersion == 2);
-        page.Data[0].Match!.Verdict.Should().Be(SelectorVerdict.NoMatch);
+        page.Data[0].Match!.VerdictType.Should().Be(SelectorVerdictType.NoMatch);
         page.Data[0].Match!.Clauses.Should().Equal("no-subject");
         page.Data[1].Match!.Clauses.Should().Equal("type:event", "domain:sports");
         page.Data[0].ItemId.Should().Be(Item(leaving.Post.Id, 1, DeliveryEventType.PostUnmatched, ":s2"));
@@ -395,31 +395,31 @@ public sealed class SelectorDeliveryTests
         var subscription = PostHost.Value(await host.Delivery.SubscribeAsync(Declaration(host, Fashion)));
         var first = await SaveAsync(host, "first", "A fashion week.", FashionTags);
 
-        PostHost.Value(await host.Delivery.SetStateAsync(subscription.Id, SubscriptionState.Suspended)).State.Should().Be(SubscriptionState.Suspended);
+        PostHost.Value(await host.Delivery.SetStateAsync(subscription.Id, SubscriptionStatus.Suspended)).Status.Should().Be(SubscriptionStatus.Suspended);
 
         await SaveAsync(host, "while-suspended", "A fashion week while suspended.", FashionTags);
 
-        PostHost.Value(await host.Delivery.SetStateAsync(subscription.Id, SubscriptionState.Suspended)).State.Should().Be(SubscriptionState.Suspended);
-        PostHost.Value(await host.Delivery.SetStateAsync(subscription.Id, SubscriptionState.Active)).State.Should().Be(SubscriptionState.Active);
+        PostHost.Value(await host.Delivery.SetStateAsync(subscription.Id, SubscriptionStatus.Suspended)).Status.Should().Be(SubscriptionStatus.Suspended);
+        PostHost.Value(await host.Delivery.SetStateAsync(subscription.Id, SubscriptionStatus.Active)).Status.Should().Be(SubscriptionStatus.Active);
 
         var resumed = await SaveAsync(host, "resumed", "A fashion week after resuming.", FashionTags);
 
         (await host.PullUntilAsync(subscription.Id, page => page.Data.Count >= 2)).Data.Select(item => item.PostId)
             .Should().Equal(first.Post.Id, resumed.Post.Id);
 
-        PostHost.Value(await host.Delivery.SetStateAsync(subscription.Id, SubscriptionState.Archived)).State.Should().Be(SubscriptionState.Archived);
+        PostHost.Value(await host.Delivery.SetStateAsync(subscription.Id, SubscriptionStatus.Archived)).Status.Should().Be(SubscriptionStatus.Archived);
 
         await SaveAsync(host, "after-archive", "A fashion week after archiving.", FashionTags);
 
-        PostHost.Value(await host.Delivery.SetStateAsync(subscription.Id, SubscriptionState.Archived)).State.Should().Be(SubscriptionState.Archived);
+        PostHost.Value(await host.Delivery.SetStateAsync(subscription.Id, SubscriptionStatus.Archived)).Status.Should().Be(SubscriptionStatus.Archived);
         PostHost.Value(await host.Delivery.PullAsync(subscription.Id)).Data.Should().HaveCount(2);
-        (await host.Delivery.SetStateAsync(subscription.Id, SubscriptionState.Active)).Should().BeOfType<Result<SubscriptionModel>.Failure>()
+        (await host.Delivery.SetStateAsync(subscription.Id, SubscriptionStatus.Active)).Should().BeOfType<Result<SubscriptionModel>.Failure>()
             .Which.Error.Type.Should().Be(AppErrorType.Conflict);
-        (await host.Delivery.SetStateAsync(subscription.Id, SubscriptionState.Suspended)).Should().BeOfType<Result<SubscriptionModel>.Failure>()
+        (await host.Delivery.SetStateAsync(subscription.Id, SubscriptionStatus.Suspended)).Should().BeOfType<Result<SubscriptionModel>.Failure>()
             .Which.Error.Type.Should().Be(AppErrorType.Conflict);
-        (await host.Delivery.SetStateAsync(Guid.NewGuid(), SubscriptionState.Active)).Should().BeOfType<Result<SubscriptionModel>.Failure>()
+        (await host.Delivery.SetStateAsync(Guid.NewGuid(), SubscriptionStatus.Active)).Should().BeOfType<Result<SubscriptionModel>.Failure>()
             .Which.Error.Type.Should().Be(AppErrorType.NotFound);
-        (await host.Delivery.SetStateAsync(subscription.Id, (SubscriptionState)99)).Should().BeOfType<Result<SubscriptionModel>.Failure>()
+        (await host.Delivery.SetStateAsync(subscription.Id, (SubscriptionStatus)99)).Should().BeOfType<Result<SubscriptionModel>.Failure>()
             .Which.Error.Type.Should().Be(AppErrorType.Validation);
 
         var again = PostHost.Value(await host.Delivery.SubscribeAsync(Declaration(host, Sports)));
@@ -455,7 +455,7 @@ public sealed class SelectorDeliveryTests
         var page = await host.PullUntilAsync(subscription.Id, page => page.Data.Count >= 1);
 
         var item = page.Data.Should().ContainSingle().Subject;
-        item.Match!.Verdict.Should().Be(SelectorVerdict.Match);
+        item.Match!.VerdictType.Should().Be(SelectorVerdictType.Match);
         item.Match.SelectorVersion.Should().Be(1);
         item.Context.Should().Equal(new Dictionary<string, string> { ["catalog"] = "ocharo-fashion" }, "the event's own context stays the subscription's");
         var context = item.Data!.Value.GetProperty("context");
@@ -474,7 +474,7 @@ public sealed class SelectorDeliveryTests
         var unmatched = (await host.PullUntilAsync(subscription.Id, page => page.Data.Count >= 1, page.Next)).Data.Should().ContainSingle().Subject;
 
         unmatched.Type.Should().Be(DeliveryEventType.PostUnmatched);
-        unmatched.Match!.Verdict.Should().Be(SelectorVerdict.NoMatch);
+        unmatched.Match!.VerdictType.Should().Be(SelectorVerdictType.NoMatch);
         unmatched.Data!.Value.GetProperty("context").GetProperty("defaultKind").GetString().Should().Be("trade-fair");
     }
 
@@ -490,7 +490,7 @@ public sealed class SelectorDeliveryTests
         var bound = host.Clock.GetUtcNow().AddDays(-3);
         var since = PostHost.Value(await scope.Delivery.SubscribeAsync(Declaration(host, Sports) with
         {
-            Name = "since-sports", Backfill = BackfillMode.Since, BackfillSinceUtc = bound,
+            Name = "since-sports", BackfillModeType = BackfillModeType.Since, BackfillSinceUtc = bound,
         }));
         var window = host.Clock.GetUtcNow().AddDays(-7);
         PostHost.Value(await scope.Delivery.SetSelectorAsync(created.Id, new SelectorUpdate { Selector = Sports, WindowSinceUtc = window }));
@@ -514,7 +514,7 @@ public sealed class SelectorDeliveryTests
 
     private static PostEnvelope Tagged(string title, string text, string[] tags) => PostStoreTests.Envelope(title, text) with
     {
-        Tags = [.. tags.Select(tag => new PostTag { Tag = tag, Tier = ExtractionTier.SmallModel })],
+        Tags = [.. tags.Select(tag => new PostTag { Tag = tag, TierLevel = ExtractionTierLevel.SmallModel })],
     };
 
     /// <summary>Saves a capture whose envelope carries <paramref name="tags"/> as the Layer 1 answer; none leaves it untagged.</summary>

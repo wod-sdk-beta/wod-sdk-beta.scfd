@@ -30,8 +30,8 @@ const turning = ref(false);
 const isRow = computed(() => props.view === GalleryView.Rows);
 const canTurnOn = computed(() => session.canOperate.value && session.can('sources:manage'));
 const family = computed(() => props.entry.hosts[0]?.family ?? 'site');
-const kind = computed(() => CatalogKinds.find((item) => item.kind === props.entry.kind)?.pill ?? props.entry.kind);
-const isOff = computed(() => props.entry.state === CatalogPostSourceState.Off);
+const kind = computed(() => CatalogKinds.find((item) => item.kind === props.entry.type)?.pill ?? props.entry.type);
+const isOff = computed(() => props.entry.status === CatalogPostSourceState.Off);
 
 async function turnOn() {
   if (!canTurnOn.value || pending.value) return;
@@ -54,7 +54,7 @@ async function turnOn() {
         : 'content-start rounded-2xl border border-border bg-card p-5'
     "
     :aria-label="props.entry.name"
-    :data-state="props.entry.state"
+    :data-state="props.entry.status"
   >
     <PostSourceIcon :family="family" :size="isRow ? 'sm' : 'md'" decorative />
     <div class="flex min-w-0 flex-col gap-1.5">

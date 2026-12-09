@@ -5,11 +5,11 @@ import { Card, InertPill, InertPillVariant } from '@wow-two-beta/fe/presentation
 import { Tooltip } from '@wow-two-beta/fe/presentation/overlays';
 import {
   type RunModel,
-  PipelinePauseReason,
+  PipelinePauseReasonType,
   PipelineStageKind,
-  PipelineState,
+  PipelineStatus,
   PostSourceFamily,
-  WorkKind,
+  WorkType,
 } from '../../contracts';
 
 import BackLink from './BackLink.vue';
@@ -58,7 +58,7 @@ const autoOff = computed(() => (pipeline.value?.autoOff ? autoOffWords(pipeline.
 const { stages, loading, error, refresh } = usePipelineStages(() =>
   isInstagram.value ? '' : (pipeline.value?.id ?? ''),
 );
-const kind = ref<WorkKind | typeof AllStages>(AllStages);
+const kind = ref<WorkType | typeof AllStages>(AllStages);
 const submitted = shallowRef<RunModel>();
 const isUpdatingPipeline = ref(false);
 const tab = computed(() => {
@@ -82,7 +82,8 @@ const canPause = computed(
   () =>
     session.canOperate.value &&
     session.can('pipelines:manage') &&
-    (pipeline.value?.state === PipelineState.Active || pipeline.value?.pauseReason === PipelinePauseReason.Operator),
+    (pipeline.value?.status === PipelineStatus.Active ||
+      pipeline.value?.pauseReasonType === PipelinePauseReasonType.Operator),
 );
 
 const knownRuns = computed(() => {
@@ -103,18 +104,18 @@ const recent = computed(() => {
   return rows.sort((a, b) => b.queuedAtUtc.localeCompare(a.queuedAtUtc) || b.id.localeCompare(a.id));
 });
 const kinds = computed(() => [
-  ...new Set([...stages.value.map((stage) => stage.kind), ...recent.value.map((run) => run.kind)]),
+  ...new Set([...stages.value.map((stage) => stage.type), ...recent.value.map((run) => run.type)]),
 ]);
 const historyChoices = computed(() => [
   { value: AllStages, label: 'All stages' },
   ...kinds.value.map((value) => ({ value, label: workLabel(value) })),
 ]);
 const filter = computed(() => stage.value ?? (tab.value === PipelineTab.Logs ? kind.value : AllStages));
-const history = computed(() => recent.value.filter((run) => filter.value === AllStages || run.kind === filter.value));
+const history = computed(() => recent.value.filter((run) => filter.value === AllStages || run.type === filter.value));
 const current = computed(() => activeRun(history.value));
 const selectedId = computed(() => props.runId ?? current.value?.id ?? history.value[0]?.id);
 const selectedRun = computed(() => recent.value.find((run) => run.id === selectedId.value));
-const selectedStage = computed(() => stages.value.find((item) => item.kind === stage.value));
+const selectedStage = computed(() => stages.value.find((item) => item.type === stage.value));
 const orderedStages = computed(() => inStageOrder(stages.value));
 /** Whether the session's own read of this pipeline's runs answered: until it does, an empty history proves nothing. */
 const runState = computed(() => session.runStateOf(props.pipelineId));
@@ -127,9 +128,9 @@ const noRunsWords = computed(() => {
 });
 
 /** The model a run's stage calls, for the canvas's model step; only Post Content Processing calls one. */
-function modelOf(kind?: WorkKind) {
-  const row = stages.value.find((item) => item.kind === kind);
-  return row?.kind === PipelineStageKind.PostContentProcessing ? row.options.model?.trim() || undefined : undefined;
+function modelOf(kind?: WorkType) {
+  const row = stages.value.find((item) => item.type === kind);
+  return row?.type === PipelineStageKind.PostContentProcessing ? row.options.model?.trim() || undefined : undefined;
 }
 
 async function retryRuns() {
@@ -143,8 +144,8 @@ async function retryRuns() {
   }
 }
 
-function workLabel(kind: WorkKind) {
-  return kind === WorkKind.Capture && isInstagram.value ? 'Capture' : WorkLabels[kind];
+function workLabel(kind: WorkType) {
+  return kind === WorkType.Capture && isInstagram.value ? 'Capture' : WorkLabels[kind];
 }
 
 function stageUpdated(run?: RunModel) {
@@ -157,7 +158,7 @@ async function togglePipeline() {
   if (!row || !canPause.value || isUpdatingPipeline.value) return;
   isUpdatingPipeline.value = true;
   try {
-    await session.setPipelinePaused(row.id, row.state === PipelineState.Active);
+    await session.setPipelinePaused(row.id, row.status === PipelineStatus.Active);
     refresh();
   } finally {
     isUpdatingPipeline.value = false;
@@ -193,8 +194,8 @@ async function togglePipeline() {
         </p>
       </div>
       <div class="flex flex-wrap items-center gap-2">
-        <InertPill v-if="pipeline.state !== PipelineState.Active" :variant="InertPillVariant.Warning">
-          {{ pipeline.state === PipelineState.PendingApproval ? 'pending approval' : pipeline.state.toLowerCase() }}
+        <InertPill v-if="pipeline.status !== PipelineStatus.Active" :variant="InertPillVariant.Warning">
+          {{ pipeline.status === PipelineStatus.PendingApproval ? 'pending approval' : pipeline.status.toLowerCase() }}
         </InertPill>
         <InertPill v-if="autoOff" :variant="InertPillVariant.Warning">
           {{ autoOff.words }}
@@ -206,7 +207,7 @@ async function togglePipeline() {
           :is-disabled="isUpdatingPipeline || session.pending.value"
           @click="togglePipeline"
         >
-          {{ pipeline.state === PipelineState.Active ? 'Pause pipeline' : 'Resume pipeline' }}
+          {{ pipeline.status === PipelineStatus.Active ? 'Pause pipeline' : 'Resume pipeline' }}
         </Button>
         <a
           v-if="selectedStage?.catalog?.url.startsWith('https://')"
@@ -255,15 +256,15 @@ async function togglePipeline() {
         </aside>
         <div class="@container/main min-w-0 @5xl:col-start-1 @5xl:row-start-1">
           <RunAuditPanel
-            :key="selectedId ?? selectedStage.kind"
+            :key="selectedId ?? selectedStage.type"
             :post-source-id="pipeline.postSourceId"
             :pipeline-id="pipeline.id"
-            :stage="selectedStage.kind"
+            :stage="selectedStage.type"
             :operation-keys="selectedStage.operationKeys ?? []"
             v-bind="{
               ...(selectedId ? { runId: selectedId } : {}),
               ...(selectedRun ? { initialRun: selectedRun } : {}),
-              ...(modelOf(selectedStage.kind) ? { model: modelOf(selectedStage.kind) } : {}),
+              ...(modelOf(selectedStage.type) ? { model: modelOf(selectedStage.type) } : {}),
             }"
             canvas
             embedded
@@ -274,7 +275,7 @@ async function togglePipeline() {
       <section v-else-if="!stage" class="grid min-w-0 gap-5 @4xl:grid-cols-3" aria-label="Section pipelines">
         <PipelineStageCard
           v-for="entry in orderedStages"
-          :key="entry.kind"
+          :key="entry.type"
           :stage="entry"
           :pipeline-id="pipeline.id"
           @updated="stageUpdated"
@@ -308,7 +309,7 @@ async function togglePipeline() {
             v-bind="{
               ...(selectedRun ? { initialRun: selectedRun } : {}),
               ...(stage ? { stage } : {}),
-              ...(modelOf(selectedRun?.kind) ? { model: modelOf(selectedRun?.kind) } : {}),
+              ...(modelOf(selectedRun?.type) ? { model: modelOf(selectedRun?.type) } : {}),
             }"
             embedded
           />
@@ -369,13 +370,13 @@ async function togglePipeline() {
                 :class="[{ 'bg-primary/10': run.id === selectedId }, FocusRing.Flush]"
               >
                 <div class="flex flex-wrap items-center justify-between gap-1.5">
-                  <Tooltip :content="workLabel(run.kind)" :open-delay="200">
-                    <span class="text-sm font-medium" v-bind="{ 'data-run-stage': run.kind }">
-                      <template v-if="WorkInitials[run.kind]">
-                        <span aria-hidden="true">{{ WorkInitials[run.kind] }}</span>
-                        <span class="sr-only">{{ workLabel(run.kind) }}</span>
+                  <Tooltip :content="workLabel(run.type)" :open-delay="200">
+                    <span class="text-sm font-medium" v-bind="{ 'data-run-stage': run.type }">
+                      <template v-if="WorkInitials[run.type]">
+                        <span aria-hidden="true">{{ WorkInitials[run.type] }}</span>
+                        <span class="sr-only">{{ workLabel(run.type) }}</span>
                       </template>
-                      <template v-else>{{ workLabel(run.kind) }}</template>
+                      <template v-else>{{ workLabel(run.type) }}</template>
                     </span>
                   </Tooltip>
                   <InertPill :variant="RunTones[run.status]">

@@ -92,7 +92,7 @@ public sealed class SourceCollectionPipelinesTests
     [Fact]
     public async Task Run_ShouldCountAFailedDetailAndRetryItNextRun()
     {
-        pages.Refuse(TestRegistry.Ad("2"), FetchOutcome.HttpError);
+        pages.Refuse(TestRegistry.Ad("2"), FetchOutcomeType.HttpError);
         await using var provider = Provider();
         var pipelines = provider.GetRequiredService<ISourceCollectionPipelines>();
 
@@ -115,7 +115,7 @@ public sealed class SourceCollectionPipelinesTests
         Error(await pipelines.RunAsync(Name)).Type.Should().Be(AppErrorType.NotFound);
 
         await using var refused = Provider();
-        pages.AnswerEveryRead(FetchOutcome.RobotsDisallowed);
+        pages.AnswerEveryRead(FetchOutcomeType.RobotsDisallowed);
         Error(await refused.GetRequiredService<ISourceCollectionPipelines>().RunAsync(Name)).Type.Should().Be(AppErrorType.Forbidden);
     }
 
@@ -166,7 +166,7 @@ public sealed class SourceCollectionPipelinesTests
 
         services.AddSingleton<IBrowserRenderer>(new FakeBrowserRenderer());
         using var provider = services.BuildServiceProvider(new ServiceProviderOptions { ValidateOnBuild = true });
-        provider.GetRequiredKeyedService<ISourceCollectionBroker>(TestRegistry.Key).Mode.Should().Be(SourceCollectionMode.BrowserRendered);
+        provider.GetRequiredKeyedService<ISourceCollectionBroker>(TestRegistry.Key).ModeType.Should().Be(SourceCollectionModeType.BrowserRendered);
         provider.GetServices<ISourceCollectionBroker>().Should().ContainSingle();
     }
 

@@ -1,5 +1,4 @@
-<Project Sdk="Microsoft.NET.Sdk">
-
+﻿<Project Sdk="Microsoft.NET.Sdk">
   <!--
     Form 1: SCFD in the consumer's process, over the consumer's PostgreSQL database (Npgsql, keyed data source).
     Ships its schema as the embedded migration set "scfd" (Migrations/NNN-name/{Apply,Rollback}.sql); the host applies
@@ -8,7 +7,6 @@
   <PropertyGroup>
     <Description>SCFD Form 1: the registry and engine over the consumer's PostgreSQL database, with its SQL migration set and boot self-test.</Description>
   </PropertyGroup>
-
   <ItemGroup>
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
     <PackageReference Include="WoW2.Sdk.Beta.Be" />
@@ -18,21 +16,18 @@
     <PackageReference Include="AngleSharp" />
     <PackageReference Include="Cronos" />
   </ItemGroup>
-
   <ItemGroup>
     <ProjectReference Include="..\Abstractions\WoW.Two.Sdk.Beta.Be.Scfd.Abstractions.csproj" />
     <ProjectReference Include="..\..\sources\Aggregates\WoW.Two.Sdk.Beta.Be.Scfd.Sources.Aggregates.csproj" />
     <ProjectReference Include="..\..\sources\Validation\WoW.Two.Sdk.Beta.Be.Scfd.Sources.Validation.csproj" />
     <ProjectReference Include="..\..\sources\Collection\WoW.Two.Sdk.Beta.Be.Scfd.Collection.csproj" />
   </ItemGroup>
-
   <!-- SQL migrations ship embedded (logical name "Migrations/NNN-name/Apply.sql"), resolved by the SDK migrator. -->
   <ItemGroup>
     <EmbeddedResource Include="Migrations\**\*.sql">
       <LogicalName>Migrations/%(RecursiveDir)%(Filename)%(Extension)</LogicalName>
     </EmbeddedResource>
   </ItemGroup>
-
   <ItemGroup>
     <InternalsVisibleTo Include="Scfd.Tests.Unit" />
     <InternalsVisibleTo Include="Scfd.Tests.Integration" />
@@ -48,7 +43,6 @@
     <!-- The OLX rental-terms@2 processor shares the evidence check and answer types of PostExtraction/. -->
     <InternalsVisibleTo Include="WoW.Two.Sdk.Beta.Be.ScfdAdapters.Module" />
   </ItemGroup>
-
   <ItemGroup>
     <InternalsVisibleTo Include="WoW.Two.Sdk.Beta.Be.Scfd.Hosting" />
   </ItemGroup>
@@ -62,5 +56,4 @@
   <ItemGroup>
     <Using Include="WoW.Two.Sdk.Beta.Be.Scfd.Collection.Fetching" />
   </ItemGroup>
-
 </Project>

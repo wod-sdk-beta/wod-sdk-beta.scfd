@@ -48,14 +48,14 @@ internal sealed class ScfdWorker(
                     }
 
                     if (shared is null or { IsCompleted: true }
-                        && await engine.ClaimAsync(ScfdEngine.ClaimPool.Shared, stoppingToken) is { } sharedClaim)
+                        && await engine.ClaimAsync(ScfdEngine.ClaimPoolType.Shared, stoppingToken) is { } sharedClaim)
                     {
                         shared = RunAsync(sharedClaim, stoppingToken);
                         claimed = true;
                     }
                     parallel.RemoveAll(task => task.IsCompleted);
                     while (parallel.Count < options.Value.ParallelSlots
-                        && await engine.ClaimAsync(ScfdEngine.ClaimPool.Parallel, stoppingToken) is { } parallelClaim)
+                        && await engine.ClaimAsync(ScfdEngine.ClaimPoolType.Parallel, stoppingToken) is { } parallelClaim)
                     {
                         parallel.Add(RunAsync(parallelClaim, stoppingToken));
                         claimed = true;

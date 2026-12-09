@@ -3,7 +3,8 @@ using Microsoft.Extensions.DependencyInjection;
 using WoW.Two.Sdk.Beta.Be.Foundation.Errors;
 using WoW.Two.Sdk.Beta.Be.Foundation.Results;
 using WoW.Two.Sdk.Beta.Be.Scfd.Collection.Collection;
-using WoW.Two.Sdk.Beta.Be.Scfd.Sources.Categories;
+using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostSourceCategories;
+using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostSourceCategories.Enums;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources.Challenges;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources.Collection;
 using WoW.Two.Sdk.Beta.Be.Scfd.Collection.DependencyInjection;
@@ -57,7 +58,7 @@ public sealed class OlxSourceCollectionBrokerTests
     [InlineData(null, null, true)]
     public async Task GetAll_ShouldFailValidation_WhenAFilterIsSetBesideAUrl(string? region, string? query, bool deal)
     {
-        var request = new OlxGetAllRequest { Url = OlxPages.Sale, Region = region, Query = query, Deals = deal ? [SourceDeal.Sale] : [] };
+        var request = new OlxGetAllRequest { Url = OlxPages.Sale, Region = region, Query = query, Deals = deal ? [CategoryDealType.Sale] : [] };
 
         ShouldBeRefused(await broker.GetAllAsync(request));
     }
@@ -75,18 +76,18 @@ public sealed class OlxSourceCollectionBrokerTests
     {
         var request = new OlxGetAllRequest
         {
-            Category = OlxExternalCategories.RealEstate.Apartments.Sale, Region = region, Query = query, Deals = deal ? [SourceDeal.Sale] : [],
+            Category = OlxExternalCategories.RealEstate.Apartments.Sale, Region = region, Query = query, Deals = deal ? [CategoryDealType.Sale] : [],
         };
 
         ShouldBeRefused(await broker.GetAllAsync(request));
     }
 
     [Theory]
-    [InlineData(CategoryLayer.Internal, "real-estate", "OLX has no internal categories yet.")]
-    [InlineData(CategoryLayer.External, "real-estate/castles", "OLX has no category real-estate/castles.")]
-    public async Task GetAll_ShouldFailValidation_WhenTheCategoryIsNotOneOfOlxsTree(CategoryLayer layer, string key, string message)
+    [InlineData(CategoryLayerType.Internal, "real-estate", "OLX has no internal categories yet.")]
+    [InlineData(CategoryLayerType.External, "real-estate/castles", "OLX has no category real-estate/castles.")]
+    public async Task GetAll_ShouldFailValidation_WhenTheCategoryIsNotOneOfOlxsTree(CategoryLayerType layer, string key, string message)
     {
-        var request = new OlxGetAllRequest { Category = new SourceCategoryRef("olx-uz", layer, key) };
+        var request = new OlxGetAllRequest { Category = new PostSourceCategoryRef("olx_uz_website", layer, key) };
 
         ShouldBeRefused(await broker.GetAllAsync(request)).Message.Should().Be(message);
     }
@@ -110,9 +111,9 @@ public sealed class OlxSourceCollectionBrokerTests
         var item = Value(await broker.GetByIdAsync(new SourceGetByIdRequest { Url = OlxPages.Ad }));
 
         item.Capture.ExternalKey.Should().Be("Ab12");
-        item.ExternalCategory.Should().Be(key is null ? null : new SourceCategoryRef("olx-uz", CategoryLayer.External, key));
+        item.ExternalCategory.Should().Be(key is null ? null : new PostSourceCategoryRef("olx_uz_website", CategoryLayerType.External, key));
         item.InternalCategory.Should().BeNull();
-        item.Deal.Should().BeNull();
+        item.DealType.Should().BeNull();
     }
 
     [Fact]
@@ -137,7 +138,7 @@ public sealed class OlxSourceCollectionBrokerTests
         var result = await broker.GetByIdAsync(new SourceGetByIdRequest { Url = OlxPages.Ad });
 
         var error = result.Should().BeOfType<Result<SourceCollectionItem>.Failure>().Which.Error;
-        SourceCollectionErrors.Outcome(error).Should().Be(FetchOutcome.UnexpectedContent);
+        SourceCollectionErrors.Outcome(error).Should().Be(FetchOutcomeType.UnexpectedContent);
         error.Message.Should().Contain($"The parse missed {missing}, which this source always has.");
     }
 
@@ -165,7 +166,7 @@ public sealed class OlxSourceCollectionBrokerTests
 
         var error = result.Should().BeOfType<Result<SourceCollectionItem>.Failure>().Which.Error;
         error.Type.Should().Be(AppErrorType.NotFound);
-        SourceCollectionErrors.Outcome(error).Should().Be(FetchOutcome.Gone);
+        SourceCollectionErrors.Outcome(error).Should().Be(FetchOutcomeType.Gone);
     }
 
     [Fact]
@@ -176,7 +177,7 @@ public sealed class OlxSourceCollectionBrokerTests
         var result = await broker.GetByIdAsync(new SourceGetByIdRequest { Url = OlxPages.Ad });
 
         var error = result.Should().BeOfType<Result<SourceCollectionItem>.Failure>().Which.Error;
-        SourceCollectionErrors.Outcome(error).Should().Be(FetchOutcome.UnexpectedContent);
+        SourceCollectionErrors.Outcome(error).Should().Be(FetchOutcomeType.UnexpectedContent);
     }
 
     [Fact]
@@ -188,12 +189,12 @@ public sealed class OlxSourceCollectionBrokerTests
 
         provider.GetRequiredService<ISourceCollectionBroker<OlxGetAllRequest>>()
             .Should().BeOfType<OlxSourceCollectionBroker>()
-            .And.BeSameAs(provider.GetRequiredKeyedService<ISourceCollectionBroker>("olx-uz"));
+            .And.BeSameAs(provider.GetRequiredKeyedService<ISourceCollectionBroker>("olx_uz_website"));
         var verdict = provider.GetRequiredService<IChallengeDetector>().Detect(new ChallengeProbe
         {
             RequestUri = OlxPages.Ad, FinalUri = OlxPages.Ad, StatusCode = 200, ContentType = "text/html", Body = "<title>Access denied</title>",
         });
-        verdict!.DetectorKey.Should().Be("olx-uz");
+        verdict!.DetectorKey.Should().Be("olx_uz_website");
     }
 
     private AppError ShouldBeRefused<T>(Result<T> result) where T : notnull

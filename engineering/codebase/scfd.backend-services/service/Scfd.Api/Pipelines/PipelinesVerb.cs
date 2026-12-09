@@ -30,30 +30,30 @@ namespace Scfd.Api.Pipelines;
 /// <remarks>
 ///   - <c>pipelines run --pipeline &lt;id&gt; [--kind capture|check|refresh|post_preview_capture|post_follow_up_capture]</c> queues one run (capture by
 ///     default) and is refused while the pipeline has a queued or running run of that kind; the last stdout line is
-///     <c>{"pipelineId","runId","kind","status","isWorkerEnabled"}</c>; <c>post_preview_capture</c> and <c>post_follow_up_capture</c> are the pair that walks a whole
+///     <c>{"pipelineId","runId","type","status","isWorkerEnabled"}</c>; <c>post_preview_capture</c> and <c>post_follow_up_capture</c> are the pair that walks a whole
 ///     catalog, where a <c>capture</c> run restarts at page 1; <c>sweep</c> is a usage error; on a target whose
 ///     <c>Scfd:Worker:Enabled</c> is false the run is queued, stderr says it waits for a worker, and <c>isWorkerEnabled</c> is false
 ///   - <c>pipelines cancel --run &lt;id&gt;</c> cancels a queued, running or paused run and fences its outstanding work; a finished
-///     or unknown run is refused; the last line is <c>{"runId","pipelineId","kind","status","previousStatus"}</c>
+///     or unknown run is refused; the last line is <c>{"runId","pipelineId","type","status","previousStatus"}</c>
 ///   - <c>pipelines pause|resume --pipeline &lt;id&gt;</c> pauses a pipeline as the operator, or resumes one the operator paused;
 ///     a pipeline paused for another reason, or a resume of a pipeline whose source is off, is refused; the last line is
-///     <c>{"pipelineId","state","pauseReason"}</c>
+///     <c>{"pipelineId","status","pauseReasonType"}</c>
 ///   - <c>pipelines active</c> writes nothing and lists every queued, running and paused run, oldest first,
-///     in one read-only query: <c>{"runs":[{"runId","pipelineId","kind","status","trigger","queuedAtUtc","startedAtUtc","age"}]}</c>,
+///     in one read-only query: <c>{"runs":[{"runId","pipelineId","type","status","triggerType","queuedAtUtc","startedAtUtc","age"}]}</c>,
 ///     <c>age</c> since it was queued
 ///   - <c>pipelines hosts</c> writes nothing and lists each host lane the work items use, with the
 ///     lane's pause and its host's pause and Retry-After (read from <c>host_state</c> in one read-only query):
-///     <c>{"hosts":[{"host","lane","paused","pausedUntilUtc","consecutiveFailures","lastChallengeKind","hostPausedUntilUtc","retryAfterUntilUtc","pauseReason","queued","running"}]}</c>;
+///     <c>{"hosts":[{"host","lane","paused","pausedUntilUtc","consecutiveFailures","lastChallengeType","hostPausedUntilUtc","retryAfterUntilUtc","pauseReasonType","queued","running"}]}</c>;
 ///     <c>paused</c> is true while the lane's pause is in the future, or the host's pause or Retry-After is and the lane holds
 ///     work of a run kind the host's two hold: the engine's claim skips them for Post Content Processing runs only, judged by the
 ///     run's kind, not the lane's name, so a lane whose work is all Post Content Processing prints the host fields but is not
-///     counted paused by them, while a capture item in a policy lane named <c>process</c> is; <c>pauseReason</c> is the host's stored reason
+///     counted paused by them, while a capture item in a policy lane named <c>process</c> is; <c>pauseReasonType</c> is the host's stored reason
 ///     as its fetch outcome's camelCase wire value (<c>rateLimited</c>); stderr names each pause and why
 ///   - <c>pipelines unpause-host &lt;host&gt; [--lane &lt;lane&gt;]</c> lifts a host's pause as the operator, under the scheduler
 ///     lock (<see cref="ScfdEngine.UnpauseHostAsync"/>): it clears the lanes' pause and failures in a row (every lane, or the one
-///     <c>--lane</c> names) and the host's pause, Retry-After and reason (<c>pauseReason</c> in the camelCase wire value, as in
+///     <c>--lane</c> names) and the host's pause, Retry-After and reason (<c>pauseReasonType</c> in the camelCase wire value, as in
 ///     <c>hosts</c>); the last line is
-///     <c>{"host","lane","wasPaused","before":{"lanes":[{"lane","pausedUntilUtc","consecutiveFailures","lastChallengeKind"}],"hostPausedUntilUtc","retryAfterUntilUtc","pauseReason"},"cleared"}</c>,
+///     <c>{"host","lane","wasPaused","before":{"lanes":[{"lane","pausedUntilUtc","consecutiveFailures","lastChallengeType"}],"hostPausedUntilUtc","retryAfterUntilUtc","pauseReasonType"},"cleared"}</c>,
 ///     <c>cleared</c> naming each value the write changed; a host with no pause in force says so and exits 0, and a host the
 ///     engine has planned no work for, or a lane it lacks, is refused
 ///   - <c>pipelines pace --source &lt;id|family/handle&gt; --ms &lt;1000-60000&gt;</c> sets the least gap
@@ -68,7 +68,7 @@ namespace Scfd.Api.Pipelines;
 ///     row); either one is enabled unless <c>--off</c> is given; <c>--off</c> or <c>--on</c> alone turns the stored row off or on and keeps
 ///     its mode, cron, zone, interval and window, and a kind with no row then is refused; every other schedule,
 ///     the name, the scope and the limits stay as stored, and a pipeline with no schedule of that kind gets one; the last line is
-///     <c>{"pipelineId","schedules":[{"kind","mode","every","cron","timeZone","isEnabled","nextDueAtUtc","stage"}]}</c>; turning a row on that
+///     <c>{"pipelineId","schedules":[{"type","modeType","every","cron","timeZone","isEnabled","nextDueAtUtc","stage"}]}</c>; turning a row on that
 ///     was off (or manual, or stage-disabled) clears a pipeline's automatic turn-off and starts its failed-run count again, and the
 ///     report line says so; the stage flags tune a stage row, and an omitted flag keeps the stored value:
 ///       <c>--walk</c> (Post Preview Capture only) reads the whole catalog on every run (<c>full</c>), reads from the first page until a
@@ -79,7 +79,7 @@ namespace Scfd.Api.Pipelines;
 ///       replaces the host's pace for them, and <c>host</c> clears it;
 ///       a flag on another kind, a repeated flag or a non-number is a usage error, and a value out of range is refused with
 ///       nothing saved; each stage row (Post Preview Capture, Post FollowUp Capture, Post Content Processing) prints a <c>stage</c> object
-///       <c>{"batch","walk","gapMs","parallel","isDisabled"}</c> with <c>"resume"</c>, <c>"host"</c> and <c>1</c> for the unset
+///       <c>{"batch","walkType","gapMs","parallel","isDisabled"}</c> with <c>"resume"</c>, <c>"host"</c> and <c>1</c> for the unset
 ///       values, in this form and in <c>show</c>; the verb runs as the host's operator, which may set the gap and the parallel
 ///       fetches
 ///   - <c>pipelines auto-off --pipeline &lt;id&gt; --after &lt;0-1000|default&gt;</c> sets how many capture, check, refresh,
@@ -93,10 +93,10 @@ namespace Scfd.Api.Pipelines;
 ///     <c>pipelines schedule --kind capture --off</c> that comes first
 ///   - <c>pipelines show --pipeline &lt;id&gt; [--runs &lt;n&gt;]</c> writes nothing; the last line carries the pipeline's name,
 ///     state, limits and schedules (the Post Preview Capture and Post FollowUp Capture stage rows among them), its <c>autoOff</c>
-///     (<c>{"after","fromDefault","failures","off":null|{"atUtc","runId","failures","reason"}}</c>) and its newest <c>n</c>
+///     (<c>{"after","fromDefault","failures","off":null|{"atUtc","runId","failures","reasonType"}}</c>) and its newest <c>n</c>
 ///     runs (5 by default, 0–20), with counters only: no post text and no URL; each run row carries <c>bytes</c>, the metered wire
 ///     bytes (gzip/br as received) of a run since v0.2.67, the decoded bytes of an earlier one; <c>last24h</c> is
-///     <c>{"since","runs","requests","bytes","byKind":[{"kind","runs","requests","bytes"}]}</c> over the pipeline's runs that
+///     <c>{"since","runs","requests","bytes","byType":[{"type","runs","requests","bytes"}]}</c> over the pipeline's runs that
 ///     started (or, never started, were queued) since the UTC cutoff <c>since</c>, read in one read-only query
 ///   - the sources are one shared pool, so no verb takes a tenant; a <c>family/handle</c> that matches several sources is refused
 ///   - exit codes: <c>0</c> done, <c>1</c> refused, not found or a store error (the host's <see cref="VerbGuard"/>), <c>2</c> usage
@@ -194,10 +194,10 @@ public static partial class PipelinesVerb
     private static async Task<object> QueueAsync(IRunBroker runs, Request request, bool isWorkerEnabled, TextWriter error, CancellationToken ct)
     {
         var pipelineId = request.Pipeline!.Value;
-        var kind = request.Kind ?? WorkKind.Capture;
+        var kind = request.Type ?? WorkType.Capture;
         var recent = Value(await runs.ListAsync(pipelineId, ActiveRunScan, ct));
 
-        if (recent.FirstOrDefault(run => run.Kind == kind && run.Status is RunStatus.Queued or RunStatus.Running) is { } active)
+        if (recent.FirstOrDefault(run => run.Type == kind && run.Status is RunStatus.Queued or RunStatus.Running) is { } active)
             throw new Refusal($"Pipeline {pipelineId:D} already has a {Snake(kind)} run {active.Id:D} {Snake(active.Status)}.");
 
         var started = Value(await runs.StartAsync(pipelineId, kind, ct));
@@ -205,7 +205,7 @@ public static partial class PipelinesVerb
         if (!isWorkerEnabled)
             await error.WriteLineAsync(WorkerOffWarning);
 
-        return new { pipelineId, runId = started.Id, kind = Snake(started.Kind), status = Snake(started.Status), isWorkerEnabled };
+        return new { pipelineId, runId = started.Id, type = Snake(started.Type), status = Snake(started.Status), isWorkerEnabled };
     }
 
     /// <summary>Cancels a queued, running or paused run; a finished one, or one that finishes before the cancel lands, is refused.</summary>
@@ -222,9 +222,9 @@ public static partial class PipelinesVerb
         if (after.Status != RunStatus.Cancelled)
             throw new Refusal($"Run {runId:D} finished as {Snake(after.Status)} before the cancel.");
 
-        await error.WriteLineAsync($"{Snake(after.Kind)} run {runId:D} of pipeline {after.PipelineId:D} cancelled (was {Snake(before.Status)}); its outstanding work is fenced");
+        await error.WriteLineAsync($"{Snake(after.Type)} run {runId:D} of pipeline {after.PipelineId:D} cancelled (was {Snake(before.Status)}); its outstanding work is fenced");
 
-        return new { runId, pipelineId = after.PipelineId, kind = Snake(after.Kind), status = Snake(after.Status), previousStatus = Snake(before.Status) };
+        return new { runId, pipelineId = after.PipelineId, type = Snake(after.Type), status = Snake(after.Status), previousStatus = Snake(before.Status) };
     }
 
     /// <summary>Pauses a pipeline as the operator, or resumes one the operator paused.</summary>
@@ -232,10 +232,10 @@ public static partial class PipelinesVerb
     {
         var pipelineId = request.Pipeline!.Value;
         var pipeline = Value(await runs.SetPausedAsync(pipelineId, request.Command == "pause", ct));
-        string? reason = pipeline.PauseReason is { } pause ? Snake(pause) : null;
-        await error.WriteLineAsync($"pipeline {pipelineId:D} is {Snake(pipeline.State)}{(reason is null ? "" : $" ({reason})")}");
+        string? reason = pipeline.PauseReasonType is { } pause ? Snake(pause) : null;
+        await error.WriteLineAsync($"pipeline {pipelineId:D} is {Snake(pipeline.Status)}{(reason is null ? "" : $" ({reason})")}");
 
-        return new { pipelineId, state = Snake(pipeline.State), pauseReason = reason };
+        return new { pipelineId, status = Snake(pipeline.Status), pauseReasonType = reason };
     }
 
     /// <summary>Lists every queued, running and paused run, oldest first, in one read-only query.</summary>
@@ -249,15 +249,15 @@ public static partial class PipelinesVerb
         {
             runId = row.RunId,
             pipelineId = row.PipelineId,
-            kind = SnakeCaseEnum<WorkKind>.TryParse(row.Kind, out var kind) ? Snake(kind) : row.Kind,
+            type = SnakeCaseEnum<WorkType>.TryParse(row.Type, out var kind) ? Snake(kind) : row.Type,
             status = row.Status,
-            trigger = row.Trigger,
+            triggerType = row.TriggerType,
             queuedAtUtc = row.QueuedAt,
             startedAtUtc = row.StartedAt,
             age = Age(now - row.QueuedAt),
         }).ToArray();
         foreach (var run in runs)
-            await error.WriteLineAsync($"{run.kind} run {run.runId:D} of pipeline {run.pipelineId:D} {run.status} ({run.trigger}), queued {run.age} ago");
+            await error.WriteLineAsync($"{run.type} run {run.runId:D} of pipeline {run.pipelineId:D} {run.status} ({run.triggerType}), queued {run.age} ago");
         await error.WriteLineAsync($"{runs.Length} active run(s)");
 
         return new { runs };
@@ -295,10 +295,10 @@ public static partial class PipelinesVerb
                         || (IsHeld(lane.HostKey, lane.Lane) && (state?.PausedUntil > now || state?.RetryAfterUntil > now)),
                     pausedUntilUtc = lane.PausedUntilUtc,
                     consecutiveFailures = lane.ConsecutiveFailures,
-                    lastChallengeKind = lane.LastChallengeKind?.ToString(),
+                    lastChallengeType = lane.LastChallengeType?.ToString(),
                     hostPausedUntilUtc = state?.PausedUntil,
                     retryAfterUntilUtc = state?.RetryAfterUntil,
-                    pauseReason = state?.Reason is { } stored ? HostPauseReason(stored) : null,
+                    pauseReasonType = state?.ReasonType is { } stored ? HostPauseReason(stored) : null,
                     queued = lane.Queued,
                     running = lane.Running,
                 };
@@ -306,7 +306,7 @@ public static partial class PipelinesVerb
         foreach (var lane in hosts)
             if (lane.pausedUntilUtc is { } until && until > now)
                 await error.WriteLineAsync($"{lane.host}/{lane.lane} paused until {until.UtcDateTime:yyyy-MM-dd'T'HH:mm'Z'} after "
-                    + $"{lane.consecutiveFailures} failure(s) in a row" + (lane.lastChallengeKind is { Length: > 0 } challenge ? $", last challenge {challenge}" : ""));
+                    + $"{lane.consecutiveFailures} failure(s) in a row" + (lane.lastChallengeType is { Length: > 0 } challenge ? $", last challenge {challenge}" : ""));
         foreach (var group in hosts.GroupBy(lane => lane.host))
         {
             // The host's pause and Retry-After hold no lane whose work is all Post Content Processing, so a host with only such
@@ -319,7 +319,7 @@ public static partial class PipelinesVerb
             string held = exempt.Length > 0 ? $", every lane but {string.Join(", ", exempt)}" : "";
             if (host.hostPausedUntilUtc is { } until && until > now)
                 await error.WriteLineAsync($"{host.host} paused until {until.UtcDateTime:yyyy-MM-dd'T'HH:mm'Z'} by the host's pause"
-                    + (host.pauseReason is { Length: > 0 } reason ? $" ({reason})" : "") + held);
+                    + (host.pauseReasonType is { Length: > 0 } reason ? $" ({reason})" : "") + held);
             if (host.retryAfterUntilUtc is { } retry && retry > now)
                 await error.WriteLineAsync($"{host.host} paused until {retry.UtcDateTime:yyyy-MM-dd'T'HH:mm'Z'} by the host's Retry-After{held}");
         }
@@ -354,7 +354,7 @@ public static partial class PipelinesVerb
             }
             if (parts.Count > 0)
                 await error.WriteLineAsync($"{before.HostKey}/{lane.Lane}: cleared {string.Join(" and ", parts)}"
-                    + (lane.LastChallengeKind is { } challenge ? $" (last challenge {challenge}, kept)" : ""));
+                    + (lane.LastChallengeType is { } challenge ? $" (last challenge {challenge}, kept)" : ""));
         }
 
         if (before.HostPausedUntilUtc is { } paused)
@@ -367,11 +367,11 @@ public static partial class PipelinesVerb
             cleared.Add("retryAfterUntilUtc");
             await error.WriteLineAsync($"{before.HostKey}: cleared the host's Retry-After until {Utc(retry)}{(retry > now ? "" : " (already over)")}");
         }
-        string? pauseReason = before.PauseReason is { } stored ? HostPauseReason(stored) : null;
-        if (pauseReason is not null)
+        string? pauseReasonType = before.PauseReasonType is { } stored ? HostPauseReason(stored) : null;
+        if (pauseReasonType is not null)
         {
-            cleared.Add("pauseReason");
-            await error.WriteLineAsync($"{before.HostKey}: cleared the host's pause reason ({pauseReason})");
+            cleared.Add("pauseReasonType");
+            await error.WriteLineAsync($"{before.HostKey}: cleared the host's pause reason ({pauseReasonType})");
         }
 
         await error.WriteLineAsync(before.WasPaused
@@ -391,11 +391,11 @@ public static partial class PipelinesVerb
                     lane = lane.Lane,
                     pausedUntilUtc = lane.PausedUntilUtc,
                     consecutiveFailures = lane.ConsecutiveFailures,
-                    lastChallengeKind = lane.LastChallengeKind?.ToString(),
+                    lastChallengeType = lane.LastChallengeType?.ToString(),
                 }).ToArray(),
                 hostPausedUntilUtc = before.HostPausedUntilUtc,
                 retryAfterUntilUtc = before.RetryAfterUntilUtc,
-                pauseReason,
+                pauseReasonType,
             },
             cleared,
         };
@@ -417,38 +417,38 @@ public static partial class PipelinesVerb
         CancellationToken ct)
     {
         var pipelineId = request.Pipeline!.Value;
-        var kind = request.Kind!.Value;
+        var kind = request.Type!.Value;
 
         if (request.Every is { } every && every < PipelineConstants.MinIntervalFor(kind))
-            throw new Refusal(kind == WorkKind.PostFollowUpCapture
+            throw new Refusal(kind == WorkType.PostFollowUpCapture
                 ? $"--every must be at least {PipelineConstants.MinPostFollowUpCaptureInterval.TotalSeconds:0} seconds."
                 : $"--every must be at least {PipelineConstants.MinInterval.TotalMinutes:0} minutes.");
 
         var pipeline = Value(await registry.GetPipelineAsync(pipelineId, ct));
 
-        if (request.Every is null && request.Cron is null && pipeline.Schedules.All(schedule => schedule.Kind != kind))
+        if (request.Every is null && request.Cron is null && pipeline.Schedules.All(schedule => schedule.Type != kind))
             throw new Refusal($"Pipeline {pipelineId:D} has no {Snake(kind)} schedule to turn {(request.IsOff ? "off" : "on")}; give --every or --cron.");
 
-        var saved = kind is WorkKind.PostPreviewCapture or WorkKind.PostFollowUpCapture
+        var saved = kind is WorkType.PostPreviewCapture or WorkType.PostFollowUpCapture
             ? await SaveStageAsync(registry, stages, pipeline, kind, request, ct)
             : await SaveScheduleAsync(registry, pipeline, kind, request, ct);
         string cleared = pipeline.AutoOff is not null && saved.AutoOff is null
             ? "; the automatic turn-off is cleared and its failed-run count starts again" : "";
-        var row = saved.Schedules.FirstOrDefault(schedule => schedule.Kind == kind);
-        string tuning = row is { Stage: { } stage } && kind is WorkKind.PostPreviewCapture or WorkKind.PostFollowUpCapture
+        var row = saved.Schedules.FirstOrDefault(schedule => schedule.Type == kind);
+        string tuning = row is { Stage: { } stage } && kind is WorkType.PostPreviewCapture or WorkType.PostFollowUpCapture
             ? ", " + Settings(kind, stage) : "";
         string cadence = row is null ? "is saved" : Cadence(row) + (row.IsEnabled ? "" : ", off");
         await error.WriteLineAsync($"{Snake(kind)} of pipeline {pipelineId:D} {cadence}{tuning}{cleared}");
 
-        return new { pipelineId, schedules = saved.Schedules.OrderBy(schedule => schedule.Kind).Select(Describe).ToArray() };
+        return new { pipelineId, schedules = saved.Schedules.OrderBy(schedule => schedule.Type).Select(Describe).ToArray() };
     }
 
     /// <summary>Spells a row's cadence for the report line: <c>runs every 1h</c>, <c>runs on cron '0 1 * * *' in Asia/Tashkent</c>.</summary>
     private static string Cadence(ScheduleModel schedule) => schedule switch
     {
-        { Mode: ScheduleMode.Cron } => $"runs on cron '{schedule.Cron}' in {schedule.TimeZone}",
-        { Mode: ScheduleMode.Adaptive, Every: { } least, MaxEvery: { } most } => $"runs every {Duration(least)} to {Duration(most)}",
-        { Mode: not ScheduleMode.Manual, Every: { } every } => $"runs every {Duration(every)}",
+        { ModeType: ScheduleModeType.Cron } => $"runs on cron '{schedule.Cron}' in {schedule.TimeZone}",
+        { ModeType: ScheduleModeType.Adaptive, Every: { } least, MaxEvery: { } most } => $"runs every {Duration(least)} to {Duration(most)}",
+        { ModeType: not ScheduleModeType.Manual, Every: { } every } => $"runs every {Duration(every)}",
         _ => "runs only when queued",
     };
 
@@ -458,8 +458,8 @@ public static partial class PipelinesVerb
     {
         var cadence = request switch
         {
-            { Every: { } every } => row with { Mode = ScheduleMode.Interval, Every = every, MaxEvery = null, Cron = null },
-            { Cron: { } cron } => row with { Mode = ScheduleMode.Cron, Every = null, MaxEvery = null, Cron = cron, TimeZone = request.TimeZone ?? row.TimeZone },
+            { Every: { } every } => row with { ModeType = ScheduleModeType.Interval, Every = every, MaxEvery = null, Cron = null },
+            { Cron: { } cron } => row with { ModeType = ScheduleModeType.Cron, Every = null, MaxEvery = null, Cron = cron, TimeZone = request.TimeZone ?? row.TimeZone },
             _ => row,
         };
 
@@ -467,12 +467,12 @@ public static partial class PipelinesVerb
     }
 
     /// <summary>Sets a capture, check or refresh row through the pipeline update, which carries every other row as stored.</summary>
-    private static async Task<PipelineModel> SaveScheduleAsync(IRegistrationBroker registry, PipelineModel pipeline, WorkKind kind,
+    private static async Task<PipelineModel> SaveScheduleAsync(IRegistrationBroker registry, PipelineModel pipeline, WorkType kind,
         Request request, CancellationToken ct)
     {
         var schedules = pipeline.Schedules.Select(Declare).ToList();
-        var index = schedules.FindIndex(schedule => schedule.Kind == kind);
-        var changed = Apply(index >= 0 ? schedules[index] : new ScheduleDeclaration { Kind = kind, Mode = ScheduleMode.Interval }, request);
+        var index = schedules.FindIndex(schedule => schedule.Type == kind);
+        var changed = Apply(index >= 0 ? schedules[index] : new ScheduleDeclaration { Type = kind, ModeType = ScheduleModeType.Interval }, request);
         if (index >= 0)
             schedules[index] = changed;
         else
@@ -484,26 +484,26 @@ public static partial class PipelinesVerb
 
     /// <summary>Sets a Post Preview Capture or Post FollowUp Capture stage row as <c>PUT api/pipelines/{id}/stages</c> does, so no other row is touched.</summary>
     private static async Task<PipelineModel> SaveStageAsync(IRegistrationBroker registry, PipelineStages stages, PipelineModel pipeline,
-        WorkKind kind, Request request, CancellationToken ct)
+        WorkType kind, Request request, CancellationToken ct)
     {
         bool isOff = request.IsOff;
 
-        if (!isOff && pipeline.Schedules.FirstOrDefault(schedule => schedule.Kind == WorkKind.Capture) is { IsEnabled: true, Mode: not ScheduleMode.Manual })
+        if (!isOff && pipeline.Schedules.FirstOrDefault(schedule => schedule.Type == WorkType.Capture) is { IsEnabled: true, ModeType: not ScheduleModeType.Manual })
             throw new Refusal($"Pipeline {pipeline.Id:D} has an enabled capture schedule, and a section runs either capture or the Post Preview Capture and "
                 + $"Post FollowUp Capture stages; run `pipelines schedule --pipeline {pipeline.Id:D} --kind capture --off` first.");
 
         var source = Value(await registry.GetPostSourceAsync(pipeline.PostSourceId, ct));
-        var stored = pipeline.Schedules.FirstOrDefault(schedule => schedule.Kind == kind);
+        var stored = pipeline.Schedules.FirstOrDefault(schedule => schedule.Type == kind);
         var current = stored?.Stage ?? DefaultStage(pipeline, kind);
         // An omitted flag keeps the stored value; the stage is saved whole, as PUT api/pipelines/{id}/stages saves it.
         var tuned = current with
         {
             BatchSize = request.Batch ?? current.BatchSize,
-            Walk = request.Walk ?? current.Walk,
+            WalkType = request.WalkType ?? current.WalkType,
             GapMs = request.HasHostGap ? null : request.GapMs ?? current.GapMs,
             Parallel = request.Parallel ?? current.Parallel,
         };
-        var stage = Apply(stored is null ? new ScheduleDeclaration { Kind = kind, Mode = ScheduleMode.Interval } : Declare(stored), request)
+        var stage = Apply(stored is null ? new ScheduleDeclaration { Type = kind, ModeType = ScheduleModeType.Interval } : Declare(stored), request)
             with { Stage = tuned };
         Value(await stages.SaveAsync(pipeline, source, stage, seedOnly: false, ct));
 
@@ -512,18 +512,18 @@ public static partial class PipelinesVerb
 
     /// <summary>Gives a stage with no stored row the batch a run of it would use: the pipeline's page limit for Post Preview Capture, its item
     /// limit for Post FollowUp Capture, at most the Post FollowUp Capture batch's own limit.</summary>
-    private static PipelineStageOptions DefaultStage(PipelineModel pipeline, WorkKind kind) => new()
+    private static PipelineStageOptions DefaultStage(PipelineModel pipeline, WorkType kind) => new()
     {
-        BatchSize = kind == WorkKind.PostFollowUpCapture
+        BatchSize = kind == WorkType.PostFollowUpCapture
             ? Math.Min(pipeline.Limits.MaxItems ?? 50, PipelineConstants.MaxPostFollowUpCaptureBatch) : pipeline.Limits.MaxPages ?? 10,
     };
 
     /// <summary>Spells a stage's tuning for the report line: the walk and gap of a Post Preview Capture row, the batch, gap and parallel fetches of a Post FollowUp Capture row.</summary>
-    private static string Settings(WorkKind kind, PipelineStageOptions stage)
+    private static string Settings(WorkType kind, PipelineStageOptions stage)
     {
         string gap = stage.GapMs is { } ms ? $"{ms} ms" : "host pace";
-        return kind == WorkKind.PostPreviewCapture
-            ? $"walk {Snake(stage.Walk ?? DiscoveryWalk.Resume)}, gap {gap}"
+        return kind == WorkType.PostPreviewCapture
+            ? $"walk {Snake(stage.WalkType ?? DiscoveryWalkType.Resume)}, gap {gap}"
             : $"batch {stage.BatchSize}, gap {gap}, parallel {stage.Parallel ?? 1}";
     }
 
@@ -542,7 +542,7 @@ public static partial class PipelinesVerb
     private static object DescribeAutoOff(PipelineAutoOffState state) => new
     {
         after = state.After, isFromDefault = state.IsFromDefault, failures = state.Failures,
-        off = state.Off is { } off ? new { atUtc = off.AtUtc, runId = off.RunId, failures = off.Failures, reason = off.Reason is { } outcome ? Camel(outcome) : null } : null,
+        off = state.Off is { } off ? new { atUtc = off.AtUtc, runId = off.RunId, failures = off.Failures, reasonType = off.ReasonType is { } outcome ? Camel(outcome) : null } : null,
     };
 
     private static async Task<object> ShowAsync(IRegistrationBroker registry, IRunBroker runs, PipelineAutoOff autoOff,
@@ -560,23 +560,23 @@ public static partial class PipelinesVerb
         {
             pipelineId,
             name = pipeline.Name,
-            state = Snake(pipeline.State),
-            pauseReason = pipeline.PauseReason is { } reason ? Snake(reason) : null,
+            status = Snake(pipeline.Status),
+            pauseReasonType = pipeline.PauseReasonType is { } reason ? Snake(reason) : null,
             limits = new
             {
                 pageSize = limits.PageSize, maxPages = limits.MaxPages, maxItems = limits.MaxItems, maxRequests = limits.MaxRequests,
                 maxBytes = limits.MaxBytes, maxDuration = limits.MaxDuration is { } duration ? Duration(duration) : null, maxProbes = limits.MaxProbes,
             },
-            schedules = pipeline.Schedules.OrderBy(schedule => schedule.Kind).Select(Describe).ToArray(),
+            schedules = pipeline.Schedules.OrderBy(schedule => schedule.Type).Select(Describe).ToArray(),
             autoOff = DescribeAutoOff(autoOffState),
             last24h,
             runs = recent.OrderByDescending(run => run.QueuedAtUtc).Select(run => new
             {
                 runId = run.Id,
-                kind = Snake(run.Kind),
+                type = Snake(run.Type),
                 status = Snake(run.Status),
-                fetchOutcome = run.FetchOutcome is { } outcome ? Snake(outcome) : null,
-                completionReason = run.CompletionReason is { } completion ? Snake(completion) : null,
+                fetchOutcomeType = run.FetchOutcomeType is { } outcome ? Snake(outcome) : null,
+                completionReasonType = run.CompletionReasonType is { } completion ? Snake(completion) : null,
                 requests = run.Requests,
                 bytes = run.Bytes,
                 captured = run.Captured,
@@ -599,9 +599,9 @@ public static partial class PipelinesVerb
         {
             since,
             runs = kinds.Sum(item => item.Runs), requests = kinds.Sum(item => item.Requests), bytes = kinds.Sum(item => item.Bytes),
-            byKind = kinds.Select(item => new
+            byType = kinds.Select(item => new
             {
-                kind = SnakeCaseEnum<WorkKind>.TryParse(item.Kind, out var kind) ? Snake(kind) : item.Kind,
+                type = SnakeCaseEnum<WorkType>.TryParse(item.Type, out var kind) ? Snake(kind) : item.Type,
                 runs = item.Runs, requests = item.Requests, bytes = item.Bytes,
             }).ToArray(),
         };
@@ -609,22 +609,22 @@ public static partial class PipelinesVerb
 
     private static object Describe(ScheduleModel schedule) => new
     {
-        kind = Snake(schedule.Kind), mode = Snake(schedule.Mode), every = schedule.Every is { } every ? Duration(every) : null,
+        type = Snake(schedule.Type), modeType = Snake(schedule.ModeType), every = schedule.Every is { } every ? Duration(every) : null,
         cron = schedule.Cron, timeZone = schedule.TimeZone, isEnabled = schedule.IsEnabled, nextDueAtUtc = schedule.NextDueAtUtc,
-        stage = schedule.Kind is WorkKind.PostPreviewCapture or WorkKind.PostFollowUpCapture or WorkKind.PostContentProcessing ? DescribeStage(schedule.Stage) : null,
+        stage = schedule.Type is WorkType.PostPreviewCapture or WorkType.PostFollowUpCapture or WorkType.PostContentProcessing ? DescribeStage(schedule.Stage) : null,
     };
 
     /// <summary>Reads a stage row's tuning for the report; an unset walk is <c>resume</c>, an unset gap <c>host</c> and unset parallel fetches 1.</summary>
     private static object DescribeStage(PipelineStageOptions? stage) => new
     {
-        batch = stage?.BatchSize, walk = Snake(stage?.Walk ?? DiscoveryWalk.Resume),
+        batch = stage?.BatchSize, walkType = Snake(stage?.WalkType ?? DiscoveryWalkType.Resume),
         gapMs = stage?.GapMs is { } gap ? (object)gap : "host", parallel = stage?.Parallel ?? 1, isDisabled = stage?.IsDisabled is true,
     };
 
     /// <summary>Reads a stored schedule back as the declaration that keeps it as it is.</summary>
     private static ScheduleDeclaration Declare(ScheduleModel schedule) => new()
     {
-        Kind = schedule.Kind, Mode = schedule.Mode, Every = schedule.Every, MaxEvery = schedule.MaxEvery, Cron = schedule.Cron,
+        Type = schedule.Type, ModeType = schedule.ModeType, Every = schedule.Every, MaxEvery = schedule.MaxEvery, Cron = schedule.Cron,
         TimeZone = schedule.TimeZone, Window = schedule.Window, IsEnabled = schedule.IsEnabled, Stage = schedule.Stage,
     };
 
@@ -674,7 +674,7 @@ public static partial class PipelinesVerb
     /// <summary>Spells a host's stored pause reason as its fetch outcome's camelCase wire value (<c>rateLimited</c>), reading the
     /// snake_case text or the member name an older writer left; text that names no outcome stays as stored.</summary>
     private static string HostPauseReason(string stored) =>
-        SnakeCaseEnum<FetchOutcome>.ReadStored(stored) is { } outcome ? Camel(outcome) : stored;
+        SnakeCaseEnum<FetchOutcomeType>.ReadStored(stored) is { } outcome ? Camel(outcome) : stored;
 
     /// <summary>Spells an enum value as the camelCase wire value the HTTP API writes for it.</summary>
     private static string Camel<TEnum>(TEnum value) where TEnum : struct, Enum =>
@@ -759,7 +759,7 @@ public static partial class PipelinesVerb
                     request.TimeZone = next;
                     break;
                 case "--kind" when TryParseKind(next, out var kind):
-                    request.Kind = kind;
+                    request.Type = kind;
                     break;
                 case "--source":
                     request.PostSource = next;
@@ -774,7 +774,7 @@ public static partial class PipelinesVerb
                     request.Every = every;
                     break;
                 case "--walk" when TryParseWalk(next, out var walk):
-                    request.Walk = walk;
+                    request.WalkType = walk;
                     break;
                 case "--batch" when int.TryParse(next, NumberStyles.None, CultureInfo.InvariantCulture, out var batch):
                     request.Batch = batch;
@@ -809,12 +809,12 @@ public static partial class PipelinesVerb
             "unpause-host" => seen.IsSubsetOf(["--lane"]) && request.Host is not null,
             "pace" => seen.IsSubsetOf(["--source", "--ms"]) && request.PostSource is not null && request.Ms is not null,
             "schedule" => seen.IsSubsetOf(["--pipeline", "--kind", "--every", "--cron", "--tz", "--off", "--on", "--walk", "--batch", "--gap-ms", "--parallel"])
-                && request.Pipeline is not null && request.Kind is not null
+                && request.Pipeline is not null && request.Type is not null
                 // One cadence at most: an interval or a cron with its zone; with neither, --off or --on switches the stored row.
                 && !(seen.Contains("--every") && seen.Contains("--cron")) && (!seen.Contains("--tz") || seen.Contains("--cron"))
                 && !(seen.Contains("--off") && seen.Contains("--on"))
                 && (seen.Contains("--every") || seen.Contains("--cron") || seen.Contains("--off") || seen.Contains("--on"))
-                && HasFlagsFittingKind(request.Kind.Value, seen),
+                && HasFlagsFittingKind(request.Type.Value, seen),
             "auto-off" => seen.IsSubsetOf(["--pipeline", "--after"]) && request.Pipeline is not null && request.HasAfter,
             _ => seen.IsSubsetOf(["--pipeline", "--runs"]) && request.Pipeline is not null,
         };
@@ -822,16 +822,16 @@ public static partial class PipelinesVerb
 
     /// <summary>Reads whether the stage flags given belong to the kind: <c>--walk</c> to Post Preview Capture, <c>--batch</c> and
     /// <c>--parallel</c> to collect, <c>--gap-ms</c> to either.</summary>
-    private static bool HasFlagsFittingKind(WorkKind kind, HashSet<string> seen) =>
-        (!seen.Contains("--walk") || kind == WorkKind.PostPreviewCapture)
-        && (!seen.Contains("--batch") || kind == WorkKind.PostFollowUpCapture)
-        && (!seen.Contains("--parallel") || kind == WorkKind.PostFollowUpCapture)
-        && (!seen.Contains("--gap-ms") || kind is WorkKind.PostPreviewCapture or WorkKind.PostFollowUpCapture);
+    private static bool HasFlagsFittingKind(WorkType kind, HashSet<string> seen) =>
+        (!seen.Contains("--walk") || kind == WorkType.PostPreviewCapture)
+        && (!seen.Contains("--batch") || kind == WorkType.PostFollowUpCapture)
+        && (!seen.Contains("--parallel") || kind == WorkType.PostFollowUpCapture)
+        && (!seen.Contains("--gap-ms") || kind is WorkType.PostPreviewCapture or WorkType.PostFollowUpCapture);
 
     /// <summary>Reads <c>--walk</c>: <c>full</c>, <c>new</c> or <c>resume</c>.</summary>
-    private static bool TryParseWalk(string value, out DiscoveryWalk walk)
+    private static bool TryParseWalk(string value, out DiscoveryWalkType walk)
     {
-        foreach (var candidate in new[] { DiscoveryWalk.Full, DiscoveryWalk.New, DiscoveryWalk.Resume })
+        foreach (var candidate in new[] { DiscoveryWalkType.Full, DiscoveryWalkType.New, DiscoveryWalkType.Resume })
         {
             if (string.Equals(Snake(candidate), value, StringComparison.OrdinalIgnoreCase))
             {
@@ -865,11 +865,11 @@ public static partial class PipelinesVerb
         return fields is 5 or 6 && ScheduleCron.CanParse(value);
     }
 
-    private static bool TryParseKind(string value, out WorkKind kind) =>
-        SnakeCaseEnum<WorkKind>.TryParse(value, out kind) && SchedulableByVerb.Contains(kind);
+    private static bool TryParseKind(string value, out WorkType kind) =>
+        SnakeCaseEnum<WorkType>.TryParse(value, out kind) && SchedulableByVerb.Contains(kind);
 
-    private static readonly HashSet<WorkKind> SchedulableByVerb =
-        [WorkKind.Capture, WorkKind.Check, WorkKind.Refresh, WorkKind.PostPreviewCapture, WorkKind.PostFollowUpCapture];
+    private static readonly HashSet<WorkType> SchedulableByVerb =
+        [WorkType.Capture, WorkType.Check, WorkType.Refresh, WorkType.PostPreviewCapture, WorkType.PostFollowUpCapture];
 
     private static T Value<T>(Result<T> result) where T : notnull => result switch
     {
@@ -888,7 +888,7 @@ public static partial class PipelinesVerb
         internal Guid? RunId { get; set; }
         internal string? Cron { get; set; }
         internal string? TimeZone { get; set; }
-        internal WorkKind? Kind { get; set; }
+        internal WorkType? Type { get; set; }
         internal string? PostSource { get; set; }
         internal string? Host { get; set; }
         internal string? Lane { get; set; }
@@ -898,7 +898,7 @@ public static partial class PipelinesVerb
         internal int? Runs { get; set; }
         internal int? After { get; set; }
         internal bool HasAfter { get; set; }
-        internal DiscoveryWalk? Walk { get; set; }
+        internal DiscoveryWalkType? WalkType { get; set; }
         internal int? Batch { get; set; }
         internal int? GapMs { get; set; }
         internal bool HasHostGap { get; set; }

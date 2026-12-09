@@ -9,9 +9,9 @@ import { EmptyState, InertPillVariant, InertPill } from '@wow-two-beta/fe/presen
 import {
   type PostSourcePostModel,
   type PostSourceProcessedPostDetailsModel,
-  PostState,
+  PostStatus,
   ExtractionStatus,
-  ExtractionUseCase,
+  ExtractionUseCaseType,
 } from '../../contracts';
 
 import BackLink from './BackLink.vue';
@@ -93,16 +93,16 @@ const imageUrls = computed(() =>
 );
 const tags = computed(() => post.value?.tags);
 const extraction = computed(() => post.value?.extraction);
-const formatIcon = computed(() => eventKindIconOf(extraction.value?.event?.format));
+const formatIcon = computed(() => eventKindIconOf(extraction.value?.event?.formatType));
 const primary = computed(() => tags.value?.domains.find((domain) => domain.isPrimary));
 const otherDomains = computed(() => tags.value?.domains.filter((domain) => !domain.isPrimary) ?? []);
 const extracted = computed(() =>
   extraction.value ? extractionRows(extraction.value, details.value?.evidence ?? []) : undefined,
 );
 const extractionLabel = computed(() =>
-  extraction.value?.useCase === ExtractionUseCase.ExtractListing ? 'Listing extraction' : 'Event extraction',
+  extraction.value?.useCaseType === ExtractionUseCaseType.ExtractListing ? 'Listing extraction' : 'Event extraction',
 );
-const removed = computed(() => post.value?.state === PostState.Gone);
+const removed = computed(() => post.value?.status === PostStatus.Gone);
 const original = computed(() => (removed.value ? undefined : webUrlOf(post.value?.url)));
 /** The English title the tagging pass wrote, unless it only repeats the post's own title. */
 const titleEn = computed(() =>
@@ -194,7 +194,7 @@ const LinkClass = `inline-flex h-9 items-center gap-1.5 rounded-lg border border
           <h2 class="text-lg font-semibold">Tags</h2>
           <p v-if="tags.status !== ExtractionStatus.Done" class="mt-3 text-sm text-destructive" role="status">
             Tagging {{ tags.status }}
-            <template v-if="tags.error">· {{ tags.error }}</template>
+            <template v-if="tags.errorType">· {{ tags.errorType }}</template>
           </p>
           <template v-else>
             <dl class="mt-3 grid gap-3 text-sm">
@@ -205,10 +205,10 @@ const LinkClass = `inline-flex h-9 items-center gap-1.5 rounded-lg border border
                     <InertPill :variant="InertPillVariant.Info">{{ subjectTypeWords(tags.subjectType) }}</InertPill>
                   </dd>
                 </div>
-                <div v-if="tags.timeframe">
+                <div v-if="tags.timeframeType">
                   <dt :class="TermClass">Timeframe</dt>
                   <dd class="mt-1">
-                    <InertPill :variant="InertPillVariant.Dashed">{{ tags.timeframe }}</InertPill>
+                    <InertPill :variant="InertPillVariant.Dashed">{{ tags.timeframeType }}</InertPill>
                   </dd>
                 </div>
                 <div v-if="typeof tags.confidence === 'number'">
@@ -284,14 +284,14 @@ const LinkClass = `inline-flex h-9 items-center gap-1.5 rounded-lg border border
         <section v-if="extraction && extracted" :aria-label="extractionLabel" :class="SectionClass">
           <div class="flex flex-wrap items-center gap-2">
             <h2 class="text-lg font-semibold">Extraction</h2>
-            <InertPill v-if="extraction.role" :variant="InertPillVariant.Neutral" v-bind="{ 'data-role': '' }">
-              {{ extraction.role }}
+            <InertPill v-if="extraction.roleType" :variant="InertPillVariant.Neutral" v-bind="{ 'data-role': '' }">
+              {{ extraction.roleType }}
             </InertPill>
             <template v-if="extraction.status !== ExtractionStatus.Done">
               <InertPill :variant="InertPillVariant.Warning" v-bind="{ 'data-status': '' }">
                 {{ extraction.status }}
               </InertPill>
-              <span v-if="extraction.error" class="text-sm text-muted-foreground">{{ extraction.error }}</span>
+              <span v-if="extraction.errorType" class="text-sm text-muted-foreground">{{ extraction.errorType }}</span>
             </template>
           </div>
           <ul v-if="extracted.rows.length" class="mt-2 divide-y divide-border" aria-label="Extracted fields">

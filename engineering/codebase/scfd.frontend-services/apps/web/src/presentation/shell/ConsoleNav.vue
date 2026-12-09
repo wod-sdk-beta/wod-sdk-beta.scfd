@@ -11,7 +11,7 @@ import {
   publisherElementId,
   useScfdConsole,
 } from '@wow-two-beta/fe-scfd/admin';
-import { type PipelineStageKind, WorkKind } from '@wow-two-beta/fe-scfd/contracts';
+import { type PipelineStageKind, WorkType } from '@wow-two-beta/fe-scfd/contracts';
 import { RouteName } from '../../application/navigation/RouteName';
 import ConsoleIcon from './ConsoleIcon.vue';
 import { ConsoleSections, destinationOf, isPipelineRoute, isPostSourceRoute } from './ConsoleDestinations';
@@ -42,9 +42,9 @@ watchEffect(() => {
       session.focusedPipelineId.value = id;
       const stage = route.params['stage'];
       focusedStage.value =
-        stage === WorkKind.PostPreviewCapture ||
-        stage === WorkKind.PostFollowUpCapture ||
-        stage === WorkKind.PostContentProcessing
+        stage === WorkType.PostPreviewCapture ||
+        stage === WorkType.PostFollowUpCapture ||
+        stage === WorkType.PostContentProcessing
           ? { pipelineId: id, kind: stage }
           : undefined;
     }

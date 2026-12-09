@@ -22,14 +22,14 @@ public sealed class PostgresDiscoveryRepositoryTests
         await using var host = await EngineHost.StartAsync();
         var registration = await host.RegisterAsync(Host);
         PublishCatalog(host, "2026-10-25T09:00:00Z");
-        await RunAsync(host, registration.PipelineId, WorkKind.PostPreviewCapture);
+        await RunAsync(host, registration.PipelineId, WorkType.PostPreviewCapture);
         var id = await host.ScalarAsync<Guid>("SELECT id FROM scfd.discoveries");
         var externalKey = await host.ScalarAsync<string>("SELECT external_key FROM scfd.discoveries");
 
         (await host.ScalarAsync<long>("SELECT revision FROM scfd.discoveries WHERE id=@id", ("id", id))).Should().Be(1);
 
         PublishCatalog(host, "2026-10-26T09:00:00Z");
-        await RunAsync(host, registration.PipelineId, WorkKind.PostPreviewCapture);
+        await RunAsync(host, registration.PipelineId, WorkType.PostPreviewCapture);
 
         (await host.ScalarAsync<long>("SELECT count(*) FROM scfd.discoveries")).Should().Be(1);
         (await host.ScalarAsync<string>("SELECT external_key FROM scfd.discoveries WHERE id=@id", ("id", id)))
@@ -43,14 +43,14 @@ public sealed class PostgresDiscoveryRepositoryTests
         await using var host = await EngineHost.StartAsync();
         var registration = await host.RegisterAsync(Host);
         PublishCatalog(host, "2026-10-25T09:00:00Z");
-        await RunAsync(host, registration.PipelineId, WorkKind.PostPreviewCapture);
+        await RunAsync(host, registration.PipelineId, WorkType.PostPreviewCapture);
         var id = await host.ScalarAsync<Guid>("SELECT id FROM scfd.discoveries");
 
         (await host.ScalarAsync<string>("SELECT detail_state FROM scfd.discoveries WHERE id=@id", ("id", id)))
             .Should().Be("pending");
         host.Fetcher.Set(Detail, string.Empty, status: 410);
 
-        await RunAsync(host, registration.PipelineId, WorkKind.PostFollowUpCapture);
+        await RunAsync(host, registration.PipelineId, WorkType.PostFollowUpCapture);
 
         (await host.ScalarAsync<string>("SELECT detail_state FROM scfd.discoveries WHERE id=@id", ("id", id)))
             .Should().Be("gone");
@@ -63,7 +63,7 @@ public sealed class PostgresDiscoveryRepositoryTests
         await using var host = await EngineHost.StartAsync();
         var registration = await host.RegisterAsync(Host);
         PublishCatalog(host, "2026-10-25T09:00:00Z");
-        await RunAsync(host, registration.PipelineId, WorkKind.PostPreviewCapture);
+        await RunAsync(host, registration.PipelineId, WorkType.PostPreviewCapture);
         var id = await host.ScalarAsync<Guid>("SELECT id FROM scfd.discoveries");
         host.Fetcher.Set(Detail, (_, _) => Task.FromResult(TimedOut()));
 
@@ -95,7 +95,7 @@ public sealed class PostgresDiscoveryRepositoryTests
         using var scope = host.Services.CreateScope();
         var stages = scope.ServiceProvider.GetRequiredService<PipelineStages>();
         (await stages.DiscoveriesAsync(registration.PipelineId, "failed", 0, 10, CancellationToken.None))
-            .Should().ContainSingle(row => row.Id == id && row.State == DiscoveryState.Failed,
+            .Should().ContainSingle(row => row.Id == id && row.Status == DiscoveryStatus.Failed,
                 "the console still lists a parked discovery");
         (await stages.DiscoveriesAsync(registration.PipelineId, null, 0, 10, CancellationToken.None)).Should().ContainSingle();
     }
@@ -106,7 +106,7 @@ public sealed class PostgresDiscoveryRepositoryTests
         await using var host = await EngineHost.StartAsync();
         var registration = await host.RegisterAsync(Host);
         PublishCatalog(host, "2026-10-25T09:00:00Z");
-        await RunAsync(host, registration.PipelineId, WorkKind.PostPreviewCapture);
+        await RunAsync(host, registration.PipelineId, WorkType.PostPreviewCapture);
         var id = await host.ScalarAsync<Guid>("SELECT id FROM scfd.discoveries");
         host.Fetcher.Set(Detail, (_, _) => Task.FromResult(TimedOut()));
 
@@ -130,19 +130,19 @@ public sealed class PostgresDiscoveryRepositoryTests
         await using var host = await EngineHost.StartAsync();
         var registration = await host.RegisterAsync(Host);
         PublishCatalog(host, "2026-10-25T09:00:00Z");
-        await RunAsync(host, registration.PipelineId, WorkKind.PostPreviewCapture);
+        await RunAsync(host, registration.PipelineId, WorkType.PostPreviewCapture);
         var id = await host.ScalarAsync<Guid>("SELECT id FROM scfd.discoveries");
         await host.ExecuteAsync("""
             UPDATE scfd.discoveries SET detail_state='failed',detail_attempts=@limit,next_detail_at='infinity' WHERE id=@id
             """, ("limit", PostgresDiscoveryRepository.DetailAttemptLimit), ("id", id));
 
-        await RunAsync(host, registration.PipelineId, WorkKind.PostPreviewCapture);
+        await RunAsync(host, registration.PipelineId, WorkType.PostPreviewCapture);
 
         (await host.ScalarAsync<bool>("SELECT detail_state='failed' AND next_detail_at='infinity' FROM scfd.discoveries WHERE id=@id",
             ("id", id))).Should().BeTrue("an unchanged listing stays parked");
 
         PublishCatalog(host, "2026-10-26T09:00:00Z");
-        await RunAsync(host, registration.PipelineId, WorkKind.PostPreviewCapture);
+        await RunAsync(host, registration.PipelineId, WorkType.PostPreviewCapture);
 
         (await host.ScalarAsync<string>("SELECT detail_state FROM scfd.discoveries WHERE id=@id", ("id", id))).Should().Be("pending");
         (await host.ScalarAsync<DateTimeOffset>("SELECT next_detail_at FROM scfd.discoveries WHERE id=@id", ("id", id)))
@@ -175,8 +175,8 @@ public sealed class PostgresDiscoveryRepositoryTests
         section.Id.Should().NotBe(wholePostSource.Id);
         PublishCatalog(host, "2026-10-25T09:00:00Z");
 
-        await RunAsync(host, wholePostSource.Id, WorkKind.PostPreviewCapture);
-        await RunAsync(host, section.Id, WorkKind.PostPreviewCapture);
+        await RunAsync(host, wholePostSource.Id, WorkType.PostPreviewCapture);
+        await RunAsync(host, section.Id, WorkType.PostPreviewCapture);
 
         (await host.ScalarAsync<long>("SELECT count(*) FROM scfd.discoveries")).Should().Be(1);
 
@@ -193,7 +193,7 @@ public sealed class PostgresDiscoveryRepositoryTests
     private static void PublishCatalog(EngineHost host, string lastModified) => host.Fetcher.Set(Catalog,
         $"<urlset><url><loc>{Detail}</loc><lastmod>{lastModified}</lastmod></url></urlset>", "application/xml");
 
-    private static async Task RunAsync(EngineHost host, Guid pipelineId, WorkKind kind)
+    private static async Task RunAsync(EngineHost host, Guid pipelineId, WorkType kind)
     {
         host.Clock.Advance(TimeSpan.FromMinutes(1));
         using var scope = host.Services.CreateScope();
@@ -214,7 +214,7 @@ public sealed class PostgresDiscoveryRepositoryTests
     private static async Task StartFollowUpAsync(EngineHost host, Guid pipelineId)
     {
         using var scope = host.Services.CreateScope();
-        EngineHost.Data(await scope.ServiceProvider.GetRequiredService<IRunBroker>().StartAsync(pipelineId, WorkKind.PostFollowUpCapture));
+        EngineHost.Data(await scope.ServiceProvider.GetRequiredService<IRunBroker>().StartAsync(pipelineId, WorkType.PostFollowUpCapture));
     }
 
     private static Task<int> AttemptsAsync(EngineHost host, Guid id) =>
@@ -222,7 +222,7 @@ public sealed class PostgresDiscoveryRepositoryTests
 
     private static FetchResponse TimedOut() => new()
     {
-        Outcome = FetchOutcome.FetchTimeout, Message = "Fixture timeout.", ResourceUsage = new() { Requests = 1 },
+        OutcomeType = FetchOutcomeType.FetchTimeout, Message = "Fixture timeout.", ResourceUsage = new() { Requests = 1 },
     };
 
     private const string EventPage = """

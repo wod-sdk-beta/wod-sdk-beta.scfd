@@ -77,7 +77,7 @@ public sealed class RealtingCaptureReaderTests
         Text(fields, "externalId").Should().Be("1001");
         Text(fields, "url").Should().Be(SaleAd);
         Text(fields, "locale").Should().Be("ru");
-        Text(fields, "deal").Should().Be("sale");
+        Text(fields, "dealType").Should().Be("sale");
         Text(fields, "listingCategory").Should().Be("sale");
         Text(fields, "propertyKind").Should().Be("apartment");
         Text(fields, "schemaType").Should().Be("Apartment");
@@ -143,7 +143,7 @@ public sealed class RealtingCaptureReaderTests
 
         var capture = result.Should().BeOfType<Result<CaptureReadResult>.Success>().Subject.Value.Captures.Should().ContainSingle().Subject;
         var fields = capture.Structured[1].GetProperty("sourceFields").GetProperty("fields");
-        Text(fields, "deal").Should().Be("longTermRent");
+        Text(fields, "dealType").Should().Be("longTermRent");
         Text(fields, "listingCategory").Should().Be("long-term-rental");
         Text(fields, "propertyKind").Should().Be("office");
         fields.GetProperty("schemaType").ValueKind.Should().Be(JsonValueKind.Null);

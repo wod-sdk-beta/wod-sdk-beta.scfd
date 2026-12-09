@@ -9,7 +9,7 @@ Code: `packages/Module/Reprocessing/` (lead doc `reprocessing.md`) and the spend
 
 ## Model processing per source
 
-A source's **Model processing** is a mode (`ModelProcessingMode`, migration `016`), set in the console's source settings
+A source's **Model processing** is a mode (`ModelProcessingModeType`, migration `016`), set in the console's source settings
 or with `PUT api/post-sources/{id}` `{ "modelProcessing": "manual" }`:
 
 | Mode | Queues on its own | Re-runs naming posts or listing sources · eval items | Scheduled Post Content Processing stage · Post Content Processing stage started by hand |

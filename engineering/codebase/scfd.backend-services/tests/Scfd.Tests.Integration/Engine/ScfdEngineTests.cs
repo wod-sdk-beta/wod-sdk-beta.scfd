@@ -11,6 +11,7 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Posts;
 using WoW.Two.Sdk.Beta.Be.Scfd.Registration;
 using WoW.Two.Sdk.Beta.Be.Scfd.Runs;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
+using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostSources.Enums;
 using WoW.Two.Sdk.Beta.Be.Scfd.Steps;
 using WoW.Two.Sdk.Beta.Be.Scfd.Steps.Enums;
 
@@ -25,25 +26,25 @@ public sealed class ScfdEngineTests
         await using var host = await EngineHost.StartAsync();
         var registration = await host.RegisterAsync(schedules:
         [
-            new() { Kind = WorkKind.PostPreviewCapture, Mode = ScheduleMode.Manual, Stage = new() },
+            new() { Type = WorkType.PostPreviewCapture, ModeType = ScheduleModeType.Manual, Stage = new() },
         ]);
         await host.ExecuteAsync("""
             UPDATE scfd.schedules SET stage_options=stage_options || '{"catalogUrl":"https://mstar.uz/private"}'::jsonb
-            WHERE pipeline_id=@id AND kind='post_preview_capture'
+            WHERE pipeline_id=@id AND type='post_preview_capture'
             """, ("id", registration.PipelineId));
         Fixtures(host, "mstar.uz", count: 1);
         using var scope = host.Services.CreateScope();
         var runs = scope.ServiceProvider.GetRequiredService<IRunBroker>();
-        var run = EngineHost.Data(await runs.StartAsync(registration.PipelineId, WorkKind.PostPreviewCapture));
+        var run = EngineHost.Data(await runs.StartAsync(registration.PipelineId, WorkType.PostPreviewCapture));
 
         (await host.DrainAsync()).Should().Be(1);
         EngineHost.Data(await runs.GetAsync(run.Id)).Discovered.Should().Be(1);
         host.Fetcher.Calls.Should().Equal("https://mstar.uz/sitemap.xml");
 
         var custom = await host.RegisterAsync(pipelineScope: new() { Url = "https://mstar.uz/unpublished" });
-        var unavailable = EngineHost.Data(await runs.StartAsync(custom.PipelineId, WorkKind.PostPreviewCapture));
+        var unavailable = EngineHost.Data(await runs.StartAsync(custom.PipelineId, WorkType.PostPreviewCapture));
 
-        unavailable.FetchOutcome.Should().Be(FetchOutcome.CapabilityUnavailable);
+        unavailable.FetchOutcomeType.Should().Be(FetchOutcomeType.CapabilityUnavailable);
         (await host.DrainAsync()).Should().Be(0);
     }
 
@@ -55,17 +56,17 @@ public sealed class ScfdEngineTests
         Fixtures(host, "mstar.uz", count: 2);
         using var scope = host.Services.CreateScope();
         var runs = scope.ServiceProvider.GetRequiredService<IRunBroker>();
-        EngineHost.Data(await runs.StartAsync(registration.PipelineId, WorkKind.PostPreviewCapture));
+        EngineHost.Data(await runs.StartAsync(registration.PipelineId, WorkType.PostPreviewCapture));
 
         (await host.DrainAsync()).Should().Be(1);
         foreach (var index in new[] { 1, 2 })
             host.Fetcher.Set($"https://mstar.uz/events/{index}", (_, _) => Task.FromResult(new FetchResponse
             {
-                Outcome = FetchOutcome.NetworkError, Message = "Fixture DNS failure.",
+                OutcomeType = FetchOutcomeType.NetworkError, Message = "Fixture DNS failure.",
                 RetryAfter = TimeSpan.FromMinutes(5), ResourceUsage = new() { Requests = 1 },
             }));
 
-        var run = EngineHost.Data(await runs.StartAsync(registration.PipelineId, WorkKind.PostFollowUpCapture));
+        var run = EngineHost.Data(await runs.StartAsync(registration.PipelineId, WorkType.PostFollowUpCapture));
 
         (await host.DrainAsync()).Should().Be(1);
         EngineHost.Data(await runs.GetAsync(run.Id)).Status.Should().Be(RunStatus.Partial);
@@ -79,7 +80,7 @@ public sealed class ScfdEngineTests
         await using var host = await EngineHost.StartAsync();
         var cadence = new ScheduleDeclaration
         {
-            Kind = WorkKind.PostFollowUpCapture, Mode = ScheduleMode.Interval, Every = TimeSpan.FromMinutes(5),
+            Type = WorkType.PostFollowUpCapture, ModeType = ScheduleModeType.Interval, Every = TimeSpan.FromMinutes(5),
             Stage = new() { BatchSize = 5 },
         };
         var registration = await host.RegisterAsync(schedules: [cadence]);
@@ -102,18 +103,18 @@ public sealed class ScfdEngineTests
         saved.IsEnabled.Should().BeTrue();
         options.BatchSize.Should().Be(7);
         options.IsDisabled.Should().BeTrue();
-        (await runs.StartAsync(pipeline.Id, WorkKind.PostFollowUpCapture)).Should().BeOfType<Result<RunModel>.Failure>();
+        (await runs.StartAsync(pipeline.Id, WorkType.PostFollowUpCapture)).Should().BeOfType<Result<RunModel>.Failure>();
         (await engine.QueueDueAsync()).Should().Be(0);
 
         await Save(cadence with { Stage = new() { BatchSize = 7, IsDisabled = false } });
         // A scheduled Post FollowUp Capture slot queues a run only when a discovery is due, so the section holds one.
         Fixtures(host, "mstar.uz", count: 1);
-        EngineHost.Data(await runs.StartAsync(pipeline.Id, WorkKind.PostPreviewCapture));
+        EngineHost.Data(await runs.StartAsync(pipeline.Id, WorkType.PostPreviewCapture));
 
         (await host.DrainAsync()).Should().Be(1);
-        EngineHost.Data(await runs.SetPausedAsync(pipeline.Id, true)).State.Should().Be(PipelineState.Paused);
+        EngineHost.Data(await runs.SetPausedAsync(pipeline.Id, true)).Status.Should().Be(PipelineStatus.Paused);
         (await engine.QueueDueAsync()).Should().Be(0);
-        EngineHost.Data(await runs.SetPausedAsync(pipeline.Id, false)).State.Should().Be(PipelineState.Active);
+        EngineHost.Data(await runs.SetPausedAsync(pipeline.Id, false)).Status.Should().Be(PipelineStatus.Active);
         (await engine.QueueDueAsync()).Should().Be(1);
         var delivery = scope.ServiceProvider.GetRequiredService<IDeliveryBroker>();
         EngineHost.Data(await delivery.GetSubscriptionAsync(registration.SubscriptionId)).PipelineId.Should().Be(pipeline.Id);
@@ -123,8 +124,8 @@ public sealed class ScfdEngineTests
     public async Task StageSchedule_ShouldKeepTheChosenCapturePathAcrossSavesAndSeeds()
     {
         await using var host = await EngineHost.StartAsync();
-        var capture = new ScheduleDeclaration { Kind = WorkKind.Capture, Mode = ScheduleMode.Interval, Every = TimeSpan.FromHours(6) };
-        var stage = capture with { Kind = WorkKind.PostFollowUpCapture, Stage = new() { BatchSize = 7 } };
+        var capture = new ScheduleDeclaration { Type = WorkType.Capture, ModeType = ScheduleModeType.Interval, Every = TimeSpan.FromHours(6) };
+        var stage = capture with { Type = WorkType.PostFollowUpCapture, Stage = new() { BatchSize = 7 } };
         var registration = await host.RegisterAsync(schedules: [capture]);
         using var scope = host.Services.CreateScope();
         var registry = scope.ServiceProvider.GetRequiredService<IRegistrationBroker>();
@@ -147,7 +148,7 @@ public sealed class ScfdEngineTests
             Scope = pipeline.Scope, Schedules = [capture, stage with { Stage = null }],
         }));
 
-        updated.Schedules.Single(row => row.Kind == WorkKind.PostFollowUpCapture).Stage!.IsDisabled.Should().BeTrue();
+        updated.Schedules.Single(row => row.Type == WorkType.PostFollowUpCapture).Stage!.IsDisabled.Should().BeTrue();
 
         EngineHost.Data(await registry.UpdatePipelineAsync(pipeline.Id, new()
         {
@@ -159,18 +160,18 @@ public sealed class ScfdEngineTests
 
         var saved = EngineHost.Data(await registry.GetPipelineAsync(pipeline.Id));
 
-        saved.Schedules.Single(row => row.Kind == WorkKind.PostFollowUpCapture).Stage!.BatchSize.Should().Be(7);
+        saved.Schedules.Single(row => row.Type == WorkType.PostFollowUpCapture).Stage!.BatchSize.Should().Be(7);
 
         // A mixed row created before the policy cannot queue duplicate capture work.
-        await host.ExecuteAsync("UPDATE scfd.schedules SET is_enabled=true WHERE pipeline_id=@pipeline AND kind='capture'",
+        await host.ExecuteAsync("UPDATE scfd.schedules SET is_enabled=true WHERE pipeline_id=@pipeline AND type='capture'",
             ("pipeline", pipeline.Id));
         // The scheduled Post FollowUp Capture queues a run only when a discovery is due, so the section holds one.
         Fixtures(host, "mstar.uz", count: 1);
-        EngineHost.Data(await scope.ServiceProvider.GetRequiredService<IRunBroker>().StartAsync(pipeline.Id, WorkKind.PostPreviewCapture));
+        EngineHost.Data(await scope.ServiceProvider.GetRequiredService<IRunBroker>().StartAsync(pipeline.Id, WorkType.PostPreviewCapture));
 
         (await host.DrainAsync()).Should().Be(1);
         (await scope.ServiceProvider.GetRequiredService<ScfdEngine>().QueueDueAsync()).Should().Be(1);
-        (await host.ScalarAsync<long>("SELECT count(*) FROM scfd.runs WHERE pipeline_id=@pipeline AND kind='capture'",
+        (await host.ScalarAsync<long>("SELECT count(*) FROM scfd.runs WHERE pipeline_id=@pipeline AND type='capture'",
             ("pipeline", pipeline.Id))).Should().Be(0);
     }
 
@@ -187,12 +188,12 @@ public sealed class ScfdEngineTests
             entered.TrySetResult();
             await release.Task.WaitAsync(ct);
 
-            return new FetchResponse { Outcome = FetchOutcome.NetworkError, ResourceUsage = new() { Requests = 1 } };
+            return new FetchResponse { OutcomeType = FetchOutcomeType.NetworkError, ResourceUsage = new() { Requests = 1 } };
         });
         using var scope = host.Services.CreateScope();
         var runs = scope.ServiceProvider.GetRequiredService<IRunBroker>();
         var audit = scope.ServiceProvider.GetRequiredService<PipelineStages>();
-        var run = EngineHost.Data(await runs.StartAsync(registration.PipelineId, WorkKind.PostPreviewCapture));
+        var run = EngineHost.Data(await runs.StartAsync(registration.PipelineId, WorkType.PostPreviewCapture));
         var execution = host.ProcessAsync();
 
         try
@@ -227,7 +228,7 @@ public sealed class ScfdEngineTests
         EngineHost.Data(await runs.StartAsync(registration.PipelineId));
         await host.DrainAsync();
         await host.ExecuteAsync("UPDATE scfd.link_readings SET fields='[]'::jsonb");
-        var run = EngineHost.Data(await runs.StartAsync(registration.PipelineId, WorkKind.PostContentProcessing));
+        var run = EngineHost.Data(await runs.StartAsync(registration.PipelineId, WorkType.PostContentProcessing));
 
         (await host.DrainAsync()).Should().Be(1);
 
@@ -245,9 +246,9 @@ public sealed class ScfdEngineTests
         await using var host = await EngineHost.StartAsync();
         var registration = await host.RegisterAsync(limits: new() { MaxPages = 1 }, schedules:
         [
-            new() { Kind = WorkKind.PostPreviewCapture, Mode = ScheduleMode.Manual, Stage = new() { BatchSize = 1 } },
-            new() { Kind = WorkKind.PostFollowUpCapture, Mode = ScheduleMode.Manual, Stage = new() { BatchSize = 1 } },
-            new() { Kind = WorkKind.PostContentProcessing, Mode = ScheduleMode.Manual, Stage = new() { BatchSize = 1 } },
+            new() { Type = WorkType.PostPreviewCapture, ModeType = ScheduleModeType.Manual, Stage = new() { BatchSize = 1 } },
+            new() { Type = WorkType.PostFollowUpCapture, ModeType = ScheduleModeType.Manual, Stage = new() { BatchSize = 1 } },
+            new() { Type = WorkType.PostContentProcessing, ModeType = ScheduleModeType.Manual, Stage = new() { BatchSize = 1 } },
         ]);
         const string root = "https://mstar.uz/sitemap.xml";
         const string next = "https://mstar.uz/next.xml";
@@ -256,7 +257,7 @@ public sealed class ScfdEngineTests
         host.Fetcher.Set("https://mstar.uz/events/1", Event("mstar.uz", 1));
         host.Fetcher.Set("https://mstar.uz/events/2", Event("mstar.uz", 2));
 
-        async Task<RunModel> Run(WorkKind kind, bool drain = true)
+        async Task<RunModel> Run(WorkType kind, bool drain = true)
         {
             host.Clock.Advance(TimeSpan.FromMinutes(1));
             using var scope = host.Services.CreateScope();
@@ -268,7 +269,7 @@ public sealed class ScfdEngineTests
             return EngineHost.Data(await broker.GetAsync(queued.Id));
         }
 
-        var first = await Run(WorkKind.PostPreviewCapture, drain: false);
+        var first = await Run(WorkType.PostPreviewCapture, drain: false);
 
         (await host.ProcessAsync()).Should().BeTrue();
         host.Fetcher.Calls.Should().Equal(root);
@@ -288,19 +289,19 @@ public sealed class ScfdEngineTests
         host.Fetcher.Calls.Should().Equal(root, next);
         (await host.ScalarAsync<long>("SELECT count(*) FROM scfd.captures")).Should().Be(0);
 
-        (await Run(WorkKind.PostFollowUpCapture)).Captured.Should().Be(1);
+        (await Run(WorkType.PostFollowUpCapture)).Captured.Should().Be(1);
 
         string pending = await host.ScalarAsync<string>("SELECT url FROM scfd.discoveries WHERE detail_state='pending'");
         await host.RestartAsync();
 
-        (await Run(WorkKind.PostFollowUpCapture)).Captured.Should().Be(1);
+        (await Run(WorkType.PostFollowUpCapture)).Captured.Should().Be(1);
         host.Fetcher.Calls.Last().Should().Be(pending);
         host.Fetcher.Calls.Should().OnlyHaveUniqueItems();
         (await host.ScalarAsync<long>("SELECT count(*) FROM scfd.step_attempts WHERE outcome='ok'")).Should().Be(4);
 
-        (await Run(WorkKind.PostContentProcessing)).Requests.Should().Be(0);
-        (await Run(WorkKind.PostContentProcessing)).Captured.Should().Be(1);
-        (await Run(WorkKind.PostContentProcessing)).CompletionReason.Should().Be(RunReason.NoItems);
+        (await Run(WorkType.PostContentProcessing)).Requests.Should().Be(0);
+        (await Run(WorkType.PostContentProcessing)).Captured.Should().Be(1);
+        (await Run(WorkType.PostContentProcessing)).CompletionReasonType.Should().Be(RunReasonType.NoItems);
         (await host.ScalarAsync<long>("SELECT count(*) FROM scfd.processing_results WHERE result IS NOT NULL")).Should().Be(2);
         host.Fetcher.Calls.Count.Should().Be(4);
     }
@@ -326,7 +327,7 @@ public sealed class ScfdEngineTests
         var run = EngineHost.Data(await runs.GetAsync(queued.Id));
 
         run.Status.Should().Be(RunStatus.Partial);
-        run.CompletionReason.Should().Be(RunReason.PageLimit);
+        run.CompletionReasonType.Should().Be(RunReasonType.PageLimit);
         run.Pages.Should().Be(3);
         run.NewPosts.Should().Be(1);
         host.Fetcher.Calls.Should().Equal("https://mstar.uz/sitemap.xml", "https://mstar.uz/first.xml", "https://mstar.uz/events/1");
@@ -354,7 +355,7 @@ public sealed class ScfdEngineTests
             ("id", registration.PipelineId));
         host.Clock.Advance(TimeSpan.FromMinutes(1));
 
-        var refresh = EngineHost.Data(await runs.StartAsync(registration.PipelineId, WorkKind.Refresh));
+        var refresh = EngineHost.Data(await runs.StartAsync(registration.PipelineId, WorkType.Refresh));
 
         (await host.DrainAsync()).Should().Be(2);
 
@@ -418,12 +419,12 @@ public sealed class ScfdEngineTests
             await host.ProcessAsync();
             host.Fetcher.Set("https://mstar.uz/events/1", (_, _) => Task.FromResult(new FetchResponse
             {
-                Outcome = FetchOutcome.Challenge, Challenge = ChallengeKind.CaptchaTurnstile, ResourceUsage = new() { Requests = 1 },
+                OutcomeType = FetchOutcomeType.Challenge, ChallengeType = ChallengeType.CaptchaTurnstile, ResourceUsage = new() { Requests = 1 },
             }));
             await host.ExecuteAsync("UPDATE scfd.work_item SET priority=4 WHERE run_id=@run AND target='https://mstar.uz/events/1'", ("run", run.Id));
 
             (await host.ProcessAsync()).Should().BeTrue();
-            EngineHost.Data(await runs.GetAsync(run.Id)).FetchOutcome.Should().Be(FetchOutcome.Challenge);
+            EngineHost.Data(await runs.GetAsync(run.Id)).FetchOutcomeType.Should().Be(FetchOutcomeType.Challenge);
         }
 
         Task<DateTimeOffset> PausedUntil() =>
@@ -442,7 +443,7 @@ public sealed class ScfdEngineTests
 
         (await host.DrainAsync()).Should().Be(3);
         (await Failures()).Should().Be(0, "a successful step ended the streak");
-        (await host.ScalarAsync<long>("SELECT count(*) FROM scfd.host_lane WHERE host_key='mstar.uz' AND last_challenge_kind IS NOT NULL"))
+        (await host.ScalarAsync<long>("SELECT count(*) FROM scfd.host_lane WHERE host_key='mstar.uz' AND last_challenge_type IS NOT NULL"))
             .Should().Be(0);
 
         host.Clock.Advance(TimeSpan.FromMinutes(16));
@@ -457,7 +458,7 @@ public sealed class ScfdEngineTests
     {
         await using var host = await EngineHost.StartAsync();
         var registration = await host.RegisterAsync(schedules:
-        [new() { Kind = WorkKind.Capture, Mode = ScheduleMode.Interval, Every = TimeSpan.FromMinutes(5), TimeZone = "Asia/Tashkent" }]);
+        [new() { Type = WorkType.Capture, ModeType = ScheduleModeType.Interval, Every = TimeSpan.FromMinutes(5), TimeZone = "Asia/Tashkent" }]);
         Fixtures(host, "mstar.uz", count: 1);
         using var scope = host.Services.CreateScope();
         var engine = scope.ServiceProvider.GetRequiredService<ScfdEngine>();
@@ -489,7 +490,7 @@ public sealed class ScfdEngineTests
     public async Task EditingAFilter_ShouldPreserveQueuedScopeAndUseNewScopeForTheNextRun()
     {
         await using var host = await EngineHost.StartAsync();
-        var registration = await host.RegisterAsync(family: PostSourceFamily.Structured,
+        var registration = await host.RegisterAsync(family: PostSourceFamily.Page,
             pipelineScope: new() { Url = "https://mstar.uz/old?city=1" });
         host.Fetcher.Set("https://mstar.uz/old?city=1", Event("mstar.uz", 1));
         host.Fetcher.Set("https://mstar.uz/new?city=2", Event("mstar.uz", 2));
@@ -516,7 +517,7 @@ public sealed class ScfdEngineTests
     {
         await using var host = await EngineHost.StartAsync();
         var registration = await host.RegisterAsync(schedules:
-            [new() { Kind = WorkKind.Capture, Mode = ScheduleMode.Interval, Every = TimeSpan.FromMinutes(5) }]);
+            [new() { Type = WorkType.Capture, ModeType = ScheduleModeType.Interval, Every = TimeSpan.FromMinutes(5) }]);
         using var scope = host.Services.CreateScope();
         var registry = scope.ServiceProvider.GetRequiredService<IRegistrationBroker>();
         var before = EngineHost.Data(await registry.GetPipelineAsync(registration.PipelineId));
@@ -549,7 +550,7 @@ public sealed class ScfdEngineTests
     {
         await using var host = await EngineHost.StartAsync();
         var registration = await host.RegisterAsync(pipelineScope: new() { Url = "https://other.example/sitemap.xml" }, schedules:
-        [new() { Kind = WorkKind.Capture, Mode = ScheduleMode.Interval, Every = TimeSpan.FromMinutes(5) }]);
+        [new() { Type = WorkType.Capture, ModeType = ScheduleModeType.Interval, Every = TimeSpan.FromMinutes(5) }]);
         using var scope = host.Services.CreateScope();
         (await scope.ServiceProvider.GetRequiredService<ScfdEngine>().QueueDueAsync()).Should().Be(0);
         (await host.ScalarAsync<long>("SELECT count(*) FROM scfd.runs WHERE pipeline_id=@pipeline", ("pipeline", registration.PipelineId))).Should().Be(0);
@@ -560,7 +561,7 @@ public sealed class ScfdEngineTests
     public async Task Capture_ShouldApplyScopeParametersToTheActualFetchTarget()
     {
         await using var host = await EngineHost.StartAsync();
-        var registration = await host.RegisterAsync(family: PostSourceFamily.Structured, pipelineScope: new()
+        var registration = await host.RegisterAsync(family: PostSourceFamily.Page, pipelineScope: new()
         {
             Url = "https://mstar.uz/event?lang=ru", Parameters = new Dictionary<string, string> { ["lang"] = "uz", ["city"] = "Toshkent markaz" },
         });
@@ -597,7 +598,7 @@ public sealed class ScfdEngineTests
         var complete = EngineHost.Data(await runs.GetAsync(run.Id));
 
         complete.Status.Should().Be(RunStatus.Partial);
-        complete.CompletionReason.Should().Be(RunReason.ItemLimit);
+        complete.CompletionReasonType.Should().Be(RunReasonType.ItemLimit);
     }
 
     [Theory]
@@ -655,20 +656,20 @@ public sealed class ScfdEngineTests
         await host.DrainAsync();
         var post = EngineHost.Data(await posts.ListPostsAsync()).Single();
 
-        post.State.Should().Be(PostState.Live);
+        post.Status.Should().Be(PostStatus.Live);
         host.Fetcher.Set("https://mstar.uz/events/1", string.Empty, status: 404);
 
         host.Clock.Advance(TimeSpan.FromHours(6));
-        EngineHost.Data(await runs.StartAsync(registration.PipelineId, WorkKind.Check));
+        EngineHost.Data(await runs.StartAsync(registration.PipelineId, WorkType.Check));
 
         (await host.DrainAsync()).Should().Be(1);
-        EngineHost.Data(await posts.GetPostAsync(post.Id)).State.Should().Be(PostState.Suspect);
+        EngineHost.Data(await posts.GetPostAsync(post.Id)).Status.Should().Be(PostStatus.Suspect);
 
         host.Clock.Advance(TimeSpan.FromHours(6));
-        EngineHost.Data(await runs.StartAsync(registration.PipelineId, WorkKind.Check));
+        EngineHost.Data(await runs.StartAsync(registration.PipelineId, WorkType.Check));
         await host.DrainAsync();
 
-        EngineHost.Data(await posts.GetPostAsync(post.Id)).State.Should().Be(PostState.Gone);
+        EngineHost.Data(await posts.GetPostAsync(post.Id)).Status.Should().Be(PostStatus.Gone);
         (await host.ScalarAsync<long>("SELECT count(*) FROM scfd.link_events WHERE to_state IN ('suspect','gone')")).Should().Be(2);
     }
 
@@ -711,7 +712,7 @@ public sealed class ScfdEngineTests
         await host.ProcessAsync();
         host.Fetcher.Set("https://mstar.uz/events/1", (_, _) => Task.FromResult(new WoW.Two.Sdk.Beta.Be.Scfd.Sources.Fetching.FetchResponse
         {
-            Outcome = FetchOutcome.Challenge, Challenge = ChallengeKind.CaptchaTurnstile, RetryAfter = TimeSpan.FromMinutes(20),
+            OutcomeType = FetchOutcomeType.Challenge, ChallengeType = ChallengeType.CaptchaTurnstile, RetryAfter = TimeSpan.FromMinutes(20),
         }));
         // Pick the challenged target regardless of random UUIDv7 suffix ordering.
         await host.ExecuteAsync("UPDATE scfd.work_item SET priority=4 WHERE run_id=@run AND target='https://mstar.uz/events/1'", ("run", run.Id));
@@ -722,7 +723,7 @@ public sealed class ScfdEngineTests
         var complete = EngineHost.Data(await runs.GetAsync(run.Id));
 
         complete.Status.Should().Be(RunStatus.Partial);
-        complete.FetchOutcome.Should().Be(FetchOutcome.Challenge);
+        complete.FetchOutcomeType.Should().Be(FetchOutcomeType.Challenge);
         host.Fetcher.Calls.Should().HaveCount(2);
         (await host.ScalarAsync<DateTimeOffset>("SELECT paused_until FROM scfd.host_lane WHERE host_key='mstar.uz'"))
             .Should().BeOnOrAfter(host.Clock.GetUtcNow().AddMinutes(20));
@@ -765,7 +766,7 @@ public sealed class ScfdEngineTests
     {
         await using var host = await EngineHost.StartAsync();
         var registration = await host.RegisterAsync(schedules:
-        [new() { Kind = WorkKind.Capture, Mode = ScheduleMode.Interval, Every = TimeSpan.FromMinutes(5), TimeZone = "Asia/Tashkent" }]);
+        [new() { Type = WorkType.Capture, ModeType = ScheduleModeType.Interval, Every = TimeSpan.FromMinutes(5), TimeZone = "Asia/Tashkent" }]);
         Fixtures(host, "mstar.uz", count: 1);
         using var scope = host.Services.CreateScope();
         var engine = scope.ServiceProvider.GetRequiredService<ScfdEngine>();
@@ -786,7 +787,7 @@ public sealed class ScfdEngineTests
     {
         await using var host = await EngineHost.StartAsync();
         var registration = await host.RegisterAsync(schedules:
-        [new() { Kind = WorkKind.Capture, Mode = ScheduleMode.Cron, Cron = "0 1,7,13,19 * * *", TimeZone = "Asia/Tashkent" }]);
+        [new() { Type = WorkType.Capture, ModeType = ScheduleModeType.Cron, Cron = "0 1,7,13,19 * * *", TimeZone = "Asia/Tashkent" }]);
         Fixtures(host, "mstar.uz", count: 1);
         using var scope = host.Services.CreateScope();
         var engine = scope.ServiceProvider.GetRequiredService<ScfdEngine>();

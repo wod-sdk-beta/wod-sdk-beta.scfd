@@ -6,6 +6,7 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Extraction;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module.Extraction;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources.Readers;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
+using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostSources.Enums;
 
 namespace Scfd.Tests.Unit.Extraction;
 
@@ -22,9 +23,9 @@ public sealed class EventDeadlineTests
             applicationDeadlineRaw = "26 October, 2026", applicationStatusRaw = "Applications are closed",
         });
 
-        var deadline = post.Dates.Should().ContainSingle(date => date.Role == DateRole.Deadline).Subject;
+        var deadline = post.Dates.Should().ContainSingle(date => date.RoleType == DateRoleType.Deadline).Subject;
         deadline.Value.Should().Be("2026-10-26T23:59:59+05:00");
-        deadline.Precision.Should().Be(DatePrecision.Second);
+        deadline.PrecisionLevel.Should().Be(DatePrecisionLevel.Second);
         deadline.Raw.Should().Be("26 October, 2026");
         deadline.Status.Should().Be(CallStatus.Closed);
         Fields(Deadline(post)).Should().Equal("application", "2026-10-26T23:59:59+05:00", "second", "26 October, 2026", "closed");
@@ -43,7 +44,7 @@ public sealed class EventDeadlineTests
         });
 
         Deadline(post).GetProperty("status").GetString().Should().Be(status);
-        Deadline(post).GetProperty("precision").GetString().Should().Be("day");
+        Deadline(post).GetProperty("precisionLevel").GetString().Should().Be("day");
         Deadline(post).GetProperty("raw").GetString().Should().Be("2026-10-26", "with no printed text the stated value is the evidence");
     }
 
@@ -76,7 +77,7 @@ public sealed class EventDeadlineTests
 
         foreach (var post in new[] { afisha, uzexpocentre, craftfair })
         {
-            post.Dates.Should().NotContain(date => date.Role == DateRole.Deadline);
+            post.Dates.Should().NotContain(date => date.RoleType == DateRoleType.Deadline);
             post.Extras["event"].GetProperty("deadlines").GetArrayLength().Should().Be(0);
         }
     }
@@ -88,7 +89,7 @@ public sealed class EventDeadlineTests
         {
             reader = "craftfair", applicationDeadline = "2026-10-26T23:59:59+05:00", applicationStatusRaw = "Applications are closed",
         });
-        var stored = post with { Dates = post.Dates.Where(date => date.Role != DateRole.Deadline).ToList() };
+        var stored = post with { Dates = post.Dates.Where(date => date.RoleType != DateRoleType.Deadline).ToList() };
 
         var mapped = EventSchemaMapper.Map(stored)!.Value.GetProperty("deadlines");
 
@@ -117,10 +118,10 @@ public sealed class EventDeadlineTests
 
     private static JsonElement Deadline(PostEnvelope post) => post.Extras["event"].GetProperty("deadlines").EnumerateArray().Single();
 
-    /// <summary>Reads one deadline's fields in wire order: kind, value, precision, raw, status.</summary>
+    /// <summary>Reads one deadline's fields in wire order: kind, value, precisionLevel, raw, status.</summary>
     private static string?[] Fields(JsonElement deadline)
     {
-        deadline.EnumerateObject().Select(property => property.Name).Should().Equal("kind", "value", "precision", "raw", "status");
+        deadline.EnumerateObject().Select(property => property.Name).Should().Equal("kind", "value", "precisionLevel", "raw", "status");
         return deadline.EnumerateObject().Select(property => property.Value.GetString()).ToArray();
     }
 }

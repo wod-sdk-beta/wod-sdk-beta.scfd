@@ -13,20 +13,20 @@ internal static class ScheduleProvisioning
         if (pipeline.AutoOff is not null)
             return null;
 
-        bool staged = pipeline.Schedules.Any(row => row.Kind is WorkKind.PostPreviewCapture or WorkKind.PostFollowUpCapture
-            && row.IsEnabled && row.Mode != ScheduleMode.Manual && row.Stage?.IsDisabled is not true);
-        var missing = defaults.Where(row => row.IsEnabled && (!staged || row.Kind != WorkKind.Capture))
-            .ToDictionary(row => row.Kind);
+        bool staged = pipeline.Schedules.Any(row => row.Type is WorkType.PostPreviewCapture or WorkType.PostFollowUpCapture
+            && row.IsEnabled && row.ModeType != ScheduleModeType.Manual && row.Stage?.IsDisabled is not true);
+        var missing = defaults.Where(row => row.IsEnabled && (!staged || row.Type != WorkType.Capture))
+            .ToDictionary(row => row.Type);
         bool changed = false;
         var cadence = new List<ScheduleDeclaration>();
         foreach (var row in pipeline.Schedules)
         {
-            bool requested = missing.Remove(row.Kind);
-            bool isEnabled = !(staged && row.Kind == WorkKind.Capture) && (row.IsEnabled || requested);
+            bool requested = missing.Remove(row.Type);
+            bool isEnabled = !(staged && row.Type == WorkType.Capture) && (row.IsEnabled || requested);
             changed |= isEnabled != row.IsEnabled;
             cadence.Add(new()
             {
-                Kind = row.Kind, Mode = row.Mode, Every = row.Every, MaxEvery = row.MaxEvery, Cron = row.Cron,
+                Type = row.Type, ModeType = row.ModeType, Every = row.Every, MaxEvery = row.MaxEvery, Cron = row.Cron,
                 TimeZone = row.TimeZone, Window = row.Window, IsEnabled = isEnabled, Stage = row.Stage,
             });
         }

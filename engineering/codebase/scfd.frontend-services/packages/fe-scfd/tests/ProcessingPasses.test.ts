@@ -23,7 +23,7 @@ const call = {
   outputTokens: 412,
 };
 const listing: ProcessedPassModel = {
-  pass: 'extract-listing',
+  passType: 'extract-listing',
   status: 'done',
   inferenceId: 'final-0000',
   answer: {
@@ -56,7 +56,7 @@ const listing: ProcessedPassModel = {
   ],
 };
 const rule: ProcessedPassModel = {
-  pass: 'post-tags',
+  passType: 'post-tags',
   status: 'done',
   answer: { rule: 'section-implied@1', answeredAt: '2026-11-24T06:43:00Z' },
   attempts: [],

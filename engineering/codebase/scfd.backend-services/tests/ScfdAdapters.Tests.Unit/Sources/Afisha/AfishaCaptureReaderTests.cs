@@ -24,9 +24,9 @@ public sealed class AfishaCaptureReaderTests
         var post = new PostSourcePostModel
         {
             PostId = Guid.NewGuid(),
-            Kind = PostKind.Event,
+            Type = PostType.Event,
             Title = "Concert",
-            State = PostState.Live,
+            Status = PostStatus.Live,
             Revision = 1,
             FirstSeenAt = now.AddDays(-1),
             LastUpdatedAt = now.AddDays(-1),
@@ -35,11 +35,11 @@ public sealed class AfishaCaptureReaderTests
             Url = "https://www.afisha.uz/ru/concerts/2026/10/14/show",
         };
         adapter.ReadPostFilter(PostSourcePostFilterKeys.PublisherCategory, post, now).Should().Be("concerts");
-        PostSourcePostDates.Timing(post, now.AddMinutes(-1)).Should().Be(EventTiming.Upcoming);
-        PostSourcePostDates.Timing(post, now).Should().Be(EventTiming.Ongoing);
-        PostSourcePostDates.Timing(post, now.AddDays(1)).Should().Be(EventTiming.Finished);
-        PostSourcePostDates.Timing(post with { EndsAt = null }, now).Should().Be(EventTiming.EndUnknown);
-        PostSourcePostDates.Timing(post with { StartsAt = null, EndsAt = null }, now).Should().Be(EventTiming.Undated);
+        PostSourcePostDates.Timing(post, now.AddMinutes(-1)).Should().Be(EventTimingType.Upcoming);
+        PostSourcePostDates.Timing(post, now).Should().Be(EventTimingType.Ongoing);
+        PostSourcePostDates.Timing(post, now.AddDays(1)).Should().Be(EventTimingType.Finished);
+        PostSourcePostDates.Timing(post with { EndsAt = null }, now).Should().Be(EventTimingType.EndUnknown);
+        PostSourcePostDates.Timing(post with { StartsAt = null, EndsAt = null }, now).Should().Be(EventTimingType.Undated);
     }
 
     [Fact]
@@ -427,7 +427,7 @@ public sealed class AfishaCaptureReaderTests
         FetchedDocument own = Document(page, Article);
         string standIn = page.Replace($"href='{Article}'", "href='https://www.afisha.uz/ru/fashion'", StringComparison.Ordinal);
 
-        (await reader.ReadAvailabilityAsync(own, Article))!.Signal.Should().Be(LinkSignal.Present);
+        (await reader.ReadAvailabilityAsync(own, Article))!.SignalType.Should().Be(LinkSignalType.Present);
         (await reader.ReadAvailabilityAsync(own with { FinalUrl = new Uri("https://www.afisha.uz/ru/fashion") }, Article)).Should().BeNull();
         (await reader.ReadAvailabilityAsync(own with { FinalUrl = new Uri("https://www.afisha.uz/ru") }, Article)).Should().BeNull();
         (await reader.ReadAvailabilityAsync(own with { FinalUrl = new Uri("https://www.afisha.uz/ru/fashion/2026/10/14/other") }, Article))
@@ -447,7 +447,7 @@ public sealed class AfishaCaptureReaderTests
 
         LinkObservation? direct = await reader.ReadAvailabilityAsync(missing, Article);
 
-        direct!.Signal.Should().Be(LinkSignal.StrongNegative);
+        direct!.SignalType.Should().Be(LinkSignalType.StrongNegative);
         direct.Reason.Should().Be("direct_" + status);
         (await reader.ReadAvailabilityAsync(missing with { FinalUrl = new Uri("https://www.afisha.uz/ru") }, Article)).Should().BeNull();
     }
@@ -461,7 +461,7 @@ public sealed class AfishaCaptureReaderTests
 
         LinkObservation? gone = await new AfishaCaptureReader().ReadAvailabilityAsync(missing, Key);
 
-        gone!.Signal.Should().Be(LinkSignal.StrongNegative);
+        gone!.SignalType.Should().Be(LinkSignalType.StrongNegative);
         gone.ExternalKey.Should().Be(Key);
         gone.Reason.Should().Be("direct_404");
     }
@@ -475,7 +475,7 @@ public sealed class AfishaCaptureReaderTests
         LinkObservation? seen = await new AfishaCaptureReader().ReadAvailabilityAsync(Document(html, Article), Article);
 
         html.Should().NotContain("canonical");
-        seen!.Signal.Should().Be(LinkSignal.Present);
+        seen!.SignalType.Should().Be(LinkSignalType.Present);
         seen.Reason.Should().Be("seen_again");
     }
 

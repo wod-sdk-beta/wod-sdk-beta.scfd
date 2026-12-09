@@ -17,18 +17,18 @@ internal static class RunMapper
         return new RunModel
         {
             Id = reader.GetGuid(0), PipelineId = reader.GetGuid(1),
-            Kind = SnakeCaseEnum<WorkKind>.Parse(reader.GetString(2)),
+            Type = SnakeCaseEnum<WorkType>.Parse(reader.GetString(2)),
             Status = SnakeCaseEnum<RunStatus>.Parse(reader.GetString(3)),
             QueuedAtUtc = reader.GetFieldValue<DateTimeOffset>(4),
             StartedAtUtc = reader.IsDBNull(5) ? null : reader.GetFieldValue<DateTimeOffset>(5),
             FinishedAtUtc = reader.IsDBNull(6) ? null : reader.GetFieldValue<DateTimeOffset>(6),
             Discovered = reader.GetInt32(7), Captured = reader.GetInt32(8), Unchanged = reader.GetInt32(9),
             Failed = reader.GetInt32(10), Pages = reader.GetInt32(11), Requests = reader.GetInt32(12), Bytes = reader.GetInt64(13),
-            FetchOutcome = reader.IsDBNull(14) ? null : SnakeCaseEnum<FetchOutcome>.Parse(reader.GetString(14)),
-            CompletionReason = reader.IsDBNull(15) ? null : SnakeCaseEnum<RunReason>.Parse(reader.GetString(15)),
+            FetchOutcomeType = reader.IsDBNull(14) ? null : SnakeCaseEnum<FetchOutcomeType>.Parse(reader.GetString(14)),
+            CompletionReasonType = reader.IsDBNull(15) ? null : SnakeCaseEnum<RunReasonType>.Parse(reader.GetString(15)),
             Message = reader.IsDBNull(16) ? null : reader.GetString(16),
             NewPosts = reader.IsDBNull(17) ? null : reader.GetInt32(17),
-            Trigger = SnakeCaseEnum<RunTrigger>.Parse(reader.GetString(18)),
+            TriggerType = SnakeCaseEnum<RunTriggerType>.Parse(reader.GetString(18)),
         };
     }
 }

@@ -37,7 +37,7 @@ public static class PostExtractionVerb
     private static readonly IReadOnlyDictionary<string, (string Key, string Description)> UseCases = new Dictionary<string, (string, string)>
     {
         ["event"] = (PostExtractionConstants.EventUseCase,
-            "Parse an SCFD event post: name, occurrences, place, format, access, prices, registration, relation and a fashion block."),
+            "Parse an SCFD event post: name, occurrences, place, formatType, accessType, prices, registration, relation and a fashion block."),
         ["listing"] = (PostExtractionConstants.ListingUseCase,
             "Parse an SCFD listing post (schema 2): property kind, offer, price, the building and unit, amenities, location, landmarks, author kind, relation, rental terms with evidence, tenants and urgency."),
     };

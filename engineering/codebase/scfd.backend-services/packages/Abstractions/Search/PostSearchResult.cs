@@ -10,7 +10,7 @@ public sealed record PostSearchHit(
     Guid PostSourceId,
     string ExternalUrl,
     IReadOnlyList<string> SupportingUrls,
-    PostSearchHitKind Kind,
+    PostSearchHitType Type,
     string? Title,
     string Excerpt,
     string? Summary,
@@ -29,8 +29,8 @@ public sealed record PostSearchHit(
 public sealed record PostSearchModel(string Stage, string Provider, string Model, int? PromptVersion = null);
 
 /// <summary>Represents how a search retrieved and scored its results.</summary>
-public sealed record PostSearchMethod(PostSearchMode Mode, string Ranking, IReadOnlyList<PostSearchMode> CandidateModes,
-    IReadOnlyList<PostSearchModel> Models, int RankingBatches = 0, PostSearchSort SortBy = PostSearchSort.Relevance);
+public sealed record PostSearchMethod(PostSearchModeType ModeType, string Ranking, IReadOnlyList<PostSearchModeType> CandidateModes,
+    IReadOnlyList<PostSearchModel> Models, int RankingBatches = 0, PostSearchSortType SortType = PostSearchSortType.Relevance);
 
 /// <summary>Represents ranked evidence and pagination for a saved search.</summary>
 public sealed record PostSearchResult(

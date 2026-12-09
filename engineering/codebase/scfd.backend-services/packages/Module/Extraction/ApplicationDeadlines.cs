@@ -6,7 +6,7 @@ namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Extraction;
 
 /// <summary>Reads the application deadline a named reader records in its <c>schemaOrg.{reader}</c> namespace.</summary>
 /// <remarks>The reader namespace stays as recorded; this only copies a stated date into a typed
-/// <see cref="DateRole.Deadline"/>, so a deadline the source does not state never appears.</remarks>
+/// <see cref="DateRoleType.Deadline"/>, so a deadline the source does not state never appears.</remarks>
 internal static class ApplicationDeadlines
 {
     /// <summary>Returns the stated application deadline of an Event node, or null when no reader states one.</summary>
@@ -30,7 +30,7 @@ internal static class ApplicationDeadlines
         node.TryGetProperty(reader, out var evidence) && evidence.ValueKind == JsonValueKind.Object ? evidence : null;
 
     private static PostDate? Deadline(string? value, string? raw, CallStatus status) =>
-        ExtractionRules.Date(value, DateRole.Deadline) is { } date
+        ExtractionRules.Date(value, DateRoleType.Deadline) is { } date
             ? date with { Raw = string.IsNullOrWhiteSpace(raw) ? date.Raw : raw.Trim(), Status = status } : null;
 
     /// <summary>Reads a status badge: "closed" wins over "open"; anything else stays unknown.</summary>

@@ -1,3 +1,5 @@
+using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostSources.Enums;
+
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Sources;
 
 /// <summary>Represents a source's collection status, activity and host health.</summary>
@@ -25,16 +27,16 @@ public sealed record PostSourceOverviewModel
     public Guid? PostPublisherId { get; init; }
 
     /// <summary>Gets where the source's collecting stands.</summary>
-    public required PostSourceCollectionState State { get; init; }
+    public required PostSourceCollectionStatus Status { get; init; }
 
     /// <summary>Gets the source's master availability, independent of its sections' individual pauses.</summary>
-    public PostSourceState PostSourceState { get; init; } = PostSourceState.Active;
+    public PostSourceStatus PostSourceStatus { get; init; } = PostSourceStatus.Active;
 
     /// <summary>Gets the source's fetching permission; enabling the source never changes this permission.</summary>
     public PostSourcePermission Permission { get; init; } = PostSourcePermission.Open;
 
     /// <summary>Gets the newest run across the source's sections that captures post details, a capture or a Post FollowUp Capture
-    /// (<see cref="PostSourceCollectionSelection.DetailsKinds"/>), whatever its outcome. Discovery and processing runs never
+    /// (<see cref="PostSourceCollectionSelection.DetailsTypes"/>), whatever its outcome. Discovery and processing runs never
     /// count: pagination alone does not cover the posts, and processing works on posts already stored.</summary>
     public PostSourcePostFollowUpCaptureModel? LastPostFollowUpCapture { get; init; }
 

@@ -1,14 +1,17 @@
 # WoW2.Sdk.Beta.Be.Scfd.Sources.Validation
 
-Validate registry declarations through the backend SDK's `IValidator<T>`. The package includes the publisher
-specification rules and their default adapter.
+Validate registry declarations through the backend SDK's `IValidator<T>`. The package includes the publisher and source
+specification rules.
+
+A host using dependency injection scans the rule assembly with
+`AddFluentValidatorsFromAssemblies(typeof(PostPublisherSpecValidator).Assembly)` and resolves
+`IValidator<PostPublisherSpec>` and `IValidator<PostSourceSpec>`.
 
 ```csharp
-ValidationError? error = PostPublisherSpecValidator.Default.Validate(publisherSpec);
+ValidationError? error = publisherValidator.Validate(publisherSpec);
 ```
 
 Publisher declarations carry the logo's media type and bytes. The consumer owns storage and registration.
 
-A host using dependency injection can scan the rule assembly with
-`AddFluentValidatorsFromAssemblies(typeof(PostPublisherSpecValidator).Assembly)` and resolve
-`IValidator<PostPublisherSpec>`.
+A source declares its own snake_case key, which starts with its publisher's key and an underscore, such as
+`olx_uz_website`, and the key of the publisher that runs it.

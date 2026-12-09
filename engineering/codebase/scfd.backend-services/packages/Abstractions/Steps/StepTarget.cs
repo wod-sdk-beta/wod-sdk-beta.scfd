@@ -17,7 +17,7 @@ public sealed record StepTarget
     public JsonElement? Payload { get; init; }
 
     /// <summary>Gets the target's priority; the run's when null.</summary>
-    public WorkPriority? Priority { get; init; }
+    public WorkPriorityLevel? PriorityLevel { get; init; }
 
     /// <summary>Gets the catalog evidence when this target represents a discovered listing.</summary>
     public DiscoveredUrl? Discovery { get; init; }

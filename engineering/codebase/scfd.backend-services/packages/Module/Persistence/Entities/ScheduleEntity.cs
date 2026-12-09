@@ -12,9 +12,9 @@ internal sealed class ScheduleEntity
 
     public required Guid PipelineId { get; set; }
 
-    public required WorkKind Kind { get; set; }
+    public required WorkType Type { get; set; }
 
-    public required ScheduleMode Mode { get; set; }
+    public required ScheduleModeType ModeType { get; set; }
 
     public TimeSpan? EveryInterval { get; set; }
 

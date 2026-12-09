@@ -21,7 +21,7 @@ prices and contacts. Every filled field records its parser or rule in `FieldSour
 - `EventSchemaMapper.Map(envelope)` exposes that event mapping for a subscription's schema selection
 - the mapping fills `organizer` only from a declared organizer (`FieldSources.organizer`), never from a byline or
   publisher; it carries `postedAt` and a `mapping` stamp `{ schema, norm, rules, parser }`
-- the top-level `kind` is `PostEnvelope.EventKind`, the format of a done `extract-event` answer, null without one; the
+- the top-level `kind` is `PostEnvelope.FormatType`, the format of a done `extract-event` answer, null without one; the
   payload carries no relevance verdict (`engineering/development/post-tags.md` § No relevance verdict)
 - `starts` and `ends` carry `certainty`: `stated`, or `estimated` for a date the extraction pass estimated (S17)
 - `titles` lists the English title the post-tags pass wrote (`Extras.postTags.titleEn`) as
@@ -29,7 +29,7 @@ prices and contacts. Every filled field records its parser or rule in `FieldSour
 - dates retain stated year/month/day/time precision and offset. Invalid or relative dates remain unresolved
 - an application deadline a named reader states in its namespace (`schemaOrg.craftfair.applicationDeadline`,
   `schemaOrg.uzexpocentre.applicationDeadline`, `schemaOrg.afisha.applicationDeadlineEvidence.date`) becomes a
-  `DateRole.Deadline` date with its precision, raw text and `CallStatus` (Craftfair's status badge: `closed` or `open`,
+  `DateRoleType.Deadline` date with its precision, raw text and `CallStatus` (Craftfair's status badge: `closed` or `open`,
   else `unknown`) since `rules@5`; the namespace stays untouched (`ApplicationDeadlines`)
 - the mapping's `deadlines` lists `{ kind: application, value, precision, raw, status }` per stated deadline, `[]` when
   none; an envelope from before `rules@5` reads them from its stored namespace

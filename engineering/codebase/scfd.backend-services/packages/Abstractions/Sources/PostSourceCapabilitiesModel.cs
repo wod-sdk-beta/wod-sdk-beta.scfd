@@ -12,7 +12,7 @@ public sealed record PostSourceCapabilitiesModel
     /// <summary>Gets whether the runtime enforces section paths on collection targets.</summary>
     public bool CanScopeByPath => true;
     /// <summary>Gets the work kinds declared by the selected adapter.</summary>
-    public required IReadOnlyList<WorkKind> WorkKinds { get; init; }
+    public required IReadOnlyList<WorkType> WorkTypes { get; init; }
     /// <summary>Gets the adapter's safe configuration metadata.</summary>
     public required PostSourceConfigurationModel Configuration { get; init; }
 }

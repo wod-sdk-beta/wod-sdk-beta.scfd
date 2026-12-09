@@ -27,19 +27,19 @@ internal sealed partial class PostSearchService(PostgresPostSearchRepository rep
         var criteria = new PostSearchCriteria
         {
             SearchText = query.SearchText.Trim().Normalize(),
-            Mode = query.Mode,
+            ModeType = query.ModeType,
             IncludePostSourceIds = query.PostSourceFilter.IncludePostSourceIds.Distinct().Order().ToArray(),
             ExcludePostSourceIds = query.PostSourceFilter.ExcludePostSourceIds.Distinct().Order().ToArray(),
             IncludePostPublisherIds = query.PostSourceFilter.IncludePostPublisherIds.Distinct().Order().ToArray(),
             ExcludePostPublisherIds = query.PostSourceFilter.ExcludePostPublisherIds.Distinct().Order().ToArray(),
-            Kind = (query.RealEstate is null ? query.Kind : PostSearchKind.Listing)?.ToString().ToLowerInvariant(),
+            Kind = (query.RealEstate is null ? query.Type : PostSearchType.Listing)?.ToString().ToLowerInvariant(),
             Tag = string.IsNullOrWhiteSpace(query.Tag) ? null : query.Tag.Trim().ToLowerInvariant(),
             DateFilter = query.DateFilter,
             RealEstate = query.RealEstate,
         };
 
         AiRankingConfiguration? aiConfiguration = null;
-        if (query.Mode == PostSearchMode.Ai)
+        if (query.ModeType == PostSearchModeType.Ai)
         {
             var configuration = await ai.ReadRankingConfigurationAsync(cancellationToken);
 
@@ -65,7 +65,7 @@ internal sealed partial class PostSearchService(PostgresPostSearchRepository rep
 
         if (page is null)
         {
-            var ranking = await RankAsync(criteria, query.Mode, pageSize, cancellationToken);
+            var ranking = await RankAsync(criteria, query.ModeType, pageSize, cancellationToken);
 
             if (ranking is Result<SearchRanking>.Failure { Error: var failure })
                 return Result<PostSearchResult>.Fail(failure);
@@ -73,7 +73,7 @@ internal sealed partial class PostSearchService(PostgresPostSearchRepository rep
             var ranked = ((Result<SearchRanking>.Success)ranking).Value;
             var now = time.GetUtcNow();
             var snapshot = new SearchSnapshot(Guid.CreateVersion7(now), criteria,
-                ranked.Method with { SortBy = PostSearchDates.SortBy(criteria) }, now + SnapshotLifetime, pageSize,
+                ranked.Method with { SortType = PostSearchDates.SortBy(criteria) }, now + SnapshotLifetime, pageSize,
                 ranked.IsLimited, ranked.Matches.Count);
             // An active prompt can change while the model is ranking. Retain the snapshot for paging even if it cannot be reused.
             bool promptMatches = aiConfiguration is null || ranked.Prompt is { } prompt && aiConfiguration.Prompts.Contains(prompt);
@@ -116,18 +116,18 @@ internal sealed partial class PostSearchService(PostgresPostSearchRepository rep
         return Result<PostSearchResult>.Ok(page);
     }
 
-    private async Task<Result<SearchRanking>> RankAsync(PostSearchCriteria query, PostSearchMode mode, int pageSize,
+    private async Task<Result<SearchRanking>> RankAsync(PostSearchCriteria query, PostSearchModeType mode, int pageSize,
         CancellationToken ct)
     {
         bool allowManual = PostgresPostSearchRepository.IsManualAllowed(query);
 
-        if (mode == PostSearchMode.Text)
+        if (mode == PostSearchModeType.Text)
         {
             var matches = await repository.SearchKeywordsAsync(query, modelOnly: false, allowManual, limit: null, ct);
 
             var algorithm = query.SearchText.Length == 0 ? "listingBrowse" : "weightedFullText";
 
-            return Result<SearchRanking>.Ok(new(matches, new(PostSearchMode.Text, algorithm, [PostSearchMode.Text], [])));
+            return Result<SearchRanking>.Ok(new(matches, new(PostSearchModeType.Text, algorithm, [PostSearchModeType.Text], [])));
         }
 
         int candidateLimit = Math.Max(64, 2 * pageSize);
@@ -144,8 +144,8 @@ internal sealed partial class PostSearchService(PostgresPostSearchRepository rep
 
         var sort = PostSearchDates.SortBy(query);
         PostSearchModel[] models = scored.Prompt?.Model is { } model ? [model] : [];
-        return Result<SearchRanking>.Ok(new(PostSearchDates.Order(scored.Matches, sort).ToArray(), new(PostSearchMode.Ai, "aiRelevance",
-            [PostSearchMode.Text], models, scored.Batches), isLimited, scored.Prompt));
+        return Result<SearchRanking>.Ok(new(PostSearchDates.Order(scored.Matches, sort).ToArray(), new(PostSearchModeType.Ai, "aiRelevance",
+            [PostSearchModeType.Text], models, scored.Batches), isLimited, scored.Prompt));
     }
 
     private async Task<PostSearchResult> PageAsync(SearchSnapshot snapshot, IndexedPaginationModel pagination,
@@ -187,14 +187,14 @@ internal sealed partial class PostSearchService(PostgresPostSearchRepository rep
             return AppErrorFactory.Validation(FormattableString.Invariant(
                 $"A new search starts at page token {PaginationConstants.FirstPageIndex}. Later pages require a search ID."));
 
-        bool requiresText = query.RealEstate is null || query.Mode != PostSearchMode.Text;
+        bool requiresText = query.RealEstate is null || query.ModeType != PostSearchModeType.Text;
         if ((requiresText && string.IsNullOrWhiteSpace(query.SearchText)) || query.SearchText.Length > 400 || query.SearchText.Contains('\0')
-            || !Enum.IsDefined(query.Mode) || query.ShouldIncludeAnswer && query.Mode != PostSearchMode.Ai)
+            || !Enum.IsDefined(query.ModeType) || query.ShouldIncludeAnswer && query.ModeType != PostSearchModeType.Ai)
             return AppErrorFactory.Validation("Use a valid mode and searchText up to 400 characters. Text is required for AI search. Answers require AI mode.");
 
         if (query.RealEstate is { } listing && (!Enum.IsDefined(listing.Type)
-            || listing.Transaction is { } transaction && !Enum.IsDefined(transaction)
-            || listing.PropertyUse is { } use && !Enum.IsDefined(use)
+            || listing.TransactionType is { } transaction && !Enum.IsDefined(transaction)
+            || listing.PropertyUseType is { } use && !Enum.IsDefined(use)
             || query.DateFilter?.Type == PostSearchDateType.EventDate))
             return AppErrorFactory.Validation("Use valid real-estate filters and a post or Post FollowUp Capture date range.");
 
@@ -202,7 +202,7 @@ internal sealed partial class PostSearchService(PostgresPostSearchRepository rep
             || postSourceFilter.IncludePostPublisherIds.Intersect(postSourceFilter.ExcludePostPublisherIds).Any())
             return AppErrorFactory.Validation("A source or post publisher cannot be both included and excluded.");
 
-        if (query.Kind is { } kind && !Enum.IsDefined(kind))
+        if (query.Type is { } kind && !Enum.IsDefined(kind))
             return AppErrorFactory.Validation("The post kind is invalid.");
 
         if (query.Tag?.Length > 200 || query.Tag?.Contains('\0') == true)

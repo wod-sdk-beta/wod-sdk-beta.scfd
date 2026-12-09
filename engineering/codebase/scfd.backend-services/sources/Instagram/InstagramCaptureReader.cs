@@ -91,7 +91,7 @@ public static partial class InstagramCaptureReader
             return;
         if (media.Any(item => item.Url == uri.AbsoluteUri)) return;
 
-        media.Add(new() { Url = uri.AbsoluteUri, Kind = !thumbnail && InstagramConfiguration.Text(node, "media_type") == "VIDEO" ? MediaKind.Video : MediaKind.Image, Position = media.Count });
+        media.Add(new() { Url = uri.AbsoluteUri, Type = !thumbnail && InstagramConfiguration.Text(node, "media_type") == "VIDEO" ? MediaType.Video : MediaType.Image, Position = media.Count });
     }
 
     [GeneratedRegex(@"^[0-9]{1,40}$", RegexOptions.CultureInvariant)]

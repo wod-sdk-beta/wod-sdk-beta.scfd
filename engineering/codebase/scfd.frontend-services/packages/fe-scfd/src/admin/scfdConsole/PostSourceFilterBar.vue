@@ -20,9 +20,9 @@ import {
   PostSourcePostSearchMaxLength,
   type PostSourcePostFacet,
   type PostSourcePostFilters,
-  PostState,
+  PostStatus,
   PostSourcePostFilterKey,
-  PostSourcePostSort,
+  PostSourcePostSortType,
 } from '../../contracts';
 import { kindGlyphOf, sectionGlyphOf, type GlyphName, Glyph } from './PostGlyphs';
 import PostSourceFilterPills from './PostSourceFilterPills.vue';
@@ -67,7 +67,7 @@ const props = withDefaults(
 );
 const search = defineModel<string>('search', { required: true });
 const filters = defineModel<PostSourcePostFilters>('filters', { required: true });
-const sort = defineModel<PostSourcePostSort>('sort', { required: true });
+const sort = defineModel<PostSourcePostSortType>('sort', { required: true });
 
 if (props.syncsAddress) bindPostSourceFilterAddress({ search, filters, sort });
 
@@ -78,10 +78,10 @@ const facetLabels: Readonly<Record<PostSourcePostFilterKey, string>> = {
   availability: 'Availability',
 };
 const advancedKeys = ['section', 'language', 'availability'] as const;
-const sortItems: readonly { value: PostSourcePostSort; label: string; icon: GlyphName }[] = [
-  { value: PostSourcePostSort.Posted, label: 'Posted', icon: Glyph.Posted },
-  { value: PostSourcePostSort.Collected, label: 'Collected', icon: Glyph.Collected },
-  { value: PostSourcePostSort.Deleted, label: 'Deleted', icon: Glyph.Deleted },
+const sortItems: readonly { value: PostSourcePostSortType; label: string; icon: GlyphName }[] = [
+  { value: PostSourcePostSortType.Posted, label: 'Posted', icon: Glyph.Posted },
+  { value: PostSourcePostSortType.Collected, label: 'Collected', icon: Glyph.Collected },
+  { value: PostSourcePostSortType.Deleted, label: 'Deleted', icon: Glyph.Deleted },
 ];
 
 const facetOf = (key: PostSourcePostFilterKey) => props.facets?.find((facet) => facet.key === key);
@@ -93,7 +93,7 @@ const glyphOf = (key: PostSourcePostFilterKey, value: string, label: string): Gl
   if (key === PostSourcePostFilterKey.Type) return kindGlyphOf(value);
   if (key === PostSourcePostFilterKey.Section) return sectionGlyphOf(label);
   if (key === PostSourcePostFilterKey.Language) return Glyph.Language;
-  return value === PostState.Gone ? Glyph.Deleted : Glyph.Active;
+  return value === PostStatus.Gone ? Glyph.Deleted : Glyph.Active;
 };
 const itemsOf = (key: PostSourcePostFilterKey) =>
   (facetOf(key)?.options ?? []).map(({ value, label, count }) => ({
@@ -107,7 +107,7 @@ const typeItems = computed(() => itemsOf(PostSourcePostFilterKey.Type));
 const sortModel = computed({
   get: () => [sort.value] as readonly string[],
   set: (values: readonly string[]) => {
-    const next = values[0] as PostSourcePostSort | undefined;
+    const next = values[0] as PostSourcePostSortType | undefined;
     if (next) sort.value = next;
   },
 });

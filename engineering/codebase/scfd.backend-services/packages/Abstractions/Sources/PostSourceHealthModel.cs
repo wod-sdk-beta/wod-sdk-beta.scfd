@@ -14,7 +14,7 @@ public sealed record PostSourceHealthModel
     public DateTimeOffset? PausedUntil { get; init; }
 
     /// <summary>Gets what the host answered that paused it; null when it is not paused or the pause names no outcome.</summary>
-    public FetchOutcome? PauseReason { get; init; }
+    public FetchOutcomeType? PauseReasonType { get; init; }
 
     /// <summary>Gets the host's failures in a row, the worst of the host and its lanes.</summary>
     public required int ConsecutiveFailures { get; init; }

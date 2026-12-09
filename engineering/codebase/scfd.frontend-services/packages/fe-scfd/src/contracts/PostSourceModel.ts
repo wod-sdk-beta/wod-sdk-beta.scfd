@@ -1,10 +1,10 @@
 import type {
-  ModelProcessingMode,
-  RobotsPolicy,
+  ModelProcessingModeType,
+  RobotsPolicyType,
   PostSourceFamily,
   PostSourcePermission,
   PostSourcePosture,
-  PostSourceState,
+  PostSourceStatus,
 } from './RegistrationEnums';
 
 /** Mirrors `PostSourceModel`: where posts come from, with its posture switches. The capability policy stays opaque here. */
@@ -22,16 +22,16 @@ export interface PostSourceModel {
   readonly isTurnedOn: boolean;
   readonly posture: PostSourcePosture;
   readonly permission: PostSourcePermission;
-  /** Whether a model may read the source's text at all: `modelProcessing` is not `off`. */
+  /** Whether a model may read the source's text at all: `modelProcessingModeType` is not `off`. */
   readonly isAiAllowed: boolean;
   /** How a model may process the source's posts: `off`, `manual` (operator runs only) or `auto`. */
-  readonly modelProcessing: ModelProcessingMode;
-  readonly robotsPolicy: RobotsPolicy;
+  readonly modelProcessingModeType: ModelProcessingModeType;
+  readonly robotsPolicyType: RobotsPolicyType;
   readonly authority: number;
   readonly retentionClass: string;
   readonly checkPolicy?: string;
   readonly capabilityPolicy: Readonly<Record<string, unknown>>;
-  readonly state: PostSourceState;
+  readonly status: PostSourceStatus;
   readonly stateSinceUtc: string;
   readonly createdAtUtc: string;
 }

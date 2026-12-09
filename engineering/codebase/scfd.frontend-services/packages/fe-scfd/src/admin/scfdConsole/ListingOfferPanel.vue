@@ -7,10 +7,10 @@ import { listPriceOf, textOf } from './ListingWords';
 defineOptions({ name: 'ListingOfferPanel' });
 const props = defineProps<{ listing: ListingProjection }>();
 const offer = computed(() => props.listing.offers?.[0]);
-const price = computed(() => listPriceOf(offer.value?.price, offer.value?.period));
+const price = computed(() => listPriceOf(offer.value?.price, offer.value?.periodType));
 const previous = computed(() => listPriceOf(offer.value?.previousPrice));
 const heading = computed(() => {
-  switch (offer.value?.transaction) {
+  switch (offer.value?.transactionType) {
     case OfferType.Rent:
       return 'Rent';
     case OfferType.Sale:
@@ -41,7 +41,7 @@ const terms = computed(() =>
 
 <template>
   <section
-    v-if="price || terms.length || offer?.transaction"
+    v-if="price || terms.length || offer?.transactionType"
     aria-label="Offer"
     class="min-w-0 rounded-2xl border border-border bg-card p-5"
   >

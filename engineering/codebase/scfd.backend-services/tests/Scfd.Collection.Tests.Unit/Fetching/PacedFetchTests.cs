@@ -24,7 +24,7 @@ public sealed class PacedFetchTests
 
         var result = await host.Fetcher.FetchAsync(Request(Gap) with { MinDelay = TimeSpan.FromSeconds(3) });
 
-        result.Outcome.Should().Be(FetchOutcome.Ok);
+        result.OutcomeType.Should().Be(FetchOutcomeType.Ok);
         result.ResourceUsage.Requests.Should().Be(1);
         (host.Hosts.State.NextAllowedAt - host.Clock.Now).Should().Be(Gap);
     }
@@ -62,9 +62,9 @@ public sealed class PacedFetchTests
         host.Hosts.State.RobotsCachedAt = host.Clock.Now;
         host.Transport.Responses.Enqueue(FetchTestHost.Response());
 
-        var result = await host.Fetcher.FetchAsync(Request(Gap) with { RobotsPolicy = RobotsPolicy.Obey });
+        var result = await host.Fetcher.FetchAsync(Request(Gap) with { RobotsPolicyType = RobotsPolicyType.Obey });
 
-        result.Outcome.Should().Be(FetchOutcome.Ok);
+        result.OutcomeType.Should().Be(FetchOutcomeType.Ok);
         (host.Hosts.State.NextAllowedAt - host.Clock.Now).Should().Be(TimeSpan.FromSeconds(5));
         host.Hosts.State.CrawlDelaySeconds.Should().Be(5);
         host.Transport.Requests.Select(item => item.Uri.AbsolutePath).Should().Equal("/event");
@@ -117,7 +117,7 @@ public sealed class PacedFetchTests
         var second = host.Fetcher.FetchAsync(Request(Gap));
         var answers = await Task.WhenAll(first, second);
 
-        answers.Should().OnlyContain(answer => answer.Outcome == FetchOutcome.Ok);
+        answers.Should().OnlyContain(answer => answer.OutcomeType == FetchOutcomeType.Ok);
         starts.Should().HaveCount(2);
         (starts[1] - starts[0]).Should().BeGreaterThanOrEqualTo(200, "the second start waits for the first request's reserved gap");
         host.Hosts.Disposals.Should().Be(host.Hosts.Acquisitions);
@@ -130,7 +130,7 @@ public sealed class PacedFetchTests
         var sent = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         host.Hosts.State.ConsecutiveFailures = 2;
-        host.Hosts.State.PauseReason = nameof(FetchOutcome.HttpError);
+        host.Hosts.State.PauseReason = nameof(FetchOutcomeType.HttpError);
         host.Hosts.State.PausedUntil = host.Clock.Now.AddMinutes(-1);
         host.Transport.SendOverride = async (_, cancellation) =>
         {
@@ -144,15 +144,15 @@ public sealed class PacedFetchTests
         await sent.Task.WaitAsync(TimeSpan.FromSeconds(10));
         // A sibling's refusal lands while this reply is in flight.
         host.Hosts.State.ConsecutiveFailures = 1;
-        host.Hosts.State.PauseReason = nameof(FetchOutcome.RateLimited);
+        host.Hosts.State.PauseReason = nameof(FetchOutcomeType.RateLimited);
         host.Hosts.State.PausedUntil = host.Clock.Now.AddMinutes(15);
         host.Hosts.State.RetryAfterUntil = host.Clock.Now.AddMinutes(20);
         release.SetResult();
         var result = await request;
 
-        result.Outcome.Should().Be(FetchOutcome.Ok);
+        result.OutcomeType.Should().Be(FetchOutcomeType.Ok);
         host.Hosts.State.PausedUntil.Should().Be(host.Clock.Now.AddMinutes(15));
-        host.Hosts.State.PauseReason.Should().Be(nameof(FetchOutcome.RateLimited));
+        host.Hosts.State.PauseReason.Should().Be(nameof(FetchOutcomeType.RateLimited));
         host.Hosts.State.ConsecutiveFailures.Should().Be(1);
         host.Hosts.State.RetryAfterUntil.Should().Be(host.Clock.Now.AddMinutes(20));
     }
@@ -166,7 +166,7 @@ public sealed class PacedFetchTests
 
         var result = await host.Fetcher.FetchAsync(Request(Gap));
 
-        result.Outcome.Should().Be(FetchOutcome.RateLimited);
+        result.OutcomeType.Should().Be(FetchOutcomeType.RateLimited);
     }
 
     [Fact]
@@ -174,7 +174,7 @@ public sealed class PacedFetchTests
     {
         var host = Create();
         host.Hosts.State.ConsecutiveFailures = 2;
-        host.Hosts.State.PauseReason = nameof(FetchOutcome.HttpError);
+        host.Hosts.State.PauseReason = nameof(FetchOutcomeType.HttpError);
         host.Hosts.State.PausedUntil = host.Clock.Now.AddMinutes(-1);
         host.Hosts.State.AdaptiveDelayMilliseconds = 10_000;
         var reply = FetchTestHost.Response();
@@ -183,7 +183,7 @@ public sealed class PacedFetchTests
 
         var result = await host.Fetcher.FetchAsync(Request(Gap));
 
-        result.Outcome.Should().Be(FetchOutcome.Ok);
+        result.OutcomeType.Should().Be(FetchOutcomeType.Ok);
         host.Hosts.State.PausedUntil.Should().BeNull();
         host.Hosts.State.PauseReason.Should().BeNull();
         host.Hosts.State.ConsecutiveFailures.Should().Be(0);
@@ -193,10 +193,10 @@ public sealed class PacedFetchTests
     }
 
     [Theory]
-    [InlineData("http500", FetchOutcome.HttpError)]
-    [InlineData("network", FetchOutcome.NetworkError)]
-    [InlineData("oversize", FetchOutcome.ResponseTooLarge)]
-    public async Task Paced_ShouldPauseTheHost_WhenTheReplyFailsAsItDoesUnpaced(string scenario, FetchOutcome expected)
+    [InlineData("http500", FetchOutcomeType.HttpError)]
+    [InlineData("network", FetchOutcomeType.NetworkError)]
+    [InlineData("oversize", FetchOutcomeType.ResponseTooLarge)]
+    public async Task Paced_ShouldPauseTheHost_WhenTheReplyFailsAsItDoesUnpaced(string scenario, FetchOutcomeType expected)
     {
         foreach (bool paced in new[] { true, false })
         {
@@ -213,7 +213,7 @@ public sealed class PacedFetchTests
 
             var result = await host.Fetcher.FetchAsync(Request(paced ? Gap : null));
 
-            result.Outcome.Should().Be(expected, paced ? "paced" : "unpaced");
+            result.OutcomeType.Should().Be(expected, paced ? "paced" : "unpaced");
             host.Hosts.State.PausedUntil.Should().NotBeNull(paced ? "paced" : "unpaced");
             host.Hosts.State.PauseReason.Should().Be(expected.ToString());
             host.Hosts.State.ConsecutiveFailures.Should().Be(1);
@@ -227,20 +227,20 @@ public sealed class PacedFetchTests
     {
         var host = Create();
         host.Hosts.State.PausedUntil = host.Clock.Now.AddMinutes(5);
-        host.Hosts.State.PauseReason = nameof(FetchOutcome.RateLimited);
+        host.Hosts.State.PauseReason = nameof(FetchOutcomeType.RateLimited);
 
         var result = await host.Fetcher.FetchAsync(Request(Gap));
 
-        result.Outcome.Should().Be(FetchOutcome.RateLimited);
+        result.OutcomeType.Should().Be(FetchOutcomeType.RateLimited);
         result.RetryAfter.Should().Be(TimeSpan.FromMinutes(5));
         host.Transport.Requests.Should().BeEmpty();
         host.Hosts.Disposals.Should().Be(1);
     }
 
     [Theory]
-    [InlineData(nameof(FetchOutcome.RateLimited), true)]
-    [InlineData(nameof(FetchOutcome.Blocked), true)]
-    [InlineData(nameof(FetchOutcome.RateLimited), false)]
+    [InlineData(nameof(FetchOutcomeType.RateLimited), true)]
+    [InlineData(nameof(FetchOutcomeType.Blocked), true)]
+    [InlineData(nameof(FetchOutcomeType.RateLimited), false)]
     public async Task Paced_ShouldNotSend_WhenASiblingsRefusalPausedTheHostWhileItWaitedForItsReservedStart(string reason, bool pausedUntil)
     {
         var host = Create();
@@ -258,7 +258,7 @@ public sealed class PacedFetchTests
             host.Hosts.State.RetryAfterUntil = host.Clock.Now.AddMinutes(5);
         var result = await request;
 
-        result.Outcome.Should().Be(Enum.Parse<FetchOutcome>(reason));
+        result.OutcomeType.Should().Be(Enum.Parse<FetchOutcomeType>(reason));
         result.RetryAfter.Should().Be(TimeSpan.FromMinutes(5));
         result.ResourceUsage.Requests.Should().Be(0, "a request the pause stopped sends nothing");
         host.Transport.Requests.Should().BeEmpty("the pause is checked again before the request goes out");
@@ -274,7 +274,7 @@ public sealed class PacedFetchTests
 
         var result = await host.Fetcher.FetchAsync(Request(Gap));
 
-        result.Outcome.Should().Be(FetchOutcome.Ok);
+        result.OutcomeType.Should().Be(FetchOutcomeType.Ok);
         host.Transport.Requests.Should().ContainSingle();
         host.Hosts.Acquisitions.Should().Be(3, "a reservation, the check after the wait and the record of the reply");
         host.Hosts.Disposals.Should().Be(3);
@@ -290,9 +290,9 @@ public sealed class PacedFetchTests
         host.Transport.Responses.Enqueue(redirect);
         host.Transport.Responses.Enqueue(FetchTestHost.Response(body: "final"));
 
-        var result = await host.Fetcher.FetchAsync(Request(Gap) with { RobotsPolicy = RobotsPolicy.Obey });
+        var result = await host.Fetcher.FetchAsync(Request(Gap) with { RobotsPolicyType = RobotsPolicyType.Obey });
 
-        result.Outcome.Should().Be(FetchOutcome.Ok);
+        result.OutcomeType.Should().Be(FetchOutcomeType.Ok);
         result.Document!.FinalUrl.AbsolutePath.Should().Be("/final");
         host.Transport.Requests.Select(item => item.Uri.AbsolutePath).Should().Equal("/robots.txt", "/event", "/final");
         host.Hosts.Acquisitions.Should().Be(5, "a reservation and a pause check after the wait for each of the two hops, and one lease to record the reply");
@@ -346,7 +346,7 @@ public sealed class PacedFetchTests
 
     private static FetchRequest Request(TimeSpan? gap = null, RequestPace? pace = null) => new()
     {
-        Uri = new Uri("https://example.com/event"), RobotsPolicy = RobotsPolicy.Ignore,
+        Uri = new Uri("https://example.com/event"), RobotsPolicyType = RobotsPolicyType.Ignore,
         Pace = pace ?? (gap is { } own ? new RequestPace { Gap = own } : null),
     };
 }

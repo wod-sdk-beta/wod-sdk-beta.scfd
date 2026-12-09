@@ -19,9 +19,9 @@ describe('SCFD console client', () => {
       return Response.json({
         data:
           path === '/api/post-sources/overview'
-            ? [{ postSourceId: 's', name: 'Afisha.uz', state: 'idle', newPostsDaily: [], sections: [], health: {} }]
+            ? [{ postSourceId: 's', name: 'Afisha.uz', status: 'idle', newPostsDaily: [], sections: [], health: {} }]
             : path === '/api/post-sources/s/posts'
-              ? [{ postId: 'p', kind: 'event' }]
+              ? [{ postId: 'p', type: 'event' }]
               : path.endsWith('/revisions') || path === '/api/post-publishers'
                 ? []
                 : { id: 'x', links: [] },
@@ -108,10 +108,10 @@ describe('SCFD console client', () => {
       catalog: 'ocharo',
       name: 'Afisha',
       description: null,
-      kind: 'events',
+      type: 'events',
       hosts: [{ family: 'site', handle: 'www.afisha.uz' }],
       channels: 4,
-      state: 'new',
+      status: 'new',
       updatedAtUtc: null,
       updatedBy: null,
       postSources: [],
@@ -128,7 +128,7 @@ describe('SCFD console client', () => {
 
     it('rejects a catalog entry without its state or its sources', async () => {
       for (const bad of [
-        { ...entry, state: 'maybe' },
+        { ...entry, status: 'maybe' },
         { ...entry, postSources: undefined },
         { ...entry, key: 7 },
       ]) {
@@ -140,11 +140,11 @@ describe('SCFD console client', () => {
     });
 
     it('switches one entry with its key in the path and the choice in the body', async () => {
-      const isTurnedOn = { ...entry, state: 'on', postSources: [{ postSourceId: 's', name: 'Afisha.uz' }] };
+      const isTurnedOn = { ...entry, status: 'on', postSources: [{ postSourceId: 's', name: 'Afisha.uz' }] };
       const fetch = vi.fn<typeof globalThis.fetch>(async () => Response.json({ data: isTurnedOn }));
       const api = createScfdClient({ fetch });
       const result = await api.setCatalogPostSourceTurnedOn('marketplace.olx_uz', true);
-      expect(result.ok && result.value.state).toBe('on');
+      expect(result.ok && result.value.status).toBe('on');
       await api.setCatalogPostSourceTurnedOn('marketplace.olx_uz', false);
       const [url, init] = fetch.mock.calls[0]!;
       const address = new URL(String(url), 'https://console.example/available');
@@ -187,7 +187,7 @@ describe('SCFD console client', () => {
   it('rejects an overview row without its health', async () => {
     const api = createScfdClient({
       fetch: async () =>
-        Response.json({ data: [{ postSourceId: 's', name: 'n', state: 'idle', newPostsDaily: [], sections: [] }] }),
+        Response.json({ data: [{ postSourceId: 's', name: 'n', status: 'idle', newPostsDaily: [], sections: [] }] }),
     });
     expect((await api.listPostSourceOverview()).ok).toBe(false);
   });
@@ -210,8 +210,8 @@ describe('SCFD console client', () => {
       Response.json({
         data: {
           postSourceId: 'source',
-          workKinds: ['capture'],
-          configuration: { displayName: 'External adapter', readiness: 'ready', scopeSchema: {} },
+          workTypes: ['capture'],
+          configuration: { displayName: 'External adapter', readinessType: 'ready', scopeSchema: {} },
         },
       }),
     );

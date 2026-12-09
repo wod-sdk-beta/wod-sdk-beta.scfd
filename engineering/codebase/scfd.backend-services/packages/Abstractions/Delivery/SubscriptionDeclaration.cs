@@ -18,7 +18,7 @@ public sealed record SubscriptionDeclaration
     /// <summary>Gets the schema requested by the consumer.</summary>
     public string? Schema { get; init; }
     /// <summary>Gets which existing posts enter the new log.</summary>
-    public BackfillMode Backfill { get; init; } = BackfillMode.Live;
+    public BackfillModeType BackfillModeType { get; init; } = BackfillModeType.Live;
     /// <summary>Gets the start of the backfill window.</summary>
     public DateTimeOffset? BackfillSinceUtc { get; init; }
 }

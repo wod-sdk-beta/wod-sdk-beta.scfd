@@ -7,7 +7,7 @@ public sealed record LocationMention
     public required string Text { get; init; }
 
     /// <summary>Gets what the mention names.</summary>
-    public required LocationKind Kind { get; init; }
+    public required LocationType Type { get; init; }
 
     /// <summary>Gets coordinates the source gave for it.</summary>
     public GeoPoint? Geo { get; init; }

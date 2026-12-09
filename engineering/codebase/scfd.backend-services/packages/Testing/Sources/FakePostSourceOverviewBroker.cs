@@ -13,6 +13,7 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Testing.Registration;
 using WoW.Two.Sdk.Beta.Be.Scfd.Testing.Runs;
 using WoW.Two.Sdk.Beta.Be.Scfd.Posts.Enums;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources.Enums;
+using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostSources.Enums;
 
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Testing.Sources;
 
@@ -46,7 +47,7 @@ public sealed class FakePostSourceOverviewBroker(
         var now = Clock.GetUtcNow();
         var subscriptions = delivery is not null
             && await delivery.ListSubscriptionsAsync(null, cancellationToken) is Result<IReadOnlyList<SubscriptionModel>>.Success { Value: var all }
-            ? all.Where(subscription => subscription.State == SubscriptionState.Active).ToList()
+            ? all.Where(subscription => subscription.Status == SubscriptionStatus.Active).ToList()
             : [];
         var allRuns = runs.Snapshot().ToList();
         IReadOnlyList<FakePostBroker.LinkView> links;
@@ -72,17 +73,17 @@ public sealed class FakePostSourceOverviewBroker(
             var sections = own.Select(pipeline => Section(pipeline, source, postSourceRuns, firstPipelines, subscriptions)).ToList();
             var health = await HealthAsync(source, now, cancellationToken);
             // The state still weighs the newest collection or processing run; the last collects count only the details runs.
-            var lastCollection = postSourceRuns.FirstOrDefault(run => PostSourceCollectionSelection.IsCollection(run.Kind));
-            var details = postSourceRuns.Where(run => PostSourceCollectionSelection.IsDetailsRun(run.Kind)).ToList();
+            var lastCollection = postSourceRuns.FirstOrDefault(run => PostSourceCollectionSelection.IsCollection(run.Type));
+            var details = postSourceRuns.Where(run => PostSourceCollectionSelection.IsDetailsRun(run.Type)).ToList();
             var lastPostFollowUpCapture = PostFollowUpCaptureOf(details.FirstOrDefault());
             var lastSuccessfulPostFollowUpCapture = PostFollowUpCaptureOf(details.FirstOrDefault(run => PostSourceCollectionSelection.IsSuccessful(run.Status)));
-            var state = !readable ? source.State == PostSourceState.Paused ? PostSourceCollectionState.Idle : PostSourceCollectionState.NeedsAttention
-                : health.PausedUntil is not null ? PostSourceCollectionState.NeedsAttention
-                : postSourceRuns.Any(run => run.Status is RunStatus.Queued or RunStatus.Running) ? PostSourceCollectionState.Collecting
+            var state = !readable ? source.Status == PostSourceStatus.Paused ? PostSourceCollectionStatus.Idle : PostSourceCollectionStatus.NeedsAttention
+                : health.PausedUntil is not null ? PostSourceCollectionStatus.NeedsAttention
+                : postSourceRuns.Any(run => run.Status is RunStatus.Queued or RunStatus.Running) ? PostSourceCollectionStatus.Collecting
                 : health.ConsecutiveFailures >= 3 || lastCollection?.Status == RunStatus.Failed
                     || own.Any(pipeline => Stages(pipeline, source, postSourceRuns, null, now).Any(PostSourceSummaryRules.IsAttentionNeeded))
-                    ? PostSourceCollectionState.NeedsAttention
-                : sections.Any(section => section.IsCollecting) ? PostSourceCollectionState.Healthy : PostSourceCollectionState.Idle;
+                    ? PostSourceCollectionStatus.NeedsAttention
+                : sections.Any(section => section.IsCollecting) ? PostSourceCollectionStatus.Healthy : PostSourceCollectionStatus.Idle;
             overviews.Add(new PostSourceOverviewModel
             {
                 PostSourceId = source.Id,
@@ -91,8 +92,8 @@ public sealed class FakePostSourceOverviewBroker(
                 Handle = source.Handle,
                 CatalogKey = source.CatalogKey,
                 PostPublisherId = source.PostPublisherId,
-                State = state,
-                PostSourceState = source.State,
+                Status = state,
+                PostSourceStatus = source.Status,
                 Permission = source.Permission,
                 LastPostFollowUpCapture = lastPostFollowUpCapture,
                 LastSuccessfulPostFollowUpCapture = lastSuccessfulPostFollowUpCapture,
@@ -127,7 +128,7 @@ public sealed class FakePostSourceOverviewBroker(
             .OrderByDescending(run => run.QueuedAtUtc).ThenByDescending(run => run.Id).ToList();
         var subscriptions = delivery is not null
             && await delivery.ListSubscriptionsAsync(null, cancellationToken) is Result<IReadOnlyList<SubscriptionModel>>.Success { Value: var all }
-            ? all.Where(subscription => subscription.State == SubscriptionState.Active).ToList()
+            ? all.Where(subscription => subscription.Status == SubscriptionStatus.Active).ToList()
             : [];
         var health = await HealthAsync(source, now, cancellationToken);
         Dictionary<Guid, (long Pending, long Failed)> waiting;
@@ -151,11 +152,11 @@ public sealed class FakePostSourceOverviewBroker(
             });
         }
 
-        var lastSuccessful = PostFollowUpCaptureOf(postSourceRuns.FirstOrDefault(run => PostSourceCollectionSelection.IsDetailsRun(run.Kind)
+        var lastSuccessful = PostFollowUpCaptureOf(postSourceRuns.FirstOrDefault(run => PostSourceCollectionSelection.IsDetailsRun(run.Type)
             && PostSourceCollectionSelection.IsSuccessful(run.Status)));
         var since = now.AddDays(-PostSourceSummaryRules.AttentionDays);
         var needing = postSourceRuns.Where(run => run.FinishedAtUtc is { } finished && finished >= since
-            && RunAttention.IsMatch(run.Status, run.CompletionReason)).ToList();
+            && RunAttention.IsMatch(run.Status, run.CompletionReasonType)).ToList();
 
         return Result<PostSourceSummaryModel>.Ok(new PostSourceSummaryModel
         {
@@ -249,10 +250,10 @@ public sealed class FakePostSourceOverviewBroker(
         var post = Processed(listed, seed);
         var passes = new List<ProcessedPassModel>
         {
-            new() { Pass = ProcessingPass.PostTags, Status = post.Tags.Status, Error = post.Tags.Error, Answer = post.Tags.Answer },
+            new() { PassType = ProcessingPassType.PostTags, Status = post.Tags.Status, ErrorType = post.Tags.ErrorType, Answer = post.Tags.Answer },
         };
         if (post.Extraction is { } extraction)
-            passes.Add(new ProcessedPassModel { Pass = extraction.UseCase == ExtractionUseCase.ExtractEvent ? ProcessingPass.ExtractEvent : ProcessingPass.ExtractListing, Status = extraction.Status, Error = extraction.Error, Answer = extraction.Answer });
+            passes.Add(new ProcessedPassModel { PassType = extraction.UseCaseType == ExtractionUseCaseType.ExtractEvent ? ProcessingPassType.ExtractEvent : ProcessingPassType.ExtractListing, Status = extraction.Status, ErrorType = extraction.ErrorType, Answer = extraction.Answer });
 
         return Result<PostSourceProcessedPostDetailsModel>.Ok(new PostSourceProcessedPostDetailsModel
         {
@@ -316,7 +317,7 @@ public sealed class FakePostSourceOverviewBroker(
         }
 
         if (hostPaused && pausedUntil > now)
-            health = health with { PausedUntil = pausedUntil, PauseReason = FetchOutcome.Challenge };
+            health = health with { PausedUntil = pausedUntil, PauseReasonType = FetchOutcomeType.Challenge };
 
         return health with { ConsecutiveFailures = failed };
     }
@@ -326,8 +327,8 @@ public sealed class FakePostSourceOverviewBroker(
     private static List<PostSourceStageSummaryModel> Stages(PipelineModel pipeline, PostSourceModel source, IReadOnlyList<RunModel> postSourceRuns,
         (long Pending, long Failed)? waiting, DateTimeOffset now)
     {
-        RunModel? Newest(WorkKind stage, IReadOnlySet<RunStatus> statuses) => postSourceRuns.FirstOrDefault(run => run.PipelineId == pipeline.Id
-            && PipelineStageKinds.StageOf(run.Kind) == stage && statuses.Contains(run.Status));
+        RunModel? Newest(WorkType stage, IReadOnlySet<RunStatus> statuses) => postSourceRuns.FirstOrDefault(run => run.PipelineId == pipeline.Id
+            && PipelineStageKinds.StageOf(run.Type) == stage && statuses.Contains(run.Status));
 
         return [.. PipelineStageKinds.All
             .Where(kind => IsStageAvailable(pipeline, source, kind) && !PostSourceSummaryRules.IsDisabled(pipeline, kind))
@@ -337,19 +338,19 @@ public sealed class FakePostSourceOverviewBroker(
 
     /// <summary>Tells whether a section can run a stage as the module's generic adapters would plan it: a readable source and
     /// an active pipeline; Post FollowUp Capture on a generic family; discovery on a whole-site section, whose catalog is the sitemap.</summary>
-    private static bool IsStageAvailable(PipelineModel pipeline, PostSourceModel source, WorkKind stage)
+    private static bool IsStageAvailable(PipelineModel pipeline, PostSourceModel source, WorkType stage)
     {
-        if (pipeline.State != PipelineState.Active || !PostSourceCollectionSelection.CanRead(source))
+        if (pipeline.Status != PipelineStatus.Active || !PostSourceCollectionSelection.CanRead(source))
             return false;
 
         var generic = source.Family is PostSourceFamily.Site or PostSourceFamily.Page or PostSourceFamily.Structured or PostSourceFamily.Feed or PostSourceFamily.Link;
         return stage switch
         {
-            WorkKind.PostFollowUpCapture => generic,
-            WorkKind.PostPreviewCapture => source.Family == PostSourceFamily.Site && pipeline.Scope.Parameters.Count == 0
+            WorkType.PostFollowUpCapture => generic,
+            WorkType.PostPreviewCapture => source.Family == PostSourceFamily.Site && pipeline.Scope.Parameters.Count == 0
                 && (string.IsNullOrWhiteSpace(pipeline.Scope.Url)
                     || string.Equals(pipeline.Scope.Url, $"https://{source.Handle}/sitemap.xml", StringComparison.OrdinalIgnoreCase)),
-            WorkKind.PostContentProcessing => true,
+            WorkType.PostContentProcessing => true,
             _ => false,
         };
     }
@@ -363,8 +364,8 @@ public sealed class FakePostSourceOverviewBroker(
         bool IsInside(DateOnly day) => day >= first && day <= last;
 
         var finished = postSourceRuns
-            .Where(run => PostSourceSummaryRules.Finished.Contains(run.Status) && run.FinishedAtUtc is not null && PipelineStageKinds.StageOf(run.Kind) is not null)
-            .Select(run => (Day: DateOnly.FromDateTime(run.FinishedAtUtc!.Value.UtcDateTime), Stage: PipelineStageKinds.StageOf(run.Kind)!.Value, run.Status))
+            .Where(run => PostSourceSummaryRules.Finished.Contains(run.Status) && run.FinishedAtUtc is not null && PipelineStageKinds.StageOf(run.Type) is not null)
+            .Select(run => (Day: DateOnly.FromDateTime(run.FinishedAtUtc!.Value.UtcDateTime), Stage: PipelineStageKinds.StageOf(run.Type)!.Value, run.Status))
             .Where(run => IsInside(run.Day))
             .ToList();
         List<DateOnly> seen;
@@ -400,8 +401,8 @@ public sealed class FakePostSourceOverviewBroker(
         Url = post.Url,
         Revision = post.Revision,
         FirstSeenAt = post.FirstSeenAt,
-        Kind = post.Kind,
-        State = post.State,
+        Type = post.Type,
+        Status = post.Status,
         GoneAt = post.GoneAt,
         PostedAt = post.PostedAt,
         Language = post.Language,
@@ -409,17 +410,17 @@ public sealed class FakePostSourceOverviewBroker(
         ImageUrl = post.ImageUrl,
         Tags = new ProcessedTagsModel
         {
-            Status = seed.Status, Error = seed.Error, IsCurrent = true, SubjectType = seed.SubjectType,
+            Status = seed.Status, ErrorType = seed.ErrorType, IsCurrent = true, SubjectType = seed.SubjectType,
             Domains = [.. seed.Domains.Select((key, index) => new ProcessedDomainModel(key, key, index == 0))],
-            Topics = seed.Topics, About = seed.About, Timeframe = seed.Timeframe, TitleEn = seed.TitleEn,
+            Topics = seed.Topics, About = seed.About, TimeframeType = seed.TimeframeType, TitleEn = seed.TitleEn,
             Confidence = seed.Confidence, Flags = seed.Flags, Answer = Answer(seed.Model, seed.PromptVersion, seed.AnsweredAtUtc),
         },
         Extraction = seed.Extraction is { } extraction
-            && extraction.UseCase == (seed.SubjectType == PostSubjectType.Event ? ExtractionUseCase.ExtractEvent
-                : seed.SubjectType == PostSubjectType.Listing ? ExtractionUseCase.ExtractListing : (ExtractionUseCase?)null)
+            && extraction.UseCaseType == (seed.SubjectType == PostSubjectType.Event ? ExtractionUseCaseType.ExtractEvent
+                : seed.SubjectType == PostSubjectType.Listing ? ExtractionUseCaseType.ExtractListing : (ExtractionUseCaseType?)null)
             ? new ProcessedExtractionModel
             {
-                UseCase = extraction.UseCase, Status = extraction.Status, Role = extraction.Role,
+                UseCaseType = extraction.UseCaseType, Status = extraction.Status, RoleType = extraction.RoleType,
                 Event = extraction.Status == ExtractionStatus.Done ? extraction.Event : null,
                 Listing = extraction.Status == ExtractionStatus.Done ? extraction.Listing : null,
                 Flags = extraction.Flags, Answer = Answer(extraction.Model, extraction.PromptVersion, seed.AnsweredAtUtc),
@@ -451,28 +452,28 @@ public sealed class FakePostSourceOverviewBroker(
                     continue;
 
                 var first = group.OrderBy(link => link.FirstSeen).ThenBy(link => link.Id).First();
-                var start = post.Base.Dates.FirstOrDefault(date => date.Role == DateRole.Start);
+                var start = post.Base.Dates.FirstOrDefault(date => date.RoleType == DateRoleType.Start);
                 list.Add(new PostSourcePostModel
                 {
                     PostId = post.Id,
                     Title = string.IsNullOrWhiteSpace(post.Base.Title) ? first.Url : post.Base.Title,
-                    Kind = post.Base.Kind ?? PostKind.Other,
-                    State = post.State,
+                    Type = post.Base.Type ?? PostType.Other,
+                    Status = post.Status,
                     Revision = post.Revision,
                     FirstSeenAt = post.FirstSeenAtUtc,
                     LastUpdatedAt = post.LastUpdatedAtUtc,
-                    GoneAt = post.State == PostState.Gone ? group.Max(link => link.GoneAt) : null,
+                    GoneAt = post.Status == PostStatus.Gone ? group.Max(link => link.GoneAt) : null,
                     PipelineId = firstPipelines.GetValueOrDefault((post.Id, source.Id)),
                     StartsAt = start?.Value,
-                    EndsAt = post.Base.Dates.FirstOrDefault(date => date.Role == DateRole.End)?.Value ?? start?.End,
+                    EndsAt = post.Base.Dates.FirstOrDefault(date => date.RoleType == DateRoleType.End)?.Value ?? start?.End,
                     PostedAt = post.Base.PostedAt?.Value,
                     Language = post.Base.Language is { Code: var code } && code != "und" ? code : null,
-                    Venue = post.Base.Location?.Mentions.FirstOrDefault(mention => mention.Kind == LocationKind.Venue)?.Text,
-                    City = post.Base.Location?.Mentions.FirstOrDefault(mention => mention.Kind == LocationKind.City)?.Text,
-                    ImageUrls = [.. post.Base.Media.Where(media => media.Kind == MediaKind.Image).Select(media => media.Url)
-                        .Take(post.Base.Kind == PostKind.Listing ? int.MaxValue : PostSourceConstants.MaxPostImages)],
+                    Venue = post.Base.Location?.Mentions.FirstOrDefault(mention => mention.Type == LocationType.Venue)?.Text,
+                    City = post.Base.Location?.Mentions.FirstOrDefault(mention => mention.Type == LocationType.City)?.Text,
+                    ImageUrls = [.. post.Base.Media.Where(media => media.Type == MediaType.Image).Select(media => media.Url)
+                        .Take(post.Base.Type == PostType.Listing ? int.MaxValue : PostSourceConstants.MaxPostImages)],
                     Url = first.Url,
-                    ImageUrl = post.Base.Media.FirstOrDefault(media => media.Kind == MediaKind.Image)?.Url,
+                    ImageUrl = post.Base.Media.FirstOrDefault(media => media.Type == MediaType.Image)?.Url,
                 });
             }
 
@@ -494,10 +495,10 @@ public sealed class FakePostSourceOverviewBroker(
     private static PostSourceSectionModel Section(PipelineModel pipeline, PostSourceModel source, IReadOnlyList<RunModel> postSourceRuns,
         IReadOnlyDictionary<(Guid Post, Guid PostSource), Guid?> firstPipelines, IReadOnlyList<SubscriptionModel> subscriptions)
     {
-        var capture = pipeline.Schedules.FirstOrDefault(row => row.Kind == WorkKind.Capture && row.IsEnabled);
-        var check = pipeline.Schedules.FirstOrDefault(row => row.Kind == WorkKind.Check && row.IsEnabled);
+        var capture = pipeline.Schedules.FirstOrDefault(row => row.Type == WorkType.Capture && row.IsEnabled);
+        var check = pipeline.Schedules.FirstOrDefault(row => row.Type == WorkType.Check && row.IsEnabled);
         var readable = PostSourceCollectionSelection.CanRead(source);
-        var collecting = readable && pipeline.State == PipelineState.Active && PostSourceCollectionSelection.Automatic(pipeline).Any();
+        var collecting = readable && pipeline.Status == PipelineStatus.Active && PostSourceCollectionSelection.Automatic(pipeline).Any();
         var next = collecting ? PostSourceCollectionSelection.Automatic(pipeline).Where(schedule => schedule.NextDueAtUtc is not null)
             .OrderBy(schedule => schedule.NextDueAtUtc).FirstOrDefault() : null;
         var last = postSourceRuns.FirstOrDefault(run => run.PipelineId == pipeline.Id);
@@ -507,16 +508,16 @@ public sealed class FakePostSourceOverviewBroker(
             Name = pipeline.Name,
             Url = string.IsNullOrWhiteSpace(pipeline.Scope.Url) ? null : pipeline.Scope.Url,
             IsCollecting = collecting,
-            IsPaused = pipeline.State == PipelineState.Paused,
-            PostFollowUpCaptureKind = readable ? PostSourceCollectionSelection.ManualKind(pipeline) : null,
-            NextWorkKind = next?.Kind,
+            IsPaused = pipeline.Status == PipelineStatus.Paused,
+            PostFollowUpCaptureType = readable ? PostSourceCollectionSelection.ManualKind(pipeline) : null,
+            NextWorkType = next?.Type,
             CaptureEvery = capture?.Every,
             CheckEvery = check?.Every,
             MaxPages = pipeline.Limits.MaxPages,
             LastRun = last is null ? null : new PostSourceSectionRunModel
             {
-                RunId = last.Id, Kind = last.Kind, Trigger = last.Trigger, At = last.FinishedAtUtc ?? last.QueuedAtUtc, Status = last.Status,
-                Reason = last.CompletionReason, NewPosts = last.Captured, Found = last.Discovered,
+                RunId = last.Id, Type = last.Type, TriggerType = last.TriggerType, At = last.FinishedAtUtc ?? last.QueuedAtUtc, Status = last.Status,
+                ReasonType = last.CompletionReasonType, NewPosts = last.Captured, Found = last.Discovered,
             },
             NextDueAt = next?.NextDueAtUtc,
             Posts = firstPipelines.Count(pair => pair.Key.PostSource == source.Id && pair.Value == pipeline.Id),
@@ -542,8 +543,8 @@ public sealed class FakePostSourceOverviewBroker(
     /// <summary>Shows a run as a source's Post FollowUp Capture, as the store reads it; null for no run.</summary>
     private static PostSourcePostFollowUpCaptureModel? PostFollowUpCaptureOf(RunModel? run) => run is null ? null : new PostSourcePostFollowUpCaptureModel
     {
-        RunId = run.Id, PipelineId = run.PipelineId, Kind = run.Kind, Trigger = run.Trigger,
+        RunId = run.Id, PipelineId = run.PipelineId, Type = run.Type, TriggerType = run.TriggerType,
         At = run.FinishedAtUtc ?? run.QueuedAtUtc, Status = run.Status,
-        Reason = run.CompletionReason, NewPosts = run.Captured, Found = run.Discovered,
+        ReasonType = run.CompletionReasonType, NewPosts = run.Captured, Found = run.Discovered,
     };
 }

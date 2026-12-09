@@ -39,7 +39,7 @@ public sealed class PostSourceCatalogBrokerTests
 
         var list = await broker.ListAsync();
 
-        list.Select(entry => (entry.Key, entry.State)).Should().Equal((Afisha, CatalogState.On), (Anons, CatalogState.Off), (Caex, CatalogState.New));
+        list.Select(entry => (entry.Key, entry.Status)).Should().Equal((Afisha, CatalogStatus.On), (Anons, CatalogStatus.Off), (Caex, CatalogStatus.New));
         var afisha = list[0];
         afisha.UpdatedAtUtc.Should().BeNull("a source set up without a record has none to show");
         afisha.PostSources.Should().ContainSingle().Which.Should().Match<CatalogPostSourceRef>(item => item.PostSourceId == stamped
@@ -61,13 +61,13 @@ public sealed class PostSourceCatalogBrokerTests
 
         var off = EngineHost.Data(await broker.SwitchAsync(Caex, false, "operator-key"));
 
-        off.Should().Match<CatalogPostSourceModel>(entry => entry.State == CatalogState.Off && entry.UpdatedBy == "operator-key" && entry.PostSources.Count == 0);
+        off.Should().Match<CatalogPostSourceModel>(entry => entry.Status == CatalogStatus.Off && entry.UpdatedBy == "operator-key" && entry.PostSources.Count == 0);
         catalog.SetUps.Should().BeEmpty("a new entry turned off gets an off record and nothing is set up");
 
         var on = EngineHost.Data(await broker.SwitchAsync(Caex, true, "subject-7"));
 
         catalog.SetUps.Should().Equal(new[] { Caex });
-        on.State.Should().Be(CatalogState.On);
+        on.Status.Should().Be(CatalogStatus.On);
         on.UpdatedBy.Should().Be("subject-7");
         on.PostSources.Should().ContainSingle().Which.PostSourceId.Should().Be(source);
         (await host.ScalarAsync<string>("SELECT catalog_key FROM scfd.post_sources WHERE id=@id", ("id", source))).Should().Be(Caex);
@@ -88,7 +88,7 @@ public sealed class PostSourceCatalogBrokerTests
         var again = EngineHost.Data(await broker.SwitchAsync(Afisha, true, "subject-2"));
 
         catalog.SetUps.Should().Equal(new[] { Afisha });
-        first.State.Should().Be(CatalogState.On);
+        first.Status.Should().Be(CatalogStatus.On);
         again.Should().BeEquivalentTo(first, "turning on an entry that is on changes nothing, not even who changed it");
     }
 
@@ -109,7 +109,7 @@ public sealed class PostSourceCatalogBrokerTests
         failure.Message.Should().Be("Select a publisher.");
         unknown.Should().BeOfType<Result<CatalogPostSourceModel>.Failure>().Subject.Error.Type.Should().Be(AppErrorType.NotFound);
         (await host.ScalarAsync<long>("SELECT count(*) FROM scfd.catalog_sources")).Should().Be(0, "a failed set-up leaves the record as it was");
-        (await broker.ListAsync()).Should().OnlyContain(entry => entry.State == CatalogState.New);
+        (await broker.ListAsync()).Should().OnlyContain(entry => entry.Status == CatalogStatus.New);
     }
 
     [Fact]
@@ -126,9 +126,9 @@ public sealed class PostSourceCatalogBrokerTests
         catalog.SetUp = _ => Result<CatalogSetUp>.Ok(new CatalogSetUp([]));
         var broker = scope.ServiceProvider.GetRequiredService<PostSourceCatalogBroker>();
 
-        EngineHost.Data(await broker.SwitchAsync(Anons, true, "subject-1")).State.Should().Be(CatalogState.On);
+        EngineHost.Data(await broker.SwitchAsync(Anons, true, "subject-1")).Status.Should().Be(CatalogStatus.On);
         catalog.SetUps.Should().BeEmpty("an off entry that has sources resumes as it was");
-        EngineHost.Data(await broker.SwitchAsync(Caex, true, "subject-1")).State.Should().Be(CatalogState.On);
+        EngineHost.Data(await broker.SwitchAsync(Caex, true, "subject-1")).Status.Should().Be(CatalogStatus.On);
         catalog.SetUps.Should().Equal(new[] { Caex }, "an entry turned off while new has nothing to resume, so turning it on sets it up");
     }
 
@@ -165,7 +165,7 @@ public sealed class PostSourceCatalogBrokerTests
         using var again = host.Services.CreateScope();
         var list = await again.ServiceProvider.GetRequiredService<PostSourceCatalogBroker>().ListAsync();
 
-        list.Select(entry => (entry.Key, entry.State)).Should().Equal((Afisha, CatalogState.On), (Anons, CatalogState.Off), (Caex, CatalogState.On));
+        list.Select(entry => (entry.Key, entry.Status)).Should().Equal((Afisha, CatalogStatus.On), (Anons, CatalogStatus.Off), (Caex, CatalogStatus.On));
         byHand.PipelineId.Should().NotBeEmpty();
     }
 

@@ -5,6 +5,7 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Sources.Rendering;
 using WoW.Two.Sdk.Beta.Be.Scfd.Pipelines;
 using WoW.Two.Sdk.Beta.Be.Scfd.Runs;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
+using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostSources.Enums;
 using WoW.Two.Sdk.Beta.Be.Scfd.Steps;
 using WoW.Two.Sdk.Beta.Be.ScfdAdapters.Instagram;
 
@@ -30,7 +31,7 @@ public sealed class InstagramStepTests
 
         last.Next.Should().BeEmpty();
         last.Message.Should().Contain("post limit");
-        last.CompletionReason.Should().Be(RunReason.ItemLimit);
+        last.CompletionReasonType.Should().Be(RunReasonType.ItemLimit);
         last.IsEnumerationComplete.Should().BeFalse();
         client.Calls.Should().Equal(("teplofest", 2, (string?)null), ("teplofest", 1, "opaque-cursor"));
         context.Signals.Should().HaveCount(2);
@@ -55,7 +56,7 @@ public sealed class InstagramStepTests
         client.Calls.Select(call => call.Item2).Should().Equal(50, maximum - 50);
         last.Captures.Should().HaveCount(maximum - 51);
         last.Next.Should().BeEmpty();
-        last.CompletionReason.Should().Be(RunReason.ItemLimit);
+        last.CompletionReasonType.Should().Be(RunReasonType.ItemLimit);
     }
 
     [Fact]
@@ -65,10 +66,10 @@ public sealed class InstagramStepTests
         var result = await new InstagramStepBroker(client).ExecuteAsync(Item("https://www.instagram.com/teplofest/"),
             new Context { Limits = new() { MaxItems = 1 } });
 
-        result.Outcome.Should().Be(FetchOutcome.Unrecognized);
+        result.OutcomeType.Should().Be(FetchOutcomeType.Unrecognized);
         result.Captures.Should().BeEmpty();
         result.Next.Should().BeEmpty();
-        result.CompletionReason.Should().Be(RunReason.ItemLimit);
+        result.CompletionReasonType.Should().Be(RunReasonType.ItemLimit);
         client.Calls.Should().ContainSingle();
     }
 
@@ -84,7 +85,7 @@ public sealed class InstagramStepTests
         var result = await new InstagramStepBroker(client).ExecuteAsync(item, new Context { Limits = new() { MaxItems = 2000 } });
 
         result.Next.Should().BeEmpty();
-        result.CompletionReason.Should().Be(RunReason.PageLimit);
+        result.CompletionReasonType.Should().Be(RunReasonType.PageLimit);
         result.Message.Should().Contain("safety limit");
     }
 
@@ -97,14 +98,14 @@ public sealed class InstagramStepTests
 
         var first = await broker.ExecuteAsync(Item("https://www.instagram.com/teplofest/"), context);
 
-        first.Outcome.Should().Be(FetchOutcome.Ok);
+        first.OutcomeType.Should().Be(FetchOutcomeType.Ok);
         first.Captures.Should().BeEmpty();
         first.Message.Should().Contain("malformed");
         var next = first.Next.Should().ContainSingle().Subject;
         var last = await broker.ExecuteAsync(Item(next.Target) with { Payload = next.Payload }, context);
 
         last.Captures.Should().ContainSingle();
-        last.CompletionReason.Should().Be(RunReason.ItemLimit);
+        last.CompletionReasonType.Should().Be(RunReasonType.ItemLimit);
         last.Next.Should().BeEmpty();
         client.Calls.Select(call => call.Item2).Should().Equal(2, 1);
     }
@@ -118,20 +119,20 @@ public sealed class InstagramStepTests
 
         result.Captures.Should().HaveCount(2);
         result.Next.Should().BeEmpty();
-        result.CompletionReason.Should().Be(RunReason.ItemLimit);
+        result.CompletionReasonType.Should().Be(RunReasonType.ItemLimit);
     }
 
     [Theory]
-    [InlineData(FetchOutcome.RateLimited)]
-    [InlineData(FetchOutcome.Blocked)]
-    public async Task A_closed_request_gate_prevents_provider_access_and_preserves_the_retry_delay(FetchOutcome outcome)
+    [InlineData(FetchOutcomeType.RateLimited)]
+    [InlineData(FetchOutcomeType.Blocked)]
+    public async Task A_closed_request_gate_prevents_provider_access_and_preserves_the_retry_delay(FetchOutcomeType outcome)
     {
         var client = new FixtureClient();
-        var context = new Context { RequestOutcome = outcome, RequestRetryAfter = TimeSpan.FromSeconds(17) };
+        var context = new Context { RequestOutcomeType = outcome, RequestRetryAfter = TimeSpan.FromSeconds(17) };
 
         var result = await new InstagramStepBroker(client).ExecuteAsync(Item("https://www.instagram.com/teplofest/"), context);
 
-        result.Outcome.Should().Be(outcome);
+        result.OutcomeType.Should().Be(outcome);
         result.RetryAfter.Should().Be(context.RequestRetryAfter);
         result.ResourceUsage.Requests.Should().Be(0);
         client.Calls.Should().BeEmpty();
@@ -141,17 +142,17 @@ public sealed class InstagramStepTests
     }
 
     [Theory]
-    [InlineData(FetchOutcome.Ok)]
-    [InlineData(FetchOutcome.RateLimited)]
-    [InlineData(FetchOutcome.LoginRequired)]
-    public async Task Provider_outcomes_complete_and_release_the_shared_request_lease(FetchOutcome outcome)
+    [InlineData(FetchOutcomeType.Ok)]
+    [InlineData(FetchOutcomeType.RateLimited)]
+    [InlineData(FetchOutcomeType.LoginRequired)]
+    public async Task Provider_outcomes_complete_and_release_the_shared_request_lease(FetchOutcomeType outcome)
     {
-        var client = new FixtureClient { Outcome = outcome };
+        var client = new FixtureClient { OutcomeType = outcome };
         var context = new Context();
 
         var result = await new InstagramStepBroker(client).ExecuteAsync(Item("https://www.instagram.com/teplofest/"), context);
 
-        result.Outcome.Should().Be(outcome);
+        result.OutcomeType.Should().Be(outcome);
         client.Calls.Should().ContainSingle();
         var lease = context.RequestLeases.Should().ContainSingle().Subject;
         lease.Completed.Should().Equal(outcome);
@@ -180,7 +181,7 @@ public sealed class InstagramStepTests
 
         var result = await new InstagramStepBroker(client).ExecuteAsync(Item(target), new Context());
 
-        result.Outcome.Should().Be(FetchOutcome.NotApproved);
+        result.OutcomeType.Should().Be(FetchOutcomeType.NotApproved);
         client.Calls.Should().BeEmpty();
     }
 
@@ -192,7 +193,7 @@ public sealed class InstagramStepTests
         var result = await new InstagramStepBroker(client).ExecuteAsync(Item("https://www.instagram.com/teplofest/"),
             new Context { Scope = new() });
 
-        result.Outcome.Should().Be(FetchOutcome.NotApproved);
+        result.OutcomeType.Should().Be(FetchOutcomeType.NotApproved);
         client.Calls.Should().BeEmpty();
     }
 
@@ -204,7 +205,7 @@ public sealed class InstagramStepTests
         var result = await new InstagramStepBroker(client).ExecuteAsync(Item("https://www.instagram.com/teplofest/"),
             new Context { PostSourceHandle = "teplostore_2022" });
 
-        result.Outcome.Should().Be(FetchOutcome.NotApproved);
+        result.OutcomeType.Should().Be(FetchOutcomeType.NotApproved);
         client.Calls.Should().BeEmpty();
     }
 
@@ -240,7 +241,7 @@ public sealed class InstagramStepTests
 
         var result = await new InstagramStepBroker(client).ExecuteAsync(item, new Context());
 
-        result.Outcome.Should().Be(FetchOutcome.UnexpectedContent);
+        result.OutcomeType.Should().Be(FetchOutcomeType.UnexpectedContent);
         client.Calls.Should().BeEmpty();
     }
 
@@ -251,7 +252,7 @@ public sealed class InstagramStepTests
     };
     private sealed class FixtureClient : IInstagramMediaBroker
     {
-        internal FetchOutcome Outcome { get; init; } = FetchOutcome.Ok;
+        internal FetchOutcomeType OutcomeType { get; init; } = FetchOutcomeType.Ok;
         internal bool ShouldFillRequestedPage { get; init; }
         internal bool ShouldIncludeMalformed { get; init; }
         internal bool IsMalformedOnlyOnFirstPage { get; init; }
@@ -263,7 +264,7 @@ public sealed class InstagramStepTests
             Calls.Add((username, pageSize, after));
             return Task.FromResult(new InstagramMediaPage
             {
-                Outcome = Outcome, After = HasNoCursor ? null : "opaque-cursor",
+                OutcomeType = OutcomeType, After = HasNoCursor ? null : "opaque-cursor",
                 Media = [.. Enumerable.Range(0, RecordCount ?? (ShouldFillRequestedPage ? pageSize : 1)).Select(index =>
                     ShouldIncludeMalformed && index == 0 && (!IsMalformedOnlyOnFirstPage || after is null)
                     ? JsonSerializer.SerializeToElement(new { id = "invalid" }) : InstagramCaptureTests.Media("Join us at the fashion market", 1))],
@@ -275,7 +276,7 @@ public sealed class InstagramStepTests
     {
         internal List<StepSignal> Signals { get; } = [];
         internal List<RequestLease> RequestLeases { get; } = [];
-        public FetchOutcome RequestOutcome { get; init; } = FetchOutcome.Ok;
+        public FetchOutcomeType RequestOutcomeType { get; init; } = FetchOutcomeType.Ok;
         public TimeSpan? RequestRetryAfter { get; init; }
         public PipelineScope Scope { get; init; } = new() { Url = "https://www.instagram.com/teplofest/" };
         public PipelineLimits Limits { get; init; } = new() { MaxItems = 2 };
@@ -286,9 +287,9 @@ public sealed class InstagramStepTests
             PostPublisherId = Guid.CreateVersion7(),
             Id = Guid.NewGuid(), Family = PostSourceFamily.Instagram, Handle = PostSourceHandle,
             Posture = PostSourcePosture.Official,
-            Permission = PostSourcePermission.Open, IsAiAllowed = false, RobotsPolicy = RobotsPolicy.Obey,
+            Permission = PostSourcePermission.Open, IsAiAllowed = false, RobotsPolicyType = RobotsPolicyType.Obey,
             Authority = 50, RetentionClass = "standard", CapabilityPolicy = new(),
-            State = PostSourceState.Active, StateSinceUtc = DateTimeOffset.UnixEpoch, CreatedAtUtc = DateTimeOffset.UnixEpoch,
+            Status = PostSourceStatus.Active, StateSinceUtc = DateTimeOffset.UnixEpoch, CreatedAtUtc = DateTimeOffset.UnixEpoch,
         };
         public HttpClient Http => throw new NotSupportedException();
         public IBrowserRenderer? Browser => null;
@@ -296,7 +297,7 @@ public sealed class InstagramStepTests
         public TimeProvider Clock => TimeProvider.System;
         public Task<IPostSourceRequestLease> AcquireRequestAsync(CancellationToken cancellationToken = default)
         {
-            var lease = new RequestLease { Outcome = RequestOutcome, RetryAfter = RequestRetryAfter };
+            var lease = new RequestLease { OutcomeType = RequestOutcomeType, RetryAfter = RequestRetryAfter };
             RequestLeases.Add(lease);
             return Task.FromResult<IPostSourceRequestLease>(lease);
         }
@@ -305,11 +306,11 @@ public sealed class InstagramStepTests
 
     private sealed class RequestLease : IPostSourceRequestLease
     {
-        public FetchOutcome Outcome { get; init; }
+        public FetchOutcomeType OutcomeType { get; init; }
         public TimeSpan? RetryAfter { get; init; }
-        internal List<FetchOutcome> Completed { get; } = [];
+        internal List<FetchOutcomeType> Completed { get; } = [];
         internal bool IsDisposed { get; private set; }
-        public Task CompleteAsync(FetchOutcome outcome, CancellationToken cancellationToken = default)
+        public Task CompleteAsync(FetchOutcomeType outcome, CancellationToken cancellationToken = default)
         {
             Completed.Add(outcome);
             return Task.CompletedTask;

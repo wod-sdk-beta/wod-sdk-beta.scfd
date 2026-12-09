@@ -95,10 +95,10 @@ internal sealed class ModuleSubscriptionPreviewBroker(
             var facts = new SelectorPostFacts { Envelope = post.Envelope, Links = postLinks, PrimaryLinkId = post.PrimaryLinkId };
             var evaluation = SubscriptionSelectorMatcher.Evaluate(selector, facts, sections, request.Schema, NoContext);
             if (post.Envelope.Tags.Any(SelectorRules.IsAnswerTag)) tagged++;
-            switch (evaluation.Verdict)
+            switch (evaluation.VerdictType)
             {
-                case SelectorVerdict.Match: matched++; break;
-                case SelectorVerdict.NoMatch: noMatch++; break;
+                case SelectorVerdictType.Match: matched++; break;
+                case SelectorVerdictType.NoMatch: noMatch++; break;
                 default: pending++; break;
             }
 
@@ -106,31 +106,31 @@ internal sealed class ModuleSubscriptionPreviewBroker(
             {
                 if (!perPostSource.TryGetValue(postSourceId, out var counts)) perPostSource[postSourceId] = counts = new int[3];
                 counts[0]++;
-                if (evaluation.Verdict == SelectorVerdict.Match) counts[1]++;
-                if (evaluation.Verdict == SelectorVerdict.Pending) counts[2]++;
+                if (evaluation.VerdictType == SelectorVerdictType.Match) counts[1]++;
+                if (evaluation.VerdictType == SelectorVerdictType.Pending) counts[2]++;
             }
 
-            if (evaluation.Verdict == SelectorVerdict.Match)
+            if (evaluation.VerdictType == SelectorVerdictType.Match)
             {
                 var subjects = evaluation.Clauses.Where(clause => clause.StartsWith(DomainPrefix, StringComparison.Ordinal)
                     || clause.StartsWith(TopicPrefix, StringComparison.Ordinal)).ToList();
                 if (subjects.Count == 1)
                     adds[subjects[0]] = adds.GetValueOrDefault(subjects[0]) + 1;
                 if (samples.Count < request.Samples)
-                    samples.Add(Named(post, SelectorVerdict.Match, evaluation.Clauses));
+                    samples.Add(Named(post, SelectorVerdictType.Match, evaluation.Clauses));
                 continue;
             }
 
             var admitting = new List<string>();
             foreach (string name in evaluation.Clauses.Select(RelaxationName).OfType<string>().Distinct(StringComparer.Ordinal))
                 if (relaxations.TryGetValue(name, out var relaxed)
-                    && SubscriptionSelectorMatcher.Evaluate(relaxed, facts, sections, request.Schema, NoContext).Verdict == SelectorVerdict.Match)
+                    && SubscriptionSelectorMatcher.Evaluate(relaxed, facts, sections, request.Schema, NoContext).VerdictType == SelectorVerdictType.Match)
                 {
                     removes[name] = removes.GetValueOrDefault(name) + 1;
                     admitting.Add(name);
                 }
-            if (evaluation.Verdict == SelectorVerdict.NoMatch && admitting.Count > 0 && nearMisses.Count < MaxNearMisses)
-                nearMisses.Add(Named(post, SelectorVerdict.NoMatch, admitting));
+            if (evaluation.VerdictType == SelectorVerdictType.NoMatch && admitting.Count > 0 && nearMisses.Count < MaxNearMisses)
+                nearMisses.Add(Named(post, SelectorVerdictType.NoMatch, admitting));
         }
 
         return new SubscriptionPreviewModel
@@ -161,7 +161,7 @@ internal sealed class ModuleSubscriptionPreviewBroker(
 
         var admitted = anyPostSourceClause
             ? links.Where(link => SubscriptionSelectorMatcher.Evaluate(postSourceOnly,
-                new SelectorPostFacts { Envelope = AdmissionEnvelope, Links = [link] }, sections, null, NoContext).Verdict == SelectorVerdict.Match).ToList()
+                new SelectorPostFacts { Envelope = AdmissionEnvelope, Links = [link] }, sections, null, NoContext).VerdictType == SelectorVerdictType.Match).ToList()
             : [.. links];
         return (admitted.FirstOrDefault(link => link.LinkId == primaryLinkId) ?? admitted.FirstOrDefault())?.PostSourceId;
     }
@@ -211,9 +211,9 @@ internal sealed class ModuleSubscriptionPreviewBroker(
             || clause.StartsWith(ExcludeTopicPrefix, StringComparison.Ordinal) || clause.StartsWith(ExcludeTimeframePrefix, StringComparison.Ordinal) ? clause
         : null;
 
-    private static PreviewPost Named(PreviewPostModel post, SelectorVerdict verdict, IReadOnlyList<string> clauses) => new()
+    private static PreviewPost Named(PreviewPostModel post, SelectorVerdictType verdict, IReadOnlyList<string> clauses) => new()
     {
-        PostId = post.Id, Revision = post.Revision, Title = post.Title, TitleEn = post.TitleEn, Verdict = verdict,
+        PostId = post.Id, Revision = post.Revision, Title = post.Title, TitleEn = post.TitleEn, VerdictType = verdict,
         Clauses = [.. clauses], LastUpdatedAtUtc = post.LastUpdatedAtUtc,
     };
 

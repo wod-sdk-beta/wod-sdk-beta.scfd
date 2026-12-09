@@ -29,12 +29,12 @@ describe('housing listing display', () => {
   });
 
   it('shows the advertised use and level together with the price basis', () => {
-    expect(factsOf({ space: { level: 'semi-basement', use: 'residential' }, rooms: 3, floor: 0 })).toEqual([
+    expect(factsOf({ space: { level: 'semi-basement', useType: 'residential' }, rooms: 3, floor: 0 })).toEqual([
       'Residential',
       '3 rooms',
       'Semi-basement',
     ]);
-    expect(factsOf({ space: { level: 'basement', use: 'commercial', commercialKind: 'office' } })).toEqual([
+    expect(factsOf({ space: { level: 'basement', useType: 'commercial', commercialType: 'office' } })).toEqual([
       'Office',
       'Basement',
     ]);

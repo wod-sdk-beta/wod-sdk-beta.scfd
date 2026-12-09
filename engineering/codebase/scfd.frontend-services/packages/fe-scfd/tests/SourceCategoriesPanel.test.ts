@@ -4,7 +4,7 @@ import { ref, shallowRef } from 'vue';
 import type { ScfdConsole } from '../src/admin/scfdConsole/ScfdConsole';
 import SourceCategoriesPanel from '../src/admin/scfdConsole/SourceCategoriesPanel.vue';
 import type { PostSourceSection } from '../src/admin/scfdConsole/PostSourceSections';
-import type { PipelineModel, PostSourceOverviewModel, PostSourceState } from '../src/contracts';
+import type { PipelineModel, PostSourceOverviewModel, PostSourceStatus } from '../src/contracts';
 
 let session: ScfdConsole;
 vi.mock('../src/admin/scfdConsole/ScfdConsole', () => ({ useScfdConsole: () => session }));
@@ -26,12 +26,12 @@ function pipelineOf(id: string, url: string, on: boolean, stages = false, paused
   return {
     id,
     postSourceId: 'anons',
-    state: paused ? 'paused' : 'active',
+    status: paused ? 'paused' : 'active',
     scope: { url },
     limits: {},
     schedules: [
-      { kind: 'capture', mode: 'interval', every: 'PT6H', isEnabled: on },
-      ...(stages ? [{ kind: 'postFollowUpCapture', mode: 'interval', every: 'PT1H', isEnabled: true }] : []),
+      { type: 'capture', modeType: 'interval', every: 'PT6H', isEnabled: on },
+      ...(stages ? [{ type: 'postFollowUpCapture', modeType: 'interval', every: 'PT1H', isEnabled: true }] : []),
     ],
   } as unknown as PipelineModel;
 }
@@ -39,14 +39,14 @@ function pipelineOf(id: string, url: string, on: boolean, stages = false, paused
 const source = {
   postSourceId: 'anons',
   name: 'Anons.uz',
-  postSourceState: 'active',
+  postSourceStatus: 'active',
   sections: [],
 } as unknown as PostSourceOverviewModel;
 
 interface Setup {
   readonly pipelines?: PipelineModel[];
   readonly can?: boolean;
-  readonly postSourceState?: PostSourceState;
+  readonly postSourceStatus?: PostSourceStatus;
   readonly result?: Promise<boolean>;
   readonly loaded?: boolean;
 }
@@ -71,7 +71,7 @@ async function mountPanel(setup: Setup = {}) {
     can: () => setup.can ?? true,
     pending,
     pipelines,
-    capabilities: shallowRef(setup.loaded === false ? {} : { anons: { workKinds: ['capture'] } }),
+    capabilities: shallowRef(setup.loaded === false ? {} : { anons: { workTypes: ['capture'] } }),
     capabilityErrors: shallowRef({}),
     sectionsOf: () => (setup.loaded === false ? [] : [concerts, theatre, expo]),
     sectionLabel: (id: string) => (id === 'p-extra' ? 'Other' : id),
@@ -83,7 +83,7 @@ async function mountPanel(setup: Setup = {}) {
     setPipelinePaused: vi.fn(answer),
   } as unknown as ScfdConsole;
   const wrapper = mount(SourceCategoriesPanel, {
-    props: { source: { ...source, ...(setup.postSourceState ? { postSourceState: setup.postSourceState } : {}) } },
+    props: { source: { ...source, ...(setup.postSourceStatus ? { postSourceStatus: setup.postSourceStatus } : {}) } },
     attachTo: document.body,
   });
   wrappers.push(wrapper);
@@ -142,7 +142,7 @@ describe('the Overview’s Categories panel', () => {
     await viewer.wrapper.get('[data-tile]').trigger('click');
     expect(session.setSectionCollecting).not.toHaveBeenCalled();
 
-    const retired = await mountPanel({ postSourceState: 'retired' });
+    const retired = await mountPanel({ postSourceStatus: 'retired' });
     expect(retired.wrapper.findAll('[data-tile]').every((button) => button.attributes('disabled') !== undefined)).toBe(
       true,
     );

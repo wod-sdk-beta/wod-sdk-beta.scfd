@@ -2,7 +2,8 @@ using AwesomeAssertions;
 using WoW.Two.Sdk.Beta.Be.Foundation.Errors;
 using WoW.Two.Sdk.Beta.Be.Foundation.Results;
 using WoW.Two.Sdk.Beta.Be.Scfd.Collection.Collection;
-using WoW.Two.Sdk.Beta.Be.Scfd.Sources.Categories;
+using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostSourceCategories;
+using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostSourceCategories.Enums;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources.Challenges;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources.Collection;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources.Fetching;
@@ -23,7 +24,7 @@ public sealed class SourceCollectionBrokerTests
         pages.Page(TestRegistry.RouteA, $"item {TestRegistry.Ad("1")}\nnext https://www.test.uz/a?page=2")
             .Page(new Uri("https://www.test.uz/a?page=2"), $"item {TestRegistry.Ad("2")}\nnext https://www.test.uz/a?page=2")
             .Page(TestRegistry.RouteB, $"item {TestRegistry.Ad("3")}");
-        var request = new SourceGetAllRequest { Category = new SourceCategoryRef(TestRegistry.Key, CategoryLayer.Internal, "two-routes") };
+        var request = new SourceGetAllRequest { Category = new PostSourceCategoryRef(TestRegistry.Key, CategoryLayerType.Internal, "two-routes") };
         var seen = new List<string>();
 
         for (int page = 0; page < 5; page++)
@@ -65,7 +66,7 @@ public sealed class SourceCollectionBrokerTests
     [Fact]
     public async Task GetAll_ShouldFailValidation_WhenTheRegistryHasNoCategoryTree()
     {
-        var request = new SourceGetAllRequest { Category = new SourceCategoryRef(TestRegistry.Key, CategoryLayer.External, "flats") };
+        var request = new SourceGetAllRequest { Category = new PostSourceCategoryRef(TestRegistry.Key, CategoryLayerType.External, "flats") };
 
         Error(await Broker.GetAllAsync(request)).Type.Should().Be(AppErrorType.Validation);
     }
@@ -79,7 +80,7 @@ public sealed class SourceCollectionBrokerTests
 
         error.Type.Should().Be(AppErrorType.ExternalUnavailable);
         SourceCollectionErrors.Code(error).Should().Be(SourceCollectionErrors.RenderRequiredCode);
-        SourceCollectionErrors.Outcome(error).Should().Be(FetchOutcome.RenderRequired);
+        SourceCollectionErrors.Outcome(error).Should().Be(FetchOutcomeType.RenderRequired);
     }
 
     [Fact]
@@ -88,7 +89,7 @@ public sealed class SourceCollectionBrokerTests
         pages.Page(TestRegistry.Ad("1"), "bad");
 
         SourceCollectionErrors.Outcome(Error(await Broker.GetByIdAsync(new SourceGetByIdRequest { Id = "1" })))
-            .Should().Be(FetchOutcome.UnexpectedContent);
+            .Should().Be(FetchOutcomeType.UnexpectedContent);
     }
 
     [Fact]
@@ -109,7 +110,7 @@ public sealed class SourceCollectionBrokerTests
 
         item.Capture.ExternalKey.Should().Be("7");
         item.ExternalCategory.Should().BeNull();
-        item.Deal.Should().BeNull();
+        item.DealType.Should().BeNull();
         item.ResourceUsage.Requests.Should().Be(1);
         pages.Requests.Should().ContainSingle().Which.HtmlPrefixPolicy.Should().BeNull();
     }
@@ -120,7 +121,7 @@ public sealed class SourceCollectionBrokerTests
         var answered = new Uri("https://www.test.uz/check");
         var broker = new TestStaticBroker(new StaticPageCollector(new AnsweringFetcher(new FetchResponse
         {
-            Outcome = FetchOutcome.Challenge, Challenge = ChallengeKind.CaptchaTurnstile, RetryAfter = TimeSpan.FromMinutes(2),
+            OutcomeType = FetchOutcomeType.Challenge, ChallengeType = ChallengeType.CaptchaTurnstile, RetryAfter = TimeSpan.FromMinutes(2),
             Message = "A check stood in the way.",
             Document = new FetchedDocument
             {
@@ -130,7 +131,7 @@ public sealed class SourceCollectionBrokerTests
         })));
         var expected = new SourceFailure
         {
-            Outcome = FetchOutcome.Challenge, Challenge = ChallengeKind.CaptchaTurnstile, RetryAfter = TimeSpan.FromMinutes(2),
+            OutcomeType = FetchOutcomeType.Challenge, ChallengeType = ChallengeType.CaptchaTurnstile, RetryAfter = TimeSpan.FromMinutes(2),
             Evidence = new SourceFailureEvidence { HttpStatus = 403, FinalUrl = answered, Message = "A check stood in the way." },
         };
 
@@ -139,7 +140,7 @@ public sealed class SourceCollectionBrokerTests
 
         SourceCollectionErrors.Failure(catalog).Should().Be(expected);
         SourceCollectionErrors.Failure(ad).Should().Be(expected);
-        expected.Group.Should().Be(SourceFailureGroup.Blocker);
+        expected.GroupType.Should().Be(SourceFailureGroupType.Blocker);
     }
 
     [Fact]
@@ -151,10 +152,10 @@ public sealed class SourceCollectionBrokerTests
 
         failure.Should().Be(new SourceFailure
         {
-            Outcome = FetchOutcome.HttpError,
+            OutcomeType = FetchOutcomeType.HttpError,
             Evidence = new SourceFailureEvidence { HttpStatus = 500, FinalUrl = TestRegistry.Ad("1") },
         });
-        failure!.Group.Should().Be(SourceFailureGroup.Network);
+        failure!.GroupType.Should().Be(SourceFailureGroupType.Network);
     }
 
     [Fact]
@@ -166,7 +167,7 @@ public sealed class SourceCollectionBrokerTests
 
         failure.Should().Be(new SourceFailure
         {
-            Outcome = FetchOutcome.Unrecognized,
+            OutcomeType = FetchOutcomeType.Unrecognized,
             Evidence = new SourceFailureEvidence
             {
                 HttpStatus = 200, FinalUrl = TestRegistry.Ad("1"), Message = "The page holds no ad the reader recognized.",

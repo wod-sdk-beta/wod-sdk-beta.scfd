@@ -12,7 +12,7 @@ public interface IDeliveryBroker
     /// subscription. Selector names use lowercase letters, digits and hyphens, must start with a letter or digit,
     /// have a maximum length of 64 and are unique among the tenant's non-archived subscriptions.
     /// Each selector source reference must identify exactly one publisher, source or pipeline.
-    /// Supply a start time for <see cref="BackfillMode.Since"/>.
+    /// Supply a start time for <see cref="BackfillModeType.Since"/>.
     /// </remarks>
     Task<Result<SubscriptionModel>> SubscribeAsync(SubscriptionDeclaration declaration, CancellationToken cancellationToken = default);
     /// <summary>Reads subscription metadata.</summary>
@@ -30,5 +30,5 @@ public interface IDeliveryBroker
     /// </remarks>
     Task<Result<SelectorUpdateModel>> SetSelectorAsync(Guid subscriptionId, SelectorUpdate update, CancellationToken cancellationToken = default);
     /// <summary>Moves a subscription between <c>active</c> and <c>suspended</c>, or to <c>archived</c>, which is final.</summary>
-    Task<Result<SubscriptionModel>> SetStateAsync(Guid subscriptionId, SubscriptionState state, CancellationToken cancellationToken = default);
+    Task<Result<SubscriptionModel>> SetStateAsync(Guid subscriptionId, SubscriptionStatus state, CancellationToken cancellationToken = default);
 }

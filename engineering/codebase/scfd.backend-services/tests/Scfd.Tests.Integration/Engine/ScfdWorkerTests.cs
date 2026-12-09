@@ -32,7 +32,7 @@ public sealed class ScfdWorkerTests
         });
         using var scope = host.Services.CreateScope();
         var runs = scope.ServiceProvider.GetRequiredService<IRunBroker>();
-        var run = EngineHost.Data(await runs.StartAsync(registration.PipelineId, WorkKind.PostPreviewCapture));
+        var run = EngineHost.Data(await runs.StartAsync(registration.PipelineId, WorkType.PostPreviewCapture));
         var ticks = new TickCounter(host.Services.GetRequiredService<IServiceScopeFactory>());
         var clock = new PollClock();
         using var worker = NewWorker(ticks, clock, parallelSlots: 4);
@@ -88,7 +88,7 @@ public sealed class ScfdWorkerTests
 
                 return host.Fetcher.Response(url, "<urlset></urlset>", "application/xml");
             });
-            started.Add(EngineHost.Data(await runs.StartAsync(registration.PipelineId, WorkKind.PostPreviewCapture)).Id);
+            started.Add(EngineHost.Data(await runs.StartAsync(registration.PipelineId, WorkType.PostPreviewCapture)).Id);
         }
         var ticks = new TickCounter(host.Services.GetRequiredService<IServiceScopeFactory>());
         var clock = new FakeTimeProvider();
@@ -117,13 +117,13 @@ public sealed class ScfdWorkerTests
         var registration = await host.RegisterAsync(schedules:
         [
             PostPreviewCaptureSchedule(),
-            new() { Kind = WorkKind.PostFollowUpCapture, Mode = ScheduleMode.Manual, Stage = new() { BatchSize = 3, Parallel = 3 } },
+            new() { Type = WorkType.PostFollowUpCapture, ModeType = ScheduleModeType.Manual, Stage = new() { BatchSize = 3, Parallel = 3 } },
         ]);
         host.Fetcher.Set("https://mstar.uz/sitemap.xml", "<urlset>" + string.Concat(Enumerable.Range(1, 3)
             .Select(index => $"<url><loc>https://mstar.uz/events/{index}</loc></url>")) + "</urlset>", "application/xml");
         using var scope = host.Services.CreateScope();
         var runs = scope.ServiceProvider.GetRequiredService<IRunBroker>();
-        EngineHost.Data(await runs.StartAsync(registration.PipelineId, WorkKind.PostPreviewCapture));
+        EngineHost.Data(await runs.StartAsync(registration.PipelineId, WorkType.PostPreviewCapture));
 
         (await host.DrainAsync()).Should().Be(1);
         var inFlight = new Gauge();
@@ -138,7 +138,7 @@ public sealed class ScfdWorkerTests
             });
         }
         host.Clock.Advance(TimeSpan.FromMinutes(1));
-        var postFollowUpCapture = EngineHost.Data(await runs.StartAsync(registration.PipelineId, WorkKind.PostFollowUpCapture));
+        var postFollowUpCapture = EngineHost.Data(await runs.StartAsync(registration.PipelineId, WorkType.PostFollowUpCapture));
         var ticks = new TickCounter(host.Services.GetRequiredService<IServiceScopeFactory>());
         var clock = new FakeTimeProvider();
         using var worker = NewWorker(ticks, clock, parallelSlots: 4);
@@ -164,11 +164,11 @@ public sealed class ScfdWorkerTests
         await using var host = await EngineHost.StartAsync();
         var registration = await host.RegisterAsync(schedules: [PostPreviewCaptureSchedule()]);
         var scheduled = await host.RegisterAsync("bravo.uz", schedules:
-            [new() { Kind = WorkKind.Capture, Mode = ScheduleMode.Interval, Every = TimeSpan.FromMinutes(5) }]);
+            [new() { Type = WorkType.Capture, ModeType = ScheduleModeType.Interval, Every = TimeSpan.FromMinutes(5) }]);
         host.Fetcher.Set("https://mstar.uz/sitemap.xml", "<urlset></urlset>", "application/xml");
         using var scope = host.Services.CreateScope();
         var runs = scope.ServiceProvider.GetRequiredService<IRunBroker>();
-        var run = EngineHost.Data(await runs.StartAsync(registration.PipelineId, WorkKind.PostPreviewCapture));
+        var run = EngineHost.Data(await runs.StartAsync(registration.PipelineId, WorkType.PostPreviewCapture));
         // Every write to a schedule row fails, the scheduler's own fallback included, so each tick's queueing throws as a whole.
         await host.ExecuteAsync("""
             CREATE FUNCTION scfd.fixture_refuse_schedule() RETURNS trigger LANGUAGE plpgsql AS $$
@@ -198,7 +198,7 @@ public sealed class ScfdWorkerTests
         Options.Create(new ScfdEngineOptions { Enabled = true, PollInterval = Poll, ParallelSlots = parallelSlots }),
         clock, NullLogger<ScfdWorker>.Instance);
 
-    private static ScheduleDeclaration PostPreviewCaptureSchedule() => new() { Kind = WorkKind.PostPreviewCapture, Mode = ScheduleMode.Manual, Stage = new() };
+    private static ScheduleDeclaration PostPreviewCaptureSchedule() => new() { Type = WorkType.PostPreviewCapture, ModeType = ScheduleModeType.Manual, Stage = new() };
 
     private static Task WaitForAsync(Func<bool> done, string what) => WaitForAsync(() => Task.FromResult(done()), what);
 

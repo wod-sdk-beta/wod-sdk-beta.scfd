@@ -87,19 +87,19 @@ public static class PostSourcesVerb
             if (request.IsList)
             {
                 foreach (var entry in selected)
-                    await output.WriteLineAsync($"{entry.PostSource.Id:D} {entry.Label} {Format(entry.PostSource.ModelProcessing)}");
+                    await output.WriteLineAsync($"{entry.PostSource.Id:D} {entry.Label} {Format(entry.PostSource.ModelProcessingModeType)}");
 
                 return 0;
             }
 
-            var mode = request.Mode!.Value;
+            var mode = request.ModeType!.Value;
             int changed = 0;
             foreach (var entry in selected)
             {
-                var old = entry.PostSource.ModelProcessing;
+                var old = entry.PostSource.ModelProcessingModeType;
                 if (old != mode)
                 {
-                    Value(await registry.UpdatePostSourceAsync(entry.PostSource.Id, new() { ModelProcessing = mode }, ct));
+                    Value(await registry.UpdatePostSourceAsync(entry.PostSource.Id, new() { ModelProcessingModeType = mode }, ct));
                     changed++;
                 }
                 await output.WriteLineAsync($"{entry.PostSource.Id:D} {entry.Label} {Format(old)} -> {Format(mode)}");
@@ -119,14 +119,14 @@ public static class PostSourcesVerb
     private static async Task<int> CatalogAsync(IServiceProvider services, IReadOnlyList<string> arguments, TextWriter output,
         TextWriter error, CancellationToken ct)
     {
-        CatalogState? state = null;
+        CatalogStatus? state = null;
         string? key = null;
         bool? isTurnedOn = null;
         switch (arguments)
         {
             case ["catalog"]:
                 break;
-            case ["catalog", "--state", var value] when Enum.TryParse<CatalogState>(value, ignoreCase: true, out var parsed)
+            case ["catalog", "--state", var value] when Enum.TryParse<CatalogStatus>(value, ignoreCase: true, out var parsed)
                 && Enum.IsDefined(parsed) && value.All(char.IsLetter):
                 state = parsed;
                 break;
@@ -151,7 +151,7 @@ public static class PostSourcesVerb
 
         if (key is null)
         {
-            var entries = (await broker.ListAsync(ct)).Where(entry => state is null || entry.State == state).ToArray();
+            var entries = (await broker.ListAsync(ct)).Where(entry => state is null || entry.Status == state).ToArray();
             await output.WriteLineAsync(JsonSerializer.Serialize(new { entries }, CatalogJson));
             await error.WriteLineAsync($"{entries.Length} catalog entr{(entries.Length == 1 ? "y" : "ies")}");
 
@@ -168,7 +168,7 @@ public static class PostSourcesVerb
         }
 
         await output.WriteLineAsync(JsonSerializer.Serialize(new { entry = switched }, CatalogJson));
-        await error.WriteLineAsync($"{switched.Key} is {switched.State.ToString().ToLowerInvariant()}");
+        await error.WriteLineAsync($"{switched.Key} is {switched.Status.ToString().ToLowerInvariant()}");
 
         return 0;
     }
@@ -177,9 +177,9 @@ public static class PostSourcesVerb
     /// <param name="value">The argument.</param>
     /// <param name="mode">The mode when the argument names one.</param>
     /// <returns>Whether the argument names a mode.</returns>
-    internal static bool TryParseMode(string? value, out ModelProcessingMode mode)
+    internal static bool TryParseMode(string? value, out ModelProcessingModeType mode)
     {
-        foreach (var candidate in Enum.GetValues<ModelProcessingMode>())
+        foreach (var candidate in Enum.GetValues<ModelProcessingModeType>())
         {
             if (string.Equals(Format(candidate), value, StringComparison.OrdinalIgnoreCase))
             {
@@ -191,7 +191,7 @@ public static class PostSourcesVerb
         return false;
     }
 
-    private static string Format(ModelProcessingMode mode) => mode.ToString().ToLowerInvariant();
+    private static string Format(ModelProcessingModeType mode) => mode.ToString().ToLowerInvariant();
 
     private static string Label(PostSourceModel source) =>
         CaseMapper.ToSnakeCase(source.Family.ToString()) + "/" + source.Handle;
@@ -262,8 +262,8 @@ public static class PostSourcesVerb
                     request.PostPublishers.Add(next);
                     index++;
                     break;
-                case "--mode" when next is not null && request.Mode is null && TryParseMode(next, out var mode):
-                    request.Mode = mode;
+                case "--mode" when next is not null && request.ModeType is null && TryParseMode(next, out var mode):
+                    request.ModeType = mode;
                     index++;
                     break;
                 default:
@@ -272,8 +272,8 @@ public static class PostSourcesVerb
         }
 
         return request.IsList
-            ? request.Mode is null
-            : request.Mode is not null && (request.PostSources.Count > 0 || request.PostPublishers.Count > 0);
+            ? request.ModeType is null
+            : request.ModeType is not null && (request.PostSources.Count > 0 || request.PostPublishers.Count > 0);
     }
 
     private static T Value<T>(Result<T> result) where T : notnull => result switch
@@ -288,7 +288,7 @@ public static class PostSourcesVerb
         internal bool IsList { get; set; }
         internal List<string> PostSources { get; } = [];
         internal List<string> PostPublishers { get; } = [];
-        internal ModelProcessingMode? Mode { get; set; }
+        internal ModelProcessingModeType? ModeType { get; set; }
     }
 
     private sealed record Entry(PostSourceModel PostSource, string Label, string? PublisherName);

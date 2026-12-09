@@ -89,22 +89,22 @@ public sealed partial class ImmoCaptureReader : ICaptureReader, IFetchDestinatio
         if (Scalar(state, "path") != document.FinalUrl.PathAndQuery)
             return Invalid("The Immo page did not render the requested address.");
 
-        ImmoLocale? locale = html.DocumentElement?.GetAttribute("lang")?.Trim().ToLowerInvariant() switch
+        ImmoLocaleType? locale = html.DocumentElement?.GetAttribute("lang")?.Trim().ToLowerInvariant() switch
         {
-            "ru" => ImmoLocale.Ru,
-            "uz" => ImmoLocale.Uz,
+            "ru" => ImmoLocaleType.Ru,
+            "uz" => ImmoLocaleType.Uz,
             _ => null,
         };
 
         if (complex is not null)
             return ReadComplex(document, html, state, complex.Value, locale);
 
-        return catalog!.Value.Kind == ImmoKind.Apartment
+        return catalog!.Value.Type == ImmoType.Apartment
             ? ReadApartments(document, state, catalog.Value.Page, locale)
             : DiscoverComplexes(state, catalog.Value.Page);
     }
 
-    private Result<CaptureReadResult> ReadApartments(FetchedDocument document, JsonElement state, int page, ImmoLocale? locale)
+    private Result<CaptureReadResult> ReadApartments(FetchedDocument document, JsonElement state, int page, ImmoLocaleType? locale)
     {
         JsonElement result = ApiPage(state, ApartmentsApi, page);
         if (result.ValueKind != JsonValueKind.Object)
@@ -128,7 +128,7 @@ public sealed partial class ImmoCaptureReader : ICaptureReader, IFetchDestinatio
         return Result<CaptureReadResult>.Ok(new()
         {
             Captures = captures,
-            Discovered = HasNext(result, page) ? [new() { Url = CatalogUrl(ImmoKind.Apartment, page + 1), IsListing = true }] : [],
+            Discovered = HasNext(result, page) ? [new() { Url = CatalogUrl(ImmoType.Apartment, page + 1), IsListing = true }] : [],
         });
     }
 
@@ -150,7 +150,7 @@ public sealed partial class ImmoCaptureReader : ICaptureReader, IFetchDestinatio
             if (seen.Add(id) && IsAllowed(new Uri(url)))
                 discovered.Add(new()
                 {
-                    Url = url, ExternalKey = ExternalKey(ImmoKind.Complex, id),
+                    Url = url, ExternalKey = ExternalKey(ImmoType.Complex, id),
                     Title = Text(item, "name", ImmoSourceFields.TitleLimit),
                 });
         }
@@ -159,12 +159,12 @@ public sealed partial class ImmoCaptureReader : ICaptureReader, IFetchDestinatio
             return Invalid("The Immo complex catalog page lists no Tashkent complexes.");
 
         if (HasNext(result, page))
-            discovered.Add(new() { Url = CatalogUrl(ImmoKind.Complex, page + 1), IsListing = true });
+            discovered.Add(new() { Url = CatalogUrl(ImmoType.Complex, page + 1), IsListing = true });
 
         return Result<CaptureReadResult>.Ok(new() { Discovered = discovered });
     }
 
-    private Capture? Apartment(FetchedDocument document, JsonElement item, string id, ImmoLocale? locale)
+    private Capture? Apartment(FetchedDocument document, JsonElement item, string id, ImmoLocaleType? locale)
     {
         string? title = Text(item, "name", ImmoSourceFields.TitleLimit);
         string? slug = Scalar(item, "slug");
@@ -183,15 +183,15 @@ public sealed partial class ImmoCaptureReader : ICaptureReader, IFetchDestinatio
         string url = ApartmentUrl(slug, id);
         string[] images = new[] { Scalar(item, "image") }.Concat(Items(Property(item, "images")).Select(image => Scalar(image)))
             .Select(FileUrl).OfType<string>().Distinct(StringComparer.Ordinal).Take(ImmoSourceFields.ImageLimit).ToArray();
-        (string? currencyLabel, ImmoCurrency? currency) = Currency(item);
+        (string? currencyLabel, ImmoCurrencyType? currency) = Currency(item);
 
         var fields = new ImmoSourceFields
         {
-            Kind = ImmoKind.Apartment,
+            Type = ImmoType.Apartment,
             ExternalId = id,
             Url = url,
             Slug = ImmoSourceFields.ReadText(slug, ImmoSourceFields.LabelLimit),
-            Locale = locale,
+            LocaleType = locale,
             Title = title,
             TitleUz = Text(item, "name_uz", ImmoSourceFields.TitleLimit),
             Description = Text(item, "description", ImmoSourceFields.DescriptionLimit),
@@ -199,7 +199,7 @@ public sealed partial class ImmoCaptureReader : ICaptureReader, IFetchDestinatio
             PriceAmount = Price(item, "price", "priceAmount", warnings),
             PricePerSquareMetre = Price(item, "price_per_meter", "pricePerSquareMetre", warnings),
             CurrencyLabel = currencyLabel,
-            Currency = currency,
+            CurrencyType = currency,
             IsPriceFrom = Boolean(item, "is_price_from"),
             HasMortgage = Boolean(item, "has_mortgage"),
             Availability = Text(item, "availability", ImmoSourceFields.LabelLimit),
@@ -245,7 +245,7 @@ public sealed partial class ImmoCaptureReader : ICaptureReader, IFetchDestinatio
         {
             ["@type"] = "Offer",
             ["price"] = fields.PriceAmount,
-            ["priceCurrency"] = fields.PriceAmount is null ? null : CurrencyCode(fields.Currency),
+            ["priceCurrency"] = fields.PriceAmount is null ? null : CurrencyCode(fields.CurrencyType),
             ["businessFunction"] = "http://purl.org/goodrelations/v1#Sell",
         });
         return Build(document, fields, product, warnings);
@@ -256,7 +256,7 @@ public sealed partial class ImmoCaptureReader : ICaptureReader, IFetchDestinatio
         IDocument html,
         JsonElement state,
         ComplexRef page,
-        ImmoLocale? locale)
+        ImmoLocaleType? locale)
     {
         JsonElement[] entries = Entries(state).ToArray();
         JsonElement building = entries.Select(entry => Property(entry, "data"))
@@ -291,15 +291,15 @@ public sealed partial class ImmoCaptureReader : ICaptureReader, IFetchDestinatio
             .Concat(Items(Property(gallery, "grouped")).Select(image => Scalar(image, "src")))
             .Select(FileUrl).OfType<string>().Distinct(StringComparer.Ordinal).Take(ImmoSourceFields.ImageLimit).ToArray();
         string? handover = Scalar(building, "rental_period");
-        (string? currencyLabel, ImmoCurrency? currency) = Currency(building);
+        (string? currencyLabel, ImmoCurrencyType? currency) = Currency(building);
 
         var fields = new ImmoSourceFields
         {
-            Kind = ImmoKind.Complex,
+            Type = ImmoType.Complex,
             ExternalId = page.Id,
             Url = url,
             Slug = ImmoSourceFields.ReadText(slug, ImmoSourceFields.LabelLimit),
-            Locale = locale,
+            LocaleType = locale,
             Title = title,
             TitleUz = Text(building, "name_uz", ImmoSourceFields.TitleLimit),
             Description = HtmlText(Scalar(details, "description"), ImmoSourceFields.DescriptionLimit),
@@ -309,7 +309,7 @@ public sealed partial class ImmoCaptureReader : ICaptureReader, IFetchDestinatio
             MinPricePerSquareMetre = Price(building, "min_price_per_meter", "minPricePerSquareMetre", warnings),
             MaxPricePerSquareMetre = Price(building, "max_price_per_meter", "maxPricePerSquareMetre", warnings),
             CurrencyLabel = currencyLabel,
-            Currency = currency,
+            CurrencyType = currency,
             Availability = Text(building, "availability", ImmoSourceFields.LabelLimit),
             HandoverText = Text(building, "rental_period_label", ImmoSourceFields.LabelLimit)
                 ?? (Date(handover) is null ? ImmoSourceFields.ReadText(handover, ImmoSourceFields.LabelLimit) : null),
@@ -366,7 +366,7 @@ public sealed partial class ImmoCaptureReader : ICaptureReader, IFetchDestinatio
             ["lowPrice"] = fields.MinPrice,
             ["highPrice"] = fields.MaxPrice,
             ["offerCount"] = fields.OfferCount ?? fields.JsonLdOfferCount,
-            ["priceCurrency"] = fields.MinPrice is null && fields.MaxPrice is null ? null : CurrencyCode(fields.Currency),
+            ["priceCurrency"] = fields.MinPrice is null && fields.MaxPrice is null ? null : CurrencyCode(fields.CurrencyType),
             ["businessFunction"] = "http://purl.org/goodrelations/v1#Sell",
         });
         return Result<CaptureReadResult>.Ok(new() { Captures = [Build(document, fields, product, warnings)] });
@@ -375,10 +375,10 @@ public sealed partial class ImmoCaptureReader : ICaptureReader, IFetchDestinatio
     private Capture Build(FetchedDocument document, ImmoSourceFields fields, JsonElement product, List<string> warnings)
     {
         JsonElement sourceFields = fields.ToEnvelope(ParserVersion);
-        string kind = fields.Kind == ImmoKind.Apartment ? "apartment" : "complex";
+        string kind = fields.Type == ImmoType.Apartment ? "apartment" : "complex";
         return new()
         {
-            ExternalKey = ExternalKey(fields.Kind, fields.ExternalId),
+            ExternalKey = ExternalKey(fields.Type, fields.ExternalId),
             Url = fields.Url,
             OriginKey = $"{ImmoSourceAdapter.Host}:{kind}:{fields.ExternalId}",
             RequestUrl = document.RequestUrl.AbsoluteUri,
@@ -388,13 +388,13 @@ public sealed partial class ImmoCaptureReader : ICaptureReader, IFetchDestinatio
             ContentType = document.ContentType,
             Body = document.Body,
             PublishedAtUtc = null,
-            Locale = fields.Locale switch { ImmoLocale.Ru => "ru", ImmoLocale.Uz => "uz-Latn", _ => null },
+            Locale = fields.LocaleType switch { ImmoLocaleType.Ru => "ru", ImmoLocaleType.Uz => "uz-Latn", _ => null },
             // The relative "updated" label moves daily without a content change, so it stays out of the projection.
             ContentProjection = (fields with { UpdatedText = null }).ToEnvelope(ParserVersion).GetRawText(),
             Structured = [product, JsonSerializer.SerializeToElement(new { reader = "page", source = Key, sourceFields })],
             Media = fields.ImageUrls.Select((image, index) => new CaptureMedia
             {
-                Url = image, Kind = MediaKind.Image, Position = index,
+                Url = image, Type = MediaType.Image, Position = index,
             }).ToArray(),
             Warnings = warnings.Distinct(StringComparer.Ordinal).ToArray(),
         };
@@ -599,20 +599,20 @@ public sealed partial class ImmoCaptureReader : ICaptureReader, IFetchDestinatio
             ? number : null;
     }
 
-    private static (string? Label, ImmoCurrency? Currency) Currency(JsonElement node)
+    private static (string? Label, ImmoCurrencyType? Currency) Currency(JsonElement node)
     {
         string? label = Text(node, "currency", ImmoSourceFields.LabelLimit);
-        ImmoCurrency? currency = label?.ToLowerInvariant() switch
+        ImmoCurrencyType? currency = label?.ToLowerInvariant() switch
         {
-            "y.e." or "у.е." or "usd" or "$" => ImmoCurrency.Usd,
+            "y.e." or "у.е." or "usd" or "$" => ImmoCurrencyType.Usd,
             _ => null,
         };
         return (label, currency);
     }
 
-    private static string? CurrencyCode(ImmoCurrency? currency)
+    private static string? CurrencyCode(ImmoCurrencyType? currency)
     {
-        return currency switch { ImmoCurrency.Usd => "USD", _ => null };
+        return currency switch { ImmoCurrencyType.Usd => "USD", _ => null };
     }
 
     private static bool HasPhone(JsonElement seller)
@@ -714,14 +714,14 @@ public sealed partial class ImmoCaptureReader : ICaptureReader, IFetchDestinatio
                 ? url.AbsoluteUri : null;
     }
 
-    private static string ExternalKey(ImmoKind kind, string id)
+    private static string ExternalKey(ImmoType kind, string id)
     {
-        return (kind == ImmoKind.Apartment ? "apartment:" : "complex:") + id;
+        return (kind == ImmoType.Apartment ? "apartment:" : "complex:") + id;
     }
 
-    private static string CatalogUrl(ImmoKind kind, int page)
+    private static string CatalogUrl(ImmoType kind, int page)
     {
-        string first = kind == ImmoKind.Apartment ? ImmoSourceAdapter.ApartmentCatalog : ImmoSourceAdapter.ComplexCatalog;
+        string first = kind == ImmoType.Apartment ? ImmoSourceAdapter.ApartmentCatalog : ImmoSourceAdapter.ComplexCatalog;
         return page > 1 ? first + "?page=" + page.ToString(CultureInfo.InvariantCulture) : first;
     }
 
@@ -752,10 +752,10 @@ public sealed partial class ImmoCaptureReader : ICaptureReader, IFetchDestinatio
         if (!IsPublic(url))
             return null;
 
-        ImmoKind? kind = url.AbsolutePath.TrimEnd('/') switch
+        ImmoType? kind = url.AbsolutePath.TrimEnd('/') switch
         {
-            ImmoSourceAdapter.ApartmentPath => ImmoKind.Apartment,
-            ImmoSourceAdapter.ComplexPath => ImmoKind.Complex,
+            ImmoSourceAdapter.ApartmentPath => ImmoType.Apartment,
+            ImmoSourceAdapter.ComplexPath => ImmoType.Complex,
             _ => null,
         };
 
@@ -887,7 +887,7 @@ public sealed partial class ImmoCaptureReader : ICaptureReader, IFetchDestinatio
     [GeneratedRegex(@"\d[\d\s\u00A0]*(?:[.,]\d+)?")]
     private static partial Regex Amounts();
 
-    private readonly record struct CatalogRef(ImmoKind Kind, int Page);
+    private readonly record struct CatalogRef(ImmoType Type, int Page);
 
     private readonly record struct ComplexRef(string Slug, string Id);
 }

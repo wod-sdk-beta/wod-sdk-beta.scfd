@@ -74,11 +74,11 @@ internal static partial class PostTagsValidation
         }
 
         string subjectType = answer.SubjectType.ToString().ToLowerInvariant();
-        string timeframe = answer.Timeframe.ToString().ToLowerInvariant();
+        string timeframe = answer.TimeframeType.ToString().ToLowerInvariant();
         if (answer.SubjectType == PostSubjectType.Unsure && !flags.Any(flag => flag.Field == "subjectType"))
             flags.Add(new("subjectType", "the model chose unsure", null));
-        if (answer.Timeframe == PostTimeframe.Unsure && !flags.Any(flag => flag.Field == "timeframe"))
-            flags.Add(new("timeframe", "the model chose unsure", null));
+        if (answer.TimeframeType == PostTimeframeType.Unsure && !flags.Any(flag => flag.Field == "timeframeType"))
+            flags.Add(new("timeframeType", "the model chose unsure", null));
 
         string? language = answer.Language?.Trim().ToLowerInvariant();
         decimal confidence = double.IsFinite(answer.Confidence) ? Math.Round((decimal)Math.Clamp(answer.Confidence, 0, 1), 3) : 0;

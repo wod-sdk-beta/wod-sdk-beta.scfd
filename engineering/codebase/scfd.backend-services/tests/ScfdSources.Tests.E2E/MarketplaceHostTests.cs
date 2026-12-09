@@ -74,7 +74,7 @@ public sealed class MarketplaceHostTests
             delivery.GetProperty("context").GetProperty("catalog").GetString().Should().Be("haven-rent-res");
             delivery.GetProperty("context").GetProperty("search").GetString().Should().Be("apartments-rent");
             var post = delivery.GetProperty("data");
-            post.GetProperty("base").GetProperty("kind").GetString().Should().Be("listing");
+            post.GetProperty("base").GetProperty("type").GetString().Should().Be("listing");
             var link = post.GetProperty("links").EnumerateArray().Single();
             link.GetProperty("url").GetString().Should().StartWith("https://www.olx.uz/d/obyavlenie/");
             link.GetProperty("externalKey").GetString().Should().BeOneOf("Ab12", "Cd34");
@@ -150,8 +150,8 @@ public sealed class MarketplaceHostTests
         var postSourceId = searches.Single(row => row.GetProperty("key").GetString() == "birbir-apartments-rent").GetProperty("postSourceId").GetGuid();
         var capabilities = await Data(await admin.GetAsync($"/api/post-sources/{postSourceId}/capabilities"));
 
-        capabilities.GetProperty("configuration").GetProperty("readiness").GetString().Should().Be("configurationRequired");
-        capabilities.GetProperty("workKinds").GetArrayLength().Should().Be(0);
+        capabilities.GetProperty("configuration").GetProperty("readinessType").GetString().Should().Be("configurationRequired");
+        capabilities.GetProperty("workTypes").GetArrayLength().Should().Be(0);
         var registrySchema = capabilities.GetProperty("configuration").GetProperty("sourceFieldsSchema").GetProperty("properties");
         registrySchema.GetProperty("schema").GetProperty("const").GetString().Should().Be("birbir.ad.v1");
 
@@ -161,13 +161,13 @@ public sealed class MarketplaceHostTests
         var stagesUrl = $"/api/pipelines/{pipelineId}/stages";
         var stages = await Data(await admin.GetAsync(stagesUrl));
 
-        stages.EnumerateArray().Select(stage => stage.GetProperty("kind").GetString()).Should()
+        stages.EnumerateArray().Select(stage => stage.GetProperty("type").GetString()).Should()
             .Equal("postPreviewCapture", "postFollowUpCapture", "postContentProcessing");
-        (await Data(await admin.PutAsJsonAsync(stagesUrl, new { kind = "postFollowUpCapture", mode = "manual", isEnabled = false,
+        (await Data(await admin.PutAsJsonAsync(stagesUrl, new { type = "postFollowUpCapture", modeType = "manual", isEnabled = false,
             stage = new { batchSize = 1 } }))).GetBoolean().Should().BeTrue();
 
         await RunAsync(admin, host.Services, pipelineId.ToString(), "postPreviewCapture");
-        var discoveries = await Data(await admin.GetAsync($"/api/pipelines/{pipelineId}/discoveries?state=pending"));
+        var discoveries = await Data(await admin.GetAsync($"/api/pipelines/{pipelineId}/discoveries?status=pending"));
 
         discoveries.EnumerateArray().Single().GetProperty("externalKey").GetString().Should().Be("1842");
 
@@ -178,7 +178,7 @@ public sealed class MarketplaceHostTests
         var post = page.GetProperty("data").EnumerateArray().Single().GetProperty("data");
         var link = post.GetProperty("links").EnumerateArray().Single();
         link.GetProperty("externalKey").GetString().Should().Be("1842");
-        post.GetProperty("base").GetProperty("kind").GetString().Should().Be("listing");
+        post.GetProperty("base").GetProperty("type").GetString().Should().Be("listing");
         var envelope = link.GetProperty("sourceFields");
         envelope.GetProperty("schema").GetString().Should().Be("birbir.ad.v1");
         var fields = envelope.GetProperty("fields");
@@ -188,7 +188,7 @@ public sealed class MarketplaceHostTests
         declaredFields.GetProperty("additionalProperties").GetBoolean().Should().BeFalse();
         declaredFields.GetProperty("properties").GetProperty("title").GetProperty("maxLength").GetInt32().Should().Be(500);
         fields.GetProperty("priceAmount").GetDecimal().Should().Be(450.75m);
-        fields.GetProperty("currency").GetString().Should().Be("USD");
+        fields.GetProperty("currencyType").GetString().Should().Be("USD");
         fields.GetProperty("areaSquareMetres").GetDecimal().Should().Be(74.5m);
         fields.GetProperty("roomCount").GetInt32().Should().Be(3);
         fields.GetProperty("floor").ValueKind.Should().Be(JsonValueKind.Null);
@@ -229,7 +229,7 @@ public sealed class MarketplaceHostTests
 
         var replay = await RunAsync(client, host.Services, pipelineId, "postContentProcessing");
 
-        replay.GetProperty("completionReason").GetString().Should().Be("noItems");
+        replay.GetProperty("completionReasonType").GetString().Should().Be("noItems");
     }
 
     [Fact]
@@ -243,7 +243,7 @@ public sealed class MarketplaceHostTests
         var sources = await Data(await admin.GetAsync("/api/post-sources/catalog"));
         var entry = sources.EnumerateArray().Single(row => row.GetProperty("key").GetString() == "marketplace.salomuy_uz");
 
-        entry.GetProperty("state").GetString().Should().Be("new");
+        entry.GetProperty("status").GetString().Should().Be("new");
         entry.GetProperty("name").GetString().Should().Be("SalomUy");
 
         var setup = await Data(await admin.PostAsJsonAsync("/api/marketplace/listings/setup", new { shouldIssueKey = true }));
@@ -268,9 +268,9 @@ public sealed class MarketplaceHostTests
         link.GetProperty("url").GetString().Should().Be(SalomUyListingUrl);
         native.GetProperty("schema").GetString().Should().Be("salomuy.ad.v1");
         native.GetProperty("fields").GetProperty("publishedOn").GetString().Should().Be("2026-11-28");
-        listing.GetProperty("property").GetProperty("kind").GetString().Should().Be("apartment");
-        listing.GetProperty("property").GetProperty("marketSegment").GetString().Should().Be("resale");
-        listing.GetProperty("offers")[0].GetProperty("transaction").GetString().Should().Be("sale");
+        listing.GetProperty("property").GetProperty("type").GetString().Should().Be("apartment");
+        listing.GetProperty("property").GetProperty("marketSegmentType").GetString().Should().Be("resale");
+        listing.GetProperty("offers")[0].GetProperty("transactionType").GetString().Should().Be("sale");
     }
 
     private static async Task<WebApplication> StartAsync(IPageFetcher fetcher)
@@ -300,9 +300,9 @@ public sealed class MarketplaceHostTests
     }
 
     /// <summary>Queues one capture and works it to completion; OLX's step pace spaces the reads, so idle turns wait briefly.</summary>
-    private static async Task<JsonElement> RunAsync(HttpClient client, IServiceProvider services, string pipelineId, string kind = "capture")
+    private static async Task<JsonElement> RunAsync(HttpClient client, IServiceProvider services, string pipelineId, string type = "capture")
     {
-        var run = await Data(await client.PostAsJsonAsync("/api/runs", new { pipelineId, kind }));
+        var run = await Data(await client.PostAsJsonAsync("/api/runs", new { pipelineId, type }));
         string runUrl = $"/api/runs/{run.GetProperty("id").GetString()}";
         await using var scope = services.CreateAsyncScope();
         var engine = scope.ServiceProvider.GetRequiredService<ScfdEngine>();
@@ -357,7 +357,7 @@ public sealed class MarketplaceHostTests
         {
             string url = request.Uri.AbsoluteUri;
             Requests.Add(url);
-            request.RobotsPolicy.Should().Be(RobotsPolicy.Obey);
+            request.RobotsPolicyType.Should().Be(RobotsPolicyType.Obey);
 
             string body = url switch
             {
@@ -382,7 +382,7 @@ public sealed class MarketplaceHostTests
 
             return Task.FromResult(new FetchResponse
             {
-                Outcome = FetchOutcome.Ok,
+                OutcomeType = FetchOutcomeType.Ok,
                 Document = new()
                 {
                     RequestUrl = request.Uri, FinalUrl = request.Uri, StatusCode = 200, ContentType = "text/html",
@@ -401,7 +401,7 @@ public sealed class MarketplaceHostTests
         {
             var url = request.Uri.AbsoluteUri;
             Requests.Add(url);
-            request.RobotsPolicy.Should().Be(RobotsPolicy.Obey);
+            request.RobotsPolicyType.Should().Be(RobotsPolicyType.Obey);
             request.DestinationPolicy!.IsAllowed(new Uri(BirBirSourceAdapter.RentalCatalog + "?page=2")).Should().BeFalse();
             var body = url switch
             {
@@ -428,7 +428,7 @@ public sealed class MarketplaceHostTests
             var bytes = Encoding.UTF8.GetBytes(body);
             return Task.FromResult(new FetchResponse
             {
-                Outcome = FetchOutcome.Ok,
+                OutcomeType = FetchOutcomeType.Ok,
                 Document = new()
                 {
                     RequestUrl = request.Uri, FinalUrl = request.Uri, StatusCode = 200, ContentType = "text/html",
@@ -444,7 +444,7 @@ public sealed class MarketplaceHostTests
         public Task<FetchResponse> FetchAsync(FetchRequest request, CancellationToken cancellationToken = default)
         {
             request.Uri.IdnHost.Should().Be(JoymeeSourceAdapter.Host);
-            request.RobotsPolicy.Should().Be(RobotsPolicy.Obey);
+            request.RobotsPolicyType.Should().Be(RobotsPolicyType.Obey);
             var body = request.Uri.AbsolutePath switch
             {
                 "/api/v1/announcement/" => """{"page":1,"results":[{"id":1842},{"id":1843}],"next":null}""",
@@ -461,7 +461,7 @@ public sealed class MarketplaceHostTests
             byte[] bytes = Encoding.UTF8.GetBytes(body);
             return Task.FromResult(new FetchResponse
             {
-                Outcome = FetchOutcome.Ok,
+                OutcomeType = FetchOutcomeType.Ok,
                 ResourceUsage = new() { Requests = 1, Bytes = bytes.Length },
                 Document = new()
                 {
@@ -481,7 +481,7 @@ public sealed class MarketplaceHostTests
             lock (Calls)
                 Calls.Add(request.Uri);
 
-            request.RobotsPolicy.Should().Be(RobotsPolicy.Obey);
+            request.RobotsPolicyType.Should().Be(RobotsPolicyType.Obey);
             string html;
             if (!request.Uri.AbsolutePath.Contains("/d/", StringComparison.Ordinal))
             {
@@ -503,7 +503,7 @@ public sealed class MarketplaceHostTests
             byte[] bytes = Encoding.UTF8.GetBytes(html);
             return Task.FromResult(new FetchResponse
             {
-                Outcome = FetchOutcome.Ok,
+                OutcomeType = FetchOutcomeType.Ok,
                 ResourceUsage = new() { Requests = 1, Bytes = bytes.Length },
                 Document = new()
                 {

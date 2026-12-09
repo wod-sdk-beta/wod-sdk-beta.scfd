@@ -21,6 +21,6 @@ public interface IInstagramMediaBroker
     /// <param name="cancellationToken">Cancels the request.</param>
     Task<InstagramMediaPage> ReadTracedAsync(string username, int pageSize, string? after, IStepContext context, CancellationToken cancellationToken)
         => context.RunOperationAsync("fetch", () => ReadAsync(username, pageSize, after, cancellationToken),
-            result => new(result.Outcome == FetchOutcome.Ok ? StepOperationStatus.Completed : StepOperationStatus.Failed, Input: 1,
-                Output: result.Media.Count, HttpStatus: result.HttpStatus, Message: result.Outcome.ToString()));
+            result => new(result.OutcomeType == FetchOutcomeType.Ok ? StepOperationStatus.Completed : StepOperationStatus.Failed, Input: 1,
+                Output: result.Media.Count, HttpStatus: result.HttpStatus, Message: result.OutcomeType.ToString()));
 }

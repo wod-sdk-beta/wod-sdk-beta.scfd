@@ -35,7 +35,7 @@ internal static class PostgresSubjectReadRepository
     private const string DomainFilter =
         "(CAST(@domain AS text) IS NULL OR {0}=@domain OR left({0},length(@domain)+1)=@domain || '/')";
 
-    private const string OccurrenceColumns = "o.id,o.label,o.starts,o.ends,o.precision,o.certainty,o.is_predicted,o.status,o.place::text";
+    private const string OccurrenceColumns = "o.id,o.label,o.starts,o.ends,o.precision_level,o.certainty_type,o.is_predicted,o.status,o.place::text";
 
     /// <summary>Reads a subject, following merges to the one that stays; null when there is no such subject.</summary>
     internal static async Task<SubjectEntity?> ResolveAsync(NpgsqlConnection connection, Guid subjectId, CancellationToken ct)
@@ -55,7 +55,7 @@ internal static class PostgresSubjectReadRepository
         var hits = new List<SubjectHit>();
         await using var command = connection.Command(null, $"""
             SELECT * FROM (
-                SELECT e.id,e.subject_type,e.name,e.aliases,e.primary_domain,e.status,e.cadence,e.last_seen_at,
+                SELECT e.id,e.subject_type,e.name,e.aliases,e.primary_domain,e.status,e.cadence_type,e.last_seen_at,
                     CASE WHEN CAST(@text AS text) IS NULL THEN NULL ELSE GREATEST(
                         COALESCE((SELECT max(GREATEST(similarity(e.name_key,k),word_similarity(k,e.name_key))) FROM unnest(CAST(@keys AS text[])) k),0),
                         COALESCE((SELECT max(GREATEST(similarity(a,k),word_similarity(k,a))) FROM unnest(e.alias_keys) a,unnest(CAST(@keys AS text[])) k),0),
@@ -139,7 +139,7 @@ internal static class PostgresSubjectReadRepository
         var posts = new List<(SubjectPostModel, string)>();
         await using var command = connection.Command(null, $"""
             SELECT * FROM (
-                SELECT r.post_id,r.role,r.updates,r.occurrence_id,{PostYear} AS year,p.base->>'title' AS title,l.url,l.post_source_id,
+                SELECT r.post_id,r.role_type,r.updates,r.occurrence_id,{PostYear} AS year,p.base->>'title' AS title,l.url,l.post_source_id,
                     COALESCE(s.display_name,s.handle) AS source,p.base->'postedAt'->>'value' AS posted,p.first_seen_at,r.created_at,
                     COALESCE(NULLIF(p.base->'postedAt'->>'value',''),to_char(p.first_seen_at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS'))
                         COLLATE "C" AS sort_key
@@ -149,7 +149,7 @@ internal static class PostgresSubjectReadRepository
                     ORDER BY COALESCE(l.id::text=COALESCE(p.field_prov->>'title',p.field_prov->>'text'),false) DESC,l.retired_at IS NULL DESC,
                         l.first_seen_at,l.id LIMIT 1) l ON true
                 LEFT JOIN scfd.post_sources s ON s.id=l.post_source_id
-                WHERE r.subject_id=@subject AND (CAST(@role AS text) IS NULL OR r.role=@role)) x
+                WHERE r.subject_id=@subject AND (CAST(@role AS text) IS NULL OR r.role_type=@role)) x
             WHERE (CAST(@year AS integer) IS NULL OR x.year=@year)
               AND (CAST(@key AS text) IS NULL OR (x.sort_key,x.post_id) < (CAST(@key AS text) COLLATE "C",@post))
             ORDER BY x.sort_key DESC,x.post_id DESC LIMIT @limit
@@ -158,8 +158,8 @@ internal static class PostgresSubjectReadRepository
         while (await reader.ReadAsync(ct))
             posts.Add((new SubjectPostModel
             {
-                PostId = reader.GetGuid(0), Role = SubjectJson.Read<SubjectRole>(reader.GetString(1)),
-                Updates = [.. reader.GetFieldValue<string[]>(2).Select(SubjectJson.Read<SubjectPostUpdate>)],
+                PostId = reader.GetGuid(0), RoleType = SubjectJson.Read<SubjectRoleType>(reader.GetString(1)),
+                Updates = [.. reader.GetFieldValue<string[]>(2).Select(SubjectJson.Read<SubjectPostUpdateType>)],
                 OccurrenceId = reader.IsDBNull(3) ? null : reader.GetGuid(3), Year = reader.GetInt32(4), Title = Text(reader, 5),
                 Link = Text(reader, 6), PostSourceId = reader.IsDBNull(7) ? null : reader.GetGuid(7), PostSource = Text(reader, 8),
                 PostedAt = Text(reader, 9), FirstSeenAtUtc = reader.GetFieldValue<DateTimeOffset>(10), BoundAtUtc = reader.GetFieldValue<DateTimeOffset>(11),
@@ -174,13 +174,13 @@ internal static class PostgresSubjectReadRepository
     {
         var entries = new List<SubjectCalendarEntryModel>();
         await using var command = connection.Command(null, $"""
-            SELECT {OccurrenceColumns},e.id,e.subject_type,e.name,e.primary_domain,e.cadence,
+            SELECT {OccurrenceColumns},e.id,e.subject_type,e.name,e.primary_domain,e.cadence_type,
                 (SELECT count(*) FROM scfd.subject_relations r {LivePost} WHERE r.occurrence_id=o.id)
             FROM scfd.subject_occurrences o JOIN scfd.subjects e ON e.id=o.subject_id
             WHERE e.merged_into IS NULL AND (CAST(@type AS text) IS NULL OR e.subject_type=@type)
               AND {string.Format(CultureInfo.InvariantCulture, DomainFilter, "e.primary_domain")}
               AND o.starts<=@to
-              AND COALESCE(o.ends,CASE o.precision
+              AND COALESCE(o.ends,CASE o.precision_level
                   WHEN 'year' THEN make_date(CAST(extract(year FROM o.starts) AS integer),12,31)
                   WHEN 'month' THEN CAST(date_trunc('month',CAST(o.starts AS timestamp)) + interval '1 month' - interval '1 day' AS date)
                   ELSE o.starts END)>=@from
@@ -191,7 +191,7 @@ internal static class PostgresSubjectReadRepository
             entries.Add(new SubjectCalendarEntryModel
             {
                 Occurrence = Occurrence(reader), SubjectId = reader.GetGuid(9), SubjectType = SubjectJson.Read<SubjectType>(reader.GetString(10)), Name = reader.GetString(11),
-                PrimaryDomain = Text(reader, 12), Cadence = SubjectJson.Read<Cadence>(reader.GetString(13)), Posts = reader.GetInt64(14),
+                PrimaryDomain = Text(reader, 12), CadenceType = SubjectJson.Read<CadenceType>(reader.GetString(13)), Posts = reader.GetInt64(14),
             });
 
         return entries;
@@ -221,7 +221,7 @@ internal static class PostgresSubjectReadRepository
                 EventId = reader.GetGuid(2), Type = SubjectJson.Read<SubjectEventType>(reader.GetString(3)), OccurredAtUtc = reader.GetFieldValue<DateTimeOffset>(4), 
                 SubjectId = reader.GetGuid(5), SubjectType = SubjectJson.Read<SubjectType>(reader.GetString(6)), PrimaryDomain = Text(reader, 7),
                 OccurrenceId = reader.IsDBNull(8) ? null : reader.GetGuid(8), PostId = reader.IsDBNull(9) ? null : reader.GetGuid(9),
-                Name = payload.Name ?? "", Status = payload.Status ?? SubjectStatus.Active, Cadence = payload.Cadence ?? Cadence.Unknown, Occurrence = payload.Occurrence,
+                Name = payload.Name ?? "", Status = payload.Status ?? SubjectStatus.Active, CadenceType = payload.CadenceType ?? CadenceType.Unknown, Occurrence = payload.Occurrence,
                 Previous = payload.Previous, Updates = payload.Updates ?? [], RelatedSubjectId = payload.RelatedSubjectId,
                 ReplacesOccurrenceId = payload.ReplacesOccurrenceId,
             }));
@@ -234,7 +234,7 @@ internal static class PostgresSubjectReadRepository
     private static OccurrenceModel Occurrence(NpgsqlDataReader reader) => new()
     {
         Id = reader.GetGuid(0), Label = reader.GetString(1), Starts = reader.GetFieldValue<DateOnly>(2),
-        Ends = reader.IsDBNull(3) ? null : reader.GetFieldValue<DateOnly>(3), Precision = SubjectJson.Read<DatePrecision>(reader.GetString(4)), Certainty = SubjectJson.Read<DateCertainty>(reader.GetString(5)),
+        Ends = reader.IsDBNull(3) ? null : reader.GetFieldValue<DateOnly>(3), PrecisionLevel = SubjectJson.Read<DatePrecisionLevel>(reader.GetString(4)), CertaintyType = SubjectJson.Read<DateCertaintyType>(reader.GetString(5)),
         IsPredicted = reader.GetBoolean(6), Status = SubjectJson.Read<OccurrenceStatus>(reader.GetString(7)), Place = reader.IsDBNull(8) ? null : SubjectEventLog.Place(SubjectJson.Object(reader.GetString(8))),
     };
 
@@ -245,10 +245,10 @@ internal static class PostgresSubjectReadRepository
     {
         public string? Name { get; init; }
         public SubjectStatus? Status { get; init; }
-        public Cadence? Cadence { get; init; }
+        public CadenceType? CadenceType { get; init; }
         public OccurrenceModel? Occurrence { get; init; }
         public OccurrenceModel? Previous { get; init; }
-        public SubjectEventUpdate[]? Updates { get; init; }
+        public SubjectEventUpdateType[]? Updates { get; init; }
         public Guid? RelatedSubjectId { get; init; }
         public Guid? ReplacesOccurrenceId { get; init; }
     }

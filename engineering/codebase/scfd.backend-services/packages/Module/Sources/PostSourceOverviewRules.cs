@@ -13,10 +13,10 @@ internal static class PostSourceOverviewRules
     internal const int AttentionFailures = 3;
 
     /// <summary>Gets the fetch outcomes that count as a refusal or a challenge.</summary>
-    internal static IReadOnlySet<FetchOutcome> Refusals { get; } = new HashSet<FetchOutcome>
+    internal static IReadOnlySet<FetchOutcomeType> Refusals { get; } = new HashSet<FetchOutcomeType>
     {
-        FetchOutcome.Challenge, FetchOutcome.WaitingRoom, FetchOutcome.Blocked, FetchOutcome.RateLimited,
-        FetchOutcome.RobotsDisallowed, FetchOutcome.Restricted, FetchOutcome.LoginRequired,
+        FetchOutcomeType.Challenge, FetchOutcomeType.WaitingRoom, FetchOutcomeType.Blocked, FetchOutcomeType.RateLimited,
+        FetchOutcomeType.RobotsDisallowed, FetchOutcomeType.Restricted, FetchOutcomeType.LoginRequired,
     };
 
     /// <summary>Decides a source's state: needing attention while its host is paused, even with a run queued, since that
@@ -31,18 +31,18 @@ internal static class PostSourceOverviewRules
     /// <param name="sections">The source's sections.</param>
     /// <param name="stages">The source's available section stages, as the summary builds them
     /// (<see cref="PostSourceSummaryRules.Stage"/>).</param>
-    internal static PostSourceCollectionState State(bool runActive, PostSourceHealthModel health, PostSourcePostFollowUpCaptureModel? lastPostFollowUpCapture,
+    internal static PostSourceCollectionStatus State(bool runActive, PostSourceHealthModel health, PostSourcePostFollowUpCaptureModel? lastPostFollowUpCapture,
         IEnumerable<PostSourceSectionModel> sections, IEnumerable<PostSourceStageSummaryModel> stages)
     {
         if (health.PausedUntil is not null)
-            return PostSourceCollectionState.NeedsAttention;
+            return PostSourceCollectionStatus.NeedsAttention;
         if (runActive)
-            return PostSourceCollectionState.Collecting;
+            return PostSourceCollectionStatus.Collecting;
         if (health.ConsecutiveFailures >= AttentionFailures || lastPostFollowUpCapture?.Status == RunStatus.Failed
             || stages.Any(PostSourceSummaryRules.IsAttentionNeeded))
-            return PostSourceCollectionState.NeedsAttention;
+            return PostSourceCollectionStatus.NeedsAttention;
 
-        return sections.Any(section => section.IsCollecting) ? PostSourceCollectionState.Healthy : PostSourceCollectionState.Idle;
+        return sections.Any(section => section.IsCollecting) ? PostSourceCollectionStatus.Healthy : PostSourceCollectionStatus.Idle;
     }
 
     /// <summary>Returns the first moment the daily series counts: midnight UTC <see cref="PostSourceConstants.OverviewDays"/>
@@ -69,13 +69,13 @@ internal static class PostSourceOverviewRules
     /// <summary>Tells whether an active section has automatic collection or processing work.</summary>
     /// <param name="pipeline">The section's pipeline.</param>
     internal static bool IsCollecting(PipelineModel pipeline) =>
-        pipeline.State == PipelineState.Active && PostSourceCollectionSelection.Automatic(pipeline).Any();
+        pipeline.Status == PipelineStatus.Active && PostSourceCollectionSelection.Automatic(pipeline).Any();
 
     /// <summary>Returns the enabled schedule row of a work kind, or null when that work is off.</summary>
     /// <param name="pipeline">The pipeline.</param>
     /// <param name="kind">The work kind.</param>
-    internal static ScheduleModel? Enabled(PipelineModel pipeline, WorkKind kind) =>
-        pipeline.Schedules.FirstOrDefault(schedule => schedule.Kind == kind && schedule.IsEnabled);
+    internal static ScheduleModel? Enabled(PipelineModel pipeline, WorkType kind) =>
+        pipeline.Schedules.FirstOrDefault(schedule => schedule.Type == kind && schedule.IsEnabled);
 
     /// <summary>Builds a host's health from its stored state and the source's last refusal; a pause that has ended
     /// reads as none.</summary>
@@ -86,7 +86,7 @@ internal static class PostSourceOverviewRules
     internal static PostSourceHealthModel Health(string hostKey, HostState? host, PostSourceRefusalModel? refusal, DateTimeOffset now)
     {
         DateTimeOffset? pausedUntil = null;
-        FetchOutcome? reason = null;
+        FetchOutcomeType? reason = null;
         if (host?.PausedUntil is { } hostUntil && hostUntil > now)
             (pausedUntil, reason) = (hostUntil, HostOutcome(host) ?? LaneOutcome(host));
         if (host?.LanePausedUntil is { } laneUntil && laneUntil > now && (pausedUntil is null || laneUntil > pausedUntil))
@@ -97,7 +97,7 @@ internal static class PostSourceOverviewRules
             HostKey = hostKey,
             MinDelayMs = host?.MinDelayMs ?? PostSourceConstants.DefaultReadingDelayMs,
             PausedUntil = pausedUntil,
-            PauseReason = pausedUntil is null ? null : reason,
+            PauseReasonType = pausedUntil is null ? null : reason,
             ConsecutiveFailures = Math.Max(host?.Failures ?? 0, host?.LaneFailures ?? 0),
             LastRefusal = refusal,
         };
@@ -105,10 +105,10 @@ internal static class PostSourceOverviewRules
 
     /// <summary>Reads the fetch outcome a host stored as its pause reason, in the snake_case form or in the member name an older
     /// writer left; null when none is stored or the text names no outcome.</summary>
-    private static FetchOutcome? HostOutcome(HostState host) => SnakeCaseEnum<FetchOutcome>.ReadStored(host.PauseReason);
+    private static FetchOutcomeType? HostOutcome(HostState host) => SnakeCaseEnum<FetchOutcomeType>.ReadStored(host.PauseReason);
 
     /// <summary>Reads a lane's pause as the outcome that caused it: a lane backs off only for a challenge it recorded.</summary>
-    private static FetchOutcome? LaneOutcome(HostState host) => host.LaneReason is null ? null : FetchOutcome.Challenge;
+    private static FetchOutcomeType? LaneOutcome(HostState host) => host.LaneReason is null ? null : FetchOutcomeType.Challenge;
 
     /// <summary>Represents a host's stored pace, pause and failures, with the worst of its lanes.</summary>
     /// <param name="MinDelayMs">The least gap between requests.</param>

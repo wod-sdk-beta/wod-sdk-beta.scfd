@@ -89,33 +89,33 @@ public sealed partial class BirBirCaptureReader : ICaptureReader, IFetchDestinat
         var images = ReadImages(product);
         var currency = currencyCode switch
         {
-            "UZS" => BirBirCurrency.Uzs,
-            "USD" => BirBirCurrency.Usd,
-            _ => (BirBirCurrency?)null,
+            "UZS" => BirBirCurrencyType.Uzs,
+            "USD" => BirBirCurrencyType.Usd,
+            _ => (BirBirCurrencyType?)null,
         };
 
         var fields = new BirBirSourceFields
         {
             ExternalId = id,
             Url = document.FinalUrl.AbsoluteUri,
-            Locale = BirBirSourceFields.LocaleOf(document.FinalUrl),
+            LocaleType = BirBirSourceFields.LocaleOf(document.FinalUrl),
             Title = title,
             Description = BirBirSourceFields.ReadText(Text(product, "description")
                 ?? ElementText(html, "offer_description", "> p"), BirBirSourceFields.DescriptionLimit),
             PriceText = priceText ?? (amount is { } value && currency is not null
                 ? string.Create(CultureInfo.InvariantCulture, $"{value} {currencyCode}") : null),
             PriceAmount = amount,
-            Currency = currency,
-            Condition = Text(offer, "itemCondition") switch
+            CurrencyType = currency,
+            ConditionType = Text(offer, "itemCondition") switch
             {
-                "https://schema.org/NewCondition" => BirBirCondition.New,
-                "https://schema.org/UsedCondition" => BirBirCondition.Used,
+                "https://schema.org/NewCondition" => BirBirConditionType.New,
+                "https://schema.org/UsedCondition" => BirBirConditionType.Used,
                 _ => null,
             },
-            Availability = Text(offer, "availability") switch
+            AvailabilityType = Text(offer, "availability") switch
             {
-                "https://schema.org/InStock" => BirBirAvailability.InStock,
-                "https://schema.org/OutOfStock" => BirBirAvailability.OutOfStock,
+                "https://schema.org/InStock" => BirBirAvailabilityType.InStock,
+                "https://schema.org/OutOfStock" => BirBirAvailabilityType.OutOfStock,
                 _ => null,
             },
             AreaSquareMetres = PositiveDecimal(Feature(attributes, "Площадь", "Kvadrat")),
@@ -146,7 +146,7 @@ public sealed partial class BirBirCaptureReader : ICaptureReader, IFetchDestinat
             ["description"] = fields.Description,
             ["offers"] = new
             {
-                price = fields.PriceAmount, priceCurrency = fields.Currency is not null ? currencyCode : null,
+                price = fields.PriceAmount, priceCurrency = fields.CurrencyType is not null ? currencyCode : null,
                 seller = fields.SellerName is { } name ? new { name } : null,
                 areaServed = new { name = fields.LocationText ?? fields.City },
             },
@@ -157,10 +157,10 @@ public sealed partial class BirBirCaptureReader : ICaptureReader, IFetchDestinat
             RequestUrl = document.RequestUrl.AbsoluteUri, FinalUrl = document.FinalUrl.AbsoluteUri,
             HttpStatus = document.StatusCode, ContentType = document.ContentType, CapturedAtUtc = document.FetchedAtUtc,
             PublishedAtUtc = published, Body = document.Body,
-            Locale = fields.Locale == BirBirLocale.Uz ? "uz" : "ru",
+            Locale = fields.LocaleType == BirBirLocaleType.Uz ? "uz" : "ru",
             ContentProjection = sourceFields.GetRawText(),
             Structured = [listing, JsonSerializer.SerializeToElement(new { reader = "page", source = Key, sourceFields })],
-            Media = images.Select(url => new CaptureMedia { Kind = MediaKind.Image, Url = url }).ToArray(),
+            Media = images.Select(url => new CaptureMedia { Type = MediaType.Image, Url = url }).ToArray(),
         };
         return Result<CaptureReadResult>.Ok(new() { Captures = [capture], IsComplete = false });
     }

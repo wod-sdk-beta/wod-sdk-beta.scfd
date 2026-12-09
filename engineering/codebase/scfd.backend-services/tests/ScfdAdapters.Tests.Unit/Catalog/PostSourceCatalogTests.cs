@@ -1,6 +1,7 @@
 using AwesomeAssertions;
 using WoW.Two.Sdk.Beta.Be.Foundation.Results;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
+using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostSources.Enums;
 using WoW.Two.Sdk.Beta.Be.Scfd.Testing.Delivery;
 using WoW.Two.Sdk.Beta.Be.Scfd.Testing.Posts;
 using WoW.Two.Sdk.Beta.Be.Scfd.Testing.Registration;
@@ -25,7 +26,7 @@ public sealed class PostSourceCatalogTests
         var entries = Ocharo().Entries();
 
         entries.Should().HaveCount(67).And.OnlyContain(entry => entry.Key.StartsWith("ocharo.", StringComparison.Ordinal)
-            && entry.Catalog == "ocharo" && entry.Kind == CatalogKind.Events && entry.Channels >= 1 && entry.Hosts.Count >= 1);
+            && entry.Catalog == "ocharo" && entry.Type == CatalogType.Events && entry.Channels >= 1 && entry.Hosts.Count >= 1);
         entries.Select(entry => entry.Key).Should().Equal(collectible.OrderBy(publisher => publisher.Rank).Select(publisher => "ocharo." + publisher.Id));
         var planned = registry.PostPublishers.Except(collectible).Select(publisher => "ocharo." + publisher.Id);
         planned.Should().NotBeEmpty("the registry holds publishers nothing of which could run").And.NotIntersectWith(entries.Select(entry => entry.Key));
@@ -34,7 +35,7 @@ public sealed class PostSourceCatalogTests
         afisha.Channels.Should().Be(3);
         afisha.Hosts.Should().BeEquivalentTo(new[]
         {
-            new CatalogHost(PostSourceFamily.Site, "www.afisha.uz"), new CatalogHost(PostSourceFamily.Instagram, "afishauzb"),
+            new CatalogHost(PostSourceFamily.Page, "www.afisha.uz"), new CatalogHost(PostSourceFamily.Instagram, "afishauzb"),
         });
         entries.Where(entry => entry.Hosts.Any(host => host.Family == PostSourceFamily.Instagram)).Should().NotBeEmpty("an Instagram publisher is an entry too");
     }
@@ -46,12 +47,12 @@ public sealed class PostSourceCatalogTests
 
         entries.Select(entry => entry.Key).Should().Equal("marketplace.olx_uz", "marketplace.joymee_uz", "marketplace.birbir_uz", "marketplace.domtut_uz",
             "marketplace.hata_uz", "marketplace.realting_uz", "marketplace.realt24_uz", "marketplace.salomuy_uz", "marketplace.etagi_tashkent", "marketplace.immo_uz");
-        entries.Should().OnlyContain(entry => entry.Catalog == "marketplace" && entry.Kind == CatalogKind.Listings);
+        entries.Should().OnlyContain(entry => entry.Catalog == "marketplace" && entry.Type == CatalogType.Listings);
         entries.Select(entry => entry.Channels).Should().Equal(10, 2, 2, 1, 1, 2, 2, 1, 2, 2);
-        entries.Single(entry => entry.Key == "marketplace.olx_uz").Hosts.Should().Equal([new CatalogHost(PostSourceFamily.Site, "www.olx.uz")]);
+        entries.Single(entry => entry.Key == "marketplace.olx_uz").Hosts.Should().Equal([new CatalogHost(PostSourceFamily.Page, "www.olx.uz")]);
         entries.Single(entry => entry.Key == "marketplace.birbir_uz").Hosts.Should().BeEquivalentTo(
         [
-            new CatalogHost(PostSourceFamily.Manual, BirBirSourceAdapter.Host), new CatalogHost(PostSourceFamily.Site, BirBirSourceAdapter.Host),
+            new CatalogHost(PostSourceFamily.Manual, BirBirSourceAdapter.Host), new CatalogHost(PostSourceFamily.Page, BirBirSourceAdapter.Host),
         ], "BirBir's import and collection variants are two sources of one entry");
     }
 

@@ -47,6 +47,6 @@ tags subscriptions and later steps rely on — subject type, IAB domains, open E
   A changed `base` raises the revision and appends `post.changed`; identical tags write nothing.
 - No verdict: the overlay writes the tags and nothing that judges them. Relevance is each subscriber's call from the
   tags (`engineering/development/post-tags.md` § No relevance verdict); the event kind is the PostExtraction lane's
-  overlay (`PostEnvelope.EventKind`).
+  overlay (`PostEnvelope.FormatType`).
 - Comparison: this lane compares nothing with a delivery filter; the Delivery lane's `subscriptions diff` does
   (`ISubscriptionOperationsBroker.DiffAsync`, `engineering/development/subscription-selectors.md` § Diff).

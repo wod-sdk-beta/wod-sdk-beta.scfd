@@ -1,6 +1,6 @@
 import type { RunModel } from './EngineModels';
 import type { ScheduleModel } from './PipelineModel';
-import type { RunAttemptOutcome } from './WireVocabularies';
+import type { RunAttemptOutcomeType } from './WireVocabularies';
 
 /** Defines the pipeline stage kind. */
 export const PipelineStageKind = {
@@ -14,7 +14,7 @@ export const PipelineStageKind = {
 
 export type PipelineStageKind = (typeof PipelineStageKind)[keyof typeof PipelineStageKind];
 /** Defines the discovery state. */
-export const DiscoveryState = {
+export const DiscoveryStatus = {
   /** Refers to the pending state. */
   Pending: 'pending',
   /** Refers to the captured state. */
@@ -25,9 +25,9 @@ export const DiscoveryState = {
   Gone: 'gone',
 } as const;
 
-export type DiscoveryState = (typeof DiscoveryState)[keyof typeof DiscoveryState];
+export type DiscoveryStatus = (typeof DiscoveryStatus)[keyof typeof DiscoveryStatus];
 /** Defines how a Post Preview Capture stage walks its catalog: at its cursor, the whole catalog, or from the first page until a page holds nothing new. */
-export const DiscoveryWalk = {
+export const DiscoveryWalkType = {
   /** Refers to the resume walk. */
   Resume: 'resume',
   /** Refers to the full walk. */
@@ -36,13 +36,13 @@ export const DiscoveryWalk = {
   New: 'new',
 } as const;
 
-export type DiscoveryWalk = (typeof DiscoveryWalk)[keyof typeof DiscoveryWalk];
+export type DiscoveryWalkType = (typeof DiscoveryWalkType)[keyof typeof DiscoveryWalkType];
 
 export interface PipelineStageOptions {
   /** The number of items in a batch for Post FollowUp Capture or Post Content Processing. */
   readonly batchSize: number;
   /** Post Preview Capture rows only; absent means `resume`. */
-  readonly walk?: DiscoveryWalk;
+  readonly walkType?: DiscoveryWalkType;
   /** The gap in milliseconds between request starts for Post Preview Capture or Post FollowUp Capture. Omit it to use the host's pace. */
   readonly gapMs?: number;
   /** The number of items a Post FollowUp Capture run fetches at once. Omit it to fetch one at a time. */
@@ -60,7 +60,7 @@ export interface PipelineStageOptions {
 export interface PipelineStageModel {
   /** Why the selected processor cannot run yet; configuration remains editable. */
   readonly readinessError?: string | null;
-  readonly kind: PipelineStageKind;
+  readonly type: PipelineStageKind;
   readonly catalog?: { readonly label: string; readonly url: string; readonly key?: string };
   readonly isAvailable: boolean;
   readonly schedule?: ScheduleModel;
@@ -84,7 +84,7 @@ export interface PipelineDiscoveryModel {
   readonly publishedAtUtc?: string;
   readonly lastSeenAtUtc: string;
   readonly catalogUrl: string;
-  readonly state: DiscoveryState;
+  readonly status: DiscoveryStatus;
   readonly nextDetailAtUtc: string;
   readonly postId?: string;
   readonly nativeFields?: Readonly<Record<string, unknown>>;
@@ -97,7 +97,7 @@ export interface RunAttemptModel {
   readonly attempt: number;
   readonly startedAtUtc: string;
   readonly finishedAtUtc?: string;
-  readonly outcome?: RunAttemptOutcome;
+  readonly outcomeType?: RunAttemptOutcomeType;
   readonly message?: string;
   readonly retryAtUtc?: string;
   readonly httpStatus?: number;

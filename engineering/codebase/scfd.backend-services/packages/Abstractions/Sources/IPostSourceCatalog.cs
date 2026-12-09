@@ -1,4 +1,5 @@
 using WoW.Two.Sdk.Beta.Be.Foundation.Results;
+using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostSources.Enums;
 
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Sources;
 
@@ -43,7 +44,7 @@ public sealed record CatalogEntry
     public string? Description { get; init; }
 
     /// <summary>Gets what the entry collects.</summary>
-    public required CatalogKind Kind { get; init; }
+    public required CatalogType Type { get; init; }
 
     /// <summary>Gets the hosts the entry's sources read, one per family and handle.</summary>
     public required IReadOnlyList<CatalogHost> Hosts { get; init; }
@@ -53,7 +54,7 @@ public sealed record CatalogEntry
 }
 
 /// <summary>Refers to what a catalog entry collects.</summary>
-public enum CatalogKind
+public enum CatalogType
 {
     /// <summary>Events, such as an event publisher's listings.</summary>
     Events,

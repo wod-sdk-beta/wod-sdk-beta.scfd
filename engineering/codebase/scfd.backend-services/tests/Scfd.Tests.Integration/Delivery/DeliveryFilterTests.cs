@@ -24,7 +24,7 @@ public sealed class DeliveryFilterTests
     {
         await using var host = await PostHost.StartAsync();
         await using var filtered = Open(host, new TitleFilter());
-        var subscription = PostHost.Value(await filtered.Delivery.SubscribeAsync(Declaration(host) with { Backfill = BackfillMode.None }));
+        var subscription = PostHost.Value(await filtered.Delivery.SubscribeAsync(Declaration(host) with { BackfillModeType = BackfillModeType.None }));
         var unfiltered = PostHost.Value(await host.Delivery.SubscribeAsync(Declaration(host) with { FilterKey = null }));
         var concert = PostStoreTests.Capture(host, "concert", "A concert with live music.");
         var excluded = PostHost.Value(await filtered.Posts.SaveCaptureAsync(host.PostSourceId, null, concert,
@@ -151,7 +151,7 @@ public sealed class DeliveryFilterTests
         PostHost.Value(await host.Posts.SaveCaptureAsync(host.PostSourceId, null, changed,
             PostStoreTests.Envelope("Fashion market updated", changed.ContentProjection)));
         PostHost.Value(await host.Posts.ObserveLinkAsync(host.PostSourceId,
-            new LinkObservation { ExternalKey = original.ExternalKey, Signal = LinkSignal.StrongNegative, Reason = "direct_410", HttpStatus = 410 }));
+            new LinkObservation { ExternalKey = original.ExternalKey, SignalType = LinkSignalType.StrongNegative, Reason = "direct_410", HttpStatus = 410 }));
         host.Clock.Advance(TimeSpan.FromHours(1));
         PostHost.Value(await host.Posts.SaveCaptureAsync(host.PostSourceId, null,
             changed with { CapturedAtUtc = host.Clock.GetUtcNow() }, PostStoreTests.Envelope("Fashion market updated", changed.ContentProjection)));
@@ -160,8 +160,8 @@ public sealed class DeliveryFilterTests
 
         page.Data.Select(item => item.Type).Should().Equal(DeliveryEventType.PostNew, DeliveryEventType.LinkState, DeliveryEventType.PostChanged);
         page.Data.Should().OnlyContain(item => item.PostId == saved.Post.Id);
-        page.Data[1].Data!.Value.GetProperty("state").GetString().Should().Be("gone");
-        page.Data[2].Data!.Value.GetProperty("state").GetString().Should().Be("live");
+        page.Data[1].Data!.Value.GetProperty("status").GetString().Should().Be("gone");
+        page.Data[2].Data!.Value.GetProperty("status").GetString().Should().Be("live");
         PostHost.Value(await host.Delivery.GetSubscriptionAsync(subscription.Id)).FilterKey.Should().Be(FilterKey);
         (await host.ScalarAsync<long>("SELECT count(*) FROM scfd.captures")).Should().Be(3);
     }
@@ -180,7 +180,7 @@ public sealed class DeliveryFilterTests
         PostHost.Value(await filtered.Posts.SaveCaptureAsync(host.PostSourceId, null, changed,
             PostStoreTests.Envelope("Concert", changed.ContentProjection)));
         PostHost.Value(await filtered.Posts.ObserveLinkAsync(host.PostSourceId,
-            new LinkObservation { ExternalKey = capture.ExternalKey, Signal = LinkSignal.StrongNegative, Reason = "direct_410", HttpStatus = 410 }));
+            new LinkObservation { ExternalKey = capture.ExternalKey, SignalType = LinkSignalType.StrongNegative, Reason = "direct_410", HttpStatus = 410 }));
         var survivorCapture = PostStoreTests.Capture(host, "survivor", "Another concert announcement.");
         var survivor = PostHost.Value(await filtered.Posts.SaveCaptureAsync(host.PostSourceId, null, survivorCapture,
             PostStoreTests.Envelope("Another concert", survivorCapture.ContentProjection)));

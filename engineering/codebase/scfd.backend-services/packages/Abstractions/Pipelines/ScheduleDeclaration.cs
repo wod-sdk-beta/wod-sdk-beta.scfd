@@ -4,10 +4,10 @@ namespace WoW.Two.Sdk.Beta.Be.Scfd.Pipelines;
 public sealed record ScheduleDeclaration
 {
     /// <summary>Gets the scheduled work kind.</summary>
-    public required WorkKind Kind { get; init; }
+    public required WorkType Type { get; init; }
 
     /// <summary>Gets how the row decides when its work is due.</summary>
-    public required ScheduleMode Mode { get; init; }
+    public required ScheduleModeType ModeType { get; init; }
 
     /// <summary>Gets the fixed interval or the lower bound of the adaptive interval.</summary>
     public TimeSpan? Every { get; init; }

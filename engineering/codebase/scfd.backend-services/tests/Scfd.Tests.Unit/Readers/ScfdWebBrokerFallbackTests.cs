@@ -9,6 +9,7 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Steps;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources.Challenges;
 using WoW.Two.Sdk.Beta.Be.Scfd.Collection.DependencyInjection;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources.Fetching;
+using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostSources.Enums;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources.Readers;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources.Rendering;
 
@@ -27,7 +28,7 @@ public sealed class ScfdWebBrokerFallbackTests
         StepResult result = await RunDetailAsync<NamedReader>(Document("<html><body><h1>News</h1><p>Unrelated story.</p></body></html>",
             "https://named.example/news/1"));
 
-        result.Outcome.Should().Be(FetchOutcome.Unrecognized);
+        result.OutcomeType.Should().Be(FetchOutcomeType.Unrecognized);
         result.Captures.Should().BeEmpty();
     }
 
@@ -36,7 +37,7 @@ public sealed class ScfdWebBrokerFallbackTests
     {
         StepResult result = await RunDetailAsync<NamedReader>(Document("<html><body><h1>Fair</h1></body></html>", Event));
 
-        result.Outcome.Should().Be(FetchOutcome.Ok);
+        result.OutcomeType.Should().Be(FetchOutcomeType.Ok);
         result.Captures.Should().ContainSingle().Which.ExternalKey.Should().Be("named-1");
     }
 
@@ -50,7 +51,7 @@ public sealed class ScfdWebBrokerFallbackTests
 
         ChallengeVerdict? verdict = provider.GetRequiredService<IChallengeDetector>().Detect(Probe("<html><head><title>Access denied</title></head></html>"));
 
-        verdict!.Outcome.Should().Be(FetchOutcome.Challenge);
+        verdict!.OutcomeType.Should().Be(FetchOutcomeType.Challenge);
         verdict.DetectorKey.Should().Be("named");
     }
 
@@ -129,14 +130,14 @@ public sealed class ScfdWebBrokerFallbackTests
     {
         public ChallengeVerdict? Detect(ChallengeProbe probe) =>
             probe.FinalUri.IdnHost == "named.example" && probe.Body.Contains("<title>Access denied</title>", StringComparison.Ordinal)
-                ? new() { Outcome = FetchOutcome.Challenge, Kind = ChallengeKind.CaptchaOther, DetectorKey = Key, Evidence = "named_title" }
+                ? new() { OutcomeType = FetchOutcomeType.Challenge, Type = ChallengeType.CaptchaOther, DetectorKey = Key, Evidence = "named_title" }
                 : null;
     }
 
     private sealed class Fetcher(FetchedDocument document) : IPageFetcher
     {
         public Task<FetchResponse> FetchAsync(FetchRequest request, CancellationToken cancellationToken = default) =>
-            Task.FromResult(new FetchResponse { Outcome = FetchOutcome.Ok, Document = document });
+            Task.FromResult(new FetchResponse { OutcomeType = FetchOutcomeType.Ok, Document = document });
     }
 
     private sealed class Context : IStepContext
@@ -147,8 +148,8 @@ public sealed class ScfdWebBrokerFallbackTests
             PostPublisherId = Guid.CreateVersion7(),
             Id = Guid.NewGuid(), Family = PostSourceFamily.Page, Handle = "named.example",
             Posture = default, Permission = default,
-            IsAiAllowed = false, RobotsPolicy = RobotsPolicy.Obey,
-            Authority = 50, RetentionClass = "default", CapabilityPolicy = new(), State = default,
+            IsAiAllowed = false, RobotsPolicyType = RobotsPolicyType.Obey,
+            Authority = 50, RetentionClass = "default", CapabilityPolicy = new(), Status = default,
             StateSinceUtc = DateTimeOffset.UnixEpoch, CreatedAtUtc = DateTimeOffset.UnixEpoch,
         };
         public HttpClient Http => throw new InvalidOperationException("The broker must use its policy-aware fetcher.");

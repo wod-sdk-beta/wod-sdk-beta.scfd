@@ -25,6 +25,7 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Tenants;
 using WoW.Two.Sdk.Beta.Be.Meta;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostPublishers.Models;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module.Registration;
+using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostSources.Enums;
 using WoW.Two.Sdk.Beta.Be.ScfdAdapters.Module.Ocharo;
 
 namespace ScfdSources.Tests.E2E;
@@ -64,10 +65,10 @@ public sealed class SubscriptionsVerbTests
         rows.Select(row => row.GetProperty("id").GetGuid()).Should().BeEquivalentTo([selector.Id, channel.Id]);
         var selectorRow = rows.Single(row => row.GetProperty("id").GetGuid() == selector.Id);
         selectorRow.GetProperty("tenant").GetString().Should().Be("ocharo");
-        selectorRow.GetProperty("kind").GetString().Should().Be("selector");
+        selectorRow.GetProperty("type").GetString().Should().Be("selector");
         selectorRow.GetProperty("name").GetString().Should().Be("ocharo-events");
         selectorRow.GetProperty("selectorVersion").GetInt32().Should().Be(1);
-        selectorRow.GetProperty("state").GetString().Should().Be("active");
+        selectorRow.GetProperty("status").GetString().Should().Be("active");
         rows.Single(row => row.GetProperty("id").GetGuid() == channel.Id).GetProperty("filterKey").GetString().Should().Be(FilterKey);
 
         var everyone = await world.RunAsync("list");
@@ -178,24 +179,24 @@ public sealed class SubscriptionsVerbTests
         var again = await world.RunAsync("state", "--subscription", "ocharo-events", "--tenant", "ocharo", "--state", "archived");
         var reactivated = await world.RunAsync("state", "--subscription", "ocharo-events", "--tenant", "ocharo", "--state", "active");
 
-        Last(suspended.Output).GetProperty("state").GetString().Should().Be("suspended");
+        Last(suspended.Output).GetProperty("status").GetString().Should().Be("suspended");
         suspended.Error.Should().Contain("active -> suspended");
-        Last(resumed.Output).GetProperty("state").GetString().Should().Be("active");
+        Last(resumed.Output).GetProperty("status").GetString().Should().Be("active");
         archived.Exit.Should().Be(0, archived.Error);
-        Last(archived.Output).GetProperty("state").GetString().Should().Be("archived");
+        Last(archived.Output).GetProperty("status").GetString().Should().Be("archived");
         again.Exit.Should().Be(0, "the same state answers unchanged");
         again.Error.Should().Contain("already archived");
         reactivated.Exit.Should().Be(1);
         reactivated.Error.Should().Contain("stays archived");
         reactivated.Output.Should().BeEmpty();
-        (await world.TextAsync("SELECT state FROM scfd.subscriptions WHERE id=@id", subscription.Id)).Should().Be("archived");
+        (await world.TextAsync("SELECT status FROM scfd.subscriptions WHERE id=@id", subscription.Id)).Should().Be("archived");
         (await world.RunAsync("selector", "--subscription", "ocharo-events", "--tenant", "ocharo", "--set", Json(world.OcharoLike()))).Exit
             .Should().Be(1, "an archived subscription keeps its selector");
 
         var retired = await world.RunAsync("state", "--subscription", channel.Id.ToString("D"), "--state", "archived");
 
         retired.Exit.Should().Be(0, retired.Error);
-        Last(retired.Output).GetProperty("kind").GetString().Should().Be("channel");
+        Last(retired.Output).GetProperty("type").GetString().Should().Be("channel");
         (await world.RunAsync("list", "--tenant", "ocharo")).Error.Should().Contain($"{channel.Id:D} channel - {FilterKey} archived");
     }
 
@@ -222,19 +223,19 @@ public sealed class SubscriptionsVerbTests
             "the filter-only posts come first, then the selector-only one, then the pending one");
 
         var beauty = items.Single(item => item.GetProperty("postId").GetGuid() == posts.Beauty);
-        (beauty.GetProperty("filter").GetString(), beauty.GetProperty("selector").GetString()).Should().Be(("yes", "noMatch"));
+        (beauty.GetProperty("filter").GetString(), beauty.GetProperty("selectorVerdictType").GetString()).Should().Be(("yes", "noMatch"));
         Texts(beauty.GetProperty("clauses")).Should().Equal("except:style-fashion/beauty");
         Texts(beauty.GetProperty("topics")).Should().Equal("cosmetics", "skin-care");
         var show = items.Single(item => item.GetProperty("postId").GetGuid() == posts.Show);
-        (show.GetProperty("filter").GetString(), show.GetProperty("selector").GetString()).Should().Be(("no", "match"));
+        (show.GetProperty("filter").GetString(), show.GetProperty("selectorVerdictType").GetString()).Should().Be(("no", "match"));
         Texts(show.GetProperty("clauses")).Should().Equal("type:event", "topic:fashion-show");
         show.GetProperty("title").GetString().Should().Be("Beauty expo");
         show.GetProperty("postSource").GetString().Should().Be("site/afisha.example");
         var build = items.Single(item => item.GetProperty("postId").GetGuid() == posts.Build);
-        (build.GetProperty("filter").GetString(), build.GetProperty("selector").GetString()).Should().Be(("yes", "noMatch"));
+        (build.GetProperty("filter").GetString(), build.GetProperty("selectorVerdictType").GetString()).Should().Be(("yes", "noMatch"));
         Texts(build.GetProperty("clauses")).Should().Equal("no-subject");
         var waiting = items[^1];
-        waiting.GetProperty("selector").GetString().Should().Be("pending");
+        waiting.GetProperty("selectorVerdictType").GetString().Should().Be("pending");
         Texts(waiting.GetProperty("clauses")).Should().Equal("untagged");
         diff.Error.Should().Contain("8 posts, 1 out of scope, 2 both, 2 filter only, 1 selector only, 1 neither, 1 pending")
             .And.Contain($"{posts.Beauty:D} filter yes selector noMatch [except:style-fashion/beauty]");
@@ -269,8 +270,8 @@ public sealed class SubscriptionsVerbTests
 
         held.Exit.Should().Be(0, held.Error);
         var week = Last(held.Output);
-        week.GetProperty("verdict").GetString().Should().Be("match");
-        week.GetProperty("held").GetString().Should().Be("held");
+        week.GetProperty("verdictType").GetString().Should().Be("match");
+        week.GetProperty("heldStatus").GetString().Should().Be("held");
         week.GetProperty("revision").GetInt32().Should().Be(1);
         Texts(week.GetProperty("clauses")).Should().Equal("type:event", "domain:style-fashion");
         week.GetProperty("context").EnumerateObject().ToDictionary(pair => pair.Name, pair => pair.Value.GetString())
@@ -282,17 +283,17 @@ public sealed class SubscriptionsVerbTests
 
         var beauty = Last((await world.RunAsync("explain", "--subscription", "ocharo-events", "--tenant", "ocharo", "--post", posts.Beauty.ToString("D"))).Output);
 
-        (beauty.GetProperty("verdict").GetString(), beauty.GetProperty("held").GetString()).Should().Be(("noMatch", "none"));
+        (beauty.GetProperty("verdictType").GetString(), beauty.GetProperty("heldStatus").GetString()).Should().Be(("noMatch", "none"));
         Texts(beauty.GetProperty("clauses")).Should().Equal("except:style-fashion/beauty");
 
         var show = Last((await world.RunAsync("explain", "--subscription", "ocharo-events", "--tenant", "ocharo", "--post", posts.Show.ToString("D"))).Output);
 
-        (show.GetProperty("verdict").GetString(), show.GetProperty("held").GetString()).Should().Be(("match", "held"));
+        (show.GetProperty("verdictType").GetString(), show.GetProperty("heldStatus").GetString()).Should().Be(("match", "held"));
         Texts(show.GetProperty("clauses")).Should().Equal("type:event", "topic:fashion-show");
 
         var waiting = Last((await world.RunAsync("explain", "--subscription", "ocharo-events", "--tenant", "ocharo", "--post", posts.Waiting.ToString("D"))).Output);
 
-        (waiting.GetProperty("verdict").GetString(), waiting.GetProperty("held").GetString()).Should().Be(("pending", "none"));
+        (waiting.GetProperty("verdictType").GetString(), waiting.GetProperty("heldStatus").GetString()).Should().Be(("pending", "none"));
         Texts(waiting.GetProperty("clauses")).Should().Equal("untagged");
 
         var dropped = world.OcharoLike() with { ExcludeDomains = ["style-fashion/high-fashion"] };
@@ -300,7 +301,7 @@ public sealed class SubscriptionsVerbTests
 
         var unmatched = Last((await world.RunAsync("explain", "--subscription", "ocharo-events", "--tenant", "ocharo", "--post", posts.Week.ToString("D"))).Output);
 
-        (unmatched.GetProperty("verdict").GetString(), unmatched.GetProperty("held").GetString(), unmatched.GetProperty("selectorVersion").GetInt32())
+        (unmatched.GetProperty("verdictType").GetString(), unmatched.GetProperty("heldStatus").GetString(), unmatched.GetProperty("selectorVersion").GetInt32())
             .Should().Be(("noMatch", "unmatched", 2));
         Texts(unmatched.GetProperty("clauses")).Should().Equal("exclude-domain:style-fashion/high-fashion");
 
@@ -316,7 +317,7 @@ public sealed class SubscriptionsVerbTests
         await using var world = await World.StartAsync();
         var channel = await world.ChannelAsync();
         var posts = await world.SeedAsync();
-        var selector = await world.SelectorAsync(BackfillMode.None);
+        var selector = await world.SelectorAsync(BackfillModeType.None);
         string[] adopt = ["adopt", "--into", "ocharo-events", "--from", channel.Id.ToString("D"), "--tenant", "ocharo"];
 
         var dry = await world.RunAsync([.. adopt, "--dry-run"]);
@@ -503,8 +504,8 @@ public sealed class SubscriptionsVerbTests
 
             async Task<PostSourceModel> PostSourceAsync(string handle) => (await registry.Declarer().DeclarePostSourceAsync(new PostSourceRegistration
             {
-                Family = PostSourceFamily.Site, PostPublisherId = await registry.Declarer().PublisherIdAsync(handle), Handle = handle,
-                Posture = PostSourcePosture.OwnFetch,
+                Spec = PostSourceSpecs.FromLegacy(PostSourceFamily.Site, handle),
+                PostPublisherId = await registry.Declarer().PublisherIdAsync(handle),
             })).ValueOrThrow();
 
             var source = await PostSourceAsync("afisha.example");
@@ -531,14 +532,14 @@ public sealed class SubscriptionsVerbTests
             },
         };
 
-        internal async Task<SubscriptionModel> SelectorAsync(BackfillMode backfill = BackfillMode.Live)
+        internal async Task<SubscriptionModel> SelectorAsync(BackfillModeType backfill = BackfillModeType.Live)
         {
             await using var scope = Host.Services.CreateAsyncScope();
 
             return (await scope.ServiceProvider.GetRequiredService<IDeliveryBroker>().SubscribeAsync(new SubscriptionDeclaration
             {
                 TenantId = Tenant.Id, Name = "ocharo-events", Selector = OcharoLike(), Schema = PostEnvelopeConstants.EventSchema,
-                Context = new Dictionary<string, string> { ["catalog"] = "ocharo-fashion" }, Backfill = backfill,
+                Context = new Dictionary<string, string> { ["catalog"] = "ocharo-fashion" }, BackfillModeType = backfill,
             })).ValueOrThrow();
         }
 
@@ -591,9 +592,9 @@ public sealed class SubscriptionsVerbTests
             };
             var envelope = new PostEnvelope
             {
-                Kind = PostKind.Event, Title = title, Text = text, Language = new PostLanguage { Code = "en" },
+                Type = PostType.Event, Title = title, Text = text, Language = new PostLanguage { Code = "en" },
                 Extraction = new ExtractionStamp { NormVersion = "test@1", RulesVersion = "test@1" },
-                Tags = [.. (tags ?? []).Select(tag => new PostTag { Tag = tag, Tier = ExtractionTier.SmallModel })],
+                Tags = [.. (tags ?? []).Select(tag => new PostTag { Tag = tag, TierLevel = ExtractionTierLevel.SmallModel })],
             };
 
             return (await scope.ServiceProvider.GetRequiredService<IPostBroker>().SaveCaptureAsync(from ?? postSourceId, null, capture, envelope)).ValueOrThrow().Post.Id;

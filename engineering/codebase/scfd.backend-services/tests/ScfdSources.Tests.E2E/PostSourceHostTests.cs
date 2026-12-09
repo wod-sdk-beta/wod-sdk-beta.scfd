@@ -10,6 +10,7 @@ using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.Configuration;
 using WoW.Two.Sdk.Beta.Be.Foundation.Results;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
+using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostSources.Enums;
 using WoW.Two.Sdk.Beta.Be.Scfd.Testing.Registration;
 using WoW.Two.Sdk.Beta.Be.ScfdAdapters.Instagram;
 using WoW.Two.Sdk.Beta.Be.ScfdAdapters.Module.Ocharo;
@@ -49,8 +50,10 @@ public sealed class PostSourceHostTests
         var declarer = new HostSourceDeclarer(host.Services);
         var registration = new PostSourceRegistration
         {
-            Family = PostSourceFamily.Site, PostPublisherId = await declarer.PublisherIdAsync("afisha.uz"), Handle = "www.afisha.uz",
-            Posture = PostSourcePosture.OwnFetch, CheckPolicy = "web-direct", RobotsPolicy = RobotsPolicy.Obey,
+            Spec = PostSourceSpecs.FromLegacy(PostSourceFamily.Site, "www.afisha.uz"),
+            PostPublisherId = await declarer.PublisherIdAsync("afisha.uz"),
+            CheckPolicy = "web-direct",
+            RobotsPolicyType = RobotsPolicyType.Obey,
         };
         string afisha = (await declarer.DeclarePostSourceAsync(registration)).ValueOrThrow().Id.ToString();
         JsonElement capabilities = await Data(await client.GetAsync($"/api/post-sources/{afisha}/capabilities"));
@@ -60,10 +63,10 @@ public sealed class PostSourceHostTests
             .Should().BeFalse();
 
         string listing = (await declarer.DeclarePostSourceAsync(
-            registration with { Family = PostSourceFamily.Listing, Handle = "olx.uz" })).ValueOrThrow().Id.ToString();
+            registration with { Spec = PostSourceSpecs.FromLegacy(PostSourceFamily.Youtube, "olx.uz") })).ValueOrThrow().Id.ToString();
 
         (await Data(await client.GetAsync($"/api/post-sources/{listing}/capabilities"))).GetProperty("configuration")
-            .GetProperty("readiness").GetString().Should().Be("unavailable");
+            .GetProperty("readinessType").GetString().Should().Be("unavailable");
 
         string tenant = (await Data(await client.PostAsJsonAsync("/api/tenants", new { name = "Catalog reader", slug = "catalog-reader" })))
             .GetProperty("id").GetString()!;
@@ -118,7 +121,7 @@ public sealed class PostSourceHostTests
 
         capabilities.GetProperty("adapterKey").GetString().Should().Be("afisha-uz");
         capabilities.GetProperty("configuration").GetProperty("displayName").GetString().Should().Be("Afisha Uzbekistan");
-        capabilities.GetProperty("workKinds").EnumerateArray().Select(item => item.GetString()).Should().NotContain("metrics");
+        capabilities.GetProperty("workTypes").EnumerateArray().Select(item => item.GetString()).Should().NotContain("metrics");
 
         JsonElement withInstagram = await Data(await client.PostAsJsonAsync("/api/ocharo/post-sources/setup", new { shouldEnableSchedules = true, shouldIncludeInstagram = true }));
         var expectedInstagram = OcharoPostSourceRegistry.Current.PostPublishers.SelectMany(publisher => publisher.Channels)
@@ -136,7 +139,7 @@ public sealed class PostSourceHostTests
         string instagramPostSource = instagram[0].GetProperty("postSourceId").GetString()!;
         JsonElement disabled = await Data(await client.GetAsync($"/api/post-sources/{instagramPostSource}/capabilities"));
 
-        disabled.GetProperty("configuration").GetProperty("readiness").GetString().Should().Be("configurationRequired");
+        disabled.GetProperty("configuration").GetProperty("readinessType").GetString().Should().Be("configurationRequired");
         disabled.GetRawText().Should().NotContain("synthetic-provider-token-must-stay-private");
         instagram.Should().OnlyContain(item => item.GetProperty("schedules").EnumerateArray().All(schedule => !schedule.GetProperty("isEnabled").GetBoolean()));
 

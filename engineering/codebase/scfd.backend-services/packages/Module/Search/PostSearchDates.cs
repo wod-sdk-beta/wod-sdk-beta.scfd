@@ -18,19 +18,19 @@ internal static class PostSearchDates
         return null;
     }
 
-    internal static PostSearchSort SortBy(PostSearchCriteria query) => query.DateFilter?.Type switch
+    internal static PostSearchSortType SortBy(PostSearchCriteria query) => query.DateFilter?.Type switch
     {
-        PostSearchDateType.PostDate => PostSearchSort.PostDate,
-        PostSearchDateType.CollectedDate => PostSearchSort.CollectedDate,
-        PostSearchDateType.EventDate => PostSearchSort.EventDate,
-        _ => PostSearchSort.Relevance,
+        PostSearchDateType.PostDate => PostSearchSortType.PostDate,
+        PostSearchDateType.CollectedDate => PostSearchSortType.CollectedDate,
+        PostSearchDateType.EventDate => PostSearchSortType.EventDate,
+        _ => PostSearchSortType.Relevance,
     };
 
     // These stable sorts preserve the caller's relevance order among matches on the same date.
-    internal static IEnumerable<SearchMatch> Order(IEnumerable<SearchMatch> matches, PostSearchSort sortBy) => sortBy switch
+    internal static IEnumerable<SearchMatch> Order(IEnumerable<SearchMatch> matches, PostSearchSortType sortBy) => sortBy switch
     {
-        PostSearchSort.PostDate or PostSearchSort.CollectedDate => matches.OrderByDescending(match => match.SortDate),
-        PostSearchSort.EventDate => matches.OrderBy(match => match.SortDate),
+        PostSearchSortType.PostDate or PostSearchSortType.CollectedDate => matches.OrderByDescending(match => match.SortDate),
+        PostSearchSortType.EventDate => matches.OrderBy(match => match.SortDate),
         _ => matches,
     };
 }

@@ -61,7 +61,7 @@ public sealed class AfishaSectionCrawlTests
 
         run.Pages.Should().Be(5);
         run.Status.Should().Be(RunStatus.Partial);
-        run.CompletionReason.Should().Be(RunReason.PageLimit);
+        run.CompletionReasonType.Should().Be(RunReasonType.PageLimit);
         fetcher.Calls.Should().HaveCount(5);
         fetcher.Calls[0].Should().Be(Listing);
         fetcher.Calls.Skip(1).Should().BeEquivalentTo(
@@ -221,7 +221,7 @@ public sealed class AfishaSectionCrawlTests
                 : throw new InvalidOperationException("Unexpected replay URL: " + request.Uri.AbsoluteUri);
             return Task.FromResult(new FetchResponse
             {
-                Outcome = FetchOutcome.Ok, ResourceUsage = new() { Requests = 1, Bytes = Encoding.UTF8.GetByteCount(body) },
+                OutcomeType = FetchOutcomeType.Ok, ResourceUsage = new() { Requests = 1, Bytes = Encoding.UTF8.GetByteCount(body) },
                 Document = new FetchedDocument
                 {
                     RequestUrl = request.Uri, FinalUrl = request.Uri, ContentType = "text/html", StatusCode = 200,

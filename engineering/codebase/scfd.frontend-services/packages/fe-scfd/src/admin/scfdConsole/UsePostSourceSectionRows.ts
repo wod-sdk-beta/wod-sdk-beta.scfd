@@ -1,5 +1,5 @@
 import { computed, toValue, type MaybeRefOrGetter } from 'vue';
-import { type PipelineModel, PostSourceState, WorkKind } from '../../contracts';
+import { type PipelineModel, PostSourceStatus, WorkType } from '../../contracts';
 import { useScfdConsole } from './ScfdConsole';
 import { sameSection, type PostSourceSection } from './PostSourceSections';
 
@@ -12,14 +12,16 @@ export interface SectionRow {
 }
 
 /** A pipeline's schedule of one kind. */
-export function scheduleOf(pipeline: PipelineModel | undefined, kind: typeof WorkKind.Capture | typeof WorkKind.Check) {
-  return pipeline?.schedules.find((row) => row.kind === kind);
+export function scheduleOf(pipeline: PipelineModel | undefined, kind: typeof WorkType.Capture | typeof WorkType.Check) {
+  return pipeline?.schedules.find((row) => row.type === kind);
 }
 
 /** Whether the section's capture schedule collects it: it has a pipeline, not paused, its capture on. */
 export function isCollected(row: SectionRow) {
   return (
-    !!row.pipeline && row.pipeline.state !== PostSourceState.Paused && !!scheduleOf(row.pipeline, 'capture')?.isEnabled
+    !!row.pipeline &&
+    row.pipeline.status !== PostSourceStatus.Paused &&
+    !!scheduleOf(row.pipeline, 'capture')?.isEnabled
   );
 }
 
@@ -27,14 +29,14 @@ export function isCollected(row: SectionRow) {
 export function isCollectedByStages(row: SectionRow) {
   return !!row.pipeline?.schedules.some(
     (schedule) =>
-      (schedule.kind === WorkKind.PostPreviewCapture || schedule.kind === WorkKind.PostFollowUpCapture) &&
+      (schedule.type === WorkType.PostPreviewCapture || schedule.type === WorkType.PostFollowUpCapture) &&
       schedule.stage?.isDisabled !== true,
   );
 }
 
 /** Whether the section is collected at all: by its capture schedule, or by its stages while not paused. */
 export function isSectionOn(row: SectionRow) {
-  return isCollected(row) || (isCollectedByStages(row) && row.pipeline?.state !== PostSourceState.Paused);
+  return isCollected(row) || (isCollectedByStages(row) && row.pipeline?.status !== PostSourceStatus.Paused);
 }
 
 /**

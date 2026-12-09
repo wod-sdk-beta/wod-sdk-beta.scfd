@@ -92,7 +92,7 @@ public sealed record SelectorDiffItem
     public required string Filter { get; init; }
 
     /// <summary>Gets the selector's verdict.</summary>
-    public required SelectorVerdict Selector { get; init; }
+    public required SelectorVerdictType SelectorVerdictType { get; init; }
 
     /// <summary>Gets the clauses behind the selector's verdict.</summary>
     public IReadOnlyList<string> Clauses { get; init; } = [];
@@ -120,10 +120,10 @@ public sealed record SelectorExplainModel
     public required int Revision { get; init; }
 
     /// <summary>Gets what the subscription's log holds of the post, from its newest content record.</summary>
-    public required PostHoldState Held { get; init; }
+    public required PostHoldStatus HeldStatus { get; init; }
 
     /// <summary>Gets the selector's verdict on the current revision.</summary>
-    public required SelectorVerdict Verdict { get; init; }
+    public required SelectorVerdictType VerdictType { get; init; }
 
     /// <summary>Gets the clauses behind the verdict.</summary>
     public IReadOnlyList<string> Clauses { get; init; } = [];

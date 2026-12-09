@@ -33,12 +33,12 @@ public sealed class PostTagsContentTests
     [Fact]
     public void Overlay_ShouldWriteTypeDomainLineageAndTopicTags_BesideMappedTags()
     {
-        var mapped = new PostTag { Tag = "fashion", Tier = ExtractionTier.Rules };
+        var mapped = new PostTag { Tag = "fashion", TierLevel = ExtractionTierLevel.Rules };
         var tagged = PostTagsOverlay.Apply(Envelope() with { Tags = [mapped] }, Stored());
 
         tagged.Tags.Select(tag => tag.Tag).Should().Equal("fashion", "type:event", "domain:style-fashion/womens-fashion",
             "domain:style-fashion", "domain:business-and-finance", "topic:fashion-week", "timeframe:upcoming");
-        tagged.Tags.Skip(1).Should().OnlyContain(tag => tag.Tier == ExtractionTier.SmallModel && tag.Version == "post-tags@3"
+        tagged.Tags.Skip(1).Should().OnlyContain(tag => tag.TierLevel == ExtractionTierLevel.SmallModel && tag.Version == "post-tags@3"
             && tag.Score == 0.9);
         tagged.Tags[0].Should().Be(mapped);
         tagged.Extras[PostTagsConstants.ExtrasNamespace].GetProperty("titleEn").GetString().Should().Be("Tashkent Fashion Week");
@@ -72,9 +72,9 @@ public sealed class PostTagsContentTests
         var post = Envelope() with
         {
             Text = new string('x', 5000),
-            PostedAt = new PostTimestamp { Value = "2026-11-03T23:30:00+05:00", Precision = DatePrecision.Minute },
-            Dates = [new PostDate { Role = DateRole.Start, Value = "2026-12-01", End = "2026-12-03", Precision = DatePrecision.Day }],
-            Location = new PostLocation { Mentions = [new LocationMention { Text = "Tashkent", Kind = LocationKind.City }] },
+            PostedAt = new PostTimestamp { Value = "2026-11-03T23:30:00+05:00", PrecisionLevel = DatePrecisionLevel.Minute },
+            Dates = [new PostDate { RoleType = DateRoleType.Start, Value = "2026-12-01", End = "2026-12-03", PrecisionLevel = DatePrecisionLevel.Day }],
+            Location = new PostLocation { Mentions = [new LocationMention { Text = "Tashkent", Type = LocationType.City }] },
         };
         var full = PostTagsContent.Variables(post, "Fashion", "a — A", 4000);
 
@@ -93,7 +93,7 @@ public sealed class PostTagsContentTests
 
         PostTagsContent.Variables(new PostEnvelope { Extraction = Stamp }, null, "taxonomy", 4000, seen)["postedAt"]
             .Should().Be("unknown; first seen 2026-11-16");
-        PostTagsContent.PostedAt(new PostTimestamp { Value = "2026-11-03", Precision = DatePrecision.Day }, seen)
+        PostTagsContent.PostedAt(new PostTimestamp { Value = "2026-11-03", PrecisionLevel = DatePrecisionLevel.Day }, seen)
             .Should().Be("2026-11-03", "a stated publication date wins over the first capture");
         PostTagsContent.PostedAt(null).Should().Be("unknown");
     }
@@ -115,7 +115,7 @@ public sealed class PostTagsContentTests
 
     private static PostEnvelope Envelope() => new()
     {
-        Kind = PostKind.Event, Title = "Tashkent Fashion Week", Text = "Moda haftaligi dekabrda.", Extraction = Stamp,
+        Type = PostType.Event, Title = "Tashkent Fashion Week", Text = "Moda haftaligi dekabrda.", Extraction = Stamp,
     };
 
     private static StoredPostTags Stored() => new("event",

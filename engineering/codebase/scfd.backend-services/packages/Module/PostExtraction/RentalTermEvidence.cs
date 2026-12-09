@@ -106,7 +106,7 @@ internal static partial class RentalTermEvidence
     /// <paramref name="precision"/>: a number equal to its year (a year), or to its month or a month name in Uzbek, Russian or
     /// English (a month), or to its day, its month number or a month name (a day or finer). A light check: it reads no
     /// weekday, relative phrase or spelled-out number, and it does not read the quote as a whole sentence.</summary>
-    internal static bool HasStatedDate(string quote, string value, DatePrecision precision)
+    internal static bool HasStatedDate(string quote, string value, DatePrecisionLevel precision)
     {
         if (value.Length < 4 || !int.TryParse(value.AsSpan(0, 4), NumberStyles.None, CultureInfo.InvariantCulture, out int year))
             return false;
@@ -125,8 +125,8 @@ internal static partial class RentalTermEvidence
 
         return precision switch
         {
-            DatePrecision.Year => numbers.Contains(year),
-            DatePrecision.Month => month is { } expected && IsMonth(expected),
+            DatePrecisionLevel.Year => numbers.Contains(year),
+            DatePrecisionLevel.Month => month is { } expected && IsMonth(expected),
             _ => (day is { } stated && numbers.Contains(stated)) || (month is { } expected && IsMonth(expected)),
         };
     }
@@ -261,7 +261,7 @@ internal static partial class RentalTermEvidence
         var terms = DurationNumber().Matches(quote);
         return duration.Count > 0 && terms.Count == 1 && Quantity().Matches(quote).Count <= 1
             && CountOf(terms[0].Groups["count"].Value) == duration.Count
-            && UnitOf(terms[0].Groups["unit"].Value) == duration.Unit && IsConnected(quote, cue, terms[0]);
+            && UnitOf(terms[0].Groups["unit"].Value) == duration.UnitType && IsConnected(quote, cue, terms[0]);
     }
 
     private static bool IsUtilities(RentalUtilities utilities, string quote, Regex cue)
@@ -272,11 +272,11 @@ internal static partial class RentalTermEvidence
         bool separate = UtilitySeparate().Matches(quote).Any(value => IsConnected(quote, cue, value));
         bool included = UtilityIncluded().Matches(quote).Any(value => IsConnected(quote, cue, value));
         bool partial = UtilityPartial().IsMatch(quote);
-        return utilities.Billing switch
+        return utilities.BillingType switch
         {
-            RentalUtilitiesBilling.Included => included && !separate && !partial && !UtilityException().IsMatch(quote),
-            RentalUtilitiesBilling.Separate => separate && !partial,
-            RentalUtilitiesBilling.Partial => included && partial,
+            RentalUtilitiesBillingType.Included => included && !separate && !partial && !UtilityException().IsMatch(quote),
+            RentalUtilitiesBillingType.Separate => separate && !partial,
+            RentalUtilitiesBillingType.Partial => included && partial,
             _ => false,
         };
     }
@@ -383,14 +383,14 @@ internal static partial class RentalTermEvidence
         };
     }
 
-    private static RentalDurationUnit? UnitOf(string label) => (label.EndsWith("ga", StringComparison.Ordinal)
+    private static RentalDurationUnitType? UnitOf(string label) => (label.EndsWith("ga", StringComparison.Ordinal)
         || label.EndsWith("га", StringComparison.Ordinal) ? label[..^2] : label) switch
     {
-        "ночь" or "ночи" or "ночей" or "tun" or "тун" or "night" or "nights" => RentalDurationUnit.Night,
-        "сутки" or "суток" or "день" or "дня" or "дней" or "kun" or "кун" or "day" or "days" => RentalDurationUnit.Day,
-        "неделя" or "неделю" or "недели" or "недель" or "hafta" or "ҳафта" or "week" or "weeks" => RentalDurationUnit.Week,
-        "месяц" or "месяца" or "месяцев" or "oy" or "ой" or "month" or "months" => RentalDurationUnit.Month,
-        "год" or "года" or "годов" or "лет" or "yil" or "йил" or "year" or "years" => RentalDurationUnit.Year,
+        "ночь" or "ночи" or "ночей" or "tun" or "тун" or "night" or "nights" => RentalDurationUnitType.Night,
+        "сутки" or "суток" or "день" or "дня" or "дней" or "kun" or "кун" or "day" or "days" => RentalDurationUnitType.Day,
+        "неделя" or "неделю" or "недели" or "недель" or "hafta" or "ҳафта" or "week" or "weeks" => RentalDurationUnitType.Week,
+        "месяц" or "месяца" or "месяцев" or "oy" or "ой" or "month" or "months" => RentalDurationUnitType.Month,
+        "год" or "года" or "годов" or "лет" or "yil" or "йил" or "year" or "years" => RentalDurationUnitType.Year,
         _ => null,
     };
 

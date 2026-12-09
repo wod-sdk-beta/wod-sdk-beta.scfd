@@ -97,10 +97,10 @@ public sealed class TelegramPreviewCaptureReaderTests
 
         var capture = (await ReadAsync(Page(Message(101, "Photo and clip", media: media, extra: preview)))).Captures.Should().ContainSingle().Subject;
 
-        capture.Media.Select(item => (item.Kind, item.Url, item.Position)).Should().Equal(
-            (MediaKind.Image, "https://cdn4.telesco.pe/file/photo-one.jpg", 0),
-            (MediaKind.Video, "https://cdn4.telesco.pe/file/clip.mp4?token=abc", 1),
-            (MediaKind.Thumbnail, "https://cdn4.telesco.pe/file/video-thumb.jpg", 2));
+        capture.Media.Select(item => (item.Type, item.Url, item.Position)).Should().Equal(
+            (MediaType.Image, "https://cdn4.telesco.pe/file/photo-one.jpg", 0),
+            (MediaType.Video, "https://cdn4.telesco.pe/file/clip.mp4?token=abc", 1),
+            (MediaType.Thumbnail, "https://cdn4.telesco.pe/file/video-thumb.jpg", 2));
     }
 
     [Fact]

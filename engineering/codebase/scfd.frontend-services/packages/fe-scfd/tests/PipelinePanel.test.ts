@@ -7,7 +7,7 @@ import type { ConsolePlace, ScfdConsole } from '../src/admin';
 import type { RunModel } from '../src/contracts';
 import type { PipelineStageKind, PipelineStageModel } from '../src/contracts/PipelineStagesModel';
 import { createScfdClient } from '../src/kit';
-import { FetchOutcome } from '../src/contracts';
+import { FetchOutcomeType } from '../src/contracts';
 
 const wrappers: ReturnType<typeof mount>[] = [];
 afterEach(() => {
@@ -17,8 +17,8 @@ afterEach(() => {
 const run: RunModel = {
   id: 'run-1',
   pipelineId: 'pipeline-1',
-  kind: 'postPreviewCapture',
-  trigger: 'schedule',
+  type: 'postPreviewCapture',
+  triggerType: 'schedule',
   status: 'failed',
   queuedAtUtc: '2026-11-10T08:10:00Z',
   startedAtUtc: '2026-11-10T08:12:00Z',
@@ -35,14 +35,14 @@ const run: RunModel = {
 /** The section's stages as the server lists them, out of their run order on purpose. */
 const stages: PipelineStageModel[] = [
   {
-    kind: 'postContentProcessing',
+    type: 'postContentProcessing',
     isAvailable: true,
     options: { batchSize: 10, processor: 'rental-terms@2', model: 'claude-haiku-5-5' },
     runs: [],
     operationKeys: ['load-capture', 'call-model', 'save-result'],
   },
-  { kind: 'postPreviewCapture', isAvailable: true, options: { batchSize: 5 }, runs: [] },
-  { kind: 'postFollowUpCapture', isAvailable: true, options: { batchSize: 20 }, pending: 4, runs: [] },
+  { type: 'postPreviewCapture', isAvailable: true, options: { batchSize: 5 }, runs: [] },
+  { type: 'postFollowUpCapture', isAvailable: true, options: { batchSize: 20 }, pending: 4, runs: [] },
 ];
 
 interface Setup {
@@ -56,13 +56,13 @@ function fetchOf({ runsFail = () => false, autoOff = false }: Setup) {
     const url = new URL(input instanceof Request ? input.url : String(input), 'https://scfd.example.test');
     const reply = (data: unknown) => Response.json({ data });
     if (url.pathname === '/api/post-sources')
-      return reply([{ id: 'source-1', name: 'Rentals', handle: 'rentals.example', family: 'site', state: 'active' }]);
+      return reply([{ id: 'source-1', name: 'Rentals', handle: 'rentals.example', family: 'site', status: 'active' }]);
     if (url.pathname === '/api/pipelines')
       return reply([
         {
           id: 'pipeline-1',
           name: 'Rentals',
-          state: 'active',
+          status: 'active',
           postSourceId: 'source-1',
           scope: {},
           schedules: [],
@@ -72,7 +72,7 @@ function fetchOf({ runsFail = () => false, autoOff = false }: Setup) {
                   atUtc: '2026-11-10T08:12:04Z',
                   runId: 'run-1',
                   failures: 3,
-                  reason: FetchOutcome.RateLimited,
+                  reasonType: FetchOutcomeType.RateLimited,
                 },
               }
             : {}),

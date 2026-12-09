@@ -19,10 +19,10 @@ public sealed record OccurrenceModel
     public DateOnly? Ends { get; init; }
 
     /// <summary>Gets the finest unit its dates state: <c>year</c>, <c>month</c>, <c>day</c> or finer.</summary>
-    public required DatePrecision Precision { get; init; }
+    public required DatePrecisionLevel PrecisionLevel { get; init; }
 
     /// <summary>Gets whether a source <c>stated</c> its dates or they are <c>estimated</c>.</summary>
-    public required DateCertainty Certainty { get; init; }
+    public required DateCertaintyType CertaintyType { get; init; }
 
     /// <summary>Gets whether the cadence predicted it and no source has announced it yet.</summary>
     public bool IsPredicted { get; init; }

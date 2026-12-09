@@ -1,12 +1,12 @@
-import type { PostDuplicateModel, PostState, RunTrigger } from './EngineModels';
+import type { PostDuplicateModel, PostStatus, RunTriggerType } from './EngineModels';
 import type { PostSourceListingSummary } from './ListingModels';
-import type { FetchOutcome, PostKind, RunReason } from './WireVocabularies';
+import type { FetchOutcomeType, PostType, RunReasonType } from './WireVocabularies';
 import type {
-  ModelProcessingMode,
+  ModelProcessingModeType,
   PostSourcePermission,
   PostSourceFamily,
-  PostSourceState,
-  WorkKind,
+  PostSourceStatus,
+  WorkType,
 } from './RegistrationEnums';
 
 /** Defines how a source is doing, as the overview decides it: a run in flight, a host or collection problem, collecting, or idle. */
@@ -44,7 +44,7 @@ export type PostSourcePostFollowUpCaptureStatus =
 
 /** Mirrors the overview's newest capture run of a source or a section: when, how it ended and what it found. */
 /** Defines where a post event stands in time. */
-export const EventTiming = {
+export const EventTimingType = {
   /** Refers to the upcoming timing. */
   Upcoming: 'upcoming',
   /** Refers to the ongoing timing. */
@@ -57,20 +57,20 @@ export const EventTiming = {
   Undated: 'undated',
 } as const;
 
-export type EventTiming = (typeof EventTiming)[keyof typeof EventTiming];
+export type EventTimingType = (typeof EventTimingType)[keyof typeof EventTimingType];
 
 export interface PostSourcePostFollowUpCaptureModel {
   readonly runId: string;
   readonly pipelineId: string;
   /** The run's kind; present on a section's last run. */
-  readonly kind?: WorkKind;
+  readonly type?: WorkType;
   /** What queued the run; absent from a server that predates the field, which the console counts as manual. */
-  readonly trigger?: RunTrigger;
+  readonly triggerType?: RunTriggerType;
   /** The run's finish time in UTC, or its queue time in UTC while unfinished. */
   readonly at: string;
   readonly status: PostSourcePostFollowUpCaptureStatus;
   /** Why the run stopped, such as `pageLimit`. */
-  readonly reason?: RunReason;
+  readonly reasonType?: RunReasonType;
   /** Posts first seen in the run (`run.captured`). */
   readonly newPosts: number;
   /** Links the run found (`run.discovered`). */
@@ -85,9 +85,9 @@ export interface PostSourceSectionOverviewModel {
   /** The pipeline is not paused and has an enabled capture schedule. */
   readonly isCollecting: boolean;
   /** The configured stage that a manual source run should queue. */
-  readonly postFollowUpCaptureKind?: WorkKind;
+  readonly postFollowUpCaptureType?: WorkType;
   /** The work kind of the earliest enabled schedule. */
-  readonly nextWorkKind?: WorkKind;
+  readonly nextWorkType?: WorkType;
   readonly isPaused: boolean;
   /** The capture schedule's interval when capture is enabled. */
   readonly captureEvery?: string;
@@ -105,7 +105,7 @@ export interface PostSourceSectionOverviewModel {
 /** Mirrors the newest refusal or challenge a source's host answered. */
 export interface PostSourceRefusalModel {
   readonly at: string;
-  readonly outcome: FetchOutcome;
+  readonly outcomeType: FetchOutcomeType;
   readonly message?: string;
 }
 
@@ -115,7 +115,7 @@ export interface PostSourceHealthModel {
   /** The gap between two page reads, in milliseconds. */
   readonly minDelayMs: number;
   readonly pausedUntil?: string;
-  readonly pauseReason?: FetchOutcome;
+  readonly pauseReasonType?: FetchOutcomeType;
   readonly consecutiveFailures: number;
   readonly lastRefusal?: PostSourceRefusalModel;
 }
@@ -133,9 +133,9 @@ export interface PostSourceOverviewModel {
   readonly postPublisherId?: string;
   /** The catalog entry that set the source up; omitted or null for a source registered by hand. */
   readonly catalogKey?: string | null;
-  readonly state: PostSourceOverviewState;
+  readonly status: PostSourceOverviewState;
   /** Source master gate and access; optional when connected to an older host. */
-  readonly postSourceState?: PostSourceState;
+  readonly postSourceStatus?: PostSourceStatus;
   readonly permission?: PostSourcePermission;
   /** The newest capture run across the source's sections; omitted when none ran. */
   readonly lastPostFollowUpCapture?: PostSourcePostFollowUpCaptureModel;
@@ -181,7 +181,7 @@ export interface PostSourceUpdate {
   /** The older switch: `true` sets `auto`, `false` sets `off`. */
   readonly isAiAllowed?: boolean;
   /** How a model may process the source's posts. */
-  readonly modelProcessing?: ModelProcessingMode;
+  readonly modelProcessingModeType?: ModelProcessingModeType;
 }
 
 /** Sets the gap between two page reads of a source's host. */
@@ -194,9 +194,9 @@ export interface PostSourceReadingUpdate {
 export interface PostSourcePostModel {
   readonly postId: string;
   readonly title?: string;
-  /** The `PostKind`, such as `event` or `article`. */
-  readonly kind: PostKind;
-  readonly state: PostState;
+  /** The `PostType`, such as `event` or `article`. */
+  readonly type: PostType;
+  readonly status: PostStatus;
   readonly revision: number;
   readonly firstSeenAt: string;
   readonly lastUpdatedAt: string;
@@ -223,7 +223,7 @@ export interface PostSourcePostModel {
   /** Housing facts when SCFD recognizes the listing's source fields. */
   readonly listing?: PostSourceListingSummary;
   readonly publisherCategory?: string;
-  readonly eventTiming?: EventTiming;
+  readonly eventTimingType?: EventTimingType;
   readonly venue?: string;
   readonly city?: string;
 }

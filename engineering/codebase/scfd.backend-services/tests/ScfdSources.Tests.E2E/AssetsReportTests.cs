@@ -43,11 +43,11 @@ public sealed partial class PostSourceAssetsTests
 
         // outcome|bytes|copied|minutes until the next attempt
         (await AttemptAsync(fixture, await JobAsync(fixture, lane, "https://other.example.test/a.png"))).Should().Be("rejected|-|false|10080");
-        (await AttemptAsync(fixture, await JobAsync(fixture, lane, "https://web.example.test/gone.png"), fetcher => fetcher.Outcome = FetchOutcome.Gone))
+        (await AttemptAsync(fixture, await JobAsync(fixture, lane, "https://web.example.test/gone.png"), fetcher => fetcher.OutcomeType = FetchOutcomeType.Gone))
             .Should().Be("fetch_gone|-|false|1440");
-        (await AttemptAsync(fixture, await JobAsync(fixture, lane, "https://web.example.test/robots.png"), fetcher => fetcher.Outcome = FetchOutcome.RobotsDisallowed))
+        (await AttemptAsync(fixture, await JobAsync(fixture, lane, "https://web.example.test/robots.png"), fetcher => fetcher.OutcomeType = FetchOutcomeType.RobotsDisallowed))
             .Should().Be("fetch_robots_disallowed|-|false|1440");
-        (await AttemptAsync(fixture, await JobAsync(fixture, lane, "https://web.example.test/limited.png"), fetcher => fetcher.Outcome = FetchOutcome.RateLimited))
+        (await AttemptAsync(fixture, await JobAsync(fixture, lane, "https://web.example.test/limited.png"), fetcher => fetcher.OutcomeType = FetchOutcomeType.RateLimited))
             .Should().Be("fetch_rate_limited|-|false|60");
         (await AttemptAsync(fixture, await JobAsync(fixture, lane, "https://web.example.test/moved.png"), fetcher => fetcher.FinalUrl = new Uri("https://untrusted.example/image.png")))
             .Should().Be("redirected_off_policy|-|false|1440");
@@ -88,12 +88,12 @@ public sealed partial class PostSourceAssetsTests
         var gone = await PostAsync(fixture, shop, ("phone", SellerPhone));
         var merged = await PostAsync(fixture, shop, ("phone", SellerPhone));
         var retired = await PostAsync(fixture, shop, ("phone", SellerPhone));
-        await fixture.ExecuteAsync($"UPDATE scfd.posts SET state='gone' WHERE id='{gone}'");
+        await fixture.ExecuteAsync($"UPDATE scfd.posts SET status='gone' WHERE id='{gone}'");
         await fixture.ExecuteAsync($"UPDATE scfd.posts SET merged_into='{first}' WHERE id='{merged}'");
         await fixture.ExecuteAsync($"UPDATE scfd.post_links SET retired_at=now(),retired_reason='moved' WHERE post_id='{retired}'");
         await fixture.ExecuteAsync($"""
-            INSERT INTO scfd.post_links(id,post_source_id,post_id,external_key,url,url_key,origin_key,role,state_since,first_seen_at,last_updated_at,check_capability)
-            SELECT gen_random_uuid(),'{otherLane.PostSource}',post_id,'second-link',url || '/second',url_key,origin_key,role,state_since,first_seen_at,last_updated_at,check_capability
+            INSERT INTO scfd.post_links(id,post_source_id,post_id,external_key,url,url_key,origin_key,role_type,state_since,first_seen_at,last_updated_at,check_capability)
+            SELECT gen_random_uuid(),'{otherLane.PostSource}',post_id,'second-link',url || '/second',url_key,origin_key,role_type,state_since,first_seen_at,last_updated_at,check_capability
             FROM scfd.post_links WHERE post_source_id='{shop.PostSource}' AND post_id='{shared}'
             """);
         await PostAsync(fixture, otherLane, ("phone", SellerPhone));
@@ -116,7 +116,7 @@ public sealed partial class PostSourceAssetsTests
         await SeedQueuedAsync(fixture, otherLane, "image", "https://other.example.test/img/2.png", "files_declined", "now() - interval '1 minute'");
         await SeedQueuedAsync(fixture, otherLane, "favicon", "https://other.example.test/", "fetch_gone", "now() - interval '1 minute'");
         leaks.Add(await SeedCopyAsync(fixture, paused, "image", "https://paused.example.test/img/1.png", 100, "copied"));
-        await fixture.ExecuteAsync($"UPDATE scfd.post_sources SET state='paused' WHERE id='{paused.PostSource}'");
+        await fixture.ExecuteAsync($"UPDATE scfd.post_sources SET status='paused' WHERE id='{paused.PostSource}'");
         leaks.AddRange((await fixture.ScalarAsync<string>("SELECT string_agg(origin_url, ',') FROM scfd.source_assets")).Split(','));
         leaks.AddRange((await fixture.ScalarAsync<string>("SELECT string_agg(url, ',') FROM scfd.post_links")).Split(','));
         leaks.AddRange((await fixture.ScalarAsync<string>("SELECT string_agg(file_id::text, ',') FROM scfd.source_assets")).Split(',').Select(id => id.Replace("-", "")));
@@ -218,7 +218,7 @@ public sealed partial class PostSourceAssetsTests
     /// <returns>The job's record as <c>outcome|bytes|copied|minutes until the next attempt</c>.</returns>
     private static async Task<string> AttemptAsync(Fixture fixture, PostSourceAsset asset, Action<FixtureFetcher>? configure = null, bool isDeclining = false)
     {
-        fixture.Fetcher.Outcome = FetchOutcome.Ok;
+        fixture.Fetcher.OutcomeType = FetchOutcomeType.Ok;
         fixture.Fetcher.ContentType = "image/png";
         fixture.Fetcher.Body = FixtureFetcher.Png;
         fixture.Fetcher.FinalUrl = null;
@@ -266,8 +266,8 @@ public sealed partial class PostSourceAssetsTests
             postSourceId = lane.PostSource,
             capture = new { externalKey = url, url, requestUrl = url, finalUrl = url, httpStatus = 200, capturedAtUtc = DateTimeOffset.UtcNow,
                 body = Convert.ToBase64String(System.Text.Encoding.UTF8.GetBytes(url)), contentProjection = url, contentType = "text/plain" },
-            envelope = new { schema = "wow2.post.v1", kind = "other", title = url, text = url,
-                contacts = contacts.Select(contact => new { kind = contact.Kind, value = contact.Value, raw = contact.Value }).ToArray(),
+            envelope = new { schema = "wow2.post.v1", type = "other", title = url, text = url,
+                contacts = contacts.Select(contact => new { type = contact.Kind, value = contact.Value, raw = contact.Value }).ToArray(),
                 extraction = new { normVersion = "norm@1", rulesVersion = "rules@1" } },
         }));
 

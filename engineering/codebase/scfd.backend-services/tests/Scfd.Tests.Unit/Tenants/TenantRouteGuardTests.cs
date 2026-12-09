@@ -11,6 +11,7 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
 using WoW.Two.Sdk.Beta.Be.Scfd.Tenants;
 using WoW.Two.Sdk.Beta.Be.Scfd.Testing.Registration;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources.Fetching;
+using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostSources.Enums;
 
 namespace Scfd.Tests.Unit.Tenants;
 
@@ -82,8 +83,8 @@ public sealed class TenantRouteGuardTests
 
     private static async Task<PostSourceRegistration> PostSource(World world, string handle) => new()
     {
-        Family = PostSourceFamily.Site, Handle = handle, PostPublisherId = await world.Registry.PublisherIdAsync(handle),
-        Posture = PostSourcePosture.OwnFetch,
+        Spec = PostSourceSpecs.FromLegacy(PostSourceFamily.Site, handle),
+        PostPublisherId = await world.Registry.PublisherIdAsync(handle),
     };
 
     private static T Value<T>(Result<T> result) where T : notnull => Assert.IsType<Result<T>.Success>(result).Value;

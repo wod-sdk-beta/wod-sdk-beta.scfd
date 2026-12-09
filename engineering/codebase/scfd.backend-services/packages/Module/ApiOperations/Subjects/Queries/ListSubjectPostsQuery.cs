@@ -10,7 +10,7 @@ namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.ApiOperations.Subjects.Queries;
 internal sealed record ListSubjectPostsQuery(
     Guid SubjectId,
     int? Year,
-    SubjectRole? Role,
+    SubjectRoleType? RoleType,
     int Limit,
     string? Cursor,
     Caller? Caller) : IQuery<AppResult<CursorPage<SubjectPostModel>>>;

@@ -14,6 +14,7 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Registration;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
 using WoW.Two.Sdk.Beta.Be.Scfd.Tenants;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module.Registration;
+using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostSources.Enums;
 
 namespace Scfd.Tests.Integration.Posts;
 
@@ -44,7 +45,7 @@ internal sealed class PostHost(ServiceProvider services, AsyncServiceScope scope
         host.PipelineId = Value(await host.Registry.DeclarePipelineAsync(new PipelineDeclaration
         {
             PostSourceId = host.PostSourceId,
-            Schedules = [new ScheduleDeclaration { Kind = WorkKind.Capture, Mode = ScheduleMode.Interval, Every = TimeSpan.FromHours(1) }],
+            Schedules = [new ScheduleDeclaration { Type = WorkType.Capture, ModeType = ScheduleModeType.Interval, Every = TimeSpan.FromHours(1) }],
         })).Id;
 
         return host;
@@ -53,8 +54,10 @@ internal sealed class PostHost(ServiceProvider services, AsyncServiceScope scope
     internal async Task<Guid> PostSourceAsync(string handle, int authority = 50, string checkPolicy = "web-direct") =>
         Value(await Registry.Declarer().DeclarePostSourceAsync(new PostSourceRegistration
         {
-            Family = PostSourceFamily.Site, PostPublisherId = await Registry.Declarer().PublisherIdAsync(handle), Handle = handle,
-            Posture = PostSourcePosture.OwnFetch, Authority = authority, CheckPolicy = checkPolicy,
+            Spec = PostSourceSpecs.FromLegacy(PostSourceFamily.Site, handle),
+            PostPublisherId = await Registry.Declarer().PublisherIdAsync(handle),
+            Authority = authority,
+            CheckPolicy = checkPolicy,
         })).Id;
 
     internal async Task<T> ScalarAsync<T>(string sql, params (string Name, object Value)[] parameters)

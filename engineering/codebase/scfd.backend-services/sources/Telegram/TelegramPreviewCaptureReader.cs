@@ -94,7 +94,7 @@ public sealed partial class TelegramPreviewCaptureReader : ICaptureReader, IFetc
         // Its edited key keeps the name the stored content hashes were taken from; a rename would make every stored post look changed.
         string projection = JsonSerializer.Serialize(new
         {
-            channel = username, id, text, links = links.Select(link => link.Url), media = media.Select(item => item.Kind.ToString()), edited = wasEdited,
+            channel = username, id, text, links = links.Select(link => link.Url), media = media.Select(item => item.Type.ToString()), edited = wasEdited,
         });
         var evidence = new
         {
@@ -119,20 +119,20 @@ public sealed partial class TelegramPreviewCaptureReader : ICaptureReader, IFetc
     {
         var media = new List<CaptureMedia>();
 
-        void Add(string? address, MediaKind kind)
+        void Add(string? address, MediaType kind)
         {
             if (media.Count < MaxMedia && PublicMedia(address) is { } url && !media.Any(item => item.Url == url))
-                media.Add(new() { Url = url, Kind = kind, Position = media.Count });
+                media.Add(new() { Url = url, Type = kind, Position = media.Count });
         }
 
         foreach (IElement photo in message.QuerySelectorAll("a.tgme_widget_message_photo_wrap"))
-            Add(BackgroundImage(photo.GetAttribute("style")), MediaKind.Image);
+            Add(BackgroundImage(photo.GetAttribute("style")), MediaType.Image);
         foreach (IElement player in message.QuerySelectorAll("a.tgme_widget_message_video_player, a.tgme_widget_message_roundvideo_player"))
         {
             foreach (IElement video in player.QuerySelectorAll("video[src]"))
-                Add(video.GetAttribute("src"), MediaKind.Video);
+                Add(video.GetAttribute("src"), MediaType.Video);
             Add(BackgroundImage(player.QuerySelector(".tgme_widget_message_video_thumb, .tgme_widget_message_roundvideo_thumb")?.GetAttribute("style")),
-                MediaKind.Thumbnail);
+                MediaType.Thumbnail);
         }
 
         return media;

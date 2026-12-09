@@ -3,7 +3,7 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Sources.Challenges;
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Collection.Fetching;
 
 /// <summary>Represents the classified outcome and diagnostics of a source fetch.</summary>
-internal sealed record SourceFetchMetadata(FetchOutcome Outcome, ChallengeKind? Challenge = null, TimeSpan? RetryAfter = null, string? Message = null)
+internal sealed record SourceFetchMetadata(FetchOutcomeType OutcomeType, ChallengeType? ChallengeType = null, TimeSpan? RetryAfter = null, string? Message = null)
 {
     internal static readonly HttpRequestOptionsKey<FetchRequest> RequestKey = new("Sources.FetchRequest");
     internal static readonly HttpRequestOptionsKey<SourceFetchMetadata> ResponseKey = new("Sources.FetchResponse");

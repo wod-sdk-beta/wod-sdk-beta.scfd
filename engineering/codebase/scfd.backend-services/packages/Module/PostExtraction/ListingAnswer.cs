@@ -11,12 +11,12 @@ namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.PostExtraction;
 /// </remarks>
 /// <param name="Title">A short title in the post's own words.</param>
 /// <param name="CategoryPath">The source's own category path.</param>
-/// <param name="PropertyKind">What kind of property the listing offers, or <c>null</c> for a post that is no offer.</param>
-/// <param name="Invalid">Why the post is no usable offer, or <c>null</c> when it is one.</param>
+/// <param name="PropertyType">What kind of property the listing offers, or <c>null</c> for a post that is no offer.</param>
+/// <param name="InvalidReasonType">Why the post is no usable offer, or <c>null</c> when it is one.</param>
 /// <param name="OfferType">What the listing offers.</param>
 /// <param name="Price">The asking price, or <c>null</c> when the post states no amount.</param>
 /// <param name="Item">The offered thing: the building and the unit.</param>
-/// <param name="Furnished">Whether the unit is furnished.</param>
+/// <param name="FurnishedType">Whether the unit is furnished.</param>
 /// <param name="ApartmentAmenities">What the unit has.</param>
 /// <param name="NearbyAmenities">What is near the building.</param>
 /// <param name="Location">Where the offer is.</param>
@@ -32,22 +32,22 @@ namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.PostExtraction;
 internal sealed record ExtractListingAnswer(
     string Title,
     IReadOnlyList<string> CategoryPath,
-    ListingKind? PropertyKind,
-    ListingInvalidReason? Invalid,
+    ListingType? PropertyType,
+    ListingInvalidReasonType? InvalidReasonType,
     ListingOfferType OfferType,
     ListingAsk? Price,
     ListingItem Item,
-    ListingFurnished Furnished,
-    IReadOnlyList<ListingApartmentAmenity> ApartmentAmenities,
-    IReadOnlyList<ListingNearbyAmenity> NearbyAmenities,
+    ListingFurnishedType FurnishedType,
+    IReadOnlyList<ListingApartmentAmenityType> ApartmentAmenities,
+    IReadOnlyList<ListingNearbyAmenityType> NearbyAmenities,
     ListingLocation Location,
     IReadOnlyList<ListingLandmark> Landmarks,
     ListingAuthor Author,
     bool NoAgents,
     SubjectRelation Relation,
     ListingRentalTerms? RentalTerms,
-    IReadOnlyList<ListingTenant> AcceptedTenants,
-    IReadOnlyList<ListingTenant> ExcludedTenants,
+    IReadOnlyList<ListingTenantType> AcceptedTenants,
+    IReadOnlyList<ListingTenantType> ExcludedTenants,
     bool Urgent,
     IReadOnlyList<PostTagsFlag> Flags)
 {
@@ -57,7 +57,7 @@ internal sealed record ExtractListingAnswer(
 }
 
 /// <summary>Refers to the kind of property a listing offers.</summary>
-internal enum ListingKind
+internal enum ListingType
 {
     Apartment,
     House,
@@ -70,11 +70,11 @@ internal enum ListingKind
 }
 
 /// <summary>Represents the advertised use and physical level of the space.</summary>
-internal sealed record ListingSpace(ListingSpaceUse? Use, ListingSpaceLevel? Level, ListingCommercialKind? CommercialKind,
+internal sealed record ListingSpace(ListingSpaceUseType? UseType, ListingSpaceLevel? Level, ListingCommercialType? CommercialType,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? LevelEvidence = null);
 
 /// <summary>Refers to the use of the offered space as the ad describes it.</summary>
-internal enum ListingSpaceUse { Residential, Commercial, Mixed }
+internal enum ListingSpaceUseType { Residential, Commercial, Mixed }
 
 /// <summary>Refers to a described level of the offered space.</summary>
 internal enum ListingSpaceLevel
@@ -84,7 +84,7 @@ internal enum ListingSpaceLevel
 }
 
 /// <summary>Refers to the commercial space's advertised subtype.</summary>
-internal enum ListingCommercialKind
+internal enum ListingCommercialType
 {
     Office,
     Retail,
@@ -94,7 +94,7 @@ internal enum ListingCommercialKind
 }
 
 /// <summary>Refers to why a post is no usable offer; a usable one has none.</summary>
-internal enum ListingInvalidReason
+internal enum ListingInvalidReasonType
 {
     [JsonStringEnumMemberName("not-a-property")] NotAProperty,
     [JsonStringEnumMemberName("multi-listing")] MultiListing,
@@ -112,39 +112,39 @@ internal enum ListingOfferType
 }
 
 /// <summary>Represents the asking price as written, its period for a rent, whether it is negotiable, and the quote it comes from.</summary>
-internal sealed record ListingAsk(decimal Amount, ListingCurrency Currency, ListingAskPeriod? Period, bool Negotiable, string Evidence)
+internal sealed record ListingAsk(decimal Amount, ListingCurrencyType CurrencyType, ListingAskPeriodType? PeriodType, bool Negotiable, string Evidence)
 {
     /// <summary>Gets the area basis of an explicitly quoted rate per square metre.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    public ListingPriceBasis? Basis { get; init; }
+    public ListingPriceBasisType? BasisType { get; init; }
 }
 
 /// <summary>Names a basis for an asking price quoted as a rate.</summary>
-internal enum ListingPriceBasis
+internal enum ListingPriceBasisType
 {
     [JsonStringEnumMemberName("per-square-meter")] PerSquareMeter,
 }
 
 /// <summary>Refers to the currency a price or a payment is written in, as written.</summary>
-internal enum ListingCurrency { Usd, Uzs, Unsure }
+internal enum ListingCurrencyType { Usd, Uzs, Unsure }
 
 /// <summary>Refers to the period a rent price covers.</summary>
-internal enum ListingAskPeriod { Hour, Night, Day, Week, Month, Year, Unsure }
+internal enum ListingAskPeriodType { Hour, Night, Day, Week, Month, Year, Unsure }
 
 /// <summary>Represents the offered thing: the building (market, material, year, name) and the unit (rooms, layout, areas, floors,
 /// ceiling, bathrooms, renovation).</summary>
 internal sealed record ListingItem(
-    ListingMarket? PropertyType,
+    ListingMarketType? PropertyType,
     ListingBuildingType? BuildingType,
     int? YearBuilt,
     int? Rooms,
-    ListingRoomLayout? Layout,
+    ListingRoomLayoutType? LayoutType,
     ListingAreas AreaM2,
     int? Floor,
     int? Floors,
     decimal? CeilingM,
     ListingBathrooms Bathrooms,
-    ListingRenovationLevel? Renovation,
+    ListingRenovationLevel? RenovationLevel,
     string? Building);
 
 /// <summary>Represents the unit's areas in square metres.</summary>
@@ -154,7 +154,7 @@ internal sealed record ListingAreas(decimal? Total, decimal? Living, decimal? Ki
 internal sealed record ListingBathrooms(int? Count, ListingBathroomType? Type);
 
 /// <summary>Refers to the market a property is on.</summary>
-internal enum ListingMarket
+internal enum ListingMarketType
 {
     [JsonStringEnumMemberName("new-build")] NewBuild,
     Secondary,
@@ -168,7 +168,7 @@ internal enum ListingBuildingType { Brick, Panel, Monolithic, Block, Wooden, Uns
 internal enum ListingBathroomType { Separate, Combined, Mixed, Unsure }
 
 /// <summary>Refers to how a unit's rooms are laid out.</summary>
-internal enum ListingRoomLayout
+internal enum ListingRoomLayoutType
 {
     Separate,
     [JsonStringEnumMemberName("adjacent-separate")] AdjacentSeparate,
@@ -193,10 +193,10 @@ internal enum ListingRenovationLevel
 }
 
 /// <summary>Refers to whether a unit comes furnished.</summary>
-internal enum ListingFurnished { Yes, Partly, No, Unknown, Unsure }
+internal enum ListingFurnishedType { Yes, Partly, No, Unknown, Unsure }
 
 /// <summary>Refers to what a unit has.</summary>
-internal enum ListingApartmentAmenity
+internal enum ListingApartmentAmenityType
 {
     Internet,
     Phone,
@@ -226,7 +226,7 @@ internal enum ListingApartmentAmenity
 }
 
 /// <summary>Refers to what is near a building.</summary>
-internal enum ListingNearbyAmenity
+internal enum ListingNearbyAmenityType
 {
     Hospital,
     School,
@@ -273,10 +273,10 @@ internal enum ListingLandmarkType
 }
 
 /// <summary>Represents the kind of party offering the listing.</summary>
-internal sealed record ListingAuthor(ListingAuthorKind Kind);
+internal sealed record ListingAuthor(ListingAuthorType Type);
 
 /// <summary>Refers to who offers the listing.</summary>
-internal enum ListingAuthorKind
+internal enum ListingAuthorType
 {
     Owner,
     Agent,
@@ -288,7 +288,7 @@ internal enum ListingAuthorKind
 }
 
 /// <summary>Refers to a kind of tenant a post welcomes or refuses.</summary>
-internal enum ListingTenant
+internal enum ListingTenantType
 {
     Family,
     Expats,
@@ -309,26 +309,26 @@ internal enum ListingTenant
 }
 
 /// <summary>Refers to the unit of a stay or a prepaid period.</summary>
-internal enum ListingDurationUnit { Hour, Night, Day, Week, Month, Year, Unsure }
+internal enum ListingDurationUnitType { Hour, Night, Day, Week, Month, Year, Unsure }
 
 /// <summary>Refers to how utilities are billed.</summary>
-internal enum ListingUtilitiesBilling { Included, Separate, Partial, Unsure }
+internal enum ListingUtilitiesBillingType { Included, Separate, Partial, Unsure }
 
 /// <summary>Represents a duration such as a minimum stay.</summary>
-internal sealed record ListingDuration(decimal Count, ListingDurationUnit Unit);
+internal sealed record ListingDuration(decimal Count, ListingDurationUnitType UnitType);
 
 /// <summary>Represents a deposit: an amount in a currency, or a multiple of the rent.</summary>
-internal sealed record ListingDeposit(decimal? Amount, ListingCurrency? Currency, decimal? RentMultiple);
+internal sealed record ListingDeposit(decimal? Amount, ListingCurrencyType? CurrencyType, decimal? RentMultiple);
 
 /// <summary>Represents advance rent: an amount, a multiple of the rent, or a duration.</summary>
-internal sealed record ListingAdvance(decimal? Amount, ListingCurrency? Currency, decimal? RentMultiple, ListingDuration? Duration);
+internal sealed record ListingAdvance(decimal? Amount, ListingCurrencyType? CurrencyType, decimal? RentMultiple, ListingDuration? Duration);
 
 /// <summary>Represents how utilities are billed.</summary>
-internal sealed record ListingUtilities(ListingUtilitiesBilling Billing);
+internal sealed record ListingUtilities(ListingUtilitiesBillingType BillingType);
 
 /// <summary>Represents a commission: an amount, a percent or a multiple of the rent; none of them for a commission with no
 /// stated size.</summary>
-internal sealed record ListingCommission(decimal? Amount, ListingCurrency? Currency, decimal? Percent, decimal? RentMultiple);
+internal sealed record ListingCommission(decimal? Amount, ListingCurrencyType? CurrencyType, decimal? Percent, decimal? RentMultiple);
 
 /// <summary>Represents a listing's rental terms and their evidence.</summary>
 internal sealed record ListingRentalTerms(

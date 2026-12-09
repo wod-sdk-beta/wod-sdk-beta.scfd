@@ -15,6 +15,6 @@ internal static class PipelineRules
             : null;
 
     /// <summary>Returns a new pipeline's state: active over an open or granted source, else waiting for approval.</summary>
-    public static PipelineState InitialState(PostSourcePermission permission) =>
-        permission is PostSourcePermission.Open or PostSourcePermission.Granted ? PipelineState.Active : PipelineState.PendingApproval;
+    public static PipelineStatus InitialState(PostSourcePermission permission) =>
+        permission is PostSourcePermission.Open or PostSourcePermission.Granted ? PipelineStatus.Active : PipelineStatus.PendingApproval;
 }

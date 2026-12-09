@@ -1,5 +1,5 @@
 import {
-  type PostSourceAttentionKind,
+  type PostSourceAttentionType,
   type PostSourceSummaryModel,
   AttentionSeverity,
   AttentionKind,
@@ -9,7 +9,7 @@ import { attentionFact, OverviewWords } from './PostSourceWords';
 import { PostSourceTab } from './PostSourceTab';
 
 /** What an attention row is about: a server problem, or the session's worker being off. */
-export type AttentionRowKind = PostSourceAttentionKind | 'workerOff';
+export type AttentionRowKind = PostSourceAttentionType | 'workerOff';
 
 /** The source tabs that own a problem. */
 export type AttentionTab = typeof PostSourceTab.Pipelines | typeof PostSourceTab.Runs | typeof PostSourceTab.Settings;
@@ -101,18 +101,18 @@ export function attentionGroups(
     : [];
   for (const [index, row] of (summary?.attention ?? []).entries()) {
     const section = row.pipelineId ? summary?.sections.find((item) => item.pipelineId === row.pipelineId) : undefined;
-    const stage = row.stageKind ? section?.stages.find((item) => item.kind === row.stageKind) : undefined;
+    const stage = row.stageType ? section?.stages.find((item) => item.type === row.stageType) : undefined;
     rows.push({
-      key: `${row.kind}:${row.pipelineId ?? ''}:${row.stageKind ?? ''}:${index}`,
-      kind: row.kind,
-      severity: row.severity === AttentionSeverity.Danger ? AttentionSeverity.Danger : AttentionSeverity.Warning,
+      key: `${row.type}:${row.pipelineId ?? ''}:${row.stageType ?? ''}:${index}`,
+      kind: row.type,
+      severity: row.severityLevel === AttentionSeverity.Danger ? AttentionSeverity.Danger : AttentionSeverity.Warning,
       fact: attentionFact(row, {
-        ...(row.stageKind ? { stage: WorkLabels[row.stageKind] } : {}),
+        ...(row.stageType ? { stage: WorkLabels[row.stageType] } : {}),
         ...(stage?.pending !== undefined ? { pending: stage.pending } : {}),
         ...(stage?.failed !== undefined ? { failed: stage.failed } : {}),
       }),
       ...(row.at ? { at: row.at } : {}),
-      tab: attentionTab(row.kind),
+      tab: attentionTab(row.type),
       ...(row.pipelineId ? { pipelineId: row.pipelineId } : {}),
     });
   }

@@ -6,7 +6,7 @@ namespace WoW.Two.Sdk.Beta.Be.Scfd.Collection.Collection;
 /// <summary>Reads one page with a browser render behind the host gate: route check, gate, render, the reader.</summary>
 /// <remarks>The render passes robots, the host's pace and pauses first and the refusal backoff after, as a fetch does; the
 /// renderer gets no cookies, and a challenge in the rendered page is an outcome, never solved. A renderer failure is
-/// <see cref="FetchOutcome.CapabilityUnavailable"/>.</remarks>
+/// <see cref="FetchOutcomeType.CapabilityUnavailable"/>.</remarks>
 /// <param name="gate">The host gate a render passes like a fetch.</param>
 /// <param name="renderer">The browser renderer.</param>
 /// <param name="clock">The clock the rendered document is stamped with.</param>
@@ -33,7 +33,7 @@ public sealed class RenderedPageCollector(IFetchHostGate gate, IBrowserRenderer 
 
         var response = await gate.ReadAsync(new FetchRequest
         {
-            Uri = request.Url, RobotsPolicy = request.RobotsPolicy, MinDelay = request.MinDelay, Pace = request.Pace,
+            Uri = request.Url, RobotsPolicyType = request.RobotsPolicyType, MinDelay = request.MinDelay, Pace = request.Pace,
             DestinationPolicy = destinations,
         }, RenderAsync, cancellationToken);
 

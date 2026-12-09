@@ -11,12 +11,12 @@ namespace Scfd.Tests.E2E;
 public sealed class ListingCaptureEndpointTests(ScfdApiFixture fixture)
 {
     [Theory]
-    [InlineData("""{"schema":"wow2.listing.v1","property":{"kind":1},"unit":{}}""")]
-    [InlineData("""{"schema":"wow2.listing.v1","property":{},"unit":{},"offers":[{"transaction":0}]}""")]
-    [InlineData("""{"schema":"wow2.listing.v1","property":{"kind":"apartment,house"},"unit":{}}""")]
+    [InlineData("""{"schema":"wow2.listing.v1","property":{"type":1},"unit":{}}""")]
+    [InlineData("""{"schema":"wow2.listing.v1","property":{},"unit":{},"offers":[{"transactionType":0}]}""")]
+    [InlineData("""{"schema":"wow2.listing.v1","property":{"type":"apartment,house"},"unit":{}}""")]
     public async Task Capture_ShouldAnswerBadRequestAndStoreNothing_WhenAListingEnumFieldHoldsNoSingleName(string refused)
     {
-        const string Named = """{"schema":"wow2.listing.v1","property":{"kind":"apartment"},"unit":{"rooms":2}}""";
+        const string Named = """{"schema":"wow2.listing.v1","property":{"type":"apartment"},"unit":{"rooms":2}}""";
         using var client = fixture.CreateClient(ScfdApiFixture.OperatorKey);
         var host = $"listing-{Guid.NewGuid():N}.example";
         var postSourceId = await fixture.DeclarePostSourceAsync(host);
@@ -32,7 +32,7 @@ public sealed class ListingCaptureEndpointTests(ScfdApiFixture fixture)
             },
             envelope = new
             {
-                schema = "wow2.post.v1", kind = "listing", title = "Flat", text = "Flat", media = Array.Empty<object>(),
+                schema = "wow2.post.v1", type = "listing", title = "Flat", text = "Flat", media = Array.Empty<object>(),
                 extras = new { listing = JsonSerializer.Deserialize<JsonElement>(listing) },
                 extraction = new { normVersion = "norm@1", rulesVersion = "rules@1" },
             },

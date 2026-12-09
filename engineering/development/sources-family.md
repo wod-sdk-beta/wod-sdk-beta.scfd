@@ -16,7 +16,7 @@ in `B/tests/Scfd.Sources.Tests.Unit` and `B/tests/Scfd.Sources.Tests.Architectur
 
 | Package | Folder | Layer | References | Holds |
 |---|---|---|---|---|
-| `WoW2.Sdk.Beta.Be.Scfd.Sources.Abstractions` | `sources/Abstractions` | contract | the kernel `WoW2.Sdk.Beta.Be.Abstractions` and `WoW2.Sdk.Beta.Be.Files.Abstractions` | `PostPublishers` (`Models/PostPublisherSpec`, `PostPublisherConstants`) · `Collection` (`ISourceCollectionBroker`; the typed `ISourceCollectionBroker<TRequest>` a product injects for one registry; `SourceFailure`, a failed read's group, outcome and evidence) · `Readers` (captures, `ICaptureReader`, link observations, `SourceLabels`, `SourceCurrencies`) · `Fetching` (`IPageFetcher`, transports, `FetchOutcome`, `FetchResourceUsage`, `RobotsPolicy`) · `Challenges` · `Rendering` (`IBrowserRenderer`, `RenderNeed`) · `Categories` |
+| `WoW2.Sdk.Beta.Be.Scfd.Sources.Abstractions` | `sources/Abstractions` | contract | the kernel `WoW2.Sdk.Beta.Be.Abstractions` and `WoW2.Sdk.Beta.Be.Files.Abstractions` | `PostPublishers` (`Models/PostPublisherSpec`, `PostPublisherConstants`) · `PostSources` (`Models/PostSourceSpec`, `PostSourceSpecConstants`, family and posture vocabularies) · `Collection` (`ISourceCollectionBroker`, `ISourceCollectionBroker<TRequest>`, `SourceFailure`) · `Readers` (captures, `ICaptureReader`, link observations, `SourceLabels`, `SourceCurrencies`) · `Fetching` (`IPageFetcher`, transports, `FetchOutcomeType`, `FetchResourceUsage`, `RobotsPolicyType`) · `Challenges` · `Rendering` (`IBrowserRenderer`, `RenderNeedType`) · `Categories` |
 | `WoW2.Sdk.Beta.Be.Scfd.Sources.Aggregates` | `sources/Aggregates` | aggregates | Scfd.Sources.Abstractions, the kernel `WoW2.Sdk.Beta.Be.Abstractions`, `WoW2.Sdk.Beta.Be.Data.Abstractions` | `PostPublishers.Entities` (`PostPublisherEntity`; `Scfd.Module` maps it to `scfd.post_publishers`). Entities with their repositories and validators; no repository or validator yet |
 | `WoW2.Sdk.Beta.Be.Scfd.Sources.Validation` | `sources/Validation` | edge | Scfd.Sources.Abstractions, core `WoW2.Sdk.Beta.Be`, ASP.NET shared framework | `PostPublisherSpecValidator` exposes `IValidator<PostPublisherSpec>` through its default SDK adapter |
 | `WoW2.Sdk.Beta.Be.Scfd.Sources.Testing` | `sources/Testing` | test kit | Scfd.Sources.Abstractions, `WoW2.Sdk.Beta.Be.Testing` | `FakePageFetcher`, `FakeBrowserRenderer`, `SourceCollectionBrokerConformance` (the suite every collection broker passes) |
@@ -33,6 +33,8 @@ in `B/tests/Scfd.Sources.Tests.Unit` and `B/tests/Scfd.Sources.Tests.Architectur
   contract namespaces as global usings (`B/Directory.Build.props`), so SCFD code reads the moved types unqualified.
 - `PostPublisherModel` is not in the family: it lives in `Scfd.Abstractions`
   (`WoW.Two.Sdk.Beta.Be.Scfd.PostPublishers`) until a later layering analysis (developer, 2026-12-06).
+- `Scfd.Abstractions` owns `PostSourceRegistration` and `PostSourceModel` for hosts. `Scfd.Module` owns
+  `PostSourceEntity` and its repository because the source row carries SCFD's catalog, retention and processing state.
 
 ## Collection family
 

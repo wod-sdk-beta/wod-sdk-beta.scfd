@@ -14,7 +14,12 @@ import {
   ModalHeader,
   ModalTitle,
 } from '@wow-two-beta/fe/presentation/overlays';
-import { type ModelProcessingMode, type PostSourceOverviewModel, PostSourceState, WorkKind } from '../../contracts';
+import {
+  type ModelProcessingModeType,
+  type PostSourceOverviewModel,
+  PostSourceStatus,
+  WorkType,
+} from '../../contracts';
 import ChoicePicker from './ChoicePicker.vue';
 import ConsoleLink from './ConsoleLink.vue';
 import PillIcon from './PillIcon.vue';
@@ -80,7 +85,7 @@ const { rows, toggle } = usePostSourceSectionRows(() => props.source.postSourceI
 const metadata = computed(() => capabilities.value[props.source.postSourceId]);
 const profileSchema = computed(() => postSourceProfileSchema(metadata.value?.configuration.scopeSchema));
 const canCapture = computed(() => session.canCapture(props.source.postSourceId));
-const canCheck = computed(() => metadata.value?.workKinds.includes(WorkKind.Check) ?? false);
+const canCheck = computed(() => metadata.value?.workTypes.includes(WorkType.Check) ?? false);
 const sectionsLabel = computed(() =>
   profileSchema.value?.fixedUrl ? 'Publisher' : profileSchema.value ? 'Profiles' : 'Sections',
 );
@@ -118,10 +123,10 @@ const checkChoices = [
 
 /* The source master pause leaves each section's own schedule and pause unchanged. */
 const postSourceModel = computed(() => session.postSourceOf(props.source.postSourceId));
-const postSourceState = computed(() => props.source.postSourceState ?? postSourceModel.value?.state);
-const postSourceOn = computed(() => postSourceState.value !== PostSourceState.Paused);
+const postSourceState = computed(() => props.source.postSourceStatus ?? postSourceModel.value?.status);
+const postSourceOn = computed(() => postSourceState.value !== PostSourceStatus.Paused);
 const readingReason = computed(() =>
-  postSourcePauseReason(postSourceState.value, props.source.postSourceState !== undefined),
+  postSourcePauseReason(postSourceState.value, props.source.postSourceStatus !== undefined),
 );
 function setPostSourceReading(on: boolean) {
   if (!canManagePostSource.value || pending.value || readingReason.value) return;
@@ -132,7 +137,7 @@ const {
   canUpdate: canUpdateModelProcessing,
   setMode: setModelProcessing,
 } = usePostSourceModelProcessing(() => props.source.postSourceId);
-const modelNotes: Readonly<Record<ModelProcessingMode, string>> = {
+const modelNotes: Readonly<Record<ModelProcessingModeType, string>> = {
   off: 'Nothing from this source is sent to a model, not even on an operator run.',
   manual:
     'Nothing queues on its own; operator runs that name its posts or list this source, and Post Content Processing stages started by hand, may use a model.',
@@ -141,7 +146,7 @@ const modelNotes: Readonly<Record<ModelProcessingMode, string>> = {
 const pace = computed(() => String(Math.round(props.source.health.minDelayMs / 1000)));
 /* What holds the reading back: a pause still running, failures in a row, the newest refusal. */
 const pause = computed(() => {
-  const { pausedUntil, pauseReason } = props.source.health;
+  const { pausedUntil, pauseReasonType: pauseReason } = props.source.health;
   if (!pausedUntil || !(Date.parse(pausedUntil) > Date.now())) return undefined;
   return {
     until: whenOf(pausedUntil),
@@ -154,7 +159,7 @@ const failuresInRow = computed(() => props.source.health.consecutiveFailures);
 const refusal = computed(() => {
   const last = props.source.health.lastRefusal;
   return last
-    ? { what: outcomeWords(last.outcome), when: whenOf(last.at), exact: dateTimeOf(last.at), message: last.message }
+    ? { what: outcomeWords(last.outcomeType), when: whenOf(last.at), exact: dateTimeOf(last.at), message: last.message }
     : undefined;
 });
 const paceChoices = computed(() =>
@@ -415,7 +420,7 @@ function saveName() {
               />
               {{
                 readingReason
-                  ? postSourceStateLabel({ ...props.source, postSourceState })
+                  ? postSourceStateLabel({ ...props.source, postSourceStatus: postSourceState })
                   : postSourceOn
                     ? 'Enabled'
                     : 'Disabled'

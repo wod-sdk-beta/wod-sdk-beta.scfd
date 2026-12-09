@@ -116,11 +116,11 @@ public sealed class PipelinesController(ISender sender, CallerResolver callers) 
     /// <summary>Reads a section's persisted discoveries before and after detail capture.</summary>
     [HttpGet("{pipelineId:guid}/discoveries")]
     [Authorize(Policy = ScfdScopeConstants.PipelinesRead)]
-    public async Task<IActionResult> Discoveries(Guid pipelineId, [FromQuery] string? state, [FromQuery] int offset = 0,
+    public async Task<IActionResult> Discoveries(Guid pipelineId, [FromQuery] string? status, [FromQuery] int offset = 0,
         [FromQuery] int limit = 50, CancellationToken ct = default)
     {
         var resolvedCaller = await callers.ResolveAsync(User, ct);
-        var result = await sender.SendAsync(new ListPipelineDiscoveriesQuery(pipelineId, state, offset, limit, resolvedCaller), ct);
+        var result = await sender.SendAsync(new ListPipelineDiscoveriesQuery(pipelineId, status, offset, limit, resolvedCaller), ct);
 
         return result.Match<IActionResult>(
             success => Ok(ApiResponse<IReadOnlyList<PipelineDiscoveryModel>>.Ok(success.Data)),

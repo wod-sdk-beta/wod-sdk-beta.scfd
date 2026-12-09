@@ -5,9 +5,9 @@ import { postSourceSections } from '../src/admin/scfdConsole/PostSourceSections'
 function capabilities(sections: unknown[]) {
   return {
     postSourceId: 'source',
-    workKinds: ['capture'],
+    workTypes: ['capture'],
     canScopeByPath: true,
-    configuration: { displayName: 'Afisha', readiness: 'ready', scopeSchema: { sections } },
+    configuration: { displayName: 'Afisha', readinessType: 'ready', scopeSchema: { sections } },
   } as unknown as PostSourceCapabilitiesModel;
 }
 

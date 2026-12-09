@@ -3,6 +3,7 @@ using Microsoft.Extensions.DependencyInjection;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module.Persistence;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module.Persistence.Entities;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module.Sources;
+using WoW.Two.Sdk.Beta.Be.Scfd.Module.Sources.Entities;
 using WoW.Two.Sdk.Beta.Be.Scfd.Pipelines;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
 using WoW.Two.Sdk.Beta.Be.Scfd.Steps;
@@ -20,7 +21,7 @@ internal sealed class PostSourceSectionRegistration(ScfdDbContext db, IEnumerabl
 
         // A source the instance turned off is skipped: staging adds dormant pipelines to it, and nothing of it changes while it is off.
         var off = await db.CatalogRecords.AsNoTracking().Where(record => !record.IsTurnedOn).Select(record => record.Key).ToListAsync(ct);
-        var sources = await db.PostSources.AsNoTracking().Where(row => row.State == PostSourceState.Active
+        var sources = await db.PostSources.AsNoTracking().Where(row => row.Status == PostSourceStatus.Active
             && row.Permission != PostSourcePermission.Denied && (row.CatalogKey == null || !off.Contains(row.CatalogKey))).ToListAsync(ct);
         foreach (PostSourceEntity row in sources)
         {
@@ -30,7 +31,7 @@ internal sealed class PostSourceSectionRegistration(ScfdDbContext db, IEnumerabl
             await using var transaction = await db.Database.BeginTransactionAsync(ct);
             PostSourceEntity? current = await RelationalQueryableExtensions.FromSql(db.PostSources,
                 $"SELECT * FROM scfd.post_sources WHERE id = {row.Id} FOR UPDATE").AsNoTracking().SingleOrDefaultAsync(ct);
-            if (current is { State: PostSourceState.Active })
+            if (current is { Status: PostSourceStatus.Active })
                 await StageAsync(current.ToModel(null), ct);
             await db.SaveChangesAsync(ct);
             await transaction.CommitAsync(ct);
@@ -75,7 +76,7 @@ internal sealed class PostSourceSectionRegistration(ScfdDbContext db, IEnumerabl
             {
                 Id = Guid.CreateVersion7(now), PostSourceId = source.Id,
                 Name = $"{section.Label} ({section.Locale})", ScopeKey = key!, Scope = StoreJson.Write(scope),
-                State = PipelineRules.InitialState(source.Permission), StateSince = now, IsPinned = false, AiMode = AiMode.Off,
+                Status = PipelineRules.InitialState(source.Permission), StateSince = now, IsPinned = false, AiModeType = AiModeType.Off,
                 Limits = StoreJson.Write(new PipelineLimits
                 {
                     MaxPages = 5, MaxItems = 150, MaxRequests = 180, MaxBytes = 30_000_000,

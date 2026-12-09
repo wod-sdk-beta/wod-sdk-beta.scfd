@@ -42,7 +42,7 @@ public sealed class MarketplacePostSourceCatalog(IRegistrationBroker registry, M
         var postSourceIds = new List<Guid>();
         foreach (MarketplaceProfile profile in MarketplaceProfiles.All.Where(profile => profile.Searches.Any(search => search.Site.Key == siteKey)))
         {
-            var setup = await provisioner.EnsureAsync(profile, enableSchedules: false, MarketplaceKeyAction.None, allowAi: false, modelProcessing: null,
+            var setup = await provisioner.EnsureAsync(profile, enableSchedules: false, MarketplaceKeyActionType.None, allowAi: false, modelProcessing: null,
                 cancellationToken, siteKey: siteKey, recordCatalog: false);
 
             if (setup is not Result<MarketplaceSetup>.Success { Value: var value })
@@ -78,7 +78,7 @@ public sealed class MarketplacePostSourceCatalog(IRegistrationBroker registry, M
         var searches = MarketplaceProfiles.All.SelectMany(profile => profile.Searches).ToArray();
         return [.. searches.GroupBy(search => search.Site.Key, StringComparer.Ordinal).Select(site => new CatalogEntry
         {
-            Key = EntryKey(site.Key), Catalog = CatalogKey, Name = site.First().Site.Name, Kind = CatalogKind.Listings,
+            Key = EntryKey(site.Key), Catalog = CatalogKey, Name = site.First().Site.Name, Type = CatalogType.Listings,
             Hosts = [.. site.Select(search => new CatalogHost(MarketplaceProvisioner.FamilyOf(search.Site), search.Site.Handle)).Distinct()],
             Channels = site.Count(),
         })];

@@ -3,21 +3,21 @@
   "files": [
     {
       "name": "subscription.json",
-      "sha256": "d297b53fef8d8e39d59cc9d9e2d4b3eabc0aba5f5318d63ee77cd9e554fe881c",
+      "sha256": "76859e08ffe088f0be8e8f0d6b5d649ca6cfa771b075715af986c373f3ea208e",
       "cases": [
         "subscription"
       ]
     },
     {
       "name": "01-match.json",
-      "sha256": "a730dcfb7625842e525212a21ef7318f65efee3822d1009dbb76211cbed2ab38",
+      "sha256": "98fafcc4120646a89ad869a85480fae9ab4094420ea3c583855c7cf0fdd3e297",
       "cases": [
         "post.new:match"
       ]
     },
     {
       "name": "02-change.json",
-      "sha256": "4294681ca4fda2bec3fc9d6f4e0261ead223983728edc8aa56f76414125ad758",
+      "sha256": "ab574c9ea38a18c0106580cc7e1c515c9804935ce2a7cdb1852ac12602d07414",
       "cases": [
         "post.unmatched:resync"
       ]

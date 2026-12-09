@@ -16,7 +16,7 @@ import type {
   PostSourceSummarySectionModel,
 } from '../src/contracts';
 import { createScfdClient } from '../src/kit';
-import { FetchOutcome, RunReason } from '../src/contracts';
+import { FetchOutcomeType, RunReasonType } from '../src/contracts';
 
 let session: ScfdConsole;
 vi.mock('../src/admin/scfdConsole/ScfdConsole', () => ({ useScfdConsole: () => session }));
@@ -34,21 +34,21 @@ afterEach(() => {
 });
 
 /** A run of a stage, `minutesAgo` before the pinned clock. */
-function runOf(status: string, minutesAgo: number, reason?: RunReason): PostSourcePostFollowUpCaptureModel {
+function runOf(status: string, minutesAgo: number, reason?: RunReasonType): PostSourcePostFollowUpCaptureModel {
   return {
     runId: `run-${status}-${minutesAgo}`,
     pipelineId: 'concerts',
     at: new Date(now.getTime() - minutesAgo * 60_000).toISOString(),
     status: status as PostSourcePostFollowUpCaptureModel['status'],
-    ...(reason ? { reason } : {}),
+    ...(reason ? { reasonType: reason } : {}),
     newPosts: 4,
     found: 23,
   };
 }
 
-const quiet = (kind: PostSourceStageSummaryModel['kind']): PostSourceStageSummaryModel => ({
-  kind,
-  mode: 'onDemand',
+const quiet = (kind: PostSourceStageSummaryModel['type']): PostSourceStageSummaryModel => ({
+  type: kind,
+  modeType: 'onDemand',
   isOverdue: false,
 });
 
@@ -59,7 +59,7 @@ function sectionOf(pipelineId: string, ...stages: PostSourceStageSummaryModel[])
     name: pipelineId,
     subscribers: 0,
     stages: (['postPreviewCapture', 'postFollowUpCapture', 'postContentProcessing'] as const).map(
-      (kind) => stages.find((stage) => stage.kind === kind) ?? quiet(kind),
+      (kind) => stages.find((stage) => stage.type === kind) ?? quiet(kind),
     ),
   };
 }
@@ -69,31 +69,31 @@ const sectionLabel = (id: string) => labels[id] ?? id;
 
 describe('attention', () => {
   const attention: PostSourceAttentionModel[] = [
-    { kind: 'backlog', severity: 'warning', pipelineId: 'concerts', stageKind: 'postFollowUpCapture', count: 12 },
+    { type: 'backlog', severityLevel: 'warning', pipelineId: 'concerts', stageType: 'postFollowUpCapture', count: 12 },
     {
-      kind: 'stageFailed',
-      severity: 'danger',
+      type: 'stageFailed',
+      severityLevel: 'danger',
       pipelineId: 'concerts',
-      stageKind: 'postPreviewCapture',
+      stageType: 'postPreviewCapture',
       at: runOf('failed', 35).at,
-      reason: FetchOutcome.RateLimited,
+      reasonType: FetchOutcomeType.RateLimited,
     },
-    { kind: 'hostPaused', severity: 'warning', reason: FetchOutcome.RateLimited },
-    { kind: 'consecutiveFailures', severity: 'danger', count: 3 },
-    { kind: 'runsNeedAttention', severity: 'warning', count: 1, at: runOf('failed', 35).at },
+    { type: 'hostPaused', severityLevel: 'warning', reasonType: FetchOutcomeType.RateLimited },
+    { type: 'consecutiveFailures', severityLevel: 'danger', count: 3 },
+    { type: 'runsNeedAttention', severityLevel: 'warning', count: 1, at: runOf('failed', 35).at },
     {
-      kind: 'backlog',
-      severity: 'warning',
+      type: 'backlog',
+      severityLevel: 'warning',
       pipelineId: 'expo',
-      stageKind: 'postFollowUpCapture',
+      stageType: 'postFollowUpCapture',
       count: 4,
       at: runOf('failed', 5).at,
     },
     {
-      kind: 'stageFailed',
-      severity: 'danger',
+      type: 'stageFailed',
+      severityLevel: 'danger',
       pipelineId: 'theatre',
-      stageKind: 'postContentProcessing',
+      stageType: 'postContentProcessing',
       at: runOf('failed', 10).at,
     },
   ];
@@ -103,11 +103,11 @@ describe('attention', () => {
       sectionOf(
         'concerts',
         {
-          kind: 'postPreviewCapture',
-          mode: 'scheduled',
+          type: 'postPreviewCapture',
+          modeType: 'scheduled',
           every: 'PT15M',
           isOverdue: false,
-          lastRun: runOf('failed', 35, RunReason.SourceOutcome),
+          lastRun: runOf('failed', 35, RunReasonType.SourceOutcome),
         },
         {
           ...quiet('postFollowUpCapture'),
@@ -156,13 +156,19 @@ describe('attention', () => {
       ...summary,
       attention: [
         {
-          kind: 'refusal',
-          severity: 'danger',
+          type: 'refusal',
+          severityLevel: 'danger',
           pipelineId: 'concerts',
           at: runOf('failed', 1).at,
-          reason: FetchOutcome.Challenge,
+          reasonType: FetchOutcomeType.Challenge,
         },
-        { kind: 'backlog', severity: 'warning', pipelineId: 'concerts', stageKind: 'postFollowUpCapture', count: 12 },
+        {
+          type: 'backlog',
+          severityLevel: 'warning',
+          pipelineId: 'concerts',
+          stageType: 'postFollowUpCapture',
+          count: 12,
+        },
       ],
     };
     const groups = attentionGroups(named, { workerOff: false, sectionLabel });
@@ -177,7 +183,13 @@ describe('attention', () => {
       postSourceId: 'anons',
       sections: [sectionOf('concerts', { ...quiet('postFollowUpCapture'), pending: 240, failed })],
       attention: [
-        { kind: 'backlog', severity: 'warning', pipelineId: 'concerts', stageKind: 'postFollowUpCapture', count: 265 },
+        {
+          type: 'backlog',
+          severityLevel: 'warning',
+          pipelineId: 'concerts',
+          stageType: 'postFollowUpCapture',
+          count: 265,
+        },
       ],
       days: [],
     });
@@ -285,7 +297,13 @@ describe('layout', () => {
       postSourceId: 'anons',
       sections: [sectionOf('concerts')],
       attention: [
-        { kind: 'backlog', severity: 'warning', pipelineId: 'concerts', stageKind: 'postFollowUpCapture', count: 2 },
+        {
+          type: 'backlog',
+          severityLevel: 'warning',
+          pipelineId: 'concerts',
+          stageType: 'postFollowUpCapture',
+          count: 2,
+        },
       ],
       days: [],
     });
@@ -308,17 +326,17 @@ describe('layout', () => {
 describe('reasons', () => {
   it('shows a reason only when it says more than the status', () => {
     expect(distinctReasonWords('cancelled', 'cancelled')).toBeUndefined();
-    expect(distinctReasonWords('partial', RunReason.PageLimit)).toBe('page limit');
+    expect(distinctReasonWords('partial', RunReasonType.PageLimit)).toBe('page limit');
     expect(distinctReasonWords('completed', 'exhausted')).toBeUndefined();
-    expect(distinctReasonWords('failed', RunReason.TimeLimit)).toBe('time limit');
+    expect(distinctReasonWords('failed', RunReasonType.TimeLimit)).toBe('time limit');
     expect(
       attentionFact(
         {
-          kind: 'stageFailed',
-          severity: 'danger',
+          type: 'stageFailed',
+          severityLevel: 'danger',
           pipelineId: 'concerts',
-          stageKind: 'postContentProcessing',
-          reason: FetchOutcome.FetchTimeout,
+          stageType: 'postContentProcessing',
+          reasonType: FetchOutcomeType.FetchTimeout,
         },
         { stage: 'Post Content Processing' },
       ),
@@ -357,7 +375,7 @@ describe('the summary read', () => {
     await wrapper.setProps({
       source: {
         ...source,
-        sections: [{ ...section, lastRun: { ...runOf('completed', 1), kind: 'postPreviewCapture' } }],
+        sections: [{ ...section, lastRun: { ...runOf('completed', 1), type: 'postPreviewCapture' } }],
       },
     });
     await flushPromises();
@@ -376,8 +394,11 @@ describe('the summary read', () => {
     for (const broken of [
       [],
       { ...body, sections: undefined },
-      { ...body, sections: [{ ...sectionOf('a'), stages: [{ kind: 'capture', mode: 'onDemand', isOverdue: false }] }] },
-      { ...body, attention: [{ kind: 'backlog', severity: 'info' }] },
+      {
+        ...body,
+        sections: [{ ...sectionOf('a'), stages: [{ type: 'capture', modeType: 'onDemand', isOverdue: false }] }],
+      },
+      { ...body, attention: [{ type: 'backlog', severityLevel: 'info' }] },
     ]) {
       const client = createScfdClient({ fetch: vi.fn(async () => Response.json({ data: broken })) });
       expect((await client.getPostSourceSummary!('s')).ok).toBe(false);
@@ -399,8 +420,8 @@ const source: PostSourceOverviewModel = {
   name: 'Anons.uz',
   handle: 'anons.uz',
   family: 'site',
-  state: 'needsAttention',
-  postSourceState: 'active',
+  status: 'needsAttention',
+  postSourceStatus: 'active',
   newPostsDaily: [],
   sections: [section],
   health: { hostKey: 'anons.uz', minDelayMs: 5000, consecutiveFailures: 0 },
@@ -428,7 +449,7 @@ async function mountOverview(summary: PostSourceSummaryModel, worker?: boolean) 
     pending: ref(false),
     pipelines: shallowRef([]),
     sectionsOf: () => listed,
-    capabilities: shallowRef({ anons: { workKinds: ['capture'] } }),
+    capabilities: shallowRef({ anons: { workTypes: ['capture'] } }),
     capabilityErrors: shallowRef({}),
     canCapture: () => true,
     postSourceOf: () => undefined,

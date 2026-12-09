@@ -26,11 +26,11 @@ public sealed class PostExtractionValidationTests
         {
             Occurrences =
             [
-                new("2026-12-12", "2026-12-14", DatePrecision.Day, DateCertainty.Stated, "12-14 dekabr"),
-                new("2027-03-01", null, DatePrecision.Day, DateCertainty.Stated, "1 mart"),
+                new("2026-12-12", "2026-12-14", DatePrecisionLevel.Day, DateCertaintyType.Stated, "12-14 dekabr"),
+                new("2027-03-01", null, DatePrecisionLevel.Day, DateCertaintyType.Stated, "1 mart"),
             ],
             Prices = [new(50_000m, "uzs", "entry", "Kirish 50 000 so'm"), new(70_000m, "UZS", "vip", "Kirish 50 000 so'm")],
-            Registration = new(null, new EvidencedDate("2026-12-01", DatePrecision.Day, "1 dekabrgacha"), "https://fw.example/apply"),
+            Registration = new(null, new EvidencedDate("2026-12-01", DatePrecisionLevel.Day, "1 dekabrgacha"), "https://fw.example/apply"),
         };
 
         var validated = PostExtractionValidation.ValidateEvent(answer, Corpus(), Fashion);
@@ -53,7 +53,7 @@ public sealed class PostExtractionValidationTests
     [InlineData("12-14 dekabr kunlari Toshkentda bo'ladi.")]
     public void ValidateEvent_ShouldCheckQuotesOnWholeTokens(string quote)
     {
-        var answer = Event() with { Occurrences = [new("2026-12-12", null, DatePrecision.Day, DateCertainty.Stated, quote)] };
+        var answer = Event() with { Occurrences = [new("2026-12-12", null, DatePrecisionLevel.Day, DateCertaintyType.Stated, quote)] };
 
         var occurrences = PostExtractionValidation.ValidateEvent(answer, Corpus(), Fashion).Answer.GetProperty("occurrences");
 
@@ -67,8 +67,8 @@ public sealed class PostExtractionValidationTests
         var answer = Event() with
         {
             Place = new EventPlace("Union Hall", "Tashkent", null),
-            Format = EventFormat.Exhibition,
-            Access = EventAccess.Ticketed,
+            FormatType = EventFormatType.Exhibition,
+            AccessType = EventAccessType.Ticketed,
             Status = EventStatus.Postponed,
             FieldEvidence = new("Fashion Week", "Union Hall", "The exhibition", "A purchase is required.", "was postponed"),
         };
@@ -77,9 +77,9 @@ public sealed class PostExtractionValidationTests
         var quotes = checkedAnswer.Answer.GetProperty("fieldEvidence");
         quotes.GetProperty("name").GetString().Should().Be("Fashion Week");
         quotes.GetProperty("place").GetString().Should().Be("Union Hall");
-        quotes.GetProperty("format").GetString().Should().Be("The exhibition");
+        quotes.GetProperty("formatType").GetString().Should().Be("The exhibition");
         quotes.GetProperty("status").GetString().Should().Be("was postponed");
-        checkedAnswer.Flags.Should().Contain(new PostTagsFlag("access", PostExtractionValidation.QuoteNotFound, null));
+        checkedAnswer.Flags.Should().Contain(new PostTagsFlag("accessType", PostExtractionValidation.QuoteNotFound, null));
     }
 
     [Fact]
@@ -104,7 +104,7 @@ public sealed class PostExtractionValidationTests
     [Fact]
     public void ValidateEvent_ShouldRefuseAQuoteBeyondWhatTheModelRead()
     {
-        var answer = Event() with { Occurrences = [new("2026-12-01", null, DatePrecision.Day, DateCertainty.Stated, "1 dekabrgacha")] };
+        var answer = Event() with { Occurrences = [new("2026-12-01", null, DatePrecisionLevel.Day, DateCertaintyType.Stated, "1 dekabrgacha")] };
 
         var validated = PostExtractionValidation.ValidateEvent(answer, Corpus(maxTextChars: 60), Fashion);
 
@@ -113,14 +113,14 @@ public sealed class PostExtractionValidationTests
     }
 
     [Theory]
-    [InlineData("2026", DatePrecision.Year, true)]
-    [InlineData("2026-12", DatePrecision.Month, true)]
-    [InlineData("2026-12-12", DatePrecision.Day, true)]
-    [InlineData("2026-12-12T19:00", DatePrecision.Minute, true)]
-    [InlineData("2026-12", DatePrecision.Day, false)]
-    [InlineData("12.12.2026", DatePrecision.Day, false)]
-    [InlineData("2026-13-01", DatePrecision.Day, false)]
-    public void IsDate_ShouldMatchThePrecision(string value, DatePrecision precision, bool expected)
+    [InlineData("2026", DatePrecisionLevel.Year, true)]
+    [InlineData("2026-12", DatePrecisionLevel.Month, true)]
+    [InlineData("2026-12-12", DatePrecisionLevel.Day, true)]
+    [InlineData("2026-12-12T19:00", DatePrecisionLevel.Minute, true)]
+    [InlineData("2026-12", DatePrecisionLevel.Day, false)]
+    [InlineData("12.12.2026", DatePrecisionLevel.Day, false)]
+    [InlineData("2026-13-01", DatePrecisionLevel.Day, false)]
+    public void IsDate_ShouldMatchThePrecision(string value, DatePrecisionLevel precision, bool expected)
     {
         PostExtractionValidation.IsDate(value, precision).Should().Be(expected);
     }
@@ -130,8 +130,8 @@ public sealed class PostExtractionValidationTests
     {
         var answer = Event() with
         {
-            Fashion = new([FashionSegment.Apparel, FashionSegment.Apparel, FashionSegment.Unsure], ["Evening Dresses", "атлас"],
-                [FashionExhibitor.Designers], FashionAudience.Trade),
+            Fashion = new([FashionSegmentType.Apparel, FashionSegmentType.Apparel, FashionSegmentType.Unsure], ["Evening Dresses", "атлас"],
+                [FashionExhibitorType.Designers], FashionAudienceType.Trade),
         };
 
         var fashion = PostExtractionValidation.ValidateEvent(answer, Corpus(), Fashion);
@@ -150,11 +150,11 @@ public sealed class PostExtractionValidationTests
     {
         var mention = PostExtractionValidation.ValidateEvent(Event() with
         {
-            Relation = new(SubjectRole.Mention, [SubjectPostUpdate.Dates], RelationStatus.Cancelled),
+            Relation = new(SubjectRoleType.Mention, [SubjectPostUpdateType.Dates], RelationStatus.Cancelled),
         }, Corpus(), Fashion).Answer.GetProperty("relation");
         var update = PostExtractionValidation.ValidateEvent(Event() with
         {
-            Relation = new(SubjectRole.Update, [SubjectPostUpdate.Dates], RelationStatus.Postponed),
+            Relation = new(SubjectRoleType.Update, [SubjectPostUpdateType.Dates], RelationStatus.Postponed),
         }, Corpus(), Fashion);
 
         mention.GetProperty("changes").GetArrayLength().Should().Be(0);
@@ -202,8 +202,8 @@ public sealed class PostExtractionValidationTests
             Price = Ask(500m, "Цена 500 USD в месяц"),
             RentalTerms = ListingRentalTerms.Empty with
             {
-                Deposit = new(RentalTermStatus.Present, [new("Депозит: 500 USD", new ListingDeposit(600m, ListingCurrency.Usd, null))]),
-                Utilities = new(RentalTermStatus.Present, [new("Коммунальные включены", new ListingUtilities(ListingUtilitiesBilling.Included))]),
+                Deposit = new(RentalTermStatus.Present, [new("Депозит: 500 USD", new ListingDeposit(600m, ListingCurrencyType.Usd, null))]),
+                Utilities = new(RentalTermStatus.Present, [new("Коммунальные включены", new ListingUtilities(ListingUtilitiesBillingType.Included))]),
             },
         };
 
@@ -215,7 +215,7 @@ public sealed class PostExtractionValidationTests
         terms.GetProperty("deposit").GetProperty("claims").GetArrayLength().Should().Be(0);
         terms.GetProperty("utilities").GetProperty("status").GetString().Should().Be("present");
         terms.GetProperty("commission").GetProperty("status").GetString().Should().Be("unknown");
-        validated.Answer.GetProperty("price").GetProperty("currency").GetString().Should().Be("usd");
+        validated.Answer.GetProperty("price").GetProperty("currencyType").GetString().Should().Be("usd");
         validated.Flags.Should().ContainSingle(flag => flag.Field == "rentalTerms.deposit");
         notRent.Answer.GetProperty("rentalTerms").ValueKind.Should().Be(JsonValueKind.Null);
     }
@@ -226,15 +226,15 @@ public sealed class PostExtractionValidationTests
         var corpus = new ExtractionCorpus("Toyota Camry\nSotiladi, narxi kelishiladi.", 40);
         var answer = Listing() with
         {
-            OfferType = ListingOfferType.Unsure, Author = new(ListingAuthorKind.Unsure), Furnished = ListingFurnished.Unsure,
-            Price = Ask(25_000m, "narxi 25 000$") with { Currency = ListingCurrency.Unsure },
+            OfferType = ListingOfferType.Unsure, Author = new(ListingAuthorType.Unsure), FurnishedType = ListingFurnishedType.Unsure,
+            Price = Ask(25_000m, "narxi 25 000$") with { CurrencyType = ListingCurrencyType.Unsure },
             Item = Listing().Item with
             {
-                Rooms = 2, AreaM2 = new(-5m, null, null), Floor = 400, Floors = 9, Layout = ListingRoomLayout.Unsure, Building = "Skyline Tower",
+                Rooms = 2, AreaM2 = new(-5m, null, null), Floor = 400, Floors = 9, LayoutType = ListingRoomLayoutType.Unsure, Building = "Skyline Tower",
                 Bathrooms = new(1, ListingBathroomType.Unsure), YearBuilt = 2019,
             },
-            ApartmentAmenities = [ListingApartmentAmenity.Balcony, ListingApartmentAmenity.Balcony, ListingApartmentAmenity.Unsure],
-            AcceptedTenants = [ListingTenant.Family, ListingTenant.Unsure],
+            ApartmentAmenities = [ListingApartmentAmenityType.Balcony, ListingApartmentAmenityType.Balcony, ListingApartmentAmenityType.Unsure],
+            AcceptedTenants = [ListingTenantType.Family, ListingTenantType.Unsure],
         };
 
         var validated = PostExtractionValidation.ValidateListing(answer, corpus, Rental);
@@ -244,7 +244,7 @@ public sealed class PostExtractionValidationTests
         validated.Answer.GetProperty("item").GetProperty("floor").ValueKind.Should().Be(JsonValueKind.Null);
         validated.Answer.GetProperty("item").GetProperty("building").GetString().Should().Be("Skyline Tower");
         validated.Answer.GetProperty("apartmentAmenities").EnumerateArray().Select(value => value.GetString()).Should().Equal("balcony", "unsure");
-        validated.Flags.Select(flag => flag.Field).Should().Contain(["offerType", "author", "furnished", "item.layout", "item.bathrooms.type",
+        validated.Flags.Select(flag => flag.Field).Should().Contain(["offerType", "author", "furnishedType", "item.layoutType", "item.bathrooms.type",
             "apartmentAmenities", "acceptedTenants", "price"]);
     }
 
@@ -255,17 +255,17 @@ public sealed class PostExtractionValidationTests
         var corpus = new ExtractionCorpus($"Kvartira\n{text}", $"Kvartira\n{text}".Length);
         var answer = Listing() with
         {
-            Price = new ListingAsk(500m, ListingCurrency.Unsure, ListingAskPeriod.Unsure, false, "Narxi 500 dollar"),
+            Price = new ListingAsk(500m, ListingCurrencyType.Unsure, ListingAskPeriodType.Unsure, false, "Narxi 500 dollar"),
             Item = Listing().Item with { AreaM2 = new(40m, 55m, 10m), Floor = 12, Floors = 9 },
         };
 
         var validated = PostExtractionValidation.ValidateListing(answer, corpus, Rental);
 
-        validated.Answer.GetProperty("price").GetProperty("currency").GetString().Should().Be("unsure");
+        validated.Answer.GetProperty("price").GetProperty("currencyType").GetString().Should().Be("unsure");
         validated.Answer.GetProperty("item").GetProperty("areaM2").GetProperty("living").ValueKind.Should().Be(JsonValueKind.Null);
         validated.Answer.GetProperty("item").GetProperty("areaM2").GetProperty("kitchen").GetDecimal().Should().Be(10m);
-        validated.Flags.Should().Contain(new PostTagsFlag("price.currency", PostExtractionValidation.ChoseUnsure, null))
-            .And.Contain(new PostTagsFlag("price.period", PostExtractionValidation.ChoseUnsure, null))
+        validated.Flags.Should().Contain(new PostTagsFlag("price.currencyType", PostExtractionValidation.ChoseUnsure, null))
+            .And.Contain(new PostTagsFlag("price.periodType", PostExtractionValidation.ChoseUnsure, null))
             .And.Contain(new PostTagsFlag("item.areaM2.living", "an area above the total", "55"))
             .And.Contain(new PostTagsFlag("item.floor", "the floor is above the building's floors", "12"));
     }
@@ -350,8 +350,8 @@ public sealed class PostExtractionValidationTests
         var corpus = Corpus(post);
 
         var recovered = PostExtractionValidation.ValidateListing(ask, corpus, Rental);
-        var different = PostExtractionValidation.ValidateListing(ask with { Price = Ask(1700m, "1 700 сум", ListingCurrency.Uzs) }, corpus, Rental);
-        var rejected = PostExtractionValidation.ValidateListing(ask with { Invalid = ListingInvalidReason.MultiListing }, corpus, Rental);
+        var different = PostExtractionValidation.ValidateListing(ask with { Price = Ask(1700m, "1 700 сум", ListingCurrencyType.Uzs) }, corpus, Rental);
+        var rejected = PostExtractionValidation.ValidateListing(ask with { InvalidReasonType = ListingInvalidReasonType.MultiListing }, corpus, Rental);
         var ambiguous = PostExtractionValidation.ValidateListing(ask, Corpus(post with
         {
             Prices = [sourcePrice, sourcePrice with { Amount = 1600m }],
@@ -374,13 +374,13 @@ public sealed class PostExtractionValidationTests
         const string quote = "Цена: 750 USD";
         var answer = Listing() with
         {
-            Invalid = ListingInvalidReason.MultiListing,
-            Price = new(750m, ListingCurrency.Usd, ListingAskPeriod.Month, false, quote),
+            InvalidReasonType = ListingInvalidReasonType.MultiListing,
+            Price = new(750m, ListingCurrencyType.Usd, ListingAskPeriodType.Month, false, quote),
         };
         var corpus = new ExtractionCorpus(quote, quote.Length);
 
         var multiple = PostExtractionValidation.ValidateListing(answer, corpus, Rental);
-        var single = PostExtractionValidation.ValidateListing(answer with { Invalid = null }, corpus, Rental);
+        var single = PostExtractionValidation.ValidateListing(answer with { InvalidReasonType = null }, corpus, Rental);
 
         multiple.Answer.GetProperty("price").ValueKind.Should().Be(JsonValueKind.Null);
         single.Answer.GetProperty("price").GetProperty("amount").GetDecimal().Should().Be(750m);
@@ -465,9 +465,9 @@ public sealed class PostExtractionValidationTests
         const string text = "Депозит: 500 USD. Минимум 3 месяца. Предоплата 1 месяц.";
         var terms = ListingRentalTerms.Empty with
         {
-            Deposit = new(RentalTermStatus.Present, [new("Депозит: 500 USD", new ListingDeposit(500m, ListingCurrency.Usd, null))]),
-            MinimumStay = new(RentalTermStatus.Present, [new("Минимум 3 месяца", new ListingDuration(3m, ListingDurationUnit.Month))]),
-            AdvanceRent = new(RentalTermStatus.Present, [new("Предоплата 1 месяц", new ListingAdvance(null, null, null, new ListingDuration(1m, ListingDurationUnit.Hour)))]),
+            Deposit = new(RentalTermStatus.Present, [new("Депозит: 500 USD", new ListingDeposit(500m, ListingCurrencyType.Usd, null))]),
+            MinimumStay = new(RentalTermStatus.Present, [new("Минимум 3 месяца", new ListingDuration(3m, ListingDurationUnitType.Month))]),
+            AdvanceRent = new(RentalTermStatus.Present, [new("Предоплата 1 месяц", new ListingAdvance(null, null, null, new ListingDuration(1m, ListingDurationUnitType.Hour)))]),
         };
 
         var (kept, rejected) = RentalTermEvidence.CheckListingTerms(terms, text, text.Length);
@@ -518,7 +518,7 @@ public sealed class PostExtractionValidationTests
         var corpus = new ExtractionCorpus($"Kvartira\n{text}", $"Kvartira\n{text}".Length);
 
         var validated = PostExtractionValidation.ValidateListing(
-            Listing() with { Price = Ask(800_000m, "Narxi 800 mingdan", ListingCurrency.Uzs) }, corpus, Rental);
+            Listing() with { Price = Ask(800_000m, "Narxi 800 mingdan", ListingCurrencyType.Uzs) }, corpus, Rental);
 
         validated.Answer.GetProperty("price").GetProperty("amount").GetDecimal().Should().Be(800_000m);
         validated.Flags.Should().NotContain(flag => flag.Field == "price");
@@ -579,7 +579,7 @@ public sealed class PostExtractionValidationTests
     {
         var answer = RentalTermsAnswer.Empty with
         {
-            Utilities = new(RentalTermStatus.Present, [new(text, new RentalUtilities(RentalUtilitiesBilling.Included))]),
+            Utilities = new(RentalTermStatus.Present, [new(text, new RentalUtilities(RentalUtilitiesBillingType.Included))]),
         };
 
         RentalTermEvidence.CheckTerms(answer, text, text.Length).Rejected.Should().BeEmpty();
@@ -591,7 +591,7 @@ public sealed class PostExtractionValidationTests
         const string text = "Komunikatsiya ichida";
         var answer = RentalTermsAnswer.Empty with
         {
-            Utilities = new(RentalTermStatus.Present, [new(text, new RentalUtilities(RentalUtilitiesBilling.Included))]),
+            Utilities = new(RentalTermStatus.Present, [new(text, new RentalUtilities(RentalUtilitiesBillingType.Included))]),
         };
 
         RentalTermEvidence.CheckTerms(answer, text, text.Length).Rejected.Should().Equal("utilities");
@@ -603,13 +603,13 @@ public sealed class PostExtractionValidationTests
         const string source = "Сдаётся подвал, переделан под жильё.";
         var answer = Listing() with
         {
-            Space = new(ListingSpaceUse.Residential, ListingSpaceLevel.Basement, null, "подвал, переделан под жильё"),
+            Space = new(ListingSpaceUseType.Residential, ListingSpaceLevel.Basement, null, "подвал, переделан под жильё"),
         };
 
         var result = PostExtractionValidation.ValidateListing(answer, new ExtractionCorpus(source, source.Length), Rental);
 
-        result.Answer.GetProperty("propertyKind").GetString().Should().Be("basement");
-        result.Answer.GetProperty("space").GetProperty("use").GetString().Should().Be("residential");
+        result.Answer.GetProperty("propertyType").GetString().Should().Be("basement");
+        result.Answer.GetProperty("space").GetProperty("useType").GetString().Should().Be("residential");
         result.Answer.GetProperty("item").GetProperty("floor").ValueKind.Should().Be(JsonValueKind.Null);
         result.Flags.Should().ContainSingle(flag => flag.Field == "item.floor");
     }
@@ -622,14 +622,14 @@ public sealed class PostExtractionValidationTests
     {
         var answer = Listing() with
         {
-            PropertyKind = ListingKind.Basement,
+            PropertyType = ListingType.Basement,
             Space = new(null, ListingSpaceLevel.Basement, null, quote),
         };
 
         var result = PostExtractionValidation.ValidateListing(answer,
             new ExtractionCorpus(source, source.Length, null, null, null, attributes), Rental);
 
-        result.Answer.GetProperty("propertyKind").GetString().Should().Be("unsure");
+        result.Answer.GetProperty("propertyType").GetString().Should().Be("unsure");
         result.Answer.TryGetProperty("space", out _).Should().BeFalse();
         result.Flags.Should().ContainSingle(flag => flag.Field == "space.level");
     }
@@ -638,13 +638,13 @@ public sealed class PostExtractionValidationTests
     public void ValidateListing_ShouldRecoverAnExplicitBasementLevelAndConvertedUseFromTheAd()
     {
         const string source = "Аренда: соколь\nСдаётся подвал, уй килинган оилага.";
-        var answer = Listing() with { PropertyKind = ListingKind.Basement };
+        var answer = Listing() with { PropertyType = ListingType.Basement };
 
         var result = PostExtractionValidation.ValidateListing(answer, new ExtractionCorpus(source, source.Length), Rental);
 
-        result.Answer.GetProperty("propertyKind").GetString().Should().Be("basement");
+        result.Answer.GetProperty("propertyType").GetString().Should().Be("basement");
         var space = result.Answer.GetProperty("space");
-        space.GetProperty("use").GetString().Should().Be("residential");
+        space.GetProperty("useType").GetString().Should().Be("residential");
         space.GetProperty("level").GetString().Should().Be("semi-basement");
         space.GetProperty("levelEvidence").GetString().Should().Be("соколь");
     }
@@ -653,15 +653,15 @@ public sealed class PostExtractionValidationTests
     public void ValidateListing_ShouldRecoverTheAdvertisedCommercialSemiBasement_WithoutInventingAnOffice()
     {
         const string source = "Коммерческое помещение — цокольный этаж\nСдается под разные виды бизнеса.";
-        var answer = Listing() with { PropertyKind = ListingKind.Commercial };
+        var answer = Listing() with { PropertyType = ListingType.Commercial };
 
         var result = PostExtractionValidation.ValidateListing(answer, new ExtractionCorpus(source, source.Length), Rental);
 
-        result.Answer.GetProperty("propertyKind").GetString().Should().Be("basement");
+        result.Answer.GetProperty("propertyType").GetString().Should().Be("basement");
         var space = result.Answer.GetProperty("space");
         space.GetProperty("level").GetString().Should().Be("semi-basement");
-        space.GetProperty("use").GetString().Should().Be("commercial");
-        space.GetProperty("commercialKind").ValueKind.Should().Be(JsonValueKind.Null);
+        space.GetProperty("useType").GetString().Should().Be("commercial");
+        space.GetProperty("commercialType").ValueKind.Should().Be(JsonValueKind.Null);
     }
 
     [Fact]
@@ -673,13 +673,13 @@ public sealed class PostExtractionValidationTests
         {
             OfferType = ListingOfferType.Sale,
             Item = oldAnswer.Item with { Floor = 0 },
-            Space = new(ListingSpaceUse.Residential, ListingSpaceLevel.SemiBasement, null, "Этаж: Цоколь"),
+            Space = new(ListingSpaceUseType.Residential, ListingSpaceLevel.SemiBasement, null, "Этаж: Цоколь"),
         };
 
         var result = PostExtractionValidation.ValidateListing(answer,
             new ExtractionCorpus(source, source.Length, null, null, null, "Этаж: Цоколь\nРасположение: Жилой дом"), Rental);
 
-        result.Answer.GetProperty("propertyKind").GetString().Should().Be("apartment");
+        result.Answer.GetProperty("propertyType").GetString().Should().Be("apartment");
         result.Answer.GetProperty("offerType").GetString().Should().Be("sale");
         result.Answer.GetProperty("space").GetProperty("level").GetString().Should().Be("semi-basement");
         result.Answer.GetProperty("item").GetProperty("floor").GetInt32().Should().Be(0);
@@ -696,9 +696,9 @@ public sealed class PostExtractionValidationTests
         var result = PostExtractionValidation.ValidateListing(Listing() with { Price = Ask(10, "listed: 10 USD") }, corpus, Rental);
 
         var price = result.Answer.GetProperty("price");
-        price.GetProperty("basis").GetString().Should().Be("per-square-meter");
+        price.GetProperty("basisType").GetString().Should().Be("per-square-meter");
         price.GetProperty("evidence").GetString().Should().Be(rate);
-        price.GetProperty("period").GetString().Should().Be("month");
+        price.GetProperty("periodType").GetString().Should().Be("month");
     }
 
     [Fact]
@@ -709,11 +709,11 @@ public sealed class PostExtractionValidationTests
         var regular = Ask(500, "Цена 500 USD");
         var result = PostExtractionValidation.ValidateListing(Listing() with { Price = regular }, corpus, Rental);
         var unsupported = PostExtractionValidation.ValidateListing(
-            Listing() with { Price = regular with { Basis = ListingPriceBasis.PerSquareMeter } }, corpus, Rental);
+            Listing() with { Price = regular with { BasisType = ListingPriceBasisType.PerSquareMeter } }, corpus, Rental);
 
-        result.Answer.GetProperty("price").TryGetProperty("basis", out _).Should().BeFalse();
+        result.Answer.GetProperty("price").TryGetProperty("basisType", out _).Should().BeFalse();
         unsupported.Answer.GetProperty("price").ValueKind.Should().Be(JsonValueKind.Null);
-        unsupported.Flags.Should().ContainSingle(flag => flag.Field == "price.basis");
+        unsupported.Flags.Should().ContainSingle(flag => flag.Field == "price.basisType");
     }
 
     [Fact]
@@ -724,9 +724,9 @@ public sealed class PostExtractionValidationTests
             Title = "Kvartira", Text = "Arenda, narx kelishiladi.", Extraction = Stamp(),
             Prices = [new PostPrice { Amount = 800_000m, Currency = "UZS", Per = "month" }],
         });
-        var kept = PostExtractionValidation.ValidateListing(Listing() with { Price = Ask(800_000m, "listed: 800000 UZS/month", ListingCurrency.Uzs) }, corpus, Rental);
-        var wrongAmount = PostExtractionValidation.ValidateListing(Listing() with { Price = Ask(900_000m, "listed: 800000 UZS/month", ListingCurrency.Uzs) }, corpus, Rental);
-        var elsewhere = PostExtractionValidation.ValidateListing(Listing() with { Price = Ask(800_000m, "narxi 800 ming", ListingCurrency.Uzs) }, corpus, Rental);
+        var kept = PostExtractionValidation.ValidateListing(Listing() with { Price = Ask(800_000m, "listed: 800000 UZS/month", ListingCurrencyType.Uzs) }, corpus, Rental);
+        var wrongAmount = PostExtractionValidation.ValidateListing(Listing() with { Price = Ask(900_000m, "listed: 800000 UZS/month", ListingCurrencyType.Uzs) }, corpus, Rental);
+        var elsewhere = PostExtractionValidation.ValidateListing(Listing() with { Price = Ask(800_000m, "narxi 800 ming", ListingCurrencyType.Uzs) }, corpus, Rental);
 
         kept.Answer.GetProperty("price").GetProperty("evidence").GetString().Should().Be("listed: 800000 UZS/month");
         wrongAmount.Answer.GetProperty("price").ValueKind.Should().Be(JsonValueKind.Null);
@@ -743,11 +743,11 @@ public sealed class PostExtractionValidationTests
             Title = Title, Text = Text, Extraction = Stamp(),
             Dates =
             [
-                new PostDate { Role = DateRole.Start, Value = "2026-12-12", Precision = DatePrecision.Day },
-                new PostDate { Role = DateRole.End, Value = "2027-02-02", Precision = DatePrecision.Day, Certainty = DateCertainty.Estimated },
+                new PostDate { RoleType = DateRoleType.Start, Value = "2026-12-12", PrecisionLevel = DatePrecisionLevel.Day },
+                new PostDate { RoleType = DateRoleType.End, Value = "2027-02-02", PrecisionLevel = DatePrecisionLevel.Day, CertaintyType = DateCertaintyType.Estimated },
             ],
-            Prices = [new PostPrice { Role = PriceRole.Ticket, Amount = 50_000m, Currency = "UZS" }],
-            Location = new PostLocation { Mentions = [new LocationMention { Text = "Tashkent", Kind = LocationKind.City }] },
+            Prices = [new PostPrice { RoleType = PriceRoleType.Ticket, Amount = 50_000m, Currency = "UZS" }],
+            Location = new PostLocation { Mentions = [new LocationMention { Text = "Tashkent", Type = LocationType.City }] },
         };
 
         var corpus = Corpus(envelope);
@@ -768,16 +768,16 @@ public sealed class PostExtractionValidationTests
             Title = Title, Text = Text, Extraction = Stamp(),
             Dates =
             [
-                new PostDate { Role = DateRole.Start, Value = "2026-12-12", Precision = DatePrecision.Day },
-                new PostDate { Role = DateRole.End, Value = "2027-02-02", Precision = DatePrecision.Day, Certainty = DateCertainty.Estimated },
+                new PostDate { RoleType = DateRoleType.Start, Value = "2026-12-12", PrecisionLevel = DatePrecisionLevel.Day },
+                new PostDate { RoleType = DateRoleType.End, Value = "2027-02-02", PrecisionLevel = DatePrecisionLevel.Day, CertaintyType = DateCertaintyType.Estimated },
             ],
         });
         var answer = Event() with
         {
             Occurrences =
             [
-                new("2026-12-12", null, DatePrecision.Day, DateCertainty.Stated, "start: 2026-12-12"),
-                new("2027-02-02", null, DatePrecision.Day, DateCertainty.Stated, "end: 2027-02-02"),
+                new("2026-12-12", null, DatePrecisionLevel.Day, DateCertaintyType.Stated, "start: 2026-12-12"),
+                new("2027-02-02", null, DatePrecisionLevel.Day, DateCertaintyType.Stated, "end: 2027-02-02"),
             ],
         };
 
@@ -789,25 +789,25 @@ public sealed class PostExtractionValidationTests
     }
 
     [Theory]
-    [InlineData("12-14 dekabr", "2026-12-12", DatePrecision.Day, true)]
-    [InlineData("1 dekabrgacha", "2026-12-01", DatePrecision.Day, true)]
-    [InlineData("dekabrda", "2026-12", DatePrecision.Month, true)]
-    [InlineData("17−18 ноября", "2026-11-17", DatePrecision.Day, true)]
-    [InlineData("с декабря", "2026-12", DatePrecision.Month, true)]
-    [InlineData("December 12th", "2026-12-12", DatePrecision.Day, true)]
-    [InlineData("Dec 5", "2026-12-12", DatePrecision.Day, true)]
-    [InlineData("2026-12-12", "2026-12-12", DatePrecision.Day, true)]
-    [InlineData("12.12.2026 19:00", "2026-12-12T19:00", DatePrecision.Minute, true)]
-    [InlineData("Tashkent Fashion Week 2026", "2026", DatePrecision.Year, true)]
-    [InlineData("Tashkent Fashion Week 2026", "2026-12-12", DatePrecision.Day, false)]
-    [InlineData("Tashkent Fashion Week 2026", "2026-12", DatePrecision.Month, false)]
-    [InlineData("Moda haftaligi", "2026", DatePrecision.Year, false)]
-    [InlineData("this Saturday", "2026-12-12", DatePrecision.Day, false)]
-    [InlineData("yanvarda", "2026-12-12", DatePrecision.Day, false)]
-    [InlineData("12-14 dekabr", "2026-11-20", DatePrecision.Day, false)]
-    [InlineData("dekabrda", "2026-12-12", DatePrecision.Minute, true)]
-    [InlineData("kun maydonida", "2026-12", DatePrecision.Month, false)]
-    public void StatesDate_ShouldNeedADayOrMonthNumberOrNameThatMatches(string quote, string value, DatePrecision precision, bool expected)
+    [InlineData("12-14 dekabr", "2026-12-12", DatePrecisionLevel.Day, true)]
+    [InlineData("1 dekabrgacha", "2026-12-01", DatePrecisionLevel.Day, true)]
+    [InlineData("dekabrda", "2026-12", DatePrecisionLevel.Month, true)]
+    [InlineData("17−18 ноября", "2026-11-17", DatePrecisionLevel.Day, true)]
+    [InlineData("с декабря", "2026-12", DatePrecisionLevel.Month, true)]
+    [InlineData("December 12th", "2026-12-12", DatePrecisionLevel.Day, true)]
+    [InlineData("Dec 5", "2026-12-12", DatePrecisionLevel.Day, true)]
+    [InlineData("2026-12-12", "2026-12-12", DatePrecisionLevel.Day, true)]
+    [InlineData("12.12.2026 19:00", "2026-12-12T19:00", DatePrecisionLevel.Minute, true)]
+    [InlineData("Tashkent Fashion Week 2026", "2026", DatePrecisionLevel.Year, true)]
+    [InlineData("Tashkent Fashion Week 2026", "2026-12-12", DatePrecisionLevel.Day, false)]
+    [InlineData("Tashkent Fashion Week 2026", "2026-12", DatePrecisionLevel.Month, false)]
+    [InlineData("Moda haftaligi", "2026", DatePrecisionLevel.Year, false)]
+    [InlineData("this Saturday", "2026-12-12", DatePrecisionLevel.Day, false)]
+    [InlineData("yanvarda", "2026-12-12", DatePrecisionLevel.Day, false)]
+    [InlineData("12-14 dekabr", "2026-11-20", DatePrecisionLevel.Day, false)]
+    [InlineData("dekabrda", "2026-12-12", DatePrecisionLevel.Minute, true)]
+    [InlineData("kun maydonida", "2026-12", DatePrecisionLevel.Month, false)]
+    public void StatesDate_ShouldNeedADayOrMonthNumberOrNameThatMatches(string quote, string value, DatePrecisionLevel precision, bool expected)
     {
         RentalTermEvidence.HasStatedDate(quote, value, precision).Should().Be(expected);
     }
@@ -817,8 +817,8 @@ public sealed class PostExtractionValidationTests
     {
         var answer = Event() with
         {
-            Occurrences = [new("2026-12-12", null, DatePrecision.Day, DateCertainty.Stated, "Tashkent Fashion Week 2026")],
-            Registration = new(null, new EvidencedDate("2026-12-01", DatePrecision.Day, "Moda haftaligi"), null),
+            Occurrences = [new("2026-12-12", null, DatePrecisionLevel.Day, DateCertaintyType.Stated, "Tashkent Fashion Week 2026")],
+            Registration = new(null, new EvidencedDate("2026-12-01", DatePrecisionLevel.Day, "Moda haftaligi"), null),
         };
 
         var validated = PostExtractionValidation.ValidateEvent(answer, Corpus(), Fashion);
@@ -834,7 +834,7 @@ public sealed class PostExtractionValidationTests
     {
         var answer = Event() with
         {
-            Occurrences = [new("2026-12-12", null, DatePrecision.Day, DateCertainty.Estimated, "Moda haftaligi")],
+            Occurrences = [new("2026-12-12", null, DatePrecisionLevel.Day, DateCertaintyType.Estimated, "Moda haftaligi")],
         };
 
         var validated = PostExtractionValidation.ValidateEvent(answer, Corpus(), Fashion);
@@ -849,14 +849,14 @@ public sealed class PostExtractionValidationTests
         var corpus = Corpus(new PostEnvelope
         {
             Title = Title, Text = Text, Extraction = Stamp(),
-            Dates = [new PostDate { Role = DateRole.Start, Value = "2026-12-12", Precision = DatePrecision.Day, End = "2026-12-14" }],
+            Dates = [new PostDate { RoleType = DateRoleType.Start, Value = "2026-12-12", PrecisionLevel = DatePrecisionLevel.Day, End = "2026-12-14" }],
         });
         var answer = Event() with
         {
             Occurrences =
             [
-                new("2026-12-12", "2026-12-14", DatePrecision.Day, DateCertainty.Stated, Title),
-                new("2026-12-13", null, DatePrecision.Day, DateCertainty.Stated, Title),
+                new("2026-12-12", "2026-12-14", DatePrecisionLevel.Day, DateCertaintyType.Stated, Title),
+                new("2026-12-13", null, DatePrecisionLevel.Day, DateCertaintyType.Stated, Title),
             ],
         };
 
@@ -878,12 +878,12 @@ public sealed class PostExtractionValidationTests
     private static ExtractionStamp Stamp() => new() { NormVersion = "test@1", RulesVersion = "test@1" };
 
     private static ExtractEventAnswer Event() => new(new EventName("Tashkent Fashion Week", "Toshkent moda haftaligi"), "2026", [],
-        new EventPlace(null, "Tashkent", "Uzbekistan"), null, EventFormat.Runway, EventAccess.Ticketed, [],
-        new EventRegistration(null, null, null), [EventParticipation.Visitor], EventStatus.Scheduled,
-        new SubjectRelation(SubjectRole.Announcement, [], null), null, []);
+        new EventPlace(null, "Tashkent", "Uzbekistan"), null, EventFormatType.Runway, EventAccessType.Ticketed, [],
+        new EventRegistration(null, null, null), [EventParticipationType.Visitor], EventStatus.Scheduled,
+        new SubjectRelation(SubjectRoleType.Announcement, [], null), null, []);
 
-    private static ListingAsk Ask(decimal amount, string quote, ListingCurrency currency = ListingCurrency.Usd) =>
-        new(amount, currency, ListingAskPeriod.Month, false, quote);
+    private static ListingAsk Ask(decimal amount, string quote, ListingCurrencyType currency = ListingCurrencyType.Usd) =>
+        new(amount, currency, ListingAskPeriodType.Month, false, quote);
 
     /// <summary>Builds the <c>extra</c> map of an OLX ad whose source fields carry the given attributes.</summary>
     private static Dictionary<string, JsonElement> Olx(Dictionary<string, string> attributes, bool? isBusiness = null) => new()
@@ -897,8 +897,8 @@ public sealed class PostExtractionValidationTests
         }),
     };
 
-    private static ExtractListingAnswer Listing() => new("2-room flat", ["Недвижимость", "Аренда"], ListingKind.Apartment, null, ListingOfferType.Rent,
+    private static ExtractListingAnswer Listing() => new("2-room flat", ["Недвижимость", "Аренда"], ListingType.Apartment, null, ListingOfferType.Rent,
         null, new ListingItem(null, null, null, 2, null, new ListingAreas(54m, null, null), 3, 9, null, new ListingBathrooms(null, null), null, null),
-        ListingFurnished.Unknown, [], [], new ListingLocation("Chilanzar", "Tashkent", null), [], new ListingAuthor(ListingAuthorKind.Owner), false,
-        new SubjectRelation(SubjectRole.Announcement, [], null), null, [], [], false, []);
+        ListingFurnishedType.Unknown, [], [], new ListingLocation("Chilanzar", "Tashkent", null), [], new ListingAuthor(ListingAuthorType.Owner), false,
+        new SubjectRelation(SubjectRoleType.Announcement, [], null), null, [], [], false, []);
 }

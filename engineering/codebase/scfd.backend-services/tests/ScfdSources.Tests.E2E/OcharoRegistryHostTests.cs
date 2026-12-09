@@ -138,7 +138,7 @@ public sealed class OcharoRegistryHostTests
         {
             Calls++;
             request.Uri.AbsoluteUri.Should().Be("https://caexuzbekistan.com/events-calendar/");
-            request.RobotsPolicy.Should().Be(RobotsPolicy.Obey);
+            request.RobotsPolicyType.Should().Be(RobotsPolicyType.Obey);
             request.DestinationPolicy!.IsAllowed(new Uri("https://titf.uz/")).Should().BeFalse();
             byte[] bytes = Encoding.UTF8.GetBytes($"""
                 <li><div class="caex-event-row">
@@ -153,7 +153,7 @@ public sealed class OcharoRegistryHostTests
                 """);
             return Task.FromResult(new FetchResponse
             {
-                Outcome = FetchOutcome.Ok,
+                OutcomeType = FetchOutcomeType.Ok,
                 ResourceUsage = new() { Requests = 1, Bytes = bytes.Length },
                 Document = new()
                 {

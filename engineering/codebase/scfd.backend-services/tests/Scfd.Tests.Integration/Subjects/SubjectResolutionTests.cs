@@ -39,11 +39,11 @@ public sealed class SubjectResolutionTests
         var subjectId = created.SubjectId.Value;
         (await host.ScalarAsync<long>("SELECT count(*) FROM scfd.subjects")).Should().Be(1);
         (await host.ScalarAsync<string>("""
-            SELECT string_agg(label || ':' || starts || ':' || COALESCE(ends::text,'') || ':' || certainty || ':' || is_predicted || ':' || status, ','
+            SELECT string_agg(label || ':' || starts || ':' || COALESCE(ends::text,'') || ':' || certainty_type || ':' || is_predicted || ':' || status, ','
                 ORDER BY starts) FROM scfd.subject_occurrences
             """)).Should().Be("2025:2025-10-20:2025-10-25:stated:false:scheduled,2026:2026-10-19:2026-10-24:stated:false:scheduled,"
             + "2027:2027-10-19:2027-10-24:estimated:true:scheduled");
-        (await host.ScalarAsync<string>("SELECT cadence || ':' || cadence_confidence FROM scfd.subjects")).Should().Be("annual:0.652");
+        (await host.ScalarAsync<string>("SELECT cadence_type || ':' || cadence_confidence FROM scfd.subjects")).Should().Be("annual:0.652");
 
         var detail = (await host.Subjects().GetAsync(subjectId)).ValueOrThrow();
 
@@ -174,7 +174,7 @@ public sealed class SubjectResolutionTests
 
         cancelled.OccurrenceId.Should().Be(occurrenceId, "the edition label names the year");
         (await OccurrenceAsync(host, occurrenceId)).Should().Be("2026-11-16:2026-11-20:stated:cancelled:3");
-        (await host.ScalarAsync<string>("SELECT role || ':' || array_to_string(updates, ',') FROM scfd.subject_relations WHERE post_id=@post",
+        (await host.ScalarAsync<string>("SELECT role_type || ':' || array_to_string(updates, ',') FROM scfd.subject_relations WHERE post_id=@post",
             ("post", canceller))).Should().Be("update:status");
     }
 
@@ -191,7 +191,7 @@ public sealed class SubjectResolutionTests
         mention.Role.Should().Be("mention");
         mention.OccurrenceId.Should().BeNull();
         (await SnapshotAsync(host)).Should().Be(before, "a mention attaches without changing the subject");
-        (await host.ScalarAsync<string>("SELECT role || ':' || (occurrence_id IS NULL) FROM scfd.subject_relations WHERE post_id=@post",
+        (await host.ScalarAsync<string>("SELECT role_type || ':' || (occurrence_id IS NULL) FROM scfd.subject_relations WHERE post_id=@post",
             ("post", mentioner))).Should().Be("mention:true");
 
         var (_, report) = await host.EventAsync("review", Event(Tfw, null, [Run("2025-10-20", "2025-10-25")], role: "report", status: "held"));
@@ -414,19 +414,19 @@ public sealed class SubjectResolutionTests
         (await host.ScalarAsync<long>("SELECT count(*) FROM scfd.post_work WHERE kind='subject-resolve'")).Should().Be(1);
         (await host.Subjects().ProcessDueAsync()).Should().Be(1);
         (await host.ScalarAsync<string>("""
-            SELECT e.name || ':' || r.role || ':' || o.starts FROM scfd.subject_relations r JOIN scfd.subjects e ON e.id=r.subject_id
+            SELECT e.name || ':' || r.role_type || ':' || o.starts FROM scfd.subject_relations r JOIN scfd.subjects e ON e.id=r.subject_id
             JOIN scfd.subject_occurrences o ON o.id=r.occurrence_id WHERE r.post_id=@post
             """, ("post", saved.Post.Id))).Should().Be("Tashkent Fashion Week:announcement:2026-12-12");
         (await host.ScalarAsync<long>("SELECT count(*) FROM scfd.post_work WHERE kind='subject-resolve'")).Should().Be(0);
     }
 
     private static Task<string> OccurrenceAsync(TagsHost host, Guid id) => host.ScalarAsync<string>("""
-        SELECT starts || ':' || COALESCE(ends::text,'') || ':' || certainty || ':' || status || ':' || jsonb_array_length(history)
+        SELECT starts || ':' || COALESCE(ends::text,'') || ':' || certainty_type || ':' || status || ':' || jsonb_array_length(history)
         FROM scfd.subject_occurrences WHERE id=@id
         """, ("id", id));
 
     private static Task<string> SnapshotAsync(TagsHost host) => host.ScalarAsync<string>("""
-        SELECT (SELECT string_agg(name || facts::text || cadence || status || array_to_string(aliases, '|'), ',') FROM scfd.subjects)
+        SELECT (SELECT string_agg(name || facts::text || cadence_type || status || array_to_string(aliases, '|'), ',') FROM scfd.subjects)
             || (SELECT COALESCE(string_agg(o.id || o.starts::text || o.status || o.history::text || o.is_predicted, ',' ORDER BY o.starts), '')
                 FROM scfd.subject_occurrences o)
         """);

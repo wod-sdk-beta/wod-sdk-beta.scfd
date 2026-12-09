@@ -40,14 +40,14 @@ public sealed class FetchWireTests
         }) { Timeout = Timeout.InfiniteTimeSpan };
         host.TransportFactory = new SharedClientRoutes(client);
 
-        var first = await host.Fetcher.FetchAsync(Request(server, "/gzip") with { RobotsPolicy = RobotsPolicy.Obey });
+        var first = await host.Fetcher.FetchAsync(Request(server, "/gzip") with { RobotsPolicyType = RobotsPolicyType.Obey });
         var second = await host.Fetcher.FetchAsync(Request(server, "/brotli-chunked"));
         var third = await host.Fetcher.FetchAsync(Request(server, "/plain"));
         var fourth = await host.Fetcher.FetchAsync(Request(server, "/gzip-chunked"));
 
         foreach (var result in new[] { first, second, third, fourth })
         {
-            result.Outcome.Should().Be(FetchOutcome.Ok);
+            result.OutcomeType.Should().Be(FetchOutcomeType.Ok);
             result.Document!.Body.ToArray().Should().Equal(Page);
             result.Document.Headers.Select(header => header.Key).Should().NotContain("Content-Encoding");
         }
@@ -77,9 +77,9 @@ public sealed class FetchWireTests
         var bad = await host.Fetcher.FetchAsync(Request(server, "/corrupt"));
         var good = await host.Fetcher.FetchAsync(Request(server, "/ok"));
 
-        bad.Outcome.Should().Be(FetchOutcome.DecodeError);
+        bad.OutcomeType.Should().Be(FetchOutcomeType.DecodeError);
         host.Hosts.State.PausedUntil.Should().BeNull();
-        good.Outcome.Should().Be(FetchOutcome.Ok);
+        good.OutcomeType.Should().Be(FetchOutcomeType.Ok);
         good.Document!.Body.ToArray().Should().Equal(Page);
     }
 
@@ -114,7 +114,7 @@ public sealed class FetchWireTests
 
         var catalog = await host.Fetcher.FetchAsync(Request(server, "/catalog") with { HtmlPrefixPolicy = prefixPolicy });
 
-        catalog.Outcome.Should().Be(FetchOutcome.Ok);
+        catalog.OutcomeType.Should().Be(FetchOutcomeType.Ok);
         catalog.Document!.IsBodyPrefix.Should().BeTrue();
         catalog.Document.Body.ToArray().Should().Equal(prefix);
         catalog.ResourceUsage.Bytes.Should().Be(prefixWireBytes).And.BeLessThan(gzipBody.Length);
@@ -123,7 +123,7 @@ public sealed class FetchWireTests
 
         var detail = await host.Fetcher.FetchAsync(Request(server, "/detail") with { HtmlPrefixPolicy = prefixPolicy });
 
-        detail.Outcome.Should().Be(FetchOutcome.Ok);
+        detail.OutcomeType.Should().Be(FetchOutcomeType.Ok);
         detail.Document!.IsBodyPrefix.Should().BeFalse();
         detail.Document.Body.ToArray().Should().Equal([.. prefix, .. Page]);
         detail.ResourceUsage.Bytes.Should().Be(gzipBody.Length);
@@ -138,7 +138,7 @@ public sealed class FetchWireTests
     }
 
     private static FetchRequest Request(WireServer server, string path) =>
-        new() { Uri = new Uri($"http://127.0.0.1:{server.Port}{path}"), RobotsPolicy = RobotsPolicy.Ignore };
+        new() { Uri = new Uri($"http://127.0.0.1:{server.Port}{path}"), RobotsPolicyType = RobotsPolicyType.Ignore };
 
     private static byte[] Encode(byte[] body, string encoding)
     {

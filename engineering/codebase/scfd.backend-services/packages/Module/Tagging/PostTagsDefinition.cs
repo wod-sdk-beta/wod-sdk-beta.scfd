@@ -68,7 +68,7 @@ internal sealed record PostTagsAnswer(
     IReadOnlyList<PostTagsDomain> Domains,
     IReadOnlyList<string> Topics,
     string About,
-    PostTimeframe Timeframe,
+    PostTimeframeType TimeframeType,
     int Items,
     string Language,
     double Confidence,

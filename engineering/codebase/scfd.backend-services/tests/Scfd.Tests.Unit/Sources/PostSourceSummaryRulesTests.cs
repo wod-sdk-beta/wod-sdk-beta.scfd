@@ -18,11 +18,11 @@ public sealed class PostSourceSummaryRulesTests
     {
         var pipeline = Pipeline();
 
-        PostSourceSummaryRules.Stage(pipeline, WorkKind.PostFollowUpCapture, null, null, 3, 2, Now)
+        PostSourceSummaryRules.Stage(pipeline, WorkType.PostFollowUpCapture, null, null, 3, 2, Now)
             .Should().Match<PostSourceStageSummaryModel>(stage => stage.Pending == 3 && stage.Failed == 2);
-        PostSourceSummaryRules.Stage(pipeline, WorkKind.PostFollowUpCapture, null, null, null, null, Now)
+        PostSourceSummaryRules.Stage(pipeline, WorkType.PostFollowUpCapture, null, null, null, null, Now)
             .Should().Match<PostSourceStageSummaryModel>(stage => stage.Pending == 0 && stage.Failed == 0);
-        PostSourceSummaryRules.Stage(pipeline, WorkKind.PostPreviewCapture, null, null, 3, 2, Now)
+        PostSourceSummaryRules.Stage(pipeline, WorkType.PostPreviewCapture, null, null, 3, 2, Now)
             .Should().Match<PostSourceStageSummaryModel>(stage => stage.Pending == null && stage.Failed == null);
     }
 
@@ -33,20 +33,20 @@ public sealed class PostSourceSummaryRulesTests
     public void Attention_ShouldWarnOfTheBacklog_ByItsQueuedAndFailedTotal(long pending, long failed, int count)
     {
         var pipeline = Pipeline();
-        var stage = PostSourceSummaryRules.Stage(pipeline, WorkKind.PostFollowUpCapture, null, null, pending, failed, Now);
+        var stage = PostSourceSummaryRules.Stage(pipeline, WorkType.PostFollowUpCapture, null, null, pending, failed, Now);
 
         PostSourceSummaryRules.Backlog(stage).Should().Be(count);
         PostSourceSummaryRules.Attention([Section(pipeline, stage)], Calm, null, 0, null, Now).Should().ContainSingle().Which.Should()
-            .Match<PostSourceAttentionModel>(item => item.Kind == PostSourceAttentionKind.Backlog && item.Severity == PostSourceAttentionSeverity.Warning
-                && item.PipelineId == pipeline.Id && item.StageKind == WorkKind.PostFollowUpCapture && item.Count == count);
+            .Match<PostSourceAttentionModel>(item => item.Type == PostSourceAttentionType.Backlog && item.SeverityLevel == PostSourceAttentionSeverityLevel.Warning
+                && item.PipelineId == pipeline.Id && item.StageType == WorkType.PostFollowUpCapture && item.Count == count);
     }
 
     [Fact]
     public void Attention_ShouldRaiseNoBacklog_WhenNothingWaitsOrTheLastRunCompleted()
     {
         var pipeline = Pipeline();
-        var empty = PostSourceSummaryRules.Stage(pipeline, WorkKind.PostFollowUpCapture, null, null, 0, 0, Now);
-        var completed = PostSourceSummaryRules.Stage(pipeline, WorkKind.PostFollowUpCapture, Run(RunStatus.Completed), null, 3, 2, Now);
+        var empty = PostSourceSummaryRules.Stage(pipeline, WorkType.PostFollowUpCapture, null, null, 0, 0, Now);
+        var completed = PostSourceSummaryRules.Stage(pipeline, WorkType.PostFollowUpCapture, Run(RunStatus.Completed), null, 3, 2, Now);
 
         PostSourceSummaryRules.Attention([Section(pipeline, empty)], Calm, null, 0, null, Now).Should().BeEmpty();
         PostSourceSummaryRules.Attention([Section(pipeline, completed)], Calm, null, 0, null, Now).Should().BeEmpty();
@@ -65,7 +65,7 @@ public sealed class PostSourceSummaryRulesTests
     private static PipelineModel Pipeline() => new()
     {
         Id = Guid.NewGuid(), PostSourceId = Guid.NewGuid(), ScopeKey = PipelineConstants.WholeScopeKey,
-        Scope = new PipelineScope(), State = PipelineState.Active, IsPinned = false, Ai = AiMode.Off, Limits = new PipelineLimits(),
+        Scope = new PipelineScope(), Status = PipelineStatus.Active, IsPinned = false, AiModeType = AiModeType.Off, Limits = new PipelineLimits(),
         Steps = new Dictionary<string, StepOverride>(), Schedules = [], CreatedAtUtc = Now,
     };
 }

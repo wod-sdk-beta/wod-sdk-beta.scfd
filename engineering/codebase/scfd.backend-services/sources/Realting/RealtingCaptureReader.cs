@@ -61,7 +61,7 @@ public sealed partial class RealtingCaptureReader : ICaptureReader, IFetchDestin
             foreach (IElement anchor in card.QuerySelectorAll("a[href]"))
             {
                 if (Resolve(page, anchor.GetAttribute("href")) is not { } url || Listing(url) is not { } listing
-                    || listing.Deal != catalog.Deal || !seen.Add(listing.Id))
+                    || listing.DealType != catalog.DealType || !seen.Add(listing.Id))
                     continue;
 
                 discovered.Add(new()
@@ -98,7 +98,7 @@ public sealed partial class RealtingCaptureReader : ICaptureReader, IFetchDestin
 
         if (html.QuerySelector(".newb-object[data-id]")?.GetAttribute("data-id") != listing.Id
             || declaredUrl is not null && (Resolve(document.FinalUrl, declaredUrl) is not { } declared || Listing(declared) != listing)
-            || title is null || !IsDealMatch(listing.Deal, category.FirstOrDefault(), Breadcrumbs(document.FinalUrl, html, nodes)))
+            || title is null || !IsDealMatch(listing.DealType, category.FirstOrDefault(), Breadcrumbs(document.FinalUrl, html, nodes)))
             return Invalid("The page did not identify the requested Realting property listing.");
 
         var specs = new Dictionary<string, string>(StringComparer.Ordinal);
@@ -145,7 +145,7 @@ public sealed partial class RealtingCaptureReader : ICaptureReader, IFetchDestin
             ExternalId = listing.Id,
             Url = document.FinalUrl.AbsoluteUri,
             Locale = RealtingSourceFields.ReadText(html.DocumentElement.GetAttribute("lang"), RealtingSourceFields.CodeLimit),
-            Deal = listing.Deal,
+            DealType = listing.DealType,
             ListingCategory = RealtingSourceFields.ReadText(category.FirstOrDefault(), RealtingSourceFields.CodeLimit),
             PropertyKind = RealtingSourceFields.ReadText(category.Skip(1).FirstOrDefault(), RealtingSourceFields.CodeLimit),
             SchemaType = RealtingSourceFields.ReadText(Types(graph.Property).FirstOrDefault(), RealtingSourceFields.CodeLimit),
@@ -210,7 +210,7 @@ public sealed partial class RealtingCaptureReader : ICaptureReader, IFetchDestin
             {
                 ["price"] = fields.PriceAmount,
                 ["priceCurrency"] = fields.Currency,
-                ["businessFunction"] = fields.Deal == RealtingDeal.LongTermRent
+                ["businessFunction"] = fields.DealType == RealtingDealType.LongTermRent
                     ? "http://purl.org/goodrelations/v1#LeaseOut" : "http://purl.org/goodrelations/v1#Sell",
                 ["seller"] = fields.SellerName is { } name ? new { name, url = fields.SellerUrl } : null,
             },
@@ -238,7 +238,7 @@ public sealed partial class RealtingCaptureReader : ICaptureReader, IFetchDestin
             Locale = fields.Locale,
             ContentProjection = sourceFields.GetRawText(),
             Structured = [product, JsonSerializer.SerializeToElement(new { reader = "page", source = Key, sourceFields })],
-            Media = images.Select((image, index) => new CaptureMedia { Url = image, Kind = MediaKind.Image, Position = index }).ToArray(),
+            Media = images.Select((image, index) => new CaptureMedia { Url = image, Type = MediaType.Image, Position = index }).ToArray(),
         };
         return Result<CaptureReadResult>.Ok(new() { Captures = [capture] });
     }
@@ -294,9 +294,9 @@ public sealed partial class RealtingCaptureReader : ICaptureReader, IFetchDestin
         return default;
     }
 
-    private static bool IsDealMatch(RealtingDeal deal, string? category, IReadOnlyList<string> crumbs)
+    private static bool IsDealMatch(RealtingDealType deal, string? category, IReadOnlyList<string> crumbs)
     {
-        bool rental = deal == RealtingDeal.LongTermRent;
+        bool rental = deal == RealtingDealType.LongTermRent;
         bool? byCategory = category is null ? null
             : rental ? category == RentalCategory : !category.Contains("rent", StringComparison.OrdinalIgnoreCase);
         bool? byCrumbs = crumbs.Count == 0 ? null
@@ -569,10 +569,10 @@ public sealed partial class RealtingCaptureReader : ICaptureReader, IFetchDestin
 
     private static CatalogRef? CatalogPage(Uri url)
     {
-        RealtingDeal? deal = !IsPublic(url) ? null : url.AbsolutePath switch
+        RealtingDealType? deal = !IsPublic(url) ? null : url.AbsolutePath switch
         {
-            RealtingSourceAdapter.SalePath => RealtingDeal.Sale,
-            RealtingSourceAdapter.RentPath => RealtingDeal.LongTermRent,
+            RealtingSourceAdapter.SalePath => RealtingDealType.Sale,
+            RealtingSourceAdapter.RentPath => RealtingDealType.LongTermRent,
             _ => null,
         };
 
@@ -591,10 +591,10 @@ public sealed partial class RealtingCaptureReader : ICaptureReader, IFetchDestin
         if (!IsPublic(url) || url.Query.Length != 0 || url.Segments.Length != 3)
             return null;
 
-        RealtingDeal? deal = url.Segments[1] switch
+        RealtingDealType? deal = url.Segments[1] switch
         {
-            "property/" => RealtingDeal.Sale,
-            "property-to-rent/" => RealtingDeal.LongTermRent,
+            "property/" => RealtingDealType.Sale,
+            "property-to-rent/" => RealtingDealType.LongTermRent,
             _ => null,
         };
         string id = url.Segments[2];
@@ -676,9 +676,9 @@ public sealed partial class RealtingCaptureReader : ICaptureReader, IFetchDestin
     [GeneratedRegex(@"<[^>]*>", RegexOptions.CultureInvariant)]
     private static partial Regex Tags();
 
-    private readonly record struct CatalogRef(RealtingDeal Deal, int Page);
+    private readonly record struct CatalogRef(RealtingDealType DealType, int Page);
 
-    private sealed record ListingRef(string Id, RealtingDeal Deal);
+    private sealed record ListingRef(string Id, RealtingDealType DealType);
 
     private sealed record Spec(string Section, string Label, string? Value);
 

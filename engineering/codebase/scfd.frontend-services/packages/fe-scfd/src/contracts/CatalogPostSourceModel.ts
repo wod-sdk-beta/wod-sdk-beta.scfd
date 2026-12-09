@@ -44,11 +44,11 @@ export interface CatalogPostSourceModel {
   readonly catalog: string;
   readonly name: string;
   readonly description?: string | null;
-  readonly kind: CatalogPostSourceKind;
+  readonly type: CatalogPostSourceKind;
   readonly hosts: readonly CatalogPostSourceHostModel[];
   /** How many channels or searches turn on and off with the entry. */
   readonly channels: number;
-  readonly state: CatalogPostSourceState;
+  readonly status: CatalogPostSourceState;
   /** When the entry was last switched; omitted for an entry nobody switched. */
   readonly updatedAtUtc?: string | null;
   readonly updatedBy?: string | null;

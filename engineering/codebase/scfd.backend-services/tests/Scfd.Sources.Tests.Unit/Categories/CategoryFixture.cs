@@ -1,4 +1,6 @@
-using WoW.Two.Sdk.Beta.Be.Scfd.Sources.Categories;
+using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostSourceCategories;
+using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostSourceCategories.Enums;
+using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostSourceCategories.Models;
 
 namespace Scfd.Sources.Tests.Unit.Categories;
 
@@ -6,13 +8,27 @@ namespace Scfd.Sources.Tests.Unit.Categories;
 /// split by deal, and an excluded jobs branch.</summary>
 internal static class CategoryFixture
 {
-    public const string Source = "olx-uz";
+    public const string Source = "olx_uz_website";
 
-    public static readonly Uri BaseUrl = new("https://www.olx.uz/");
+    public static readonly Uri SourceUrl = new("https://www.olx.uz/");
 
-    public static SourceCategoryTree External()
+    public static ExternalCategoryTree External()
     {
-        return SourceCategoryTree.Load(BaseUrl,
+        return ExternalCategoryTree.Load(ExternalSpec(), SourceUrl);
+    }
+
+    public static ExternalCategoryTreeSpec ExternalSpec()
+    {
+        return new ExternalCategoryTreeSpec
+        {
+            PostSourceKey = Source,
+            Categories = ExternalNodes(),
+        };
+    }
+
+    public static ExternalCategorySpec[] ExternalNodes()
+    {
+        return
         [
             Node("real-estate", "1", "/nedvizhimost/"),
             Node("real-estate/apartments", "2", "/nedvizhimost/kvartiry/"),
@@ -28,10 +44,10 @@ internal static class CategoryFixture
             Node("real-estate/land/rent", "12", "/nedvizhimost/zemlja/arenda/"),
             Node("jobs", "13", "/rabota/"),
             Node("jobs/drivers", "14", "/rabota/voditeli/"),
-        ]);
+        ];
     }
 
-    public static InternalCategoryNode[] InternalNodes()
+    public static InternalCategorySpec[] InternalNodes()
     {
         return
         [
@@ -42,17 +58,17 @@ internal static class CategoryFixture
         ];
     }
 
-    public static Dictionary<string, SourceDeal> Deals()
+    public static Dictionary<string, CategoryDealType> Deals()
     {
-        return new Dictionary<string, SourceDeal>
+        return new Dictionary<string, CategoryDealType>
         {
-            ["real-estate/apartments/long-term-rent"] = SourceDeal.Rent,
-            ["real-estate/apartments/daily-rent"] = SourceDeal.Daily,
-            ["real-estate/apartments/sale"] = SourceDeal.Sale,
-            ["real-estate/apartments/exchange"] = SourceDeal.Exchange,
-            ["real-estate/daily-rent"] = SourceDeal.Daily,
-            ["real-estate/land/sale"] = SourceDeal.Sale,
-            ["real-estate/land/rent"] = SourceDeal.Rent,
+            ["real-estate/apartments/long-term-rent"] = CategoryDealType.Rent,
+            ["real-estate/apartments/daily-rent"] = CategoryDealType.Daily,
+            ["real-estate/apartments/sale"] = CategoryDealType.Sale,
+            ["real-estate/apartments/exchange"] = CategoryDealType.Exchange,
+            ["real-estate/daily-rent"] = CategoryDealType.Daily,
+            ["real-estate/land/sale"] = CategoryDealType.Sale,
+            ["real-estate/land/rent"] = CategoryDealType.Rent,
         };
     }
 
@@ -61,14 +77,25 @@ internal static class CategoryFixture
         return ["jobs"];
     }
 
-    public static SourceCategoryMap Map()
+    public static CategoryMapSpec MapSpec()
     {
-        return SourceCategoryMap.Build(External(), CategoryTree<InternalCategoryNode>.Load(InternalNodes()), Deals(), Excluded());
+        return new CategoryMapSpec
+        {
+            External = ExternalSpec(),
+            InternalCategories = InternalNodes(),
+            Deals = Deals(),
+            Excluded = Excluded(),
+        };
     }
 
-    public static SourceCategoryNode Node(string key, string nativeId, string route)
+    public static CategoryMap Map()
     {
-        return new SourceCategoryNode
+        return CategoryMap.Build(MapSpec(), SourceUrl);
+    }
+
+    public static ExternalCategorySpec Node(string key, string nativeId, string route)
+    {
+        return new ExternalCategorySpec
         {
             Key = key,
             NativeId = nativeId,
@@ -78,9 +105,9 @@ internal static class CategoryFixture
         };
     }
 
-    public static InternalCategoryNode Internal(string key, params string[] merges)
+    public static InternalCategorySpec Internal(string key, params string[] merges)
     {
-        return new InternalCategoryNode
+        return new InternalCategorySpec
         {
             Key = key,
             Labels = new Dictionary<string, string> { ["en"] = key, ["uz"] = key, ["ru"] = key },

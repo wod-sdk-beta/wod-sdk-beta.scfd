@@ -191,7 +191,7 @@ public sealed class OcharoSelectorTests
         Resolved.SubjectTypes.Should().Equal(SubjectType.Event);
         Resolved.Domains.Select(domain => domain.Key).Should().Equal("style-fashion", "business-and-finance/industries/apparel-industry");
         Resolved.Domains[0].Except.Should().Equal("style-fashion/beauty", "style-fashion/personal-care", "style-fashion/body-art");
-        Resolved.ExcludeTimeframes.Should().Equal(PostTimeframe.Past);
+        Resolved.ExcludeTimeframes.Should().Equal(PostTimeframeType.Past);
         Resolved.Topics.Should().Contain(["clothing", "footwear", "fashion-show", "fashion-week", "runway", "textile"])
             .And.NotContain(["jewelry", "cosmetics"]);
     }
@@ -201,7 +201,7 @@ public sealed class OcharoSelectorTests
     {
         var verdict = Judge("afisha", "event", ["style-fashion/high-fashion"], ["runway", "fashion-week"]);
 
-        verdict.Verdict.Should().Be(SelectorVerdict.Match);
+        verdict.VerdictType.Should().Be(SelectorVerdictType.Match);
         verdict.Clauses.Should().Equal("type:event", "domain:style-fashion", "topic:fashion-week", "topic:runway");
     }
 
@@ -210,7 +210,7 @@ public sealed class OcharoSelectorTests
     {
         var verdict = Judge("uzexpocentre", "event", ["business-and-finance/industries/apparel-industry"], ["textile"]);
 
-        verdict.Verdict.Should().Be(SelectorVerdict.Match);
+        verdict.VerdictType.Should().Be(SelectorVerdictType.Match);
         verdict.Clauses.Should().Equal("type:event", "domain:business-and-finance/industries/apparel-industry", "topic:textile");
         verdict.Context.Should().Contain("defaultKind", "trade-fair").And.Contain("catalog", "ocharo-fashion");
     }
@@ -220,7 +220,7 @@ public sealed class OcharoSelectorTests
     {
         var verdict = Judge("anons", "event", ["business-and-finance/industries/apparel-industry", "style-fashion/fashion-trends"], ["fashion-expo", "textile"]);
 
-        verdict.Verdict.Should().Be(SelectorVerdict.Match);
+        verdict.VerdictType.Should().Be(SelectorVerdictType.Match);
         verdict.Clauses.Should().Equal("type:event", "domain:style-fashion", "domain:business-and-finance/industries/apparel-industry", "topic:textile");
     }
 
@@ -229,7 +229,7 @@ public sealed class OcharoSelectorTests
     {
         var verdict = Judge("caex", "event", ["business-and-finance/industries/construction-industry"], ["construction"]);
 
-        verdict.Verdict.Should().Be(SelectorVerdict.NoMatch);
+        verdict.VerdictType.Should().Be(SelectorVerdictType.NoMatch);
         verdict.Clauses.Should().Equal("no-subject");
     }
 
@@ -238,7 +238,7 @@ public sealed class OcharoSelectorTests
     {
         var verdict = Judge("afisha", "event", ["healthy-living/fitness-and-exercise/running-and-jogging"], ["marathon"]);
 
-        verdict.Verdict.Should().Be(SelectorVerdict.NoMatch);
+        verdict.VerdictType.Should().Be(SelectorVerdictType.NoMatch);
         verdict.Clauses.Should().Equal("no-subject");
     }
 
@@ -247,7 +247,7 @@ public sealed class OcharoSelectorTests
     {
         var verdict = Judge("uzexpocentre", "event", ["style-fashion/beauty/makeup-and-accessories"], ["cosmetics"]);
 
-        verdict.Verdict.Should().Be(SelectorVerdict.NoMatch);
+        verdict.VerdictType.Should().Be(SelectorVerdictType.NoMatch);
         verdict.Clauses.Should().Equal("except:style-fashion/beauty");
     }
 
@@ -258,7 +258,7 @@ public sealed class OcharoSelectorTests
     {
         var verdict = Judge("afisha", "event", [node], ["tattoo"]);
 
-        verdict.Verdict.Should().Be(SelectorVerdict.NoMatch);
+        verdict.VerdictType.Should().Be(SelectorVerdictType.NoMatch);
         verdict.Clauses.Should().Equal(clause);
     }
 
@@ -267,7 +267,7 @@ public sealed class OcharoSelectorTests
     {
         var verdict = Judge("uzexpocentre", "event", ["style-fashion/beauty/makeup-and-accessories"], ["cosmetics", "fashion-show"]);
 
-        verdict.Verdict.Should().Be(SelectorVerdict.Match);
+        verdict.VerdictType.Should().Be(SelectorVerdictType.Match);
         verdict.Clauses.Should().Equal("type:event", "topic:fashion-show");
     }
 
@@ -276,7 +276,7 @@ public sealed class OcharoSelectorTests
     {
         var verdict = Judge("afisha", "event", ["fine-art/design"], ["designer-clothing"]);
 
-        verdict.Verdict.Should().Be(SelectorVerdict.Match);
+        verdict.VerdictType.Should().Be(SelectorVerdictType.Match);
         verdict.Clauses.Should().Equal("type:event", "topic:clothing");
     }
 
@@ -285,7 +285,7 @@ public sealed class OcharoSelectorTests
     {
         var verdict = Judge("afisha", "listing", ["style-fashion/womens-fashion/womens-clothing"], ["clothing"]);
 
-        verdict.Verdict.Should().Be(SelectorVerdict.NoMatch);
+        verdict.VerdictType.Should().Be(SelectorVerdictType.NoMatch);
         verdict.Clauses.Should().Equal("no-type:listing");
     }
 
@@ -294,7 +294,7 @@ public sealed class OcharoSelectorTests
     {
         var verdict = Judge("afisha", null, ["style-fashion/high-fashion"], ["runway"]);
 
-        verdict.Verdict.Should().Be(SelectorVerdict.Pending);
+        verdict.VerdictType.Should().Be(SelectorVerdictType.Pending);
         verdict.Clauses.Should().Equal("unsure-type");
     }
 
@@ -303,36 +303,36 @@ public sealed class OcharoSelectorTests
     {
         var verdict = Judge("hunarmand", "event", ["style-fashion/high-fashion"], ["runway"]);
 
-        verdict.Verdict.Should().Be(SelectorVerdict.NoMatch);
+        verdict.VerdictType.Should().Be(SelectorVerdictType.NoMatch);
         verdict.Clauses.Should().Equal("no-post-source");
     }
 
     [Fact]
     public void CraftfairPost_ShouldMatchWhenTheSelectorFollowsTheRegistry_WhichBindsEveryProvisionedPublisher()
     {
-        var post = Post("hunarmand", PostKind.Event, Tags("event", ["style-fashion/high-fashion"], ["runway"], null));
+        var post = Post("hunarmand", PostType.Event, Tags("event", ["style-fashion/high-fashion"], ["runway"], null));
 
         var verdict = Evaluate(post, Followed);
 
-        verdict.Verdict.Should().Be(SelectorVerdict.Match);
+        verdict.VerdictType.Should().Be(SelectorVerdictType.Match);
         verdict.Context.Should().Contain("postPublisher", "hunarmand").And.Contain("catalog", "ocharo-fashion");
     }
 
     [Fact]
     public void UntaggedPost_ShouldBePending()
     {
-        var verdict = Evaluate(Post("afisha", PostKind.Event, []));
+        var verdict = Evaluate(Post("afisha", PostType.Event, []));
 
-        verdict.Verdict.Should().Be(SelectorVerdict.Pending);
+        verdict.VerdictType.Should().Be(SelectorVerdictType.Pending);
         verdict.Clauses.Should().Equal("untagged");
     }
 
     [Fact]
     public void NonEventPost_ShouldNotMatchTheEventSchema()
     {
-        var verdict = Evaluate(Post("afisha", PostKind.News, Tags("event", ["style-fashion/high-fashion"], ["runway"], null)));
+        var verdict = Evaluate(Post("afisha", PostType.News, Tags("event", ["style-fashion/high-fashion"], ["runway"], null)));
 
-        verdict.Verdict.Should().Be(SelectorVerdict.NoMatch);
+        verdict.VerdictType.Should().Be(SelectorVerdictType.NoMatch);
         verdict.Clauses.Should().Equal("no-schema");
     }
 
@@ -340,12 +340,12 @@ public sealed class OcharoSelectorTests
     public void PastEventReport_ShouldNotMatch_WhileOtherTimeframesAndNoTimeframeDo()
     {
         var past = Judge("afisha", "event", ["style-fashion/high-fashion"], ["runway"], "past");
-        past.Verdict.Should().Be(SelectorVerdict.NoMatch);
+        past.VerdictType.Should().Be(SelectorVerdictType.NoMatch);
         past.Clauses.Should().Equal("exclude-timeframe:past");
 
         foreach (string timeframe in new[] { "upcoming", "ongoing", "evergreen", "unsure" })
-            Judge("afisha", "event", ["style-fashion/high-fashion"], ["runway"], timeframe).Verdict.Should().Be(SelectorVerdict.Match, timeframe);
-        Judge("afisha", "event", ["style-fashion/high-fashion"], ["runway"], null).Verdict.Should().Be(SelectorVerdict.Match, "no timeframe tag: no effect");
+            Judge("afisha", "event", ["style-fashion/high-fashion"], ["runway"], timeframe).VerdictType.Should().Be(SelectorVerdictType.Match, timeframe);
+        Judge("afisha", "event", ["style-fashion/high-fashion"], ["runway"], null).VerdictType.Should().Be(SelectorVerdictType.Match, "no timeframe tag: no effect");
     }
 
     [Fact]
@@ -358,7 +358,7 @@ public sealed class OcharoSelectorTests
     }
 
     private static SelectorEvaluation Judge(string publisher, string? type, string[] domains, string[] topics, string? timeframe = null) =>
-        Evaluate(Post(publisher, PostKind.Event, Tags(type, domains, topics, timeframe)));
+        Evaluate(Post(publisher, PostType.Event, Tags(type, domains, topics, timeframe)));
 
     private static SelectorEvaluation Evaluate(SelectorPostFacts post, SubscriptionSelector? selector = null) =>
         SubscriptionSelectorMatcher.Evaluate(selector ?? Resolved, post,
@@ -371,7 +371,7 @@ public sealed class OcharoSelectorTests
         return new PostPublisherModel { Id = Guid.Parse($"00000000-0000-7000-8000-000000000{publisher.Rank:D3}"), Key = id, Name = publisher.Name, Description = "A test publisher.", IsRegistered = true, CreatedAt = DateTimeOffset.UnixEpoch, UpdatedAt = DateTimeOffset.UnixEpoch };
     }
 
-    private static SelectorPostFacts Post(string publisher, PostKind kind, IReadOnlyList<PostTag> tags)
+    private static SelectorPostFacts Post(string publisher, PostType kind, IReadOnlyList<PostTag> tags)
     {
         var link = new SelectorLink(Guid.Parse("00000000-0000-7000-8000-000000000201"), Guid.Parse("00000000-0000-7000-8000-000000000301"),
             PostPublishers[publisher].Id, "https://source.example.test/events/1");
@@ -379,7 +379,7 @@ public sealed class OcharoSelectorTests
         {
             Envelope = new PostEnvelope
             {
-                Kind = kind, Title = "A post", Tags = tags,
+                Type = kind, Title = "A post", Tags = tags,
                 Extraction = new ExtractionStamp { NormVersion = "test@1", RulesVersion = "test@1" },
             },
             Links = [link], PrimaryLinkId = link.LinkId,
@@ -403,6 +403,6 @@ public sealed class OcharoSelectorTests
         if (timeframe is not null)
             tags.Add("timeframe:" + timeframe);
 
-        return [.. tags.Distinct().Select(tag => new PostTag { Tag = tag, Tier = ExtractionTier.SmallModel, Version = "post-tags@3" })];
+        return [.. tags.Distinct().Select(tag => new PostTag { Tag = tag, TierLevel = ExtractionTierLevel.SmallModel, Version = "post-tags@3" })];
     }
 }

@@ -10,18 +10,18 @@ public static class PostSourcePostDates
     internal static readonly TimeZoneInfo DefaultTimeZone = TimeZoneInfo.FindSystemTimeZoneById("Asia/Tashkent");
 
     /// <summary>Returns a timing label for a post with an event date, or no label for other kinds.</summary>
-    public static EventTiming? Timing(PostSourcePostModel post, DateTimeOffset asOf, TimeZoneInfo? timeZone = null) =>
-        post.Kind == PostKind.Event
+    public static EventTimingType? Timing(PostSourcePostModel post, DateTimeOffset asOf, TimeZoneInfo? timeZone = null) =>
+        post.Type == PostType.Event
             ? Timing(Boundary(post.StartsAt, timeZone), Boundary(post.EndsAt, timeZone, end: true), asOf)
             : null;
 
-    internal static EventTiming Timing(DateTimeOffset? start, DateTimeOffset? end, DateTimeOffset asOf)
+    internal static EventTimingType Timing(DateTimeOffset? start, DateTimeOffset? end, DateTimeOffset asOf)
     {
-        if (end <= asOf) return EventTiming.Finished;
-        if (start is null) return EventTiming.Undated;
-        if (start > asOf) return EventTiming.Upcoming;
+        if (end <= asOf) return EventTimingType.Finished;
+        if (start is null) return EventTimingType.Undated;
+        if (start > asOf) return EventTimingType.Upcoming;
 
-        return end is null ? EventTiming.EndUnknown : EventTiming.Ongoing;
+        return end is null ? EventTimingType.EndUnknown : EventTimingType.Ongoing;
     }
 
     internal static DateTimeOffset? Boundary(string? value, TimeZoneInfo? timeZone, bool end = false)

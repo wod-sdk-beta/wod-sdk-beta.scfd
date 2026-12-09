@@ -21,7 +21,7 @@ public sealed record SelectorSection(Guid PipelineId, Guid PostSourceId, Pipelin
 public sealed record SelectorPostFacts
 {
     /// <summary>Gets the revision's resolved envelope, whose <see cref="PostEnvelope.Tags"/> of tier
-    /// <see cref="ExtractionTier.SmallModel"/> (the model's) or <see cref="ExtractionTier.Rules"/> (a source section's implied
+    /// <see cref="ExtractionTierLevel.SmallModel"/> (the model's) or <see cref="ExtractionTierLevel.Rules"/> (a source section's implied
     /// tags) carry the Layer 1 answer.</summary>
     public required PostEnvelope Envelope { get; init; }
 

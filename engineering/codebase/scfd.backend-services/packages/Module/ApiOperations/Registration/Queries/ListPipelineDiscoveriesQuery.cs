@@ -7,7 +7,7 @@ namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.ApiOperations.Registration.Queries;
 
 internal sealed record ListPipelineDiscoveriesQuery(
     Guid PipelineId,
-    string? State,
+    string? Status,
     int Offset,
     int Limit,
     Caller? Caller) : IQuery<AppResult<IReadOnlyList<PipelineDiscoveryModel>>>;

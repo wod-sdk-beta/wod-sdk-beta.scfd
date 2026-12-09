@@ -21,7 +21,7 @@ internal sealed class ModuleRunBroker(
     TimeProvider clock, IServiceProvider services) : IRunBroker
 {
     /// <inheritdoc />
-    public async Task<Result<RunModel>> StartAsync(Guid pipelineId, WorkKind kind = WorkKind.Capture, CancellationToken cancellationToken = default)
+    public async Task<Result<RunModel>> StartAsync(Guid pipelineId, WorkType kind = WorkType.Capture, CancellationToken cancellationToken = default)
     {
         if (!Enum.IsDefined(kind))
             return Result<RunModel>.Fail(AppErrorFactory.Validation("Unknown work kind."));

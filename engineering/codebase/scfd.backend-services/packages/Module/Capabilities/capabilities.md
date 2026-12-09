@@ -41,7 +41,7 @@ this folder keeps SCFD's part: `PostgresFetchHostRepository` (the durable `IFetc
   stream: no handler sets `AutomaticDecompression`, so the byte counter sees the wire. `Content-Encoding` `gzip` and `br` decode in the
   read loop (`ContentDecoder`); absent or `identity` is read as it is. Any other value, a stacked list, a corrupt stream and a
   stream cut short (a Brotli stream that never reaches its last block, a gzip trailer that disagrees with the decoded length) fail
-  as `FetchOutcome.DecodeError`: a failed fetch, neither a refusal nor a block, so the host is not paused. The returned content
+  as `FetchOutcomeType.DecodeError`: a failed fetch, neither a refusal nor a block, so the host is not paused. The returned content
   holds the decoded bytes with no `Content-Encoding` and no wire `Content-Length`, so robots parsing, challenge detection, the
   readers, `raw_hash`, `body_inline`, the validator body and the content hash see the bytes an unencoded reply would carry.
 - Register explicitly with `AddScfdFetching`, then bind `SourceFetchOptions` to `Scfd:Fetch` in the host. The defaults identify

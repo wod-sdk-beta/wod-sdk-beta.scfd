@@ -14,6 +14,7 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Pipelines;
 using WoW.Two.Sdk.Beta.Be.Scfd.Posts;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources.Readers;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
+using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostSources.Enums;
 using WoW.Two.Sdk.Beta.Be.Scfd.Steps;
 using WoW.Two.Sdk.Beta.Be.ScfdAdapters.Olx;
 using Capture = WoW.Two.Sdk.Beta.Be.Scfd.Sources.Readers.Capture;
@@ -57,7 +58,7 @@ public sealed class ListingExtractionTests
         commission.GetProperty("status").GetString().Should().Be("absent");
         commission.GetProperty("claims")[0].GetProperty("evidence").GetString().Should().Be("Комиссионные: Нет");
         answer.RootElement.GetProperty("rentalTerms").GetProperty("deposit").GetProperty("claims")[0].GetProperty("value")
-            .GetProperty("currency").GetString().Should().Be("usd");
+            .GetProperty("currencyType").GetString().Should().Be("usd");
         answer.RootElement.GetProperty("item").GetProperty("areaM2").GetProperty("total").ValueKind.Should().Be(JsonValueKind.Null);
         answer.RootElement.GetProperty("flags").GetArrayLength().Should().Be(0);
         (await host.ScalarAsync<string>("SELECT row_to_json(e)::text FROM scfd.post_extractions e WHERE post_id=@post AND use_case='extract-listing'",
@@ -140,7 +141,7 @@ public sealed class ListingExtractionTests
         var run = Guid.CreateVersion7(host.Clock.GetUtcNow());
         await host.ScalarAsync<long>("""
             WITH run AS (
-                INSERT INTO scfd.runs(id,pipeline_id,kind,trigger,scheduled_for,status,queued_at,started_at)
+                INSERT INTO scfd.runs(id,pipeline_id,type,trigger_type,scheduled_for,status,queued_at,started_at)
                 SELECT @run,id,'capture','manual',@now,'completed',@now,@now FROM scfd.pipelines WHERE id=@pipeline RETURNING 1)
             SELECT count(*) FROM run
             """, ("run", run), ("now", host.Clock.GetUtcNow()), ("pipeline", pipeline.Id));
@@ -152,7 +153,7 @@ public sealed class ListingExtractionTests
         };
         var envelope = new PostEnvelope
         {
-            Kind = PostKind.Listing, Title = Title, Text = Text, Language = new PostLanguage { Code = "ru" },
+            Type = PostType.Listing, Title = Title, Text = Text, Language = new PostLanguage { Code = "ru" },
             SourceTags = ["Недвижимость", "Аренда"],
             Extraction = new ExtractionStamp { NormVersion = "test@1", RulesVersion = "test@1" },
             Extras = new Dictionary<string, JsonElement>
@@ -176,27 +177,27 @@ public sealed class ListingExtractionTests
     {
         title = "2-room flat for rent in Chilanzar",
         categoryPath = new[] { "Недвижимость", "Аренда" },
-        propertyKind = "apartment",
-        invalid = (string?)null,
+        propertyType = "apartment",
+        invalidReasonType = (string?)null,
         offerType = "rent",
-        price = new { amount = 500m, currency = "usd", period = "month", negotiable = false, evidence = "Цена 500 USD в месяц" },
+        price = new { amount = 500m, currencyType = "usd", periodType = "month", negotiable = false, evidence = "Цена 500 USD в месяц" },
         item = new
         {
-            propertyType = (string?)null, buildingType = (string?)null, yearBuilt = (int?)null, rooms = (int?)2, layout = (string?)null,
+            propertyType = (string?)null, buildingType = (string?)null, yearBuilt = (int?)null, rooms = (int?)2, layoutType = (string?)null,
             areaM2 = new { total = (decimal?)null, living = (decimal?)null, kitchen = (decimal?)null }, floor = (int?)null, floors = (int?)null,
-            ceilingM = (decimal?)null, bathrooms = new { count = (int?)null, type = (string?)null }, renovation = (string?)null, building = (string?)null,
+            ceilingM = (decimal?)null, bathrooms = new { count = (int?)null, type = (string?)null }, renovationLevel = (string?)null, building = (string?)null,
         },
-        furnished = "unknown",
+        furnishedType = "unknown",
         apartmentAmenities = Array.Empty<string>(),
         nearbyAmenities = Array.Empty<string>(),
         location = new { district = "Chilanzar", city = "Tashkent", address = (string?)null },
         landmarks = Array.Empty<object>(),
-        author = new { kind = "agency" },
+        author = new { type = "agency" },
         noAgents = false,
-        relation = new { role = "announcement", changes = Array.Empty<string>(), status = (string?)null },
+        relation = new { roleType = "announcement", changes = Array.Empty<string>(), status = (string?)null },
         rentalTerms = new
         {
-            deposit = new { status = "present", claims = new[] { new { evidence = "Депозит: 500 USD", value = new { amount = 500m, currency = "usd", rentMultiple = (decimal?)null } } } },
+            deposit = new { status = "present", claims = new[] { new { evidence = "Депозит: 500 USD", value = new { amount = 500m, currencyType = "usd", rentMultiple = (decimal?)null } } } },
             advanceRent = new { status = "unknown", claims = Array.Empty<object>() },
             utilities = new { status = "unknown", claims = Array.Empty<object>() },
             minimumStay = new { status = "unknown", claims = Array.Empty<object>() },
@@ -216,7 +217,7 @@ public sealed class ListingExtractionTests
     /// <summary>Stands in for the OLX adapter: it serves <c>olx.uz</c> and declares its three catalog sections.</summary>
     private sealed class OlxCatalog : ISourceAdapter, IPostSourceSectionCatalog
     {
-        public string Key => "olx-uz";
+        public string Key => "olx_uz_website";
 
         public PostSourceFamily Family => PostSourceFamily.Site;
 
@@ -224,7 +225,7 @@ public sealed class ListingExtractionTests
 
         public AdapterDescriptor Describe(PostSourceModel source) => new()
         {
-            SourceUrl = "https://www.olx.uz/", HostKey = "www.olx.uz", Steps = [], Plans = new Dictionary<WorkKind, IReadOnlyList<string>>(),
+            SourceUrl = "https://www.olx.uz/", HostKey = "www.olx.uz", Steps = [], Plans = new Dictionary<WorkType, IReadOnlyList<string>>(),
         };
 
         public IReadOnlyList<PostSourceSectionDefinition> Sections(PostSourceModel source) =>

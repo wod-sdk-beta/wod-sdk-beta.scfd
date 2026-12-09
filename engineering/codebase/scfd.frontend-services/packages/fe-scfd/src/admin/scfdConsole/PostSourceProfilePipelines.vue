@@ -6,9 +6,9 @@ import { SwitchInput } from '@wow-two-beta/fe/presentation/forms';
 import {
   type PipelineModel,
   type PostSourceOverviewModel,
-  PipelineState,
+  PipelineStatus,
   PostSourcePermission,
-  PostSourceState,
+  PostSourceStatus,
 } from '../../contracts';
 import ConsoleLink from './ConsoleLink.vue';
 import { useScfdConsole } from './ScfdConsole';
@@ -45,7 +45,7 @@ const canCapture = computed(() => session.canCapture(props.source.postSourceId))
 const capabilityError = computed(() => session.capabilityErrors.value[props.source.postSourceId]);
 const loading = computed(() => !capabilityError.value && !session.capabilities.value[props.source.postSourceId]);
 const postSourceState = computed(
-  () => props.source.postSourceState ?? session.postSourceOf(props.source.postSourceId)?.state,
+  () => props.source.postSourceStatus ?? session.postSourceOf(props.source.postSourceId)?.status,
 );
 
 function canCaptureProfile(pipeline: PipelineModel) {
@@ -54,9 +54,9 @@ function canCaptureProfile(pipeline: PipelineModel) {
     !pending.value &&
     session.can('pipelines:run') &&
     canCapture.value &&
-    postSourceState.value === PostSourceState.Active &&
+    postSourceState.value === PostSourceStatus.Active &&
     (!permission || permission === PostSourcePermission.Open || permission === PostSourcePermission.Granted) &&
-    pipeline.state === PipelineState.Active &&
+    pipeline.status === PipelineStatus.Active &&
     pipeline.postSourceId === props.source.postSourceId &&
     !!pipeline.scope.url &&
     (!props.schema?.fixedUrl || sameSection(pipeline.scope.url, props.schema.fixedUrl)) &&
@@ -120,8 +120,8 @@ function captureProfile(pipeline: PipelineModel) {
             <template v-if="canManage">
               <span>Enabled</span>
               <SwitchInput
-                :model-value="pipeline.state === PipelineState.Active"
-                :is-disabled="pending || !['active', 'paused'].includes(pipeline.state)"
+                :model-value="pipeline.status === PipelineStatus.Active"
+                :is-disabled="pending || !['active', 'paused'].includes(pipeline.status)"
                 v-bind="{ 'aria-label': `Enable ${pipeline.name || source.name}` }"
                 @update:model-value="(on: boolean) => session.setPipelinePaused(pipeline.id, !on)"
               />

@@ -107,7 +107,7 @@ public sealed class RealEstateSearchController(ISender sender, CallerResolver ca
             Request.Query["dateFilter.type"].Count > 1 ||
             Request.Query["dateFilter.start"].Count > 1 ||
             Request.Query["dateFilter.end"].Count > 1,
-            realEstate: new(type, parameters.Transaction, parameters.PropertyUse));
+            realEstate: new(type, parameters.TransactionType, parameters.PropertyUseType));
 
         var result = await sender.SendAsync(query, ct);
 

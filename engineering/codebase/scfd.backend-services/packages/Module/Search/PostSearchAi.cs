@@ -29,7 +29,7 @@ internal sealed class PostSearchAi(IServiceProvider services, IServiceScopeFacto
             is not Result<UseCaseModel>.Success { Value: { KeepOutputs: false } useCase })
             return Result<AiRankingConfiguration>.Fail(AppErrorFactory.ExternalUnavailable("AI search is not configured."));
 
-        if (await budget.ReadAsync(ct) is { State: BudgetState.Hard })
+        if (await budget.ReadAsync(ct) is { Status: BudgetStatus.Hard })
             return Result<AiRankingConfiguration>.Fail(AppErrorFactory.ExternalUnavailable("The model budget is exhausted."));
 
         var versions = new List<AiRankingPrompt>(useCase.Route.Count);
@@ -99,7 +99,7 @@ internal sealed class PostSearchAi(IServiceProvider services, IServiceScopeFacto
         if (hits.Count == 0)
             return new([], [], null);
         if (ConfiguredPrompts() is not { } prompts || await prompts.GetUseCaseAsync(PostSearchPrompt.UseCase, ct)
-            is not Result<UseCaseModel>.Success { Value.KeepOutputs: false } || await budget.ReadAsync(ct) is { State: BudgetState.Hard })
+            is not Result<UseCaseModel>.Success { Value.KeepOutputs: false } || await budget.ReadAsync(ct) is { Status: BudgetStatus.Hard })
             return null;
 
         var evidence = hits.Take(PostSearchPrompt.MaxEvidence).ToArray();
@@ -116,7 +116,7 @@ internal sealed class PostSearchAi(IServiceProvider services, IServiceScopeFacto
     private async Task<(double[] Scores, AiRankingPrompt Prompt)?> ScoreAsync(IServiceProvider scope, PostSearchCriteria query,
         IReadOnlyList<SearchEvidence> evidence, AiRankingPrompt? pinnedPrompt, CancellationToken ct)
     {
-        if (await budget.ReadAsync(ct) is { State: BudgetState.Hard })
+        if (await budget.ReadAsync(ct) is { Status: BudgetStatus.Hard })
             return null;
 
         var hits = evidence.Select(item => item.Hit!).ToArray();

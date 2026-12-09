@@ -19,6 +19,7 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Posts;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources.Readers;
 using WoW.Two.Sdk.Beta.Be.Scfd.Registration;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
+using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostSources.Enums;
 
 namespace ScfdSources.Tests.E2E;
 
@@ -258,17 +259,17 @@ public sealed class SubjectsVerbTests
         editionLabel = (string?)null,
         occurrences = new[]
         {
-            new { starts, ends = (string?)DateOnly.Parse(starts).AddDays(5).ToString("yyyy-MM-dd"), precision = "day", certainty = "stated", evidence = starts },
+            new { starts, ends = (string?)DateOnly.Parse(starts).AddDays(5).ToString("yyyy-MM-dd"), precisionLevel = "day", certaintyType = "stated", evidence = starts },
         },
         place = new { venue = (string?)null, city, country = "Uzbekistan" },
         organizer = (string?)null,
-        format = "runway",
-        access = "ticketed",
+        formatType = "runway",
+        accessType = "ticketed",
         prices = Array.Empty<object>(),
         registration = new { opens = (object?)null, deadline = (object?)null, link = (string?)null },
         participation = new[] { "visitor" },
         status = "scheduled",
-        relation = new { role = "announcement", changes = Array.Empty<string>(), status = (string?)null },
+        relation = new { roleType = "announcement", changes = Array.Empty<string>(), status = (string?)null },
         fashion = (object?)null,
         flags = Array.Empty<object>(),
     });
@@ -281,8 +282,8 @@ public sealed class SubjectsVerbTests
         foreach (var handle in new[] { "fashion.example", "moda.example" })
             sources.Add((await registry.Declarer().DeclarePostSourceAsync(new PostSourceRegistration
             {
-                Family = PostSourceFamily.Site, PostPublisherId = await registry.Declarer().PublisherIdAsync(handle), Handle = handle,
-                Posture = PostSourcePosture.OwnFetch,
+                Spec = PostSourceSpecs.FromLegacy(PostSourceFamily.Site, handle),
+                PostPublisherId = await registry.Declarer().PublisherIdAsync(handle),
             })).ValueOrThrow().Id);
 
         return (sources[0], sources[1]);
@@ -299,7 +300,7 @@ public sealed class SubjectsVerbTests
         };
         var envelope = new PostEnvelope
         {
-            Kind = PostKind.Event, Title = key, Text = text, Language = new PostLanguage { Code = "uz" },
+            Type = PostType.Event, Title = key, Text = text, Language = new PostLanguage { Code = "uz" },
             Extraction = new ExtractionStamp { NormVersion = "test@1", RulesVersion = "test@1" },
         };
 
@@ -312,7 +313,7 @@ public sealed class SubjectsVerbTests
         await using var connection = new NpgsqlConnection(connectionString);
         await connection.OpenAsync();
         await using var command = new NpgsqlCommand($"""
-            INSERT INTO scfd.post_tags(post_id,content_hash,revision,subject_type,domains,timeframe,status,created_at)
+            INSERT INTO scfd.post_tags(post_id,content_hash,revision,subject_type,domains,timeframe_type,status,created_at)
             SELECT p.id,{Hash},p.revision,'event',CAST(@domains AS jsonb),'upcoming','done',now()
             FROM scfd.posts p WHERE p.id=@post;
             INSERT INTO scfd.post_extractions(post_id,content_hash,use_case,revision,role,answer,status,created_at,updated_at)

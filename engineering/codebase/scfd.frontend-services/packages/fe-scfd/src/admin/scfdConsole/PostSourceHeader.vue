@@ -11,9 +11,9 @@ import {
   PostSourceFamily,
   PostSourceOverviewState,
   PostSourcePermission,
-  WorkKind,
-  PostSourceState,
-  RunTrigger,
+  WorkType,
+  PostSourceStatus,
+  RunTriggerType,
 } from '../../contracts';
 
 import KnobButton from './KnobButton.vue';
@@ -150,25 +150,25 @@ const weekTrend = computed(() => props.source.newPostsDaily.slice(-7));
 const weekTotal = computed(() =>
   new Intl.NumberFormat('en-GB').format(weekTrend.value.reduce((sum, value) => sum + value, 0)),
 );
-const needsAttention = computed(() => props.source.state === PostSourceOverviewState.NeedsAttention);
+const needsAttention = computed(() => props.source.status === PostSourceOverviewState.NeedsAttention);
 const method = computed(() => readMethodOf(props.source.family));
 const openLabel = computed(() => (method.value === ReadMethod.Site ? 'Open the site' : 'Open source'));
 const pipelines = computed(() =>
   session.pipelines.value.filter((pipeline) => pipeline.postSourceId === props.source.postSourceId),
 );
 const postSourceState = computed(
-  () => props.source.postSourceState ?? session.postSourceOf(props.source.postSourceId)?.state,
+  () => props.source.postSourceStatus ?? session.postSourceOf(props.source.postSourceId)?.status,
 );
 const stateLabel = computed(() =>
   postSourceStateLabel({
     ...props.source,
-    ...(postSourceState.value ? { postSourceState: postSourceState.value } : {}),
+    ...(postSourceState.value ? { postSourceStatus: postSourceState.value } : {}),
   }),
 );
-const readingActive = computed(() => postSourceState.value !== PostSourceState.Paused);
+const readingActive = computed(() => postSourceState.value !== PostSourceStatus.Paused);
 const canSetReading = computed(() => canOperate.value && can('sources:manage'));
 const readingReason = computed(() =>
-  postSourcePauseReason(postSourceState.value, props.source.postSourceState !== undefined),
+  postSourcePauseReason(postSourceState.value, props.source.postSourceStatus !== undefined),
 );
 const site = computed(() => {
   const url = webUrlOf(siteUrlOf(props.source.family, props.source.handle));
@@ -219,7 +219,7 @@ const lastHint = computed<TipLine[]>(() => {
 const healthTip = computed<TipLine[]>(() => {
   // An overview from a server that predates the health block carries none.
   const health: Partial<PostSourceHealthModel> = props.source.health ?? {};
-  const { pausedUntil, pauseReason, lastRefusal, consecutiveFailures = 0 } = health;
+  const { pausedUntil, pauseReasonType: pauseReason, lastRefusal, consecutiveFailures = 0 } = health;
   const paused = !!pausedUntil && Date.parse(pausedUntil) > now.value.getTime();
   const successAt = props.source.lastSuccessfulPostFollowUpCapture?.at;
   const refused =
@@ -237,7 +237,7 @@ const healthTip = computed<TipLine[]>(() => {
     });
   if (refused)
     lines.push({
-      text: [`The site refused a read ${whenOf(lastRefusal.at, now.value)}`, outcomeWords(lastRefusal.outcome)]
+      text: [`The site refused a read ${whenOf(lastRefusal.at, now.value)}`, outcomeWords(lastRefusal.outcomeType)]
         .filter(Boolean)
         .join(' · '),
       tone: TipTone.Danger,
@@ -247,13 +247,13 @@ const healthTip = computed<TipLine[]>(() => {
 });
 const stageSchedules = computed(() =>
   pipelines.value
-    .filter((pipeline) => pipeline.state === PostSourceState.Active)
+    .filter((pipeline) => pipeline.status === PostSourceStatus.Active)
     .flatMap((pipeline) => pipeline.schedules)
     .filter(
-      ({ kind }) =>
-        kind === WorkKind.PostPreviewCapture ||
-        kind === WorkKind.PostFollowUpCapture ||
-        kind === WorkKind.PostContentProcessing,
+      ({ type: kind }) =>
+        kind === WorkType.PostPreviewCapture ||
+        kind === WorkType.PostFollowUpCapture ||
+        kind === WorkType.PostContentProcessing,
     ),
 );
 const nextStage = computed(() => {
@@ -290,7 +290,7 @@ const nextHint = computed<TipLine[]>(() => {
   if (!readingActive.value) return [{ text: 'Automatic runs are off. Each section’s schedule is preserved.' }];
   const next = nextAt.value;
   if (!next) return [{ text: scheduled.value ? 'Automatic runs enabled' : 'No runs scheduled' }];
-  const label = nextStage.value ? `Next ${WorkLabels[nextStage.value.kind].toLowerCase()} run` : 'Next collection';
+  const label = nextStage.value ? `Next ${WorkLabels[nextStage.value.type].toLowerCase()} run` : 'Next collection';
   return [
     { text: label },
     { text: whenOf(next, now.value), ...(timing.value === NextRunTiming.Late ? { tone: TipTone.Warning } : {}) },
@@ -309,17 +309,17 @@ const canCollect = computed(
 );
 const collectReason = computed(() => {
   if (!readingActive.value) return 'Enable this source to run a collection. Section choices are preserved.';
-  if (postSourceState.value && postSourceState.value !== PostSourceState.Active)
+  if (postSourceState.value && postSourceState.value !== PostSourceStatus.Active)
     return 'This source is currently unavailable for collecting.';
   const permission = props.source.permission ?? session.postSourceOf(props.source.postSourceId)?.permission;
   if (permission && permission !== PostSourcePermission.Open && permission !== PostSourcePermission.Granted)
     return 'Reading permission is required before collecting this source.';
   if (!pipelines.value.length) return 'Configure a section in Settings before collecting.';
-  if (!pipelines.value.some((pipeline) => pipeline.state !== PostSourceState.Paused))
+  if (!pipelines.value.some((pipeline) => pipeline.status !== PostSourceStatus.Paused))
     return 'Enable a section to run a collection.';
   if (
     !props.source.sections.some(
-      (section) => !section.isPaused && (section.postFollowUpCaptureKind || section.isCollecting),
+      (section) => !section.isPaused && (section.postFollowUpCaptureType || section.isCollecting),
     )
   )
     return 'Configure a collection action for a section before running it.';
@@ -335,12 +335,12 @@ function isActive(status: RunStatus) {
  */
 const activeRuns = computed(() => {
   const ids = new Set(pipelines.value.map((pipeline) => pipeline.id));
-  const active: { status: string; trigger?: RunTrigger }[] = session.runs.value
+  const active: { status: string; trigger?: RunTriggerType }[] = session.runs.value
     .filter((run) => ids.has(run.pipelineId) && isActive(run.status))
-    .map(({ status, trigger }) => ({ status, trigger }));
+    .map(({ status, triggerType: trigger }) => ({ status, trigger }));
   const collection = last.value;
   if (collection && isActive(collection.status) && !session.runs.value.some((run) => run.id === collection.runId))
-    active.push({ status: collection.status, trigger: collection.trigger });
+    active.push({ status: collection.status, trigger: collection.triggerType });
   return active;
 });
 const running = computed(() => activeRuns.value.length > 0);
@@ -354,7 +354,7 @@ const readingTone = computed(() => {
 });
 /** A run-now collection is queued or running; a run whose server names no trigger counts as one, to stay safe. */
 const manualRunning = computed(() =>
-  activeRuns.value.some(({ trigger }) => (trigger ?? RunTrigger.Manual) === RunTrigger.Manual),
+  activeRuns.value.some(({ trigger }) => (trigger ?? RunTriggerType.Manual) === RunTriggerType.Manual),
 );
 const runWords = computed(() =>
   activeRuns.value.every(({ status }) => status === RunStatus.Queued)

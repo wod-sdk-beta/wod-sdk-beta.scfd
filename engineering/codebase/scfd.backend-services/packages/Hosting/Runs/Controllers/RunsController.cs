@@ -28,7 +28,7 @@ public sealed class RunsController(ISender sender, CallerResolver callers) : Con
     public async Task<IActionResult> Start([FromBody] StartRunRequest request, CancellationToken ct)
     {
         var resolvedCaller = await callers.ResolveAsync(User, ct);
-        var command = new StartPipelineRunCommand(request.PipelineId, request.Kind, resolvedCaller);
+        var command = new StartPipelineRunCommand(request.PipelineId, request.Type, resolvedCaller);
         var result = await sender.SendAsync(command, ct);
 
         return result.Match<IActionResult>(

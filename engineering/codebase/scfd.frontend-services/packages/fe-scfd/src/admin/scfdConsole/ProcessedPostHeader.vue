@@ -7,7 +7,7 @@ import {
   type ListingCardSummary,
   type PostSourceOverviewModel,
   type PostSourceProcessedPostModel,
-  PostState,
+  PostStatus,
   ProcessedSubjectType,
   ExtractionStatus,
 } from '../../contracts';
@@ -74,7 +74,7 @@ const processedTitle = computed(
 const postLanguage = computed(() => (props.post.language !== UndeterminedLanguage ? props.post.language : undefined));
 const subjectHelp = computed(() => {
   if (tags.value.status !== ExtractionStatus.Done)
-    return [`Tagging ${tags.value.status}`, tags.value.error].filter(Boolean).join(' · ');
+    return [`Tagging ${tags.value.status}`, tags.value.errorType].filter(Boolean).join(' · ');
   return tags.value.subjectType === ProcessedSubjectType.None
     ? 'The tagging pass found no event or listing in this post.'
     : undefined;
@@ -84,7 +84,7 @@ const subjectLabel = computed(() =>
     ? `Tagging ${tags.value.status}`
     : subjectTypeWords(tags.value.subjectType),
 );
-const removed = computed(() => props.post.state === PostState.Gone);
+const removed = computed(() => props.post.status === PostStatus.Gone);
 const original = computed(() => (removed.value ? undefined : webUrlOf(props.post.url)));
 /**
  * The card's badge row sits over the photo or the source tile in `tint`; the detail header's in `outline`. The card
@@ -92,7 +92,7 @@ const original = computed(() => (removed.value ? undefined : webUrlOf(props.post
  */
 const variant = computed<InertPillVariant>(() => (props.to ? InertPillVariant.Tint : InertPillVariant.Outline));
 const panelVariant = computed<InertPillVariant>(() => (props.to ? InertPillVariant.Frost : InertPillVariant.Outline));
-const offer = computed(() => listingOfferOf(props.listing?.transaction));
+const offer = computed(() => listingOfferOf(props.listing?.transactionType));
 </script>
 
 <template>
@@ -112,7 +112,7 @@ const offer = computed(() => listingOfferOf(props.listing?.transaction));
       :aria-label="props.to ? 'Processed post badges' : 'Subject type and processing method'"
     >
       <li v-if="offer" class="flex">
-        <ListingOfferPill :transaction="props.listing?.transaction" :variant="variant" />
+        <ListingOfferPill :transaction="props.listing?.transactionType" :variant="variant" />
       </li>
       <li v-else class="flex min-w-0">
         <Tooltip :content="subjectHelp" :is-disabled="!subjectHelp" :open-delay="150">
@@ -208,7 +208,7 @@ const offer = computed(() => listingOfferOf(props.listing?.transaction));
       v-if="original"
       :href="original"
       :label="props.to ? 'Open the original post' : `Open the original of ${props.post.title ?? 'this post'}`"
-      :suspect="props.post.state === PostState.Suspect"
+      :suspect="props.post.status === PostStatus.Suspect"
       class="absolute top-3 right-3 z-20"
     />
   </header>

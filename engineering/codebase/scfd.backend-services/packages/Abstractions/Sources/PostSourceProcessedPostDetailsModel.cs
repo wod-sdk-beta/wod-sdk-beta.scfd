@@ -25,23 +25,23 @@ public sealed record PostSourceProcessedPostDetailsModel
 /// <c>registration.opens</c>, <c>registration.deadline</c>, <c>price</c> or <c>rentalTerms.deposit</c>.</param>
 /// <param name="Value">The value in short words, for a field the post's extraction summary does not carry (registration
 /// dates and rental terms); none for an occurrence or a price, whose value the summary holds.</param>
-/// <param name="Certainty">How the answer knows it: <c>stated</c> or <c>estimated</c> for an occurrence, <c>present</c>,
+/// <param name="CertaintyType">How the answer knows it: <c>stated</c> or <c>estimated</c> for an occurrence, <c>present</c>,
 /// <c>absent</c> or <c>conflict</c> for a rental term; none for a price or a registration date.</param>
 /// <param name="Quotes">The quotes copied from the post, one per claim.</param>
-public sealed record ProcessedEvidenceModel(string Field, string? Value, string? Certainty, IReadOnlyList<string> Quotes);
+public sealed record ProcessedEvidenceModel(string Field, string? Value, string? CertaintyType, IReadOnlyList<string> Quotes);
 
 /// <summary>Represents one AI pass over a post: which pass, how it ended, who answered and the inference it ran as.</summary>
 public sealed record ProcessedPassModel
 {
     /// <summary>Gets the pass: <c>post-tags</c>, <c>extract-event</c> or <c>extract-listing</c>.</summary>
-    [JsonConverter(typeof(KebabCaseEnumConverter<ProcessingPass>))]
-    public required ProcessingPass Pass { get; init; }
+    [JsonConverter(typeof(KebabCaseEnumConverter<ProcessingPassType>))]
+    public required ProcessingPassType PassType { get; init; }
 
     /// <summary>Gets the pass's status: <c>done</c>, <c>failed</c> or <c>unavailable</c>.</summary>
     public required ExtractionStatus Status { get; init; }
 
     /// <summary>Gets why a failed or unavailable pass has no answer.</summary>
-    public AiFailureReason? Error { get; init; }
+    public AiFailureReasonType? ErrorType { get; init; }
 
     /// <summary>Gets the AI module's inference id the answer ran as, its run in the inference log; none for a form that
     /// keeps no inference log.</summary>

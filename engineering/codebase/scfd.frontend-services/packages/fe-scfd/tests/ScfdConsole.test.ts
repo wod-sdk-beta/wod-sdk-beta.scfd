@@ -23,7 +23,7 @@ import type {
   PostSourceOverviewModel,
   PostSourcePostModel,
   PostSourcePostQuery,
-  PostSourceState,
+  PostSourceStatus,
 } from '../src/contracts';
 import type { PipelineStageModel } from '../src/contracts/PipelineStagesModel';
 import { createScfdClient } from '../src/kit';
@@ -31,7 +31,7 @@ import { continuationSize } from '@wow-two-beta/fe/foundation/virtualization';
 import { PipelinePollMs } from '../src/admin/scfdConsole/UsePipelineStages';
 import { isFailedRun } from '../src/admin/scfdConsole/ConsoleFormat';
 import { statusWords } from '../src/admin/scfdConsole/PostSourceWords';
-import { FetchOutcome, RunReason } from '../src/contracts';
+import { FetchOutcomeType, RunReasonType } from '../src/contracts';
 
 const wrappers: ReturnType<typeof mount>[] = [];
 /** The fixture's collections are dated 2026-11-10, so the clock is pinned there: "today" labels stay the same any day. */
@@ -60,14 +60,14 @@ const collected = {
   family: 'site',
   handle: 'www.afisha.uz',
   postPublisherId: 'group-1',
-  state: 'healthy',
-  postSourceState: 'active',
+  status: 'healthy',
+  postSourceStatus: 'active',
   lastPostFollowUpCapture: {
     runId: 'run-1',
     pipelineId: 'pipeline-1',
     at: '2026-11-10T08:12:00Z',
     status: 'partial',
-    reason: RunReason.PageLimit,
+    reasonType: RunReasonType.PageLimit,
     newPosts: 4,
     found: 23,
   },
@@ -76,7 +76,7 @@ const collected = {
     pipelineId: 'pipeline-1',
     at: '2026-11-10T08:12:00Z',
     status: 'partial',
-    reason: RunReason.PageLimit,
+    reasonType: RunReasonType.PageLimit,
     newPosts: 4,
     found: 23,
   },
@@ -96,10 +96,10 @@ const collected = {
       lastRun: {
         runId: 'run-1',
         pipelineId: 'pipeline-1',
-        kind: 'capture',
+        type: 'capture',
         at: '2026-11-10T08:12:00Z',
         status: 'partial',
-        reason: RunReason.PageLimit,
+        reasonType: RunReasonType.PageLimit,
         newPosts: 4,
         found: 23,
       },
@@ -118,8 +118,8 @@ const idle = {
   family: 'telegram',
   handle: 'afisha_uz',
   postPublisherId: 'group-1',
-  state: 'idle',
-  postSourceState: 'active',
+  status: 'idle',
+  postSourceStatus: 'active',
   newPostsDaily: Array.from({ length: 14 }, () => 0),
   sections: [],
   health: { hostKey: 't.me', minDelayMs: 5000, consecutiveFailures: 0 },
@@ -136,8 +136,8 @@ const summary = {
       subscribers: 1,
       stages: [
         {
-          kind: 'postPreviewCapture',
-          mode: 'scheduled',
+          type: 'postPreviewCapture',
+          modeType: 'scheduled',
           every: 'PT2H',
           nextDueAt: '2026-11-10T14:10:00Z',
           isOverdue: false,
@@ -146,13 +146,13 @@ const summary = {
             pipelineId: 'pipeline-1',
             at: '2026-11-10T08:12:00Z',
             status: 'partial',
-            reason: RunReason.PageLimit,
+            reasonType: RunReasonType.PageLimit,
             newPosts: 4,
             found: 23,
           },
         },
-        { kind: 'postFollowUpCapture', mode: 'onDemand', isOverdue: false, pending: 0 },
-        { kind: 'postContentProcessing', mode: 'onDemand', isOverdue: false },
+        { type: 'postFollowUpCapture', modeType: 'onDemand', isOverdue: false, pending: 0 },
+        { type: 'postContentProcessing', modeType: 'onDemand', isOverdue: false },
       ],
     },
   ],
@@ -218,8 +218,8 @@ function fixtureFetch({ groups = 1, restrictIdle = false }: { groups?: 1 | 2; re
             postSourceId: 'source-1',
             adapterKey: 'afisha-uz',
             canScopeByPath: true,
-            workKinds: ['capture', 'check'],
-            configuration: { displayName: 'Afisha', readiness: 'ready', scopeSchema: { sections } },
+            workTypes: ['capture', 'check'],
+            configuration: { displayName: 'Afisha', readinessType: 'ready', scopeSchema: { sections } },
           },
         });
       if (path === '/api/pipelines' && method === 'POST')
@@ -227,7 +227,7 @@ function fixtureFetch({ groups = 1, restrictIdle = false }: { groups?: 1 | 2; re
           data: {
             id: 'pipeline-2',
             name: 'Afisha.uz · Theatre',
-            state: 'active',
+            status: 'active',
             postSourceId: 'source-1',
             scope: {},
             schedules: [],
@@ -241,14 +241,14 @@ function fixtureFetch({ groups = 1, restrictIdle = false }: { groups?: 1 | 2; re
                 id: 'source-1',
                 handle: 'www.afisha.uz',
                 family: 'site',
-                state: 'active',
+                status: 'active',
                 permission: 'open',
               },
               {
                 id: 'source-2',
                 handle: 't.me',
                 family: 'telegram',
-                state: 'active',
+                status: 'active',
                 permission: restrictIdle ? 'restricted' : 'open',
               },
             ]
@@ -264,7 +264,7 @@ function fixtureFetch({ groups = 1, restrictIdle = false }: { groups?: 1 | 2; re
                     {
                       id: 'pipeline-1',
                       name: 'Afisha · Ocharo',
-                      state: 'active',
+                      status: 'active',
                       postSourceId: 'source-1',
                       scope: { url: 'https://www.afisha.uz/ru/fashion', isRestrictedToPath: true, parameters: {} },
                       limits: { maxPages: 5 },
@@ -272,8 +272,8 @@ function fixtureFetch({ groups = 1, restrictIdle = false }: { groups?: 1 | 2; re
                       schedules: [
                         {
                           id: 's-1',
-                          kind: 'capture',
-                          mode: 'interval',
+                          type: 'capture',
+                          modeType: 'interval',
                           every: 'PT6H',
                           isEnabled: true,
                           timeZone: 'Asia/Tashkent',
@@ -286,13 +286,13 @@ function fixtureFetch({ groups = 1, restrictIdle = false }: { groups?: 1 | 2; re
                       {
                         id: 'run-1',
                         pipelineId: 'pipeline-1',
-                        kind: 'capture',
+                        type: 'capture',
                         status: 'failed',
                         captured: 0,
                         unchanged: 0,
                         discovered: 0,
                         failed: 1,
-                        fetchOutcome: FetchOutcome.FetchTimeout,
+                        fetchOutcomeType: FetchOutcomeType.FetchTimeout,
                         message: 'the host did not answer within 30 seconds',
                         queuedAtUtc: '2026-11-10T08:00:00Z',
                       },
@@ -302,14 +302,14 @@ function fixtureFetch({ groups = 1, restrictIdle = false }: { groups?: 1 | 2; re
                         {
                           postId: 'post-1',
                           title: 'Fashion Show Line 2026',
-                          kind: 'event',
-                          state: 'live',
+                          type: 'event',
+                          status: 'live',
                           revision: 2,
                           firstSeenAt: '2026-11-10T08:11:00Z',
                           lastUpdatedAt: '2026-11-10T08:11:00Z',
                           pipelineId: 'pipeline-1',
                           startsAt: '2099-11-21T12:00:00Z',
-                          eventTiming: 'upcoming',
+                          eventTimingType: 'upcoming',
                           venue: 'Youth Creativity Palace',
                           city: 'Tashkent',
                           url: 'https://www.afisha.uz/ru/fashion/show',
@@ -322,8 +322,8 @@ function fixtureFetch({ groups = 1, restrictIdle = false }: { groups?: 1 | 2; re
                         {
                           postId: 'post-2',
                           title: 'A guide to the season’s fabrics',
-                          kind: 'article',
-                          state: 'live',
+                          type: 'article',
+                          status: 'live',
                           revision: 1,
                           firstSeenAt: '2026-11-10T08:12:00Z',
                           lastUpdatedAt: '2026-11-10T08:12:00Z',
@@ -333,18 +333,18 @@ function fixtureFetch({ groups = 1, restrictIdle = false }: { groups?: 1 | 2; re
                     : path === '/api/posts/post-1'
                       ? {
                           id: 'post-1',
-                          state: 'live',
+                          status: 'live',
                           revision: 2,
                           base: {
                             schema: 'wow2.post.v1',
-                            kind: 'event',
+                            type: 'event',
                             title: 'Fashion Show Line 2026',
                             media: [
-                              { kind: 'image', url: 'https://www.afisha.uz/media/show-1.jpg' },
-                              { kind: 'video', url: 'https://www.afisha.uz/media/teaser.mp4' },
-                              { kind: 'image', url: 'https://www.afisha.uz/media/show-2.jpg' },
-                              { kind: 'image', url: 'javascript:alert(1)' },
-                              { kind: 'image', url: 'https://www.afisha.uz/media/show-3.jpg' },
+                              { type: 'image', url: 'https://www.afisha.uz/media/show-1.jpg' },
+                              { type: 'video', url: 'https://www.afisha.uz/media/teaser.mp4' },
+                              { type: 'image', url: 'https://www.afisha.uz/media/show-2.jpg' },
+                              { type: 'image', url: 'javascript:alert(1)' },
+                              { type: 'image', url: 'https://www.afisha.uz/media/show-3.jpg' },
                             ],
                           },
                           links: [
@@ -353,8 +353,8 @@ function fixtureFetch({ groups = 1, restrictIdle = false }: { groups?: 1 | 2; re
                               postSourceId: 'source-1',
                               externalKey: 'show',
                               url: 'https://www.afisha.uz/ru/fashion/show',
-                              state: 'live',
-                              role: 'primary',
+                              status: 'live',
+                              roleType: 'primary',
                             },
                           ],
                           fieldSources: {},
@@ -364,11 +364,11 @@ function fixtureFetch({ groups = 1, restrictIdle = false }: { groups?: 1 | 2; re
                       : path === '/api/posts/post-2'
                         ? {
                             id: 'post-2',
-                            state: 'live',
+                            status: 'live',
                             revision: 1,
                             base: {
                               schema: 'wow2.post.v1',
-                              kind: 'article',
+                              type: 'article',
                               title: 'A guide to the season’s fabrics',
                               media: [],
                             },
@@ -389,7 +389,7 @@ function fixtureFetch({ groups = 1, restrictIdle = false }: { groups?: 1 | 2; re
         const all = (body as PostSourcePostModel[]).filter((post) => !query.postId || query.postId === post.postId);
         const searched = all.filter((post) => post.title?.toLowerCase().includes(search));
         const types = query.filters?.type ?? [];
-        const items = searched.filter((post) => !types.length || types.includes(post.kind));
+        const items = searched.filter((post) => !types.length || types.includes(post.type));
         return Response.json({
           data: {
             items,
@@ -399,11 +399,11 @@ function fixtureFetch({ groups = 1, restrictIdle = false }: { groups?: 1 | 2; re
               {
                 key: 'type',
                 options: [
-                  { value: 'event', label: 'Event', count: searched.filter((post) => post.kind === 'event').length },
+                  { value: 'event', label: 'Event', count: searched.filter((post) => post.type === 'event').length },
                   {
                     value: 'article',
                     label: 'Article',
-                    count: searched.filter((post) => (post.kind as string) === 'article').length,
+                    count: searched.filter((post) => (post.type as string) === 'article').length,
                   },
                 ],
               },
@@ -734,7 +734,7 @@ describe('pipeline activity', () => {
     const current: RunModel = {
       id: 'current',
       pipelineId: 'pipeline-1',
-      kind: 'postFollowUpCapture',
+      type: 'postFollowUpCapture',
       status: 'running',
       queuedAtUtc: startedAt,
       captured: 0,
@@ -765,16 +765,16 @@ describe('pipeline activity', () => {
       if (pathname === '/api/runs') return reply(runs());
       if (pathname === '/api/pipelines/pipeline-1/stages') {
         const stages: PipelineStageModel[] = [
-          { kind: 'postPreviewCapture', isAvailable: true, options: { batchSize: 5 }, pending: 0, runs: [] },
+          { type: 'postPreviewCapture', isAvailable: true, options: { batchSize: 5 }, pending: 0, runs: [] },
           {
-            kind: 'postFollowUpCapture',
+            type: 'postFollowUpCapture',
             isAvailable: true,
             options: { batchSize: 20 },
             pending: 1,
             runs: runs(),
             operationKeys: ['fetch', 'parse-response', 'save-capture'],
           },
-          { kind: 'postContentProcessing', isAvailable: true, options: { batchSize: 20 }, runs: [] },
+          { type: 'postContentProcessing', isAvailable: true, options: { batchSize: 20 }, runs: [] },
         ];
         return reply(stages);
       }
@@ -791,7 +791,7 @@ describe('pipeline activity', () => {
             attempt: 1,
             startedAtUtc: startedAt,
             discovered: 0,
-            ...(ended ? { finishedAtUtc: finishedAt, outcome: 'ok' } : {}),
+            ...(ended ? { finishedAtUtc: finishedAt, outcomeType: 'ok' } : {}),
             operations: [
               {
                 key: 'fetch',
@@ -813,7 +813,7 @@ describe('pipeline activity', () => {
             attempt: 1,
             startedAtUtc: past.queuedAtUtc,
             finishedAtUtc: past.queuedAtUtc,
-            outcome: 'refused',
+            outcomeType: 'refused',
             httpStatus: 403,
             discovered: 0,
           },
@@ -945,7 +945,7 @@ describe('source review behavior', () => {
   it('disables the master controls with an explanation on a host without source enablement', async () => {
     const api = createScfdClient({ fetch: fixtureFetch() });
     vi.spyOn(api, 'listPostSourceOverview').mockResolvedValue(
-      ResultExtensions.ok([{ ...collected, postSourceState: undefined } as PostSourceOverviewModel]),
+      ResultExtensions.ok([{ ...collected, postSourceStatus: undefined } as PostSourceOverviewModel]),
     );
     const write = vi.spyOn(api, 'updatePostSource');
     const wrapper = mountConsole({
@@ -997,12 +997,12 @@ describe('source review behavior', () => {
     },
   );
 
-  it.each<PostSourceState>(['unavailable', 'previewUnavailable', 'quotaExhausted', 'retired'])(
+  it.each<PostSourceStatus>(['unavailable', 'previewUnavailable', 'quotaExhausted', 'retired'])(
     'prevents a master-pause write when the source is %s',
     async (postSourceState) => {
       const api = createScfdClient({ fetch: fixtureFetch() });
       vi.spyOn(api, 'listPostSourceOverview').mockResolvedValue(
-        ResultExtensions.ok([{ ...collected, postSourceState } as PostSourceOverviewModel]),
+        ResultExtensions.ok([{ ...collected, postSourceStatus: postSourceState } as PostSourceOverviewModel]),
       );
       const write = vi.spyOn(api, 'updatePostSource');
       const wrapper = mountConsole({
@@ -1039,7 +1039,7 @@ describe('source review behavior', () => {
       const api = createScfdClient({ fetch });
       vi.spyOn(api, 'listPostSourceOverview').mockResolvedValue(
         ResultExtensions.ok([
-          { ...collected, postSourceState: paused ? 'paused' : 'active' } as PostSourceOverviewModel,
+          { ...collected, postSourceStatus: paused ? 'paused' : 'active' } as PostSourceOverviewModel,
         ]),
       );
       const tab = shallowRef<'overview' | 'posts'>('posts');
@@ -1204,7 +1204,7 @@ describe('a source', () => {
     const runs = [
       {
         ...runOf('run-preview', 'completed', 'exhausted'),
-        kind: 'postPreviewCapture',
+        type: 'postPreviewCapture',
         queuedAtUtc: '2026-11-11T08:00:00Z',
       },
       runOf('run-legacy', 'completed', 'exhausted'),
@@ -1249,7 +1249,7 @@ describe('a source', () => {
       postSourceId: 'source-1',
       name: 'Afisha.uz · Theatre',
       scope: { url: 'https://www.afisha.uz/ru/theatre', isRestrictedToPath: true },
-      schedules: [{ kind: 'capture', mode: 'interval', every: 'PT360M', isEnabled: true }],
+      schedules: [{ type: 'capture', modeType: 'interval', every: 'PT360M', isEnabled: true }],
     });
   });
 
@@ -1283,24 +1283,24 @@ describe('a source', () => {
         new URL(String(input), 'https://scfd.example.test').pathname === '/api/runs' && init?.method === 'POST',
     );
     expect(runs.map(([, init]) => JSON.parse(String(init?.body)))).toEqual([
-      { pipelineId: 'pipeline-1', kind: 'capture' },
+      { pipelineId: 'pipeline-1', type: 'capture' },
     ]);
   });
 
   it('shows compact collection times and pauses or resumes the source from its top actions', async () => {
     const base = fixtureFetch();
-    const result = (await (await base('/api/post-sources')).json()) as { data: { state: string }[] };
+    const result = (await (await base('/api/post-sources')).json()) as { data: { status: string }[] };
     const source = result.data[0]!;
     const fetch = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
       const { pathname } = new URL(String(input), 'https://scfd.example.test');
       if (pathname === '/api/post-sources/source-1' && init?.method === 'PUT') {
         const { isPaused: paused } = JSON.parse(String(init?.body)) as { isPaused: boolean };
-        source.state = paused ? 'paused' : 'active';
+        source.status = paused ? 'paused' : 'active';
         return Response.json({ data: source });
       }
       if (pathname === '/api/post-sources') return Response.json(result);
       if (pathname === '/api/post-sources/overview')
-        return Response.json({ data: [{ ...collected, postSourceState: source.state }, idle] });
+        return Response.json({ data: [{ ...collected, postSourceStatus: source.status }, idle] });
       return base(input, init);
     });
     const wrapper = mountConsole({
@@ -1329,11 +1329,11 @@ describe('a source', () => {
     const check = () => header.get('[data-source-strip] [role="switch"][aria-label="Read Afisha.uz"]');
     expect(check().attributes('aria-checked')).toBe('true');
     await check().trigger('click');
-    await vi.waitFor(() => expect(source.state).toBe('paused'));
+    await vi.waitFor(() => expect(source.status).toBe('paused'));
     await flushPromises();
     expect(check().attributes('aria-checked')).toBe('false');
     await check().trigger('click');
-    await vi.waitFor(() => expect(source.state).toBe('active'));
+    await vi.waitFor(() => expect(source.status).toBe('active'));
     await flushPromises();
     expect(check().attributes('aria-checked')).toBe('true');
     const changes = fetch.mock.calls.filter(([input]) => String(input).endsWith('/api/post-sources/source-1'));
@@ -1346,15 +1346,15 @@ describe('a source', () => {
   it('pauses a source while only a scheduled run goes on, but holds the switch while a run-now collection does', async () => {
     for (const trigger of ['schedule', 'manual'] as const) {
       const base = fixtureFetch();
-      const listed = (await (await base('/api/post-sources')).json()) as { data: { state: string }[] };
-      const running = { ...collected.lastPostFollowUpCapture, runId: 'run-7', status: 'running', trigger };
+      const listed = (await (await base('/api/post-sources')).json()) as { data: { status: string }[] };
+      const running = { ...collected.lastPostFollowUpCapture, runId: 'run-7', status: 'running', triggerType: trigger };
       const fetch = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
         const { pathname } = new URL(String(input), 'https://scfd.example.test');
         if (pathname === '/api/post-sources/source-1' && init?.method === 'PUT')
-          return Response.json({ data: { ...listed.data[0]!, state: 'paused' } });
+          return Response.json({ data: { ...listed.data[0]!, status: 'paused' } });
         if (pathname === '/api/post-sources/overview')
           return Response.json({
-            data: [{ ...collected, state: 'collecting', lastPostFollowUpCapture: running }, idle],
+            data: [{ ...collected, status: 'collecting', lastPostFollowUpCapture: running }, idle],
           });
         return base(input, init);
       });
@@ -1389,7 +1389,7 @@ describe('a source', () => {
   it('says a section is collected by stages, and links it to its pipelines, when Post Preview Capture or Post FollowUp Capture is on', async () => {
     const wrapper = await mountSettings((capture) => [
       { ...capture, isEnabled: false },
-      { ...capture, id: 'postFollowUpCapture', kind: 'postFollowUpCapture', stage: { batchSize: 5 } },
+      { ...capture, id: 'postFollowUpCapture', type: 'postFollowUpCapture', stage: { batchSize: 5 } },
     ]);
     const staged = wrapper.get('a[href="/sources/source-1/pipelines"]');
     expect(staged.text()).toBe('Collected by stages');
@@ -1402,9 +1402,9 @@ describe('a source', () => {
   it('keeps the capture controls on a section whose Post Preview Capture and Post FollowUp Capture stages are off', async () => {
     const wrapper = await mountSettings((capture) => [
       capture,
-      { ...capture, id: 'postPreviewCapture', kind: 'postPreviewCapture', stage: { batchSize: 5, isDisabled: true } },
-      { ...capture, id: 'postFollowUpCapture', kind: 'postFollowUpCapture', stage: { batchSize: 5, isDisabled: true } },
-      { ...capture, id: 'postContentProcessing', kind: 'postContentProcessing', stage: { batchSize: 5 } },
+      { ...capture, id: 'postPreviewCapture', type: 'postPreviewCapture', stage: { batchSize: 5, isDisabled: true } },
+      { ...capture, id: 'postFollowUpCapture', type: 'postFollowUpCapture', stage: { batchSize: 5, isDisabled: true } },
+      { ...capture, id: 'postContentProcessing', type: 'postContentProcessing', stage: { batchSize: 5 } },
     ]);
     expect(wrapper.text()).not.toContain('Collected by stages');
     expect(wrapper.find('a[href="/sources/source-1/pipelines"]').exists()).toBe(false);
@@ -1421,14 +1421,14 @@ describe('a source', () => {
           data: [
             {
               ...collected,
-              state: 'idle',
-              postSourceState: 'active',
+              status: 'idle',
+              postSourceStatus: 'active',
               permission: 'open',
               nextPostFollowUpCaptureAt: undefined,
               sections: collected.sections.map((section) => ({
                 ...section,
                 isCollecting: false,
-                postFollowUpCaptureKind: 'postPreviewCapture',
+                postFollowUpCaptureType: 'postPreviewCapture',
                 captureEvery: undefined,
               })),
             },
@@ -1449,7 +1449,7 @@ describe('a source', () => {
     const run = fetch.mock.calls.find(
       ([input, init]) => String(input).endsWith('/api/runs') && init?.method === 'POST',
     );
-    expect(JSON.parse(String(run?.[1]?.body))).toEqual({ pipelineId: 'pipeline-1', kind: 'postPreviewCapture' });
+    expect(JSON.parse(String(run?.[1]?.body))).toEqual({ pipelineId: 'pipeline-1', type: 'postPreviewCapture' });
   });
 
   it('shows an enabled stage schedule in the source header', async () => {
@@ -1460,16 +1460,16 @@ describe('a source', () => {
     pipelines[0]!.schedules.push(
       {
         id: 'off',
-        kind: 'postPreviewCapture',
-        mode: 'interval',
+        type: 'postPreviewCapture',
+        modeType: 'interval',
         isEnabled: false,
         timeZone: 'UTC',
         nextDueAtUtc: '2026-11-10T12:05:00Z',
       },
       {
         id: 'on',
-        kind: 'postFollowUpCapture',
-        mode: 'interval',
+        type: 'postFollowUpCapture',
+        modeType: 'interval',
         isEnabled: true,
         timeZone: 'UTC',
         nextDueAtUtc: '2026-11-10T12:20:00Z',
@@ -1725,7 +1725,7 @@ describe('post page and cards', () => {
         .filter(([url]) => String(url).endsWith('/posts/query'))
         .map(([, init]) => JSON.parse(String(init?.body ?? '{}')) as PostSourcePostQuery);
     await flushPromises();
-    expect(queries().at(-1)).toMatchObject({ sort: 'posted' });
+    expect(queries().at(-1)).toMatchObject({ sortType: 'posted' });
     const sorts = wrapper.get('[role="group"][aria-label="Sort posts"]');
     expect(sorts.findAll('[data-filter-option]').map((pill) => pill.text())).toEqual([
       'Posted',
@@ -1736,10 +1736,10 @@ describe('post page and cards', () => {
     await flushPromises();
     await sorts.get('[data-filter-option="deleted"]').trigger('click');
     await flushPromises();
-    expect(queries().at(-1)).toMatchObject({ sort: 'deleted', filters: { type: ['event'] } });
+    expect(queries().at(-1)).toMatchObject({ sortType: 'deleted', filters: { type: ['event'] } });
     await sorts.get('[data-filter-option="collected"]').trigger('click');
     await flushPromises();
-    expect(queries().at(-1)).toMatchObject({ sort: 'collected', filters: { type: ['event'] } });
+    expect(queries().at(-1)).toMatchObject({ sortType: 'collected', filters: { type: ['event'] } });
   });
 
   it('starts continuation after Show more and keeps the page through an unchanged workspace refresh', async () => {
@@ -1858,13 +1858,13 @@ describe('access and home', () => {
 });
 
 /** One run of the fixture's Fashion pipeline, as the service lists it. */
-function runOf(id: string, status: RunModel['status'], completionReason?: RunReason): RunModel {
+function runOf(id: string, status: RunModel['status'], completionReason?: RunReasonType): RunModel {
   return {
     id,
     pipelineId: 'pipeline-1',
-    kind: 'capture',
+    type: 'capture',
     status,
-    ...(completionReason ? { completionReason } : {}),
+    ...(completionReason ? { completionReasonType: completionReason } : {}),
     captured: 0,
     unchanged: 0,
     discovered: 0,
@@ -1892,12 +1892,12 @@ function healthValue(wrapper: ReturnType<typeof mount>, label: string) {
 
 /** Afisha's five-page collections end `partial` at their limit every time; only the other endings need attention. */
 const mixedRuns = [
-  runOf('run-failed', 'failed', RunReason.SourceOutcome),
-  runOf('run-challenge', 'partial', RunReason.SourceOutcome),
-  runOf('run-time-limit', 'partial', RunReason.TimeLimit),
+  runOf('run-failed', 'failed', RunReasonType.SourceOutcome),
+  runOf('run-challenge', 'partial', RunReasonType.SourceOutcome),
+  runOf('run-time-limit', 'partial', RunReasonType.TimeLimit),
   runOf('run-interrupted', 'interrupted'),
-  runOf('run-page-limit', 'partial', RunReason.PageLimit),
-  runOf('run-item-limit', 'partial', RunReason.ItemLimit),
+  runOf('run-page-limit', 'partial', RunReasonType.PageLimit),
+  runOf('run-item-limit', 'partial', RunReasonType.ItemLimit),
   runOf('run-done', 'completed', 'exhausted'),
 ];
 
@@ -1967,7 +1967,7 @@ describe('runs that need attention', () => {
       options: {
         client: createScfdClient({
           fetch: fetchWithRuns([
-            runOf('run-page-limit', 'partial', RunReason.PageLimit),
+            runOf('run-page-limit', 'partial', RunReasonType.PageLimit),
             runOf('run-done', 'completed'),
           ]),
         }),
@@ -2012,7 +2012,7 @@ describe('runs that need attention', () => {
     expect(wrapper.find('[data-count-stand-in]').exists()).toBe(false);
     expect(shown()).toContain(statusWords('running'));
     const heads = pages.length;
-    runs[0] = runOf('run-live', 'failed', RunReason.SourceOutcome);
+    runs[0] = runOf('run-live', 'failed', RunReasonType.SourceOutcome);
     await session.refresh();
     await flushPromises();
     expect(pages.length).toBeGreaterThan(heads);

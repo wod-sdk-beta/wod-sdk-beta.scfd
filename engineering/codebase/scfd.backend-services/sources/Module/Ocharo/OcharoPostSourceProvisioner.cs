@@ -2,13 +2,15 @@ using WoW.Two.Sdk.Beta.Be.Foundation.Errors;
 using WoW.Two.Sdk.Beta.Be.Foundation.Results;
 using WoW.Two.Sdk.Beta.Be.Scfd.Delivery;
 using WoW.Two.Sdk.Beta.Be.Scfd.Extraction;
+using WoW.Two.Sdk.Beta.Be.Scfd.Module.Registration;
 using WoW.Two.Sdk.Beta.Be.Scfd.Pipelines;
 using WoW.Two.Sdk.Beta.Be.Scfd.PostPublishers.Models;
 using WoW.Two.Sdk.Beta.Be.Scfd.Registration;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
+using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostSources.Enums;
+using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostSources.Models;
 using WoW.Two.Sdk.Beta.Be.Scfd.Tenants;
 using WoW.Two.Sdk.Beta.Be.ScfdAdapters.Module.PostPublishers;
-using WoW.Two.Sdk.Beta.Be.Scfd.Module.Registration;
 
 namespace WoW.Two.Sdk.Beta.Be.ScfdAdapters.Module.Ocharo;
 
@@ -36,6 +38,8 @@ public sealed class OcharoPostSourceProvisioner
     /// <summary>Holds the slug of the tenant that owns Ocharo's sources by default.</summary>
     public const string DefaultTenantSlug = "ocharo";
 
+    private const string GenericSiteKey = "generic-site";
+
     /// <summary>Creates missing registry rows and filtered subscriptions. Cadences start disabled unless requested; a
     /// request also switches on the registry cadences of pipelines that already exist, keeping any row they hold (a
     /// tuned interval, or the old fixed six hours) and adding the rows they lack. The capture cadence comes from the
@@ -47,7 +51,7 @@ public sealed class OcharoPostSourceProvisioner
     /// <paramref name="tenantSlug"/> names the owning tenant, <c>ocharo</c> by default; another slug gives that tenant its own
     /// subscriptions over the same shared pool, such as an isolation probe.
     /// <paramref name="modelProcessing"/> sets the mode of every selected source: a new source is declared with it and an existing one
-    /// is updated. Without it a new source is declared <see cref="ModelProcessingMode.Off"/> and an existing source keeps the mode it
+    /// is updated. Without it a new source is declared <see cref="ModelProcessingModeType.Off"/> and an existing source keeps the mode it
     /// has, so a source an operator switched to <c>manual</c> or <c>auto</c> never makes a later setup refuse.
     /// <paramref name="selector"/> binds the shipped selector file to the instance's post publishers and creates the tenant's
     /// <c>ocharo-events</c> subscription over it, live from now on; one that already exists, whatever its state short of
@@ -63,7 +67,7 @@ public sealed class OcharoPostSourceProvisioner
     /// set-up does.</remarks>
     public async Task<Result<OcharoSetup>> EnsureAsync(bool enableSchedules = false, CancellationToken cancellationToken = default,
         bool includeInstagram = false, IReadOnlyList<string>? postPublisherIds = null, string tenantSlug = DefaultTenantSlug,
-        ModelProcessingMode? modelProcessing = null, bool selector = false, bool selectorReset = false, bool recordCatalog = true,
+        ModelProcessingModeType? modelProcessing = null, bool selector = false, bool selectorReset = false, bool recordCatalog = true,
         bool? instagramHourly = null)
     {
         if (selectorReset && !selector)
@@ -126,7 +130,12 @@ public sealed class OcharoPostSourceProvisioner
                     return Invalid(instagram ? "An Instagram registry channel needs a public publisher profile URL."
                         : "A Telegram registry channel needs the public preview URL of one channel, https://t.me/s/{username}.");
 
-                PostSourceModel? source = sources.SingleOrDefault(item => item.Family == profile.Family && item.Handle == handle);
+                var storedFamily = FamilyOf(
+                    publisher,
+                    channel,
+                    profile,
+                    handle);
+                PostSourceModel? source = sources.SingleOrDefault(item => IsSourceOf(item, storedFamily, handle));
                 PostPublisherModel? stored = null;
                 if (source is null || source.Name is null)
                 {
@@ -145,10 +154,11 @@ public sealed class OcharoPostSourceProvisioner
                 {
                     source = Value(await declarations.DeclarePostSourceAsync(new()
                     {
-                        Family = profile.Family, Handle = handle, PostPublisherId = stored!.Id,
-                        Posture = instagram ? PostSourcePosture.Official : PostSourcePosture.OwnFetch,
-                        ModelProcessing = modelProcessing ?? ModelProcessingMode.Off,
-                        RobotsPolicy = RobotsPolicy.Obey, Authority = profile.Authority,
+                        Spec = SpecOf(publisher, channel, profile, handle),
+                        PostPublisherId = stored!.Id,
+                        ModelProcessingModeType = modelProcessing ?? ModelProcessingModeType.Off,
+                        RobotsPolicyType = RobotsPolicyType.Obey,
+                        Authority = profile.Authority,
                         CheckPolicy = profile.CheckPolicy,
                     }, cancellationToken));
                     sources.Add(source);
@@ -156,13 +166,13 @@ public sealed class OcharoPostSourceProvisioner
                     pipelines = Value(await registry.ListPipelinesAsync(cancellationToken)).ToList();
                 }
 
-                if (source.RobotsPolicy != RobotsPolicy.Obey)
+                if (source.RobotsPolicyType != RobotsPolicyType.Obey)
                     return Conflict("An existing source has a different robots posture. Review it before applying this registry.");
 
-                if (modelProcessing is { } mode && source.ModelProcessing != mode)
+                if (modelProcessing is { } mode && source.ModelProcessingModeType != mode)
                 {
                     int modeIndex = sources.IndexOf(source);
-                    source = Value(await registry.UpdatePostSourceAsync(source.Id, new() { ModelProcessing = mode }, cancellationToken));
+                    source = Value(await registry.UpdatePostSourceAsync(source.Id, new() { ModelProcessingModeType = mode }, cancellationToken));
                     sources[modeIndex] = source;
                 }
                 if (source.Name is null)
@@ -170,7 +180,7 @@ public sealed class OcharoPostSourceProvisioner
                     int index = sources.IndexOf(source);
                     source = Value(await registry.UpdatePostSourceAsync(source.Id, new()
                     {
-                        Name = channel.DisplayName ?? DisplayName(source),
+                        Name = channel.DisplayName ?? DisplayName(profile.Family, source.Handle),
                     }, cancellationToken));
                     sources[index] = source;
                 }
@@ -181,7 +191,7 @@ public sealed class OcharoPostSourceProvisioner
                     instagramHourly is { } hourly ? InstagramCapture(publisher, channel, hourly) : profile.Cadence.Declare(enableSchedules && !instagram),
                 };
                 if (profile.CheckPolicy == "web-direct")
-                    schedules.Add(new() { Kind = WorkKind.Check, Mode = ScheduleMode.Interval, Every = TimeSpan.FromHours(24), TimeZone = "Asia/Tashkent", IsEnabled = enableSchedules });
+                    schedules.Add(new() { Type = WorkType.Check, ModeType = ScheduleModeType.Interval, Every = TimeSpan.FromHours(24), TimeZone = "Asia/Tashkent", IsEnabled = enableSchedules });
                 if (pipeline is not null && instagramHourly is { } instagramEnabled)
                 {
                     pipeline = Value(await registry.UpdatePipelineAsync(pipeline.Id, new()
@@ -207,19 +217,19 @@ public sealed class OcharoPostSourceProvisioner
                         PostSourceId = source.Id, Scope = new() { Url = seed },
                         Name = profile.Name + (instagram ? " · @" + uri.AbsolutePath.Trim('/')
                             : telegram ? " · @" + handle[PostSourceConstants.TelegramHandlePrefix.Length..] : "") + " · Ocharo",
-                        Ai = AiMode.Off, IsPinned = false, Schedules = schedules,
+                        AiModeType = AiModeType.Off, IsPinned = false, Schedules = schedules,
                         Limits = new() { MaxPages = profile.MaxPages, MaxItems = instagramHourly is true ? 50 : 150, MaxRequests = 180,
                             MaxBytes = 30_000_000, MaxDuration = TimeSpan.FromMinutes(10), MaxProbes = 100 },
                     }, cancellationToken));
                     pipelines.Add(pipeline);
                 }
 
-                if (pipeline.Ai != AiMode.Off)
+                if (pipeline.AiModeType != AiModeType.Off)
                     return Conflict("An existing Ocharo pipeline enables AI. Review it before using this registry.");
 
                 SubscriptionModel? subscription = subscriptions.FirstOrDefault(item =>
                     item.PipelineId == pipeline.Id && item.FilterKey == OcharoFashionFilter.FilterKey
-                    && item.Schema == PostEnvelopeConstants.EventSchema && item.State == SubscriptionState.Active
+                    && item.Schema == PostEnvelopeConstants.EventSchema && item.Status == SubscriptionStatus.Active
                     && item.Context.TryGetValue("catalog", out string? target) && target == "ocharo-fashion");
                 if (subscription is null)
                 {
@@ -234,7 +244,7 @@ public sealed class OcharoPostSourceProvisioner
                     {
                         TenantId = tenant.Id, PipelineId = pipeline.Id,
                         FilterKey = OcharoFashionFilter.FilterKey, Schema = PostEnvelopeConstants.EventSchema,
-                        Context = context, Backfill = BackfillMode.Live,
+                        Context = context, BackfillModeType = BackfillModeType.Live,
                     }, cancellationToken));
                     subscriptions.Add(subscription);
                 }
@@ -265,20 +275,20 @@ public sealed class OcharoPostSourceProvisioner
         int minute = (publisher.Rank * 7 + index) % 60;
         return new()
         {
-            Kind = WorkKind.Capture, Mode = ScheduleMode.Cron, Cron = $"{minute} * * * *",
+            Type = WorkType.Capture, ModeType = ScheduleModeType.Cron, Cron = $"{minute} * * * *",
             TimeZone = "Asia/Tashkent", IsEnabled = isEnabled,
         };
     }
 
     private static IReadOnlyList<ScheduleDeclaration> InstagramSchedules(PipelineModel pipeline, ScheduleDeclaration capture)
     {
-        var retained = pipeline.Schedules.Where(row => !capture.IsEnabled || row.Kind != WorkKind.Capture)
+        var retained = pipeline.Schedules.Where(row => !capture.IsEnabled || row.Type != WorkType.Capture)
             .Select(row => new ScheduleDeclaration
             {
-                Kind = row.Kind, Mode = row.Mode, Every = row.Every, MaxEvery = row.MaxEvery, Cron = row.Cron,
+                Type = row.Type, ModeType = row.ModeType, Every = row.Every, MaxEvery = row.MaxEvery, Cron = row.Cron,
                 TimeZone = row.TimeZone, Window = row.Window, IsEnabled = capture.IsEnabled && row.IsEnabled, Stage = row.Stage,
             }).ToList();
-        if (capture.IsEnabled || !retained.Any(row => row.Kind == WorkKind.Capture))
+        if (capture.IsEnabled || !retained.Any(row => row.Type == WorkType.Capture))
             retained.Add(capture);
 
         return retained;
@@ -292,14 +302,14 @@ public sealed class OcharoPostSourceProvisioner
         OcharoSelector file = OcharoSelector.Current;
         var publishers = Value(await registry.ListPostPublishersAsync(cancellationToken));
         SubscriptionSelector resolved = Value(file.Resolve(publishers));
-        SubscriptionModel? existing = subscriptions.FirstOrDefault(item => item.Kind == SubscriptionKind.Selector
-            && item.Name == file.Name && item.State != SubscriptionState.Archived);
+        SubscriptionModel? existing = subscriptions.FirstOrDefault(item => item.Type == SubscriptionType.Selector
+            && item.Name == file.Name && item.Status != SubscriptionStatus.Archived);
 
         if (existing is null)
             return Value(await delivery.SubscribeAsync(new()
             {
                 TenantId = tenant.Id, Name = file.Name, Selector = resolved, Schema = file.Schema,
-                Context = file.Context, Backfill = BackfillMode.Live,
+                Context = file.Context, BackfillModeType = BackfillModeType.Live,
             }, cancellationToken));
         if (reset)
             return Value(await delivery.SetSelectorAsync(existing.Id,
@@ -352,7 +362,12 @@ public sealed class OcharoPostSourceProvisioner
                     string seed = route.Channel.PipelineUrl;
                     string handle = OcharoPostSourceRegistry.TryReadHandle(route.Profile.Family, seed, out string named)
                         ? named : new Uri(seed).IdnHost;
-                    PostSourceModel? source = sources.SingleOrDefault(item => item.Family == route.Profile.Family && item.Handle == handle);
+                    var family = FamilyOf(
+                        route.PostPublisher,
+                        route.Channel,
+                        route.Profile,
+                        handle);
+                    PostSourceModel? source = sources.SingleOrDefault(item => IsSourceOf(item, family, handle));
                     return (route.Channel.Setup, Status: new OcharoChannelStatus(route.PostPublisher.Id, route.Channel.Id,
                         pipelines.FirstOrDefault(pipeline => pipeline.PostSourceId == source?.Id && pipeline.Scope.Url == seed)));
                 })
@@ -366,11 +381,78 @@ public sealed class OcharoPostSourceProvisioner
 
     /// <summary>Names a source as the console shows it: a site by its host without <c>www.</c>, a Telegram channel by its
     /// <c>@username</c>, any other family by its handle.</summary>
-    private static string DisplayName(PostSourceModel source) =>
-        source.Family == PostSourceFamily.Site && source.Handle.StartsWith("www.", StringComparison.OrdinalIgnoreCase)
-            ? source.Handle[4..]
-            : source.Family == PostSourceFamily.Telegram && source.Handle.StartsWith(PostSourceConstants.TelegramHandlePrefix, StringComparison.Ordinal)
-                ? "@" + source.Handle[PostSourceConstants.TelegramHandlePrefix.Length..] : source.Handle;
+    private static string DisplayName(PostSourceFamily family, string handle) =>
+        family == PostSourceFamily.Site && handle.StartsWith("www.", StringComparison.OrdinalIgnoreCase)
+            ? handle[4..]
+            : family == PostSourceFamily.Telegram && handle.StartsWith(PostSourceConstants.TelegramHandlePrefix, StringComparison.Ordinal)
+                ? "@" + handle[PostSourceConstants.TelegramHandlePrefix.Length..] : handle;
+
+    /// <summary>Builds the declaration specification of a channel's source from its profile's legacy family: a site is a
+    /// web source read by the method of the reader that serves it, a structured or plain page is read as a page, a feed
+    /// as a feed, a Telegram channel as its public page and an Instagram account through its API; the URL is the
+    /// site's root, the channel's or the account's address.</summary>
+    /// <param name="publisher">The channel's publisher.</param>
+    /// <param name="channel">The channel.</param>
+    /// <param name="profile">The channel's collection profile.</param>
+    /// <param name="handle">The handle the channel's source carries.</param>
+    /// <exception cref="InvalidOperationException">Thrown when the profile's family is none a registry declares.</exception>
+    internal static PostSourceSpec SpecOf(OcharoPostPublisher publisher, OcharoPostSourceChannel channel,
+        OcharoPostSourceRegistry.CollectionProfile profile, string handle)
+    {
+        var (type, readMethod) = profile.Family switch
+        {
+            PostSourceFamily.Site => (PostSourceType.Web, SiteReadMethodOf(profile)),
+            PostSourceFamily.Structured or PostSourceFamily.Page => (PostSourceType.Web, PostSourceReadMethod.Page),
+            PostSourceFamily.Feed => (PostSourceType.Web, PostSourceReadMethod.Feed),
+            PostSourceFamily.Api => (PostSourceType.Web, PostSourceReadMethod.Api),
+            PostSourceFamily.Telegram => (PostSourceType.Telegram, PostSourceReadMethod.Page),
+            PostSourceFamily.Instagram => (PostSourceType.Instagram, PostSourceReadMethod.Api),
+            _ => throw new InvalidOperationException($"A registry does not declare a {profile.Family} source."),
+        };
+
+        return new()
+        {
+            Key = $"{publisher.Id}_{channel.Id.Replace('-', '_')}",
+            PostPublisherKey = publisher.Id,
+            Name = channel.DisplayName ?? DisplayName(profile.Family, handle),
+            Type = type,
+            Url = type switch
+            {
+                PostSourceType.Telegram => new Uri($"https://t.me/{handle[PostSourceConstants.TelegramHandlePrefix.Length..]}"),
+                PostSourceType.Instagram => new Uri($"https://www.instagram.com/{handle}/"),
+                _ => new Uri($"https://{handle}/"),
+            },
+            ReadMethod = readMethod,
+        };
+    }
+
+    /// <summary>Gets the family a channel's source is stored under: the family its specification maps to.</summary>
+    /// <param name="publisher">The channel's publisher.</param>
+    /// <param name="channel">The channel.</param>
+    /// <param name="profile">The channel's collection profile.</param>
+    /// <param name="handle">The handle the channel's source carries.</param>
+    internal static PostSourceFamily FamilyOf(OcharoPostPublisher publisher, OcharoPostSourceChannel channel,
+        OcharoPostSourceRegistry.CollectionProfile profile, string handle)
+    {
+        var spec = SpecOf(
+            publisher,
+            channel,
+            profile,
+            handle);
+
+        return PostSourceSpecLegacy.FamilyOf(spec, PostSourcePermission.Open);
+    }
+
+    /// <summary>Gets the read method of a site profile: a sitemap for the generic site reader, else the page reading of
+    /// the named reader that serves the profile.</summary>
+    private static PostSourceReadMethod SiteReadMethodOf(OcharoPostSourceRegistry.CollectionProfile profile)
+    {
+        return profile.Key == GenericSiteKey ? PostSourceReadMethod.Sitemap : PostSourceReadMethod.Page;
+    }
+
+    /// <summary>Tells whether a stored source is the one a channel's stored family and handle name.</summary>
+    private static bool IsSourceOf(PostSourceModel source, PostSourceFamily family, string handle) =>
+        source.Handle == handle && source.Family == family;
 
     private static T Value<T>(Result<T> result) where T : notnull => result switch
     {

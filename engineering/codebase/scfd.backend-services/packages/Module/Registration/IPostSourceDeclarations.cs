@@ -12,8 +12,7 @@ internal interface IPostSourceDeclarations : IPostPublisherDeclarations
     /// <summary>Declares a source under a handle no other source of its family holds, filed under the publisher it names.</summary>
     /// <param name="declaration">The source to declare.</param>
     /// <param name="cancellationToken">The token that cancels the call.</param>
-    /// <returns>The source; <c>Validation</c> for a missing publisher, a robots policy other than obey, a malformed handle, an
-    /// authority outside 0–100, an unknown retention class or check policy, or a malformed capability policy, <c>NotFound</c>
-    /// for a publisher no code declared, <c>Conflict</c> for a taken handle.</returns>
+    /// <returns>The source, or an error for invalid registration values, a missing publisher or a handle already held
+    /// by another source in the same family.</returns>
     Task<Result<PostSourceModel>> DeclarePostSourceAsync(PostSourceRegistration declaration, CancellationToken cancellationToken = default);
 }

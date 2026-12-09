@@ -16,8 +16,8 @@ afterEach(() => {
 const run: RunModel = {
   id: 'run-1',
   pipelineId: 'pipeline-1',
-  kind: 'postFollowUpCapture',
-  trigger: 'schedule',
+  type: 'postFollowUpCapture',
+  triggerType: 'schedule',
   status: 'completed',
   queuedAtUtc: '2026-11-10T08:10:00Z',
   startedAtUtc: '2026-11-10T08:12:00Z',
@@ -40,7 +40,7 @@ const attempts: RunAttemptModel[] = [
     attempt: 2,
     startedAtUtc: '2026-11-10T08:13:00Z',
     finishedAtUtc: '2026-11-10T08:13:01.500Z',
-    outcome: 'ok',
+    outcomeType: 'ok',
     httpStatus: 200,
     discovered: 0,
   },
@@ -51,7 +51,7 @@ const attempts: RunAttemptModel[] = [
     attempt: 1,
     startedAtUtc: '2026-11-10T08:12:30Z',
     finishedAtUtc: '2026-11-10T08:12:31Z',
-    outcome: 'ok',
+    outcomeType: 'ok',
     httpStatus: 200,
     discovered: 0,
   },
@@ -62,7 +62,7 @@ const attempts: RunAttemptModel[] = [
     attempt: 1,
     startedAtUtc: '2026-11-10T08:12:00Z',
     finishedAtUtc: '2026-11-10T08:12:02Z',
-    outcome: 'rateLimited',
+    outcomeType: 'rateLimited',
     httpStatus: 429,
     message: 'Slow down',
     discovered: 0,
@@ -74,10 +74,10 @@ function fetchOf() {
     const url = new URL(input instanceof Request ? input.url : String(input), 'https://scfd.example.test');
     const reply = (data: unknown) => Response.json({ data });
     if (url.pathname === '/api/post-sources')
-      return reply([{ id: 'source-1', name: 'Rentals', handle: 'rentals.example', family: 'site', state: 'active' }]);
+      return reply([{ id: 'source-1', name: 'Rentals', handle: 'rentals.example', family: 'site', status: 'active' }]);
     if (url.pathname === '/api/pipelines')
       return reply([
-        { id: 'pipeline-1', name: 'Rentals', state: 'active', postSourceId: 'source-1', scope: {}, schedules: [] },
+        { id: 'pipeline-1', name: 'Rentals', status: 'active', postSourceId: 'source-1', scope: {}, schedules: [] },
       ]);
     if (url.pathname === '/api/runs/run-1') return reply(run);
     if (url.pathname === '/api/runs/run-1/audit') return reply(attempts);

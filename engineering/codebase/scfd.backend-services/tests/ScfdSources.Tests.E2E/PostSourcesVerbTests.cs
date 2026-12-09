@@ -34,7 +34,7 @@ public sealed partial class PostSourcesVerbTests
         var lines = Lines(list.Output);
         lines.Should().HaveCount(sources.Count).And.OnlyContain(line => ListLine().IsMatch(line));
         lines.Should().OnlyContain(line => line.EndsWith(" off"), "Ocharo setup registers sources closed to models");
-        lines.Should().Contain(line => line.Contains(" site/www.afisha.uz "));
+        lines.Should().Contain(line => line.Contains(" page/www.afisha.uz "));
         lines.Select(line => Guid.Parse(line.Split(' ')[0])).Should().BeEquivalentTo(sources.Select(source => source.Id));
         again.Output.Should().Be(list.Output, "listing reads and never writes");
     }
@@ -50,16 +50,16 @@ public sealed partial class PostSourcesVerbTests
         var again = await Run(host.Services, "processing", "--publisher", AfishaPublisher, "--mode", "auto");
 
         first.Exit.Should().Be(0, first.Error);
-        Lines(first.Output).Should().Equal($"{afisha.Id:D} site/www.afisha.uz off -> auto");
+        Lines(first.Output).Should().Equal($"{afisha.Id:D} page/www.afisha.uz off -> auto");
         again.Exit.Should().Be(0, again.Error);
-        Lines(again.Output).Should().Equal($"{afisha.Id:D} site/www.afisha.uz auto -> auto");
+        Lines(again.Output).Should().Equal($"{afisha.Id:D} page/www.afisha.uz auto -> auto");
         again.Error.Should().Contain("0 of 1 source(s) changed");
 
-        var modes = (await OcharoPostSources(host.Services)).ToDictionary(source => $"{source.Family}/{source.Handle}", source => source.ModelProcessing);
+        var modes = (await OcharoPostSources(host.Services)).ToDictionary(source => $"{source.Family}/{source.Handle}", source => source.ModelProcessingModeType);
 
-        modes["Site/www.afisha.uz"].Should().Be(ModelProcessingMode.Auto);
-        modes.Where(item => item.Key != "Site/www.afisha.uz").Should().OnlyContain(item => item.Value == ModelProcessingMode.Off);
-        (await Run(host.Services, "processing", "--list")).Output.Should().Contain($"{afisha.Id:D} site/www.afisha.uz auto");
+        modes["Page/www.afisha.uz"].Should().Be(ModelProcessingModeType.Auto);
+        modes.Where(item => item.Key != "Page/www.afisha.uz").Should().OnlyContain(item => item.Value == ModelProcessingModeType.Off);
+        (await Run(host.Services, "processing", "--list")).Output.Should().Contain($"{afisha.Id:D} page/www.afisha.uz auto");
     }
 
     [Fact]
@@ -71,17 +71,17 @@ public sealed partial class PostSourcesVerbTests
         var afisha = sources.Single(source => source.Handle == "www.afisha.uz");
         var other = sources.First(source => source.Id != afisha.Id);
 
-        var run = await Run(host.Services, "processing", "--source", "Site/WWW.Afisha.uz", "--source", other.Id.ToString("D"),
+        var run = await Run(host.Services, "processing", "--source", "Page/WWW.Afisha.uz", "--source", other.Id.ToString("D"),
             "--publisher", AfishaPublisher, "--mode", "manual");
 
         run.Exit.Should().Be(0, run.Error);
         Lines(run.Output).Should().HaveCount(2).And.OnlyContain(line => line.EndsWith(" off -> manual"));
 
-        var modes = (await OcharoPostSources(host.Services)).ToDictionary(source => source.Id, source => source.ModelProcessing);
+        var modes = (await OcharoPostSources(host.Services)).ToDictionary(source => source.Id, source => source.ModelProcessingModeType);
 
-        modes[afisha.Id].Should().Be(ModelProcessingMode.Manual);
-        modes[other.Id].Should().Be(ModelProcessingMode.Manual);
-        modes.Where(item => item.Key != afisha.Id && item.Key != other.Id).Should().OnlyContain(item => item.Value == ModelProcessingMode.Off);
+        modes[afisha.Id].Should().Be(ModelProcessingModeType.Manual);
+        modes[other.Id].Should().Be(ModelProcessingModeType.Manual);
+        modes.Where(item => item.Key != afisha.Id && item.Key != other.Id).Should().OnlyContain(item => item.Value == ModelProcessingModeType.Off);
     }
 
     [Theory]
@@ -92,12 +92,12 @@ public sealed partial class PostSourcesVerbTests
         await using var host = await StartAsync();
         await Ocharo(host.Services, "setup");
 
-        var run = await Run(host.Services, "processing", "--source", "site/www.afisha.uz", option, value, "--mode", "auto");
+        var run = await Run(host.Services, "processing", "--source", "page/www.afisha.uz", option, value, "--mode", "auto");
 
         run.Exit.Should().Be(1);
         run.Error.Should().Contain("sources processing:");
         run.Output.Should().BeEmpty();
-        (await OcharoPostSources(host.Services)).Should().OnlyContain(source => source.ModelProcessing == ModelProcessingMode.Off);
+        (await OcharoPostSources(host.Services)).Should().OnlyContain(source => source.ModelProcessingModeType == ModelProcessingModeType.Off);
     }
 
     [Fact]

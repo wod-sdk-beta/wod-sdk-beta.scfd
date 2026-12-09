@@ -48,7 +48,7 @@ public sealed class PostSourceCatalogBroker(IEnumerable<IPostSourceCatalog> cata
 
         var current = (await ListAsync(cancellationToken)).Single(model => model.Key == key);
 
-        if (isTurnedOn && current.State == CatalogState.On)
+        if (isTurnedOn && current.Status == CatalogStatus.On)
             return Result<CatalogPostSourceModel>.Ok(current);
 
         if (isTurnedOn && current.PostSources.Count == 0)
@@ -72,9 +72,9 @@ public sealed class PostSourceCatalogBroker(IEnumerable<IPostSourceCatalog> cata
         IReadOnlyList<CatalogPostSourceRef> sources = stamped.GetValueOrDefault(entry.Key) ?? [];
         return new CatalogPostSourceModel
         {
-            Key = entry.Key, Catalog = entry.Catalog, Name = entry.Name, Description = entry.Description, Kind = entry.Kind,
+            Key = entry.Key, Catalog = entry.Catalog, Name = entry.Name, Description = entry.Description, Type = entry.Type,
             Hosts = entry.Hosts, Channels = entry.Channels,
-            State = record is null ? sources.Count > 0 ? CatalogState.On : CatalogState.New : record.IsTurnedOn ? CatalogState.On : CatalogState.Off,
+            Status = record is null ? sources.Count > 0 ? CatalogStatus.On : CatalogStatus.New : record.IsTurnedOn ? CatalogStatus.On : CatalogStatus.Off,
             UpdatedAtUtc = record?.UpdatedAtUtc, UpdatedBy = record?.UpdatedBy, PostSources = sources,
         };
     }

@@ -54,14 +54,14 @@ const message = ref('');
 const batchHint = useId();
 const schedule = computed(() => props.stage.schedule);
 const enabled = computed(() => props.stage.options.isDisabled !== true);
-const name = computed(() => WorkLabels[props.stage.kind]);
+const name = computed(() => WorkLabels[props.stage.type]);
 const savedBatch = ref(props.stage.options.batchSize);
 const editedBatch = ref<string>();
 const batchText = computed(() => editedBatch.value ?? String(savedBatch.value));
 const batchLimit = computed(() =>
-  props.stage.kind === PipelineStageKind.PostPreviewCapture
+  props.stage.type === PipelineStageKind.PostPreviewCapture
     ? undefined
-    : postBatchLimit(props.stage.kind, props.stage.options.model),
+    : postBatchLimit(props.stage.type, props.stage.options.model),
 );
 const inputMax = computed(() => Math.max(batchLimit.value ?? 0, savedBatch.value));
 const batchChanged = computed(
@@ -78,7 +78,7 @@ const stageForSettings = computed(() => ({
 /** The latest run's own page: the stage's Logs view with the run selected. */
 const latestPlace = computed<ConsolePlace | undefined>(() =>
   latest.value
-    ? { kind: PlaceKind.Pipeline, id: props.pipelineId, stage: props.stage.kind, run: latest.value.id }
+    ? { kind: PlaceKind.Pipeline, id: props.pipelineId, stage: props.stage.type, run: latest.value.id }
     : undefined,
 );
 /** The stage's backlog: the items waiting, and the ones that failed once that part is above 0. */
@@ -87,7 +87,7 @@ const queueWords = computed(() => {
   if (pending === undefined) return undefined;
   return failed ? `${pending} queued · ${failed} failed` : `${pending} queued`;
 });
-const processing = computed(() => props.stage.kind === PipelineStageKind.PostContentProcessing);
+const processing = computed(() => props.stage.type === PipelineStageKind.PostContentProcessing);
 const model = computed(() => (processing.value ? props.stage.options.model?.trim() || undefined : undefined));
 const processor = computed(() => {
   const key = props.stage.options.processor;
@@ -137,8 +137,8 @@ async function saveOptions(changes: Partial<PipelineStageOptions>) {
   const api = session.client.value?.pipelineStages;
   if (!api || !canEdit.value || busy.value) return false;
   const fallback = {
-    kind: props.stage.kind,
-    mode: 'manual' as const,
+    type: props.stage.type,
+    modeType: 'manual' as const,
     isEnabled: false,
     timeZone: 'Asia/Tashkent',
   };
@@ -185,7 +185,7 @@ async function run() {
   busy.value = true;
   message.value = '';
   try {
-    const result = await api.startRun(props.pipelineId, props.stage.kind);
+    const result = await api.startRun(props.pipelineId, props.stage.type);
     if (result.ok) {
       submitted.value = activeRun([result.value]);
       emit('updated', result.value);
@@ -205,7 +205,7 @@ async function run() {
           <h2 class="text-lg font-semibold">
             <ConsoleLink
               v-if="showDetailLink"
-              :to="{ kind: PlaceKind.Pipeline, id: pipelineId, stage: stage.kind }"
+              :to="{ kind: PlaceKind.Pipeline, id: pipelineId, stage: stage.type }"
               class="inline-flex items-center gap-1 text-primary underline-offset-4 hover:underline"
               :class="['relative', CoarseHitArea.After]"
               v-bind="{ 'aria-label': `Open ${name} pipeline` }"
@@ -297,15 +297,15 @@ async function run() {
           {{ scheduleWords(schedule) }}
         </InertPill>
         <InertPill
-          v-if="stage.kind === PipelineStageKind.PostPreviewCapture"
+          v-if="stage.type === PipelineStageKind.PostPreviewCapture"
           :variant="InertPillVariant.Outline"
           :size="Size.Lg"
         >
           <template #leading><PillIcon :name="Glyph.Section" /></template>
-          {{ walkWords(stage.options.walk) }}
+          {{ walkWords(stage.options.walkType) }}
         </InertPill>
         <InertPill
-          v-if="stage.kind !== PipelineStageKind.PostContentProcessing"
+          v-if="stage.type !== PipelineStageKind.PostContentProcessing"
           :variant="InertPillVariant.Outline"
           :size="Size.Lg"
           class="tabular-nums"
@@ -314,7 +314,7 @@ async function run() {
           {{ gapWords(stage.options.gapMs) }}
         </InertPill>
         <InertPill
-          v-if="stage.kind === PipelineStageKind.PostFollowUpCapture && (stage.options.parallel ?? 1) > 1"
+          v-if="stage.type === PipelineStageKind.PostFollowUpCapture && (stage.options.parallel ?? 1) > 1"
           :variant="InertPillVariant.Outline"
           :size="Size.Lg"
           class="tabular-nums"
@@ -344,7 +344,7 @@ async function run() {
       <p v-if="stage.readinessError" class="text-sm text-muted-foreground">{{ stage.readinessError }}</p>
       <p v-else-if="!stage.isAvailable" class="text-sm text-muted-foreground">
         {{
-          stage.kind === PipelineStageKind.PostPreviewCapture && !stage.catalog
+          stage.type === PipelineStageKind.PostPreviewCapture && !stage.catalog
             ? 'This section has no published discovery catalog.'
             : 'This stage is unavailable.'
         }}

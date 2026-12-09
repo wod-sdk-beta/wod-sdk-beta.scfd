@@ -61,7 +61,7 @@ public sealed class EngineAccessTests(ScfdApiFixture fixture)
 
         var paused = await DataAsync(await PostAsync(client, $"/api/pipelines/{own.PipelineId}/pause", new { isPaused = true }));
 
-        paused.GetProperty("state").GetString().Should().Be("paused");
+        paused.GetProperty("status").GetString().Should().Be("paused");
     }
 
     [Fact]
@@ -80,7 +80,7 @@ public sealed class EngineAccessTests(ScfdApiFixture fixture)
 
         foreach (var (client, batch, status) in cases)
         {
-            var stage = new { kind = "postContentProcessing", mode = "manual", timeZone = "Asia/Tashkent", stage = new { batchSize = batch } };
+            var stage = new { type = "postContentProcessing", modeType = "manual", timeZone = "Asia/Tashkent", stage = new { batchSize = batch } };
             await ExpectAsync(client.PutAsJsonAsync($"/api/pipelines/{lane.PipelineId}/stages", stage), status);
             await ExpectAsync(client.PutAsJsonAsync($"/api/pipelines/{lane.PipelineId}", new
             {
@@ -90,7 +90,7 @@ public sealed class EngineAccessTests(ScfdApiFixture fixture)
 
         var stages = await DataAsync(await runner.GetAsync($"/api/pipelines/{lane.PipelineId}/stages"));
 
-        stages.EnumerateArray().Single(item => item.GetProperty("kind").GetString() == "postContentProcessing")
+        stages.EnumerateArray().Single(item => item.GetProperty("type").GetString() == "postContentProcessing")
             .GetProperty("options").GetProperty("batchSize").GetInt32().Should().Be(6, "the refused caller changed nothing");
     }
 
@@ -103,11 +103,11 @@ public sealed class EngineAccessTests(ScfdApiFixture fixture)
 
         object Stage(string kind, int batch, int? gapMs = null, int? parallel = null, string? walk = null) => new
         {
-            kind, mode = "manual", timeZone = "Asia/Tashkent", stage = new { batchSize = batch, gapMs, parallel, walk },
+            type = kind, modeType = "manual", timeZone = "Asia/Tashkent", stage = new { batchSize = batch, gapMs, parallel, walkType = walk },
         };
         async Task<JsonElement> OptionsAsync(string kind) =>
             (await DataAsync(await tenant.GetAsync($"/api/pipelines/{lane.PipelineId}/stages")))
-                .EnumerateArray().Single(item => item.GetProperty("kind").GetString() == kind).GetProperty("options");
+                .EnumerateArray().Single(item => item.GetProperty("type").GetString() == kind).GetProperty("options");
         Task<HttpResponseMessage> Edit(HttpClient client, params object[] schedules) => client.PutAsJsonAsync($"/api/pipelines/{lane.PipelineId}", new
         {
             name = "Tuned section", scope = new { }, schedules,
@@ -131,7 +131,7 @@ public sealed class EngineAccessTests(ScfdApiFixture fixture)
         // A tenant sets the walk, the batch and the cadence as before.
         await ExpectAsync(tenant.PutAsJsonAsync(stages, Stage("postPreviewCapture", 5, walk: "full")), HttpStatusCode.OK);
 
-        (await OptionsAsync("postPreviewCapture")).GetProperty("walk").GetString().Should().Be("full");
+        (await OptionsAsync("postPreviewCapture")).GetProperty("walkType").GetString().Should().Be("full");
 
         await ExpectAsync(tenant.PutAsJsonAsync(stages, Stage("postFollowUpCapture", 7)), HttpStatusCode.OK);
 
@@ -186,7 +186,7 @@ public sealed class EngineAccessTests(ScfdApiFixture fixture)
 
         rows.Select(row => row.GetProperty("attempt").GetInt32()).Should().Equal(1, 2);
         rows.Select(row => row.GetProperty("httpStatus").GetInt32()).Should().Equal(429, 200);
-        rows.Select(row => row.GetProperty("outcome").GetString()).Should().Equal("rateLimited", "ok");
+        rows.Select(row => row.GetProperty("outcomeType").GetString()).Should().Equal("rateLimited", "ok");
         rows[0].GetProperty("retryAtUtc").GetDateTimeOffset().Should().Be(retryAt);
         rows[0].GetProperty("workItemId").GetGuid().Should().Be(rows[1].GetProperty("workItemId").GetGuid());
     }
@@ -307,7 +307,7 @@ public sealed class EngineAccessTests(ScfdApiFixture fixture)
             },
             envelope = new
             {
-                schema = "wow2.post.v1", kind = "event", title, text = title,
+                schema = "wow2.post.v1", type = "event", title, text = title,
                 extraction = new { normVersion = "norm@1", rulesVersion = "rules@1", tiersRun = new[] { "deterministic", "rules" } },
             },
         }));
@@ -332,9 +332,9 @@ public sealed class EngineAccessTests(ScfdApiFixture fixture)
             },
             envelope = new
             {
-                schema = "wow2.post.v1", kind = "event", title = "Flat", text = "Flat",
+                schema = "wow2.post.v1", type = "event", title = "Flat", text = "Flat",
                 extraction = new { normVersion = "norm@1", rulesVersion = "rules@1", tiersRun = new[] { "deterministic", "rules" } },
-                extras = new { listing = new { offers = new[] { new { period } } } },
+                extras = new { listing = new { offers = new[] { new { periodType = period } } } },
             },
         };
 
@@ -353,7 +353,7 @@ public sealed class EngineAccessTests(ScfdApiFixture fixture)
     }
 
     private static object Subscription(Lane lane) => new
-    { tenantId = lane.TenantId, pipelineId = lane.PipelineId, backfill = "none" };
+    { tenantId = lane.TenantId, pipelineId = lane.PipelineId, backfillModeType = "none" };
 
     private static async Task<HttpResponseMessage> PostAsync(HttpClient client, string path, object body) =>
         await client.PostAsync(path, new StringContent(JsonSerializer.Serialize(body), Encoding.UTF8, "application/json"));

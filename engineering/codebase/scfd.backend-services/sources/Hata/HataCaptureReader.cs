@@ -161,7 +161,7 @@ public sealed class HataCaptureReader : ICaptureReader, IFetchDestinationPolicy
             Structured = [product, metadata],
             Media = images.Select((image, index) => new CaptureMedia
             {
-                Url = image, Kind = MediaKind.Image, Position = index,
+                Url = image, Type = MediaType.Image, Position = index,
             }).ToArray(),
         };
         return Result<CaptureReadResult>.Ok(new() { Captures = [capture] });

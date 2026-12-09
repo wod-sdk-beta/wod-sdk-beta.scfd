@@ -7,7 +7,7 @@ namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Tagging;
 /// with the model that gave it, <c>{provider}/{model}</c>, or the rule that wrote it in code instead.</summary>
 /// <remarks><see cref="Rule"/> names that rule (<see cref="PostTagsConstants.SectionRule"/>) for tags a source section implies;
 /// such a row has no model, prompt version, English title or topics, and its tags carry tier
-/// <see cref="ExtractionTier.Rules"/>.</remarks>
+/// <see cref="ExtractionTierLevel.Rules"/>.</remarks>
 internal sealed record StoredPostTags(
     string SubjectType,
     IReadOnlyList<PostTagsDomain> Domains,
@@ -24,8 +24,8 @@ internal sealed record StoredPostTags(
 /// than patched once: a later capture keeps the tags until a new answer replaces them.</remarks>
 internal static class PostTagsOverlay
 {
-    /// <summary>Returns <paramref name="resolved"/> with the answer's tags (tier <see cref="ExtractionTier.SmallModel"/>, or
-    /// <see cref="ExtractionTier.Rules"/> for tags a rule wrote) after the mapped ones, and <c>extras.postTags.titleEn</c>.</summary>
+    /// <summary>Returns <paramref name="resolved"/> with the answer's tags (tier <see cref="ExtractionTierLevel.SmallModel"/>, or
+    /// <see cref="ExtractionTierLevel.Rules"/> for tags a rule wrote) after the mapped ones, and <c>extras.postTags.titleEn</c>.</summary>
     /// <remarks>
     ///   - <c>type:{subjectType}</c>, except for <c>unsure</c>, which only flags
     ///   - <c>domain:{node}</c> for each node, primary first, and each node's ancestors, so a tier-1 tag filter matches a
@@ -51,10 +51,10 @@ internal static class PostTagsOverlay
         if (!rule && !string.IsNullOrWhiteSpace(stored.Timeframe))
             keys.Add(PostTagsConstants.TimeframeTagPrefix + stored.Timeframe);
 
-        var tier = rule ? ExtractionTier.Rules : ExtractionTier.SmallModel;
-        var tags = resolved.Tags.Where(tag => tag.Tier != ExtractionTier.SmallModel).ToList();
+        var tier = rule ? ExtractionTierLevel.Rules : ExtractionTierLevel.SmallModel;
+        var tags = resolved.Tags.Where(tag => tag.TierLevel != ExtractionTierLevel.SmallModel).ToList();
         foreach (var key in keys.Distinct(StringComparer.Ordinal))
-            tags.Add(new PostTag { Tag = key, Score = score, Tier = tier, Version = version });
+            tags.Add(new PostTag { Tag = key, Score = score, TierLevel = tier, Version = version });
 
         var extras = new Dictionary<string, JsonElement>(resolved.Extras);
         if (!string.IsNullOrWhiteSpace(stored.TitleEn))

@@ -50,7 +50,7 @@ internal sealed class LineReader : ICaptureReader
 
 internal static class TestRegistry
 {
-    internal const string Key = "test-registry";
+    internal const string Key = "test_registry";
     internal static readonly Uri Catalog = new("https://www.test.uz/catalog");
     internal static readonly Uri RouteA = new("https://www.test.uz/a");
     internal static readonly Uri RouteB = new("https://www.test.uz/b");

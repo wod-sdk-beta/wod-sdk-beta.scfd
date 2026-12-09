@@ -147,7 +147,7 @@ internal static class PostgresRunRepository
         CancellationToken ct) =>
         await connection.ExecuteAsync(transaction,
             """
-            UPDATE scfd.runs SET status='cancelled',is_cancellation_requested=true,finished_at=@now,completion_reason='cancelled'
+            UPDATE scfd.runs SET status='cancelled',is_cancellation_requested=true,finished_at=@now,completion_reason_type='cancelled'
             WHERE id=@id AND status IN ('queued','running','paused');
             UPDATE scfd.work_item SET state='blocked',lease_owner=NULL,lease_until=NULL,finished_at=@now,last_error='Run cancelled'
             WHERE run_id=@id AND state IN ('queued','running');

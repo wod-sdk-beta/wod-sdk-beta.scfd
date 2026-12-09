@@ -9,15 +9,15 @@ internal sealed record ActiveRunModel
     /// <summary>Gets the pipeline the run belongs to.</summary>
     public required Guid PipelineId { get; init; }
 
-    /// <summary>Gets the run's work kind.</summary>
-    /// <remarks>An unrecognized kind retains its stored text.</remarks>
-    public required string Kind { get; init; }
+    /// <summary>Gets the run's work type.</summary>
+    /// <remarks>An unrecognized type retains its stored text.</remarks>
+    public required string Type { get; init; }
 
     /// <summary>Gets the run's status as stored.</summary>
     public required string Status { get; init; }
 
     /// <summary>Gets what queued the run, as stored.</summary>
-    public required string Trigger { get; init; }
+    public required string TriggerType { get; init; }
 
     /// <summary>Gets when the run was queued.</summary>
     public required DateTimeOffset QueuedAt { get; init; }

@@ -22,7 +22,7 @@ const source = (id = 'source-1', runId = 'run-1'): PostSourceOverviewModel => ({
   name: 'Afisha',
   family: 'site',
   handle: 'afisha.uz',
-  state: 'healthy',
+  status: 'healthy',
   sections: [],
   newPostsDaily: [],
   lastPostFollowUpCapture: {
@@ -39,8 +39,8 @@ const source = (id = 'source-1', runId = 'run-1'): PostSourceOverviewModel => ({
 const post = (id: string, extra: Partial<PostSourcePostModel> = {}): PostSourcePostModel => ({
   postId: id,
   title: 'Concert ' + id,
-  kind: 'event',
-  state: 'live',
+  type: 'event',
+  status: 'live',
   revision: 1,
   firstSeenAt: '2026-11-16T00:00:00Z',
   lastUpdatedAt: '2026-11-16T00:00:00Z',
@@ -229,7 +229,7 @@ describe('remembered post browsing', () => {
     const run = (runId: string, status: 'running' | 'completed') => ({
       runId,
       pipelineId: 'pipeline-1',
-      kind: 'postContentProcessing',
+      type: 'postContentProcessing',
       status,
       at: '2026-11-17T00:00:00Z',
       newPosts: 0,
@@ -382,7 +382,7 @@ describe('post list review refinements', () => {
     await clear().trigger('click');
     await vi.advanceTimersByTimeAsync(300);
     await flushPromises();
-    expect(query().mock.calls.at(-1)?.[1]).toMatchObject({ search: '', filters: {}, sort: 'collected' });
+    expect(query().mock.calls.at(-1)?.[1]).toMatchObject({ search: '', filters: {}, sortType: 'collected' });
     expect((wrapper.get('input[aria-label="Search posts"]').element as HTMLInputElement).value).toBe('');
     expect(clear().attributes('disabled')).toBeDefined();
   });
@@ -453,7 +453,13 @@ describe('post list review refinements', () => {
     query().mockResolvedValue(
       ok(
         page([
-          post('gone', { state: 'gone', eventTiming: 'finished', pipelineId: 'pipeline-1', postedAt, firstSeenAt }),
+          post('gone', {
+            status: 'gone',
+            eventTimingType: 'finished',
+            pipelineId: 'pipeline-1',
+            postedAt,
+            firstSeenAt,
+          }),
         ]),
       ),
     );
@@ -541,13 +547,13 @@ describe('post list review refinements', () => {
     const postedAt = '2026-11-19';
     const availableFrom = '2026-12-01';
     const rent = post('flat', {
-      kind: 'listing',
+      type: 'listing',
       title: 'A two-room apartment',
       firstSeenAt,
       postedAt,
       listing: {
-        propertyKind: 'apartment',
-        transaction: 'rent',
+        propertyType: 'apartment',
+        transactionType: 'rent',
         rooms: 2,
         availableFrom,
         district: 'Chilonzor tumani',
@@ -555,10 +561,10 @@ describe('post list review refinements', () => {
       },
     });
     const sale = post('sale', {
-      kind: 'listing',
-      listing: { propertyKind: 'apartment', transaction: 'sale', availableFrom },
+      type: 'listing',
+      listing: { propertyType: 'apartment', transactionType: 'sale', availableFrom },
     });
-    const unstated = post('unstated', { kind: 'listing', listing: { rooms: 1 } });
+    const unstated = post('unstated', { type: 'listing', listing: { rooms: 1 } });
     query().mockResolvedValue(ok(page([rent, sale, unstated])));
     const wrapper = mount(PostSourcePostsTab, { props: { source: source(), view: 'cards' }, attachTo: document.body });
     wrappers.push(wrapper);
@@ -586,9 +592,9 @@ describe('post list review refinements', () => {
 
   it('labels a listing row real estate in the row’s tone, without its place or offer', async () => {
     const flat = post('flat', {
-      kind: 'listing',
+      type: 'listing',
       listing: {
-        transaction: 'rent',
+        transactionType: 'rent',
         district: 'Chilonzor tumani',
         city: 'Toshkent shahri',
         price: { amount: 400, currency: 'USD' },
@@ -609,14 +615,19 @@ describe('post list review refinements', () => {
 
   it('tints a card’s pills by where they sit: tint on the photo, frost on the blurred panel', async () => {
     const flat = post('flat', {
-      kind: 'listing',
+      type: 'listing',
       postedAt: '2026-11-19',
-      listing: { propertyKind: 'apartment', transaction: 'rent', rooms: 2, price: { amount: 400, currency: 'USD' } },
+      listing: {
+        propertyType: 'apartment',
+        transactionType: 'rent',
+        rooms: 2,
+        price: { amount: 400, currency: 'USD' },
+      },
       duplicate: {
         groupId: 'g',
         referencePostId: 'one',
         referenceUrl: 'https://afisha.uz/one',
-        match: 'exact',
+        matchType: 'exact',
         similarity: 1,
       },
     });

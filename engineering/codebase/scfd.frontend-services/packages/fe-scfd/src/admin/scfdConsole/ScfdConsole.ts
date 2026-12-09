@@ -38,12 +38,12 @@ import {
   type SubscriptionModel,
   type TenantModel,
   RunStatus,
-  ScheduleMode,
+  ScheduleModeType,
   CatalogPostSourceState,
-  PipelineState,
-  PostSourceState,
-  WorkKind,
-  PostSourceReadiness,
+  PipelineStatus,
+  PostSourceStatus,
+  WorkType,
+  PostSourceReadinessType,
 } from '../../contracts';
 import type { PipelineStageKind } from '../../contracts/PipelineStagesModel';
 import { createScfdClient, type ScfdClient } from '../../kit';
@@ -290,7 +290,7 @@ export function createScfdConsole(options: ScfdConsoleOptions) {
   const canOperate = computed(() => options.isOperator !== false);
   /** The registered sources this instance has not turned on: never turned on, or turned off. */
   const availableCount = computed(
-    () => catalog.value.filter((entry) => entry.state !== CatalogPostSourceState.On).length,
+    () => catalog.value.filter((entry) => entry.status !== CatalogPostSourceState.On).length,
   );
 
   /** Whether the session holds a scope; without a permission list the server decides. */
@@ -323,7 +323,8 @@ export function createScfdConsole(options: ScfdConsoleOptions) {
   function canCapture(postSourceId: string) {
     const metadata = capabilities.value[postSourceId];
     return (
-      metadata?.configuration.readiness === PostSourceReadiness.Ready && metadata.workKinds.includes(WorkKind.Capture)
+      metadata?.configuration.readinessType === PostSourceReadinessType.Ready &&
+      metadata.workTypes.includes(WorkType.Capture)
     );
   }
 
@@ -560,7 +561,7 @@ export function createScfdConsole(options: ScfdConsoleOptions) {
           return source
             ? {
                 ...overview,
-                ...(overview.postSourceState !== undefined ? { postSourceState: source.state } : {}),
+                ...(overview.postSourceStatus !== undefined ? { postSourceStatus: source.status } : {}),
                 permission: source.permission,
               }
             : overview;
@@ -858,11 +859,11 @@ export function createScfdConsole(options: ScfdConsoleOptions) {
             ? { url: draft.sectionUrl, isRestrictedToPath: draft.isRestrictedToPath ?? true }
             : {},
           isPinned: true,
-          ai: 'off',
+          aiModeType: 'off',
           schedules: [
             {
-              kind: WorkKind.Capture,
-              mode: ScheduleMode.Interval,
+              type: WorkType.Capture,
+              modeType: ScheduleModeType.Interval,
               every: `PT${draft.everyMinutes}M`,
               isEnabled: draft.scheduleEnabled,
               timeZone: DefaultTimeZone,
@@ -901,7 +902,7 @@ export function createScfdConsole(options: ScfdConsoleOptions) {
           scope: { url: profileUrl, isRestrictedToPath: false, parameters: {} },
           limits,
           isPinned: true,
-          ai: 'off',
+          aiModeType: 'off',
           schedules: [],
         },
         signal,
@@ -919,7 +920,7 @@ export function createScfdConsole(options: ScfdConsoleOptions) {
     return savePipeline(id, { ...updateOf(pipeline), limits });
   }
 
-  function startRun(pipelineId: string, kind: WorkKind = WorkKind.Capture) {
+  function startRun(pipelineId: string, kind: WorkType = WorkType.Capture) {
     return mutate((api, signal) => api.startRun(pipelineId, kind, signal), 'Collection queued.');
   }
 
@@ -933,9 +934,9 @@ export function createScfdConsole(options: ScfdConsoleOptions) {
 
   /** A pipeline's saved schedules as an update writes them back. @internal */
   function scheduleRows(pipeline: PipelineModel): Omit<ScheduleModel, 'id' | 'nextDueAtUtc'>[] {
-    return pipeline.schedules.map(({ kind, mode, every, maxEvery, cron, timeZone, window, isEnabled, stage }) => ({
-      kind,
-      mode,
+    return pipeline.schedules.map(({ type, modeType, every, maxEvery, cron, timeZone, window, isEnabled, stage }) => ({
+      type,
+      modeType,
       timeZone,
       isEnabled,
       ...(every ? { every } : {}),
@@ -949,21 +950,27 @@ export function createScfdConsole(options: ScfdConsoleOptions) {
   /** Sets one kind's schedule in a row list: an interval at `every`, on or off. @internal */
   function withSchedule(
     rows: Omit<ScheduleModel, 'id' | 'nextDueAtUtc'>[],
-    kind: WorkKind,
+    kind: WorkType,
     every: string | undefined,
     enabled: boolean,
   ) {
-    const index = rows.findIndex((row) => row.kind === kind);
+    const index = rows.findIndex((row) => row.type === kind);
     if (index < 0) {
       if (enabled && every)
-        rows.push({ kind, mode: ScheduleMode.Interval, every, isEnabled: enabled, timeZone: DefaultTimeZone });
+        rows.push({
+          type: kind,
+          modeType: ScheduleModeType.Interval,
+          every,
+          isEnabled: enabled,
+          timeZone: DefaultTimeZone,
+        });
       return rows;
     }
     const current = rows[index]!;
     rows[index] = {
       ...current,
       isEnabled: enabled,
-      ...(every ? { mode: ScheduleMode.Interval, every } : {}),
+      ...(every ? { modeType: ScheduleModeType.Interval, every } : {}),
     };
     return rows;
   }
@@ -1005,12 +1012,12 @@ export function createScfdConsole(options: ScfdConsoleOptions) {
   function setPipelineCollecting(pipelineId: string, on: boolean, label = sectionLabel(pipelineId)) {
     const existing = pipelineOf(pipelineId);
     if (!existing) return Promise.resolve(false);
-    const capture = existing.schedules.find((row) => row.kind === WorkKind.Capture);
+    const capture = existing.schedules.find((row) => row.type === WorkType.Capture);
     const rows = withSchedule(scheduleRows(existing), 'capture', capture?.every ?? DefaultCaptureEvery, on);
     return mutate(
       async (api, signal) => {
         const saved = await api.updatePipeline(existing.id, updateOf(existing, rows), signal);
-        if (!saved.ok || !on || existing.state !== PipelineState.Paused) return saved;
+        if (!saved.ok || !on || existing.status !== PipelineStatus.Paused) return saved;
         return api.setPipelinePaused(existing.id, false, signal);
       },
       on ? `${label} is collected.` : `${label} is no longer collected.`,
@@ -1023,7 +1030,7 @@ export function createScfdConsole(options: ScfdConsoleOptions) {
     if (!pipeline) return Promise.resolve(false);
     let rows = scheduleRows(pipeline);
     if (scheduleUpdate.everyHours !== undefined) {
-      const capture = rows.find((row) => row.kind === WorkKind.Capture);
+      const capture = rows.find((row) => row.type === WorkType.Capture);
       rows = withSchedule(rows, 'capture', `PT${scheduleUpdate.everyHours}H`, capture?.isEnabled ?? true);
     }
     if (scheduleUpdate.check !== undefined)
@@ -1049,10 +1056,10 @@ export function createScfdConsole(options: ScfdConsoleOptions) {
    */
   function collectNow(postSourceId: string, options?: ActionOptions) {
     const source = postSourceOf(postSourceId);
-    if (source && source.state !== PostSourceState.Active) return Promise.resolve(false);
+    if (source && source.status !== PostSourceStatus.Active) return Promise.resolve(false);
     const sections = overviewOf(postSourceId)
-      ?.sections.filter((section) => !section.isPaused && (section.postFollowUpCaptureKind || section.isCollecting))
-      .map((item) => ({ id: item.pipelineId, kind: item.postFollowUpCaptureKind ?? WorkKind.Capture }));
+      ?.sections.filter((section) => !section.isPaused && (section.postFollowUpCaptureType || section.isCollecting))
+      .map((item) => ({ id: item.pipelineId, kind: item.postFollowUpCaptureType ?? WorkType.Capture }));
     if (!sections?.length) return Promise.resolve(false);
     return mutate(
       async (api, signal) => {
@@ -1100,7 +1107,7 @@ export function createScfdConsole(options: ScfdConsoleOptions) {
   /** Changes the source's master gate while preserving every section's individual settings. */
   function setPostSourcePaused(postSourceId: string, paused: boolean, options?: ActionOptions) {
     const overview = overviewOf(postSourceId);
-    const reason = postSourcePauseReason(overview?.postSourceState, overview?.postSourceState !== undefined);
+    const reason = postSourcePauseReason(overview?.postSourceStatus, overview?.postSourceStatus !== undefined);
     if (reason) {
       if (!options?.quiet) failure.value = reason;
       return Promise.resolve(false);

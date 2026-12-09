@@ -82,7 +82,7 @@ public sealed class FeedCaptureReader : ICaptureReader
                     .Where(value => value.Url is not null).Select((value, index) => new CaptureMedia
                     {
                         Url = value.Url!, Position = index, ContentType = value.Type,
-                        Kind = value.Type?.StartsWith("video/", StringComparison.OrdinalIgnoreCase) == true ? MediaKind.Video : MediaKind.Image,
+                        Type = value.Type?.StartsWith("video/", StringComparison.OrdinalIgnoreCase) == true ? MediaType.Video : MediaType.Image,
                     }).ToList();
                 var node = JsonSerializer.SerializeToElement(new { reader = "feed", title, text, author = authorName, published, id = identity });
                 var projection = JsonSerializer.Serialize(new { title, text, published, author = authorName, media = media.Select(value => value.Url) });
@@ -138,7 +138,7 @@ public sealed class FeedCaptureReader : ICaptureReader
                 string? locale = ReaderSupport.String(item, "language") ?? feedLanguage;
                 string? published = ReaderSupport.String(item, "date_published");
                 string? image = ReaderSupport.Url(document.FinalUrl, ReaderSupport.String(item, "image"));
-                IReadOnlyList<CaptureMedia> media = image is null ? [] : [new() { Url = image, Kind = MediaKind.Image }];
+                IReadOnlyList<CaptureMedia> media = image is null ? [] : [new() { Url = image, Type = MediaType.Image }];
 
                 var node = JsonSerializer.SerializeToElement(new { reader = "feed", title, text, author, published, id = identity });
                 var projection = JsonSerializer.Serialize(new { title, text, published, author, locale, url, image });

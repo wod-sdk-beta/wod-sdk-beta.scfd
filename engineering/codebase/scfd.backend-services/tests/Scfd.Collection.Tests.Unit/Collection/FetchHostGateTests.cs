@@ -22,7 +22,7 @@ public sealed class FetchHostGateTests
 
         var page = await Collector.CollectAsync(Request(TestRegistry.Ad("1")));
 
-        page.Outcome.Should().Be(FetchOutcome.Ok);
+        page.OutcomeType.Should().Be(FetchOutcomeType.Ok);
         page.Read!.Captures.Should().ContainSingle().Which.ExternalKey.Should().Be("1");
         renderer.Requests.Should().ContainSingle();
         host.PageRequests.Should().Be(0, "the page is rendered, never fetched");
@@ -36,7 +36,7 @@ public sealed class FetchHostGateTests
 
         var page = await Collector.CollectAsync(Request(TestRegistry.Ad("1")));
 
-        page.Outcome.Should().Be(FetchOutcome.RobotsDisallowed);
+        page.OutcomeType.Should().Be(FetchOutcomeType.RobotsDisallowed);
         renderer.Requests.Should().BeEmpty();
     }
 
@@ -48,10 +48,10 @@ public sealed class FetchHostGateTests
         var first = await Collector.CollectAsync(Request(TestRegistry.Ad("1")));
         var second = await Collector.CollectAsync(Request(TestRegistry.Ad("2")));
 
-        first.Outcome.Should().Be(FetchOutcome.RateLimited);
+        first.OutcomeType.Should().Be(FetchOutcomeType.RateLimited);
         first.RetryAfter.Should().BeGreaterThan(TimeSpan.Zero);
         host.Hosts.State.PausedUntil.Should().BeAfter(host.Clock.GetUtcNow());
-        second.Outcome.Should().Be(FetchOutcome.RateLimited);
+        second.OutcomeType.Should().Be(FetchOutcomeType.RateLimited);
         renderer.Requests.Should().ContainSingle("a paused host gets no render");
     }
 
@@ -62,7 +62,7 @@ public sealed class FetchHostGateTests
 
         var page = await Collector.CollectAsync(Request(TestRegistry.Ad("1")));
 
-        page.Outcome.Should().Be(FetchOutcome.CapabilityUnavailable);
+        page.OutcomeType.Should().Be(FetchOutcomeType.CapabilityUnavailable);
         host.Hosts.State.PausedUntil.Should().BeNull();
     }
 
@@ -71,7 +71,7 @@ public sealed class FetchHostGateTests
     {
         renderer.Page(TestRegistry.Ad("1"), "ad 1", finalUrl: new Uri("https://elsewhere.uz/ad/1"));
 
-        (await Collector.CollectAsync(Request(TestRegistry.Ad("1")))).Outcome.Should().Be(FetchOutcome.InvalidRedirect);
+        (await Collector.CollectAsync(Request(TestRegistry.Ad("1")))).OutcomeType.Should().Be(FetchOutcomeType.InvalidRedirect);
     }
 
     [Fact]
@@ -79,6 +79,6 @@ public sealed class FetchHostGateTests
     {
         renderer.Page(TestRegistry.Ad("1"), "shell");
 
-        (await Collector.CollectAsync(Request(TestRegistry.Ad("1")))).Outcome.Should().Be(FetchOutcome.UnexpectedContent);
+        (await Collector.CollectAsync(Request(TestRegistry.Ad("1")))).OutcomeType.Should().Be(FetchOutcomeType.UnexpectedContent);
     }
 }

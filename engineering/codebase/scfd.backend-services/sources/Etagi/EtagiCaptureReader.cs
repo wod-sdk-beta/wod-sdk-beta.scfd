@@ -93,11 +93,11 @@ public sealed partial class EtagiCaptureReader : ICaptureReader, IFetchDestinati
 
     private static Result<CaptureReadResult> Discover(CatalogRef catalog, JsonElement state)
     {
-        string list = catalog.Transaction == EtagiTransaction.Sale ? "flats" : "rents";
+        string list = catalog.TransactionType == EtagiTransactionType.Sale ? "flats" : "rents";
         JsonElement filter = Property(Property(state, "filters"), list);
         JsonElement items = Property(Property(state, "lists"), list);
 
-        if (Scalar(Property(state, "settings"), "url") != CatalogPath(catalog.Transaction) || items.ValueKind != JsonValueKind.Array)
+        if (Scalar(Property(state, "settings"), "url") != CatalogPath(catalog.TransactionType) || items.ValueKind != JsonValueKind.Array)
             return Invalid("The page is not the requested Etagi Tashkent apartment catalog.");
 
         int limit = WholeNumber(Scalar(filter, "limit")) ?? 0;
@@ -105,7 +105,7 @@ public sealed partial class EtagiCaptureReader : ICaptureReader, IFetchDestinati
         if (limit <= 0 || offset != (catalog.Page - 1) * limit)
             return Invalid("The Etagi catalog did not return the requested page.");
 
-        string deal = DealKey(catalog.Transaction);
+        string deal = DealKey(catalog.TransactionType);
         var discovered = new List<DiscoveredUrl>();
         var seen = new HashSet<string>(StringComparer.Ordinal);
         foreach (JsonElement item in Items(items))
@@ -115,14 +115,14 @@ public sealed partial class EtagiCaptureReader : ICaptureReader, IFetchDestinati
                 || Scalar(item, "class") is { } itemClass && itemClass != ApartmentClass)
                 continue;
 
-            discovered.Add(new() { Url = AdUrl(catalog.Transaction, id), ExternalKey = id });
+            discovered.Add(new() { Url = AdUrl(catalog.TransactionType, id), ExternalKey = id });
         }
 
         if (discovered.Count == 0)
             return Invalid("The Etagi catalog page lists no ads.");
 
         if (WholeNumber(Scalar(filter, "count")) is { } count && (long)catalog.Page * limit < count)
-            discovered.Add(new() { Url = CatalogUrl(catalog.Transaction, catalog.Page + 1), IsListing = true });
+            discovered.Add(new() { Url = CatalogUrl(catalog.TransactionType, catalog.Page + 1), IsListing = true });
 
         return Result<CaptureReadResult>.Ok(new() { Discovered = discovered });
     }
@@ -143,41 +143,41 @@ public sealed partial class EtagiCaptureReader : ICaptureReader, IFetchDestinati
             || title is null)
             return Invalid("The page did not identify the requested Etagi ad.");
 
-        EtagiTransaction? transaction = Scalar(flat, "action_sl") switch
+        EtagiTransactionType? transaction = Scalar(flat, "action_sl") switch
         {
-            "sale" => EtagiTransaction.Sale,
-            "lease" => EtagiTransaction.Lease,
+            "sale" => EtagiTransactionType.Sale,
+            "lease" => EtagiTransactionType.Lease,
             _ => null,
         };
         string? city = Text(meta, "city", EtagiSourceFields.LabelLimit);
         bool inTashkent = city is not null ? TashkentNames.Contains(city) : Scalar(flat, "city_id") == TashkentCityId;
 
-        if (transaction != ad.Transaction || Scalar(flat, "class") != ApartmentClass || !inTashkent)
+        if (transaction != ad.TransactionType || Scalar(flat, "class") != ApartmentClass || !inTashkent)
             return Invalid("The Etagi ad is not a Tashkent apartment in the catalog's deal type.");
 
         List<(string Label, string Value)> characteristics = Characteristics(html);
         List<(string Label, string Value)> rentalTerms = RentalTerms(html);
         IElement? price = html.QuerySelector("[data-testid='object_current_price']");
         string? period = Normalized(price?.NextElementSibling?.TextContent, EtagiSourceFields.LabelLimit);
-        EtagiCurrency? currency = Scalar(Property(Property(state, "ui"), "activeCurrency"), "selected") switch
+        EtagiCurrencyType? currency = Scalar(Property(Property(state, "ui"), "activeCurrency"), "selected") switch
         {
-            "UE" => EtagiCurrency.Ue,
-            "RUB" => EtagiCurrency.Rub,
-            "UZS" => EtagiCurrency.Uzs,
+            "UE" => EtagiCurrencyType.Ue,
+            "RUB" => EtagiCurrencyType.Rub,
+            "UZS" => EtagiCurrencyType.Uzs,
             _ => null,
         };
         string[] images = ImageUrls(objects, flat);
-        string url = AdUrl(ad.Transaction, id);
+        string url = AdUrl(ad.TransactionType, id);
 
         var fields = new EtagiSourceFields
         {
             ExternalId = id,
             Url = url,
-            Locale = Scalar(Property(state, "settings"), "lang") switch
+            LocaleType = Scalar(Property(state, "settings"), "lang") switch
             {
-                "ru" => EtagiLocale.Ru,
-                "en" => EtagiLocale.En,
-                "uz" => EtagiLocale.Uz,
+                "ru" => EtagiLocaleType.Ru,
+                "en" => EtagiLocaleType.En,
+                "uz" => EtagiLocaleType.Uz,
                 _ => null,
             },
             Title = title,
@@ -186,7 +186,7 @@ public sealed partial class EtagiCaptureReader : ICaptureReader, IFetchDestinati
                 Scalar(flat, "notes") is { } notes ? PhoneNumber().Replace(notes, "[phone]") : null,
                 EtagiSourceFields.DescriptionLimit),
             Status = Text(flat, "status", EtagiSourceFields.LabelLimit),
-            Transaction = transaction.Value,
+            TransactionType = transaction.Value,
             RealtyClass = ApartmentClass,
             ObjectType = Text(flat, "type", EtagiSourceFields.LabelLimit),
             ObjectTypeText = Text(flat, "type_text", EtagiSourceFields.LabelLimit),
@@ -194,7 +194,7 @@ public sealed partial class EtagiCaptureReader : ICaptureReader, IFetchDestinati
             TicketTypeId = WholeNumber(Scalar(flat, "ticket_type_id")),
             PropertyId = NumericId(Scalar(flat, "_object_id")),
             PriceAmount = Number(flat, "price"),
-            PriceCurrency = currency,
+            PriceCurrencyType = currency,
             PricePerSquareMetre = Number(flat, "price_m2"),
             PriceText = Normalized(price?.TextContent, EtagiSourceFields.PriceTextLimit),
             PricePeriodText = period is not null && period.StartsWith('/') ? Normalized(period[1..], EtagiSourceFields.LabelLimit) : null,
@@ -259,7 +259,7 @@ public sealed partial class EtagiCaptureReader : ICaptureReader, IFetchDestinati
             HasVideos = Boolean(flat, "has_videos"),
             UpdatedAtText = UpdatedAtText(html),
             UpdatedAtUtc = Instant(flat, "ad_updated_at"),
-            Breadcrumbs = Breadcrumbs(Script(html, AfterSsrPrefix), ad.Transaction, id),
+            Breadcrumbs = Breadcrumbs(Script(html, AfterSsrPrefix), ad.TransactionType, id),
             ImageUrls = images,
             Attributes = Attributes(characteristics, rentalTerms, extra, flat),
         };
@@ -277,12 +277,12 @@ public sealed partial class EtagiCaptureReader : ICaptureReader, IFetchDestinati
                 ["price"] = fields.PriceAmount,
                 ["priceCurrency"] = currency switch
                 {
-                    EtagiCurrency.Ue => "USD",
-                    EtagiCurrency.Rub => "RUB",
-                    EtagiCurrency.Uzs => "UZS",
+                    EtagiCurrencyType.Ue => "USD",
+                    EtagiCurrencyType.Rub => "RUB",
+                    EtagiCurrencyType.Uzs => "UZS",
                     _ => null,
                 },
-                ["businessFunction"] = transaction == EtagiTransaction.Lease
+                ["businessFunction"] = transaction == EtagiTransactionType.Lease
                     ? "http://purl.org/goodrelations/v1#LeaseOut" : "http://purl.org/goodrelations/v1#Sell",
             },
             ["location"] = new Dictionary<string, object?>
@@ -316,11 +316,11 @@ public sealed partial class EtagiCaptureReader : ICaptureReader, IFetchDestinati
             Body = document.Body,
             // The page shows only when the ad last changed, not when it was published.
             PublishedAtUtc = null,
-            Locale = fields.Locale switch
+            Locale = fields.LocaleType switch
             {
-                EtagiLocale.Ru => "ru",
-                EtagiLocale.En => "en",
-                EtagiLocale.Uz => "uz",
+                EtagiLocaleType.Ru => "ru",
+                EtagiLocaleType.En => "en",
+                EtagiLocaleType.Uz => "uz",
                 _ => null,
             },
             // The page carries no metric such as a view count, so the projection is the whole envelope.
@@ -328,7 +328,7 @@ public sealed partial class EtagiCaptureReader : ICaptureReader, IFetchDestinati
             Structured = [product, JsonSerializer.SerializeToElement(new { reader = "page", source = Key, sourceFields })],
             Media = images.Select((image, index) => new CaptureMedia
             {
-                Url = image, Kind = MediaKind.Image, Position = index,
+                Url = image, Type = MediaType.Image, Position = index,
             }).ToArray(),
         };
         return Result<CaptureReadResult>.Ok(new() { Captures = [capture] });
@@ -381,7 +381,7 @@ public sealed partial class EtagiCaptureReader : ICaptureReader, IFetchDestinati
         return text is null ? null : Normalized(text[UpdatedLabel.Length..].TrimStart(':', ' '), EtagiSourceFields.DateTextLimit);
     }
 
-    private static string[] Breadcrumbs(JsonElement afterSsr, EtagiTransaction transaction, string id)
+    private static string[] Breadcrumbs(JsonElement afterSsr, EtagiTransactionType transaction, string id)
     {
         JsonElement crumbs = Property(afterSsr, "serverBreadCrumbs");
         JsonElement trail = Property(crumbs, CatalogPath(transaction) + id + "/");
@@ -478,23 +478,23 @@ public sealed partial class EtagiCaptureReader : ICaptureReader, IFetchDestinati
         return text is null ? default : Parse(text[prefix.Length..].TrimEnd(';', ' ', '\t', '\r', '\n'));
     }
 
-    private static string DealKey(EtagiTransaction transaction)
+    private static string DealKey(EtagiTransactionType transaction)
     {
-        return transaction == EtagiTransaction.Sale ? "sale" : "lease";
+        return transaction == EtagiTransactionType.Sale ? "sale" : "lease";
     }
 
-    private static string CatalogPath(EtagiTransaction transaction)
+    private static string CatalogPath(EtagiTransactionType transaction)
     {
-        return transaction == EtagiTransaction.Sale ? EtagiSourceAdapter.SalePath : EtagiSourceAdapter.RentPath;
+        return transaction == EtagiTransactionType.Sale ? EtagiSourceAdapter.SalePath : EtagiSourceAdapter.RentPath;
     }
 
-    private static string CatalogUrl(EtagiTransaction transaction, int page)
+    private static string CatalogUrl(EtagiTransactionType transaction, int page)
     {
-        string first = transaction == EtagiTransaction.Sale ? EtagiSourceAdapter.SaleCatalog : EtagiSourceAdapter.RentCatalog;
+        string first = transaction == EtagiTransactionType.Sale ? EtagiSourceAdapter.SaleCatalog : EtagiSourceAdapter.RentCatalog;
         return page > 1 ? first + "?page=" + page.ToString(CultureInfo.InvariantCulture) : first;
     }
 
-    private static string AdUrl(EtagiTransaction transaction, string id)
+    private static string AdUrl(EtagiTransactionType transaction, string id)
     {
         return "https://" + EtagiSourceAdapter.Host + CatalogPath(transaction) + id + "/";
     }
@@ -505,12 +505,12 @@ public sealed partial class EtagiCaptureReader : ICaptureReader, IFetchDestinati
             && url.IdnHost == EtagiSourceAdapter.Host && url.UserInfo.Length == 0 && url.Fragment.Length == 0;
     }
 
-    private static EtagiTransaction? PathTransaction(string path)
+    private static EtagiTransactionType? PathTransaction(string path)
     {
         return path switch
         {
-            EtagiSourceAdapter.SalePath => EtagiTransaction.Sale,
-            EtagiSourceAdapter.RentPath => EtagiTransaction.Lease,
+            EtagiSourceAdapter.SalePath => EtagiTransactionType.Sale,
+            EtagiSourceAdapter.RentPath => EtagiTransactionType.Lease,
             _ => null,
         };
     }
@@ -536,7 +536,7 @@ public sealed partial class EtagiCaptureReader : ICaptureReader, IFetchDestinati
         if (!IsPublic(url) || url.Query.Length != 0)
             return null;
 
-        foreach (EtagiTransaction transaction in new[] { EtagiTransaction.Sale, EtagiTransaction.Lease })
+        foreach (EtagiTransactionType transaction in new[] { EtagiTransactionType.Sale, EtagiTransactionType.Lease })
         {
             string prefix = CatalogPath(transaction);
             if (!url.AbsolutePath.StartsWith(prefix, StringComparison.Ordinal))
@@ -668,7 +668,7 @@ public sealed partial class EtagiCaptureReader : ICaptureReader, IFetchDestinati
     [GeneratedRegex(@"(?<!\d)(?:\+?998[\s\-()]*\d{2}[\s\-()]*\d{3}[\s\-]*\d{2}[\s\-]*\d{2}|\(?\d{2}\)?[\s\-]\d{3}[\s\-]\d{2}[\s\-]\d{2})(?!\d)")]
     private static partial Regex PhoneNumber();
 
-    private readonly record struct CatalogRef(EtagiTransaction Transaction, int Page);
+    private readonly record struct CatalogRef(EtagiTransactionType TransactionType, int Page);
 
-    private readonly record struct AdRef(EtagiTransaction Transaction, string Id);
+    private readonly record struct AdRef(EtagiTransactionType TransactionType, string Id);
 }

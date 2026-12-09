@@ -94,16 +94,16 @@ internal static class PostgresDiscoveryRepository
             if (!RunPlanner.IsInScope(target.Target, frozen.PostSource, frozen.Pipeline.Scope, frozen.Adapter))
                 continue;
 
-            var role = frozen.Adapter.Steps.FirstOrDefault(step => step.Key == target.StepKey)?.Role;
+            var role = frozen.Adapter.Steps.FirstOrDefault(step => step.Key == target.StepKey)?.RoleType;
 
-            if (role != StepRole.Detail)
+            if (role != StepRoleType.Detail)
                 continue;
 
             anyNew |= await StoreListingAsync(connection, transaction, item, target, Address(target.Target), now, ct);
             found++;
         }
 
-        if (frozen.Stage?.Walk == DiscoveryWalk.New && !anyNew)
+        if (frozen.Stage?.WalkType == DiscoveryWalkType.New && !anyNew)
             return (found, isPageLimit);
 
         foreach (var target in next)
@@ -112,9 +112,9 @@ internal static class PostgresDiscoveryRepository
                 continue;
 
             string address = Address(target.Target);
-            var role = frozen.Adapter.Steps.FirstOrDefault(step => step.Key == target.StepKey)?.Role;
+            var role = frozen.Adapter.Steps.FirstOrDefault(step => step.Key == target.StepKey)?.RoleType;
 
-            if (role != StepRole.Enumerate)
+            if (role != StepRoleType.Enumerate)
                 continue;
 
             int added = await connection.ExecuteAsync(transaction, """
@@ -124,7 +124,7 @@ internal static class PostgresDiscoveryRepository
                 ("payload", target.Payload?.GetRawText()), ("entry", frozen.CatalogEntry), ("now", now));
             if (added > 0)
                 isPageLimit |= await RunPlanner.EnqueueAsync(connection, transaction, frozen, item.RunId,
-                    target with { Target = address }, now, ct) == RunPlanner.EnqueueResult.PageLimit;
+                    target with { Target = address }, now, ct) == RunPlanner.EnqueueResultType.PageLimit;
         }
 
         return (found, isPageLimit);
@@ -210,7 +210,7 @@ internal static class PostgresDiscoveryRepository
                 Payload = JsonSerializer.SerializeToElement(new { discoveryId = candidate.Id, candidate.Revision, externalKey = candidate.ExternalKey },
                     WoW.Two.Sdk.Beta.Be.Foundation.Serialization.JsonOptionsConstants.Default),
             };
-            if (await RunPlanner.EnqueueAsync(connection, transaction, frozen, run, target, now, ct) == RunPlanner.EnqueueResult.Enqueued)
+            if (await RunPlanner.EnqueueAsync(connection, transaction, frozen, run, target, now, ct) == RunPlanner.EnqueueResultType.Enqueued)
                 await connection.ExecuteAsync(transaction,
                     "UPDATE scfd.discoveries SET reserved_run_id=@run WHERE id=@id", ct, ("run", run), ("id", candidate.Id));
         }
@@ -238,7 +238,7 @@ internal static class PostgresDiscoveryRepository
     /// discovery. A capture or a gone finding resets the count. A listing that changed meanwhile goes back to pending, due now,
     /// and keeps its count, since the fetch read an older revision.</summary>
     internal static Task<int> CompleteDetailAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, StepItem item,
-        FetchOutcome outcome, Guid? link, DateTimeOffset now, DateTimeOffset? retry, CancellationToken ct)
+        FetchOutcomeType outcome, Guid? link, DateTimeOffset now, DateTimeOffset? retry, CancellationToken ct)
     {
         if (item.Payload is not { } payload
             || !payload.TryGetProperty("discoveryId", out var discovered) || !discovered.TryGetGuid(out var id))
@@ -247,8 +247,8 @@ internal static class PostgresDiscoveryRepository
         long revision = payload.GetProperty("revision").GetInt64();
         string state = outcome switch
         {
-            FetchOutcome.Ok => "captured",
-            FetchOutcome.Gone => "gone",
+            FetchOutcomeType.Ok => "captured",
+            FetchOutcomeType.Gone => "gone",
             _ => "failed",
         };
         return connection.ExecuteAsync(transaction, """

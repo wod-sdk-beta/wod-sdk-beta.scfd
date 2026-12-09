@@ -1,5 +1,6 @@
 using System.Xml.Linq;
 using AwesomeAssertions;
+using WoW.Two.Sdk.Beta.Be.Foundation.Validation;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostPublishers.Models;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostPublishers.Validators;
 using WoW.Two.Sdk.Beta.Be.ScfdAdapters.Module.Marketplace;
@@ -10,6 +11,9 @@ namespace ScfdAdapters.Tests.Unit.PostPublishers;
 
 public sealed class PostPublisherLogoResourcesTests
 {
+    private readonly IValidator<PostPublisherSpec> validator =
+        new FluentValidationAdapter<PostPublisherSpec>([new PostPublisherSpecValidator()]);
+
     [Fact]
     public void Registries_ShouldBundleAnSvgForEveryPublisher()
     {
@@ -24,7 +28,7 @@ public sealed class PostPublisherLogoResourcesTests
         {
             var logo = PostPublisherLogoResources.Load(key);
             var spec = new PostPublisherSpec { Key = key, Name = name, Description = description, Logo = logo };
-            PostPublisherSpecValidator.Default.Validate(spec).Should().BeNull($"publisher '{key}' supplies a valid specification");
+            validator.Validate(spec).Should().BeNull($"publisher '{key}' supplies a valid specification");
 
             using var stream = new MemoryStream(logo.Content.ToArray());
             var document = XDocument.Load(stream);

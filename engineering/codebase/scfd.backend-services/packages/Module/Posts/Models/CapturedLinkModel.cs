@@ -15,7 +15,7 @@ internal sealed record CapturedLinkModel
     public byte[]? Hash { get; init; }
 
     /// <summary>Gets where the link stands.</summary>
-    public required LinkState State { get; init; }
+    public required LinkStatus Status { get; init; }
 
     /// <summary>Gets when the link's latest capture was taken, or null before any capture.</summary>
     public DateTimeOffset? CapturedAtUtc { get; init; }

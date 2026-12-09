@@ -16,8 +16,8 @@ const source: PostSourceOverviewModel = {
   name: 'OLX Uzbekistan',
   handle: 'www.olx.uz',
   family: 'site',
-  state: 'healthy',
-  postSourceState: 'active',
+  status: 'healthy',
+  postSourceStatus: 'active',
   newPostsDaily: [],
   sections: [],
   health: { hostKey: 'www.olx.uz', minDelayMs: 5000, consecutiveFailures: 0 },
@@ -37,7 +37,7 @@ beforeEach(() => {
     sectionsOf: () => [],
     sectionLabel: (id: string) => id,
     canCapture: () => false,
-    postSourceOf: () => ({ modelProcessing: 'off', state: 'active' }),
+    postSourceOf: () => ({ modelProcessingModeType: 'off', status: 'active' }),
     updatePostSource: vi.fn(async () => true),
   } as unknown as ScfdConsole;
 });
@@ -103,9 +103,9 @@ describe('settings reading facts', () => {
   it('shows a running pause, its reason, the failures in a row and the last refusal', () => {
     const wrapper = mountSettings({
       pausedUntil: '2099-06-01T10:00:00Z',
-      pauseReason: 'rateLimited',
+      pauseReasonType: 'rateLimited',
       consecutiveFailures: 3,
-      lastRefusal: { at: '2026-11-20T08:00:00Z', outcome: 'challenge', message: 'The site asked for a bot check.' },
+      lastRefusal: { at: '2026-11-20T08:00:00Z', outcomeType: 'challenge', message: 'The site asked for a bot check.' },
     });
     const reading = wrapper.get('[aria-label="Reading"]');
     const terms = reading.findAll('dt').map((term) => term.text());
@@ -132,7 +132,7 @@ describe('settings reading facts', () => {
   });
 
   it('shows none of them for a source read without trouble, nor a pause that already ended', () => {
-    const wrapper = mountSettings({ pausedUntil: '2020-01-01T00:00:00Z', pauseReason: 'rateLimited' });
+    const wrapper = mountSettings({ pausedUntil: '2020-01-01T00:00:00Z', pauseReasonType: 'rateLimited' });
     const terms = wrapper
       .get('[aria-label="Reading"]')
       .findAll('dt')

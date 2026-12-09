@@ -5,7 +5,7 @@ import {
   PriceBasis,
   SpaceUse,
   OfferType,
-  CommercialKind,
+  CommercialType,
 } from '../../contracts';
 import { CardPriceKind } from './CardPriceKind';
 
@@ -149,9 +149,9 @@ export function areaOf(value?: number) {
 export function factsOf(listing: ListingCardSummary) {
   const { floor, buildingFloors, space } = listing;
   const floorConflict = isNumber(floor) && isNumber(buildingFloors) && floor > buildingFloors;
-  const subtype = commercialKindOf(space?.commercialKind);
+  const subtype = commercialTypeOf(space?.commercialType);
   return [
-    space?.use === SpaceUse.Commercial && subtype ? undefined : spaceUseOf(space?.use),
+    space?.useType === SpaceUse.Commercial && subtype ? undefined : spaceUseOf(space?.useType),
     subtype,
     isNumber(listing.rooms) ? `${listing.rooms} ${listing.rooms === 1 ? 'room' : 'rooms'}` : undefined,
     areaOf(listing.totalAreaM2),
@@ -163,8 +163,8 @@ export function spaceUseOf(use?: string) {
   return use === SpaceUse.Mixed ? 'Mixed use' : wordOf(use);
 }
 
-export function commercialKindOf(kind?: string) {
-  return kind === CommercialKind.FoodService ? 'Food service' : wordOf(kind);
+export function commercialTypeOf(kind?: string) {
+  return kind === CommercialType.FoodService ? 'Food service' : wordOf(kind);
 }
 
 export function listingOfferOf(transaction?: string) {

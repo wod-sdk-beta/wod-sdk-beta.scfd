@@ -33,12 +33,12 @@ public interface ISubjectsBroker
     /// year's (<see cref="SubjectPostModel.Year"/>).</summary>
     /// <param name="subjectId">The subject; one merged away lists the posts of the one it was merged into.</param>
     /// <param name="year">The year to keep.</param>
-    /// <param name="role">The relation role to keep, one of <see cref="SubjectRole"/>.</param>
+    /// <param name="role">The relation role to keep, one of <see cref="SubjectRoleType"/>.</param>
     /// <param name="limit">The most posts per page, 1 to <see cref="SubjectRouteConstants.MaxPostsLimit"/>.</param>
     /// <param name="cursor">The opaque cursor a previous page returned; the first page when null.</param>
     /// <param name="cancellationToken">The token that cancels the call.</param>
     /// <returns>One page; <c>Validation</c> for a cursor of another subject.</returns>
-    Task<Result<CursorPage<SubjectPostModel>>> ListPostsAsync(Guid subjectId, int? year = null, SubjectRole? role = null,
+    Task<Result<CursorPage<SubjectPostModel>>> ListPostsAsync(Guid subjectId, int? year = null, SubjectRoleType? role = null,
         int limit = SubjectRouteConstants.DefaultPostsLimit, string? cursor = null, CancellationToken cancellationToken = default);
 
     /// <summary>Lists the occurrences that overlap a window, predicted ones marked, earliest first.</summary>

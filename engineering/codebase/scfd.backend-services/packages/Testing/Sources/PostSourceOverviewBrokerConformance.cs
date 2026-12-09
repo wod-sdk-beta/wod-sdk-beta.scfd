@@ -16,6 +16,7 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Testing.Registration;
 using Xunit;
 using WoW.Two.Sdk.Beta.Be.Scfd.Posts.Enums;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources.Enums;
+using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostSources.Enums;
 using WoW.Two.Sdk.Beta.Be.Scfd.Subjects.Enums;
 
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Testing.Sources;
@@ -69,7 +70,7 @@ public abstract class PostSourceOverviewBrokerConformance
     /// <param name="outcome">What the host answered.</param>
     /// <param name="at">When it was queued and finished.</param>
     /// <returns>Whether the form can refuse a run; the default cannot, and a case that needs one then reads nothing.</returns>
-    protected virtual Task<bool> RefuseRunAsync(RunModel run, FetchOutcome outcome, DateTimeOffset at) => Task.FromResult(false);
+    protected virtual Task<bool> RefuseRunAsync(RunModel run, FetchOutcomeType outcome, DateTimeOffset at) => Task.FromResult(false);
 
     /// <summary>Records a source's host failures in a row, as failed requests leave them, in the implementation's store.</summary>
     /// <param name="source">The source whose host failed.</param>
@@ -83,7 +84,7 @@ public abstract class PostSourceOverviewBrokerConformance
     /// <param name="kind">The schedule row's work kind.</param>
     /// <param name="due">When the row is next due.</param>
     /// <returns>Whether the form can set it; the default cannot, and a case that needs it then reads nothing.</returns>
-    protected virtual Task<bool> SetNextDueAsync(PipelineModel pipeline, WorkKind kind, DateTimeOffset due) => Task.FromResult(false);
+    protected virtual Task<bool> SetNextDueAsync(PipelineModel pipeline, WorkType kind, DateTimeOffset due) => Task.FromResult(false);
 
     /// <summary>Holds a section's discovered items waiting for a details capture, as the discovery index would: some queued
     /// and some failed, in the implementation's store.</summary>
@@ -111,14 +112,14 @@ public abstract class PostSourceOverviewBrokerConformance
         var first = overviews[1];
         first.Name.Should().Be(context.PostSource.Handle);
         first.PostPublisherId.Should().Be(context.PostSource.PostPublisherId);
-        first.State.Should().Be(PostSourceCollectionState.Idle);
+        first.Status.Should().Be(PostSourceCollectionStatus.Idle);
         first.LastPostFollowUpCapture.Should().BeNull();
         first.LastSuccessfulPostFollowUpCapture.Should().BeNull();
         first.NextPostFollowUpCaptureAt.Should().BeNull();
         first.Sections.Should().BeEmpty();
         first.NewPostsDaily.Should().HaveCount(PostSourceConstants.OverviewDays).And.OnlyContain(count => count == 0);
         first.Health.Should().Match<PostSourceHealthModel>(health => health.HostKey == context.PostSource.Handle
-            && health.MinDelayMs == PostSourceConstants.DefaultReadingDelayMs && health.PausedUntil == null && health.PauseReason == null
+            && health.MinDelayMs == PostSourceConstants.DefaultReadingDelayMs && health.PausedUntil == null && health.PauseReasonType == null
             && health.ConsecutiveFailures == 0 && health.LastRefusal == null);
     }
 
@@ -132,7 +133,7 @@ public abstract class PostSourceOverviewBrokerConformance
 
         var healthy = Single(await Overview.ListOverviewAsync());
 
-        healthy.State.Should().Be(PostSourceCollectionState.Healthy);
+        healthy.Status.Should().Be(PostSourceCollectionStatus.Healthy);
         var section = healthy.Sections.Should().ContainSingle().Subject;
         section.Should().Match<PostSourceSectionModel>(value => value.PipelineId == pipeline.Id && value.Name == "Afisha · Events"
             && value.Url == $"https://{context.PostSource.Handle}/ru/fashion" && value.IsCollecting && !value.IsPaused
@@ -142,25 +143,25 @@ public abstract class PostSourceOverviewBrokerConformance
         var run = Value(await Runs.StartAsync(pipeline.Id));
         var collecting = Single(await Overview.ListOverviewAsync());
 
-        collecting.State.Should().Be(PostSourceCollectionState.Collecting);
+        collecting.Status.Should().Be(PostSourceCollectionStatus.Collecting);
         collecting.LastPostFollowUpCapture.Should().Match<PostSourcePostFollowUpCaptureModel>(last => last.RunId == run.Id && last.PipelineId == pipeline.Id
-            && last.Status == RunStatus.Queued && last.Trigger == RunTrigger.Manual && last.NewPosts == 0 && last.Found == 0);
+            && last.Status == RunStatus.Queued && last.TriggerType == RunTriggerType.Manual && last.NewPosts == 0 && last.Found == 0);
         collecting.LastSuccessfulPostFollowUpCapture.Should().BeNull();
-        collecting.Sections[0].LastRun.Should().Match<PostSourceSectionRunModel>(last => last.RunId == run.Id && last.Kind == WorkKind.Capture
-            && last.Trigger == RunTrigger.Manual);
+        collecting.Sections[0].LastRun.Should().Match<PostSourceSectionRunModel>(last => last.RunId == run.Id && last.Type == WorkType.Capture
+            && last.TriggerType == RunTriggerType.Manual);
 
         Value(await Runs.CancelAsync(run.Id));
         var cancelled = Single(await Overview.ListOverviewAsync());
 
-        cancelled.State.Should().Be(PostSourceCollectionState.Healthy);
+        cancelled.Status.Should().Be(PostSourceCollectionStatus.Healthy);
         cancelled.LastPostFollowUpCapture!.Status.Should().Be(RunStatus.Cancelled);
-        cancelled.LastPostFollowUpCapture.Reason.Should().Be(RunReason.Cancelled);
+        cancelled.LastPostFollowUpCapture.ReasonType.Should().Be(RunReasonType.Cancelled);
         cancelled.LastSuccessfulPostFollowUpCapture.Should().BeNull();
 
         Value(await Runs.SetPausedAsync(pipeline.Id, true));
         var paused = Single(await Overview.ListOverviewAsync());
 
-        paused.State.Should().Be(PostSourceCollectionState.Idle);
+        paused.Status.Should().Be(PostSourceCollectionStatus.Idle);
         paused.Sections[0].Should().Match<PostSourceSectionModel>(value => value.IsPaused && !value.IsCollecting && value.NextDueAt == null);
     }
 
@@ -202,14 +203,14 @@ public abstract class PostSourceOverviewBrokerConformance
         if (!await FinishRunAsync(capture, RunStatus.Completed, Clock.GetUtcNow().AddHours(-3)))
             return;
 
-        var postPreviewCapture = Value(await Runs.StartAsync(pipeline.Id, WorkKind.PostPreviewCapture));
-        var process = Value(await Runs.StartAsync(pipeline.Id, WorkKind.PostContentProcessing));
+        var postPreviewCapture = Value(await Runs.StartAsync(pipeline.Id, WorkType.PostPreviewCapture));
+        var process = Value(await Runs.StartAsync(pipeline.Id, WorkType.PostContentProcessing));
         await FinishRunAsync(postPreviewCapture, RunStatus.Completed, Clock.GetUtcNow().AddHours(-2));
         await FinishRunAsync(process, RunStatus.Completed, Clock.GetUtcNow().AddHours(-1));
 
         var overview = Single(await Overview.ListOverviewAsync());
 
-        overview.LastPostFollowUpCapture.Should().Match<PostSourcePostFollowUpCaptureModel>(last => last.RunId == capture.Id && last.Kind == WorkKind.Capture
+        overview.LastPostFollowUpCapture.Should().Match<PostSourcePostFollowUpCaptureModel>(last => last.RunId == capture.Id && last.Type == WorkType.Capture
             && last.Status == RunStatus.Completed);
         overview.LastSuccessfulPostFollowUpCapture.Should().BeEquivalentTo(overview.LastPostFollowUpCapture);
     }
@@ -227,12 +228,12 @@ public abstract class PostSourceOverviewBrokerConformance
         if (!await FinishRunAsync(capture, RunStatus.Completed, Clock.GetUtcNow().AddHours(-2)))
             return;
 
-        var postFollowUpCapture = Value(await Runs.StartAsync(pipeline.Id, WorkKind.PostFollowUpCapture));
+        var postFollowUpCapture = Value(await Runs.StartAsync(pipeline.Id, WorkType.PostFollowUpCapture));
         await FinishRunAsync(postFollowUpCapture, RunStatus.Completed, Clock.GetUtcNow().AddHours(-1));
 
         var overview = Single(await Overview.ListOverviewAsync());
 
-        overview.LastSuccessfulPostFollowUpCapture.Should().Match<PostSourcePostFollowUpCaptureModel>(last => last.RunId == postFollowUpCapture.Id && last.Kind == WorkKind.PostFollowUpCapture
+        overview.LastSuccessfulPostFollowUpCapture.Should().Match<PostSourcePostFollowUpCaptureModel>(last => last.RunId == postFollowUpCapture.Id && last.Type == WorkType.PostFollowUpCapture
             && last.Status == RunStatus.Completed && last.NewPosts == 0);
         overview.LastPostFollowUpCapture.Should().BeEquivalentTo(overview.LastSuccessfulPostFollowUpCapture);
     }
@@ -254,7 +255,7 @@ public abstract class PostSourceOverviewBrokerConformance
 
         overview.Health.PausedUntil.Should().Be(until);
         overview.LastPostFollowUpCapture.Should().Match<PostSourcePostFollowUpCaptureModel>(last => last.RunId == run.Id && last.Status == RunStatus.Queued);
-        overview.State.Should().Be(PostSourceCollectionState.NeedsAttention);
+        overview.Status.Should().Be(PostSourceCollectionStatus.NeedsAttention);
     }
 
     /// <summary>With no run active, a stage whose newest finished run failed makes its source need attention, as the
@@ -265,24 +266,24 @@ public abstract class PostSourceOverviewBrokerConformance
     {
         var context = await ContextAsync();
         var pipeline = await StagedPipelineAsync(context);
-        var postFollowUpCapture = Value(await Runs.StartAsync(pipeline.Id, WorkKind.PostFollowUpCapture));
+        var postFollowUpCapture = Value(await Runs.StartAsync(pipeline.Id, WorkType.PostFollowUpCapture));
         OnRunStarted(postFollowUpCapture, context.PostSource.Id);
 
         if (!await FinishRunAsync(postFollowUpCapture, RunStatus.Failed, Clock.GetUtcNow().AddHours(-4)))
             return;
 
-        await FinishRunAsync(Value(await Runs.StartAsync(pipeline.Id, WorkKind.PostContentProcessing)), RunStatus.Completed, Clock.GetUtcNow().AddHours(-3));
+        await FinishRunAsync(Value(await Runs.StartAsync(pipeline.Id, WorkType.PostContentProcessing)), RunStatus.Completed, Clock.GetUtcNow().AddHours(-3));
         var failed = Single(await Overview.ListOverviewAsync());
 
-        failed.State.Should().Be(PostSourceCollectionState.NeedsAttention, "the Post FollowUp Capture stage's newest finished run failed");
-        Value(await Overview.GetSummaryAsync(context.PostSource.Id)).Attention.Should().Contain(item => item.Kind == PostSourceAttentionKind.StageFailed
-            && item.Severity == PostSourceAttentionSeverity.Danger && item.StageKind == WorkKind.PostFollowUpCapture);
+        failed.Status.Should().Be(PostSourceCollectionStatus.NeedsAttention, "the Post FollowUp Capture stage's newest finished run failed");
+        Value(await Overview.GetSummaryAsync(context.PostSource.Id)).Attention.Should().Contain(item => item.Type == PostSourceAttentionType.StageFailed
+            && item.SeverityLevel == PostSourceAttentionSeverityLevel.Danger && item.StageType == WorkType.PostFollowUpCapture);
 
-        await FinishRunAsync(Value(await Runs.StartAsync(pipeline.Id, WorkKind.PostFollowUpCapture)), RunStatus.Completed, Clock.GetUtcNow().AddHours(-2));
-        await FinishRunAsync(Value(await Runs.StartAsync(pipeline.Id, WorkKind.PostPreviewCapture)), RunStatus.Cancelled, Clock.GetUtcNow().AddHours(-1));
+        await FinishRunAsync(Value(await Runs.StartAsync(pipeline.Id, WorkType.PostFollowUpCapture)), RunStatus.Completed, Clock.GetUtcNow().AddHours(-2));
+        await FinishRunAsync(Value(await Runs.StartAsync(pipeline.Id, WorkType.PostPreviewCapture)), RunStatus.Cancelled, Clock.GetUtcNow().AddHours(-1));
 
-        Single(await Overview.ListOverviewAsync()).State.Should()
-            .Be(PostSourceCollectionState.Healthy, "the Post FollowUp Capture stage succeeded since, and a cancelled discovery resolves itself");
+        Single(await Overview.ListOverviewAsync()).Status.Should()
+            .Be(PostSourceCollectionStatus.Healthy, "the Post FollowUp Capture stage succeeded since, and a cancelled discovery resolves itself");
     }
 
     /// <summary>A scheduled stage, however late, leaves its source healthy and raises no attention item; the console's
@@ -293,15 +294,15 @@ public abstract class PostSourceOverviewBrokerConformance
         var context = await ContextAsync();
         var pipeline = await StagedPipelineAsync(context);
 
-        if (!await SetNextDueAsync(pipeline, WorkKind.PostFollowUpCapture, Clock.GetUtcNow().AddMinutes(-30)))
+        if (!await SetNextDueAsync(pipeline, WorkType.PostFollowUpCapture, Clock.GetUtcNow().AddMinutes(-30)))
             return;
 
-        Single(await Overview.ListOverviewAsync()).State.Should().Be(PostSourceCollectionState.Healthy);
+        Single(await Overview.ListOverviewAsync()).Status.Should().Be(PostSourceCollectionStatus.Healthy);
 
-        await SetNextDueAsync(pipeline, WorkKind.PostFollowUpCapture, Clock.GetUtcNow().AddHours(-2));
+        await SetNextDueAsync(pipeline, WorkType.PostFollowUpCapture, Clock.GetUtcNow().AddHours(-2));
 
-        Single(await Overview.ListOverviewAsync()).State.Should()
-            .Be(PostSourceCollectionState.Healthy, "a late schedule shows in the header, not as attention");
+        Single(await Overview.ListOverviewAsync()).Status.Should()
+            .Be(PostSourceCollectionStatus.Healthy, "a late schedule shows in the header, not as attention");
         Value(await Overview.GetSummaryAsync(context.PostSource.Id)).Attention.Should().BeEmpty();
     }
 
@@ -316,7 +317,7 @@ public abstract class PostSourceOverviewBrokerConformance
         Value(await Posts.SaveCaptureAsync(context.PostSource.Id, null, Capture(context, "two"), Envelope("Two")));
         Value(await Delivery.SubscribeAsync(new SubscriptionDeclaration
         {
-            TenantId = context.Tenant, PipelineId = pipeline.Id, Backfill = BackfillMode.None,
+            TenantId = context.Tenant, PipelineId = pipeline.Id, BackfillModeType = BackfillModeType.None,
         }));
 
         var overview = Single(await Overview.ListOverviewAsync());
@@ -337,29 +338,29 @@ public abstract class PostSourceOverviewBrokerConformance
         var run = await CancelledRunAsync(context, pipeline);
         var withRun = Value(await Posts.SaveCaptureAsync(context.PostSource.Id, run.Id, Capture(context, "concert"), Envelope("Concert") with
         {
-            Dates = [new PostDate { Role = DateRole.Start, Value = "2026-11-20T19:00", Precision = DatePrecision.Minute },
-                new PostDate { Role = DateRole.End, Value = "2026-11-22", Precision = DatePrecision.Day }],
-            PostedAt = new PostTimestamp { Value = "2026-11-12T09:30", Precision = DatePrecision.Minute },
+            Dates = [new PostDate { RoleType = DateRoleType.Start, Value = "2026-11-20T19:00", PrecisionLevel = DatePrecisionLevel.Minute },
+                new PostDate { RoleType = DateRoleType.End, Value = "2026-11-22", PrecisionLevel = DatePrecisionLevel.Day }],
+            PostedAt = new PostTimestamp { Value = "2026-11-12T09:30", PrecisionLevel = DatePrecisionLevel.Minute },
             Media =
             [
-                new PostMedia { Kind = MediaKind.Thumbnail, Url = $"https://{context.PostSource.Handle}/thumb.jpg" },
-                new PostMedia { Kind = MediaKind.Image, Url = $"https://{context.PostSource.Handle}/poster.jpg", FileRef = "files://stored/poster" },
-                new PostMedia { Kind = MediaKind.Image, Url = $"https://{context.PostSource.Handle}/second.jpg" },
+                new PostMedia { Type = MediaType.Thumbnail, Url = $"https://{context.PostSource.Handle}/thumb.jpg" },
+                new PostMedia { Type = MediaType.Image, Url = $"https://{context.PostSource.Handle}/poster.jpg", FileRef = "files://stored/poster" },
+                new PostMedia { Type = MediaType.Image, Url = $"https://{context.PostSource.Handle}/second.jpg" },
             ],
         }));
         var untitled = Value(await Posts.SaveCaptureAsync(context.PostSource.Id, null, Capture(context, "untitled"),
-            Envelope("ignored") with { Title = null, Kind = null }));
+            Envelope("ignored") with { Title = null, Type = null }));
 
         var posts = Value(await Overview.ListPostSourcePostsAsync(context.PostSource.Id));
 
         posts.Should().HaveCount(2).And.BeInDescendingOrder(post => post.FirstSeenAt);
         posts.Single(post => post.PostId == withRun.Post.Id).Should().Match<PostSourcePostModel>(post => post.Title == "Concert"
-            && post.Kind == PostKind.Event && post.State == PostState.Live && post.Revision == 1 && post.PipelineId == pipeline.Id
+            && post.Type == PostType.Event && post.Status == PostStatus.Live && post.Revision == 1 && post.PipelineId == pipeline.Id
             && post.StartsAt == "2026-11-20T19:00" && post.EndsAt == "2026-11-22" && post.PostedAt == "2026-11-12T09:30" && post.Url == $"https://{context.PostSource.Handle}/concert"
             && post.ImageUrl == $"https://{context.PostSource.Handle}/poster.jpg"
             && post.ImageUrls.SequenceEqual(new[] { $"https://{context.PostSource.Handle}/poster.jpg", $"https://{context.PostSource.Handle}/second.jpg" }));
         posts.Single(post => post.PostId == untitled.Post.Id).Should().Match<PostSourcePostModel>(post =>
-            post.Title == $"https://{context.PostSource.Handle}/untitled" && post.Kind == PostKind.Other && post.PipelineId == null && post.StartsAt == null && post.EndsAt == null && post.PostedAt == null && post.ImageUrl == null && post.ImageUrls.Count == 0);
+            post.Title == $"https://{context.PostSource.Handle}/untitled" && post.Type == PostType.Other && post.PipelineId == null && post.StartsAt == null && post.EndsAt == null && post.PostedAt == null && post.ImageUrl == null && post.ImageUrls.Count == 0);
         Value(await Overview.ListPostSourcePostsAsync(context.PostSource.Id, limit: 1)).Should().ContainSingle();
     }
 
@@ -385,7 +386,7 @@ public abstract class PostSourceOverviewBrokerConformance
         {
             var title = $"Программа {index:D2}";
             Value(await Posts.SaveCaptureAsync(context.PostSource.Id, null,
-                Capture(context, $"programme-{index}"), Envelope(title) with { Kind = PostKind.Other }));
+                Capture(context, $"programme-{index}"), Envelope(title) with { Type = PostType.Other }));
         }
 
         var first = Value(await Overview.QueryPostSourcePostsAsync(context.PostSource.Id, new()));
@@ -433,13 +434,13 @@ public abstract class PostSourceOverviewBrokerConformance
             Filters = new Dictionary<string, IReadOnlyList<string>> { [PostSourcePostFilterKeys.Type] = ["event"], [PostSourcePostFilterKeys.Availability] = ["gone"] },
         })).Matched.Should().Be(0);
 
-        var collected = Value(await Overview.QueryPostSourcePostsAsync(context.PostSource.Id, new() { Sort = PostSourcePostSort.Collected, Limit = PostSourcePostQuery.MaxLimit }));
+        var collected = Value(await Overview.QueryPostSourcePostsAsync(context.PostSource.Id, new() { SortType = PostSourcePostSortType.Collected, Limit = PostSourcePostQuery.MaxLimit }));
         collected.Items.Should().BeInDescendingOrder(post => post.FirstSeenAt);
-        Value(await Overview.QueryPostSourcePostsAsync(context.PostSource.Id, new() { Sort = PostSourcePostSort.Deleted, Limit = PostSourcePostQuery.MaxLimit }))
+        Value(await Overview.QueryPostSourcePostsAsync(context.PostSource.Id, new() { SortType = PostSourcePostSortType.Deleted, Limit = PostSourcePostQuery.MaxLimit }))
             .Items.Should().HaveCount(32);
         Error(await Overview.QueryPostSourcePostsAsync(context.PostSource.Id, new() { Cursor = first.NextCursor, Search = "Concert" }))
             .Type.Should().Be(AppErrorType.Validation);
-        Error(await Overview.QueryPostSourcePostsAsync(context.PostSource.Id, new() { Cursor = first.NextCursor, Sort = PostSourcePostSort.Collected }))
+        Error(await Overview.QueryPostSourcePostsAsync(context.PostSource.Id, new() { Cursor = first.NextCursor, SortType = PostSourcePostSortType.Collected }))
             .Type.Should().Be(AppErrorType.Validation);
     }
 
@@ -454,30 +455,30 @@ public abstract class PostSourceOverviewBrokerConformance
         var run = await CancelledRunAsync(context, pipeline);
         var runway = await SavePostAsync(context, "runway", "Tashkent Fashion Week", run.Id, envelope => envelope with
         {
-            PostedAt = new PostTimestamp { Value = "2026-11-12T09:30", Precision = DatePrecision.Minute },
+            PostedAt = new PostTimestamp { Value = "2026-11-12T09:30", PrecisionLevel = DatePrecisionLevel.Minute },
             Language = new PostLanguage { Code = "ru" },
             Media =
             [
-                new PostMedia { Kind = MediaKind.Thumbnail, Url = $"https://{context.PostSource.Handle}/thumb.jpg" },
-                new PostMedia { Kind = MediaKind.Image, Url = $"https://{context.PostSource.Handle}/poster.jpg" },
-                new PostMedia { Kind = MediaKind.Image, Url = $"https://{context.PostSource.Handle}/second.jpg" },
+                new PostMedia { Type = MediaType.Thumbnail, Url = $"https://{context.PostSource.Handle}/thumb.jpg" },
+                new PostMedia { Type = MediaType.Image, Url = $"https://{context.PostSource.Handle}/poster.jpg" },
+                new PostMedia { Type = MediaType.Image, Url = $"https://{context.PostSource.Handle}/second.jpg" },
             ],
         });
         var flat = await SavePostAsync(context, "flat", "2 xonali kvartira ijaraga");
-        var essay = await SavePostAsync(context, "essay", "Notes on autumn fabrics", shape: envelope => envelope with { Kind = PostKind.News });
+        var essay = await SavePostAsync(context, "essay", "Notes on autumn fabrics", shape: envelope => envelope with { Type = PostType.News });
         await SavePostAsync(context, "untagged", "Not tagged yet");
         await SeedAnswersAsync(new ProcessedAnswerSeed
         {
             PostId = runway, SubjectType = PostSubjectType.Event, Domains = ["style-fashion/womens-fashion", "style-fashion"],
             Topics = ["fashion-week"], About = "a fashion week", TitleEn = "Tashkent Fashion Week", Confidence = 0.9m,
-            Flags = [new ProcessedFlagModel("timeframe", "unsure", "upcoming")], AnsweredAtUtc = at,
+            Flags = [new ProcessedFlagModel("timeframeType", "unsure", "upcoming")], AnsweredAtUtc = at,
             Extraction = new ProcessedExtractionSeed
             {
                 Event = new ProcessedEventSummary
                 {
                     Name = "Tashkent Fashion Week", OriginalName = "Ташкентская неделя моды", EditionLabel = "2026",
                     Occurrences = [new ProcessedOccurrenceModel("2026-11-21", "2026-11-23", "day", "stated")],
-                    Venue = "Hilton", City = "Tashkent", Country = "UZ", Format = "runway", Access = "ticketed",
+                    Venue = "Hilton", City = "Tashkent", Country = "UZ", FormatType = "runway", AccessType = "ticketed",
                     Prices = [new ProcessedPriceModel(150000m, "UZS", "entry")], Status = "scheduled",
                 },
             },
@@ -488,7 +489,7 @@ public abstract class PostSourceOverviewBrokerConformance
             AnsweredAtUtc = at,
             Extraction = new ProcessedExtractionSeed
             {
-                UseCase = ExtractionUseCase.ExtractListing, Model = "openai/gpt-5-mini", PromptVersion = 3,
+                UseCaseType = ExtractionUseCaseType.ExtractListing, Model = "openai/gpt-5-mini", PromptVersion = 3,
                 Listing = new ProcessedListingSummary
                 {
                     OfferType = "rent", Price = new ProcessedPriceModel(500m, "USD", "month"), Rooms = 2, AreaM2 = 54m,
@@ -496,7 +497,7 @@ public abstract class PostSourceOverviewBrokerConformance
                 },
             },
         });
-        await SeedAnswersAsync(new ProcessedAnswerSeed { PostId = essay, SubjectType = PostSubjectType.None, Timeframe = PostTimeframe.Evergreen, AnsweredAtUtc = at });
+        await SeedAnswersAsync(new ProcessedAnswerSeed { PostId = essay, SubjectType = PostSubjectType.None, TimeframeType = PostTimeframeType.Evergreen, AnsweredAtUtc = at });
 
         var all = Value(await Overview.QueryPostSourceProcessedAsync(context.PostSource.Id, new()));
 
@@ -506,29 +507,29 @@ public abstract class PostSourceOverviewBrokerConformance
         var shown = all.Items.Single(post => post.PostId == runway);
         shown.Title.Should().Be("Tashkent Fashion Week");
         shown.Url.Should().Be($"https://{context.PostSource.Handle}/runway");
-        shown.Should().Match<PostSourceProcessedPostModel>(post => post.Kind == PostKind.Event && post.State == PostState.Live
+        shown.Should().Match<PostSourceProcessedPostModel>(post => post.Type == PostType.Event && post.Status == PostStatus.Live
             && post.PostedAt == "2026-11-12T09:30" && post.Language == "ru" && post.PipelineId == pipeline.Id
             && post.ImageUrl == $"https://{context.PostSource.Handle}/poster.jpg");
-        all.Items.Single(post => post.PostId == flat).Should().Match<PostSourceProcessedPostModel>(post => post.Kind == PostKind.Event
-            && post.State == PostState.Live && post.PostedAt == null && post.Language == null && post.PipelineId == null && post.ImageUrl == null);
-        all.Items.Single(post => post.PostId == essay).Kind.Should().Be(PostKind.News);
+        all.Items.Single(post => post.PostId == flat).Should().Match<PostSourceProcessedPostModel>(post => post.Type == PostType.Event
+            && post.Status == PostStatus.Live && post.PostedAt == null && post.Language == null && post.PipelineId == null && post.ImageUrl == null);
+        all.Items.Single(post => post.PostId == essay).Type.Should().Be(PostType.News);
         shown.Tags.Should().Match<ProcessedTagsModel>(tags => tags.Status == ExtractionStatus.Done && tags.IsCurrent && tags.SubjectType == PostSubjectType.Event
             && tags.About == "a fashion week" && tags.TitleEn == "Tashkent Fashion Week" && tags.Confidence == 0.9m
-            && tags.Timeframe == PostTimeframe.Upcoming && tags.Topics.SequenceEqual(new[] { "fashion-week" }));
+            && tags.TimeframeType == PostTimeframeType.Upcoming && tags.Topics.SequenceEqual(new[] { "fashion-week" }));
         shown.Tags.Domains.Select(domain => (domain.Key, domain.IsPrimary)).Should()
             .Equal(("style-fashion/womens-fashion", true), ("style-fashion", false));
         shown.Tags.Domains.Should().OnlyContain(domain => domain.Label.Length > 0);
-        shown.Tags.Flags.Should().ContainSingle().Which.Should().Be(new ProcessedFlagModel("timeframe", "unsure", "upcoming"));
+        shown.Tags.Flags.Should().ContainSingle().Which.Should().Be(new ProcessedFlagModel("timeframeType", "unsure", "upcoming"));
         shown.Tags.Answer.Should().Match<ProcessedAnswerModel>(answer => answer.Provider == "anthropic"
             && answer.Model == "claude-haiku-5-5" && answer.PromptVersion == 1);
         var extraction = shown.Extraction!;
-        extraction.Should().Match<ProcessedExtractionModel>(value => value.UseCase == ExtractionUseCase.ExtractEvent && value.Status == ExtractionStatus.Done
-            && value.Role == SubjectRole.Announcement && value.Answer.PromptVersion == 2 && value.Listing == null);
+        extraction.Should().Match<ProcessedExtractionModel>(value => value.UseCaseType == ExtractionUseCaseType.ExtractEvent && value.Status == ExtractionStatus.Done
+            && value.RoleType == SubjectRoleType.Announcement && value.Answer.PromptVersion == 2 && value.Listing == null);
         extraction.Event.Should().BeEquivalentTo(new ProcessedEventSummary
         {
             Name = "Tashkent Fashion Week", OriginalName = "Ташкентская неделя моды", EditionLabel = "2026",
             Occurrences = [new ProcessedOccurrenceModel("2026-11-21", "2026-11-23", "day", "stated")],
-            Venue = "Hilton", City = "Tashkent", Country = "UZ", Format = "runway", Access = "ticketed",
+            Venue = "Hilton", City = "Tashkent", Country = "UZ", FormatType = "runway", AccessType = "ticketed",
             Prices = [new ProcessedPriceModel(150000m, "UZS", "entry")], Status = "scheduled",
         });
         var listing = all.Items.Single(post => post.PostId == flat);
@@ -547,7 +548,7 @@ public abstract class PostSourceOverviewBrokerConformance
         var events = Value(await Overview.QueryPostSourceProcessedAsync(context.PostSource.Id, new()
         {
             Filters = new Dictionary<string, IReadOnlyList<string>> { [PostSourcePostFilterKeys.Type] = ["event"], ["rooms"] = ["2"] },
-            Sort = PostSourcePostSort.Collected,
+            SortType = PostSourcePostSortType.Collected,
         }));
         events.Matched.Should().Be(1);
         events.Total.Should().Be(3);
@@ -573,7 +574,7 @@ public abstract class PostSourceOverviewBrokerConformance
         await SavePostAsync(context, "untagged", "Not tagged yet");
         var foreign = Value(await Posts.SaveCaptureAsync(other.Id, null, Capture(context, "foreign"), Envelope("Foreign exhibition"))).Post.Id;
         await SeedAnswersAsync(new ProcessedAnswerSeed { PostId = tagged, Domains = ["style-fashion"], AnsweredAtUtc = at });
-        await SeedAnswersAsync(new ProcessedAnswerSeed { PostId = failed, Status = ExtractionStatus.Failed, Error = AiFailureReason.RateLimited, SubjectType = null, AnsweredAtUtc = at });
+        await SeedAnswersAsync(new ProcessedAnswerSeed { PostId = failed, Status = ExtractionStatus.Failed, ErrorType = AiFailureReasonType.RateLimited, SubjectType = null, AnsweredAtUtc = at });
         await SeedAnswersAsync(new ProcessedAnswerSeed { PostId = foreign, Domains = ["style-fashion"], AnsweredAtUtc = at });
 
         var overviews = Own(await Overview.ListOverviewAsync());
@@ -644,7 +645,7 @@ public abstract class PostSourceOverviewBrokerConformance
         await SeedAnswersAsync(new ProcessedAnswerSeed
         {
             PostId = runway, Domains = ["style-fashion/womens-fashion", "style-fashion"], Topics = ["fashion-week", "runway"], AnsweredAtUtc = at,
-            Flags = [new ProcessedFlagModel("timeframe", "unsure", "upcoming")],
+            Flags = [new ProcessedFlagModel("timeframeType", "unsure", "upcoming")],
             Extraction = new ProcessedExtractionSeed
             {
                 Event = new ProcessedEventSummary
@@ -672,7 +673,7 @@ public abstract class PostSourceOverviewBrokerConformance
             PostId = flat, SubjectType = PostSubjectType.Listing, Domains = ["real-estate"], Model = "openai/gpt-5-mini", AnsweredAtUtc = at,
             Extraction = new ProcessedExtractionSeed
             {
-                UseCase = ExtractionUseCase.ExtractListing, Model = "openai/gpt-5-mini", PromptVersion = 3,
+                UseCaseType = ExtractionUseCaseType.ExtractListing, Model = "openai/gpt-5-mini", PromptVersion = 3,
                 Listing = new ProcessedListingSummary { OfferType = "rent", Price = new ProcessedPriceModel(500m, "USD", "month"), Rooms = 2 },
                 Evidence =
                 [
@@ -681,7 +682,7 @@ public abstract class PostSourceOverviewBrokerConformance
                 ],
             },
         });
-        await SeedAnswersAsync(new ProcessedAnswerSeed { PostId = essay, SubjectType = PostSubjectType.None, Timeframe = PostTimeframe.Evergreen, AnsweredAtUtc = at });
+        await SeedAnswersAsync(new ProcessedAnswerSeed { PostId = essay, SubjectType = PostSubjectType.None, TimeframeType = PostTimeframeType.Evergreen, AnsweredAtUtc = at });
         await SeedAnswersAsync(new ProcessedAnswerSeed { PostId = foreign, Domains = ["style-fashion"], AnsweredAtUtc = at });
 
         var listed = Value(await Overview.QueryPostSourceProcessedAsync(context.PostSource.Id, new())).Items;
@@ -689,7 +690,7 @@ public abstract class PostSourceOverviewBrokerConformance
 
         details.Post.Should().BeEquivalentTo(listed.Single(post => post.PostId == runway));
         details.Post.Tags.Domains.Should().HaveCount(2);
-        details.Post.Tags.Flags.Should().ContainSingle().Which.Field.Should().Be("timeframe");
+        details.Post.Tags.Flags.Should().ContainSingle().Which.Field.Should().Be("timeframeType");
         details.Evidence.Should().BeEquivalentTo(
         [
             new ProcessedEvidenceModel("occurrences[0]", null, "stated", ["Fashion Week runs 21-23 November"]),
@@ -697,14 +698,14 @@ public abstract class PostSourceOverviewBrokerConformance
             new ProcessedEvidenceModel("prices[0]", null, null, ["Tickets 150 000 so'm"]),
             new ProcessedEvidenceModel("registration.deadline", "2026-11-10", null, ["register by 10 November"]),
         ], options => options.WithStrictOrdering());
-        details.Passes.Select(pass => (pass.Pass, pass.Status)).Should().Equal((ProcessingPass.PostTags, ExtractionStatus.Done), (ProcessingPass.ExtractEvent, ExtractionStatus.Done));
+        details.Passes.Select(pass => (pass.PassType, pass.Status)).Should().Equal((ProcessingPassType.PostTags, ExtractionStatus.Done), (ProcessingPassType.ExtractEvent, ExtractionStatus.Done));
         details.Passes[0].Answer.Should().Match<ProcessedAnswerModel>(answer => answer.Provider == "anthropic"
             && answer.Model == "claude-haiku-5-5" && answer.PromptVersion == 1 && answer.AnsweredAt == details.Post.Tags.Answer.AnsweredAt);
         details.Passes[1].Answer.PromptVersion.Should().Be(2);
 
         var rental = Value(await Overview.GetPostSourceProcessedPostAsync(context.PostSource.Id, flat));
 
-        rental.Passes.Select(pass => pass.Pass).Should().Equal(ProcessingPass.PostTags, ProcessingPass.ExtractListing);
+        rental.Passes.Select(pass => pass.PassType).Should().Equal(ProcessingPassType.PostTags, ProcessingPassType.ExtractListing);
         rental.Evidence.Should().BeEquivalentTo(
         [
             new ProcessedEvidenceModel("price", null, null, ["500 USD per month"]),
@@ -714,7 +715,7 @@ public abstract class PostSourceOverviewBrokerConformance
         var bare = Value(await Overview.GetPostSourceProcessedPostAsync(context.PostSource.Id, essay));
 
         bare.Evidence.Should().BeEmpty();
-        bare.Passes.Should().ContainSingle().Which.Pass.Should().Be(ProcessingPass.PostTags);
+        bare.Passes.Should().ContainSingle().Which.PassType.Should().Be(ProcessingPassType.PostTags);
 
         foreach (var missing in new[] { foreign, untagged, Guid.NewGuid() })
             Error(await Overview.GetPostSourceProcessedPostAsync(context.PostSource.Id, missing)).Type.Should().Be(AppErrorType.NotFound);
@@ -751,28 +752,28 @@ public abstract class PostSourceOverviewBrokerConformance
         var pipeline = Value(await Registry.DeclarePipelineAsync(new PipelineDeclaration
         {
             PostSourceId = context.PostSource.Id,
-            Schedules = [new() { Kind = WorkKind.PostFollowUpCapture, Mode = ScheduleMode.Interval, Every = TimeSpan.FromHours(1), Stage = new() { BatchSize = 50 } }],
+            Schedules = [new() { Type = WorkType.PostFollowUpCapture, ModeType = ScheduleModeType.Interval, Every = TimeSpan.FromHours(1), Stage = new() { BatchSize = 50 } }],
         }));
         var enabled = Single(await Overview.ListOverviewAsync());
 
-        enabled.PostSourceState.Should().Be(PostSourceState.Active);
+        enabled.PostSourceStatus.Should().Be(PostSourceStatus.Active);
         enabled.Permission.Should().Be(context.PostSource.Permission);
-        enabled.State.Should().Be(PostSourceCollectionState.Healthy);
-        enabled.Sections.Single().Should().Match<PostSourceSectionModel>(section => section.IsCollecting && section.PostFollowUpCaptureKind == WorkKind.PostFollowUpCapture);
+        enabled.Status.Should().Be(PostSourceCollectionStatus.Healthy);
+        enabled.Sections.Single().Should().Match<PostSourceSectionModel>(section => section.IsCollecting && section.PostFollowUpCaptureType == WorkType.PostFollowUpCapture);
 
-        var run = Value(await Runs.StartAsync(pipeline.Id, WorkKind.PostContentProcessing));
+        var run = Value(await Runs.StartAsync(pipeline.Id, WorkType.PostContentProcessing));
         var after = Single(await Overview.ListOverviewAsync());
 
-        after.Sections.Single().LastRun.Should().Match<PostSourceSectionRunModel>(last => last.RunId == run.Id && last.Kind == WorkKind.PostContentProcessing);
+        after.Sections.Single().LastRun.Should().Match<PostSourceSectionRunModel>(last => last.RunId == run.Id && last.Type == WorkType.PostContentProcessing);
         after.LastPostFollowUpCapture.Should().BeNull("a processing run captures no post details");
 
         Value(await Registry.UpdatePostSourceAsync(context.PostSource.Id, new PostSourceUpdate { IsPaused = true }));
         var paused = Single(await Overview.ListOverviewAsync());
 
-        paused.PostSourceState.Should().Be(PostSourceState.Paused);
-        paused.State.Should().Be(PostSourceCollectionState.Idle);
+        paused.PostSourceStatus.Should().Be(PostSourceStatus.Paused);
+        paused.Status.Should().Be(PostSourceCollectionStatus.Idle);
         paused.NextPostFollowUpCaptureAt.Should().BeNull();
-        paused.Sections.Single().Should().Match<PostSourceSectionModel>(section => !section.IsCollecting && !section.IsPaused && section.PostFollowUpCaptureKind == null);
+        paused.Sections.Single().Should().Match<PostSourceSectionModel>(section => !section.IsCollecting && !section.IsPaused && section.PostFollowUpCaptureType == null);
 
         Value(await Registry.UpdatePostSourceAsync(context.PostSource.Id, new PostSourceUpdate { IsPaused = false }));
 
@@ -789,7 +790,7 @@ public abstract class PostSourceOverviewBrokerConformance
         var listing = await PipelineAsync(context);
         Value(await Delivery.SubscribeAsync(new SubscriptionDeclaration
         {
-            TenantId = context.Tenant, PipelineId = staged.Id, Backfill = BackfillMode.None,
+            TenantId = context.Tenant, PipelineId = staged.Id, BackfillModeType = BackfillModeType.None,
         }));
 
         var summary = Value(await Overview.GetSummaryAsync(context.PostSource.Id));
@@ -801,17 +802,17 @@ public abstract class PostSourceOverviewBrokerConformance
             .Equal(Single(await Overview.ListOverviewAsync()).Sections.Select(section => section.PipelineId), "the overview's section order");
         var whole = summary.Sections.Single(section => section.PipelineId == staged.Id);
         whole.Should().Match<PostSourceSummarySectionModel>(section => section.Name == "Whole site" && section.Url == null && section.Subscribers == 1);
-        whole.Stages.Select(stage => (stage.Kind, stage.Mode)).Should().Equal((WorkKind.PostPreviewCapture, PostSourceStageMode.OnDemand),
-            (WorkKind.PostFollowUpCapture, PostSourceStageMode.Scheduled), (WorkKind.PostContentProcessing, PostSourceStageMode.OnDemand));
+        whole.Stages.Select(stage => (stage.Type, stage.ModeType)).Should().Equal((WorkType.PostPreviewCapture, PostSourceStageModeType.OnDemand),
+            (WorkType.PostFollowUpCapture, PostSourceStageModeType.Scheduled), (WorkType.PostContentProcessing, PostSourceStageModeType.OnDemand));
         whole.Stages[1].Should().Match<PostSourceStageSummaryModel>(stage => stage.Every == TimeSpan.FromHours(1) && stage.NextDueAt == null
             && !stage.IsOverdue && stage.Pending == 0 && stage.Failed == 0 && stage.LastRun == null && stage.ActiveRun == null);
-        whole.Stages.Where(stage => stage.Kind != WorkKind.PostFollowUpCapture).Should()
+        whole.Stages.Where(stage => stage.Type != WorkType.PostFollowUpCapture).Should()
             .OnlyContain(stage => stage.Every == null && stage.Pending == null && stage.Failed == null && !stage.IsOverdue && stage.LastRun == null);
         var section = summary.Sections.Single(value => value.PipelineId == listing.Id);
         section.Should().Match<PostSourceSummarySectionModel>(value => value.Name == "Afisha · Events"
             && value.Url == $"https://{context.PostSource.Handle}/ru/fashion" && value.Subscribers == 0);
-        section.Stages.Select(stage => stage.Kind).Should().Equal([WorkKind.PostFollowUpCapture, WorkKind.PostContentProcessing], "a listing section has no discovery catalog");
-        section.Stages.Should().OnlyContain(stage => stage.Mode == PostSourceStageMode.OnDemand);
+        section.Stages.Select(stage => stage.Type).Should().Equal([WorkType.PostFollowUpCapture, WorkType.PostContentProcessing], "a listing section has no discovery catalog");
+        section.Stages.Should().OnlyContain(stage => stage.ModeType == PostSourceStageModeType.OnDemand);
 
         Value(await Runs.SetPausedAsync(listing.Id, true));
 
@@ -833,13 +834,13 @@ public abstract class PostSourceOverviewBrokerConformance
         var summary = Value(await Overview.GetSummaryAsync(context.PostSource.Id));
 
         var stages = summary.Sections.Single().Stages;
-        stages.Single(stage => stage.Kind == WorkKind.PostFollowUpCapture).Should()
+        stages.Single(stage => stage.Type == WorkType.PostFollowUpCapture).Should()
             .Match<PostSourceStageSummaryModel>(stage => stage.Pending == 3 && stage.Failed == 2);
-        stages.Where(stage => stage.Kind != WorkKind.PostFollowUpCapture).Should()
+        stages.Where(stage => stage.Type != WorkType.PostFollowUpCapture).Should()
             .OnlyContain(stage => stage.Pending == null && stage.Failed == null);
         summary.Attention.Should().ContainSingle().Which.Should().Match<PostSourceAttentionModel>(item =>
-            item.Kind == PostSourceAttentionKind.Backlog && item.Severity == PostSourceAttentionSeverity.Warning
-            && item.PipelineId == pipeline.Id && item.StageKind == WorkKind.PostFollowUpCapture && item.Count == 5 && item.At == null);
+            item.Type == PostSourceAttentionType.Backlog && item.SeverityLevel == PostSourceAttentionSeverityLevel.Warning
+            && item.PipelineId == pipeline.Id && item.StageType == WorkType.PostFollowUpCapture && item.Count == 5 && item.At == null);
     }
 
     /// <summary>A stage whose last run failed is danger and one whose last run was cancelled raises nothing; the failed run
@@ -849,30 +850,30 @@ public abstract class PostSourceOverviewBrokerConformance
     {
         var context = await ContextAsync();
         var pipeline = await StagedPipelineAsync(context);
-        var postFollowUpCapture = Value(await Runs.StartAsync(pipeline.Id, WorkKind.PostFollowUpCapture));
+        var postFollowUpCapture = Value(await Runs.StartAsync(pipeline.Id, WorkType.PostFollowUpCapture));
         OnRunStarted(postFollowUpCapture, context.PostSource.Id);
         var failedAt = Clock.GetUtcNow().AddHours(-1);
 
         if (!await FinishRunAsync(postFollowUpCapture, RunStatus.Failed, failedAt))
             return;
 
-        var postPreviewCapture = Value(await Runs.StartAsync(pipeline.Id, WorkKind.PostPreviewCapture));
+        var postPreviewCapture = Value(await Runs.StartAsync(pipeline.Id, WorkType.PostPreviewCapture));
         var running = Value(await Overview.GetSummaryAsync(context.PostSource.Id)).Sections.Single();
 
-        running.Stages.Single(stage => stage.Kind == WorkKind.PostPreviewCapture).ActiveRun.Should()
-            .Match<PostSourcePostFollowUpCaptureModel>(run => run.RunId == postPreviewCapture.Id && run.Status == RunStatus.Queued && run.Kind == WorkKind.PostPreviewCapture);
+        running.Stages.Single(stage => stage.Type == WorkType.PostPreviewCapture).ActiveRun.Should()
+            .Match<PostSourcePostFollowUpCaptureModel>(run => run.RunId == postPreviewCapture.Id && run.Status == RunStatus.Queued && run.Type == WorkType.PostPreviewCapture);
 
         Value(await Runs.CancelAsync(postPreviewCapture.Id));
         var summary = Value(await Overview.GetSummaryAsync(context.PostSource.Id));
 
         var stages = summary.Sections.Single().Stages;
-        stages.Single(stage => stage.Kind == WorkKind.PostFollowUpCapture).LastRun.Should()
-            .Match<PostSourcePostFollowUpCaptureModel>(run => run.RunId == postFollowUpCapture.Id && run.Status == RunStatus.Failed && run.Kind == WorkKind.PostFollowUpCapture);
-        stages.Single(stage => stage.Kind == WorkKind.PostPreviewCapture).Should().Match<PostSourceStageSummaryModel>(stage => stage.ActiveRun == null
+        stages.Single(stage => stage.Type == WorkType.PostFollowUpCapture).LastRun.Should()
+            .Match<PostSourcePostFollowUpCaptureModel>(run => run.RunId == postFollowUpCapture.Id && run.Status == RunStatus.Failed && run.Type == WorkType.PostFollowUpCapture);
+        stages.Single(stage => stage.Type == WorkType.PostPreviewCapture).Should().Match<PostSourceStageSummaryModel>(stage => stage.ActiveRun == null
             && stage.LastRun != null && stage.LastRun.RunId == postPreviewCapture.Id && stage.LastRun.Status == RunStatus.Cancelled);
-        summary.Attention.Select(item => (item.Kind, item.Severity, item.StageKind)).Should().Equal(
-            (PostSourceAttentionKind.StageFailed, PostSourceAttentionSeverity.Danger, WorkKind.PostFollowUpCapture),
-            (PostSourceAttentionKind.RunsNeedAttention, PostSourceAttentionSeverity.Warning, (WorkKind?)null));
+        summary.Attention.Select(item => (item.Type, item.SeverityLevel, item.StageType)).Should().Equal(
+            (PostSourceAttentionType.StageFailed, PostSourceAttentionSeverityLevel.Danger, WorkType.PostFollowUpCapture),
+            (PostSourceAttentionType.RunsNeedAttention, PostSourceAttentionSeverityLevel.Warning, (WorkType?)null));
         summary.Attention[0].PipelineId.Should().Be(pipeline.Id);
         summary.Attention[0].At.Should().BeCloseTo(failedAt, TimeSpan.FromMilliseconds(1));
         summary.Attention[1].Should().Match<PostSourceAttentionModel>(item => item.Count == 1 && item.PipelineId == null);
@@ -888,21 +889,21 @@ public abstract class PostSourceOverviewBrokerConformance
         var pipeline = await StagedPipelineAsync(context);
         var late = Clock.GetUtcNow().AddMinutes(-30);
 
-        if (!await SetNextDueAsync(pipeline, WorkKind.PostFollowUpCapture, late))
+        if (!await SetNextDueAsync(pipeline, WorkType.PostFollowUpCapture, late))
             return;
 
         var due = Value(await Overview.GetSummaryAsync(context.PostSource.Id));
 
-        var stage = due.Sections.Single().Stages.Single(value => value.Kind == WorkKind.PostFollowUpCapture);
+        var stage = due.Sections.Single().Stages.Single(value => value.Type == WorkType.PostFollowUpCapture);
         stage.NextDueAt.Should().BeCloseTo(late, TimeSpan.FromMilliseconds(1));
         stage.IsOverdue.Should().BeFalse();
         due.Attention.Should().BeEmpty();
 
         var overdueAt = Clock.GetUtcNow().AddHours(-2);
-        await SetNextDueAsync(pipeline, WorkKind.PostFollowUpCapture, overdueAt);
+        await SetNextDueAsync(pipeline, WorkType.PostFollowUpCapture, overdueAt);
         var overdue = Value(await Overview.GetSummaryAsync(context.PostSource.Id));
 
-        var stale = overdue.Sections.Single().Stages.Single(value => value.Kind == WorkKind.PostFollowUpCapture);
+        var stale = overdue.Sections.Single().Stages.Single(value => value.Type == WorkType.PostFollowUpCapture);
         stale.IsOverdue.Should().BeTrue();
         stale.NextDueAt.Should().BeCloseTo(overdueAt, TimeSpan.FromMilliseconds(1));
         overdue.Attention.Should().BeEmpty();
@@ -919,14 +920,14 @@ public abstract class PostSourceOverviewBrokerConformance
             return;
 
         Value(await Overview.GetSummaryAsync(context.PostSource.Id)).Attention.Should().ContainSingle().Which.Should()
-            .Match<PostSourceAttentionModel>(item => item.Kind == PostSourceAttentionKind.ConsecutiveFailures
-                && item.Severity == PostSourceAttentionSeverity.Warning && item.Count == 1 && item.PipelineId == null && item.At == null);
+            .Match<PostSourceAttentionModel>(item => item.Type == PostSourceAttentionType.ConsecutiveFailures
+                && item.SeverityLevel == PostSourceAttentionSeverityLevel.Warning && item.Count == 1 && item.PipelineId == null && item.At == null);
 
         await FailHostAsync(context.PostSource, PostSourceSummaryRules.DangerFailures);
 
         Value(await Overview.GetSummaryAsync(context.PostSource.Id)).Attention.Should().ContainSingle().Which.Should()
-            .Match<PostSourceAttentionModel>(item => item.Kind == PostSourceAttentionKind.ConsecutiveFailures
-                && item.Severity == PostSourceAttentionSeverity.Danger && item.Count == PostSourceSummaryRules.DangerFailures);
+            .Match<PostSourceAttentionModel>(item => item.Type == PostSourceAttentionType.ConsecutiveFailures
+                && item.SeverityLevel == PostSourceAttentionSeverityLevel.Danger && item.Count == PostSourceSummaryRules.DangerFailures);
     }
 
     /// <summary>A refusal is danger while it is newer than the last successful Post FollowUp Capture, and drops out once a later Post FollowUp Capture
@@ -936,32 +937,32 @@ public abstract class PostSourceOverviewBrokerConformance
     {
         var context = await ContextAsync();
         var pipeline = await StagedPipelineAsync(context);
-        var postFollowUpCapture = Value(await Runs.StartAsync(pipeline.Id, WorkKind.PostFollowUpCapture));
+        var postFollowUpCapture = Value(await Runs.StartAsync(pipeline.Id, WorkType.PostFollowUpCapture));
         OnRunStarted(postFollowUpCapture, context.PostSource.Id);
 
         if (!await FinishRunAsync(postFollowUpCapture, RunStatus.Completed, Clock.GetUtcNow().AddHours(-3)))
             return;
 
-        var postPreviewCapture = Value(await Runs.StartAsync(pipeline.Id, WorkKind.PostPreviewCapture));
+        var postPreviewCapture = Value(await Runs.StartAsync(pipeline.Id, WorkType.PostPreviewCapture));
         var refusedAt = Clock.GetUtcNow().AddHours(-1);
 
-        if (!await RefuseRunAsync(postPreviewCapture, FetchOutcome.Challenge, refusedAt))
+        if (!await RefuseRunAsync(postPreviewCapture, FetchOutcomeType.Challenge, refusedAt))
             return;
 
         var refused = Value(await Overview.GetSummaryAsync(context.PostSource.Id));
 
-        var refusal = refused.Attention.Should().ContainSingle(item => item.Kind == PostSourceAttentionKind.Refusal).Subject;
-        refusal.Should().Match<PostSourceAttentionModel>(item => item.Severity == PostSourceAttentionSeverity.Danger && item.Reason == FetchOutcome.Challenge
-            && item.PipelineId == null && item.StageKind == null);
+        var refusal = refused.Attention.Should().ContainSingle(item => item.Type == PostSourceAttentionType.Refusal).Subject;
+        refusal.Should().Match<PostSourceAttentionModel>(item => item.SeverityLevel == PostSourceAttentionSeverityLevel.Danger && item.ReasonType == FetchOutcomeType.Challenge
+            && item.PipelineId == null && item.StageType == null);
         refusal.At.Should().BeCloseTo(refusedAt, TimeSpan.FromMilliseconds(1));
 
-        var later = Value(await Runs.StartAsync(pipeline.Id, WorkKind.PostFollowUpCapture));
+        var later = Value(await Runs.StartAsync(pipeline.Id, WorkType.PostFollowUpCapture));
         await FinishRunAsync(later, RunStatus.Completed, Clock.GetUtcNow().AddMinutes(-30));
         var recovered = Value(await Overview.GetSummaryAsync(context.PostSource.Id));
 
-        recovered.Attention.Should().NotContain(item => item.Kind == PostSourceAttentionKind.Refusal);
-        recovered.Attention.Should().Contain(item => item.Kind == PostSourceAttentionKind.StageFailed && item.StageKind == WorkKind.PostPreviewCapture
-            && item.Severity == PostSourceAttentionSeverity.Danger, "the discovery's own last run still failed");
+        recovered.Attention.Should().NotContain(item => item.Type == PostSourceAttentionType.Refusal);
+        recovered.Attention.Should().Contain(item => item.Type == PostSourceAttentionType.StageFailed && item.StageType == WorkType.PostPreviewCapture
+            && item.SeverityLevel == PostSourceAttentionSeverityLevel.Danger, "the discovery's own last run still failed");
     }
 
     /// <summary>Each UTC day counts its finished stage runs per stage, those that failed and the links first seen; a run
@@ -974,7 +975,7 @@ public abstract class PostSourceOverviewBrokerConformance
         var today = DateOnly.FromDateTime(Clock.GetUtcNow().UtcDateTime);
         var day = today.AddDays(-2);
         var noon = new DateTimeOffset(day.ToDateTime(new TimeOnly(12, 0)), TimeSpan.Zero);
-        var postPreviewCapture = Value(await Runs.StartAsync(pipeline.Id, WorkKind.PostPreviewCapture));
+        var postPreviewCapture = Value(await Runs.StartAsync(pipeline.Id, WorkType.PostPreviewCapture));
         OnRunStarted(postPreviewCapture, context.PostSource.Id);
 
         if (!await FinishRunAsync(postPreviewCapture, RunStatus.Completed, noon))
@@ -982,11 +983,11 @@ public abstract class PostSourceOverviewBrokerConformance
 
         foreach (var (kind, status, minutes) in new[]
         {
-            (WorkKind.PostFollowUpCapture, RunStatus.Failed, 1), (WorkKind.PostFollowUpCapture, RunStatus.Completed, 2), (WorkKind.PostContentProcessing, RunStatus.Completed, 3),
+            (WorkType.PostFollowUpCapture, RunStatus.Failed, 1), (WorkType.PostFollowUpCapture, RunStatus.Completed, 2), (WorkType.PostContentProcessing, RunStatus.Completed, 3),
         })
             await FinishRunAsync(Value(await Runs.StartAsync(pipeline.Id, kind)), status, noon.AddMinutes(minutes));
 
-        await FinishRunAsync(Value(await Runs.StartAsync(pipeline.Id, WorkKind.PostPreviewCapture)), RunStatus.Completed,
+        await FinishRunAsync(Value(await Runs.StartAsync(pipeline.Id, WorkType.PostPreviewCapture)), RunStatus.Completed,
             noon.AddDays(-PostSourceSummaryRules.Days));
         Value(await Posts.SaveCaptureAsync(context.PostSource.Id, null, Capture(context, "one"), Envelope("One")));
         Value(await Posts.SaveCaptureAsync(context.PostSource.Id, null, Capture(context, "two"), Envelope("Two")));
@@ -994,7 +995,7 @@ public abstract class PostSourceOverviewBrokerConformance
         var days = Value(await Overview.GetSummaryAsync(context.PostSource.Id)).Days;
 
         days.Select(value => value.Day).Should().Equal(day, today);
-        days[0].Runs.Should().BeEquivalentTo(new Dictionary<WorkKind, int> { [WorkKind.PostPreviewCapture] = 1, [WorkKind.PostFollowUpCapture] = 2, [WorkKind.PostContentProcessing] = 1 });
+        days[0].Runs.Should().BeEquivalentTo(new Dictionary<WorkType, int> { [WorkType.PostPreviewCapture] = 1, [WorkType.PostFollowUpCapture] = 2, [WorkType.PostContentProcessing] = 1 });
         days[0].Should().Match<PostSourceDayActivityModel>(value => value.Failed == 1 && value.NewPosts == 0);
         days[1].Runs.Should().BeEmpty();
         days[1].Should().Match<PostSourceDayActivityModel>(value => value.Failed == 0 && value.NewPosts == 2);
@@ -1003,7 +1004,7 @@ public abstract class PostSourceOverviewBrokerConformance
     private async Task<PipelineModel> StagedPipelineAsync(Context context) => Value(await Registry.DeclarePipelineAsync(new PipelineDeclaration
     {
         PostSourceId = context.PostSource.Id, Name = "Whole site",
-        Schedules = [new() { Kind = WorkKind.PostFollowUpCapture, Mode = ScheduleMode.Interval, Every = TimeSpan.FromHours(1), Stage = new() { BatchSize = 50 } }],
+        Schedules = [new() { Type = WorkType.PostFollowUpCapture, ModeType = ScheduleModeType.Interval, Every = TimeSpan.FromHours(1), Stage = new() { BatchSize = 50 } }],
     }));
 
     private async Task<Context> ContextAsync()
@@ -1019,8 +1020,8 @@ public abstract class PostSourceOverviewBrokerConformance
     {
         var source = Value(await Declarer.DeclarePostSourceAsync(new PostSourceRegistration
         {
-            Family = PostSourceFamily.Site, PostPublisherId = await Declarer.PublisherIdAsync(handle), Handle = handle,
-            Posture = PostSourcePosture.OwnFetch,
+            Spec = PostSourceSpecs.FromLegacy(PostSourceFamily.Site, handle),
+            PostPublisherId = await Declarer.PublisherIdAsync(handle),
         }));
         ownPostSources.Add(source.Id);
         return source;
@@ -1036,8 +1037,8 @@ public abstract class PostSourceOverviewBrokerConformance
         Limits = new PipelineLimits { MaxPages = 5 },
         Schedules =
         [
-            new ScheduleDeclaration { Kind = WorkKind.Capture, Mode = ScheduleMode.Interval, Every = TimeSpan.FromHours(6) },
-            new ScheduleDeclaration { Kind = WorkKind.Check, Mode = ScheduleMode.Interval, Every = TimeSpan.FromDays(1) },
+            new ScheduleDeclaration { Type = WorkType.Capture, ModeType = ScheduleModeType.Interval, Every = TimeSpan.FromHours(6) },
+            new ScheduleDeclaration { Type = WorkType.Check, ModeType = ScheduleModeType.Interval, Every = TimeSpan.FromDays(1) },
         ],
     }));
 
@@ -1058,7 +1059,7 @@ public abstract class PostSourceOverviewBrokerConformance
 
     private static PostEnvelope Envelope(string title) => new()
     {
-        Title = title, Text = title, Kind = PostKind.Event,
+        Title = title, Text = title, Type = PostType.Event,
         Extraction = new ExtractionStamp { NormVersion = "test@1", RulesVersion = "test@1" },
     };
 

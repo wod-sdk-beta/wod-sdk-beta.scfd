@@ -8,5 +8,5 @@ public interface IPostSourceCategoryCatalog
     /// <summary>Returns the source's category tree without performing network I/O.</summary>
     /// <param name="source">The source whose categories are read.</param>
     /// <returns>The tree, validated when it was loaded.</returns>
-    SourceCategoryTree Categories(PostSourceModel source);
+    ExternalCategoryTree Categories(PostSourceModel source);
 }

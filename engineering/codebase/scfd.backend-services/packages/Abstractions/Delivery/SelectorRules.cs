@@ -24,7 +24,7 @@ public static partial class SelectorRules
     /// <summary>Holds the most excluded domain keys a selector names.</summary>
     public const int MaxExcludeDomains = 50;
 
-    /// <summary>Holds the most excluded timeframes a selector names; one per <see cref="PostTimeframe"/>.</summary>
+    /// <summary>Holds the most excluded timeframes a selector names; one per <see cref="PostTimeframeType"/>.</summary>
     public const int MaxExcludeTimeframes = 5;
 
     /// <summary>Holds the most refs in a selector's include list, and in its exclude list.</summary>
@@ -111,7 +111,7 @@ public static partial class SelectorRules
 
         foreach (var timeframe in excludeTimeframes)
             if (!Enum.IsDefined(timeframe))
-                return $"Timeframe '{timeframe}' is not one of {Names<PostTimeframe>()}.";
+                return $"Timeframe '{timeframe}' is not one of {Names<PostTimeframeType>()}.";
 
         var sources = selector.PostSources;
 
@@ -196,10 +196,10 @@ public static partial class SelectorRules
         selector.SubjectTypes.Count > 0 || selector.Domains.Count > 0 || selector.Topics.Count > 0
         || selector.ExcludeDomains.Count > 0 || selector.ExcludeTopics.Count > 0 || selector.ExcludeTimeframes.Count > 0;
 
-    /// <summary>Tells whether a tag is a Layer 1 answer a selector judges: tier <see cref="ExtractionTier.SmallModel"/> for the
-    /// model's, and tier <see cref="ExtractionTier.Rules"/> for the tags a source section implies (<c>section-implied@1</c>).</summary>
+    /// <summary>Tells whether a tag is a Layer 1 answer a selector judges: tier <see cref="ExtractionTierLevel.SmallModel"/> for the
+    /// model's, and tier <see cref="ExtractionTierLevel.Rules"/> for the tags a source section implies (<c>section-implied@1</c>).</summary>
     /// <param name="tag">The envelope's tag.</param>
-    public static bool IsAnswerTag(PostTag tag) => tag.Tier is ExtractionTier.SmallModel or ExtractionTier.Rules;
+    public static bool IsAnswerTag(PostTag tag) => tag.TierLevel is ExtractionTierLevel.SmallModel or ExtractionTierLevel.Rules;
 
     private static string? ValidateRefs(IReadOnlyList<SelectorPostSourceRef> refs, string list, bool exclude)
     {

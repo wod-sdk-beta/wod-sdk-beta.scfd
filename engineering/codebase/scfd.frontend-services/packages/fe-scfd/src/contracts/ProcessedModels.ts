@@ -1,18 +1,18 @@
-import type { SubjectRole } from './SubjectModels';
-import type { PostState } from './EngineModels';
+import type { SubjectRoleType } from './SubjectModels';
+import type { PostStatus } from './EngineModels';
 import type { ListingSpaceSummary } from './ListingModels';
 import type { PostSourceFilteredPage, PostSourcePostQuery } from './PostSourcePostQuery';
-import type { PostKind } from './WireVocabularies';
+import type { PostType } from './WireVocabularies';
 import {
-  type AiFailureReason,
+  type AiFailureReasonType,
   type CallErrorKind,
   type CallOutcome,
-  DateCertainty,
-  DatePrecision,
+  DateCertaintyType,
+  DatePrecisionLevel,
   type ExtractionStatus,
-  ExtractionUseCase,
-  type PostTimeframe,
-  type ProcessingPass,
+  ExtractionUseCaseType,
+  type PostTimeframeType,
+  type ProcessingPassType,
 } from './WireVocabularies';
 
 /** Defines the subject types a `post-tags` answer names. */
@@ -69,7 +69,7 @@ export interface ProcessedFlagModel {
 export interface ProcessedTagsModel {
   /** `done`, `failed` or `unavailable`. */
   readonly status: ExtractionStatus;
-  readonly error?: AiFailureReason;
+  readonly errorType?: AiFailureReasonType;
   /** Whether the answer is about the post's current title and text. */
   readonly isCurrent: boolean;
   readonly subjectType?: ProcessedSubjectType;
@@ -78,7 +78,7 @@ export interface ProcessedTagsModel {
   readonly topics: readonly string[];
   readonly about?: string;
   /** `upcoming`, `ongoing`, `past`, `evergreen` or `unsure`. */
-  readonly timeframe?: PostTimeframe;
+  readonly timeframeType?: PostTimeframeType;
   readonly titleEn?: string;
   readonly confidence?: number;
   readonly flags: readonly ProcessedFlagModel[];
@@ -90,9 +90,9 @@ export interface ProcessedOccurrenceModel {
   readonly starts?: string;
   readonly ends?: string;
   /** `year`, `month`, `day`, `hour` or `minute`. */
-  readonly precision?: DatePrecision;
+  readonly precisionLevel?: DatePrecisionLevel;
   /** `stated` or `estimated`. */
-  readonly certainty?: DateCertainty;
+  readonly certaintyType?: DateCertaintyType;
 }
 
 /** Mirrors `ProcessedPriceModel`: a stated price; `label` is the period of a rent. */
@@ -100,7 +100,7 @@ export interface ProcessedPriceModel {
   readonly amount?: number;
   readonly currency?: string;
   readonly label?: string;
-  readonly basis?: string;
+  readonly basisType?: string;
 }
 
 /** Mirrors `ProcessedEventSummary`: the parts of an `extract-event` answer a card shows. */
@@ -112,9 +112,9 @@ export interface ProcessedEventSummary {
   readonly venue?: string;
   readonly city?: string;
   readonly country?: string;
-  readonly format?: string;
+  readonly formatType?: string;
   /** `free`, `ticketed`, `application` or `unknown`. */
-  readonly access?: string;
+  readonly accessType?: string;
   readonly prices: readonly ProcessedPriceModel[];
   readonly status?: string;
   /** Language tags stated for the event itself. */
@@ -125,7 +125,7 @@ export interface ProcessedEventSummary {
 export interface ProcessedListingSummary {
   /** `sale`, `rent`, `service` or `unsure`. */
   readonly offerType?: string;
-  readonly propertyKind?: string;
+  readonly propertyType?: string;
   readonly space?: ListingSpaceSummary;
   readonly price?: ProcessedPriceModel;
   readonly rooms?: number;
@@ -141,11 +141,11 @@ export interface ProcessedListingSummary {
 /** Mirrors `ProcessedExtractionModel`: a post's extraction answer about the same content as its tags. */
 export interface ProcessedExtractionModel {
   /** `extract-event` or `extract-listing`. */
-  readonly useCase: ExtractionUseCase;
+  readonly useCaseType: ExtractionUseCaseType;
   readonly status: ExtractionStatus;
-  readonly error?: AiFailureReason;
+  readonly errorType?: AiFailureReasonType;
   /** `announcement`, `update`, `report`, `mention` or `unsure`. */
-  readonly role?: SubjectRole;
+  readonly roleType?: SubjectRoleType;
   readonly event?: ProcessedEventSummary;
   readonly listing?: ProcessedListingSummary;
   readonly flags: readonly ProcessedFlagModel[];
@@ -159,10 +159,10 @@ export interface PostSourceProcessedPostModel {
   readonly url?: string;
   readonly revision: number;
   readonly firstSeenAt: string;
-  /** The post's `PostKind`, such as `event` or `news`; omitted by an older host. */
-  readonly kind?: PostKind;
+  /** The post's `PostType`, such as `event` or `news`; omitted by an older host. */
+  readonly type?: PostType;
   /** The post's rolled-up existence state, such as `live`. */
-  readonly state: PostState;
+  readonly status: PostStatus;
   /** When the post itself was published at its source; omitted when its reader cannot tell. */
   readonly postedAt?: string;
   /** The locale of the source's post link, or the post's extracted language. */
@@ -185,7 +185,7 @@ export interface ProcessedEvidenceModel {
   /** The value in short words, for a field the extraction summary does not carry; absent for a date or a price. */
   readonly value?: string;
   /** `stated` or `estimated` for an occurrence, `present`, `absent` or `conflict` for a rental term. */
-  readonly certainty?: string;
+  readonly certaintyType?: string;
   /** The quotes copied from the post, one per claim. */
   readonly quotes: readonly string[];
 }
@@ -193,10 +193,10 @@ export interface ProcessedEvidenceModel {
 /** Mirrors `ProcessedPassModel`: one AI pass over a post, with the inference it ran as. */
 export interface ProcessedPassModel {
   /** `post-tags`, `extract-event` or `extract-listing`. */
-  readonly pass: ProcessingPass;
+  readonly passType: ProcessingPassType;
   /** `done`, `failed` or `unavailable`. */
   readonly status: ExtractionStatus;
-  readonly error?: AiFailureReason;
+  readonly errorType?: AiFailureReasonType;
   /** The AI module's inference id the answer ran as — its run in the inference log. */
   readonly inferenceId?: string;
   readonly answer: ProcessedAnswerModel;

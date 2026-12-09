@@ -28,7 +28,7 @@ public sealed record BirBirSourceFields
     /// <summary>Gets the source URL in the language it was read in.</summary>
     [MaxLength(UrlLimit)] public required string Url { get; init; }
     /// <summary>Gets the language of the page, when known.</summary>
-    public BirBirLocale? Locale { get; init; }
+    public BirBirLocaleType? LocaleType { get; init; }
     /// <summary>Gets the published title.</summary>
     [MaxLength(TitleLimit)] public required string Title { get; init; }
     /// <summary>Gets the description supplied by the source, which may be an excerpt.</summary>
@@ -38,15 +38,15 @@ public sealed record BirBirSourceFields
     /// <summary>Gets the listed numeric amount in the stated currency.</summary>
     public decimal? PriceAmount { get; init; }
     /// <summary>Gets the supported currency codes observed on the source.</summary>
-    public BirBirCurrency? Currency { get; init; }
+    public BirBirCurrencyType? CurrencyType { get; init; }
     /// <summary>Gets the transaction category from the listing's route.</summary>
-    public BirBirTransaction Transaction { get; init; } = BirBirTransaction.Rent;
+    public BirBirTransactionType TransactionType { get; init; } = BirBirTransactionType.Rent;
     /// <summary>Gets the property category from the listing's route.</summary>
     public BirBirPropertyType PropertyType { get; init; } = BirBirPropertyType.Apartment;
     /// <summary>Gets the condition declared by BirBir, if recognized.</summary>
-    public BirBirCondition? Condition { get; init; }
+    public BirBirConditionType? ConditionType { get; init; }
     /// <summary>Gets the listing availability declared by BirBir, if recognized.</summary>
-    public BirBirAvailability? Availability { get; init; }
+    public BirBirAvailabilityType? AvailabilityType { get; init; }
     /// <summary>Gets the advertised square metres.</summary>
     public decimal? AreaSquareMetres { get; init; }
     /// <summary>Gets the published room label, which can include names such as studio.</summary>
@@ -98,8 +98,8 @@ public sealed record BirBirSourceFields
     public JsonElement ToEnvelope(string parserVersion) =>
         JsonSerializer.SerializeToElement(new NativeEnvelope(Schema, parserVersion, this), Wire);
 
-    internal static BirBirLocale LocaleOf(Uri url) =>
-        url.AbsolutePath.StartsWith("/uz/", StringComparison.Ordinal) ? BirBirLocale.Uz : BirBirLocale.Ru;
+    internal static BirBirLocaleType LocaleOf(Uri url) =>
+        url.AbsolutePath.StartsWith("/uz/", StringComparison.Ordinal) ? BirBirLocaleType.Uz : BirBirLocaleType.Ru;
 
     /// <summary>Checks the canonical form of an imported rental URL against its original ID.</summary>
     public static bool IsListingMatch(Uri uri, string id)
@@ -126,7 +126,7 @@ public sealed record BirBirSourceFields
         return new()
         {
             ExternalId = id, Url = url, Title = ReadText(title, TitleLimit)!,
-            Locale = LocaleOf(new Uri(url)),
+            LocaleType = LocaleOf(new Uri(url)),
             Description = ReadText(description, DescriptionLimit), PriceText = ReadText(priceText, PriceTextLimit),
             City = ReadText(city, LabelLimit), District = ReadText(district, LabelLimit), SellerName = ReadText(sellerName, LabelLimit),
             PostedAtText = published?.ToString("O"), PublishedAtUtc = published, Attributes = nativeAttributes, ImageUrls = images,
@@ -183,7 +183,7 @@ public sealed record BirBirSourceFields
 }
 
 /// <summary>The languages supported by the rental reader.</summary>
-public enum BirBirLocale
+public enum BirBirLocaleType
 {
     /// <summary>Russian.</summary>
     Ru,
@@ -192,7 +192,7 @@ public enum BirBirLocale
 }
 
 /// <summary>Currency codes observed in BirBir's apartment rental listing data.</summary>
-public enum BirBirCurrency
+public enum BirBirCurrencyType
 {
     /// <summary>Uzbekistani som.</summary>
     [JsonStringEnumMemberName("UZS")]
@@ -203,7 +203,7 @@ public enum BirBirCurrency
 }
 
 /// <summary>The supported transaction category.</summary>
-public enum BirBirTransaction
+public enum BirBirTransactionType
 {
     /// <summary>Rent, without a source-declared rental period.</summary>
     Rent,
@@ -217,7 +217,7 @@ public enum BirBirPropertyType
 }
 
 /// <summary>Condition codes declared in the listing's structured data.</summary>
-public enum BirBirCondition
+public enum BirBirConditionType
 {
     /// <summary>New.</summary>
     New,
@@ -226,7 +226,7 @@ public enum BirBirCondition
 }
 
 /// <summary>Availability codes declared in the listing's structured data.</summary>
-public enum BirBirAvailability
+public enum BirBirAvailabilityType
 {
     /// <summary>The listing declares the offer available.</summary>
     InStock,

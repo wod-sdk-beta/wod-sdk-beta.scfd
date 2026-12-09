@@ -5,7 +5,7 @@ import { Button, ButtonVariant } from '@wow-two-beta/fe/presentation/actions';
 import { FilterSummary, SearchInput, SearchInputShape } from '@wow-two-beta/fe/presentation/forms';
 import { Tooltip } from '@wow-two-beta/fe/presentation/overlays';
 import { CoarseHitArea, Size, FocusRing } from '@wow-two-beta/fe/foundation/styles';
-import { type RunModel, PipelineState } from '../../contracts';
+import { type RunModel, PipelineStatus } from '../../contracts';
 
 import ConsoleLink from './ConsoleLink.vue';
 import RunFacts from './RunFacts.vue';
@@ -63,7 +63,7 @@ const pipelines = computed(() => {
       const active = activeRun(runs);
       const label = session.pipelineLabel(pipeline);
       const stages = StageOrder.map((kind) => {
-        const run = runs.find((item) => item.kind === kind);
+        const run = runs.find((item) => item.type === kind);
         const at = run ? movedAt(run) : undefined;
         return {
           kind,
@@ -85,12 +85,12 @@ const pipelines = computed(() => {
           [runs[0], ...stages.map((stage) => stage.run)].some((run) => !!run && isFailedRun(run)) || !!pipeline.autoOff,
         autoOff: pipeline.autoOff ? { ...autoOffWords(pipeline.autoOff), runId: pipeline.autoOff.runId } : undefined,
         state:
-          pipeline.state === PipelineState.Active
+          pipeline.status === PipelineStatus.Active
             ? undefined
-            : pipeline.state === PipelineState.PendingApproval
+            : pipeline.status === PipelineStatus.PendingApproval
               ? 'pending approval'
-              : pipeline.state,
-        next: pipeline.state === PipelineState.Active ? nextAutomaticSchedule(pipeline.schedules) : undefined,
+              : pipeline.status,
+        next: pipeline.status === PipelineStatus.Active ? nextAutomaticSchedule(pipeline.schedules) : undefined,
       };
     })
     .sort(
@@ -238,7 +238,7 @@ async function retry(pipelineId: string) {
               <td class="px-4 py-3 sm:px-5">
                 <div class="grid min-w-0 gap-1.5">
                   <div v-if="row.state || row.read === ReadState.Stale" class="flex flex-wrap gap-1.5">
-                    <InertPill v-if="row.state" v-bind="{ 'data-pipeline-state': row.pipeline.state }">
+                    <InertPill v-if="row.state" v-bind="{ 'data-pipeline-state': row.pipeline.status }">
                       {{ row.state }}
                     </InertPill>
                     <InertPill
@@ -254,20 +254,20 @@ async function retry(pipelineId: string) {
                   </div>
                   <div v-if="row.active">
                     <div class="flex flex-wrap items-center gap-x-2 gap-y-1">
-                      <Tooltip :content="WorkLabels[row.active.kind]" :open-delay="200">
+                      <Tooltip :content="WorkLabels[row.active.type]" :open-delay="200">
                         <span
                           class="relative rounded font-medium"
                           :class="[CoarseHitArea.After, FocusRing.Default]"
                           v-bind="{
                             tabindex: 0,
-                            'data-run-stage': row.active.kind,
+                            'data-run-stage': row.active.type,
                           }"
                         >
-                          <template v-if="WorkInitials[row.active.kind]">
-                            <span aria-hidden="true">{{ WorkInitials[row.active.kind] }}</span>
-                            <span class="sr-only">{{ WorkLabels[row.active.kind] }}</span>
+                          <template v-if="WorkInitials[row.active.type]">
+                            <span aria-hidden="true">{{ WorkInitials[row.active.type] }}</span>
+                            <span class="sr-only">{{ WorkLabels[row.active.type] }}</span>
                           </template>
-                          <template v-else>{{ WorkLabels[row.active.kind] }}</template>
+                          <template v-else>{{ WorkLabels[row.active.type] }}</template>
                         </span>
                       </Tooltip>
                       <InertPill :variant="RunTones[row.active.status]">
@@ -326,20 +326,20 @@ async function retry(pipelineId: string) {
               </td>
               <td class="hidden px-5 py-3 md:table-cell">
                 <div v-if="row.next" class="font-medium">
-                  <Tooltip :content="WorkLabels[row.next.kind]" :open-delay="200">
+                  <Tooltip :content="WorkLabels[row.next.type]" :open-delay="200">
                     <span
                       class="relative rounded"
                       :class="[CoarseHitArea.After, FocusRing.Default]"
                       v-bind="{
                         tabindex: 0,
-                        'data-next-stage': row.next.kind,
+                        'data-next-stage': row.next.type,
                       }"
                     >
-                      <template v-if="WorkInitials[row.next.kind]">
-                        <span aria-hidden="true">{{ WorkInitials[row.next.kind] }}</span>
-                        <span class="sr-only">{{ WorkLabels[row.next.kind] }}</span>
+                      <template v-if="WorkInitials[row.next.type]">
+                        <span aria-hidden="true">{{ WorkInitials[row.next.type] }}</span>
+                        <span class="sr-only">{{ WorkLabels[row.next.type] }}</span>
                       </template>
-                      <template v-else>{{ WorkLabels[row.next.kind] }}</template>
+                      <template v-else>{{ WorkLabels[row.next.type] }}</template>
                     </span>
                   </Tooltip>
                   · {{ clockOf(row.next.nextDueAtUtc) }}

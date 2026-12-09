@@ -5,7 +5,7 @@ using WoW.Two.Sdk.Beta.Be.Foundation.Serialization;
 using WoW.Two.Sdk.Beta.Be.Scfd.Extraction;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module.Extraction;
 using WoW.Two.Sdk.Beta.Be.Scfd.Pipelines;
-using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
+using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostSources.Enums;
 using WoW.Two.Sdk.Beta.Be.ScfdAdapters.Joymee;
 
 namespace ListingReplay;
@@ -53,7 +53,7 @@ internal static class ListingInputs
 				string? subregion = Text(row, "subregion");
 				yield return new PostEnvelope
 				{
-					Kind = PostKind.Listing,
+					Type = PostType.Listing,
 					Title = Text(row, "title"),
 					Text = Text(row, "description"),
 					Extras = new Dictionary<string, JsonElement>
@@ -109,7 +109,7 @@ internal static class ListingInputs
 	{
 		var reader = new JoymeeCaptureReader();
 		var extractor = new RulesPostExtractor(ReplayReport.Maps);
-		var request = new ExtractionRequest { Family = PostSourceFamily.Site, Ai = AiMode.Off };
+		var request = new ExtractionRequest { Family = PostSourceFamily.Site, AiModeType = AiModeType.Off };
 		int rowNumber = 0;
 		foreach (JsonElement row in Rows(file, JoymeeName))
 		{

@@ -78,7 +78,7 @@ internal static partial class PostgresPostSourceOverviewReadRepository
             Items = [.. page.Items.Select(item => items[item.PostId]).Select(post => post with
             {
                 PublisherCategory = selection.CategoryLabel(post),
-                EventTiming = selection.Timing(post),
+                EventTimingType = selection.Timing(post),
             })],
         };
     }
@@ -91,8 +91,8 @@ internal static partial class PostgresPostSourceOverviewReadRepository
         {
             PostId = reader.GetGuid(0),
             Title = reader.IsDBNull(1) || string.IsNullOrWhiteSpace(reader.GetString(1)) ? url : reader.GetString(1),
-            Kind = StoredKind(reader.GetString(2)),
-            State = Enum.Parse<PostState>(reader.GetString(3), true),
+            Type = StoredKind(reader.GetString(2)),
+            Status = Enum.Parse<PostStatus>(reader.GetString(3), true),
             Revision = reader.GetInt32(4),
             FirstSeenAt = reader.GetFieldValue<DateTimeOffset>(5),
             LastUpdatedAt = reader.GetFieldValue<DateTimeOffset>(6),
@@ -121,7 +121,7 @@ internal static partial class PostgresPostSourceOverviewReadRepository
         if (source is null || ListingSchemaMapper.ReadOrProject(source, listingMaps, url) is not { } listing) return null;
 
         var offer = listing.Offers.FirstOrDefault();
-        return new(listing.Property.Kind, listing.Unit.Rooms, listing.Unit.TotalAreaM2, listing.Unit.Floor,
-            listing.Unit.BuildingFloors, listing.Place?.City, listing.Place?.District, offer?.Transaction, offer?.Period, offer?.Price);
+        return new(listing.Property.Type, listing.Unit.Rooms, listing.Unit.TotalAreaM2, listing.Unit.Floor,
+            listing.Unit.BuildingFloors, listing.Place?.City, listing.Place?.District, offer?.TransactionType, offer?.PeriodType, offer?.Price);
     }
 }

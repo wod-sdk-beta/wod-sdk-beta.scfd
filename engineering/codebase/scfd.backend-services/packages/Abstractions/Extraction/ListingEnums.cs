@@ -1,7 +1,7 @@
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Extraction;
 
 /// <summary>Refers to the property kind.</summary>
-public enum ListingPropertyKind
+public enum ListingPropertyType
 {
     /// <summary>Apartment.</summary>
     Apartment,
@@ -30,7 +30,7 @@ public enum ListingPropertyKind
 }
 
 /// <summary>Refers to the segment in which the property is offered.</summary>
-public enum ListingMarketSegment
+public enum ListingMarketSegmentType
 {
     /// <summary>New construction.</summary>
     NewBuild,
@@ -41,7 +41,7 @@ public enum ListingMarketSegment
 }
 
 /// <summary>Refers to a published construction label.</summary>
-public enum ListingConstruction
+public enum ListingConstructionType
 {
     /// <summary>Brick.</summary>
     Brick,
@@ -58,7 +58,7 @@ public enum ListingConstruction
 }
 
 /// <summary>Refers to the finish stage.</summary>
-public enum ListingFinishing
+public enum ListingFinishingType
 {
     /// <summary>Rough or shell finish.</summary>
     Shell,
@@ -71,7 +71,7 @@ public enum ListingFinishing
 }
 
 /// <summary>Refers to the publisher’s renovation descriptor.</summary>
-public enum ListingRenovation
+public enum ListingRenovationType
 {
     /// <summary>Publisher-described European renovation.</summary>
     Euro,
@@ -86,7 +86,7 @@ public enum ListingRenovation
 }
 
 /// <summary>Refers to what furnishing is offered with the unit.</summary>
-public enum ListingFurnishing
+public enum ListingFurnishingType
 {
     /// <summary>Unfurnished.</summary>
     Unfurnished,
@@ -99,7 +99,7 @@ public enum ListingFurnishing
 }
 
 /// <summary>Refers to how the bathroom and toilet are arranged.</summary>
-public enum ListingBathroomArrangement
+public enum ListingBathroomArrangementType
 {
     /// <summary>Separate.</summary>
     Separate,
@@ -110,7 +110,7 @@ public enum ListingBathroomArrangement
 }
 
 /// <summary>Refers to the unit’s layout style.</summary>
-public enum ListingLayout
+public enum ListingLayoutType
 {
     /// <summary>Studio.</summary>
     Studio,
@@ -125,7 +125,7 @@ public enum ListingLayout
 }
 
 /// <summary>Refers to how the rooms connect.</summary>
-public enum ListingRoomConnectivity
+public enum ListingRoomConnectivityType
 {
     /// <summary>Separate.</summary>
     Separate,
@@ -138,7 +138,7 @@ public enum ListingRoomConnectivity
 }
 
 /// <summary>Refers to the offered transaction.</summary>
-public enum ListingTransaction
+public enum ListingTransactionType
 {
     /// <summary>Rent.</summary>
     Rent,
@@ -151,7 +151,7 @@ public enum ListingTransaction
 }
 
 /// <summary>Refers to the unit of a stated rent period.</summary>
-public enum ListingPeriod
+public enum ListingPeriodType
 {
     /// <summary>Hour.</summary>
     Hour,
@@ -168,7 +168,7 @@ public enum ListingPeriod
 }
 
 /// <summary>Refers to the role of a published construction year.</summary>
-public enum ListingBuildYearRole
+public enum ListingBuildYearRoleType
 {
     /// <summary>Built.</summary>
     Built,
@@ -179,7 +179,7 @@ public enum ListingBuildYearRole
 }
 
 /// <summary>Refers to where a listing feature is found.</summary>
-public enum ListingFeatureScope
+public enum ListingFeatureScopeType
 {
     /// <summary>Unit.</summary>
     Unit,
@@ -192,7 +192,7 @@ public enum ListingFeatureScope
 }
 
 /// <summary>Refers to the marketplace account class.</summary>
-public enum ListingAccountClass
+public enum ListingAccountClassType
 {
     /// <summary>Business.</summary>
     Business,

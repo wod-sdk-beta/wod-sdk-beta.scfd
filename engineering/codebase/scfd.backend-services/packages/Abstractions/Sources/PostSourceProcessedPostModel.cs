@@ -26,11 +26,11 @@ public sealed record PostSourceProcessedPostModel
     /// <summary>Gets when the post was first captured (UTC).</summary>
     public required DateTimeOffset FirstSeenAt { get; init; }
 
-    /// <summary>Gets what the post is; <see cref="PostKind.Other"/> when extraction named no kind.</summary>
-    public PostKind Kind { get; init; } = PostKind.Other;
+    /// <summary>Gets what the post is; <see cref="PostType.Other"/> when extraction named no kind.</summary>
+    public PostType Type { get; init; } = PostType.Other;
 
     /// <summary>Gets the post's rolled-up existence state.</summary>
-    public required PostState State { get; init; }
+    public required PostStatus Status { get; init; }
 
     /// <summary>Gets when the post went gone at the source; null while it is live.</summary>
     public DateTimeOffset? GoneAt { get; init; }
@@ -63,7 +63,7 @@ public sealed record ProcessedTagsModel
     public required ExtractionStatus Status { get; init; }
 
     /// <summary>Gets why a failed or unavailable answer has no tags.</summary>
-    public AiFailureReason? Error { get; init; }
+    public AiFailureReasonType? ErrorType { get; init; }
 
     /// <summary>Gets whether the answer is about the post's current title and text.</summary>
     public bool IsCurrent { get; init; }
@@ -82,7 +82,7 @@ public sealed record ProcessedTagsModel
 
     /// <summary>Gets when the post's subject happens: <c>upcoming</c>, <c>ongoing</c>, <c>past</c>, <c>evergreen</c> or
     /// <c>unsure</c>.</summary>
-    public PostTimeframe? Timeframe { get; init; }
+    public PostTimeframeType? TimeframeType { get; init; }
 
     /// <summary>Gets the title in English.</summary>
     public string? TitleEn { get; init; }
@@ -145,18 +145,18 @@ public sealed record ProcessedAnswerModel
 public sealed record ProcessedExtractionModel
 {
     /// <summary>Gets the use case: <c>extract-event</c> or <c>extract-listing</c>.</summary>
-    [JsonConverter(typeof(KebabCaseEnumConverter<ExtractionUseCase>))]
-    public required ExtractionUseCase UseCase { get; init; }
+    [JsonConverter(typeof(KebabCaseEnumConverter<ExtractionUseCaseType>))]
+    public required ExtractionUseCaseType UseCaseType { get; init; }
 
     /// <summary>Gets the answer's status: <c>done</c>, <c>failed</c> or <c>unavailable</c>.</summary>
     public required ExtractionStatus Status { get; init; }
 
     /// <summary>Gets why a failed or unavailable answer has no summary.</summary>
-    public AiFailureReason? Error { get; init; }
+    public AiFailureReasonType? ErrorType { get; init; }
 
     /// <summary>Gets what the post does for its subject: <c>announcement</c>, <c>update</c>, <c>report</c>,
     /// <c>mention</c> or <c>unsure</c>.</summary>
-    public SubjectRole? Role { get; init; }
+    public SubjectRoleType? RoleType { get; init; }
 
     /// <summary>Gets the event summary of a done <c>extract-event</c> answer.</summary>
     public ProcessedEventSummary? Event { get; init; }
@@ -196,10 +196,10 @@ public sealed record ProcessedEventSummary
     public string? Country { get; init; }
 
     /// <summary>Gets the format, such as <c>runway</c> or <c>trade-fair</c>.</summary>
-    public string? Format { get; init; }
+    public string? FormatType { get; init; }
 
     /// <summary>Gets how one gets in: <c>free</c>, <c>ticketed</c>, <c>application</c> or <c>unknown</c>.</summary>
-    public string? Access { get; init; }
+    public string? AccessType { get; init; }
 
     /// <summary>Gets the stated prices.</summary>
     public IReadOnlyList<ProcessedPriceModel> Prices { get; init; } = [];
@@ -214,9 +214,9 @@ public sealed record ProcessedEventSummary
 /// <summary>Represents one run of an event as an extraction answer states it.</summary>
 /// <param name="Starts">The first date.</param>
 /// <param name="Ends">The last date, when stated.</param>
-/// <param name="Precision">The finest unit stated: <c>year</c>, <c>month</c>, <c>day</c>, <c>hour</c> or <c>minute</c>.</param>
-/// <param name="Certainty">Whether the post <c>stated</c> the dates or the model <c>estimated</c> them.</param>
-public sealed record ProcessedOccurrenceModel(string? Starts, string? Ends, string? Precision, string? Certainty);
+/// <param name="PrecisionLevel">The finest unit stated: <c>year</c>, <c>month</c>, <c>day</c>, <c>hour</c> or <c>minute</c>.</param>
+/// <param name="CertaintyType">Whether the post <c>stated</c> the dates or the model <c>estimated</c> them.</param>
+public sealed record ProcessedOccurrenceModel(string? Starts, string? Ends, string? PrecisionLevel, string? CertaintyType);
 
 /// <summary>Represents a stated price.</summary>
 /// <param name="Amount">The amount; none for a price stated without one.</param>
@@ -225,11 +225,11 @@ public sealed record ProcessedOccurrenceModel(string? Starts, string? Ends, stri
 public sealed record ProcessedPriceModel(decimal? Amount, string? Currency, string? Label)
 {
     /// <summary>Gets the unit basis of an area rate, if the ad states one.</summary>
-    public string? Basis { get; init; }
+    public string? BasisType { get; init; }
 }
 
 /// <summary>Represents the advertised use, level and commercial subtype of the offered space.</summary>
-public sealed record ProcessedListingSpace(string? Use, string? Level, string? CommercialKind);
+public sealed record ProcessedListingSpace(string? UseType, string? Level, string? CommercialType);
 
 /// <summary>Represents the parts of an <c>extract-listing</c> answer a card shows.</summary>
 public sealed record ProcessedListingSummary
@@ -237,8 +237,8 @@ public sealed record ProcessedListingSummary
     /// <summary>Gets the offer type: <c>sale</c>, <c>rent</c>, <c>service</c> or <c>unsure</c>.</summary>
     public string? OfferType { get; init; }
 
-    /// <summary>Gets the kind of property the listing offers.</summary>
-    public string? PropertyKind { get; init; }
+    /// <summary>Gets the type of property the listing offers.</summary>
+    public string? PropertyType { get; init; }
 
     /// <summary>Gets the known facts about how the offered space is used and where it sits in its building.</summary>
     public ProcessedListingSpace? Space { get; init; }

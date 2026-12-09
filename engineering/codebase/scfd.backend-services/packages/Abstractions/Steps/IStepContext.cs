@@ -42,7 +42,7 @@ public interface IStepContext
     /// <summary>Reserves one provider request under the resolved host's durable permission and pace. Use this for
     /// SDK/provider calls that do not pass through SCFD's already-paced HTTP client.</summary>
     /// <param name="cancellationToken">The token that cancels waiting for the shared host.</param>
-    /// <returns>A lease held through the provider response; send only when its outcome is <see cref="FetchOutcome.Ok"/>.</returns>
+    /// <returns>A lease held through the provider response; send only when its outcome is <see cref="FetchOutcomeType.Ok"/>.</returns>
     Task<IPostSourceRequestLease> AcquireRequestAsync(CancellationToken cancellationToken = default)
         => throw new NotSupportedException("This step context does not provide durable request pacing.");
 

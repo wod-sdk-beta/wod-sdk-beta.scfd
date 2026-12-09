@@ -1,6 +1,6 @@
 # SCFD — Backlog
 
-*Last updated: 2026-12-06*
+*Last updated: 2026-12-08*
 
 Every unbuilt item, grouped; top of each group = next. Shipped work lives in [`version-track/`](version-track/).
 Shape: wow-two-ws/conventions/planning/version-track/version-track.md
@@ -34,6 +34,8 @@ Shape: wow-two-ws/conventions/planning/version-track/version-track.md
 ### Iteration 16 — Evidence checks
 
 - [ ] Ability to read utilities inclusion words and partial cues
+- [ ] Ability to audit follow-up captures: count, time and spend per source and check policy, as the denominator for
+  what checks cost (developer, 2026-12-08)
 
 ### Iteration 26 — Generic routes
 
@@ -179,10 +181,12 @@ Shape: wow-two-ws/conventions/planning/version-track/version-track.md
 
 - [ ] Ability to record each blocker at its level in one blocker table
   - [ ] Merge `host_state`, `host_lane` and `host_policies` into one host row
-  - [ ] Move `permission`, `robots_policy` and `posture` off sources: pipeline runs record blockers
+  - [ ] Move `robots_policy` off sources: pipeline runs record blockers (`permission` and `posture` go in v0.4)
 - [ ] Ability to resolve a blocker through its kind's resolvers, opt-in per source
   - [ ] Wire the CAPTCHA solver, the browser renderer, egress switching and account sessions
 - [ ] Add a real browser renderer behind `IBrowserRenderer`
+- [ ] Ability to start each fetch with what worked last time for it, such as a plain fetch or a render, kept
+  in a cache so a fetch reads no row (developer, 2026-12-08)
 - [ ] Ability to prove each resolver against a fake origin that raises its blocker
 - [ ] Ability to pause only the blocked level and read why in the console
 
@@ -191,6 +195,20 @@ Shape: wow-two-ws/conventions/planning/version-track/version-track.md
 - [ ] Ability to detect a source's changed page classes before they corrupt posts
   - [ ] Sample several posts per source and compare which fields each parse fills
   - [ ] Flag a source whose parses still succeed but stop filling a field they used to fill
+
+### Iteration 55 — Cross-publisher dedup
+
+- [ ] Settle dedup across publishers after v0.4: whether their posts merge, and which copy leads (developer,
+  2026-12-08)
+  - Until then the current global dedup stays as it is. The iteration starts with dedup within one publisher,
+    then moves to global.
+  - A fixed per-source authority misleads: a store's own Instagram can advertise another brand.
+  - Weigh the compute a per-post ranking costs.
+
+### Iteration 56 — Product stages
+
+- [ ] Define SCFD's product stages and the one where compatibility starts (developer, 2026-12-08)
+  - Until SCFD is confirmed reliable, breaking changes, data included, need no compatibility path.
 
 ### Verification
 

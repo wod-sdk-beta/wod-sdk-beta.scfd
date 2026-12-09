@@ -79,13 +79,13 @@ public sealed class PostSourceConsoleEndpointTests(ScfdApiFixture fixture)
         var overview = (await DataAsync(await admin.GetAsync($"/api/post-sources/overview"))).EnumerateArray()
             .Single(source => source.GetProperty("postSourceId").GetString() == lane.PostSourceId);
 
-        Keys(overview).Should().BeEquivalentTo("postSourceId", "name", "family", "handle", "postPublisherId", "state", "postSourceState", "permission", "postCount", "processedCount", "newPostsDaily", "sections", "health");
+        Keys(overview).Should().BeEquivalentTo("postSourceId", "name", "family", "handle", "postPublisherId", "status", "postSourceStatus", "permission", "postCount", "processedCount", "newPostsDaily", "sections", "health");
         overview.GetProperty("name").GetString().Should().Be("Afisha.uz");
         overview.GetProperty("family").GetString().Should().Be("site");
-        overview.GetProperty("state").GetString().Should().Be("healthy");
+        overview.GetProperty("status").GetString().Should().Be("healthy");
         overview.GetProperty("newPostsDaily").EnumerateArray().Select(day => day.GetInt32()).Should().HaveCount(14).And.OnlyContain(day => day == 0);
         var section = overview.GetProperty("sections").EnumerateArray().Single();
-        Keys(section).Should().BeEquivalentTo("pipelineId", "name", "url", "isCollecting", "isPaused", "postFollowUpCaptureKind", "captureEvery", "checkEvery", "maxPages",
+        Keys(section).Should().BeEquivalentTo("pipelineId", "name", "url", "isCollecting", "isPaused", "postFollowUpCaptureType", "captureEvery", "checkEvery", "maxPages",
             "posts", "subscribers");
         section.GetProperty("captureEvery").GetString().Should().Be("PT6H");
         section.GetProperty("checkEvery").GetString().Should().Be("P1D");
@@ -101,8 +101,8 @@ public sealed class PostSourceConsoleEndpointTests(ScfdApiFixture fixture)
 
         var posts = (await DataAsync(await admin.GetAsync($"/api/post-sources/{lane.PostSourceId}/posts?limit=10"))).EnumerateArray().Single();
 
-        Keys(posts).Should().BeEquivalentTo("postId", "title", "kind", "state", "revision", "firstSeenAt", "lastUpdatedAt", "url", "imageUrls", "captureFlags");
-        posts.GetProperty("kind").GetString().Should().Be("event");
+        Keys(posts).Should().BeEquivalentTo("postId", "title", "type", "status", "revision", "firstSeenAt", "lastUpdatedAt", "url", "imageUrls", "captureFlags");
+        posts.GetProperty("type").GetString().Should().Be("event");
 
         await ExpectAsync(admin.GetAsync($"/api/post-sources/{lane.PostSourceId}/posts?limit=0"), HttpStatusCode.BadRequest);
         var revision = (await DataAsync(await admin.GetAsync($"/api/posts/{post}/revisions"))).EnumerateArray().Single();
@@ -113,10 +113,10 @@ public sealed class PostSourceConsoleEndpointTests(ScfdApiFixture fixture)
         await ExpectAsync(admin.GetAsync($"/api/posts/{Guid.NewGuid()}/revisions"), HttpStatusCode.NotFound);
 
         var poster = $"https://{lane.Host}/poster.jpg";
-        var pictured = await CaptureAsync(admin, lane, "Exhibition", [new { kind = "video", url = $"https://{lane.Host}/clip.mp4" },
-            new { kind = "image", url = poster, fileRef = "files://stored/poster" }], new
+        var pictured = await CaptureAsync(admin, lane, "Exhibition", [new { type = "video", url = $"https://{lane.Host}/clip.mp4" },
+            new { type = "image", url = poster, fileRef = "files://stored/poster" }], new
             {
-                mentions = new[] { new { text = "Union Hall", kind = "venue" }, new { text = "Tashkent", kind = "city" } },
+                mentions = new[] { new { text = "Union Hall", type = "venue" }, new { text = "Tashkent", type = "city" } },
             });
         var picturedPost = (await DataAsync(await admin.GetAsync($"/api/post-sources/{lane.PostSourceId}/posts"))).EnumerateArray()
             .Single(value => value.GetProperty("postId").GetString() == pictured);
@@ -190,17 +190,17 @@ public sealed class PostSourceConsoleEndpointTests(ScfdApiFixture fixture)
         post.GetProperty("title").GetString().Should().Be("Tashkent Fashion Week");
         post.GetProperty("tags").GetProperty("status").GetString().Should().Be("done");
         post.GetProperty("tags").GetProperty("domains").EnumerateArray().Single().GetProperty("isPrimary").GetBoolean().Should().BeTrue();
-        post.GetProperty("extraction").GetProperty("useCase").GetString().Should().Be("extract-event");
+        post.GetProperty("extraction").GetProperty("useCaseType").GetString().Should().Be("extract-event");
         var quotes = data.GetProperty("evidence").EnumerateArray().ToArray();
         var evidence = quotes.Single(row => row.GetProperty("field").GetString() == "occurrences[0]");
-        Keys(evidence).Should().BeEquivalentTo("field", "certainty", "quotes");
+        Keys(evidence).Should().BeEquivalentTo("field", "certaintyType", "quotes");
         evidence.GetProperty("field").GetString().Should().Be("occurrences[0]");
-        evidence.GetProperty("certainty").GetString().Should().Be("stated");
+        evidence.GetProperty("certaintyType").GetString().Should().Be("stated");
         evidence.GetProperty("quotes").EnumerateArray().Select(quote => quote.GetString()).Should().Equal("held on 21 November");
         quotes.Single(row => row.GetProperty("field").GetString() == "name")
             .GetProperty("quotes").EnumerateArray().Select(quote => quote.GetString()).Should().Equal("Tashkent Fashion Week");
         var passes = data.GetProperty("passes").EnumerateArray().ToList();
-        passes.Select(pass => pass.GetProperty("pass").GetString()).Should().Equal("post-tags", "extract-event");
+        passes.Select(pass => pass.GetProperty("passType").GetString()).Should().Equal("post-tags", "extract-event");
         passes.Should().OnlyContain(pass => pass.GetProperty("status").GetString() == "done"
             && pass.GetProperty("answer").GetProperty("provider").GetString() == "anthropic");
     }
@@ -215,7 +215,7 @@ public sealed class PostSourceConsoleEndpointTests(ScfdApiFixture fixture)
         await connection.OpenAsync();
         await using (var tags = new NpgsqlCommand($$"""
             INSERT INTO scfd.post_tags(post_id,content_hash,revision,prompt_version,model,subject_type,domains,topics,about,
-                timeframe,confidence,title_en,flags,status,created_at)
+                timeframe_type,confidence,title_en,flags,status,created_at)
             SELECT p.id,{{hash}},p.revision,1,'anthropic/claude-haiku-5-5','event',
                 '[{"node":"style-fashion/womens-fashion","primary":true}]'::jsonb,ARRAY['fashion-week']::text[],'a fashion week',
                 'upcoming',0.9,'Tashkent Fashion Week','[]'::jsonb,'done',now()
@@ -240,7 +240,7 @@ public sealed class PostSourceConsoleEndpointTests(ScfdApiFixture fixture)
         extraction.Parameters.AddWithValue("answer", NpgsqlDbType.Jsonb, JsonSerializer.Serialize(new
         {
             name = new { en = "Tashkent Fashion Week", original = (string?)null },
-            occurrences = new[] { new { starts = "2026-11-21", ends = (string?)null, precision = "day", certainty = "stated", evidence = "held on 21 November" } },
+            occurrences = new[] { new { starts = "2026-11-21", ends = (string?)null, precisionLevel = "day", certaintyType = "stated", evidence = "held on 21 November" } },
             place = new { venue = (string?)null, city = "Tashkent", country = (string?)null },
             prices = Array.Empty<object>(),
             registration = new { opens = (object?)null, deadline = (object?)null, link = (string?)null },
@@ -254,8 +254,8 @@ public sealed class PostSourceConsoleEndpointTests(ScfdApiFixture fixture)
         name = "Fashion", scope = new { url = $"https://{lane.Host}/ru/fashion" }, limits,
         schedules = new object[]
         {
-            new { kind = "capture", mode = "interval", every = "PT6H" },
-            new { kind = "check", mode = "interval", every = "P1D" },
+            new { type = "capture", modeType = "interval", every = "PT6H" },
+            new { type = "check", modeType = "interval", every = "P1D" },
         },
     };
 
@@ -270,8 +270,8 @@ public sealed class PostSourceConsoleEndpointTests(ScfdApiFixture fixture)
             postSourceId, name = "Fashion", scope = new { url = $"https://{host}/ru/fashion" }, limits = new { maxPages = 5 },
             schedules = new object[]
             {
-                new { kind = "capture", mode = "interval", every = "PT6H" },
-                new { kind = "check", mode = "interval", every = "P1D" },
+                new { type = "capture", modeType = "interval", every = "PT6H" },
+                new { type = "check", modeType = "interval", every = "P1D" },
             },
         })));
 
@@ -298,7 +298,7 @@ public sealed class PostSourceConsoleEndpointTests(ScfdApiFixture fixture)
             },
             envelope = new
             {
-                schema = "wow2.post.v1", kind = "event", title, text = title, media = media ?? [],
+                schema = "wow2.post.v1", type = "event", title, text = title, media = media ?? [],
                 location,
                 extraction = new { normVersion = "norm@1", rulesVersion = "rules@1" },
             },

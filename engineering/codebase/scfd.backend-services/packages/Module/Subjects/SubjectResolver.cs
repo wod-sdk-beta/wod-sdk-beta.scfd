@@ -87,25 +87,25 @@ internal sealed class SubjectResolver(NpgsqlConnection connection, NpgsqlTransac
         }
 
         var decision = Decide(scored, bound);
-        if (advice is not null && decision.Kind != DecisionKind.Bind
+        if (advice is not null && decision.Type != DecisionType.Bind
             && post.ContentHash.AsSpan().SequenceEqual(advice.ContentHash) && saved.UpdatedAt == advice.AnswerUpdatedAt)
         {
             if (advice.Decision is { Decision: "link", SubjectId: { } id } && !apart.Contains(id)
                 && await ReadConfirmedCandidateAsync(id, advice.SubjectUpdatedAt, ct) is { } candidate)
-                decision = new(DecisionKind.Bind, candidate);
+                decision = new(DecisionType.Bind, candidate);
             else if (advice.Decision.Decision == "create")
-                decision = new(DecisionKind.Create, null);
+                decision = new(DecisionType.Create, null);
             else if (advice.Decision.Decision == "review" || advice.Decision.Decision == "link")
                 return await UnsureAsync(post, EventUseCase, "match", "needs-event-review", advice.Decision.SubjectId, null, ct);
         }
 
-        if (decision.Kind == DecisionKind.Create && role is "mention" or "unsure")
+        if (decision.Type == DecisionType.Create && role is "mention" or "unsure")
             return await UnsureAsync(post, EventUseCase, "match", "mention-without-event", null, null, ct);
-        if (decision.Kind is DecisionKind.Weak or DecisionKind.Ambiguous)
-            return await UnsureAsync(post, EventUseCase, "match", decision.Kind == DecisionKind.Weak ? "weak-match" : "ambiguous",
+        if (decision.Type is DecisionType.Weak or DecisionType.Ambiguous)
+            return await UnsureAsync(post, EventUseCase, "match", decision.Type == DecisionType.Weak ? "weak-match" : "ambiguous",
                 decision.Candidate!.Subject.Id, Confidence(decision.Candidate.Score), ct);
 
-        bool created = decision.Kind == DecisionKind.Create;
+        bool created = decision.Type == DecisionType.Create;
         var subject = created ? NewSubject(post, SubjectConstants.EventType, english ?? original!, domains) : decision.Candidate!.Subject;
         List<OccurrenceEntity> rows = created ? [] : decision.Candidate!.Occurrences;
         var before = created ? null : SubjectEventLog.Take(subject, rows);
@@ -253,11 +253,11 @@ internal sealed class SubjectResolver(NpgsqlConnection connection, NpgsqlTransac
                 .Where(candidate => candidate.Score > 0).ToList();
             var decision = Decide(scored, bound);
 
-            if (decision.Kind is DecisionKind.Weak or DecisionKind.Ambiguous)
-                return await UnsureAsync(post, ListingUseCase, "match", decision.Kind == DecisionKind.Weak ? "weak-match" : "ambiguous",
+            if (decision.Type is DecisionType.Weak or DecisionType.Ambiguous)
+                return await UnsureAsync(post, ListingUseCase, "match", decision.Type == DecisionType.Weak ? "weak-match" : "ambiguous",
                     decision.Candidate!.Subject.Id, Confidence(decision.Candidate.Score), ct);
 
-            if (decision.Kind == DecisionKind.Create)
+            if (decision.Type == DecisionType.Create)
             {
                 created = true;
                 subject = NewSubject(post, SubjectConstants.ListingType, Clean(answer.Title) ?? ad.CategoryPath.LastOrDefault() ?? "Listing", domains);
@@ -505,20 +505,20 @@ internal sealed class SubjectResolver(NpgsqlConnection connection, NpgsqlTransac
             .ThenByDescending(candidate => candidate.Subject.LastSeenAt).ToList();
 
         if (ordered.Count == 0 || ordered[0].Score < options.CandidateFloor)
-            return new(DecisionKind.Create, null);
+            return new(DecisionType.Create, null);
 
         var best = ordered[0];
 
         if (best.Score < options.MinMatchConfidence)
-            return new(DecisionKind.Weak, best);
+            return new(DecisionType.Weak, best);
 
         var close = ordered.Where(candidate => candidate.Score >= options.MinMatchConfidence
             && best.Score - candidate.Score < options.AmbiguityMargin).ToList();
 
         if (close.FirstOrDefault(candidate => bound.Contains(candidate.Subject.Id)) is { } sticky)
-            return new(DecisionKind.Bind, sticky);
+            return new(DecisionType.Bind, sticky);
 
-        return close.Count > 1 ? new(DecisionKind.Ambiguous, best) : new(DecisionKind.Bind, best);
+        return close.Count > 1 ? new(DecisionType.Ambiguous, best) : new(DecisionType.Bind, best);
     }
 
     private async Task<SubjectResolveOutcome> UnsureAsync(SubjectPost post, string useCase, string field, string reason, Guid? candidate,
@@ -547,7 +547,7 @@ internal sealed class SubjectResolver(NpgsqlConnection connection, NpgsqlTransac
             if (occurrence is null)
                 continue;
 
-            string precision = occurrence.Precision.ToString().ToLowerInvariant();
+            string precision = occurrence.PrecisionLevel.ToString().ToLowerInvariant();
 
             if (SubjectDates.Parse(occurrence.Starts, precision) is not { } starts)
                 continue;
@@ -555,7 +555,7 @@ internal sealed class SubjectResolver(NpgsqlConnection connection, NpgsqlTransac
             var ends = SubjectDates.Parse(occurrence.Ends, precision);
             if (ends is { } end && end < starts)
                 ends = null;
-            spans.Add(new(starts, ends, precision, occurrence.Certainty == DateCertainty.Stated ? "stated" : "estimated"));
+            spans.Add(new(starts, ends, precision, occurrence.CertaintyType == DateCertaintyType.Stated ? "stated" : "estimated"));
         }
 
         return spans;
@@ -609,8 +609,8 @@ internal sealed class SubjectResolver(NpgsqlConnection connection, NpgsqlTransac
         OfferType = Offer(answer.OfferType), CategoryPath = answer.CategoryPath ?? [], City = Clean(answer.Location?.City),
         District = Clean(answer.Location?.District), Rooms = answer.Item?.Rooms, AreaM2 = answer.Item?.AreaM2?.Total, Floor = answer.Item?.Floor,
         Floors = answer.Item?.Floors, Building = Clean(answer.Item?.Building), YearBuilt = answer.Item?.YearBuilt,
-        Prices = answer.Price is { Basis: null } price
-            ? [new ListingPrice(price.Amount, CurrencyCode(price.Currency), PeriodName(price.Period))] : [],
+        Prices = answer.Price is { BasisType: null } price
+            ? [new ListingPrice(price.Amount, CurrencyCode(price.CurrencyType), PeriodName(price.PeriodType))] : [],
     };
 
     /// <summary>Reads a listing's merged facts and its offers' price range back into comparable facts.</summary>
@@ -653,16 +653,16 @@ internal sealed class SubjectResolver(NpgsqlConnection connection, NpgsqlTransac
                 ["rooms"] = item?.Rooms, ["areaM2"] = item?.AreaM2?.Total, ["floor"] = item?.Floor, ["floors"] = item?.Floors,
                 ["building"] = Clean(item?.Building), ["yearBuilt"] = item?.YearBuilt,
             },
-            ["price"] = answer.Price is { Basis: null } ? Price(answer.Price) : null,
+            ["price"] = answer.Price is { BasisType: null } ? Price(answer.Price) : null,
         };
-        if (answer.PropertyKind is { } kind && kind != ListingKind.Unsure)
-            facts["propertyKind"] = Wire(kind);
+        if (answer.PropertyType is { } kind && kind != ListingType.Unsure)
+            facts["propertyType"] = Wire(kind);
         if (answer.Space is { } space)
             facts["space"] = new JsonObject
             {
-                ["use"] = space.Use is { } use ? Wire(use) : null,
+                ["use"] = space.UseType is { } use ? Wire(use) : null,
                 ["level"] = space.Level is { } level ? Wire(level) : null,
-                ["commercialKind"] = space.CommercialKind is { } commercial ? Wire(commercial) : null,
+                ["commercialType"] = space.CommercialType is { } commercial ? Wire(commercial) : null,
             };
 
         return facts;
@@ -670,7 +670,7 @@ internal sealed class SubjectResolver(NpgsqlConnection connection, NpgsqlTransac
 
     private static JsonObject Offer(SubjectPost post, ExtractListingAnswer answer) => new()
     {
-        ["authorKind"] = Wire(answer.Author?.Kind ?? ListingAuthorKind.Unknown),
+        ["authorKind"] = Wire(answer.Author?.Type ?? ListingAuthorType.Unknown),
         ["authorKey"] = post.AuthorKey,
         ["price"] = Price(answer.Price),
         ["link"] = post.Url,
@@ -685,8 +685,8 @@ internal sealed class SubjectResolver(NpgsqlConnection connection, NpgsqlTransac
         if (ask is null)
             return null;
 
-        var price = new JsonObject { ["amount"] = ask.Amount, ["currency"] = CurrencyCode(ask.Currency), ["period"] = PeriodName(ask.Period) };
-        if (ask.Basis is { } basis)
+        var price = new JsonObject { ["amount"] = ask.Amount, ["currency"] = CurrencyCode(ask.CurrencyType), ["period"] = PeriodName(ask.PeriodType) };
+        if (ask.BasisType is { } basis)
             price["basis"] = Wire(basis);
 
         return price;
@@ -713,15 +713,15 @@ internal sealed class SubjectResolver(NpgsqlConnection connection, NpgsqlTransac
     private static string? Offer(ListingOfferType type) => type == ListingOfferType.Unsure ? null : Wire(type);
 
     /// <summary>Names a price's currency as the subject facts keep it (<c>USD</c>, <c>UZS</c>); an unsure one has none.</summary>
-    private static string? CurrencyCode(ListingCurrency currency) => currency switch
+    private static string? CurrencyCode(ListingCurrencyType currency) => currency switch
     {
-        ListingCurrency.Usd => "USD",
-        ListingCurrency.Uzs => "UZS",
+        ListingCurrencyType.Usd => "USD",
+        ListingCurrencyType.Uzs => "UZS",
         _ => null,
     };
 
     /// <summary>Names a rent price's period as the answer writes it; none and an unsure period read as none.</summary>
-    private static string? PeriodName(ListingAskPeriod? period) => period is { } named && named != ListingAskPeriod.Unsure ? Wire(named) : null;
+    private static string? PeriodName(ListingAskPeriodType? period) => period is { } named && named != ListingAskPeriodType.Unsure ? Wire(named) : null;
 
     /// <summary>Names an enum value as the answer writes it (<c>rent-or-sale</c>, <c>management-company</c>).</summary>
     internal static string Wire<T>(T value) where T : struct, Enum => JsonSerializer.SerializeToElement(value, EvidenceWire.Options).GetString()!;
@@ -761,9 +761,9 @@ internal sealed class SubjectResolver(NpgsqlConnection connection, NpgsqlTransac
 
     private static string? Nullable(string value) => value.Length == 0 ? null : value;
 
-    private enum DecisionKind { Create, Bind, Weak, Ambiguous }
+    private enum DecisionType { Create, Bind, Weak, Ambiguous }
 
     private sealed record Candidate(SubjectEntity Subject, List<OccurrenceEntity> Occurrences, double Score);
 
-    private sealed record Decision(DecisionKind Kind, Candidate? Candidate);
+    private sealed record Decision(DecisionType Type, Candidate? Candidate);
 }

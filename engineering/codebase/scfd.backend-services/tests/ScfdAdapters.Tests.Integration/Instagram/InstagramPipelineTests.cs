@@ -31,6 +31,7 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Steps;
 using WoW.Two.Sdk.Beta.Be.Scfd.Tenants;
 using WoW.Two.Sdk.Beta.Be.ScfdAdapters.Instagram;
 using WoW.Two.Sdk.Beta.Be.Integrations.Instagram;
+using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostSources.Enums;
 
 namespace ScfdAdapters.Tests.Integration.Instagram;
 
@@ -63,7 +64,7 @@ public sealed class InstagramPipelineTests
 
         var initial = await fixture.PostsAsync();
 
-        initial.Should().HaveCount(2).And.OnlyContain(post => post.State == PostState.Live);
+        initial.Should().HaveCount(2).And.OnlyContain(post => post.Status == PostStatus.Live);
         initial.SelectMany(post => post.Links).Select(link => link.ExternalKey).Should().BeEquivalentTo("instagram:111", "instagram:222");
 
         var delivery = Value(await fixture.Services.GetRequiredService<IDeliveryBroker>().PullAsync(fixture.SubscriptionId));
@@ -115,8 +116,8 @@ public sealed class InstagramPipelineTests
         RunModel refused = await fixture.CaptureAsync();
 
         refused.Status.Should().Be(RunStatus.Partial);
-        refused.CompletionReason.Should().Be(RunReason.SourceOutcome);
-        refused.FetchOutcome.Should().Be(FetchOutcome.LoginRequired);
+        refused.CompletionReasonType.Should().Be(RunReasonType.SourceOutcome);
+        refused.FetchOutcomeType.Should().Be(FetchOutcomeType.LoginRequired);
         refused.Requests.Should().Be(1);
         refused.Failed.Should().Be(1);
         fixture.Http.Calls.Should().HaveCount(4, "the provider refusal must not trigger transport retries");
@@ -126,7 +127,7 @@ public sealed class InstagramPipelineTests
 
         var after = await fixture.PostsAsync();
 
-        after.Should().OnlyContain(post => post.State == PostState.Live && post.Links.All(link => link.State == LinkState.Live));
+        after.Should().OnlyContain(post => post.Status == PostStatus.Live && post.Links.All(link => link.Status == LinkStatus.Live));
         after.Select(post => (post.Id, post.Revision)).Should().BeEquivalentTo(before.Select(post => (post.Id, post.Revision)));
 
         var health = Value(await fixture.Services.GetRequiredService<IRunBroker>().HostsAsync());
@@ -153,8 +154,8 @@ public sealed class InstagramPipelineTests
         RunModel waiting = await fixture.CaptureAsync();
 
         waiting.Status.Should().Be(RunStatus.Paused);
-        waiting.FetchOutcome.Should().Be(FetchOutcome.RateLimited);
-        waiting.CompletionReason.Should().BeNull();
+        waiting.FetchOutcomeType.Should().Be(FetchOutcomeType.RateLimited);
+        waiting.CompletionReasonType.Should().BeNull();
         waiting.FinishedAtUtc.Should().BeNull();
         waiting.Captured.Should().Be(1);
         waiting.Requests.Should().Be(2);
@@ -164,7 +165,7 @@ public sealed class InstagramPipelineTests
 
         var audit = await fixture.Services.GetRequiredService<PipelineStages>()
             .AuditAsync(waiting.Id, 0, 20, CancellationToken.None);
-        var throttled = audit.Single(row => row.Outcome == RunAttemptOutcome.RateLimited);
+        var throttled = audit.Single(row => row.OutcomeType == RunAttemptOutcomeType.RateLimited);
         throttled.RetryAtUtc.Should().Be(throttled.FinishedAtUtc!.Value.AddMinutes(20));
         throttled.HttpStatus.Should().Be((short)400);
         throttled.Operations.Single(row => row.Key == "fetch").Result!.Message.Should().Contain("Meta error code 4");
@@ -181,7 +182,7 @@ public sealed class InstagramPipelineTests
         RunModel completed = await fixture.DrainAsync(waiting.Id);
 
         completed.Status.Should().Be(RunStatus.Completed);
-        completed.FetchOutcome.Should().BeNull();
+        completed.FetchOutcomeType.Should().BeNull();
         completed.Captured.Should().Be(2);
         completed.NewPosts.Should().Be(2);
         completed.Pages.Should().Be(3);
@@ -255,9 +256,9 @@ public sealed class InstagramPipelineTests
     }
 
     [Theory]
-    [InlineData(2, 0, RunReason.RequestLimit)]
-    [InlineData(null, 3, RunReason.SourceOutcome)]
-    public async Task Rate_limit_resumes_stop_at_the_request_or_retry_budget(int? maximumRequests, int resumptions, RunReason reason)
+    [InlineData(2, 0, RunReasonType.RequestLimit)]
+    [InlineData(null, 3, RunReasonType.SourceOutcome)]
+    public async Task Rate_limit_resumes_stop_at_the_request_or_retry_budget(int? maximumRequests, int resumptions, RunReasonType reason)
     {
         await using var fixture = await Fixture.CreateAsync();
         await fixture.UpdateLimitsAsync(new() { MaxRequests = maximumRequests });
@@ -273,8 +274,8 @@ public sealed class InstagramPipelineTests
         }
 
         run.Status.Should().Be(RunStatus.Partial);
-        run.CompletionReason.Should().Be(reason);
-        run.FetchOutcome.Should().Be(FetchOutcome.RateLimited);
+        run.CompletionReasonType.Should().Be(reason);
+        run.FetchOutcomeType.Should().Be(FetchOutcomeType.RateLimited);
         run.Captured.Should().Be(1);
         run.Requests.Should().Be(2 + resumptions);
         fixture.Http.Calls.Should().HaveCount(2 + resumptions);
@@ -288,12 +289,12 @@ public sealed class InstagramPipelineTests
         await using var fixture = await Fixture.CreateAsync();
 
         var runs = fixture.Services.GetRequiredService<IRunBroker>();
-        var started = Value(await runs.StartAsync(fixture.PipelineId, WorkKind.PostPreviewCapture));
+        var started = Value(await runs.StartAsync(fixture.PipelineId, WorkType.PostPreviewCapture));
         var refused = Value(await runs.GetAsync(started.Id));
 
         refused.Status.Should().Be(RunStatus.Failed);
-        refused.CompletionReason.Should().Be(RunReason.SourceOutcome);
-        refused.FetchOutcome.Should().Be(FetchOutcome.CapabilityUnavailable);
+        refused.CompletionReasonType.Should().Be(RunReasonType.SourceOutcome);
+        refused.FetchOutcomeType.Should().Be(FetchOutcomeType.CapabilityUnavailable);
         refused.Requests.Should().Be(0);
         (await fixture.Services.GetRequiredService<ScfdEngine>().ProcessNextAsync()).Should().BeFalse();
         fixture.Http.Calls.Should().BeEmpty();
@@ -347,7 +348,7 @@ public sealed class InstagramPipelineTests
         run.Requests.Should().Be(1);
         run.Captured.Should().Be(1);
         run.Status.Should().Be(RunStatus.Partial);
-        run.CompletionReason.Should().Be(RunReason.ItemLimit);
+        run.CompletionReasonType.Should().Be(RunReasonType.ItemLimit);
         fixture.Http.Calls.Should().ContainSingle();
         (await fixture.Services.GetRequiredService<ScfdEngine>().ProcessNextAsync()).Should().BeFalse();
         (await fixture.PostsAsync()).Should().ContainSingle();
@@ -375,7 +376,7 @@ public sealed class InstagramPipelineTests
 
         run.Requests.Should().Be(2);
         run.Status.Should().Be(RunStatus.Partial);
-        run.CompletionReason.Should().Be(RunReason.ItemLimit);
+        run.CompletionReasonType.Should().Be(RunReasonType.ItemLimit);
         run.Captured.Should().Be(malformed ? 2 : 1);
         run.Unchanged.Should().Be(malformed ? 0 : 1);
         fixture.Http.Calls.Should().HaveCount(2);
@@ -408,7 +409,7 @@ public sealed class InstagramPipelineTests
 
         run.Requests.Should().Be(1);
         run.Status.Should().Be(RunStatus.Partial);
-        run.CompletionReason.Should().Be(RunReason.ItemLimit);
+        run.CompletionReasonType.Should().Be(RunReasonType.ItemLimit);
         run.Captured.Should().Be(0);
         run.Failed.Should().Be(1);
         (await fixture.PostsAsync()).Should().BeEmpty();
@@ -434,7 +435,7 @@ public sealed class InstagramPipelineTests
 
         run.Requests.Should().Be(2);
         run.Status.Should().Be(hasEmptySecondPage ? RunStatus.Failed : RunStatus.Partial);
-        run.CompletionReason.Should().Be(hasEmptySecondPage ? RunReason.DetailFailures : RunReason.ItemLimit);
+        run.CompletionReasonType.Should().Be(hasEmptySecondPage ? RunReasonType.DetailFailures : RunReasonType.ItemLimit);
         run.Captured.Should().Be(hasEmptySecondPage ? 0 : 1);
         fixture.Http.Calls.Should().HaveCount(2);
         Uri.UnescapeDataString(fixture.Http.Calls[1].Uri.Query).Should().Contain("media.limit(1)");
@@ -482,9 +483,10 @@ public sealed class InstagramPipelineTests
             var tenant = Value(await registry.RegisterTenantAsync(new TenantRegistration { Slug = "generic-instagram", Name = "Generic Instagram consumer" }));
             var source = Value(await registry.Declarer().DeclarePostSourceAsync(new PostSourceRegistration
             {
-                Family = PostSourceFamily.Instagram, PostPublisherId = await registry.Declarer().PublisherIdAsync("www.instagram.com"), Handle = "www.instagram.com",
-                Posture = PostSourcePosture.Official,
-                IsAiAllowed = false, CheckPolicy = "none",
+                Spec = PostSourceSpecs.FromLegacy(PostSourceFamily.Instagram, "www.instagram.com"),
+                PostPublisherId = await registry.Declarer().PublisherIdAsync("www.instagram.com"),
+                IsAiAllowed = false,
+                CheckPolicy = "none",
             }));
 
             Value(await registry.ListPipelinesAsync()).Should().BeEmpty();
@@ -533,9 +535,10 @@ public sealed class InstagramPipelineTests
             var registry = Services.GetRequiredService<IRegistrationBroker>();
             var source = Value(await registry.Declarer().DeclarePostSourceAsync(new()
             {
-                Family = PostSourceFamily.Instagram, PostPublisherId = await registry.Declarer().PublisherIdAsync(username), Handle = username,
-                Posture = PostSourcePosture.Official,
-                IsAiAllowed = false, CheckPolicy = "none",
+                Spec = PostSourceSpecs.FromLegacy(PostSourceFamily.Instagram, username),
+                PostPublisherId = await registry.Declarer().PublisherIdAsync(username),
+                IsAiAllowed = false,
+                CheckPolicy = "none",
             }));
 
             return Value(await registry.DeclarePipelineAsync(new()

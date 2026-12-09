@@ -3,6 +3,7 @@ using WoW.Two.Sdk.Beta.Be.Foundation.Errors;
 using WoW.Two.Sdk.Beta.Be.Foundation.Results;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module.Registration;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
+using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostSources.Enums;
 using WoW.Two.Sdk.Beta.Be.Scfd.Testing.Delivery;
 using WoW.Two.Sdk.Beta.Be.Scfd.Testing.Posts;
 using WoW.Two.Sdk.Beta.Be.Scfd.Testing.Registration;
@@ -29,7 +30,8 @@ public sealed class DeclaredPostSourceGateTests
 
         var sources = Value(await registry.ListPostSourcesAsync());
 
-        declarations.Declared.Select(declaration => declaration.Family).Distinct()
+        declarations.Declared
+            .Select(declaration => PostSourceSpecLegacy.FamilyOf(declaration.Spec, declaration.Permission)).Distinct()
             .Should().Contain([PostSourceFamily.Site, PostSourceFamily.Telegram, PostSourceFamily.Instagram]);
         declarations.Declared.Should().HaveCount(sources.Count, "every source the registry set up came through the gates");
         PassTheGates(declarations.Declared);
@@ -48,12 +50,14 @@ public sealed class DeclaredPostSourceGateTests
 
         foreach (string handle in new[] { "teplofest", "teplostore_2022" })
         {
-            var declaration = declarations.Declared.Should().ContainSingle(item => item.Handle == handle).Subject;
+            var declaration = declarations.Declared.Should().ContainSingle(item => PostSourceSpecLegacy.HandleOf(item.Spec) == handle).Subject;
 
-            declaration.Family.Should().Be(PostSourceFamily.Instagram);
-            declaration.Posture.Should().Be(PostSourcePosture.Official);
-            declaration.RobotsPolicy.Should().Be(RobotsPolicy.Obey);
-            declaration.ModelProcessing.Should().Be(ModelProcessingMode.Off);
+            PostSourceSpecLegacy.FamilyOf(declaration.Spec, declaration.Permission)
+                .Should().Be(PostSourceFamily.Instagram);
+            PostSourceSpecLegacy.PostureOf(declaration.Spec, declaration.Permission)
+                .Should().Be(PostSourcePosture.Official);
+            declaration.RobotsPolicyType.Should().Be(RobotsPolicyType.Obey);
+            declaration.ModelProcessingModeType.Should().Be(ModelProcessingModeType.Off);
             declaration.CheckPolicy.Should().Be("none");
             declaration.PostPublisherId.Should().Be(publisher.Id);
             sources.Should().ContainSingle(source => source.Family == PostSourceFamily.Instagram && source.Handle == handle);
@@ -70,14 +74,14 @@ public sealed class DeclaredPostSourceGateTests
 
         Value(await NewOcharo(withoutInstagram, withoutDeclarations).EnsureAsync());
 
-        withoutDeclarations.Declared.Should().NotBeEmpty().And.NotContain(declaration => declaration.Family == PostSourceFamily.Instagram);
+        withoutDeclarations.Declared.Should().NotBeEmpty().And.NotContain(declaration => PostSourceSpecLegacy.FamilyOf(declaration.Spec, declaration.Permission) == PostSourceFamily.Instagram);
 
         var withInstagram = new FakeRegistrationBroker();
         var declarations = new FakePostSourceDeclarations(withInstagram);
 
         Value(await NewOcharo(withInstagram, declarations).EnsureAsync(includeInstagram: true));
 
-        declarations.Declared.Where(declaration => declaration.Family == PostSourceFamily.Instagram).Select(declaration => declaration.Handle)
+        declarations.Declared.Where(declaration => PostSourceSpecLegacy.FamilyOf(declaration.Spec, declaration.Permission) == PostSourceFamily.Instagram).Select(declaration => PostSourceSpecLegacy.HandleOf(declaration.Spec))
             .Should().Contain(["teplofest", "teplostore_2022"], "Teplo Fest and Teplo Store are in the default Instagram set")
             .And.NotContain("teplomarket_", "Teplo Market is selected by its publisher alone");
         PassTheGates(declarations.Declared);
@@ -118,7 +122,7 @@ public sealed class DeclaredPostSourceGateTests
         var failure = Error(await NewOcharo(registry, declarations).EnsureAsync(postPublisherIds: ["afisha"]));
 
         failure.Type.Should().Be(AppErrorType.Validation);
-        failure.Message.Should().Contain($"'{RegistrationRules.SourceKey(route.Profile.Family, handle)}'").And.Contain($"'{rule}'");
+        failure.Message.Should().Contain($"'{RegistrationRules.SourceKey(PostSourceFamily.Page, handle)}'").And.Contain($"'{rule}'");
         declarations.Declared.Should().BeEmpty();
         Value(await registry.ListPostSourcesAsync()).Should().BeEmpty("a refused declaration writes nothing");
     }
@@ -146,7 +150,7 @@ public sealed class DeclaredPostSourceGateTests
     private static PostSourceRegistration Break(string rule, PostSourceRegistration declaration) => rule switch
     {
         "publisher-naming" => declaration with { PostPublisherId = Guid.Empty },
-        "robots-ignore" => declaration with { RobotsPolicy = RobotsPolicy.Ignore },
+        "robots-ignore" => declaration with { RobotsPolicyType = RobotsPolicyType.Ignore },
         "capability-policy" => declaration with { CapabilityPolicy = new CapabilityPolicy { MonthUsd = -1 } },
         _ => throw new ArgumentOutOfRangeException(nameof(rule), rule, "Not a declaration rule."),
     };
@@ -155,10 +159,10 @@ public sealed class DeclaredPostSourceGateTests
     {
         foreach (PostSourceRegistration declaration in declared)
         {
-            var (handle, handleError) = RegistrationRules.NormalizeHandle(declaration.Family, declaration.Handle);
+            var (handle, handleError) = RegistrationRules.NormalizeHandle(PostSourceSpecLegacy.FamilyOf(declaration.Spec, declaration.Permission), PostSourceSpecLegacy.HandleOf(declaration.Spec));
 
-            handleError.Should().BeNull(declaration.Handle);
-            RegistrationRules.ValidateDeclaredPostSource(declaration, handle!).Should().BeNull(RegistrationRules.SourceKey(declaration.Family, handle!));
+            handleError.Should().BeNull(PostSourceSpecLegacy.HandleOf(declaration.Spec));
+            RegistrationRules.ValidateDeclaredPostSource(declaration, handle!).Should().BeNull(RegistrationRules.SourceKey(PostSourceSpecLegacy.FamilyOf(declaration.Spec, declaration.Permission), handle!));
         }
     }
 

@@ -6,6 +6,7 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Extraction;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module.Extraction;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources.Readers;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
+using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostSources.Enums;
 using WoW.Two.Sdk.Beta.Be.ScfdAdapters.Craftfair;
 
 namespace ScfdAdapters.Tests.Unit.Extraction;
@@ -21,16 +22,16 @@ public sealed class CraftfairDeadlineTests
     {
         var post = await ExtractAsync(Page("Applications are closed"));
 
-        var deadline = post.Dates.Should().ContainSingle(date => date.Role == DateRole.Deadline).Subject;
+        var deadline = post.Dates.Should().ContainSingle(date => date.RoleType == DateRoleType.Deadline).Subject;
         deadline.Value.Should().Be("2026-10-26T23:59:59+05:00");
-        deadline.Precision.Should().Be(DatePrecision.Second);
+        deadline.PrecisionLevel.Should().Be(DatePrecisionLevel.Second);
         deadline.Raw.Should().Be("26 October, 2026");
         deadline.Status.Should().Be(CallStatus.Closed);
         var mapped = post.Extras["event"].GetProperty("deadlines").EnumerateArray().Single();
         mapped.GetProperty("kind").GetString().Should().Be("application");
         mapped.GetProperty("value").GetString().Should().Be("2026-10-26T23:59:59+05:00");
         mapped.GetProperty("status").GetString().Should().Be("closed");
-        post.Dates.Should().Contain(date => date.Role == DateRole.Start && date.Value == "2026-11-25", "the event span stays apart from the call");
+        post.Dates.Should().Contain(date => date.RoleType == DateRoleType.Start && date.Value == "2026-11-25", "the event span stays apart from the call");
     }
 
     [Fact]

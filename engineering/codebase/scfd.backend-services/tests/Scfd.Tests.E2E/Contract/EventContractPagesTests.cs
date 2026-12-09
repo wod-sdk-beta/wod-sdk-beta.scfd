@@ -23,6 +23,7 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Sources.Readers;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
 using WoW.Two.Sdk.Beta.Be.Scfd.Steps;
 using WoW.Two.Sdk.Beta.Be.Identity.ApiKeys;
+using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostSources.Enums;
 using WoW.Two.Sdk.Beta.Be.ScfdAdapters.Module.Ocharo;
 
 namespace Scfd.Tests.E2E.Contract;
@@ -77,7 +78,7 @@ public sealed class EventContractPagesTests
         Tick();
         string subscriptionId = await CreateAsync(client, "/api/subscriptions", new
         {
-            tenantId, pipelineId, backfill = "none", schema = Schema, filterKey = OcharoFashionFilter.FilterKey,
+            tenantId, pipelineId, backfillModeType = "none", schema = Schema, filterKey = OcharoFashionFilter.FilterKey,
             context = new Dictionary<string, string> { ["catalog"] = Catalog },
         });
         var subscription = await GetAsync(client, $"/api/subscriptions/{subscriptionId}");
@@ -135,8 +136,8 @@ public sealed class EventContractPagesTests
         var createdData = created.GetProperty("data");
         createdData.TryGetProperty("classification", out _).Should().BeFalse("relevance is each subscriber's call, never delivered");
         createdData.GetProperty("kind").ValueKind.Should().Be(JsonValueKind.Null);
-        createdData.GetProperty("starts").GetProperty("precision").GetString().Should().Be("second");
-        createdData.GetProperty("ends").GetProperty("precision").GetString().Should().Be("day");
+        createdData.GetProperty("starts").GetProperty("precisionLevel").GetString().Should().Be("second");
+        createdData.GetProperty("ends").GetProperty("precisionLevel").GetString().Should().Be("day");
         createdData.GetProperty("deadlines").GetArrayLength().Should().Be(0, "a page that states no deadline lists none");
         MentionKinds(createdData).Should().Equal("venue", "city", "street");
         createdData.GetProperty("place").GetProperty("geo").ValueKind.Should().Be(JsonValueKind.Object);
@@ -168,13 +169,13 @@ public sealed class EventContractPagesTests
         Tick();
         (await posts.ObserveLinkAsync(source, new LinkObservation
         {
-            ExternalKey = EventUrl(RichSlug), Signal = LinkSignal.StrongNegative, Reason = "direct_410", HttpStatus = 410,
-        })).ValueOrThrow().State.Should().Be(PostState.Gone);
+            ExternalKey = EventUrl(RichSlug), SignalType = LinkSignalType.StrongNegative, Reason = "direct_410", HttpStatus = 410,
+        })).ValueOrThrow().Status.Should().Be(PostStatus.Gone);
         Tick();
         (await posts.ObserveLinkAsync(source, new LinkObservation
         {
-            ExternalKey = EventUrl(RichSlug), Signal = LinkSignal.Present, Reason = "seen_again", HttpStatus = 200,
-        })).ValueOrThrow().State.Should().Be(PostState.Live);
+            ExternalKey = EventUrl(RichSlug), SignalType = LinkSignalType.Present, Reason = "seen_again", HttpStatus = 200,
+        })).ValueOrThrow().Status.Should().Be(PostStatus.Live);
         Tick();
         var merge = (await posts.MergeAsync(rich.Id, mirror.Id)).ValueOrThrow();
         Tick();
@@ -203,7 +204,7 @@ public sealed class EventContractPagesTests
             ("textile-expo", "Выставка текстиля с показом тканей", "runway"),
         };
         foreach (var (slug, title, kind) in kinds)
-            await SaveAsync(Simple(Tick(), slug, title), envelope => envelope with { EventKind = kind });
+            await SaveAsync(Simple(Tick(), slug, title), envelope => envelope with { FormatType = kind });
         var (kindBytes, kindPage) = await PullAsync(Next(lifecyclePage), 4);
 
         Events(kindPage).Select(item => item.GetProperty("data").GetProperty("kind").GetString())
@@ -241,7 +242,7 @@ public sealed class EventContractPagesTests
         deadlines.GetArrayLength().Should().Be(1);
         deadlines[0].GetProperty("kind").GetString().Should().Be("application");
         deadlines[0].GetProperty("value").GetString().Should().Be("2026-10-26T23:59:59+05:00");
-        deadlines[0].GetProperty("precision").GetString().Should().Be("second");
+        deadlines[0].GetProperty("precisionLevel").GetString().Should().Be("second");
         deadlines[0].GetProperty("raw").GetString().Should().Be("26 October, 2026");
         deadlines[0].GetProperty("status").GetString().Should().Be("closed");
         files.Add(new("09-deadline.json", ["deadline:application:closed"], normalizer.Normalize(deadlineBytes)));
@@ -287,10 +288,10 @@ public sealed class EventContractPagesTests
         steps[1].GetProperty("starts").ValueKind.Should().Be(JsonValueKind.Null);
         steps[2].GetProperty("kind").GetString().Should().Be("runway");
         steps[2].GetProperty("starts").GetProperty("value").GetString().Should().Be("2026-12");
-        steps[2].GetProperty("starts").GetProperty("precision").GetString().Should().Be("month");
-        steps[2].GetProperty("starts").GetProperty("certainty").GetString().Should().Be("estimated");
+        steps[2].GetProperty("starts").GetProperty("precisionLevel").GetString().Should().Be("month");
+        steps[2].GetProperty("starts").GetProperty("certaintyType").GetString().Should().Be("estimated");
         steps[3].GetProperty("starts").GetProperty("value").GetString().Should().Be("2026-12-12");
-        steps[3].GetProperty("starts").GetProperty("certainty").GetString().Should().Be("stated");
+        steps[3].GetProperty("starts").GetProperty("certaintyType").GetString().Should().Be("stated");
         files.Add(new("11-estimated.json", ["post.new:undated", "post.changed:tagged", "post.changed:estimated", "post.changed:stated"],
             normalizer.Normalize(estimatedBytes)));
 
@@ -400,7 +401,7 @@ public sealed class EventContractPagesTests
         JsonSerializer.Serialize(new
         {
             subjectType = "event", domains = new[] { new { node = domain, primary = true } }, topics = new[] { topic },
-            about = "a fashion week", timeframe = "upcoming", items = 1, language = "ru", confidence = 0.9, titleEn,
+            about = "a fashion week", timeframeType = "upcoming", items = 1, language = "ru", confidence = 0.9, titleEn,
             flags = Array.Empty<object>(),
         });
 
@@ -408,17 +409,17 @@ public sealed class EventContractPagesTests
     {
         name = new { en = "Tashkent Fashion Week", original = "Tashkent Fashion Week" },
         editionLabel = (string?)null,
-        occurrences = new[] { new { starts = "2026-12", ends = (string?)null, precision = "month", certainty = "estimated", evidence = "в декабре" } },
+        occurrences = new[] { new { starts = "2026-12", ends = (string?)null, precisionLevel = "month", certaintyType = "estimated", evidence = "в декабре" } },
         place = new { venue = (string?)null, city = "Tashkent", country = "Uzbekistan" },
         organizer = (string?)null,
-        format = "runway",
-        access = "unknown",
+        formatType = "runway",
+        accessType = "unknown",
         prices = Array.Empty<object>(),
         registration = new { opens = (object?)null, deadline = (object?)null, link = (string?)null },
         participation = new[] { "visitor" },
         status = "scheduled",
-        relation = new { role = "announcement", changes = Array.Empty<string>(), status = (string?)null },
-        fashion = new { segments = new[] { "apparel" }, garmentCategories = Array.Empty<string>(), exhibitorProfile = new[] { "designers" }, audience = "mixed" },
+        relation = new { roleType = "announcement", changes = Array.Empty<string>(), status = (string?)null },
+        fashion = new { segments = new[] { "apparel" }, garmentCategories = Array.Empty<string>(), exhibitorProfile = new[] { "designers" }, audienceType = "mixed" },
         flags = Array.Empty<object>(),
     });
 
@@ -533,7 +534,7 @@ public sealed class EventContractPagesTests
     private static string Next(JsonElement page) => page.GetProperty("next").GetString()!;
 
     private static string?[] MentionKinds(JsonElement data) =>
-        data.GetProperty("place").GetProperty("mentions").EnumerateArray().Select(mention => mention.GetProperty("kind").GetString()).ToArray();
+        data.GetProperty("place").GetProperty("mentions").EnumerateArray().Select(mention => mention.GetProperty("type").GetString()).ToArray();
 }
 
 /// <summary>Holds one contract file: its name, the cases it carries and its stable bytes.</summary>

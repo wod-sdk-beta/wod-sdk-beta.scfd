@@ -12,20 +12,20 @@ namespace Scfd.Tests.Unit.Sources;
 public sealed class ConsoleQueryEnumTests
 {
     [Theory]
-    [InlineData("posted", PostSourcePostSort.Posted)]
-    [InlineData("collected", PostSourcePostSort.Collected)]
-    [InlineData("deleted", PostSourcePostSort.Deleted)]
-    public void Sort_ShouldKeepItsWireName(string wire, PostSourcePostSort sort)
+    [InlineData("posted", PostSourcePostSortType.Posted)]
+    [InlineData("collected", PostSourcePostSortType.Collected)]
+    [InlineData("deleted", PostSourcePostSortType.Deleted)]
+    public void Sort_ShouldKeepItsWireName(string wire, PostSourcePostSortType sort)
     {
-        var json = JsonSerializer.Serialize(new PostSourcePostQuery { Sort = sort }, JsonOptionsConstants.Default);
+        var json = JsonSerializer.Serialize(new PostSourcePostQuery { SortType = sort }, JsonOptionsConstants.Default);
 
-        json.Should().Contain($"\"sort\":\"{wire}\"");
-        JsonSerializer.Deserialize<PostSourceProcessedQuery>($"{{\"sort\":\"{wire}\"}}", JsonOptionsConstants.Default)!.Sort.Should().Be(sort);
+        json.Should().Contain($"\"sortType\":\"{wire}\"");
+        JsonSerializer.Deserialize<PostSourceProcessedQuery>($"{{\"sortType\":\"{wire}\"}}", JsonOptionsConstants.Default)!.SortType.Should().Be(sort);
     }
 
     [Theory]
-    [InlineData("""{"sort":"eventDate"}""")]
-    [InlineData("""{"sort":1}""")]
+    [InlineData("""{"sortType":"eventDate"}""")]
+    [InlineData("""{"sortType":1}""")]
     public void Sort_ShouldRefuseAnUnknownValue(string json)
     {
         var posts = () => JsonSerializer.Deserialize<PostSourcePostQuery>(json, JsonOptionsConstants.Default);
@@ -40,8 +40,8 @@ public sealed class ConsoleQueryEnumTests
     [InlineData(" Mention ")]
     public void TryRead_ShouldIgnoreCaseAndOuterSpaces(string value)
     {
-        SubjectQueryRules.TryRead<SubjectRole>(value, out var role).Should().BeTrue();
-        role.Should().Be(SubjectRole.Mention);
+        SubjectQueryRules.TryRead<SubjectRoleType>(value, out var role).Should().BeTrue();
+        role.Should().Be(SubjectRoleType.Mention);
     }
 
     [Theory]

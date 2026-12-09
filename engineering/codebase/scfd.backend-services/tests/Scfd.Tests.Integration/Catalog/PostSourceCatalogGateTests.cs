@@ -21,7 +21,7 @@ namespace Scfd.Tests.Integration.Catalog;
 /// schedules, runs, captures or shows on the Sources page, and turning it on again resumes it as it was.</summary>
 public sealed class PostSourceCatalogGateTests
 {
-    private static readonly ScheduleDeclaration Hourly = new() { Kind = WorkKind.Capture, Mode = ScheduleMode.Interval, Every = TimeSpan.FromHours(1) };
+    private static readonly ScheduleDeclaration Hourly = new() { Type = WorkType.Capture, ModeType = ScheduleModeType.Interval, Every = TimeSpan.FromHours(1) };
 
     [Fact]
     public async Task OffPostSource_ShouldBeNoSchedulerCandidate_UntilItsEntryIsTurnedOnAgain()
@@ -51,9 +51,9 @@ public sealed class PostSourceCatalogGateTests
         var runs = scope.ServiceProvider.GetRequiredService<IRunBroker>();
         await CatalogSql.TurnOffAsync(host.ConnectionString, await PostSourceOfAsync(scope, registration.PipelineId));
 
-        var started = await runs.StartAsync(registration.PipelineId, WorkKind.PostPreviewCapture);
+        var started = await runs.StartAsync(registration.PipelineId, WorkType.PostPreviewCapture);
 
-        EngineHost.Data(await runs.SetPausedAsync(registration.PipelineId, true)).State.Should().Be(PipelineState.Paused, "a pause is never refused");
+        EngineHost.Data(await runs.SetPausedAsync(registration.PipelineId, true)).Status.Should().Be(PipelineStatus.Paused, "a pause is never refused");
 
         var resumed = await runs.SetPausedAsync(registration.PipelineId, false);
 
@@ -64,7 +64,7 @@ public sealed class PostSourceCatalogGateTests
         }
         (await host.ScalarAsync<long>("SELECT count(*) FROM scfd.runs")).Should().Be(0);
         EngineHost.Data(await scope.ServiceProvider.GetRequiredService<IRegistrationBroker>().GetPipelineAsync(registration.PipelineId))
-            .State.Should().Be(PipelineState.Paused, "a refused resume changes nothing");
+            .Status.Should().Be(PipelineStatus.Paused, "a refused resume changes nothing");
     }
 
     [Fact]
@@ -75,7 +75,7 @@ public sealed class PostSourceCatalogGateTests
         host.Fetcher.Set("https://mstar.uz/sitemap.xml", "<urlset><url><loc>https://mstar.uz/events/1</loc></url></urlset>", "application/xml");
         using var scope = host.Services.CreateScope();
         var runs = scope.ServiceProvider.GetRequiredService<IRunBroker>();
-        EngineHost.Data(await runs.StartAsync(registration.PipelineId, WorkKind.PostPreviewCapture));
+        EngineHost.Data(await runs.StartAsync(registration.PipelineId, WorkType.PostPreviewCapture));
         await CatalogSql.TurnOffAsync(host.ConnectionString, await PostSourceOfAsync(scope, registration.PipelineId));
 
         (await host.ProcessAsync()).Should().BeFalse("the claim leaves an off source's work alone");
@@ -152,12 +152,12 @@ public sealed class PostSourceCatalogGateTests
         var registry = scope.ServiceProvider.GetRequiredService<IRegistrationBroker>();
         var runs = scope.ServiceProvider.GetRequiredService<IRunBroker>();
         var source = await PostSourceOfAsync(scope, registration.PipelineId);
-        EngineHost.Data(await registry.UpdatePostSourceAsync(source, new() { ModelProcessing = ModelProcessingMode.Manual }));
+        EngineHost.Data(await registry.UpdatePostSourceAsync(source, new() { ModelProcessingModeType = ModelProcessingModeType.Manual }));
         EngineHost.Data(await runs.SetPausedAsync(registration.PipelineId, true));
         var posts = scope.ServiceProvider.GetRequiredService<IPostBroker>();
         EngineHost.Data(await posts.SaveCaptureAsync(source, null, CaptureOf(host, "one"), EnvelopeOf("One")));
         EngineHost.Data(await runs.SetPausedAsync(registration.PipelineId, false));
-        EngineHost.Data(await runs.StartAsync(registration.PipelineId, WorkKind.PostPreviewCapture));
+        EngineHost.Data(await runs.StartAsync(registration.PipelineId, WorkType.PostPreviewCapture));
         EngineHost.Data(await registry.UpdatePostSourceAsync(source, new() { IsPaused = true }));
         await host.ExecuteAsync("UPDATE scfd.post_sources SET catalog_key=@key WHERE id=@id", ("key", CatalogSql.Key), ("id", source));
         var before = await SnapshotAsync(host, registry, registration.PipelineId, source);
@@ -169,13 +169,13 @@ public sealed class PostSourceCatalogGateTests
 
         var on = EngineHost.Data(await broker.SwitchAsync(CatalogSql.Key, true, "subject-2"));
 
-        off.State.Should().Be(CatalogState.Off);
-        on.State.Should().Be(CatalogState.On);
+        off.Status.Should().Be(CatalogStatus.Off);
+        on.Status.Should().Be(CatalogStatus.On);
         catalog.SetUps.Should().BeEmpty("an entry that has sources sets nothing up when it is turned on again");
         (await SnapshotAsync(host, registry, registration.PipelineId, source)).Should().Be(before,
             "pause, schedules, sections, mode and every row count come back as they were");
-        before.Mode.Should().Be(ModelProcessingMode.Manual);
-        before.PostSourceState.Should().Be(PostSourceState.Paused);
+        before.ModeType.Should().Be(ModelProcessingModeType.Manual);
+        before.PostSourceStatus.Should().Be(PostSourceStatus.Paused);
         before.Counts.Should().Be("1,1,1,1,1", "one source, pipeline, post, run and schedule exist, and none was deleted");
     }
 
@@ -198,11 +198,11 @@ public sealed class PostSourceCatalogGateTests
                 || ',' || (SELECT count(*) FROM scfd.runs) || ',' || (SELECT count(*) FROM scfd.schedules)
             """);
 
-        return new Snapshot(source.ModelProcessing, source.State, pipeline.State, pipeline.PauseReason,
-            string.Join(";", pipeline.Schedules.Select(schedule => $"{schedule.Kind}/{schedule.IsEnabled}/{schedule.Every}/{schedule.Mode}")), counts);
+        return new Snapshot(source.ModelProcessingModeType, source.Status, pipeline.Status, pipeline.PauseReasonType,
+            string.Join(";", pipeline.Schedules.Select(schedule => $"{schedule.Type}/{schedule.IsEnabled}/{schedule.Every}/{schedule.ModeType}")), counts);
     }
 
-    private sealed record Snapshot(ModelProcessingMode Mode, PostSourceState PostSourceState, PipelineState Pipeline, PipelinePauseReason? Reason,
+    private sealed record Snapshot(ModelProcessingModeType ModeType, PostSourceStatus PostSourceStatus, PipelineStatus PipelineStatus, PipelinePauseReasonType? ReasonType,
         string Schedules, string Counts);
 
     private static Capture CaptureOf(EngineHost host, string key) => new()
@@ -213,7 +213,7 @@ public sealed class PostSourceCatalogGateTests
 
     private static PostEnvelope EnvelopeOf(string title) => new()
     {
-        Kind = PostKind.Event, Title = title, Text = title, Language = new PostLanguage { Code = "en" },
+        Type = PostType.Event, Title = title, Text = title, Language = new PostLanguage { Code = "en" },
         Extraction = new ExtractionStamp { NormVersion = "test@1", RulesVersion = "test@1" },
     };
 }

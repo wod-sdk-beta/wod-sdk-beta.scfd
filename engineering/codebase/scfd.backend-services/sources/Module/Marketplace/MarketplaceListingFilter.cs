@@ -16,7 +16,7 @@ public sealed class MarketplaceListingFilter : IDeliveryPostFilter
     public string Key => FilterKey;
 
     /// <inheritdoc />
-    public bool IsMatch(PostEnvelope envelope) => envelope.Kind == PostKind.Listing;
+    public bool IsMatch(PostEnvelope envelope) => envelope.Type == PostType.Listing;
 
     /// <inheritdoc />
     public bool ShouldIgnoreTagOnlyUpdate => true;

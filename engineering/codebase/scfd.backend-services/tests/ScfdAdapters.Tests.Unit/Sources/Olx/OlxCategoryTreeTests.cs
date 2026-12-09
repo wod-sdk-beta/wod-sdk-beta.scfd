@@ -1,6 +1,7 @@
 using System.Text.RegularExpressions;
 using AwesomeAssertions;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
+using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostSources.Enums;
 using WoW.Two.Sdk.Beta.Be.ScfdAdapters.Olx;
 
 namespace ScfdAdapters.Tests.Unit.Sources.Olx;
@@ -9,12 +10,12 @@ namespace ScfdAdapters.Tests.Unit.Sources.Olx;
 /// keyed by English paths, so a bad edit to the file fails here rather than in a run.</summary>
 public sealed partial class OlxCategoryTreeTests
 {
-    private static readonly SourceCategoryTree Tree = new OlxSourceAdapter().Categories(PostSource());
+    private static readonly ExternalCategoryTree Tree = new OlxSourceAdapter().Categories(PostSource());
 
     [Fact]
     public void Categories_ShouldLoadTheDataFile_WithEveryNodeNamedInUzbekAndRussian()
     {
-        Tree.BaseUrl.Should().Be(new Uri("https://www.olx.uz/"));
+        Tree.SourceUrl.Should().Be(new Uri("https://www.olx.uz/"));
         Tree.Nodes.Should().HaveCount(917);
         Tree.Top.Should().HaveCount(12).And.OnlyContain(node => node.Depth == 1);
         Tree.Nodes.Count(node => node.Depth == 1).Should().Be(12);
@@ -70,8 +71,8 @@ public sealed partial class OlxCategoryTreeTests
         PostPublisherId = Guid.CreateVersion7(),
         Id = Guid.NewGuid(), Family = PostSourceFamily.Site, Handle = "www.olx.uz",
         Posture = PostSourcePosture.OwnFetch,
-        Permission = PostSourcePermission.Open, RobotsPolicy = RobotsPolicy.Obey,
+        Permission = PostSourcePermission.Open, RobotsPolicyType = RobotsPolicyType.Obey,
         Authority = 50, RetentionClass = "standard", CapabilityPolicy = new(),
-        State = PostSourceState.Active, StateSinceUtc = DateTimeOffset.UnixEpoch, CreatedAtUtc = DateTimeOffset.UnixEpoch,
+        Status = PostSourceStatus.Active, StateSinceUtc = DateTimeOffset.UnixEpoch, CreatedAtUtc = DateTimeOffset.UnixEpoch,
     };
 }

@@ -91,7 +91,7 @@ public sealed class TypedSourceCollectionBrokerTests
 
     private sealed class LaterTypedBroker(StaticPageCollector collector) : TestTypedBroker(collector)
     {
-        internal const string Key = "later-registry";
+        internal const string Key = "later_registry";
 
         public override string SourceKey => Key;
     }

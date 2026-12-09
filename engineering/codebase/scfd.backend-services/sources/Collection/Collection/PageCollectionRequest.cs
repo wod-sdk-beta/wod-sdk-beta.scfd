@@ -19,7 +19,7 @@ public sealed record PageCollectionRequest
     public IFetchDestinationPolicy? DestinationPolicy { get; init; }
 
     /// <summary>Gets the robots policy.</summary>
-    public RobotsPolicy RobotsPolicy { get; init; } = RobotsPolicy.Obey;
+    public RobotsPolicyType RobotsPolicyType { get; init; } = RobotsPolicyType.Obey;
 
     /// <summary>Gets the registry's minimum gap between requests to the host.</summary>
     public TimeSpan? MinDelay { get; init; }

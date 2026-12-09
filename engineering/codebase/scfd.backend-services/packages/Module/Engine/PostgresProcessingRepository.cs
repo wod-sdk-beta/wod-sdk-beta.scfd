@@ -75,7 +75,7 @@ internal static class PostgresProcessingRepository
                     JsonOptionsConstants.Default),
             };
 
-            if (await RunPlanner.EnqueueAsync(connection, transaction, frozen, run, target, now, ct) != RunPlanner.EnqueueResult.Enqueued)
+            if (await RunPlanner.EnqueueAsync(connection, transaction, frozen, run, target, now, ct) != RunPlanner.EnqueueResultType.Enqueued)
                 continue;
 
             await connection.ExecuteAsync(transaction, """
@@ -89,7 +89,7 @@ internal static class PostgresProcessingRepository
     internal static async Task<bool> IsScheduledAsync(NpgsqlDataSource database, Guid runId, CancellationToken ct)
     {
         await using var connection = await database.OpenConnectionAsync(ct);
-        await using var command = connection.Command(null, "SELECT trigger='schedule' FROM scfd.runs WHERE id=@run", ("run", runId));
+        await using var command = connection.Command(null, "SELECT trigger_type='schedule' FROM scfd.runs WHERE id=@run", ("run", runId));
 
         return await command.ExecuteScalarAsync(ct) is true;
     }

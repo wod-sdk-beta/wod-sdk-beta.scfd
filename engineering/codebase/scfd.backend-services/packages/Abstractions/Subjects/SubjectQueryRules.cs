@@ -47,7 +47,7 @@ public static partial class SubjectQueryRules
 
     /// <summary>The failure of a role that is not one of the set.</summary>
     public static AppError UnknownRole() => SubjectErrors.Invalid(
-        $"The role is one of {string.Join(", ", Enum.GetNames<SubjectRole>().Select(name => name.ToLowerInvariant()))}.");
+        $"The role is one of {string.Join(", ", Enum.GetNames<SubjectRoleType>().Select(name => name.ToLowerInvariant()))}.");
 
     /// <summary>Trims a search text; null when blank.</summary>
     /// <param name="query">The text as sent.</param>
@@ -79,7 +79,7 @@ public static partial class SubjectQueryRules
     /// <param name="year">The year, or null.</param>
     /// <param name="role">The normalized role, or null.</param>
     /// <param name="limit">The page size.</param>
-    public static AppError? Posts(int? year, SubjectRole? role, int limit) =>
+    public static AppError? Posts(int? year, SubjectRoleType? role, int limit) =>
         year is < MinYear or > MaxYear ? SubjectErrors.Invalid($"The year must be between {MinYear} and {MaxYear}.")
         : role is { } wanted && !Enum.IsDefined(wanted) ? UnknownRole()
         : limit is < 1 or > SubjectRouteConstants.MaxPostsLimit ? SubjectErrors.Invalid($"The limit must be between 1 and {SubjectRouteConstants.MaxPostsLimit}.")

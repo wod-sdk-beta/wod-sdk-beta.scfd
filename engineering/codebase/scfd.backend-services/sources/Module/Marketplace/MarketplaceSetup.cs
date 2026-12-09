@@ -34,7 +34,7 @@ public sealed record MarketplaceSearchRegistration(string Key, string Url, Guid 
 public sealed record MarketplaceConsumerKey(Guid Id, string Prefix, string? Secret);
 
 /// <summary>What a key action asks of setup.</summary>
-public enum MarketplaceKeyAction
+public enum MarketplaceKeyActionType
 {
     /// <summary>Issue nothing; report the newest active consumer key.</summary>
     None,

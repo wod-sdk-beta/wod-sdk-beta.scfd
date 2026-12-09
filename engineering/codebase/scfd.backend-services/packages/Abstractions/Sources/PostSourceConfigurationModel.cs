@@ -8,7 +8,7 @@ public sealed record PostSourceConfigurationModel
     /// <summary>Gets the human-readable adapter name.</summary>
     public required string DisplayName { get; init; }
     /// <summary>Gets whether local configuration is sufficient to attempt execution.</summary>
-    public PostSourceReadiness Readiness { get; init; } = PostSourceReadiness.Ready;
+    public PostSourceReadinessType ReadinessType { get; init; } = PostSourceReadinessType.Ready;
     /// <summary>Gets an operator-facing configuration message without secret values.</summary>
     public string? Message { get; init; }
     /// <summary>Gets a declarative JSON Schema for the saved pipeline scope. Execution remains authoritative.</summary>

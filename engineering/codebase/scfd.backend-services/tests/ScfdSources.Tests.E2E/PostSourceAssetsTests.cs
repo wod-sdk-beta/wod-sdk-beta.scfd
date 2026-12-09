@@ -31,6 +31,7 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Sources.Fetching;
 using WoW.Two.Sdk.Beta.Be.Scfd.Pipelines;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources.Readers;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
+using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostSources.Enums;
 using WoW.Two.Sdk.Beta.Be.Scfd.Steps;
 
 namespace ScfdSources.Tests.E2E;
@@ -65,7 +66,7 @@ public sealed partial class PostSourceAssetsTests
         fixture.Files.Uploads.Should().HaveCount(2).And.OnlyContain(upload => upload.Visibility == FileVisibility.Private);
         fixture.Files.Uploads.Should().OnlyContain(upload => upload.VariantPresets!.SequenceEqual(DefaultPresets));
         fixture.Files.Uploads.Select(upload => upload.IdempotencyKey).Should().OnlyHaveUniqueItems();
-        fixture.Fetcher.Requests.Should().HaveCount(2).And.OnlyContain(request => !request.ShouldCacheResponse && request.Cookies == null && request.RobotsPolicy == RobotsPolicy.Ignore);
+        fixture.Fetcher.Requests.Should().HaveCount(2).And.OnlyContain(request => !request.ShouldCacheResponse && request.Cookies == null && request.RobotsPolicyType == RobotsPolicyType.Ignore);
         foreach (var request in fixture.Fetcher.Requests)
         {
             request.DestinationPolicy!.IsAllowed(new Uri(SecondImage)).Should().BeTrue();
@@ -183,8 +184,8 @@ public sealed partial class PostSourceAssetsTests
         while (await fixture.ClaimAssetAsync() is { } asset) await worker.CopyAsync(asset, default);
         fixture.Files.Uploads.Should().HaveCount(expected + 1);
         fixture.Fetcher.Requests.Where(request => request.Uri.Host.EndsWith(".cdninstagram.com", StringComparison.Ordinal))
-            .Should().HaveCount(expected).And.OnlyContain(request => request.RobotsPolicy == RobotsPolicy.Ignore);
-        fixture.Fetcher.Requests.Single(request => request.Uri.Host == "web.example.test").RobotsPolicy.Should().Be(RobotsPolicy.Obey);
+            .Should().HaveCount(expected).And.OnlyContain(request => request.RobotsPolicyType == RobotsPolicyType.Ignore);
+        fixture.Fetcher.Requests.Single(request => request.Uri.Host == "web.example.test").RobotsPolicyType.Should().Be(RobotsPolicyType.Obey);
         foreach (var request in fixture.Fetcher.Requests)
         {
             request.DestinationPolicy!.IsAllowed(new Uri("https://www.instagram.com/document")).Should().BeFalse();
@@ -209,7 +210,7 @@ public sealed partial class PostSourceAssetsTests
 
         (await fixture.ScalarAsync<long>("SELECT count(*) FROM scfd.source_assets")).Should().Be(2);
 
-        await fixture.ExecuteAsync("UPDATE scfd.post_sources SET state='paused' WHERE id=@source", ("source", Guid.Parse(web.PostSource)));
+        await fixture.ExecuteAsync("UPDATE scfd.post_sources SET status='paused' WHERE id=@source", ("source", Guid.Parse(web.PostSource)));
         await fixture.ExecuteAsync("INSERT INTO scfd.host_state(host_key,paused_until) VALUES ('www.instagram.com',now()+interval '1 hour') ON CONFLICT(host_key) DO UPDATE SET paused_until=excluded.paused_until");
 
         (await fixture.ClaimAssetAsync()).Should().BeNull();
@@ -225,7 +226,7 @@ public sealed partial class PostSourceAssetsTests
 
         await fixture.ExecuteAsync("UPDATE scfd.post_sources SET permission='granted' WHERE id=@source", ("source", Guid.Parse(instagram.PostSource)));
         // A recapture can rotate the signed CDN URL without changing the post. Stop retrying its superseded URL.
-        await fixture.ExecuteAsync("UPDATE scfd.posts SET base=jsonb_set(base,'{media}',jsonb_build_array(jsonb_build_object('kind','image','url',@fresh))) ",
+        await fixture.ExecuteAsync("UPDATE scfd.posts SET base=jsonb_set(base,'{media}',jsonb_build_array(jsonb_build_object('type','image','url',@fresh))) ",
             ("fresh", SecondImage));
 
         (await fixture.ClaimAssetAsync()).Should().BeNull();
@@ -294,8 +295,8 @@ public sealed partial class PostSourceAssetsTests
         await fixture.CaptureAsync(off, CdnImage);
         string other = await fixture.DeclarePostSourceAsync("instagram", "onpublisher", "official");
         await fixture.ExecuteAsync("""
-            INSERT INTO scfd.post_links(id,post_source_id,post_id,external_key,url,url_key,origin_key,role,state_since,first_seen_at,last_updated_at,check_capability)
-            SELECT gen_random_uuid(),@other,post_id,'second-link',url || '/second',url_key,origin_key,role,state_since,first_seen_at,last_updated_at,check_capability
+            INSERT INTO scfd.post_links(id,post_source_id,post_id,external_key,url,url_key,origin_key,role_type,state_since,first_seen_at,last_updated_at,check_capability)
+            SELECT gen_random_uuid(),@other,post_id,'second-link',url || '/second',url_key,origin_key,role_type,state_since,first_seen_at,last_updated_at,check_capability
             FROM scfd.post_links WHERE post_source_id=@off
             """, ("other", Guid.Parse(other)), ("off", Guid.Parse(off.PostSource)));
         await fixture.TurnOffAsync(off);
@@ -377,7 +378,7 @@ public sealed partial class PostSourceAssetsTests
             .Should().Be(2);
 
         // A recapture that moves an image past the limit stops its claim; moving it back restores it.
-        string Media(params string[] urls) => JsonSerializer.Serialize(urls.Select(url => new { kind = "image", url }));
+        string Media(params string[] urls) => JsonSerializer.Serialize(urls.Select(url => new { type = "image", url }));
 
         const string Reorder = "UPDATE scfd.posts SET base=jsonb_set(base,'{media}',@media::jsonb) WHERE jsonb_array_length(base->'media')=4";
         await fixture.ExecuteAsync(Reorder, ("media", Media(original[1], original[2], original[3], original[0])));
@@ -398,7 +399,7 @@ public sealed partial class PostSourceAssetsTests
         fixture.Files.Uploads.Select(upload => upload.IdempotencyKey).Should().OnlyHaveUniqueItems();
         fixture.Fetcher.Requests.Select(request => request.Uri.AbsoluteUri).Should().BeEquivalentTo(original[..2]);
         fixture.Fetcher.Requests.Should().OnlyContain(request => request.MinDelay == TimeSpan.FromSeconds(2)
-            && request.RobotsPolicy == RobotsPolicy.Obey && !request.ShouldCacheResponse && request.Cookies == null);
+            && request.RobotsPolicyType == RobotsPolicyType.Obey && !request.ShouldCacheResponse && request.Cookies == null);
         foreach (var request in fixture.Fetcher.Requests)
         {
             request.DestinationPolicy!.IsAllowed(new Uri("https://other.cdn.example/x.jpg")).Should().BeTrue();
@@ -440,7 +441,7 @@ public sealed partial class PostSourceAssetsTests
         // The source's own host keeps the host's pacing; only the declared domain's images carry the declared gap.
         fixture.Fetcher.Requests.Where(request => request.Uri.Host == "shop.example.test").Should().ContainSingle().Which.MinDelay.Should().BeNull();
         fixture.Fetcher.Requests.Where(request => request.Uri.Host != "shop.example.test").Should().HaveCount(3)
-            .And.OnlyContain(request => request.MinDelay == TimeSpan.FromSeconds(2) && request.RobotsPolicy == RobotsPolicy.Obey);
+            .And.OnlyContain(request => request.MinDelay == TimeSpan.FromSeconds(2) && request.RobotsPolicyType == RobotsPolicyType.Obey);
     }
 
     [Fact]
@@ -460,7 +461,7 @@ public sealed partial class PostSourceAssetsTests
         await fixture.Worker().CopyAsync(asset, default);
 
         fixture.Fetcher.Requests.Should().ContainSingle().Which.MinDelay.Should().BeNull();
-        fixture.Fetcher.Requests.Single().RobotsPolicy.Should().Be(RobotsPolicy.Obey);
+        fixture.Fetcher.Requests.Single().RobotsPolicyType.Should().Be(RobotsPolicyType.Obey);
         fixture.Fetcher.Requests.Single().DestinationPolicy!.IsAllowed(new Uri("https://img.cdn.example/1.jpg")).Should().BeFalse();
     }
 
@@ -491,7 +492,7 @@ public sealed partial class PostSourceAssetsTests
         (await rules.ListAsync(default)).Select(rule => rule.PostSourceId).Should().BeEquivalentTo([Guid.Parse(shop.PostSource), Guid.Parse(late.PostSource)]);
 
         // A paused source or a denied one holds no rule.
-        await fixture.ExecuteAsync("UPDATE scfd.post_sources SET state='paused' WHERE id=@source", ("source", Guid.Parse(late.PostSource)));
+        await fixture.ExecuteAsync("UPDATE scfd.post_sources SET status='paused' WHERE id=@source", ("source", Guid.Parse(late.PostSource)));
         await fixture.ExecuteAsync("UPDATE scfd.post_sources SET permission='denied' WHERE id=@source", ("source", Guid.Parse(shop.PostSource)));
         clock.Advance(TimeSpan.FromMinutes(2));
         (await rules.ListAsync(default)).Should().BeEmpty();
@@ -576,9 +577,17 @@ public sealed partial class PostSourceAssetsTests
         }
 
         /// <summary>Declares a source in code, under a publisher named after its handle, and returns its identifier.</summary>
-        public async Task<string> DeclarePostSourceAsync(string family, string handle, string posture) =>
-            (await new HostSourceDeclarer(Host.Services).DeclareAsync(
-                Enum.Parse<PostSourceFamily>(family, ignoreCase: true), handle, Enum.Parse<PostSourcePosture>(posture, ignoreCase: true))).Id.ToString();
+        /// <remarks>A specification maps to own fetch, intake or official, so a source that states another posture gets it written to its row.</remarks>
+        public async Task<string> DeclarePostSourceAsync(string family, string handle, string posture)
+        {
+            var source = (await new HostSourceDeclarer(Host.Services).DeclareAsync(Enum.Parse<PostSourceFamily>(family, ignoreCase: true), handle)).Id;
+            var stored = Enum.Parse<PostSourcePosture>(posture, ignoreCase: true);
+
+            await ExecuteAsync($"UPDATE scfd.post_sources SET posture='{System.Text.RegularExpressions.Regex.Replace(stored.ToString(), "(?<=[a-z])(?=[A-Z])", "_").ToLowerInvariant()}' WHERE id=@source",
+                ("source", source));
+
+            return source.ToString();
+        }
 
         public async Task CaptureAsync(Lane lane, params string[] images)
         {
@@ -588,8 +597,8 @@ public sealed partial class PostSourceAssetsTests
                 postSourceId = lane.PostSource,
                 capture = new { externalKey = url, url, requestUrl = url, finalUrl = url, httpStatus = 200, capturedAtUtc = DateTimeOffset.UtcNow,
                     body = Convert.ToBase64String(Encoding.UTF8.GetBytes(url)), contentProjection = url, contentType = "text/plain" },
-                envelope = new { schema = "wow2.post.v1", kind = "other", title = url, text = url,
-                    media = images.Select(image => new { kind = "image", url = image }).ToArray(),
+                envelope = new { schema = "wow2.post.v1", type = "other", title = url, text = url,
+                    media = images.Select(image => new { type = "image", url = image }).ToArray(),
                     extraction = new { normVersion = "norm@1", rulesVersion = "rules@1" } },
             }));
         }
@@ -645,7 +654,7 @@ public sealed partial class PostSourceAssetsTests
         public bool CanServe(PostSourceModel source) => source.Family == Family && source.Handle == handle;
         public AdapterDescriptor Describe(PostSourceModel source) => new()
         {
-            Media = media, Steps = [], Plans = new Dictionary<WorkKind, IReadOnlyList<string>>(),
+            Media = media, Steps = [], Plans = new Dictionary<WorkType, IReadOnlyList<string>>(),
         };
     }
 
@@ -656,15 +665,15 @@ public sealed partial class PostSourceAssetsTests
         public string ContentType { get; set; } = "image/png";
         public byte[] Body { get; set; } = Png;
         public Uri? FinalUrl { get; set; }
-        public FetchOutcome Outcome { get; set; } = FetchOutcome.Ok;
+        public FetchOutcomeType OutcomeType { get; set; } = FetchOutcomeType.Ok;
         public Task<FetchResponse> FetchAsync(FetchRequest request, CancellationToken cancellationToken = default)
         {
             Requests.Add(request);
 
-            if (Outcome != FetchOutcome.Ok)
-                return Task.FromResult(new FetchResponse { Outcome = Outcome });
+            if (OutcomeType != FetchOutcomeType.Ok)
+                return Task.FromResult(new FetchResponse { OutcomeType = OutcomeType });
 
-            return Task.FromResult(new FetchResponse { Outcome = FetchOutcome.Ok, Document = new FetchedDocument
+            return Task.FromResult(new FetchResponse { OutcomeType = FetchOutcomeType.Ok, Document = new FetchedDocument
             {
                 RequestUrl = request.Uri, FinalUrl = FinalUrl ?? request.Uri, StatusCode = 200, ContentType = ContentType,
                 Body = Body, FetchedAtUtc = DateTimeOffset.UtcNow,

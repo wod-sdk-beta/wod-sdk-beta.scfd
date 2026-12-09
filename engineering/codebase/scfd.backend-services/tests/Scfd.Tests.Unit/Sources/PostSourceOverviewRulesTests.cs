@@ -22,7 +22,7 @@ public sealed class PostSourceOverviewRulesTests
         var state = PostSourceOverviewRules.State(true, Calm with { PausedUntil = Now.AddHours(1), ConsecutiveFailures = 9 },
             PostFollowUpCapture(RunStatus.Failed), [Section(collecting: true)], [Stage(RunStatus.Failed, overdue: true)]);
 
-        state.Should().Be(PostSourceCollectionState.NeedsAttention);
+        state.Should().Be(PostSourceCollectionStatus.NeedsAttention);
     }
 
     [Theory]
@@ -32,7 +32,7 @@ public sealed class PostSourceOverviewRulesTests
     {
         var state = PostSourceOverviewRules.State(true, Calm with { ConsecutiveFailures = failures }, PostFollowUpCapture(last), [], [Stage(last, overdue: true)]);
 
-        state.Should().Be(PostSourceCollectionState.Collecting);
+        state.Should().Be(PostSourceCollectionStatus.Collecting);
     }
 
     [Theory]
@@ -43,7 +43,7 @@ public sealed class PostSourceOverviewRulesTests
     {
         var health = Calm with { PausedUntil = paused ? Now.AddMinutes(5) : null, ConsecutiveFailures = failures };
 
-        PostSourceOverviewRules.State(false, health, PostFollowUpCapture(last), [Section(collecting: true)], []).Should().Be(PostSourceCollectionState.NeedsAttention);
+        PostSourceOverviewRules.State(false, health, PostFollowUpCapture(last), [Section(collecting: true)], []).Should().Be(PostSourceCollectionStatus.NeedsAttention);
     }
 
     [Fact]
@@ -52,9 +52,9 @@ public sealed class PostSourceOverviewRulesTests
         var partial = PostFollowUpCapture(RunStatus.Partial);
 
         PostSourceOverviewRules.State(false, Calm with { ConsecutiveFailures = 2 }, partial, [Section(false), Section(true)], [])
-            .Should().Be(PostSourceCollectionState.Healthy);
-        PostSourceOverviewRules.State(false, Calm, partial, [Section(false)], []).Should().Be(PostSourceCollectionState.Idle);
-        PostSourceOverviewRules.State(false, Calm, null, [], []).Should().Be(PostSourceCollectionState.Idle);
+            .Should().Be(PostSourceCollectionStatus.Healthy);
+        PostSourceOverviewRules.State(false, Calm, partial, [Section(false)], []).Should().Be(PostSourceCollectionStatus.Idle);
+        PostSourceOverviewRules.State(false, Calm, null, [], []).Should().Be(PostSourceCollectionStatus.Idle);
     }
 
     [Fact]
@@ -63,11 +63,11 @@ public sealed class PostSourceOverviewRulesTests
         var partial = PostFollowUpCapture(RunStatus.Partial);
 
         PostSourceOverviewRules.State(false, Calm, partial, [Section(true)], [Stage(RunStatus.Completed), Stage(RunStatus.Failed)])
-            .Should().Be(PostSourceCollectionState.NeedsAttention);
+            .Should().Be(PostSourceCollectionStatus.NeedsAttention);
         PostSourceOverviewRules.State(false, Calm, partial, [Section(true)], [Stage(null, overdue: true)])
-            .Should().Be(PostSourceCollectionState.Healthy);
+            .Should().Be(PostSourceCollectionStatus.Healthy);
         PostSourceOverviewRules.State(false, Calm, partial, [Section(true)], [Stage(RunStatus.Cancelled), Stage(RunStatus.Interrupted), Stage(null)])
-            .Should().Be(PostSourceCollectionState.Healthy);
+            .Should().Be(PostSourceCollectionStatus.Healthy);
     }
 
     [Fact]
@@ -95,41 +95,41 @@ public sealed class PostSourceOverviewRulesTests
     [Fact]
     public void IsCollecting_ShouldRequireAnActivePipelineWithAnEnabledCaptureSchedule()
     {
-        var pipeline = Pipeline(PipelineState.Active, new ScheduleModel
+        var pipeline = Pipeline(PipelineStatus.Active, new ScheduleModel
         {
-            Id = Guid.NewGuid(), Kind = WorkKind.Capture, Mode = ScheduleMode.Interval, Every = TimeSpan.FromHours(6),
+            Id = Guid.NewGuid(), Type = WorkType.Capture, ModeType = ScheduleModeType.Interval, Every = TimeSpan.FromHours(6),
             TimeZone = PipelineConstants.DefaultTimeZone, IsEnabled = true,
         });
 
         PostSourceOverviewRules.IsCollecting(pipeline).Should().BeTrue();
-        PostSourceOverviewRules.IsCollecting(pipeline with { State = PipelineState.Paused }).Should().BeFalse();
-        PostSourceOverviewRules.IsCollecting(pipeline with { State = PipelineState.PendingApproval }).Should().BeFalse();
+        PostSourceOverviewRules.IsCollecting(pipeline with { Status = PipelineStatus.Paused }).Should().BeFalse();
+        PostSourceOverviewRules.IsCollecting(pipeline with { Status = PipelineStatus.PendingApproval }).Should().BeFalse();
         PostSourceOverviewRules.IsCollecting(pipeline with { Schedules = [pipeline.Schedules[0] with { IsEnabled = false }] }).Should().BeFalse();
-        PostSourceOverviewRules.IsCollecting(pipeline with { Schedules = [pipeline.Schedules[0] with { Kind = WorkKind.Check }] }).Should().BeFalse();
+        PostSourceOverviewRules.IsCollecting(pipeline with { Schedules = [pipeline.Schedules[0] with { Type = WorkType.Check }] }).Should().BeFalse();
     }
 
     [Theory]
-    [InlineData(WorkKind.PostPreviewCapture)]
-    [InlineData(WorkKind.PostFollowUpCapture)]
-    [InlineData(WorkKind.PostContentProcessing)]
-    public void StageSelection_ShouldDistinguishAutomationFromManualAvailability(WorkKind kind)
+    [InlineData(WorkType.PostPreviewCapture)]
+    [InlineData(WorkType.PostFollowUpCapture)]
+    [InlineData(WorkType.PostContentProcessing)]
+    public void StageSelection_ShouldDistinguishAutomationFromManualAvailability(WorkType kind)
     {
         var schedule = new ScheduleModel
         {
-            Id = Guid.NewGuid(), Kind = kind, Mode = ScheduleMode.Interval, Every = TimeSpan.FromHours(1),
+            Id = Guid.NewGuid(), Type = kind, ModeType = ScheduleModeType.Interval, Every = TimeSpan.FromHours(1),
             TimeZone = PipelineConstants.DefaultTimeZone, IsEnabled = true, Stage = new(),
         };
-        var pipeline = Pipeline(PipelineState.Active, schedule);
+        var pipeline = Pipeline(PipelineStatus.Active, schedule);
 
         PostSourceOverviewRules.IsCollecting(pipeline).Should().BeTrue();
         PostSourceCollectionSelection.ManualKind(pipeline).Should().Be(kind);
-        var manual = pipeline with { Schedules = [schedule with { Mode = ScheduleMode.Manual, IsEnabled = false }] };
+        var manual = pipeline with { Schedules = [schedule with { ModeType = ScheduleModeType.Manual, IsEnabled = false }] };
         PostSourceOverviewRules.IsCollecting(manual).Should().BeFalse();
         PostSourceCollectionSelection.ManualKind(manual).Should().Be(kind);
         var disabled = pipeline with { Schedules = [schedule with { Stage = new() { IsDisabled = true } }] };
         PostSourceOverviewRules.IsCollecting(disabled).Should().BeFalse();
         PostSourceCollectionSelection.ManualKind(disabled).Should().BeNull();
-        PostSourceCollectionSelection.ManualKind(pipeline with { State = PipelineState.Paused }).Should().BeNull();
+        PostSourceCollectionSelection.ManualKind(pipeline with { Status = PipelineStatus.Paused }).Should().BeNull();
     }
 
     [Fact]
@@ -137,14 +137,14 @@ public sealed class PostSourceOverviewRulesTests
     {
         var schedule = new ScheduleModel
         {
-            Id = Guid.NewGuid(), Kind = WorkKind.PostFollowUpCapture, Mode = ScheduleMode.Interval, Every = TimeSpan.FromHours(1),
+            Id = Guid.NewGuid(), Type = WorkType.PostFollowUpCapture, ModeType = ScheduleModeType.Interval, Every = TimeSpan.FromHours(1),
             TimeZone = PipelineConstants.DefaultTimeZone, IsEnabled = true, Stage = new(),
         };
-        var staged = Pipeline(PipelineState.Active, schedule with { Kind = WorkKind.PostPreviewCapture }, schedule,
-            schedule with { Kind = WorkKind.PostContentProcessing });
-        PostSourceCollectionSelection.ManualKind(staged).Should().Be(WorkKind.PostFollowUpCapture);
-        PostSourceCollectionSelection.ManualKind(staged with { Schedules = [schedule with { Kind = WorkKind.Capture }, schedule with { Kind = WorkKind.PostContentProcessing }] })
-            .Should().Be(WorkKind.Capture);
+        var staged = Pipeline(PipelineStatus.Active, schedule with { Type = WorkType.PostPreviewCapture }, schedule,
+            schedule with { Type = WorkType.PostContentProcessing });
+        PostSourceCollectionSelection.ManualKind(staged).Should().Be(WorkType.PostFollowUpCapture);
+        PostSourceCollectionSelection.ManualKind(staged with { Schedules = [schedule with { Type = WorkType.Capture }, schedule with { Type = WorkType.PostContentProcessing }] })
+            .Should().Be(WorkType.Capture);
     }
 
     [Fact]
@@ -155,7 +155,7 @@ public sealed class PostSourceOverviewRulesTests
         var health = PostSourceOverviewRules.Health("www.afisha.uz", host, null, Now);
 
         health.Should().Match<PostSourceHealthModel>(value => value.HostKey == "www.afisha.uz" && value.MinDelayMs == 5000
-            && value.PausedUntil == Now.AddMinutes(30) && value.PauseReason == FetchOutcome.Challenge && value.ConsecutiveFailures == 4);
+            && value.PausedUntil == Now.AddMinutes(30) && value.PauseReasonType == FetchOutcomeType.Challenge && value.ConsecutiveFailures == 4);
     }
 
     [Theory]
@@ -165,20 +165,20 @@ public sealed class PostSourceOverviewRulesTests
     {
         var host = new PostSourceOverviewRules.HostState(5000, Now.AddMinutes(5), stored, 1, null, null, 0);
 
-        PostSourceOverviewRules.Health("www.afisha.uz", host, null, Now).PauseReason.Should().Be(FetchOutcome.RateLimited);
+        PostSourceOverviewRules.Health("www.afisha.uz", host, null, Now).PauseReasonType.Should().Be(FetchOutcomeType.RateLimited);
     }
 
     [Fact]
     public void Health_ShouldOmitAnEndedPause_AndDefaultThePaceOfAnUnknownHost()
     {
         var ended = new PostSourceOverviewRules.HostState(3000, Now.AddMinutes(-1), "RateLimited", 0, null, null, 0);
-        var refusal = new PostSourceRefusalModel { At = Now.AddHours(-2), Outcome = FetchOutcome.RateLimited, Message = "429" };
+        var refusal = new PostSourceRefusalModel { At = Now.AddHours(-2), OutcomeType = FetchOutcomeType.RateLimited, Message = "429" };
 
         var health = PostSourceOverviewRules.Health("x.example", ended, refusal, Now);
         var unknown = PostSourceOverviewRules.Health("y.example", null, null, Now);
 
         health.PausedUntil.Should().BeNull();
-        health.PauseReason.Should().BeNull();
+        health.PauseReasonType.Should().BeNull();
         health.LastRefusal.Should().Be(refusal);
         unknown.MinDelayMs.Should().Be(PostSourceConstants.DefaultReadingDelayMs);
         unknown.ConsecutiveFailures.Should().Be(0);
@@ -203,7 +203,7 @@ public sealed class PostSourceOverviewRulesTests
 
     private static PostSourceStageSummaryModel Stage(RunStatus? last, bool overdue = false) => new()
     {
-        Kind = WorkKind.PostFollowUpCapture, Mode = PostSourceStageMode.Scheduled, Every = TimeSpan.FromHours(1), NextDueAt = Now.AddHours(overdue ? -2 : 1),
+        Type = WorkType.PostFollowUpCapture, ModeType = PostSourceStageModeType.Scheduled, Every = TimeSpan.FromHours(1), NextDueAt = Now.AddHours(overdue ? -2 : 1),
         LastRun = last is { } status ? PostFollowUpCapture(status) : null, IsOverdue = overdue,
     };
 
@@ -212,10 +212,10 @@ public sealed class PostSourceOverviewRulesTests
         PipelineId = Guid.NewGuid(), IsCollecting = collecting, IsPaused = !collecting, Posts = 0, Subscribers = 0,
     };
 
-    private static PipelineModel Pipeline(PipelineState state, params ScheduleModel[] schedules) => new()
+    private static PipelineModel Pipeline(PipelineStatus state, params ScheduleModel[] schedules) => new()
     {
         Id = Guid.NewGuid(), PostSourceId = Guid.NewGuid(), ScopeKey = PipelineConstants.WholeScopeKey,
-        Scope = new PipelineScope(), State = state, IsPinned = false, Ai = AiMode.Off, Limits = new PipelineLimits(),
+        Scope = new PipelineScope(), Status = state, IsPinned = false, AiModeType = AiModeType.Off, Limits = new PipelineLimits(),
         Steps = new Dictionary<string, StepOverride>(), Schedules = schedules, CreatedAtUtc = Now,
     };
 }

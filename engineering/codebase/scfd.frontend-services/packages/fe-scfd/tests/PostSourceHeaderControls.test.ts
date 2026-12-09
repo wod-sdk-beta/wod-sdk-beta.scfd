@@ -25,8 +25,8 @@ const source = {
   family: 'site',
   handle: 'www.afisha.uz',
   postPublisherId: 'group-1',
-  state: 'healthy',
-  postSourceState: 'active',
+  status: 'healthy',
+  postSourceStatus: 'active',
   permission: 'open',
   lastPostFollowUpCapture: {
     runId: 'run-1',
@@ -49,17 +49,17 @@ const source = {
   newPostsDaily: [],
 } as unknown as PostSourceOverviewModel;
 
-const pipelines = [{ id: 'pipeline-1', postSourceId: 'source-1', state: 'active', schedules: [] }];
+const pipelines = [{ id: 'pipeline-1', postSourceId: 'source-1', status: 'active', schedules: [] }];
 
 /** A run of the source's section; with no `trigger` it reads as a server that names none, which counts as manual. */
-function run(id: string, status: RunModel['status'], pipelineId = 'pipeline-1', trigger?: RunModel['trigger']) {
+function run(id: string, status: RunModel['status'], pipelineId = 'pipeline-1', trigger?: RunModel['triggerType']) {
   return {
     id,
     pipelineId,
     status,
-    kind: 'capture',
+    type: 'capture',
     queuedAtUtc: '2026-11-10T11:59:00Z',
-    ...(trigger ? { trigger } : {}),
+    ...(trigger ? { triggerType: trigger } : {}),
   } as RunModel;
 }
 /** The tooltip and accessible name of a reading switch held by a run-now collection. */
@@ -139,7 +139,7 @@ describe('the reading switch', () => {
       ...source.lastPostFollowUpCapture!,
       runId: 'run-2',
       status: 'cancelled',
-      reason: 'cancelled',
+      reasonType: 'cancelled',
     } as const;
     const { wrapper } = mountHeader({ shown: { lastPostFollowUpCapture } as Partial<PostSourceOverviewModel> });
     const control = reading(wrapper);
@@ -150,7 +150,7 @@ describe('the reading switch', () => {
     expect(control.find('[data-knob-words] svg.lucide-folder-down-icon').exists()).toBe(true);
     const failed = mountHeader({
       shown: {
-        lastPostFollowUpCapture: { ...lastPostFollowUpCapture, status: 'failed', reason: undefined },
+        lastPostFollowUpCapture: { ...lastPostFollowUpCapture, status: 'failed', reasonType: undefined },
       } as Partial<PostSourceOverviewModel>,
     });
     expect(failed.wrapper.get('[data-source-reading] [data-knob-words] svg').classes()).toContain(
@@ -166,7 +166,7 @@ describe('the reading switch', () => {
     expect(tooltipOf(never.wrapper, reading(never.wrapper))).toMatch(
       /^no collection yet\nLatest run .+ · cancelled\nPause source$/,
     );
-    const paused = mountHeader({ shown: { postSourceState: 'paused' } as Partial<PostSourceOverviewModel> });
+    const paused = mountHeader({ shown: { postSourceStatus: 'paused' } as Partial<PostSourceOverviewModel> });
     expect(tooltipOf(paused.wrapper, reading(paused.wrapper))).toBe('off\nResume source');
   });
 
@@ -210,7 +210,7 @@ describe('the reading switch', () => {
   });
 
   it('shows "off" beside the plain plug action when reading is paused', async () => {
-    const { wrapper, session } = mountHeader({ shown: { postSourceState: 'paused' } });
+    const { wrapper, session } = mountHeader({ shown: { postSourceStatus: 'paused' } });
     const control = reading(wrapper);
     expect(look(control)).toEqual({ state: 'off', side: 'start', track: 'off', knob: 'solid', icon: true });
     expect(control.attributes('disabled')).toBeUndefined();
@@ -332,7 +332,7 @@ describe('the reading switch', () => {
     await control.trigger('click');
     expect(session.setPostSourcePaused).toHaveBeenCalledWith('source-1', true, { quiet: true });
 
-    await wrapper.setProps({ source: { ...source, postSourceState: 'paused' } as PostSourceOverviewModel });
+    await wrapper.setProps({ source: { ...source, postSourceStatus: 'paused' } as PostSourceOverviewModel });
     expect(look(reading(wrapper))).toMatchObject({ state: 'off', side: 'start', knob: 'solid', icon: true });
     const stillRunning = runControl(wrapper);
     expect(look(stillRunning)).toEqual({ state: 'running', side: 'end', track: 'on', knob: 'stop', icon: true });
@@ -344,9 +344,13 @@ describe('the reading switch', () => {
   });
 
   it('reads the trigger of an active last collection the loaded runs do not hold', () => {
-    const scheduled = { ...source.lastPostFollowUpCapture!, status: 'running' as const, trigger: 'schedule' as const };
+    const scheduled = {
+      ...source.lastPostFollowUpCapture!,
+      status: 'running' as const,
+      triggerType: 'schedule' as const,
+    };
     expect(look(reading(mountHeader({ shown: { lastPostFollowUpCapture: scheduled } }).wrapper)).state).toBe('on');
-    const manual = { ...scheduled, trigger: 'manual' as const };
+    const manual = { ...scheduled, triggerType: 'manual' as const };
     expect(look(reading(mountHeader({ shown: { lastPostFollowUpCapture: manual } }).wrapper)).state).toBe('disabled');
   });
 
@@ -364,7 +368,7 @@ describe('the reading switch', () => {
   });
 
   it('shows an off knob, not a solid one, on a paused source a viewer cannot change', () => {
-    const { wrapper } = mountHeader({ operator: false, shown: { postSourceState: 'paused' } });
+    const { wrapper } = mountHeader({ operator: false, shown: { postSourceStatus: 'paused' } });
     expect(look(reading(wrapper))).toEqual({ state: 'off', side: 'start', track: 'off', knob: 'off', icon: true });
   });
 });
@@ -612,7 +616,7 @@ describe('the run control', () => {
   });
 
   it('shows "off" by a dimmed knob that keeps its icon in both controls and disables collecting when paused', async () => {
-    const { wrapper, session } = mountHeader({ shown: { postSourceState: 'paused' } });
+    const { wrapper, session } = mountHeader({ shown: { postSourceStatus: 'paused' } });
     const control = runControl(wrapper);
     expect(look(control)).toEqual({ state: 'disabled', side: 'start', track: 'off', knob: 'off', icon: true });
     expect(control.get('[data-knob] svg.lucide-fast-forward-icon').attributes('aria-hidden')).toBe('true');
@@ -631,7 +635,7 @@ describe('the run control', () => {
   });
 
   it('is dimmed with an off knob while the source is off, for a viewer who cannot run it too', () => {
-    const { wrapper } = mountHeader({ operator: false, shown: { postSourceState: 'paused' } });
+    const { wrapper } = mountHeader({ operator: false, shown: { postSourceStatus: 'paused' } });
     const control = runControl(wrapper);
     expect(look(control)).toMatchObject({ track: 'off', knob: 'off' });
     expect(control.classes()).toEqual(expect.arrayContaining(['opacity-35', 'grayscale']));

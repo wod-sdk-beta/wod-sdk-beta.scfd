@@ -5,12 +5,12 @@ namespace WoW.Two.Sdk.Beta.Be.Scfd.Sources;
 /// <summary>Represents one available stage of a section: what drives it, its last and current run, and when it runs next.</summary>
 public sealed record PostSourceStageSummaryModel
 {
-    /// <summary>Gets the stage: <see cref="WorkKind.PostPreviewCapture"/>, <see cref="WorkKind.PostFollowUpCapture"/> or
-    /// <see cref="WorkKind.PostContentProcessing"/>.</summary>
-    public required WorkKind Kind { get; init; }
+    /// <summary>Gets the stage: <see cref="WorkType.PostPreviewCapture"/>, <see cref="WorkType.PostFollowUpCapture"/> or
+    /// <see cref="WorkType.PostContentProcessing"/>.</summary>
+    public required WorkType Type { get; init; }
 
     /// <summary>Gets whether an enabled, automatic schedule drives the stage or only a person starts it.</summary>
-    public required PostSourceStageMode Mode { get; init; }
+    public required PostSourceStageModeType ModeType { get; init; }
 
     /// <summary>Gets the driving schedule's interval; null on demand or on a cron.</summary>
     public TimeSpan? Every { get; init; }

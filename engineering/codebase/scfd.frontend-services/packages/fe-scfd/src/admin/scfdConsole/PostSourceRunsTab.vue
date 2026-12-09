@@ -148,7 +148,7 @@ const loader = useLoadMore<RunModel, string, PostSourceRunCounts>({
   isSameItem: (current, next) =>
     current.status === next.status &&
     current.finishedAtUtc === next.finishedAtUtc &&
-    current.completionReason === next.completionReason &&
+    current.completionReasonType === next.completionReasonType &&
     current.isAttentionNeeded === next.isAttentionNeeded,
   onFailure: (failure, phase) =>
     session.reportReadFailure(
@@ -362,7 +362,7 @@ const countingRuns = computed(
                       :to="{ kind: PlaceKind.Source, id: props.source.postSourceId, run: run.id }"
                       class="inline-flex rounded-full font-medium text-primary underline-offset-2 hover:underline"
                       :class="denseHitArea"
-                      v-bind="{ 'aria-label': `Open ${runKindWords(run.kind)} run audit` }"
+                      v-bind="{ 'aria-label': `Open ${runKindWords(run.type)} run audit` }"
                     >
                       <InertPill :variant="InertPillVariant.Outline">
                         <time :datetime="run.finishedAtUtc ?? run.queuedAtUtc">
@@ -385,17 +385,17 @@ const countingRuns = computed(
                       <span class="block truncate">{{ session.sectionLabel(run.pipelineId) }}</span>
                     </ConsoleLink>
                   </Tooltip>
-                  <Tooltip :content="WorkLabels[run.kind]" :open-delay="200">
+                  <Tooltip :content="WorkLabels[run.type]" :open-delay="200">
                     <span
                       class="relative block w-fit max-w-full truncate rounded text-xs text-muted-foreground [--coarse-hit-gap-y:0px]"
                       :class="[CoarseHitArea.After, FocusRing.Flush]"
-                      v-bind="{ tabindex: 0, 'data-run-stage': run.kind }"
+                      v-bind="{ tabindex: 0, 'data-run-stage': run.type }"
                     >
-                      <template v-if="WorkInitials[run.kind]">
-                        <span aria-hidden="true">{{ WorkInitials[run.kind] }}</span>
-                        <span class="sr-only">{{ WorkLabels[run.kind] }}</span>
+                      <template v-if="WorkInitials[run.type]">
+                        <span aria-hidden="true">{{ WorkInitials[run.type] }}</span>
+                        <span class="sr-only">{{ WorkLabels[run.type] }}</span>
                       </template>
-                      <template v-else>{{ WorkLabels[run.kind] }}</template>
+                      <template v-else>{{ WorkLabels[run.type] }}</template>
                     </span>
                   </Tooltip>
                 </td>

@@ -41,7 +41,7 @@ public sealed class PostTagsTests
         var post = PostHost.Value(await host.Posts.GetPostAsync(saved.Post.Id));
 
         post.Revision.Should().Be(2);
-        post.Base.Tags.Should().OnlyContain(tag => tag.Tier == ExtractionTier.SmallModel && tag.Version == "post-tags@1");
+        post.Base.Tags.Should().OnlyContain(tag => tag.TierLevel == ExtractionTierLevel.SmallModel && tag.Version == "post-tags@1");
         post.Base.Tags.Select(tag => tag.Tag).Should().Equal("type:event", "domain:style-fashion/womens-fashion", "domain:style-fashion",
             "topic:fashion-week", "timeframe:upcoming");
         post.Base.Extras[PostTagsConstants.ExtrasNamespace].GetProperty("titleEn").GetString().Should().Be("Tashkent Fashion Week");

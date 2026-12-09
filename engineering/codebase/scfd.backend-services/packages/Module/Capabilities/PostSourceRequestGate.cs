@@ -16,7 +16,7 @@ internal static class PostSourceRequestGate
             var state = lease.State;
 
             if (state.Permission is not ("open" or "granted") || state.PolicyPermission is not ("open" or "granted"))
-                return new RequestLease(lease, clock, TimeSpan.Zero, FetchOutcome.Restricted, null);
+                return new RequestLease(lease, clock, TimeSpan.Zero, FetchOutcomeType.Restricted, null);
 
             var now = clock.GetUtcNow();
             var until = new[] { state.PausedUntil, state.RetryAfterUntil }.Max();
@@ -24,15 +24,15 @@ internal static class PostSourceRequestGate
             if (until > now)
             {
                 // The stored text is snake_case; a host row an older fetch handler wrote holds the member name.
-                var outcome = SnakeCaseEnum<FetchOutcome>.ReadStored(state.PauseReason) is { } previous
-                    && previous is not (FetchOutcome.Ok or FetchOutcome.Gone) ? previous : FetchOutcome.RateLimited;
+                var outcome = SnakeCaseEnum<FetchOutcomeType>.ReadStored(state.PauseReason) is { } previous
+                    && previous is not (FetchOutcomeType.Ok or FetchOutcomeType.Gone) ? previous : FetchOutcomeType.RateLimited;
                 return new RequestLease(lease, clock, TimeSpan.Zero, outcome, until - now);
             }
 
             TimeSpan wait = state.NextAllowedAt - now;
 
             if (queueAtHostPace && wait > TimeSpan.Zero)
-                return new RequestLease(lease, clock, TimeSpan.Zero, FetchOutcome.RateLimited, wait);
+                return new RequestLease(lease, clock, TimeSpan.Zero, FetchOutcomeType.RateLimited, wait);
 
             if (wait > TimeSpan.Zero)
                 await Task.Delay(wait, clock, cancellationToken);
@@ -44,7 +44,7 @@ internal static class PostSourceRequestGate
             state.NextAllowedAt = clock.GetUtcNow() + gap;
             await lease.SaveAsync(cancellationToken);
 
-            return new RequestLease(lease, clock, gap, FetchOutcome.Ok, null);
+            return new RequestLease(lease, clock, gap, FetchOutcomeType.Ok, null);
         }
         catch
         {
@@ -53,25 +53,25 @@ internal static class PostSourceRequestGate
         }
     }
 
-    private sealed class RequestLease(IFetchHostLease lease, TimeProvider clock, TimeSpan gap, FetchOutcome outcome,
+    private sealed class RequestLease(IFetchHostLease lease, TimeProvider clock, TimeSpan gap, FetchOutcomeType outcome,
         TimeSpan? retryAfter) : IPostSourceRequestLease
     {
         /// <inheritdoc />
-        public FetchOutcome Outcome { get; } = outcome;
+        public FetchOutcomeType OutcomeType { get; } = outcome;
         /// <inheritdoc />
         public TimeSpan? RetryAfter { get; } = retryAfter;
 
         /// <inheritdoc />
-        public Task CompleteAsync(FetchOutcome result, CancellationToken cancellationToken = default)
+        public Task CompleteAsync(FetchOutcomeType result, CancellationToken cancellationToken = default)
             => CompleteAsync(result, null, cancellationToken);
 
         /// <inheritdoc />
-        public async Task CompleteAsync(FetchOutcome result, TimeSpan? cooldown, CancellationToken cancellationToken)
+        public async Task CompleteAsync(FetchOutcomeType result, TimeSpan? cooldown, CancellationToken cancellationToken)
         {
-            if (Outcome != FetchOutcome.Ok)
+            if (OutcomeType != FetchOutcomeType.Ok)
                 return;
 
-            if (result is FetchOutcome.Ok or FetchOutcome.Gone)
+            if (result is FetchOutcomeType.Ok or FetchOutcomeType.Gone)
             {
                 lease.State.ConsecutiveFailures = 0;
                 lease.State.PauseReason = null;
@@ -84,7 +84,7 @@ internal static class PostSourceRequestGate
                 var until = now + delay;
                 if (lease.State.RetryAfterUntil is null || lease.State.RetryAfterUntil < until)
                     lease.State.RetryAfterUntil = until;
-                lease.State.PauseReason = SnakeCaseEnum<FetchOutcome>.ToText(FetchOutcome.RateLimited);
+                lease.State.PauseReason = SnakeCaseEnum<FetchOutcomeType>.ToText(FetchOutcomeType.RateLimited);
             }
             lease.State.NextAllowedAt = now + gap;
             await lease.SaveAsync(cancellationToken);

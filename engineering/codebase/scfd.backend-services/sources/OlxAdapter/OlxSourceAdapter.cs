@@ -2,6 +2,8 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Pipelines;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
 using WoW.Two.Sdk.Beta.Be.Scfd.Steps;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources.Olx;
+using WoW.Two.Sdk.Beta.Be.Scfd.Sources.Olx.Constants;
+using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostSources.Enums;
 
 namespace WoW.Two.Sdk.Beta.Be.ScfdAdapters.Olx;
 
@@ -61,13 +63,13 @@ public sealed partial class OlxSourceAdapter : ISourceAdapter, IPostSourceConfig
         };
 
     /// <inheritdoc />
-    public string Key => "olx-uz";
+    public string Key => OlxConstants.SourceKey;
     /// <inheritdoc />
     public PostSourceFamily Family => PostSourceFamily.Site;
     /// <inheritdoc />
     public bool CanServe(PostSourceModel source)
     {
-        return source.Family == Family && OlxUrls.IsHost(source.Handle);
+        return PostSourceSpecLegacy.IsWeb(source.Family) && OlxUrls.IsHost(source.Handle);
     }
 
     /// <inheritdoc />
@@ -81,18 +83,18 @@ public sealed partial class OlxSourceAdapter : ISourceAdapter, IPostSourceConfig
             Media = new() { Domains = ["olxcdn.com"], Limit = 6, MinDelay = TimeSpan.FromSeconds(2) },
             Steps =
             [
-                new() { Key = "enumerate", Role = StepRole.Enumerate, Requires = requirements },
-                new() { Key = "detail", Role = StepRole.Detail, Requires = requirements },
-                new() { Key = "check", Role = StepRole.Check, Requires = requirements },
+                new() { Key = "enumerate", RoleType = StepRoleType.Enumerate, Requires = requirements },
+                new() { Key = "detail", RoleType = StepRoleType.Detail, Requires = requirements },
+                new() { Key = "check", RoleType = StepRoleType.Check, Requires = requirements },
             ],
-            Plans = new Dictionary<WorkKind, IReadOnlyList<string>>
+            Plans = new Dictionary<WorkType, IReadOnlyList<string>>
             {
-                [WorkKind.Capture] = ["enumerate", "detail"],
-                [WorkKind.PostPreviewCapture] = ["enumerate", "detail"],
-                [WorkKind.Sweep] = ["enumerate", "detail"],
-                [WorkKind.Refresh] = ["detail"],
-                [WorkKind.Link] = ["detail"],
-                [WorkKind.Check] = ["check"],
+                [WorkType.Capture] = ["enumerate", "detail"],
+                [WorkType.PostPreviewCapture] = ["enumerate", "detail"],
+                [WorkType.Sweep] = ["enumerate", "detail"],
+                [WorkType.Refresh] = ["detail"],
+                [WorkType.Link] = ["detail"],
+                [WorkType.Check] = ["check"],
             },
         };
     }

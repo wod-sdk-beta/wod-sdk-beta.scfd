@@ -3,6 +3,7 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Module.Engine;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module.Sources;
 using WoW.Two.Sdk.Beta.Be.Scfd.Pipelines;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
+using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostSources.Enums;
 using WoW.Two.Sdk.Beta.Be.Scfd.Steps;
 
 namespace Scfd.Tests.Unit.Sources;
@@ -14,14 +15,14 @@ public sealed class PostSourceAddressTests
         PostPublisherId = Guid.CreateVersion7(),
         Id = Guid.NewGuid(), Family = PostSourceFamily.Instagram, Handle = "teplofest",
         Posture = default, Permission = default,
-        IsAiAllowed = false, RobotsPolicy = RobotsPolicy.Obey,
-        Authority = 50, RetentionClass = "default", CapabilityPolicy = new(), State = default,
+        IsAiAllowed = false, RobotsPolicyType = RobotsPolicyType.Obey,
+        Authority = 50, RetentionClass = "default", CapabilityPolicy = new(), Status = default,
         StateSinceUtc = DateTimeOffset.UnixEpoch, CreatedAtUtc = DateTimeOffset.UnixEpoch,
     };
     private static readonly AdapterDescriptor Profile = new()
     {
         SourceUrl = "https://www.instagram.com/teplofest/", HostKey = "www.instagram.com", Steps = [],
-        Plans = new Dictionary<WorkKind, IReadOnlyList<string>>(),
+        Plans = new Dictionary<WorkType, IReadOnlyList<string>>(),
     };
 
     [Fact]

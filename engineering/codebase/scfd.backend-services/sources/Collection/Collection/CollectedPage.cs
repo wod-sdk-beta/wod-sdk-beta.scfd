@@ -3,8 +3,8 @@ namespace WoW.Two.Sdk.Beta.Be.Scfd.Collection.Collection;
 /// <summary>Represents what a collector made of one page: the reader's result, or the outcome that stopped it.</summary>
 public sealed record CollectedPage
 {
-    /// <summary>Gets the page's outcome; <see cref="FetchOutcome.Ok"/> when <see cref="Read"/> holds the reader's result.</summary>
-    public required FetchOutcome Outcome { get; init; }
+    /// <summary>Gets the page's outcome; <see cref="FetchOutcomeType.Ok"/> when <see cref="Read"/> holds the reader's result.</summary>
+    public required FetchOutcomeType OutcomeType { get; init; }
 
     /// <summary>Gets the page as it was read, when the host answered.</summary>
     public FetchedDocument? Document { get; init; }
@@ -16,7 +16,7 @@ public sealed record CollectedPage
     public LinkObservation? Link { get; init; }
 
     /// <summary>Gets the challenge kind, when the host answered one.</summary>
-    public ChallengeKind? Challenge { get; init; }
+    public ChallengeType? ChallengeType { get; init; }
 
     /// <summary>Gets the host's wait, when it named one.</summary>
     public TimeSpan? RetryAfter { get; init; }

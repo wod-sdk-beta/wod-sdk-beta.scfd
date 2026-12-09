@@ -10,7 +10,7 @@ public sealed record SubscriptionModel
     public required Guid TenantId { get; init; }
 
     /// <summary>Gets what the subscription follows.</summary>
-    public required SubscriptionKind Kind { get; init; }
+    public required SubscriptionType Type { get; init; }
 
     /// <summary>Gets the pipeline a channel subscription follows; null for tag, keyword and selector subscriptions.</summary>
     public Guid? PipelineId { get; init; }
@@ -29,7 +29,7 @@ public sealed record SubscriptionModel
     public IReadOnlyList<string> Rules { get; init; } = [];
 
     /// <summary>Gets how the log reaches the tenant.</summary>
-    public required DeliveryMode Mode { get; init; }
+    public required DeliveryModeType ModeType { get; init; }
 
     /// <summary>Gets the tenant's opaque routing data, echoed on every event, such as <c>{"catalog":"events-fashion"}</c>.</summary>
     public IReadOnlyDictionary<string, string> Context { get; init; } = new Dictionary<string, string>();
@@ -45,13 +45,13 @@ public sealed record SubscriptionModel
     public TimeSpan? MaxStaleness { get; init; }
 
     /// <summary>Gets what the log started with.</summary>
-    public BackfillMode Backfill { get; init; } = BackfillMode.Live;
+    public BackfillModeType BackfillModeType { get; init; } = BackfillModeType.Live;
 
     /// <summary>Gets the webhook endpoint for push delivery.</summary>
     public Uri? WebhookUrl { get; init; }
 
     /// <summary>Gets whether the subscription accumulates events.</summary>
-    public required SubscriptionState State { get; init; }
+    public required SubscriptionStatus Status { get; init; }
 
     /// <summary>Gets when the tenant subscribed (UTC).</summary>
     public required DateTimeOffset CreatedAtUtc { get; init; }

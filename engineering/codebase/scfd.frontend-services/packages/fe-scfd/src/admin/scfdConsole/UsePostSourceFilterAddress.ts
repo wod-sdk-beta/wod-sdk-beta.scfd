@@ -3,7 +3,7 @@ import {
   PostSourcePostFilterKeys,
   PostSourcePostSorts,
   type PostSourcePostFilters,
-  type PostSourcePostSort,
+  type PostSourcePostSortType,
 } from '../../contracts';
 
 /** The query keys the source filter bar owns; every other key of the address is left alone. */
@@ -13,7 +13,7 @@ export const PostSourceFilterAddressKeys: readonly string[] = ['q', ...PostSourc
 export interface PostSourceFilterAddressState {
   readonly search: Ref<string>;
   readonly filters: Ref<PostSourcePostFilters>;
-  readonly sort: Ref<PostSourcePostSort>;
+  readonly sort: Ref<PostSourcePostSortType>;
 }
 
 type AddressQuery = Readonly<Record<string, unknown>>;
@@ -66,7 +66,7 @@ function readInto(state: PostSourceFilterAddressState, query: AddressQuery): voi
   );
   const sort = textsOf(query.sort)[0];
   state.sort.value = (PostSourcePostSorts as readonly string[]).includes(sort ?? '')
-    ? (sort as PostSourcePostSort)
+    ? (sort as PostSourcePostSortType)
     : PostSourcePostSorts[0]!;
 }
 

@@ -37,7 +37,7 @@
     <Using Include="WoW.Two.Sdk.Beta.Be.Scfd.Sources.Fetching" />
     <Using Include="WoW.Two.Sdk.Beta.Be.Scfd.Sources.Challenges" />
     <Using Include="WoW.Two.Sdk.Beta.Be.Scfd.Sources.Rendering" />
-    <Using Include="WoW.Two.Sdk.Beta.Be.Scfd.Sources.Categories" />
+    <Using Include="WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostSourceCategories" />
     <Using Include="WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostPublishers" />
   </ItemGroup>
 

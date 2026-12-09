@@ -4,7 +4,7 @@ namespace WoW.Two.Sdk.Beta.Be.Scfd.Extraction;
 public sealed record FieldSource
 {
     /// <summary>Gets the tier that filled the field.</summary>
-    public required ExtractionTier Tier { get; init; }
+    public required ExtractionTierLevel TierLevel { get; init; }
 
     /// <summary>Gets the rule or parser identifier.</summary>
     public string? Rule { get; init; }

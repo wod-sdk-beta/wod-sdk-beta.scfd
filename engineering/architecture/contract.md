@@ -45,12 +45,12 @@
   the named one is not declared). The tenant-bound posture refusal has no meaning on a declaration: a declaration has no
   caller and no tenant. A provisioner's setup (the boot path that declares a registry) fails on the first breach with the
   source key and the rule: `The source 'site/olx.uz' breaks the declaration rule 'robots-ignore': ...`.
-- `modelProcessing` (`ModelProcessingMode`, migration `016`): `off` sends nothing to a model; `manual` queues nothing on
+- `modelProcessing` (`ModelProcessingModeType`, migration `016`): `off` sends nothing to a model; `manual` queues nothing on
   its own, but a re-run naming posts or listing sources, an eval item or a Post Content Processing stage started by hand may; `auto` also queues on
   every write and lets scheduled Post Content Processing stages run. `PostSourceModel.isAiAllowed` stays on the wire, true unless the mode is
   `off`; on a declaration or an update `isAiAllowed` `true`/`false` maps to `auto`/`off`, and `modelProcessing` wins.
   A post takes the strictest mode of the sources supplying its title and text (`../development/ai-operations.md`).
-- `isPaused: true` persists `PostSourceState.Paused`; `false` resumes an active/paused source without changing permission,
+- `isPaused: true` persists `PostSourceStatus.Paused`; `false` resumes an active/paused source without changing permission,
   individual pipeline states or schedule rows. The source update shares the scheduler transaction lock. Pausing is
   accepted while runs are active: the scheduler queues nothing, a manual start is refused (`Forbidden`) and the work
   of a run that has not started stays queued until the source resumes. A run that already started (`running`, or
@@ -118,22 +118,22 @@ the step contract. Every type references the BCL and the kernel only.
 
 | Seam | Namespace | Implemented by | Called by |
 |---|---|---|---|
-| `ISourceAdapter` → `AdapterDescriptor` (`StepDescriptor`, plans per `WorkKind`, optional `PostSourceMediaHosts` for image domains beyond the source's own host) | `Steps` | Readers lane (generic family adapters) · `sources/*` (named sources) | Engine |
+| `ISourceAdapter` → `AdapterDescriptor` (`StepDescriptor`, plans per `WorkType`, optional `PostSourceMediaHosts` for image domains beyond the source's own host) | `Steps` | Readers lane (generic family adapters) · `sources/*` (named sources) | Engine |
 | `IPostSourceConfigurationProvider` → `PostSourceConfigurationModel` | `Sources` | Optional adapter metadata: scope schema and local readiness | Authorized source-capabilities API and shared UI |
 | `IStepBroker.ExecuteAsync(StepItem, IStepContext)` → `StepResult` | `Steps` | the same adapters, one broker per step | Engine |
 | `IStepContext` (`ResolvedPlan`, `Observe(StepSignal)`) | `Steps` | Engine lane (iteration 3) | step brokers |
-| `StepRequirements` (`RenderNeed`, `MinDelay`) | `Steps` | vocabulary | adapters, Engine |
-| outcomes: `FetchOutcome` · `LinkSignal`, `LinkObservation` · `RunReason` | `Fetching` · `Readers` · `Runs` | vocabulary | adapters, Engine, Posts |
+| `StepRequirements` (`RenderNeedType`, `MinDelay`) | `Steps` | vocabulary | adapters, Engine |
+| outcomes: `FetchOutcomeType` · `LinkSignalType`, `LinkObservation` · `RunReasonType` | `Fetching` · `Readers` · `Runs` | vocabulary | adapters, Engine, Posts |
 | `IFetchClientFactory` — direct clients, one user agent, a run's cookie jar | `Capabilities.Fetching` | Fetching lane (iteration 2), inline in `Module/Capabilities/` over core `Http/Safety` | Engine |
 | `IFetchTransportFactory` → `IFetchTransportLease` | `Capabilities.Fetching` | direct default; explicit route/session providers in `sources/Integrations` | fetching policy handler, after permission/pause gates |
-| `IChallengeDetector` (`ChallengeProbe` → `ChallengeVerdict`: challenge, block or rate limit; `ChallengeKind`) | `Capabilities.Challenges` | Fetching lane (generic) · adapters (their own) | step brokers |
+| `IChallengeDetector` (`ChallengeProbe` → `ChallengeVerdict`: challenge, block or rate limit; `ChallengeType`) | `Capabilities.Challenges` | Fetching lane (generic) · adapters (their own) | step brokers |
 | `IBrowserRenderer` | `Capabilities.Rendering` | declared, unbound in v0.1; a step that needs it reports `capabilityUnavailable` | Engine |
 | `ICaptureReader` → `CaptureReadResult` (`Capture`, `DiscoveredUrl`) over `FetchedDocument` | `Readers` | Readers lane (iteration 4) | step brokers |
 | `IPostExtractor` → `PostEnvelope` (`wow2.post.v1`) | `Extraction` | Extraction lane (iteration 5) | Engine |
-| `PostState` · `LinkState` · `LinkRole` | `Posts` | Posts lane (iteration 6) over its tables | Delivery, console |
+| `PostStatus` · `LinkStatus` · `LinkRoleType` | `Posts` | Posts lane (iteration 6) over its tables | Delivery, console |
 | `SubscriptionModel` · `DeliveryEvent` · `Enums.DeliveryEventType` · `CursorPage<T>` | `Delivery` | Delivery lane (iteration 7), which declares the subscription broker | consumers |
 
-- A challenge, a block or a rate limit is a `FetchOutcome` the run records, and the host backs off. The generic engine
+- A challenge, a block or a rate limit is a `FetchOutcomeType` the run records, and the host backs off. The generic engine
   never automatically retries through another route or submits a challenge. The source host may explicitly configure
   proxy/IP and supplied account-session leases, plus a source-aware challenge client. Provider failure never silently
   falls back to direct HTTP. Route secrets do not enter captures or delivery.
@@ -163,7 +163,7 @@ the step contract. Every type references the BCL and the kernel only.
 - `ILinkAvailabilityReader` optionally validates a known link's identity and source-specific unavailable markers.
   An inconclusive HTTP 200 becomes `Unrecognized` with no existence signal; ordinary HTTP-only sources keep their
   existing check behavior. Direct 404/410 and conditional 304 retain their transport evidence.
-- Explicit schema.org Product nodes map to `PostKind.Listing`, listed prices, seller and place without event dates
+- Explicit schema.org Product nodes map to `PostType.Listing`, listed prices, seller and place without event dates
   or ticket semantics; the common rule version is `rules@4`.
 
 ---
@@ -263,7 +263,7 @@ route requires `posts:read` and scopes search pages to that category and the cal
 
 ## Subscription selectors
 
-A selector subscription (`SubscriptionKind.Selector`) follows Layer 1 tags and sources over the pool instead of one
+A selector subscription (`SubscriptionType.Selector`) follows Layer 1 tags and sources over the pool instead of one
 pipeline, so a client configures what it needs as data: subject types, taxonomy domains, topics, timeframes and sources.
 It keeps one event log and one cursor, and it keeps no pipeline alive. `SubscriptionSelector`, `SelectorRules` and the
 pure `SubscriptionSelectorMatcher` live in `Abstractions/Delivery`; the module, the fake, the preview and the diff all

@@ -48,7 +48,7 @@ public sealed class RulesPostExtractor : IPostExtractor
         var fieldSources = new Dictionary<string, FieldSource>();
         var parser = hasEvent ? "schema.org.event" : hasListing ? "schema.org.product"
             : hasMetadata ? ReaderSupport.String(metadata, "reader") : "capture";
-        if (hasStructured) fieldSources["kind"] = Deterministic(parser);
+        if (hasStructured) fieldSources["type"] = Deterministic(parser);
         if (title is not null) fieldSources["title"] = Deterministic(parser);
         if (text is not null) fieldSources["text"] = Deterministic(parser);
         var allText = (title ?? string.Empty) + " " + (text ?? string.Empty);
@@ -56,8 +56,8 @@ public sealed class RulesPostExtractor : IPostExtractor
         var prices = new List<PostPrice>();
         PostLocation? location = null;
         PostAuthor? author = null;
-        var media = capture.Media.Select(item => new PostMedia { Kind = item.Kind, Url = item.Url }).ToList();
-        var links = capture.Links.Select(item => new PostLink { Url = item.Url, Text = item.Text, Kind = PostLinkKind.Site }).ToList();
+        var media = capture.Media.Select(item => new PostMedia { Type = item.Type, Url = item.Url }).ToList();
+        var links = capture.Links.Select(item => new PostLink { Url = item.Url, Text = item.Text, Type = PostLinkType.Site }).ToList();
         var extras = new Dictionary<string, JsonElement>();
         if (hasMetadata && metadata.TryGetProperty("sourceFields", out JsonElement sourceFields)
             && sourceFields.ValueKind == JsonValueKind.Object)
@@ -73,8 +73,8 @@ public sealed class RulesPostExtractor : IPostExtractor
             extras["schemaOrg"] = schemaOrg.Clone();
             if (hasEvent)
             {
-                if (ExtractionRules.Date(ReaderSupport.String(schemaOrg, "startDate"), DateRole.Start) is { } start) dates.Add(start);
-                if (ExtractionRules.Date(ReaderSupport.String(schemaOrg, "endDate"), DateRole.End) is { } end) dates.Add(end);
+                if (ExtractionRules.Date(ReaderSupport.String(schemaOrg, "startDate"), DateRoleType.Start) is { } start) dates.Add(start);
+                if (ExtractionRules.Date(ReaderSupport.String(schemaOrg, "endDate"), DateRoleType.End) is { } end) dates.Add(end);
                 if (ApplicationDeadlines.Read(schemaOrg) is { } deadline) dates.Add(deadline);
                 if (dates.Count > 0) fieldSources["dates"] = Deterministic(parser);
             }
@@ -102,14 +102,14 @@ public sealed class RulesPostExtractor : IPostExtractor
                     }
                     var raw = ReaderSupport.String(offer, "price");
                     if (ExtractionRules.IsAmount(raw, out var amount))
-                        prices.Add(new() { Amount = amount, Currency = ReaderSupport.String(offer, "priceCurrency"), Free = amount == 0, Raw = raw, Role = hasEvent ? PriceRole.Ticket : PriceRole.Listed });
+                        prices.Add(new() { Amount = amount, Currency = ReaderSupport.String(offer, "priceCurrency"), Free = amount == 0, Raw = raw, RoleType = hasEvent ? PriceRoleType.Ticket : PriceRoleType.Listed });
                     else if (ExtractionRules.IsAmount(ReaderSupport.String(offer, "lowPrice"), out var low))
                     {
                         var hasHigh = ExtractionRules.IsAmount(ReaderSupport.String(offer, "highPrice"), out var high);
-                        prices.Add(new() { Min = low, Max = hasHigh ? high : null, Currency = ReaderSupport.String(offer, "priceCurrency"), Role = hasEvent ? PriceRole.Ticket : PriceRole.Listed });
+                        prices.Add(new() { Min = low, Max = hasHigh ? high : null, Currency = ReaderSupport.String(offer, "priceCurrency"), RoleType = hasEvent ? PriceRoleType.Ticket : PriceRoleType.Listed });
                     }
                     if (ReaderSupport.Url(new Uri(capture.Url), ReaderSupport.String(offer, "url")) is { } offerUrl)
-                        links.Add(new() { Url = offerUrl, Kind = hasEvent ? PostLinkKind.Ticket : PostLinkKind.Site });
+                        links.Add(new() { Url = offerUrl, Type = hasEvent ? PostLinkType.Ticket : PostLinkType.Site });
                 }
                 if (prices.Count > 0) fieldSources["prices"] = Deterministic(parser);
                 if (location is not null) fieldSources["location"] = Deterministic(parser);
@@ -120,7 +120,7 @@ public sealed class RulesPostExtractor : IPostExtractor
                 {
                     var raw = ReaderSupport.Scalar(image) ?? ReaderSupport.String(image, "url") ?? ReaderSupport.String(image, "contentUrl");
                     if (ReaderSupport.Url(new Uri(capture.Url), raw) is { } imageUrl)
-                        media.Add(new() { Kind = MediaKind.Image, Url = imageUrl });
+                        media.Add(new() { Type = MediaType.Image, Url = imageUrl });
                 }
             }
         }
@@ -152,21 +152,21 @@ public sealed class RulesPostExtractor : IPostExtractor
         var contacts = ExtractionRules.Contacts(contactText, uzbek);
         if (contacts.Count > 0) fieldSources["contacts"] = Rules("e164-and-email@3");
         var postedAt = capture.PublishedAtUtc is { } published
-            ? new PostTimestamp { Value = published.ToString("O"), Precision = DatePrecision.Second, TimeZone = "UTC" } : null;
+            ? new PostTimestamp { Value = published.ToString("O"), PrecisionLevel = DatePrecisionLevel.Second, TimeZone = "UTC" } : null;
         if (postedAt is not null) fieldSources["postedAt"] = Deterministic(parser);
         if (media.Count > 0) fieldSources["media"] = Deterministic(parser);
         if (links.Count > 0) fieldSources["links"] = Deterministic(parser);
         var envelope = new PostEnvelope
         {
-            Kind = hasEvent ? PostKind.Event : hasListing ? PostKind.Listing : request.DefaultKind,
+            Type = hasEvent ? PostType.Event : hasListing ? PostType.Listing : request.DefaultType,
             Title = title, Text = text, Author = author, Language = language, PostedAt = postedAt,
             Dates = dates, Prices = prices, Location = location, Contacts = contacts, SourceTags = sourceTags,
             Media = media.DistinctBy(item => item.Url).ToList(), Links = links.DistinctBy(item => item.Url).ToList(),
             Extras = extras, FieldSources = fieldSources,
             Flags = capture.Warnings.Select(warning => "source_warning:" + warning)
-                .Concat(request.Ai != AiMode.Off ? ["ai_skipped:capability_unavailable"] : Array.Empty<string>())
+                .Concat(request.AiModeType != AiModeType.Off ? ["ai_skipped:capability_unavailable"] : Array.Empty<string>())
                 .Distinct(StringComparer.Ordinal).ToArray(),
-            Extraction = new() { NormVersion = "norm@1", RulesVersion = "rules@5", TiersRun = [ExtractionTier.Deterministic, ExtractionTier.Rules] },
+            Extraction = new() { NormVersion = "norm@1", RulesVersion = "rules@5", TiersRun = [ExtractionTierLevel.Deterministic, ExtractionTierLevel.Rules] },
         };
         if (EventSchemaMapper.Map(envelope) is { } mapped) extras["event"] = mapped;
 
@@ -212,21 +212,21 @@ public sealed class RulesPostExtractor : IPostExtractor
         }
     }
 
-    private static FieldSource Deterministic(string? parser) => new() { Tier = ExtractionTier.Deterministic, Rule = parser };
-    private static FieldSource Rules(string rule) => new() { Tier = ExtractionTier.Rules, Rule = rule };
+    private static FieldSource Deterministic(string? parser) => new() { TierLevel = ExtractionTierLevel.Deterministic, Rule = parser };
+    private static FieldSource Rules(string rule) => new() { TierLevel = ExtractionTierLevel.Rules, Rule = rule };
 
     private static PostLocation? Location(JsonElement value)
     {
         if (value.ValueKind == JsonValueKind.Array) return value.EnumerateArray().Select(Location).FirstOrDefault(location => location is not null);
 
         var mentions = new List<LocationMention>();
-        if (ReaderSupport.Scalar(value) is { Length: > 0 } text) mentions.Add(new() { Kind = LocationKind.Venue, Text = text });
-        if (ReaderSupport.String(value, "name") is { Length: > 0 } name) mentions.Add(new() { Kind = LocationKind.Venue, Text = name });
+        if (ReaderSupport.Scalar(value) is { Length: > 0 } text) mentions.Add(new() { Type = LocationType.Venue, Text = text });
+        if (ReaderSupport.String(value, "name") is { Length: > 0 } name) mentions.Add(new() { Type = LocationType.Venue, Text = name });
         if (value.ValueKind == JsonValueKind.Object && value.TryGetProperty("address", out var address))
         {
-            if (ReaderSupport.Scalar(address) is { Length: > 0 } raw) mentions.Add(new() { Kind = LocationKind.Address, Text = raw });
-            foreach (var (property, kind) in new[] { ("addressLocality", LocationKind.City), ("addressRegion", LocationKind.Region), ("streetAddress", LocationKind.Street) })
-                if (ReaderSupport.String(address, property) is { Length: > 0 } part) mentions.Add(new() { Kind = kind, Text = part });
+            if (ReaderSupport.Scalar(address) is { Length: > 0 } raw) mentions.Add(new() { Type = LocationType.Address, Text = raw });
+            foreach (var (property, kind) in new[] { ("addressLocality", LocationType.City), ("addressRegion", LocationType.Region), ("streetAddress", LocationType.Street) })
+                if (ReaderSupport.String(address, property) is { Length: > 0 } part) mentions.Add(new() { Type = kind, Text = part });
         }
         GeoPoint? geo = null;
         if (value.ValueKind == JsonValueKind.Object && value.TryGetProperty("geo", out var coordinates)

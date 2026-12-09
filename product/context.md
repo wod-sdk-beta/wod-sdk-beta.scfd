@@ -1,6 +1,6 @@
 # SCFD product context
 
-*Last updated: 2026-12-05*
+*Last updated: 2026-12-08*
 
 ## Current state
 
@@ -94,6 +94,8 @@ requires durable data-protection keys. The image serves the console at `/` besid
 - 2026-12-05 — embeddings are off until search and RAG work: `post_embeddings` goes and its code is turned off.
   `post_texts` stays as it is until then.
 - 2026-12-05 — source categories are kept in sync with each registry by a runtime sync.
+- 2026-12-08 — until 2026-12-31 any change may drop the production database and reset its data; SCFD has no
+  external users, so no change needs a migration that preserves data (developer).
 
 ## Acceptance
 

@@ -1,4 +1,8 @@
-# Sources/
+# Sources
+
+`Entities/PostSourceEntity` maps to `scfd.post_sources`. `Repositories/PostgresPostSourceRepository` owns its
+registration reads and row lock. The registration broker validates the declaration and saves the source with its
+passive sections. See the [declaration and storage contract](../../../../../development/source-catalog.md#post-source-declaration-and-storage).
 
 The read side of the console's Sources area. `IPostSourceOverviewBroker` answers one overview per registered source of a
 container, the posts one source shows, the posts the AI passes processed and a post's revisions; `AddScfdPostSources()` registers the PostgreSQL
@@ -9,7 +13,7 @@ implementation. Post publishers and display names are the registry's (`Registrat
 |---|---|
 | `Sources.IPostSourceOverviewBroker` → `PostSourceOverviewModel` (sections, last Post FollowUp Capture, 14-day series, health), `PostSourcePostModel`, `PostSourceProcessedPostModel`, `Posts.PostRevisionModel` | sources and pipelines through `IRegistrationBroker`; reads `scfd.runs`, `scfd.post_links`, `scfd.captures`, `scfd.posts`, `scfd.post_revisions`, `scfd.subscriptions`, `scfd.host_state`, `scfd.host_lane`, `scfd.post_tags`, `scfd.post_extractions`, `scfd.taxonomy_nodes`; the AI module's `IInferencesBroker` when the host composes it |
 
-- Owns: no table; it reads the lanes' tables, one query per table for the whole container.
+- The overview reads the lanes' tables for all registered sources.
 - `state`: `needsAttention` while the host is paused, even with a run queued behind the pause; else `collecting` while a
   run of the source is queued or running; else `needsAttention` when the host has failed 3 or more times in a row (host
   or lane), the last collection or processing run failed, or a section stage needs attention

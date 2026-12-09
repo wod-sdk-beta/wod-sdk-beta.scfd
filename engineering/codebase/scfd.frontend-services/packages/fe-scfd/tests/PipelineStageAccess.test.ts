@@ -14,7 +14,7 @@ afterEach(() => {
 
 const stages: PipelineStageModel[] = [
   {
-    kind: 'postContentProcessing',
+    type: 'postContentProcessing',
     isAvailable: true,
     options: { batchSize: 10, processor: 'saved-reading@1' },
     runs: [],
@@ -41,14 +41,14 @@ function service(rows: readonly PipelineStageModel[] = stages) {
     }
     if (url.pathname === '/api/post-sources')
       return reply([
-        { id: 'source-1', handle: 'rentals.example', family: 'site', state: 'active', permission: 'open' },
+        { id: 'source-1', handle: 'rentals.example', family: 'site', status: 'active', permission: 'open' },
       ]);
     if (url.pathname === '/api/pipelines')
       return reply([
         {
           id: 'pipeline-1',
           name: 'Rentals',
-          state: 'active',
+          status: 'active',
           postSourceId: 'source-1',
           scope: { url: 'https://rentals.example/flats', parameters: {} },
           schedules: [],
@@ -127,27 +127,27 @@ describe('stage editor access', () => {
 describe('stage requests settings', () => {
   const schedule = {
     id: 'schedule-1',
-    mode: 'interval',
+    modeType: 'interval',
     every: 'PT15S',
     timeZone: 'Asia/Tashkent',
     isEnabled: true,
   } as const;
   const postFollowUpCapture: PipelineStageModel = {
-    kind: 'postFollowUpCapture',
+    type: 'postFollowUpCapture',
     isAvailable: true,
     options: { batchSize: 50, gapMs: 250, parallel: 4 },
-    schedule: { ...schedule, kind: 'postFollowUpCapture', stage: { batchSize: 50, gapMs: 250, parallel: 4 } },
+    schedule: { ...schedule, type: 'postFollowUpCapture', stage: { batchSize: 50, gapMs: 250, parallel: 4 } },
     runs: [],
   };
   const postPreviewCapture: PipelineStageModel = {
-    kind: 'postPreviewCapture',
+    type: 'postPreviewCapture',
     isAvailable: true,
-    options: { batchSize: 5, walk: 'full', gapMs: 100 },
+    options: { batchSize: 5, walkType: 'full', gapMs: 100 },
     schedule: {
       ...schedule,
-      kind: 'postPreviewCapture',
+      type: 'postPreviewCapture',
       every: 'PT5M',
-      stage: { batchSize: 5, walk: 'full', gapMs: 100 },
+      stage: { batchSize: 5, walkType: 'full', gapMs: 100 },
     },
     runs: [],
   };
@@ -201,7 +201,7 @@ describe('stage requests settings', () => {
 
   it.each([
     ['postFollowUpCapture', 'Post FollowUp Capture', { batchSize: 50, gapMs: 250, parallel: 4 }],
-    ['postPreviewCapture', 'Post Preview Capture', { batchSize: 5, walk: 'full', gapMs: 100 }],
+    ['postPreviewCapture', 'Post Preview Capture', { batchSize: 5, walkType: 'full', gapMs: 100 }],
   ] as const)(
     'keeps the %s walk, gap and parallel fetches read-only for a tenant, and its save keeps them',
     async (kind, label, expected) => {
@@ -229,7 +229,7 @@ describe('stage requests settings', () => {
     const dialog = await openSettings(wrapper, 'Post Preview Capture');
     await dialog.get('form').trigger('submit');
     await flushPromises();
-    expect(bodies[0]!.stage).toEqual({ batchSize: 5, walk: 'full', gapMs: 100 });
+    expect(bodies[0]!.stage).toEqual({ batchSize: 5, walkType: 'full', gapMs: 100 });
   });
 
   it('keeps the gap and the parallel fetches when a tenant changes the batch from the card', async () => {

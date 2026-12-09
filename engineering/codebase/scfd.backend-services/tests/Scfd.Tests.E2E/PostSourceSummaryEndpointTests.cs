@@ -37,19 +37,19 @@ public sealed class PostSourceSummaryEndpointTests(ScfdApiFixture fixture)
         section.GetProperty("name").GetString().Should().Be("Whole site");
         section.GetProperty("subscribers").GetInt32().Should().Be(0);
         var stages = section.GetProperty("stages").EnumerateArray().ToList();
-        stages.Select(stage => stage.GetProperty("kind").GetString()).Should().Equal("postPreviewCapture", "postFollowUpCapture", "postContentProcessing");
-        Keys(stages[0]).Should().BeEquivalentTo("kind", "mode", "isOverdue");
-        stages[0].GetProperty("mode").GetString().Should().Be("onDemand");
-        Keys(stages[1]).Should().BeEquivalentTo("kind", "mode", "every", "isOverdue", "pending", "failed");
-        stages[1].GetProperty("mode").GetString().Should().Be("scheduled");
+        stages.Select(stage => stage.GetProperty("type").GetString()).Should().Equal("postPreviewCapture", "postFollowUpCapture", "postContentProcessing");
+        Keys(stages[0]).Should().BeEquivalentTo("type", "modeType", "isOverdue");
+        stages[0].GetProperty("modeType").GetString().Should().Be("onDemand");
+        Keys(stages[1]).Should().BeEquivalentTo("type", "modeType", "every", "isOverdue", "pending", "failed");
+        stages[1].GetProperty("modeType").GetString().Should().Be("scheduled");
         stages[1].GetProperty("every").GetString().Should().Be("PT1H");
         stages[1].GetProperty("isOverdue").GetBoolean().Should().BeFalse();
         stages[1].GetProperty("pending").GetInt64().Should().Be(0);
         stages[1].GetProperty("failed").GetInt64().Should().Be(0);
 
         // A manual Post FollowUp Capture with nothing waiting completes at once; a discovery cancelled before it ran raises no attention item.
-        await DataAsync(await admin.PostAsync("/api/runs", Json(new { pipelineId = lane.PipelineId, kind = "postFollowUpCapture" })));
-        var postPreviewCapture = await DataAsync(await admin.PostAsync("/api/runs", Json(new { pipelineId = lane.PipelineId, kind = "postPreviewCapture" })));
+        await DataAsync(await admin.PostAsync("/api/runs", Json(new { pipelineId = lane.PipelineId, type = "postFollowUpCapture" })));
+        var postPreviewCapture = await DataAsync(await admin.PostAsync("/api/runs", Json(new { pipelineId = lane.PipelineId, type = "postPreviewCapture" })));
         await DataAsync(await admin.PostAsync($"/api/runs/{postPreviewCapture.GetProperty("id").GetString()}/cancel", Json(new { })));
         await CaptureAsync(admin, lane, "Concert");
 
@@ -58,7 +58,7 @@ public sealed class PostSourceSummaryEndpointTests(ScfdApiFixture fixture)
         busy.GetProperty("attention").GetArrayLength().Should().Be(0, "a cancelled run resolves itself and raises no item");
         var lastRun = busy.GetProperty("sections")[0].GetProperty("stages")[0].GetProperty("lastRun");
         lastRun.GetProperty("status").GetString().Should().Be("cancelled");
-        lastRun.GetProperty("kind").GetString().Should().Be("postPreviewCapture");
+        lastRun.GetProperty("type").GetString().Should().Be("postPreviewCapture");
         var day = busy.GetProperty("days").EnumerateArray().Single();
         Keys(day).Should().BeEquivalentTo("day", "runs", "failed", "newPosts");
         // The host's clock decides the day, so only its `YYYY-MM-DD` shape is fixed here.
@@ -94,7 +94,7 @@ public sealed class PostSourceSummaryEndpointTests(ScfdApiFixture fixture)
         var pipeline = await DataAsync(await client.PostAsync("/api/pipelines", Json(new
         {
             postSourceId, name = "Whole site",
-            schedules = new object[] { new { kind = "postFollowUpCapture", mode = "interval", every = "PT1H", stage = new { batchSize = 50 } } },
+            schedules = new object[] { new { type = "postFollowUpCapture", modeType = "interval", every = "PT1H", stage = new { batchSize = 50 } } },
         })));
 
         return new Lane(tenantId, postSourceId, pipeline.GetProperty("id").GetString()!, host);
@@ -120,7 +120,7 @@ public sealed class PostSourceSummaryEndpointTests(ScfdApiFixture fixture)
             },
             envelope = new
             {
-                schema = "wow2.post.v1", kind = "event", title, text = title, media = Array.Empty<object>(),
+                schema = "wow2.post.v1", type = "event", title, text = title, media = Array.Empty<object>(),
                 extraction = new { normVersion = "norm@1", rulesVersion = "rules@1" },
             },
         })));

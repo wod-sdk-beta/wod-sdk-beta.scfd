@@ -44,7 +44,7 @@ public sealed partial class CraftfairCaptureReader : ICaptureReader, IFetchDesti
         if (!CanCheck(document) || !IsAllowed(document.FinalUrl) || Page(document.FinalUrl) != Page(document.RequestUrl))
             return null;
         if (document.StatusCode is 404 or 410)
-            return new() { ExternalKey = externalKey, Signal = LinkSignal.StrongNegative, Reason = "direct_" + document.StatusCode, HttpStatus = document.StatusCode };
+            return new() { ExternalKey = externalKey, SignalType = LinkSignalType.StrongNegative, Reason = "direct_" + document.StatusCode, HttpStatus = document.StatusCode };
         if (document.StatusCode != 200)
             return null;
 
@@ -52,7 +52,7 @@ public sealed partial class CraftfairCaptureReader : ICaptureReader, IFetchDesti
         Result<CaptureReadResult> read = await ReadAsync(document, cancellationToken);
 
         return read is Result<CaptureReadResult>.Success { Value.Captures: [_] }
-            ? new() { ExternalKey = externalKey, Signal = LinkSignal.Present, Reason = "seen_again", HttpStatus = 200 } : null;
+            ? new() { ExternalKey = externalKey, SignalType = LinkSignalType.Present, Reason = "seen_again", HttpStatus = 200 } : null;
     }
 
     /// <summary>Names a call's page apart from its query, scheme and <c>www.</c> host alias.</summary>
@@ -128,7 +128,7 @@ public sealed partial class CraftfairCaptureReader : ICaptureReader, IFetchDesti
             .Select(link => new CaptureLink { Url = link.Url!.AbsoluteUri, Text = link.Text })
             .DistinctBy(link => link.Url).ToArray();
         string? image = Resolve(document.FinalUrl, html.QuerySelector(".event-banner img[src]")?.GetAttribute("src"))?.AbsoluteUri;
-        CaptureMedia[] media = image is null ? [] : [new() { Url = image, Kind = MediaKind.Image, Position = 0 }];
+        CaptureMedia[] media = image is null ? [] : [new() { Url = image, Type = MediaType.Image, Position = 0 }];
         JsonElement structured = JsonSerializer.SerializeToElement(node);
         var capture = new Capture
         {

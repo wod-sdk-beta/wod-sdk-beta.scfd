@@ -47,3 +47,54 @@ Collection depends on the installation's Meta connection and publisher eligibili
   for exact website, feed, Telegram and Instagram entries and their collection modes.
 - Haven uses the [marketplace profile](codebase/scfd.backend-services/sources/Module/Marketplace/MarketplaceProfiles.cs)
   for rental collection and imports.
+
+## Planned Haven additions
+
+| Source | Scope | Next step |
+|---|---|---|
+| Realt24 and HATA | Long-term apartments in Tashkent | Evaluate the existing Listings readers in Haven. Measure fresh, unique listings against OLX and Joymee. |
+| Urbo | Long-term apartments in Tashkent | Evaluate its licensed partner API or export. [Data access](https://urbo.uz/data-use) |
+| Airbnb | Stays in Tashkent | [Categories and filters](#airbnb-categories-for-haven) |
+
+### Airbnb categories for Haven
+
+Use **property category** for Haven's Airbnb category selection. Keep destination, place type and stay length as
+independent selections.
+
+#### Host property picker
+
+The host listing setup showed 30 property options on 2026-12-08.
+
+House, Apartment, Barn, Bed & breakfast, Boat, Cabin, Camper/RV, Casa particular, Castle, Cave, Container,
+Cycladic home, Dammuso, Dome, Earth home, Farm, Guesthouse, Hotel, Houseboat, Minsu, Riad, Ryokan,
+Shepherd’s hut, Tent, Tiny home, Tower, Treehouse, Trullo, Windmill, Yurt.
+
+These options describe the property at listing setup. Verify which types surface in Tashkent separately.
+[Airbnb host guide](https://www.airbnb.com/resources/hosting-homes/a/is-my-place-right-for-airbnb-4)
+
+#### Tashkent search and browse
+
+The Tashkent Homes search showed four **Property type** choices on 2026-12-08. They were House, Apartment,
+Guesthouse and Hotel. The separate **Type of place** filter offered Any type, Room and Entire home. Other filter
+groups covered price, rooms and beds, amenities, booking options, standout stays, accessibility and host language.
+[Tashkent Homes search](https://www.airbnb.com/s/Tashkent--Uzbekistan/homes?place_id=ChIJk1BMkb-KrjgRVNMnB0d5NC0)
+
+The **Other types of stays** section links these collections by destination.
+
+| Destination | Property collections | Themed collections |
+|---|---|---|
+| [Tashkent city](https://www.airbnb.com/tashkent-uzbekistan/stays) | Apartments, condos, serviced apartments, houses, guesthouses, hostels, hotel rooms | Breakfast, family-friendly, hot tub, pet-friendly, pools, waterfront |
+| [Tashkent Region](https://www.airbnb.com/tashkent-region-uzbekistan/stays) | City categories plus villas | City themes plus beach access, lake access and ski-in/ski-out |
+| [Tashkent District](https://www.airbnb.com/tashkent-district-uzbekistan/stays) | Condos, guesthouses, hotel rooms | Family-friendly, hot tub, pet-friendly, pools |
+
+The district also has an Apartments page. Monthly stays are available across property types and begin at 28 nights.
+[District apartments](https://www.airbnb.com/tashkent-district-uzbekistan/stays/apartments) · [City monthly stays](https://www.airbnb.com/tashkent-uzbekistan/stays/monthly) · [Monthly search](https://www.airbnb.com/help/article/3511)
+
+Listings that Airbnb labels Tashkent also identify lofts, townhouses, villas, boutique hotels and aparthotels.
+The full set of detailed listing types present in Tashkent remains unverified.
+[Loft](https://www.airbnb.com/rooms/46849455) · [Townhouse](https://www.airbnb.com/rooms/1607221368832300700) · [Villa](https://www.airbnb.com/rooms/1614632753287777764) · [Boutique hotel](https://www.airbnb.com/rooms/28250667) · [Aparthotel](https://www.airbnb.com/rooms/1381458103859290837)
+
+Apartments, condos and serviced apartments can be separate external selections mapped to the internal
+`real-estate/apartments` category. The serviced apartments collection can include rooms, so an entire-unit
+selection needs a place-type check.
+[Serviced apartments](https://www.airbnb.com/tashkent-uzbekistan/stays/serviced-apartments) · [SCFD category conventions](development/source-categories.md)

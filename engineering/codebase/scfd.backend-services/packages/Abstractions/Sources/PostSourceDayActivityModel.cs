@@ -10,7 +10,7 @@ public sealed record PostSourceDayActivityModel
 
     /// <summary>Gets the runs that finished that day per stage (<see cref="PipelineStageKinds.StageOf"/>); a stage with none
     /// is left out.</summary>
-    public required IReadOnlyDictionary<WorkKind, int> Runs { get; init; }
+    public required IReadOnlyDictionary<WorkType, int> Runs { get; init; }
 
     /// <summary>Gets those runs that failed.</summary>
     public required int Failed { get; init; }

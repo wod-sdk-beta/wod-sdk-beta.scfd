@@ -23,7 +23,7 @@ public sealed class HostUnpauseTests
         await host.ProcessAsync();
         host.Fetcher.Set("https://mstar.uz/events/1", (_, _) => Task.FromResult(new FetchResponse
         {
-            Outcome = FetchOutcome.Challenge, Challenge = ChallengeKind.CaptchaTurnstile, ResourceUsage = new() { Requests = 1 },
+            OutcomeType = FetchOutcomeType.Challenge, ChallengeType = ChallengeType.CaptchaTurnstile, ResourceUsage = new() { Requests = 1 },
         }));
         await host.ExecuteAsync("UPDATE scfd.work_item SET priority=4 WHERE run_id=@run AND target='https://mstar.uz/events/1'", ("run", refused.Id));
         (await host.ProcessAsync()).Should().BeTrue();
@@ -45,12 +45,12 @@ public sealed class HostUnpauseTests
 
         (before.HostKey, before.Lane, before.WasPaused, before.AtUtc).Should().Be(("mstar.uz", (string?)null, true, host.Clock.GetUtcNow()));
         before.Lanes.Should().Contain(lane => lane.PausedUntilUtc == lanePause && lane.ConsecutiveFailures == 1
-            && lane.LastChallengeKind == nameof(ChallengeKind.CaptchaTurnstile));
-        (before.HostPausedUntilUtc, before.RetryAfterUntilUtc, before.PauseReason).Should().Be((hostPause, retryAfter, "Challenge"));
+            && lane.LastChallengeType == nameof(ChallengeType.CaptchaTurnstile));
+        (before.HostPausedUntilUtc, before.RetryAfterUntilUtc, before.PauseReasonType).Should().Be((hostPause, retryAfter, "Challenge"));
         (await host.ScalarAsync<long>(
             "SELECT count(*) FROM scfd.host_lane WHERE host_key='mstar.uz' AND (paused_until IS NOT NULL OR consecutive_failures<>0)"))
             .Should().Be(0, "every lane's pause and failure streak is cleared");
-        (await host.ScalarAsync<long>("SELECT count(*) FROM scfd.host_lane WHERE host_key='mstar.uz' AND last_challenge_kind IS NOT NULL"))
+        (await host.ScalarAsync<long>("SELECT count(*) FROM scfd.host_lane WHERE host_key='mstar.uz' AND last_challenge_type IS NOT NULL"))
             .Should().Be(1, "the last challenge stays as the record of the refusal");
         (await host.ScalarAsync<long>(
             "SELECT count(*) FROM scfd.host_state WHERE host_key='mstar.uz' AND paused_until IS NULL AND retry_after_until IS NULL AND pause_reason IS NULL"))
@@ -91,7 +91,7 @@ public sealed class HostUnpauseTests
 
         again.WasPaused.Should().BeFalse("nothing on the lane or the host is paused any more");
         again.Lanes.Should().Equal(new HostLaneUnpause(lane, null, 0, null));
-        (again.HostPausedUntilUtc, again.RetryAfterUntilUtc, again.PauseReason).Should().Be(((DateTimeOffset?)null, (DateTimeOffset?)null, (string?)null));
+        (again.HostPausedUntilUtc, again.RetryAfterUntilUtc, again.PauseReasonType).Should().Be(((DateTimeOffset?)null, (DateTimeOffset?)null, (string?)null));
 
         Message(await engine.UnpauseHostAsync("nowhere.example")).Should().Contain("No host 'nowhere.example'");
         Message(await engine.UnpauseHostAsync("nowhere.example", lane)).Should().Contain("No host 'nowhere.example'");

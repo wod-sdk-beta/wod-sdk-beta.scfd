@@ -219,7 +219,7 @@ internal static class PostgresReprocessingRepository
             join = $"LEFT JOIN scfd.post_tags c ON c.post_id=p.id AND c.content_hash={hash} AND c.status='done'";
             expected = """
                 CASE WHEN c.post_id IS NULL THEN NULL ELSE jsonb_build_object('subjectType',c.subject_type,'domains',c.domains,
-                    'topics',to_jsonb(c.topics),'about',c.about,'timeframe',c.timeframe,'items',c.items,'language',c.language,
+                    'topics',to_jsonb(c.topics),'about',c.about,'timeframeType',c.timeframe_type,'items',c.items,'language',c.language,
                     'confidence',c.confidence::double precision,'titleEn',c.title_en,'flags',c.flags)::text END
                 """;
         }

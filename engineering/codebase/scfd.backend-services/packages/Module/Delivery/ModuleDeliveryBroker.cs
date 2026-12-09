@@ -55,7 +55,7 @@ internal sealed class ModuleDeliveryBroker(
         var id = Guid.CreateVersion7(now);
         await PostgresSubscriptionRepository.InsertChannelAsync(connection, transaction, id, declaration, now, cancellationToken);
 
-        if (declaration.Backfill != BackfillMode.None)
+        if (declaration.BackfillModeType != BackfillModeType.None)
         {
             var scope = StoreJson.Read(scopeJson, new PipelineScope());
             var posts = new SortedSet<Guid>();
@@ -119,7 +119,7 @@ internal sealed class ModuleDeliveryBroker(
                 OccurredAtUtc = row.OccurredAt, PostId = row.PostId, Revision = row.Revision, LinkId = row.LinkId,
                 RunId = row.RunId, Reason = row.Reason,
                 Data = data, Context = subscription.Context,
-                Match = matched is null ? null : new SubscriptionMatch { SelectorVersion = matched.SelectorVersion, Verdict = matched.Verdict, Clauses = matched.Clauses },
+                Match = matched is null ? null : new SubscriptionMatch { SelectorVersion = matched.SelectorVersion, VerdictType = matched.VerdictType, Clauses = matched.Clauses },
             }));
         }
         var hasMore = rows.Count > limit;
@@ -190,11 +190,11 @@ internal sealed class ModuleDeliveryBroker(
             var evaluation = SubscriptionSelectorMatcher.Evaluate(
                 selector, PostgresSelectorRepository.Facts(post, scope.PostPublishers), scope.Sections, schema, context);
 
-            if (evaluation.Verdict == SelectorVerdict.Pending) { pending++; continue; }
+            if (evaluation.VerdictType == SelectorVerdictType.Pending) { pending++; continue; }
 
-            var (type, reason) = !candidate.WasSeen ? (evaluation.Verdict == SelectorVerdict.Match ? DeliveryEventType.PostNew : (DeliveryEventType?)null, "backfill")
-                : !candidate.IsUnmatched ? (evaluation.Verdict == SelectorVerdict.NoMatch ? DeliveryEventType.PostUnmatched : (DeliveryEventType?)null, "resync")
-                : (evaluation.Verdict == SelectorVerdict.Match ? DeliveryEventType.PostChanged : (DeliveryEventType?)null, "resync");
+            var (type, reason) = !candidate.WasSeen ? (evaluation.VerdictType == SelectorVerdictType.Match ? DeliveryEventType.PostNew : (DeliveryEventType?)null, "backfill")
+                : !candidate.IsUnmatched ? (evaluation.VerdictType == SelectorVerdictType.NoMatch ? DeliveryEventType.PostUnmatched : (DeliveryEventType?)null, "resync")
+                : (evaluation.VerdictType == SelectorVerdictType.Match ? DeliveryEventType.PostChanged : (DeliveryEventType?)null, "resync");
 
             if (type is not { } appended) continue;
             if (await DeliveryEventWriter.AppendOneAsync(connection, transaction, subscriptionId, post, appended, null, null, reason, now, cancellationToken,
@@ -217,7 +217,7 @@ internal sealed class ModuleDeliveryBroker(
     }
 
     /// <inheritdoc />
-    public async Task<Result<SubscriptionModel>> SetStateAsync(Guid subscriptionId, SubscriptionState state, CancellationToken cancellationToken = default)
+    public async Task<Result<SubscriptionModel>> SetStateAsync(Guid subscriptionId, SubscriptionStatus state, CancellationToken cancellationToken = default)
     {
         if (!Enum.IsDefined(state)) return Invalid<SubscriptionModel>("The subscription state is not one of active, suspended or archived.");
 
@@ -268,7 +268,7 @@ internal sealed class ModuleDeliveryBroker(
 
         var now = Now();
         var id = Guid.CreateVersion7(now);
-        var since = declaration.Backfill == BackfillMode.Since ? declaration.BackfillSinceUtc?.ToUniversalTime() : null;
+        var since = declaration.BackfillModeType == BackfillModeType.Since ? declaration.BackfillSinceUtc?.ToUniversalTime() : null;
         var json = StoreJson.Write(selector);
 
         try
@@ -282,7 +282,7 @@ internal sealed class ModuleDeliveryBroker(
 
         int considered = 0, newMatches = 0, pending = 0;
 
-        if (declaration.Backfill != BackfillMode.None)
+        if (declaration.BackfillModeType != BackfillModeType.None)
         {
             var scope = await PostgresSelectorRepository.ReadScopeAsync(connection, transaction, [selector], cancellationToken);
             var posts = await PostgresSubscriptionRepository.ReadLivePostIdsAsync(connection, transaction, since, cancellationToken);
@@ -294,8 +294,8 @@ internal sealed class ModuleDeliveryBroker(
                     considered++;
                     var evaluation = SubscriptionSelectorMatcher.Evaluate(
                         selector, PostgresSelectorRepository.Facts(post, scope.PostPublishers), scope.Sections, declaration.Schema, declaration.Context);
-                    if (evaluation.Verdict == SelectorVerdict.Pending) pending++;
-                    else if (evaluation.Verdict == SelectorVerdict.Match)
+                    if (evaluation.VerdictType == SelectorVerdictType.Pending) pending++;
+                    else if (evaluation.VerdictType == SelectorVerdictType.Match)
                         events.Add(new DeliveryBackfillEvent(post, PostgresSelectorRepository.Matched(1, evaluation)));
                 }
                 newMatches += await DeliveryEventWriter.AppendBackfillAsync(connection, transaction, id, events, now, cancellationToken);
@@ -329,7 +329,7 @@ internal sealed class ModuleDeliveryBroker(
     /// <summary>Returns the first problem in what every declaration shares: its backfill, routing context and schema.</summary>
     private string? CommonProblem(SubscriptionDeclaration declaration)
     {
-        if (!Enum.IsDefined(declaration.Backfill) || (declaration.Backfill == BackfillMode.Since) != declaration.BackfillSinceUtc.HasValue)
+        if (!Enum.IsDefined(declaration.BackfillModeType) || (declaration.BackfillModeType == BackfillModeType.Since) != declaration.BackfillSinceUtc.HasValue)
             return "A since-backfill requires its lower bound; other modes do not accept one.";
         if (declaration.BackfillSinceUtc > time.GetUtcNow())
             return "The backfill lower bound cannot be in the future.";
@@ -386,7 +386,7 @@ internal sealed class ModuleDeliveryBroker(
             return payload;
         var values = mapped.EnumerateObject().ToDictionary(property => property.Name, property => property.Value.Clone());
         if (values.TryGetValue("links", out var contentLinks)) values["contentLinks"] = contentLinks;
-        foreach (var (source, target) in new[] { ("id", "postId"), ("revision", "revision"), ("state", "state"), ("links", "links"), ("fieldSources", "fieldSources"), ("mergedInto", "mergedInto") })
+        foreach (var (source, target) in new[] { ("id", "postId"), ("revision", "revision"), ("status", "status"), ("links", "links"), ("fieldSources", "fieldSources"), ("mergedInto", "mergedInto") })
             if (payload.TryGetProperty(source, out var value)) values[target] = value.Clone();
         if (payload.TryGetProperty("links", out var links) && Capture(links) is { } capture) values["capture"] = capture;
 

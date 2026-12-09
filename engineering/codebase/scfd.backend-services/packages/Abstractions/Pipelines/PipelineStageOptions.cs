@@ -7,7 +7,7 @@ public sealed record PipelineStageOptions
     public int BatchSize { get; init; }
 
     /// <summary>Gets the catalog traversal mode for Post Preview Capture.</summary>
-    public DiscoveryWalk? Walk { get; init; }
+    public DiscoveryWalkType? WalkType { get; init; }
 
     /// <summary>Gets the stage's request interval in milliseconds.</summary>
     public int? GapMs { get; init; }

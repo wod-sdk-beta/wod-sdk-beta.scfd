@@ -7,7 +7,7 @@ namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Engine;
 /// <summary>Represents a run's frozen configuration.</summary>
 internal sealed record FrozenRun(PipelineModel Pipeline, PostSourceModel PostSource, string AdapterKey, AdapterDescriptor Adapter)
 {
-    public WorkKind Kind { get; init; } = WorkKind.Capture;
+    public WorkType Type { get; init; } = WorkType.Capture;
 
     public PipelineStageOptions? Stage { get; init; }
 

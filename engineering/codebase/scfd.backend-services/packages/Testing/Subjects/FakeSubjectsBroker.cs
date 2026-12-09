@@ -70,7 +70,7 @@ public sealed class FakeSubjectsBroker(IRegistrationBroker registry, IPostBroker
             summaries.Add(new SubjectSummaryModel
             {
                 Id = subject.Id, SubjectType = subject.SubjectType, Name = subject.Name, Aliases = subject.Aliases,
-                PrimaryDomain = subject.PrimaryDomain, Status = subject.Status, Cadence = subject.Cadence, Score = score, Years = Years(subject, bound),
+                PrimaryDomain = subject.PrimaryDomain, Status = subject.Status, CadenceType = subject.CadenceType, Score = score, Years = Years(subject, bound),
                 Predicted = subject.Occurrences.Where(occurrence => occurrence.IsPredicted).Select(occurrence => (DateOnly?)occurrence.Starts).Min(),
                 Occurrences = subject.Occurrences.Count(occurrence => !occurrence.IsPredicted), Posts = bound.Count,
                 PostSources = bound.SelectMany(post => post.PostSources).Distinct().Count(), LastSeenAtUtc = subject.SeenAtUtc,
@@ -93,7 +93,7 @@ public sealed class FakeSubjectsBroker(IRegistrationBroker registry, IPostBroker
         return Result<SubjectTimelineModel>.Ok(new SubjectTimelineModel
         {
             Id = subject.Id, SubjectType = subject.SubjectType, Name = subject.Name, Aliases = subject.Aliases,
-            PrimaryDomain = subject.PrimaryDomain, Status = subject.Status, Cadence = subject.Cadence, FirstSeenAtUtc = subject.SeenAtUtc,
+            PrimaryDomain = subject.PrimaryDomain, Status = subject.Status, CadenceType = subject.CadenceType, FirstSeenAtUtc = subject.SeenAtUtc,
             LastSeenAtUtc = subject.SeenAtUtc, Posts = bound.Count, PostSources = bound.SelectMany(post => post.PostSources).Distinct().Count(),
             Years = [.. Years(subject, bound).Select(year => new SubjectTimelineYearModel
             {
@@ -105,7 +105,7 @@ public sealed class FakeSubjectsBroker(IRegistrationBroker registry, IPostBroker
     }
 
     /// <inheritdoc />
-    public async Task<Result<CursorPage<SubjectPostModel>>> ListPostsAsync(Guid subjectId, int? year = null, SubjectRole? role = null,
+    public async Task<Result<CursorPage<SubjectPostModel>>> ListPostsAsync(Guid subjectId, int? year = null, SubjectRoleType? role = null,
         int limit = SubjectRouteConstants.DefaultPostsLimit, string? cursor = null, CancellationToken cancellationToken = default)
     {
         string? kept = role?.ToString().ToLowerInvariant();
@@ -121,7 +121,7 @@ public sealed class FakeSubjectsBroker(IRegistrationBroker registry, IPostBroker
             return Result<CursorPage<SubjectPostModel>>.Fail(SubjectErrors.InvalidCursor());
 
         var ordered = (await PostsAsync(subject, cancellationToken))
-            .Where(post => (year is null || post.Model.Year == year) && IsMatch(kept, post.Model.Role))
+            .Where(post => (year is null || post.Model.Year == year) && IsMatch(kept, post.Model.RoleType))
             .OrderByDescending(post => post.SortKey, StringComparer.Ordinal).ThenByDescending(post => post.Model.PostId.ToString("N"), StringComparer.Ordinal)
             .Where(post => afterKey is null || IsBefore(post, afterKey, afterPost))
             .ToList();
@@ -149,7 +149,7 @@ public sealed class FakeSubjectsBroker(IRegistrationBroker registry, IPostBroker
             foreach (var occurrence in subject.Occurrences.Where(occurrence => occurrence.Starts <= to && Last(occurrence) >= from))
                 entries.Add(new SubjectCalendarEntryModel
                 {
-                    SubjectId = subject.Id, SubjectType = subject.SubjectType, Name = subject.Name, PrimaryDomain = subject.PrimaryDomain, Cadence = subject.Cadence,
+                    SubjectId = subject.Id, SubjectType = subject.SubjectType, Name = subject.Name, PrimaryDomain = subject.PrimaryDomain, CadenceType = subject.CadenceType,
                     Occurrence = occurrence, Posts = bound.Count(post => post.Model.OccurrenceId == occurrence.Id),
                 });
         }
@@ -213,7 +213,7 @@ public sealed class FakeSubjectsBroker(IRegistrationBroker registry, IPostBroker
                     : post.FirstSeenAtUtc.UtcDateTime.Year);
             bound.Add(new BoundPost(new SubjectPostModel
             {
-                PostId = post.Id, Role = relation.Role, Updates = relation.Updates, OccurrenceId = relation.OccurrenceId, Year = year, Title = post.Base.Title,
+                PostId = post.Id, RoleType = relation.RoleType, Updates = relation.Updates, OccurrenceId = relation.OccurrenceId, Year = year, Title = post.Base.Title,
                 Link = link?.Url, PostSourceId = link?.PostSourceId, PostSource = source, PostedAt = posted, FirstSeenAtUtc = post.FirstSeenAtUtc,
                 BoundAtUtc = relation.BoundAtUtc,
             }, posted ?? post.FirstSeenAtUtc.UtcDateTime.ToString("yyyy-MM-dd'T'HH:mm:ss", CultureInfo.InvariantCulture),
@@ -274,10 +274,10 @@ public sealed class FakeSubjectsBroker(IRegistrationBroker registry, IPostBroker
         return words;
     }
 
-    private static DateOnly Last(OccurrenceModel occurrence) => occurrence.Ends ?? occurrence.Precision switch
+    private static DateOnly Last(OccurrenceModel occurrence) => occurrence.Ends ?? occurrence.PrecisionLevel switch
     {
-        DatePrecision.Year => new DateOnly(occurrence.Starts.Year, 12, 31),
-        DatePrecision.Month => new DateOnly(occurrence.Starts.Year, occurrence.Starts.Month, DateTime.DaysInMonth(occurrence.Starts.Year, occurrence.Starts.Month)),
+        DatePrecisionLevel.Year => new DateOnly(occurrence.Starts.Year, 12, 31),
+        DatePrecisionLevel.Month => new DateOnly(occurrence.Starts.Year, occurrence.Starts.Month, DateTime.DaysInMonth(occurrence.Starts.Year, occurrence.Starts.Month)),
         _ => occurrence.Starts,
     };
 
@@ -294,7 +294,7 @@ public sealed class FakeSubjectsBroker(IRegistrationBroker registry, IPostBroker
     {
         EventId = Guid.CreateVersion7(subject.SeenAtUtc), Type = type, OccurredAtUtc = subject.SeenAtUtc, 
         SubjectId = subject.Id, SubjectType = subject.SubjectType, Name = subject.Name, PrimaryDomain = subject.PrimaryDomain, Status = subject.Status,
-        Cadence = subject.Cadence, OccurrenceId = occurrence?.Id, Occurrence = occurrence,
+        CadenceType = subject.CadenceType, OccurrenceId = occurrence?.Id, Occurrence = occurrence,
     };
 
     private static string FeedCursor(long after) =>

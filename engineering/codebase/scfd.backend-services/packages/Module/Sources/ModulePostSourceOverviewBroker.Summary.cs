@@ -78,7 +78,7 @@ internal sealed partial class ModulePostSourceOverviewBroker
     /// <param name="backlog">The section's Post FollowUp Capture backlog, queued and failed; none where only the stage's state matters.</param>
     /// <param name="now">The clock's time.</param>
     private static List<PostSourceStageSummaryModel> SectionStages(ISourceAdapter? adapter, PostSourceModel source, AdapterDescriptor descriptor,
-        PipelineModel pipeline, IReadOnlyDictionary<(Guid Pipeline, WorkKind Stage, bool IsActive), PostSourcePostFollowUpCaptureModel> stageRuns,
+        PipelineModel pipeline, IReadOnlyDictionary<(Guid Pipeline, WorkType Stage, bool IsActive), PostSourcePostFollowUpCaptureModel> stageRuns,
         (long Pending, long Failed)? backlog, DateTimeOffset now)
     {
         var catalog = RunPlanner.DiscoverySection(adapter, source, pipeline.Scope);

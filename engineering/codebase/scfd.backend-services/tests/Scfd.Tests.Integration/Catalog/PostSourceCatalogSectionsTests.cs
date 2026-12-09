@@ -8,6 +8,7 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Module.Registration;
 using WoW.Two.Sdk.Beta.Be.Scfd.Pipelines;
 using WoW.Two.Sdk.Beta.Be.Scfd.Registration;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
+using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostSources.Enums;
 using WoW.Two.Sdk.Beta.Be.Scfd.Steps;
 
 namespace Scfd.Tests.Integration.Catalog;
@@ -48,8 +49,8 @@ public sealed class PostSourceCatalogSectionsTests
     private static async Task<Guid> RegisterAsync(IRegistrationBroker registry, string handle) =>
         Value(await registry.Declarer().DeclarePostSourceAsync(new PostSourceRegistration
         {
-            Family = PostSourceFamily.Instagram, PostPublisherId = await registry.Declarer().PublisherIdAsync(handle), Handle = handle,
-            Posture = PostSourcePosture.Official,
+            Spec = PostSourceSpecs.FromLegacy(PostSourceFamily.Instagram, handle),
+            PostPublisherId = await registry.Declarer().PublisherIdAsync(handle),
         })).Id;
 
     private static async Task<Guid[]> PipelinePostSourcesAsync(IRegistrationBroker registry) =>
@@ -72,8 +73,8 @@ public sealed class PostSourceCatalogSectionsTests
         public AdapterDescriptor Describe(PostSourceModel source) => new()
         {
             SourceUrl = $"https://www.instagram.com/{source.Handle}/", HostKey = "www.instagram.com",
-            Steps = [new() { Key = "profile", Role = StepRole.Enumerate }],
-            Plans = new Dictionary<WorkKind, IReadOnlyList<string>> { [WorkKind.Capture] = ["profile"] },
+            Steps = [new() { Key = "profile", RoleType = StepRoleType.Enumerate }],
+            Plans = new Dictionary<WorkType, IReadOnlyList<string>> { [WorkType.Capture] = ["profile"] },
         };
 
         IReadOnlyList<PostSourceSectionDefinition> IPostSourceSectionCatalog.Sections(PostSourceModel source) => IsDeclaring

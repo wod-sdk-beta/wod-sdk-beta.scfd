@@ -20,6 +20,7 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Sources.Readers;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
 using WoW.Two.Sdk.Beta.Be.Identity.ApiKeys;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostPublishers.Models;
+using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostSources.Enums;
 using Capture = WoW.Two.Sdk.Beta.Be.Scfd.Sources.Readers.Capture;
 
 namespace Scfd.Tests.E2E.Contract;
@@ -67,7 +68,8 @@ public sealed class SelectorContractPagesTests
         string postPublisherId = postPublisher.Id.ToString();
         string postSourceId = (await declarer.DeclarePostSourceAsync(new PostSourceRegistration
         {
-            Family = PostSourceFamily.Site, PostPublisherId = postPublisher.Id, Handle = PostSourceHost, Posture = PostSourcePosture.OwnFetch,
+            Spec = PostSourceSpecs.FromLegacy(PostSourceFamily.Site, PostSourceHost),
+            PostPublisherId = postPublisher.Id,
         })).ValueOrThrow().Id.ToString();
 
         // The subscription every page comes from: Ocharo's name, schema and catalog, over style-fashion events of that publisher,
@@ -75,7 +77,7 @@ public sealed class SelectorContractPagesTests
         Tick();
         string subscriptionId = await CreateAsync(client, "/api/subscriptions", new
         {
-            tenantId, name = Name, schema = Schema, backfill = "none",
+            tenantId, name = Name, schema = Schema, backfillModeType = "none",
             context = new Dictionary<string, string> { ["catalog"] = "ocharo-fashion" },
             selector = new
             {
@@ -87,7 +89,7 @@ public sealed class SelectorContractPagesTests
         var subscription = Data(await GetAsync(client, $"/api/subscriptions/{subscriptionId}"));
 
         subscription.GetProperty("createdAtUtc").GetDateTimeOffset().Should().Be(Start.AddMinutes(1), "the module must read the fixed clock");
-        subscription.GetProperty("kind").GetString().Should().Be("selector");
+        subscription.GetProperty("type").GetString().Should().Be("selector");
         subscription.GetProperty("name").GetString().Should().Be(Name);
         subscription.GetProperty("selectorVersion").GetInt32().Should().Be(1);
         subscription.GetProperty("context").GetProperty("catalog").GetString().Should().Be("ocharo-fashion");
@@ -127,7 +129,7 @@ public sealed class SelectorContractPagesTests
         var envelope = (await extractor.ExtractAsync(capture, new ExtractionRequest { Family = PostSourceFamily.Site })).ValueOrThrow();
         var saved = (await posts.SaveCaptureAsync(source, null, capture, envelope with
         {
-            Kind = PostKind.Event,
+            Type = PostType.Event,
             Tags = [Tag("type:event"), Tag("domain:style-fashion"), Tag("domain:style-fashion/high-fashion")],
         })).ValueOrThrow().Post;
         var (matchBytes, matchPage) = await PullAsync(null, 1);
@@ -137,7 +139,7 @@ public sealed class SelectorContractPagesTests
         matched.GetProperty("reason").GetString().Should().Be("ingest");
         var verdict = matched.GetProperty("match");
         verdict.GetProperty("selectorVersion").GetInt32().Should().Be(1);
-        verdict.GetProperty("verdict").GetString().Should().Be("match");
+        verdict.GetProperty("verdictType").GetString().Should().Be("match");
         verdict.GetProperty("clauses").EnumerateArray().Select(clause => clause.GetString()).Should().Equal("type:event", "domain:style-fashion");
         var context = matched.GetProperty("data").GetProperty("context");
         context.GetProperty("catalog").GetString().Should().Be("ocharo-fashion");
@@ -173,7 +175,7 @@ public sealed class SelectorContractPagesTests
         unmatched.GetProperty("reason").GetString().Should().Be("resync");
         var changed = unmatched.GetProperty("match");
         changed.GetProperty("selectorVersion").GetInt32().Should().Be(2);
-        changed.GetProperty("verdict").GetString().Should().Be("noMatch");
+        changed.GetProperty("verdictType").GetString().Should().Be("noMatch");
         changed.GetProperty("clauses").EnumerateArray().Select(clause => clause.GetString()).Should().Equal("exclude-domain:style-fashion/high-fashion");
         files.Add(new("02-change.json", ["post.unmatched:resync"], normalizer.Normalize(changeBytes)));
 
@@ -184,7 +186,7 @@ public sealed class SelectorContractPagesTests
         ContractFolder.WriteOrVerify([.. files.Select(file => file with { Name = Folder + "/" + file.Name })], write);
     }
 
-    private static PostTag Tag(string tag) => new() { Tag = tag, Tier = ExtractionTier.SmallModel, Version = "post-tags@3" };
+    private static PostTag Tag(string tag) => new() { Tag = tag, TierLevel = ExtractionTierLevel.SmallModel, Version = "post-tags@3" };
 
     /// <summary>A schema.org event page of the example source, which the rules extractor reads into an event post.</summary>
     private static Capture Show(DateTimeOffset at)

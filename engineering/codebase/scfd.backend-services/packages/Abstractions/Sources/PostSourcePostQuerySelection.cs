@@ -49,8 +49,8 @@ public sealed class PostSourcePostQuerySelection
         ArgumentNullException.ThrowIfNull(post);
 
         core.Add(post, new(post.PostId, post.Title, post.FirstSeenAt, PostSourcePostDates.Boundary(post.PostedAt, timeZone), post.GoneAt,
-            post.Kind.ToString().ToLowerInvariant(), post.Language ?? sections.Locale(post.PipelineId), sections.Value(post, AsOf),
-            post.State == PostState.Gone, isSearchHit));
+            post.Type.ToString().ToLowerInvariant(), post.Language ?? sections.Locale(post.PipelineId), sections.Value(post, AsOf),
+            post.Status == PostStatus.Gone, isSearchHit));
     }
 
     /// <summary>Returns the page with counts, each item timed by <see cref="Timing"/>. Storage may hydrate the retained
@@ -59,14 +59,14 @@ public sealed class PostSourcePostQuerySelection
     public PostSourcePostPage Complete()
     {
         var result = core.Complete();
-        return new([.. result.Items.Select(post => post with { EventTiming = Timing(post) })],
+        return new([.. result.Items.Select(post => post with { EventTimingType = Timing(post) })],
             result.NextCursor, result.Matched, result.Total, result.Ignored, result.Facets);
     }
 
     /// <summary>Returns a post's event timing at the query's reference time, in the adapter's time zone.</summary>
     /// <param name="post">A post with its event dates.</param>
     /// <returns>The timing of an event; none for another kind.</returns>
-    public EventTiming? Timing(PostSourcePostModel post)
+    public EventTimingType? Timing(PostSourcePostModel post)
     {
         ArgumentNullException.ThrowIfNull(post);
 
@@ -104,7 +104,7 @@ public sealed class PostSourceProcessedQuerySelection
         var sections = new PostSourceQuerySections(source, pipelines, provider);
         var request = new PostSourcePostQuery
         {
-            Search = query.Search, Filters = query.Filters, Sort = query.Sort, Limit = query.Limit, Cursor = query.Cursor,
+            Search = query.Search, Filters = query.Filters, SortType = query.SortType, Limit = query.Limit, Cursor = query.Cursor,
         };
         return PostSourceQuerySelection<PostSourceProcessedPostModel>.Start("processed", source, request, now,
                 sections.Definitions([.. PostSourceQuerySections.TypeValues, .. PostSourceProcessedQueryRules.UnclassifiedTypes]))
@@ -121,12 +121,12 @@ public sealed class PostSourceProcessedQuerySelection
 
         var summary = new PostSourcePostModel
         {
-            PostId = post.PostId, Title = post.Title, Kind = post.Kind, State = post.State, Revision = post.Revision,
+            PostId = post.PostId, Title = post.Title, Type = post.Type, Status = post.Status, Revision = post.Revision,
             FirstSeenAt = post.FirstSeenAt, LastUpdatedAt = post.FirstSeenAt, PipelineId = post.PipelineId, Url = post.Url,
         };
         core.Add(post, new(post.PostId, post.Title, post.FirstSeenAt, PostSourcePostDates.Boundary(post.PostedAt, timeZone), post.GoneAt,
             post.Tags.SubjectType?.ToString().ToLowerInvariant(), post.Language ?? sections.Locale(post.PipelineId), sections.Value(summary, core.AsOf),
-            post.State == PostState.Gone, isSearchHit));
+            post.Status == PostStatus.Gone, isSearchHit));
     }
 
     /// <summary>Returns the page with counts; storage prices the retained answers afterwards.</summary>
@@ -146,7 +146,7 @@ internal sealed record PostSourceQueryFacts(Guid PostId, string Title, DateTimeO
 internal sealed class PostSourceQuerySections
 {
     /// <summary>The post kinds, in the type facet's fixed order.</summary>
-    internal static readonly string[] TypeValues = [.. Enum.GetValues<PostKind>().Select(kind => kind.ToString().ToLowerInvariant())];
+    internal static readonly string[] TypeValues = [.. Enum.GetValues<PostType>().Select(kind => kind.ToString().ToLowerInvariant())];
 
     private readonly IPostSourceConfigurationProvider? provider;
     private readonly PostSourceSectionDefinition[] catalog;
@@ -221,7 +221,7 @@ internal sealed class PostSourceQuerySelection<TItem>
     private const int MaxValues = 50;
 
     private readonly string search;
-    private readonly PostSourcePostSort sort;
+    private readonly PostSourcePostSortType sort;
     private readonly int limit;
     private readonly Guid? postId;
     private readonly string signature;
@@ -237,7 +237,7 @@ internal sealed class PostSourceQuerySelection<TItem>
         IReadOnlyList<PostSourcePostFilterDefinition> definitions)
     {
         search = query.Search?.Trim() ?? "";
-        sort = query.Sort ?? PostSourcePostSort.Posted;
+        sort = query.SortType ?? PostSourcePostSortType.Posted;
         limit = query.Limit;
         postId = query.PostId;
         var selected = query.Filters
@@ -264,7 +264,7 @@ internal sealed class PostSourceQuerySelection<TItem>
         IReadOnlyList<PostSourcePostFilterDefinition> definitions)
     {
         if (query.Limit is < 1 or > PostSourcePostQuery.MaxLimit || query.Search?.Length > 200
-            || query.Cursor?.Length > 1024 || (query.Sort is { } order && !Enum.IsDefined(order))
+            || query.Cursor?.Length > 1024 || (query.SortType is { } order && !Enum.IsDefined(order))
             || query.Filters is null || query.Filters.Count > 16
             || query.Filters.Any(pair => pair.Key.Length > 40 || pair.Value?.Count > MaxValues || pair.Value?.Any(value => value?.Length > 200) == true))
             return Result<PostSourceQuerySelection<TItem>>.Fail(RegistrationErrors.Invalid("The query exceeds its request limits."));
@@ -339,10 +339,10 @@ internal sealed class PostSourceQuerySelection<TItem>
         var posted = -(facts.PostedAt ?? facts.FirstSeenAt).UtcTicks;
         var (group, date) = sort switch
         {
-            PostSourcePostSort.Collected => (0, -facts.FirstSeenAt.UtcTicks),
-            PostSourcePostSort.Deleted when facts.IsGone && facts.GoneAt is { } gone => (0, -gone.UtcTicks),
-            PostSourcePostSort.Deleted when facts.IsGone => (1, posted),
-            PostSourcePostSort.Deleted => (2, posted),
+            PostSourcePostSortType.Collected => (0, -facts.FirstSeenAt.UtcTicks),
+            PostSourcePostSortType.Deleted when facts.IsGone && facts.GoneAt is { } gone => (0, -gone.UtcTicks),
+            PostSourcePostSortType.Deleted when facts.IsGone => (1, posted),
+            PostSourcePostSortType.Deleted => (2, posted),
             _ => (0, posted),
         };
         return new(group, date, facts.FirstSeenAt, facts.PostId);

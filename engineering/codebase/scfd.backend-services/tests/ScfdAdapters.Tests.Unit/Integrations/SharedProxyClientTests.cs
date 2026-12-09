@@ -58,7 +58,7 @@ public sealed class SharedProxyClientTests
     }
 
     [Fact]
-    public async Task Acquire_ShouldKeepOneClientForEachPostSourceOrigin()
+    public async Task Acquire_ShouldKeepOneClientForEachUrlOrigin()
     {
         var host = FixedOlx(profile: false);
 
@@ -181,7 +181,7 @@ public sealed class SharedProxyClientTests
     public async Task Acquire_ShouldKeepAClientForEachLease_WhenTheRouteLeasesItsIpFromABroker()
     {
         var host = new IntegrationTestHost();
-        host.AddRoute(FetchRouteMode.IpLease).IpLease = new IpLeaseBrokerOptions
+        host.AddRoute(FetchRouteModeType.IpLease).IpLease = new IpLeaseBrokerOptions
         {
             BaseUrl = "https://broker.example.test/v1/", ApiKey = "broker-test-key", AllowedProxyHosts = ["proxy.example.test"],
         };
@@ -201,7 +201,7 @@ public sealed class SharedProxyClientTests
     public async Task Acquire_ShouldNotShareRobots_WhenASessionOrACallerJarIsInvolved()
     {
         var host = new IntegrationTestHost();
-        FetchRouteOptions route = host.AddRoute(FetchRouteMode.Proxy);
+        FetchRouteOptions route = host.AddRoute(FetchRouteModeType.Proxy);
         route.Proxy = new ProxyConnectionOptions { Server = "https://proxy.example.test:443" };
         await using (IFetchTransportLease plain = await host.Routes.AcquireAsync(Source))
             plain.IsRobotsCachedByRoute.Should().BeTrue();

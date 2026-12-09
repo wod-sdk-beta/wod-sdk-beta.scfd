@@ -31,7 +31,7 @@ internal sealed class ModuleApiKeyRepository(ScfdDbContext db, IOptions<ScfdModu
                 from row in db.ApiKeys.AsNoTracking()
                 join tenant in db.Tenants.AsNoTracking() on row.TenantId equals tenant.Id
                 where row.Hash == hash && row.RevokedAt == null && (row.ExpiresAt == null || row.ExpiresAt > now)
-                      && tenant.State == TenantState.Active
+                      && tenant.Status == TenantStatus.Active
                 select row)
             .SingleOrDefaultAsync(cancellationToken);
 

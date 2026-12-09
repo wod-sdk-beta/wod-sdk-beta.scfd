@@ -60,11 +60,11 @@ public sealed class PostContactsPromptGuardTests
 
     private static PostEnvelope Post() => new()
     {
-        Kind = PostKind.Listing,
+        Type = PostType.Listing,
         Title = $"Сдаю квартиру, {Number}",
         Text = $"Цена 500 USD. Звоните {Number}. Депозит 500 USD.",
         Author = new() { Name = Number },
-        Contacts = [new() { Kind = ContactKind.Phone, Value = "+998901234567", Raw = Number }],
+        Contacts = [new() { Type = ContactType.Phone, Value = "+998901234567", Raw = Number }],
         Extraction = new() { NormVersion = "test@1", RulesVersion = "test@1" },
         Extras = new Dictionary<string, JsonElement>
         {

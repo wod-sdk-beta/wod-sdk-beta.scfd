@@ -10,8 +10,8 @@ namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Sources;
 internal static class ProcessedAnswerText
 {
     /// <summary>Returns the kind a post row names; text naming none, comma-separated names included, reads as other.</summary>
-    internal static PostKind StoredKind(string text) =>
-        !text.Contains(',') && Enum.TryParse<PostKind>(text, ignoreCase: true, out var kind) ? kind : PostKind.Other;
+    internal static PostType StoredKind(string text) =>
+        !text.Contains(',') && Enum.TryParse<PostType>(text, ignoreCase: true, out var kind) ? kind : PostType.Other;
 
     /// <summary>Returns the member a stored value names; a kebab-case value loses its hyphens first.</summary>
     internal static TEnum Stored<TEnum>(string text) where TEnum : struct, Enum =>
@@ -19,7 +19,7 @@ internal static class ProcessedAnswerText
 
     internal static TEnum? StoredOrNone<TEnum>(string? text) where TEnum : struct, Enum => text is null ? null : Stored<TEnum>(text);
 
-    internal static string UseCaseText(ExtractionUseCase useCase) => JsonNamingPolicy.KebabCaseLower.ConvertName(useCase.ToString());
+    internal static string UseCaseText(ExtractionUseCaseType useCase) => JsonNamingPolicy.KebabCaseLower.ConvertName(useCase.ToString());
 
     internal static JsonElement Child(JsonElement parent, string name) =>
         parent.ValueKind == JsonValueKind.Object && parent.TryGetProperty(name, out var value) ? value : default;

@@ -9,6 +9,7 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Posts;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources.Readers;
 using WoW.Two.Sdk.Beta.Be.Scfd.Registration;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
+using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostSources.Enums;
 using WoW.Two.Sdk.Beta.Be.Scfd.Tenants;
 using WoW.Two.Sdk.Beta.Be.Scfd.Testing.Registration;
 using Xunit;
@@ -63,7 +64,7 @@ public abstract class SubjectsBrokerConformance
         hit.SubjectType.Should().Be(SubjectType.Event);
         hit.Name.Should().Be(Visa);
         hit.PrimaryDomain.Should().Be(FashionDomain);
-        hit.Cadence.Should().Be(Cadence.Annual);
+        hit.CadenceType.Should().Be(CadenceType.Annual);
         hit.Score.Should().BeInRange(0.35m, 1m);
         hit.Years.Select(year => (year.Year, year.Occurrences, year.IsPredicted, year.Posts)).Should().Equal(
             (2022, 0L, false, 1L), (2023, 1L, false, 1L), (2024, 1L, false, 2L), (2025, 1L, false, 1L), (2026, 0L, true, 0L));
@@ -99,11 +100,11 @@ public abstract class SubjectsBrokerConformance
         timeline.Years[0].Occurrences.Should().BeEmpty("a post of 2022 names no occurrence");
         var held = timeline.Years[2].Occurrences.Should().ContainSingle().Which;
         held.Id.Should().Be(context.Occurrences[2024]);
-        (held.Starts, held.Ends, held.Precision, held.Certainty, held.Status, held.IsPredicted)
-            .Should().Be((new DateOnly(2024, 10, 14), new DateOnly(2024, 10, 19), DatePrecision.Day, DateCertainty.Stated, OccurrenceStatus.Held, false));
+        (held.Starts, held.Ends, held.PrecisionLevel, held.CertaintyType, held.Status, held.IsPredicted)
+            .Should().Be((new DateOnly(2024, 10, 14), new DateOnly(2024, 10, 19), DatePrecisionLevel.Day, DateCertaintyType.Stated, OccurrenceStatus.Held, false));
         held.Place.Should().Be(new OccurrencePlaceModel { Venue = "Uzexpocentre", City = "Tashkent", Country = "Uzbekistan" });
         var predicted = timeline.Years[4].Occurrences.Should().ContainSingle().Which;
-        (predicted.IsPredicted, predicted.Certainty, predicted.Status, predicted.Starts).Should().Be((true, DateCertainty.Estimated, OccurrenceStatus.Scheduled, new DateOnly(2026, 10, 19)));
+        (predicted.IsPredicted, predicted.CertaintyType, predicted.Status, predicted.Starts).Should().Be((true, DateCertaintyType.Estimated, OccurrenceStatus.Scheduled, new DateOnly(2026, 10, 19)));
 
         Error(await Subjects.GetAsync(Guid.NewGuid())).Type.Should().Be(AppErrorType.NotFound);
     }
@@ -121,9 +122,9 @@ public abstract class SubjectsBrokerConformance
         second.HasMore.Should().BeFalse();
         var report = first.Data.Should().ContainSingle().Which;
         var announcement = second.Data.Should().ContainSingle().Which;
-        (report.PostId, report.Role, report.Year, report.Title, report.PostedAt, report.OccurrenceId)
-            .Should().Be((context.ReportB, SubjectRole.Report, 2024, $"Visa Fashion Week 2024: the shows {run}", "2024-10-20", context.Occurrences[2024]));
-        (announcement.PostId, announcement.Role, announcement.Title).Should().Be((context.AnnounceA, SubjectRole.Announcement, $"Visa Fashion Week 2024 opens {run}"));
+        (report.PostId, report.RoleType, report.Year, report.Title, report.PostedAt, report.OccurrenceId)
+            .Should().Be((context.ReportB, SubjectRoleType.Report, 2024, $"Visa Fashion Week 2024: the shows {run}", "2024-10-20", context.Occurrences[2024]));
+        (announcement.PostId, announcement.RoleType, announcement.Title).Should().Be((context.AnnounceA, SubjectRoleType.Announcement, $"Visa Fashion Week 2024 opens {run}"));
         new[] { report.PostSource, announcement.PostSource }.Should().BeEquivalentTo(context.PostSourceB.Handle, context.PostSourceA.Handle);
         new[] { report.PostSourceId, announcement.PostSourceId }.Should().BeEquivalentTo([context.PostSourceB.Id, context.PostSourceA.Id]);
         report.Link.Should().Be($"https://{context.PostSourceB.Handle}/shows-2024");
@@ -134,7 +135,7 @@ public abstract class SubjectsBrokerConformance
         all.Data.Select(post => post.PostId).Should().Equal(context.ReturnA, context.ReportB, context.AnnounceA, context.HistoryB, context.TeaserA);
         all.HasMore.Should().BeFalse();
 
-        var mentions = Value(await Subjects.ListPostsAsync(context.Visa, role: SubjectRole.Mention)).Data;
+        var mentions = Value(await Subjects.ListPostsAsync(context.Visa, role: SubjectRoleType.Mention)).Data;
 
         mentions.Select(post => (post.PostId, post.Year, post.PostedAt, post.OccurrenceId)).Should().Equal(
             (context.HistoryB, 2023, "2023-10", context.Occurrences[2023]), (context.TeaserA, 2022, "2022-05-01", (Guid?)null));
@@ -145,7 +146,7 @@ public abstract class SubjectsBrokerConformance
 
         Error(await Subjects.ListPostsAsync(context.Visa, cursor: fairCursor)).Type.Should().Be(AppErrorType.Validation);
         Error(await Subjects.ListPostsAsync(context.Visa, year: 1800)).Type.Should().Be(AppErrorType.Validation);
-        Error(await Subjects.ListPostsAsync(context.Visa, role: (SubjectRole)99)).Type.Should().Be(AppErrorType.Validation);
+        Error(await Subjects.ListPostsAsync(context.Visa, role: (SubjectRoleType)99)).Type.Should().Be(AppErrorType.Validation);
         Error(await Subjects.ListPostsAsync(context.Visa, limit: 0)).Type.Should().Be(AppErrorType.Validation);
     }
 
@@ -159,8 +160,8 @@ public abstract class SubjectsBrokerConformance
         var year = Value(await Subjects.CalendarAsync(new DateOnly(2025, 1, 1), new DateOnly(2025, 12, 31))).Where(entry => entry.SubjectId == context.Fair || entry.SubjectId == context.Visa).ToList();
 
         var predicted = next.Should().ContainSingle().Which;
-        (predicted.SubjectId, predicted.Name, predicted.Cadence, predicted.Occurrence.IsPredicted, predicted.Occurrence.Starts, predicted.Posts)
-            .Should().Be((context.Visa, Visa, Cadence.Annual, true, new DateOnly(2026, 10, 19), 0L));
+        (predicted.SubjectId, predicted.Name, predicted.CadenceType, predicted.Occurrence.IsPredicted, predicted.Occurrence.Starts, predicted.Posts)
+            .Should().Be((context.Visa, Visa, CadenceType.Annual, true, new DateOnly(2026, 10, 19), 0L));
         year.Select(entry => (entry.SubjectId, entry.Occurrence.Starts, entry.Posts))
             .Should().Equal((context.Fair, new DateOnly(2025, 5, 10), 1L), (context.Visa, new DateOnly(2025, 10, 20), 1L));
         Value(await Subjects.CalendarAsync(new DateOnly(2025, 1, 1), new DateOnly(2025, 12, 31), domain: "style-fashion"))
@@ -192,7 +193,7 @@ public abstract class SubjectsBrokerConformance
         all.HasMore.Should().BeFalse();
         all.Data.Select(change => change.EventId).Should().OnlyHaveUniqueItems();
         var created = all.Data[0];
-        (created.Name, created.SubjectType, created.PrimaryDomain, created.Cadence, created.Status).Should().Be((Visa, SubjectType.Event, FashionDomain, Cadence.Annual, SubjectStatus.Active));
+        (created.Name, created.SubjectType, created.PrimaryDomain, created.CadenceType, created.Status).Should().Be((Visa, SubjectType.Event, FashionDomain, CadenceType.Annual, SubjectStatus.Active));
         all.Data[4].OccurrenceId.Should().Be(context.Occurrences[2026]);
         all.Data[4].Occurrence!.IsPredicted.Should().BeTrue();
         all.Data[1].Occurrence!.Place!.City.Should().Be("Tashkent");
@@ -245,21 +246,21 @@ public abstract class SubjectsBrokerConformance
         var place = new OccurrencePlaceModel { Venue = "Uzexpocentre", City = "Tashkent", Country = "Uzbekistan" };
         var visa = new SubjectSeed
         {
-            Name = Visa, Aliases = ["Toshkent moda haftaligi"], PrimaryDomain = FashionDomain, Cadence = Cadence.Annual, SeenAtUtc = now,
+            Name = Visa, Aliases = ["Toshkent moda haftaligi"], PrimaryDomain = FashionDomain, CadenceType = CadenceType.Annual, SeenAtUtc = now,
             Occurrences =
             [
                 Occurrence(occurrences[2023], new DateOnly(2023, 10, 16), OccurrenceStatus.Held, place),
                 Occurrence(occurrences[2024], new DateOnly(2024, 10, 14), OccurrenceStatus.Held, place),
                 Occurrence(occurrences[2025], new DateOnly(2025, 10, 20), OccurrenceStatus.Scheduled, place),
-                Occurrence(occurrences[2026], new DateOnly(2026, 10, 19), OccurrenceStatus.Scheduled, place) with { Certainty = DateCertainty.Estimated, IsPredicted = true },
+                Occurrence(occurrences[2026], new DateOnly(2026, 10, 19), OccurrenceStatus.Scheduled, place) with { CertaintyType = DateCertaintyType.Estimated, IsPredicted = true },
             ],
             Relations =
             [
-                Relation(announceA, occurrences[2024], SubjectRole.Announcement, now),
-                Relation(reportB, occurrences[2024], SubjectRole.Report, now),
-                Relation(returnA, occurrences[2025], SubjectRole.Announcement, now),
-                Relation(historyB, occurrences[2023], SubjectRole.Mention, now),
-                new SubjectRelationSeed { PostId = teaserA, Role = SubjectRole.Mention, BoundAtUtc = now },
+                Relation(announceA, occurrences[2024], SubjectRoleType.Announcement, now),
+                Relation(reportB, occurrences[2024], SubjectRoleType.Report, now),
+                Relation(returnA, occurrences[2025], SubjectRoleType.Announcement, now),
+                Relation(historyB, occurrences[2023], SubjectRoleType.Mention, now),
+                new SubjectRelationSeed { PostId = teaserA, RoleType = SubjectRoleType.Mention, BoundAtUtc = now },
             ],
         };
         var fairOccurrence = Guid.NewGuid();
@@ -267,7 +268,7 @@ public abstract class SubjectsBrokerConformance
         {
             Name = Fair, PrimaryDomain = CraftDomain, SeenAtUtc = now.AddMinutes(-1),
             Occurrences = [Occurrence(fairOccurrence, new DateOnly(2025, 5, 10), OccurrenceStatus.Scheduled, null) with { Ends = new DateOnly(2025, 5, 12) }],
-            Relations = [Relation(fairA, fairOccurrence, SubjectRole.Announcement, now)],
+            Relations = [Relation(fairA, fairOccurrence, SubjectRoleType.Announcement, now)],
         };
         await SeedAsync(visa);
         await SeedAsync(fair);
@@ -278,8 +279,8 @@ public abstract class SubjectsBrokerConformance
     private async Task<PostSourceModel> PostSourceAsync(string handle) =>
         Value(await Declarer.DeclarePostSourceAsync(new PostSourceRegistration
         {
-            Family = PostSourceFamily.Site, PostPublisherId = await Declarer.PublisherIdAsync(handle), Handle = handle,
-            Posture = PostSourcePosture.OwnFetch,
+            Spec = PostSourceSpecs.FromLegacy(PostSourceFamily.Site, handle),
+            PostPublisherId = await Declarer.PublisherIdAsync(handle),
         }));
 
     private async Task<Guid> PostAsync(PostSourceModel source, string key, string title, string? postedAt)
@@ -293,10 +294,10 @@ public abstract class SubjectsBrokerConformance
         };
         var envelope = new PostEnvelope
         {
-            Title = title, Text = title, Kind = PostKind.Event, Extraction = new ExtractionStamp { NormVersion = "test@1", RulesVersion = "test@1" },
+            Title = title, Text = title, Type = PostType.Event, Extraction = new ExtractionStamp { NormVersion = "test@1", RulesVersion = "test@1" },
             PostedAt = postedAt is null ? null : new PostTimestamp
             {
-                Value = postedAt, Precision = postedAt.Length switch { 4 => DatePrecision.Year, 7 => DatePrecision.Month, _ => DatePrecision.Day },
+                Value = postedAt, PrecisionLevel = postedAt.Length switch { 4 => DatePrecisionLevel.Year, 7 => DatePrecisionLevel.Month, _ => DatePrecisionLevel.Day },
             },
         };
 
@@ -346,12 +347,12 @@ public abstract class SubjectsBrokerConformance
 
     private static OccurrenceModel Occurrence(Guid id, DateOnly starts, OccurrenceStatus status, OccurrencePlaceModel? place) => new()
     {
-        Id = id, Label = starts.Year.ToString(System.Globalization.CultureInfo.InvariantCulture), Starts = starts, Ends = starts.AddDays(5), Precision = DatePrecision.Day,
-        Certainty = DateCertainty.Stated, Status = status, Place = place,
+        Id = id, Label = starts.Year.ToString(System.Globalization.CultureInfo.InvariantCulture), Starts = starts, Ends = starts.AddDays(5), PrecisionLevel = DatePrecisionLevel.Day,
+        CertaintyType = DateCertaintyType.Stated, Status = status, Place = place,
     };
 
-    private static SubjectRelationSeed Relation(Guid postId, Guid occurrenceId, SubjectRole role, DateTimeOffset at) =>
-        new() { PostId = postId, OccurrenceId = occurrenceId, Role = role, BoundAtUtc = at };
+    private static SubjectRelationSeed Relation(Guid postId, Guid occurrenceId, SubjectRoleType role, DateTimeOffset at) =>
+        new() { PostId = postId, OccurrenceId = occurrenceId, RoleType = role, BoundAtUtc = at };
 
     private static T Value<T>(Result<T> result) where T : notnull =>
         result is Result<T>.Success success ? success.Value : throw new Xunit.Sdk.XunitException(((Result<T>.Failure)result).Error.Message);

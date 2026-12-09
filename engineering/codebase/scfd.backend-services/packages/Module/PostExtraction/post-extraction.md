@@ -3,7 +3,7 @@
 Layer 2 extraction (wow-two-ws `ideas/scfd-entity-model.md` build plan step B): a post whose done `post-tags` answer
 matches a wanted (subject type, domain) pair gets its fields parsed into one canonical shape per subject type, with a
 verbatim quote behind every date, price and rental term. The subject layer (step C) reads the stored answers; the post
-takes only an `extract-event` answer's format, as its `eventKind`, and an estimated date.
+takes only an `extract-event` answer's format, as its `formatType`, and an estimated date.
 
 | Implements | Over |
 |---|---|
@@ -74,5 +74,5 @@ takes only an `extract-event` answer's format, as its `eventKind`, and an estima
 - Write-back: the answer is stored through the Posts lane (`ModulePostBroker.WriteExtractionAsync`), which resolves the
   post again in the same transaction for a done `extract-event` answer about the current content. The resolve overlays
   `PostExtractionOverlay`: the first occurrence as an `estimated` start (and end) when the readers state none — a stated
-  date always wins — and the format as `PostEnvelope.EventKind`, unless it is `unsure`. A changed post is a new revision
+  date always wins — and the format as `PostEnvelope.FormatType`, unless it is `unsure`. A changed post is a new revision
   with `post.changed`.

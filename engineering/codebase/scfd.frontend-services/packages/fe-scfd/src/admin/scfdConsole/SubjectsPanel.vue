@@ -208,7 +208,7 @@ function placeOf(subjectId: string) {
             >
               {{ domainWords(subject.primaryDomain) }}
             </InertPill>
-            <span class="text-xs text-muted-foreground">{{ cadenceWords(subject.cadence) }}</span>
+            <span class="text-xs text-muted-foreground">{{ cadenceWords(subject.cadenceType) }}</span>
           </div>
           <div class="flex min-w-0 flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
             <InertPill

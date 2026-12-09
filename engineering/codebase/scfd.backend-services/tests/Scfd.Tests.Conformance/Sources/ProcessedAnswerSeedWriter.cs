@@ -21,7 +21,7 @@ internal static class ProcessedAnswerSeedWriter
         await using var transaction = await connection.BeginTransactionAsync();
         await using (var tags = new NpgsqlCommand($"""
             INSERT INTO scfd.post_tags(post_id,content_hash,revision,prompt_version,model,subject_type,domains,topics,about,
-                timeframe,confidence,title_en,flags,status,error,created_at)
+                timeframe_type,confidence,title_en,flags,status,error,created_at)
             SELECT p.id,{Hash},p.revision,@prompt,@model,@type,@domains,@topics,@about,@timeframe,@confidence,@titleEn,
                 @flags,@status,@error,@at
             FROM scfd.posts p WHERE p.id=@post
@@ -35,12 +35,12 @@ internal static class ProcessedAnswerSeedWriter
                 JsonSerializer.Serialize(seed.Domains.Select((key, index) => new { node = key, primary = index == 0 })));
             tags.Parameters.AddWithValue("topics", seed.Topics.ToArray());
             tags.Parameters.AddWithValue("about", NpgsqlDbType.Text, (object?)seed.About ?? DBNull.Value);
-            tags.Parameters.AddWithValue("timeframe", NpgsqlDbType.Text, (object?)seed.Timeframe?.ToString().ToLowerInvariant() ?? DBNull.Value);
+            tags.Parameters.AddWithValue("timeframe", NpgsqlDbType.Text, (object?)seed.TimeframeType?.ToString().ToLowerInvariant() ?? DBNull.Value);
             tags.Parameters.AddWithValue("confidence", NpgsqlDbType.Numeric, (object?)seed.Confidence ?? DBNull.Value);
             tags.Parameters.AddWithValue("titleEn", NpgsqlDbType.Text, (object?)seed.TitleEn ?? DBNull.Value);
             tags.Parameters.AddWithValue("flags", NpgsqlDbType.Jsonb, Flags(seed.Flags));
             tags.Parameters.AddWithValue("status", seed.Status.ToString().ToLowerInvariant());
-            tags.Parameters.AddWithValue("error", NpgsqlDbType.Text, (object?)(seed.Error is { } error ? JsonNamingPolicy.CamelCase.ConvertName(error.ToString()) : null) ?? DBNull.Value);
+            tags.Parameters.AddWithValue("error", NpgsqlDbType.Text, (object?)(seed.ErrorType is { } error ? JsonNamingPolicy.CamelCase.ConvertName(error.ToString()) : null) ?? DBNull.Value);
             tags.Parameters.AddWithValue("at", seed.AnsweredAtUtc);
 
             if (await tags.ExecuteNonQueryAsync() != 1)
@@ -56,10 +56,10 @@ internal static class ProcessedAnswerSeedWriter
                 FROM scfd.posts p WHERE p.id=@post
                 """, connection, transaction);
             extract.Parameters.AddWithValue("post", seed.PostId);
-            extract.Parameters.AddWithValue("useCase", JsonNamingPolicy.KebabCaseLower.ConvertName(extraction.UseCase.ToString()));
+            extract.Parameters.AddWithValue("useCase", JsonNamingPolicy.KebabCaseLower.ConvertName(extraction.UseCaseType.ToString()));
             extract.Parameters.AddWithValue("prompt", NpgsqlDbType.Integer, (object?)extraction.PromptVersion ?? DBNull.Value);
             extract.Parameters.AddWithValue("model", NpgsqlDbType.Text, (object?)extraction.Model ?? DBNull.Value);
-            extract.Parameters.AddWithValue("role", NpgsqlDbType.Text, (object?)extraction.Role?.ToString().ToLowerInvariant() ?? DBNull.Value);
+            extract.Parameters.AddWithValue("role", NpgsqlDbType.Text, (object?)extraction.RoleType?.ToString().ToLowerInvariant() ?? DBNull.Value);
             extract.Parameters.AddWithValue("answer", NpgsqlDbType.Jsonb, extraction.Status == ExtractionStatus.Done ? Answer(extraction) : DBNull.Value);
             extract.Parameters.AddWithValue("flags", NpgsqlDbType.Jsonb, Flags(extraction.Flags));
             extract.Parameters.AddWithValue("status", extraction.Status.ToString().ToLowerInvariant());
@@ -76,11 +76,11 @@ internal static class ProcessedAnswerSeedWriter
     /// the rest left out.</summary>
     private static string Answer(ProcessedExtractionSeed extraction)
     {
-        var relation = new { role = extraction.Role?.ToString().ToLowerInvariant(), changes = Array.Empty<string>(), status = (string?)null };
+        var relation = new { roleType = extraction.RoleType?.ToString().ToLowerInvariant(), changes = Array.Empty<string>(), status = (string?)null };
 
         string Quote(string field) => extraction.Evidence.FirstOrDefault(item => item.Field == field)?.Quotes.FirstOrDefault() ?? "";
         object? Dated(string field) => extraction.Evidence.FirstOrDefault(item => item.Field == field) is { } item
-            ? new { value = item.Value, precision = "day", evidence = item.Quotes[0] }
+            ? new { value = item.Value, precisionLevel = "day", evidence = item.Quotes[0] }
             : null;
 
         if (extraction.Event is { } item)
@@ -90,12 +90,12 @@ internal static class ProcessedAnswerSeedWriter
                 editionLabel = item.EditionLabel,
                 occurrences = item.Occurrences.Select((run, index) => new
                 {
-                    starts = run.Starts, ends = run.Ends, precision = run.Precision, certainty = run.Certainty,
+                    starts = run.Starts, ends = run.Ends, precisionLevel = run.PrecisionLevel, certaintyType = run.CertaintyType,
                     evidence = Quote($"occurrences[{index}]"),
                 }),
                 place = new { venue = item.Venue, city = item.City, country = item.Country },
-                format = item.Format,
-                access = item.Access,
+                formatType = item.FormatType,
+                accessType = item.AccessType,
                 prices = item.Prices.Select((price, index) => new
                 {
                     amount = price.Amount, currency = price.Currency, label = price.Label, evidence = Quote($"prices[{index}]"),
@@ -109,14 +109,14 @@ internal static class ProcessedAnswerSeedWriter
         var terms = extraction.Evidence.Where(entry => entry.Field.StartsWith("rentalTerms.", StringComparison.Ordinal))
             .ToDictionary(entry => entry.Field["rentalTerms.".Length..], entry => new
             {
-                status = entry.Certainty ?? "present",
+                status = entry.CertaintyType ?? "present",
                 claims = entry.Quotes.Select(quote => new { evidence = quote, value = Claim(entry.Value) }),
             });
         return JsonSerializer.Serialize(new
         {
             offerType = listing.OfferType,
             price = listing.Price is { } price
-                ? new { amount = price.Amount, currency = price.Currency, period = price.Label, evidence = Quote("price") }
+                ? new { amount = price.Amount, currencyType = price.Currency, periodType = price.Label, evidence = Quote("price") }
                 : null,
             location = new { district = listing.District, city = listing.City, address = (string?)null },
             item = new { rooms = listing.Rooms, areaM2 = listing.AreaM2 },
@@ -131,6 +131,6 @@ internal static class ProcessedAnswerSeedWriter
         if (value?.Split(' ') is not [var amount, var currency])
             return null;
 
-        return new { amount = decimal.Parse(amount, System.Globalization.CultureInfo.InvariantCulture), currency };
+        return new { amount = decimal.Parse(amount, System.Globalization.CultureInfo.InvariantCulture), currencyType = currency };
     }
 }

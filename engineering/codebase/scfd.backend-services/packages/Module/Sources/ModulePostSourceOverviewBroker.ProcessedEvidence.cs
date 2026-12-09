@@ -14,7 +14,7 @@ internal sealed partial class ModulePostSourceOverviewBroker
     /// (a repaired or dropped one) is left out.</summary>
     /// <param name="useCase">The answer's use case; none without an extraction.</param>
     /// <param name="json">The stored answer; none for an answer that is not done.</param>
-    private static IReadOnlyList<ProcessedEvidenceModel> EvidenceOf(ExtractionUseCase? useCase, string? json)
+    private static IReadOnlyList<ProcessedEvidenceModel> EvidenceOf(ExtractionUseCaseType? useCase, string? json)
     {
         if (json is null)
             return [];
@@ -22,14 +22,14 @@ internal sealed partial class ModulePostSourceOverviewBroker
         using var document = JsonDocument.Parse(json);
         var answer = document.RootElement;
         var found = new List<ProcessedEvidenceModel>();
-        if (useCase == ExtractionUseCase.ExtractEvent)
+        if (useCase == ExtractionUseCaseType.ExtractEvent)
         {
             var fields = Child(answer, "fieldEvidence");
-            foreach (var field in new[] { "name", "place", "format", "access", "status" })
+            foreach (var field in new[] { "name", "place", "formatType", "accessType", "status" })
                 Add(found, field, null, null, Str(fields, field));
             var index = 0;
             foreach (var run in Items(answer, "occurrences"))
-                Add(found, $"occurrences[{index++}]", null, Str(run, "certainty"), Str(run, "evidence"));
+                Add(found, $"occurrences[{index++}]", null, Str(run, "certaintyType"), Str(run, "evidence"));
             index = 0;
             foreach (var price in Items(answer, "prices"))
                 Add(found, $"prices[{index++}]", null, null, Str(price, "evidence"));
@@ -42,7 +42,7 @@ internal sealed partial class ModulePostSourceOverviewBroker
             if (languageQuotes.Count > 0)
                 found.Add(new ProcessedEvidenceModel("languages", null, "stated", languageQuotes));
         }
-        else if (useCase == ExtractionUseCase.ExtractListing)
+        else if (useCase == ExtractionUseCaseType.ExtractListing)
         {
             if (Child(answer, "price") is { ValueKind: JsonValueKind.Object } price)
                 Add(found, "price", null, null, Str(price, "evidence"));
@@ -80,16 +80,16 @@ internal sealed partial class ModulePostSourceOverviewBroker
 
         var parts = new List<string>();
         if (Dec(value, "amount") is { } amount)
-            parts.Add(string.Join(' ', new[] { Number(amount), Str(value, "currency") is { } currency && currency != "unsure" ? currency.ToUpperInvariant() : null }.Where(part => !string.IsNullOrEmpty(part))));
+            parts.Add(string.Join(' ', new[] { Number(amount), Str(value, "currencyType") is { } currency && currency != "unsure" ? currency.ToUpperInvariant() : null }.Where(part => !string.IsNullOrEmpty(part))));
         if (Dec(value, "percent") is { } percent)
             parts.Add($"{Number(percent)}%");
         if (Dec(value, "rentMultiple") is { } multiple)
             parts.Add($"{Number(multiple)}× rent");
-        if (Dec(value, "count") is { } count && Str(value, "unit") is { } unit)
+        if (Dec(value, "count") is { } count && Str(value, "unitType") is { } unit)
             parts.Add($"{Number(count)} {unit}");
         if (ClaimValue(Child(value, "duration")) is { } duration)
             parts.Add(duration);
-        if (Str(value, "billing") is { } billing)
+        if (Str(value, "billingType") is { } billing)
             parts.Add(billing);
 
         return parts.Count == 0 ? null : string.Join(" · ", parts);

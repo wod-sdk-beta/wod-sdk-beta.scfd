@@ -3,7 +3,7 @@ using System.Text.Json.Serialization;
 using System.Text.RegularExpressions;
 using WoW.Two.Sdk.Beta.Be.Foundation.Identifiers;
 using WoW.Two.Sdk.Beta.Be.Scfd.Pipelines;
-using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
+using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostSources.Enums;
 using WoW.Two.Sdk.Beta.Be.ScfdAdapters.Caex;
 using WoW.Two.Sdk.Beta.Be.ScfdAdapters.Instagram;
 using WoW.Two.Sdk.Beta.Be.ScfdAdapters.Telegram;
@@ -179,19 +179,19 @@ public sealed partial record OcharoPostSourceRegistry
     }
 
     /// <summary>Represents a profile's capture cadence.</summary>
-    /// <param name="Mode">How the row decides when its work is due.</param>
-    /// <param name="Cron">The cron expression for <see cref="ScheduleMode.Cron"/>.</param>
-    /// <param name="Every">The interval for <see cref="ScheduleMode.Interval"/>.</param>
+    /// <param name="ModeType">How the row decides when its work is due.</param>
+    /// <param name="Cron">The cron expression for <see cref="ScheduleModeType.Cron"/>.</param>
+    /// <param name="Every">The interval for <see cref="ScheduleModeType.Interval"/>.</param>
     /// <param name="TimeZone">The IANA time zone the cron expression reads in.</param>
-    internal sealed record CaptureCadence(ScheduleMode Mode, string? Cron = null, TimeSpan? Every = null, string TimeZone = "Asia/Tashkent")
+    internal sealed record CaptureCadence(ScheduleModeType ModeType, string? Cron = null, TimeSpan? Every = null, string TimeZone = "Asia/Tashkent")
     {
         /// <summary>Gets the default capture cadence at 01:00, 07:00, 13:00 and 19:00 Tashkent time.</summary>
-        internal static CaptureCadence Default { get; } = new(ScheduleMode.Cron, "0 1,7,13,19 * * *");
+        internal static CaptureCadence Default { get; } = new(ScheduleModeType.Cron, "0 1,7,13,19 * * *");
 
         /// <summary>Returns the capture schedule row, live or disabled.</summary>
         internal ScheduleDeclaration Declare(bool isEnabled) => new()
         {
-            Kind = WorkKind.Capture, Mode = Mode, Cron = Cron, Every = Every, TimeZone = TimeZone, IsEnabled = isEnabled,
+            Type = WorkType.Capture, ModeType = ModeType, Cron = Cron, Every = Every, TimeZone = TimeZone, IsEnabled = isEnabled,
         };
     }
 

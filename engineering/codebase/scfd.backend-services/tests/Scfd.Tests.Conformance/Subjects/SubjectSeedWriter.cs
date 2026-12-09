@@ -21,7 +21,7 @@ internal static class SubjectSeedWriter
         var subject = new SubjectEntity
         {
             Id = seed.Id, SubjectType = SubjectJson.Wire(seed.SubjectType), Name = seed.Name, NameKey = SubjectNames.Key(seed.Name),
-            PrimaryDomain = seed.PrimaryDomain, Status = seed.Status, Cadence = SubjectJson.Wire(seed.Cadence), CadenceConfidence = seed.Cadence == Cadence.Unknown ? 0 : 0.8m,
+            PrimaryDomain = seed.PrimaryDomain, Status = seed.Status, Cadence = SubjectJson.Wire(seed.CadenceType), CadenceConfidence = seed.CadenceType == CadenceType.Unknown ? 0 : 0.8m,
             FirstSeenAt = seed.SeenAtUtc, LastSeenAt = seed.SeenAtUtc,
         };
         foreach (var alias in seed.Aliases)
@@ -29,7 +29,7 @@ internal static class SubjectSeedWriter
         var rows = seed.Occurrences.Select(occurrence => new OccurrenceEntity
         {
             Id = occurrence.Id, SubjectId = seed.Id, Label = occurrence.Label, Starts = occurrence.Starts, Ends = occurrence.Ends,
-            Precision = SubjectJson.Wire(occurrence.Precision), Certainty = SubjectJson.Wire(occurrence.Certainty), IsPredicted = occurrence.IsPredicted, Status = occurrence.Status,
+            Precision = SubjectJson.Wire(occurrence.PrecisionLevel), Certainty = SubjectJson.Wire(occurrence.CertaintyType), IsPredicted = occurrence.IsPredicted, Status = occurrence.Status,
             Place = occurrence.Place is { } place
                 ? new JsonObject { ["venue"] = place.Venue, ["city"] = place.City, ["country"] = place.Country } : null,
         }).ToList();
@@ -41,7 +41,7 @@ internal static class SubjectSeedWriter
         foreach (var relation in seed.Relations)
         {
             await using var command = new NpgsqlCommand("""
-                INSERT INTO scfd.subject_relations(post_id,subject_id,content_hash,use_case,occurrence_id,role,updates,confidence,created_at,
+                INSERT INTO scfd.subject_relations(post_id,subject_id,content_hash,use_case,occurrence_id,role_type,updates,confidence,created_at,
                     updated_at)
                 VALUES(@post,@subject,@hash,@useCase,@occurrence,@role,@updates,1,@at,@at)
                 """, connection, transaction);
@@ -50,7 +50,7 @@ internal static class SubjectSeedWriter
             command.Parameters.AddWithValue("hash", RandomNumberGenerator.GetBytes(32));
             command.Parameters.AddWithValue("useCase", seed.SubjectType == SubjectType.Event ? "extract-event" : "extract-listing");
             command.Parameters.AddWithValue("occurrence", relation.OccurrenceId is { } id ? id : DBNull.Value);
-            command.Parameters.AddWithValue("role", SubjectJson.Wire(relation.Role));
+            command.Parameters.AddWithValue("role", SubjectJson.Wire(relation.RoleType));
             command.Parameters.AddWithValue("updates", relation.Updates.Select(SubjectJson.Wire).ToArray());
             command.Parameters.AddWithValue("at", relation.BoundAtUtc);
             await command.ExecuteNonQueryAsync();

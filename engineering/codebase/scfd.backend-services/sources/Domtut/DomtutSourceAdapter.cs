@@ -1,5 +1,6 @@
 using WoW.Two.Sdk.Beta.Be.Scfd.Pipelines;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
+using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostSources.Enums;
 using WoW.Two.Sdk.Beta.Be.Scfd.Steps;
 
 namespace WoW.Two.Sdk.Beta.Be.ScfdAdapters.Domtut;
@@ -27,7 +28,7 @@ public sealed class DomtutSourceAdapter : ISourceAdapter, IPostSourceConfigurati
     /// <inheritdoc />
     public bool CanServe(PostSourceModel source)
     {
-        return source.Family == Family && DomtutUrls.IsHost(source.Handle);
+        return PostSourceSpecLegacy.IsWeb(source.Family) && DomtutUrls.IsHost(source.Handle);
     }
 
     /// <inheritdoc />
@@ -40,18 +41,18 @@ public sealed class DomtutSourceAdapter : ISourceAdapter, IPostSourceConfigurati
         {
             Steps =
             [
-                new() { Key = "enumerate", Role = StepRole.Enumerate, Requires = requirements },
-                new() { Key = "detail", Role = StepRole.Detail, Requires = requirements },
-                new() { Key = "check", Role = StepRole.Check, Requires = requirements },
+                new() { Key = "enumerate", RoleType = StepRoleType.Enumerate, Requires = requirements },
+                new() { Key = "detail", RoleType = StepRoleType.Detail, Requires = requirements },
+                new() { Key = "check", RoleType = StepRoleType.Check, Requires = requirements },
             ],
-            Plans = new Dictionary<WorkKind, IReadOnlyList<string>>
+            Plans = new Dictionary<WorkType, IReadOnlyList<string>>
             {
-                [WorkKind.Capture] = ["enumerate", "detail"],
-                [WorkKind.PostPreviewCapture] = ["enumerate", "detail"],
-                [WorkKind.Sweep] = ["enumerate", "detail"],
-                [WorkKind.Refresh] = ["detail"],
-                [WorkKind.Link] = ["detail"],
-                [WorkKind.Check] = ["check"],
+                [WorkType.Capture] = ["enumerate", "detail"],
+                [WorkType.PostPreviewCapture] = ["enumerate", "detail"],
+                [WorkType.Sweep] = ["enumerate", "detail"],
+                [WorkType.Refresh] = ["detail"],
+                [WorkType.Link] = ["detail"],
+                [WorkType.Check] = ["check"],
             },
         };
     }

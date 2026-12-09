@@ -11,17 +11,17 @@ export const ExtractionStatus = {
 export type ExtractionStatus = (typeof ExtractionStatus)[keyof typeof ExtractionStatus];
 
 /** Defines which extraction a model ran. */
-export const ExtractionUseCase = {
+export const ExtractionUseCaseType = {
   /** Refers to the extract-event case. */
   ExtractEvent: 'extract-event',
   /** Refers to the extract-listing case. */
   ExtractListing: 'extract-listing',
 } as const;
 
-export type ExtractionUseCase = (typeof ExtractionUseCase)[keyof typeof ExtractionUseCase];
+export type ExtractionUseCaseType = (typeof ExtractionUseCaseType)[keyof typeof ExtractionUseCaseType];
 
 /** Defines the model pass over a post. */
-export const ProcessingPass = {
+export const ProcessingPassType = {
   /** Refers to the tagging pass. */
   PostTags: 'post-tags',
   /** Refers to the event extraction. */
@@ -30,10 +30,10 @@ export const ProcessingPass = {
   ExtractListing: 'extract-listing',
 } as const;
 
-export type ProcessingPass = (typeof ProcessingPass)[keyof typeof ProcessingPass];
+export type ProcessingPassType = (typeof ProcessingPassType)[keyof typeof ProcessingPassType];
 
 /** Defines when a post's subject happens relative to its publication. */
-export const PostTimeframe = {
+export const PostTimeframeType = {
   /** Refers to a subject still to come. */
   Upcoming: 'upcoming',
   /** Refers to a subject under way. */
@@ -46,10 +46,10 @@ export const PostTimeframe = {
   Unsure: 'unsure',
 } as const;
 
-export type PostTimeframe = (typeof PostTimeframe)[keyof typeof PostTimeframe];
+export type PostTimeframeType = (typeof PostTimeframeType)[keyof typeof PostTimeframeType];
 
 /** Defines why a model pass has no answer. */
-export const AiFailureReason = {
+export const AiFailureReasonType = {
   /** Refers to the schema invalid reason. */
   SchemaInvalid: 'schemaInvalid',
   /** Refers to the refused reason. */
@@ -86,7 +86,7 @@ export const AiFailureReason = {
   AnswerInvalid: 'answerInvalid',
 } as const;
 
-export type AiFailureReason = (typeof AiFailureReason)[keyof typeof AiFailureReason];
+export type AiFailureReasonType = (typeof AiFailureReasonType)[keyof typeof AiFailureReasonType];
 
 /** Defines how sure a stated fact is. */
 export const Certainty = {
@@ -105,7 +105,7 @@ export const Certainty = {
 export type Certainty = (typeof Certainty)[keyof typeof Certainty];
 
 /** Defines how exactly a date is known. */
-export const DatePrecision = {
+export const DatePrecisionLevel = {
   /** Refers to the year precision. */
   Year: 'year',
   /** Refers to the month precision. */
@@ -120,20 +120,20 @@ export const DatePrecision = {
   Second: 'second',
 } as const;
 
-export type DatePrecision = (typeof DatePrecision)[keyof typeof DatePrecision];
+export type DatePrecisionLevel = (typeof DatePrecisionLevel)[keyof typeof DatePrecisionLevel];
 
-/** Defines whether a date is stated by the post or estimated from it, as the be contract's `DateCertainty` names it. */
-export const DateCertainty = {
+/** Defines whether a date is stated by the post or estimated from it, as the be contract's `DateCertaintyType` names it. */
+export const DateCertaintyType = {
   /** Refers to a date the post states. */
   Stated: 'stated',
   /** Refers to a date estimated from the post. */
   Estimated: 'estimated',
 } as const;
 
-export type DateCertainty = (typeof DateCertainty)[keyof typeof DateCertainty];
+export type DateCertaintyType = (typeof DateCertaintyType)[keyof typeof DateCertaintyType];
 
 /** Defines how often an event runs, as the be subject module's `SubjectConstants.Cadences` names it. */
-export const Cadence = {
+export const CadenceType = {
   /** Refers to an event that runs once a year. */
   Annual: 'annual',
   /** Refers to an event that runs twice a year. */
@@ -148,7 +148,7 @@ export const Cadence = {
   Unknown: 'unknown',
 } as const;
 
-export type Cadence = (typeof Cadence)[keyof typeof Cadence];
+export type CadenceType = (typeof CadenceType)[keyof typeof CadenceType];
 
 /** Defines what a listing offers. */
 export const OfferType = {
@@ -167,7 +167,7 @@ export const OfferType = {
 export type OfferType = (typeof OfferType)[keyof typeof OfferType];
 
 /** Defines what kind of property a listing offers. */
-export const PropertyKind = {
+export const PropertyType = {
   /** Refers to the apartment kind. */
   Apartment: 'apartment',
   /** Refers to the house kind. */
@@ -194,7 +194,7 @@ export const PropertyKind = {
   Other: 'other',
 } as const;
 
-export type PropertyKind = (typeof PropertyKind)[keyof typeof PropertyKind];
+export type PropertyType = (typeof PropertyType)[keyof typeof PropertyType];
 
 /** Defines what a listing price is counted per. */
 export const PriceBasis = {
@@ -215,15 +215,15 @@ export const SpaceUse = {
 export type SpaceUse = (typeof SpaceUse)[keyof typeof SpaceUse];
 
 /** Defines the kind of a commercial space. */
-export const CommercialKind = {
+export const CommercialType = {
   /** Refers to the food-service kind. */
   FoodService: 'food-service',
 } as const;
 
-export type CommercialKind = (typeof CommercialKind)[keyof typeof CommercialKind];
+export type CommercialType = (typeof CommercialType)[keyof typeof CommercialType];
 
 /** Defines how an event is entered. */
-export const AccessKind = {
+export const AccessType = {
   /** Refers to the free kind. */
   Free: 'free',
   /** Refers to the ticketed kind. */
@@ -232,7 +232,7 @@ export const AccessKind = {
   Unknown: 'unknown',
 } as const;
 
-export type AccessKind = (typeof AccessKind)[keyof typeof AccessKind];
+export type AccessType = (typeof AccessType)[keyof typeof AccessType];
 
 /** Defines where an event occurrence stands. */
 export const OccurrenceStatus = {
@@ -263,7 +263,7 @@ export const SubjectStatus = {
 export type SubjectStatus = (typeof SubjectStatus)[keyof typeof SubjectStatus];
 
 /** Defines what a post link is for. */
-export const LinkRole = {
+export const LinkRoleType = {
   /** Refers to the primary role. */
   Primary: 'primary',
   /** Refers to the alternate role. */
@@ -276,10 +276,10 @@ export const LinkRole = {
   Reply: 'reply',
 } as const;
 
-export type LinkRole = (typeof LinkRole)[keyof typeof LinkRole];
+export type LinkRoleType = (typeof LinkRoleType)[keyof typeof LinkRoleType];
 
 /** Defines the kind of a post media item. */
-export const MediaKind = {
+export const MediaType = {
   /** Refers to the image kind. */
   Image: 'image',
   /** Refers to the video kind. */
@@ -290,7 +290,7 @@ export const MediaKind = {
   Thumbnail: 'thumbnail',
 } as const;
 
-export type MediaKind = (typeof MediaKind)[keyof typeof MediaKind];
+export type MediaType = (typeof MediaType)[keyof typeof MediaType];
 
 /** Defines the kind of a location mention. */
 export const MentionKind = {
@@ -322,8 +322,8 @@ export const SubscriptionMode = {
 
 export type SubscriptionMode = (typeof SubscriptionMode)[keyof typeof SubscriptionMode];
 
-/** Defines how a source read ended, mirroring the backend `FetchOutcome`. */
-export const FetchOutcome = {
+/** Defines how a source read ended, mirroring the backend `FetchOutcomeType`. */
+export const FetchOutcomeType = {
   /** Refers to a read that succeeded. */
   Ok: 'ok',
   /** Refers to a page that no longer exists. */
@@ -372,10 +372,10 @@ export const FetchOutcome = {
   DecodeError: 'decodeError',
 } as const;
 
-export type FetchOutcome = (typeof FetchOutcome)[keyof typeof FetchOutcome];
+export type FetchOutcomeType = (typeof FetchOutcomeType)[keyof typeof FetchOutcomeType];
 
-/** Defines why a run stopped, mirroring the backend `RunReason`. */
-export const RunReason = {
+/** Defines why a run stopped, mirroring the backend `RunReasonType`. */
+export const RunReasonType = {
   /** Refers to a source read to its end. */
   Exhausted: 'exhausted',
   /** Refers to a read that found no items. */
@@ -414,10 +414,10 @@ export const RunReason = {
   SourceOutcome: 'sourceOutcome',
 } as const;
 
-export type RunReason = (typeof RunReason)[keyof typeof RunReason];
+export type RunReasonType = (typeof RunReasonType)[keyof typeof RunReasonType];
 
 /** Defines where a subscription stands. */
-export const SubscriptionState = {
+export const SubscriptionStatus = {
   /** Refers to the active state. */
   Active: 'active',
   /** Refers to the suspended state. */
@@ -426,7 +426,7 @@ export const SubscriptionState = {
   Archived: 'archived',
 } as const;
 
-export type SubscriptionState = (typeof SubscriptionState)[keyof typeof SubscriptionState];
+export type SubscriptionStatus = (typeof SubscriptionStatus)[keyof typeof SubscriptionStatus];
 
 /** Defines the flags a capture leaves on a post. */
 export const CaptureFlag = {
@@ -497,16 +497,16 @@ export const CallErrorKind = {
 export type CallErrorKind = (typeof CallErrorKind)[keyof typeof CallErrorKind];
 
 /** Defines how two posts' content matches. */
-export const PostDuplicateMatch = {
+export const PostDuplicateMatchType = {
   /** Refers to content that matches exactly. */
   Exact: 'exact',
   /** Refers to content that is close. */
   Similar: 'similar',
 } as const;
 
-export type PostDuplicateMatch = (typeof PostDuplicateMatch)[keyof typeof PostDuplicateMatch];
+export type PostDuplicateMatchType = (typeof PostDuplicateMatchType)[keyof typeof PostDuplicateMatchType];
 
-/** Defines what a link check saw, as the be contract's `LinkSignal` names it. */
+/** Defines what a link check saw, as the be contract's `LinkSignalType` names it. */
 export const LinkCheckOutcome = {
   /** Refers to a link that was seen. */
   Present: 'Present',
@@ -518,7 +518,7 @@ export const LinkCheckOutcome = {
 
 export type LinkCheckOutcome = (typeof LinkCheckOutcome)[keyof typeof LinkCheckOutcome];
 
-/** Defines the kind of run that checked a link, in the stored snake_case names of `WorkKind`. */
+/** Defines the kind of run that checked a link, in the stored snake_case names of `WorkType`. */
 export const LinkCheckRunKind = {
   /** Refers to a capture run. */
   Capture: 'capture',
@@ -544,7 +544,7 @@ export const LinkCheckRunKind = {
 
 export type LinkCheckRunKind = (typeof LinkCheckRunKind)[keyof typeof LinkCheckRunKind];
 
-/** Defines the challenge a host last raised, as the Sources contract's `ChallengeKind` names it. */
+/** Defines the challenge a host last raised, as the Sources contract's `ChallengeType` names it. */
 export const HostChallengeKind = {
   /** Refers to a script interstitial. */
   JsInterstitial: 'JsInterstitial',
@@ -569,7 +569,7 @@ export const HostChallengeKind = {
 export type HostChallengeKind = (typeof HostChallengeKind)[keyof typeof HostChallengeKind];
 
 /** Defines where a post link stands at its source. */
-export const LinkState = {
+export const LinkStatus = {
   /** Refers to the live state. */
   Live: 'live',
   /** Refers to the suspect state. */
@@ -580,10 +580,10 @@ export const LinkState = {
   Relisted: 'relisted',
 } as const;
 
-export type LinkState = (typeof LinkState)[keyof typeof LinkState];
+export type LinkStatus = (typeof LinkStatus)[keyof typeof LinkStatus];
 
-/** Defines what a post is, as the be contract's `PostKind` names it. */
-export const PostKind = {
+/** Defines what a post is, as the be contract's `PostType` names it. */
+export const PostType = {
   /** Refers to the event kind. */
   Event: 'event',
   /** Refers to the listing kind. */
@@ -600,10 +600,10 @@ export const PostKind = {
   Other: 'other',
 } as const;
 
-export type PostKind = (typeof PostKind)[keyof typeof PostKind];
+export type PostType = (typeof PostType)[keyof typeof PostType];
 
 /** Defines what a post price is. */
-export const PriceRole = {
+export const PriceRoleType = {
   /** Refers to the listed role. */
   Listed: 'listed',
   /** Refers to the ticket role. */
@@ -612,10 +612,10 @@ export const PriceRole = {
   Mentioned: 'mentioned',
 } as const;
 
-export type PriceRole = (typeof PriceRole)[keyof typeof PriceRole];
+export type PriceRoleType = (typeof PriceRoleType)[keyof typeof PriceRoleType];
 
 /** Defines what a post date is. */
-export const DateRole = {
+export const DateRoleType = {
   /** Refers to the start role. */
   Start: 'start',
   /** Refers to the end role. */
@@ -628,10 +628,10 @@ export const DateRole = {
   Mentioned: 'mentioned',
 } as const;
 
-export type DateRole = (typeof DateRole)[keyof typeof DateRole];
+export type DateRoleType = (typeof DateRoleType)[keyof typeof DateRoleType];
 
 /** Defines the kind of a post contact. */
-export const ContactKind = {
+export const ContactType = {
   /** Refers to the phone kind. */
   Phone: 'phone',
   /** Refers to the handle kind. */
@@ -642,10 +642,10 @@ export const ContactKind = {
   Url: 'url',
 } as const;
 
-export type ContactKind = (typeof ContactKind)[keyof typeof ContactKind];
+export type ContactType = (typeof ContactType)[keyof typeof ContactType];
 
 /** Defines the kind of a post link. */
-export const PostLinkKind = {
+export const PostLinkType = {
   /** Refers to the ticket kind. */
   Ticket: 'ticket',
   /** Refers to the social kind. */
@@ -660,7 +660,7 @@ export const PostLinkKind = {
   Other: 'other',
 } as const;
 
-export type PostLinkKind = (typeof PostLinkKind)[keyof typeof PostLinkKind];
+export type PostLinkType = (typeof PostLinkType)[keyof typeof PostLinkType];
 
 /** Defines the type of a subscription event, mirroring `DeliveryEventType`. */
 export const DeliveryEventType = {
@@ -715,7 +715,7 @@ export const SubjectEventType = {
 export type SubjectEventType = (typeof SubjectEventType)[keyof typeof SubjectEventType];
 
 /** Defines the kind of extraction step that produced a value. */
-export const ExtractionTier = {
+export const ExtractionTierLevel = {
   /** Refers to a value read directly from the source. */
   Deterministic: 'deterministic',
   /** Refers to a value derived by rules. */
@@ -728,10 +728,10 @@ export const ExtractionTier = {
   LargeModel: 'largeModel',
 } as const;
 
-export type ExtractionTier = (typeof ExtractionTier)[keyof typeof ExtractionTier];
+export type ExtractionTierLevel = (typeof ExtractionTierLevel)[keyof typeof ExtractionTierLevel];
 
 /** Defines one fact a post updates about its subject. */
-export const SubjectPostUpdate = {
+export const SubjectPostUpdateType = {
   /** Refers to an update of dates. */
   Dates: 'dates',
   /** Refers to an update of place. */
@@ -752,10 +752,10 @@ export const SubjectPostUpdate = {
   Unsure: 'unsure',
 } as const;
 
-export type SubjectPostUpdate = (typeof SubjectPostUpdate)[keyof typeof SubjectPostUpdate];
+export type SubjectPostUpdateType = (typeof SubjectPostUpdateType)[keyof typeof SubjectPostUpdateType];
 
 /** Defines one part a feed event updates. */
-export const SubjectEventUpdate = {
+export const SubjectEventUpdateType = {
   /** Refers to a change of dates. */
   Dates: 'dates',
   /** Refers to a change of status. */
@@ -768,10 +768,10 @@ export const SubjectEventUpdate = {
   Price: 'price',
 } as const;
 
-export type SubjectEventUpdate = (typeof SubjectEventUpdate)[keyof typeof SubjectEventUpdate];
+export type SubjectEventUpdateType = (typeof SubjectEventUpdateType)[keyof typeof SubjectEventUpdateType];
 
 /** Defines how a listed property changes hands. */
-export const ListingTransaction = {
+export const ListingTransactionType = {
   /** Refers to the rent transaction. */
   Rent: 'rent',
   /** Refers to the sale transaction. */
@@ -782,10 +782,10 @@ export const ListingTransaction = {
   Other: 'other',
 } as const;
 
-export type ListingTransaction = (typeof ListingTransaction)[keyof typeof ListingTransaction];
+export type ListingTransactionType = (typeof ListingTransactionType)[keyof typeof ListingTransactionType];
 
 /** Defines the period a listing price covers. */
-export const ListingPeriod = {
+export const ListingPeriodType = {
   /** Refers to the hour period. */
   Hour: 'hour',
   /** Refers to the night period. */
@@ -800,10 +800,10 @@ export const ListingPeriod = {
   Year: 'year',
 } as const;
 
-export type ListingPeriod = (typeof ListingPeriod)[keyof typeof ListingPeriod];
+export type ListingPeriodType = (typeof ListingPeriodType)[keyof typeof ListingPeriodType];
 
-/** Defines how an attempt of a run step ended, mirroring `RunAttemptOutcome`. */
-export const RunAttemptOutcome = {
+/** Defines how an attempt of a run step ended, mirroring `RunAttemptOutcomeType`. */
+export const RunAttemptOutcomeType = {
   /** Refers to the ok outcome. */
   Ok: 'ok',
   /** Refers to the gone outcome. */
@@ -856,10 +856,10 @@ export const RunAttemptOutcome = {
   Cancelled: 'cancelled',
 } as const;
 
-export type RunAttemptOutcome = (typeof RunAttemptOutcome)[keyof typeof RunAttemptOutcome];
+export type RunAttemptOutcomeType = (typeof RunAttemptOutcomeType)[keyof typeof RunAttemptOutcomeType];
 
-/** Defines what a tenant's API key may do, mirroring `ApiKeyScope`. */
-export const ApiKeyScope = {
+/** Defines what a tenant's API key may do, mirroring `ApiKeyScopeType`. */
+export const ApiKeyScopeType = {
   /** Refers to the pipelines:read scope. */
   PipelinesRead: 'pipelines:read',
   /** Refers to the pipelines:run scope. */
@@ -878,4 +878,4 @@ export const ApiKeyScope = {
   PostsRead: 'posts:read',
 } as const;
 
-export type ApiKeyScope = (typeof ApiKeyScope)[keyof typeof ApiKeyScope];
+export type ApiKeyScopeType = (typeof ApiKeyScopeType)[keyof typeof ApiKeyScopeType];

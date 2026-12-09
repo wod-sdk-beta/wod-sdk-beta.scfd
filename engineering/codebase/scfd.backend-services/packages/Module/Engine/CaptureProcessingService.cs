@@ -26,20 +26,20 @@ internal static class CaptureProcessingService
         var processor = CaptureProcessors.Resolve(services, frozen.Stage);
 
         if (processor is null)
-            return new(new StepResult { Outcome = FetchOutcome.CapabilityUnavailable, Message = "The capture processor is unavailable." });
+            return new(new StepResult { OutcomeType = FetchOutcomeType.CapabilityUnavailable, Message = "The capture processor is unavailable." });
 
         // Source opt-out applies to already queued work too; the frozen run is provenance, not current permission.
         var registry = services.GetRequiredService<IRegistrationBroker>();
 
         if (await registry.GetPostSourceAsync(frozen.PostSource.Id, ct) is not Result<PostSourceModel>.Success { Value: var source })
-            return new(new StepResult { Outcome = FetchOutcome.CapabilityUnavailable, Message = "The source is unavailable." });
+            return new(new StepResult { OutcomeType = FetchOutcomeType.CapabilityUnavailable, Message = "The source is unavailable." });
 
         // A manual source keeps a run started by hand, but no longer a scheduled one queued before the switch.
-        bool automatic = source.ModelProcessing == ModelProcessingMode.Manual
+        bool automatic = source.ModelProcessingModeType == ModelProcessingModeType.Manual
             && await PostgresProcessingRepository.IsScheduledAsync(database, item.RunId, ct);
 
         if (CaptureProcessors.Preflight(processor, source, frozen.Stage!, automatic) is { } error)
-            return new(new StepResult { Outcome = FetchOutcome.CapabilityUnavailable, Message = error.Message });
+            return new(new StepResult { OutcomeType = FetchOutcomeType.CapabilityUnavailable, Message = error.Message });
 
         var (capture, link) = PostgresProcessingRepository.InputIds(item);
         var reading = await trace.RunAsync("load-capture",
@@ -49,7 +49,7 @@ internal static class CaptureProcessingService
                 Message: value is null ? "The source has a newer capture." : null));
 
         if (reading is null)
-            return new(new StepResult { Outcome = FetchOutcome.Gone, Message = "The source has a newer capture." });
+            return new(new StepResult { OutcomeType = FetchOutcomeType.Gone, Message = "The source has a newer capture." });
 
         var saved = reading.Value;
         var envelope = await trace.RunAsync("deserialize-capture", () =>

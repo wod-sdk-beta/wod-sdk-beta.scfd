@@ -8,6 +8,7 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Sources.Challenges;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources.Fetching;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources.Readers;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
+using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostSources.Enums;
 using WoW.Two.Sdk.Beta.Be.Scfd.Steps;
 using WoW.Two.Sdk.Beta.Be.ScfdAdapters.Domtut;
 
@@ -121,14 +122,14 @@ public sealed class DomtutCaptureReaderTests
         capture.PublishedAtUtc.Should().BeNull();
         capture.Warnings.Should().Equal("publication_time_unresolved");
         capture.Links.Should().ContainSingle().Which.Url.Should().StartWith("https://gh.uz/sohil/");
-        post.Kind.Should().Be(PostKind.Listing);
+        post.Type.Should().Be(PostType.Listing);
         post.Title.Should().Be("ЖК «Assalom Sohil»");
         post.Text.Should().StartWith("Жилой комплекс «Assalom Sohil»\nКомплекс из 13 корпусов переменной этажности в Яшнабадском районе.\nИнфраструктура");
         PostPrice price = post.Prices.Should().ContainSingle().Subject;
         price.Min.Should().Be(1262976300);
         price.Amount.Should().BeNull();
         price.Currency.Should().Be("UZS");
-        price.Role.Should().Be(PriceRole.Listed);
+        price.RoleType.Should().Be(PriceRoleType.Listed);
         post.Author!.Name.Should().Be("Golden House");
         post.Location!.Mentions.Select(mention => mention.Text).Should().Contain(["Ташкент", "Яшнабадский", "ул Фаргона йули, д. 6"]);
         post.Location.Geo!.Latitude.Should().BeApproximately(41.28287003, 1e-8);
@@ -222,7 +223,7 @@ public sealed class DomtutCaptureReaderTests
         LinkObservation? check = await new DomtutCaptureReader().ReadAvailabilityAsync(Document(html), "7");
 
         check.Should().NotBeNull();
-        check!.Signal.Should().Be(LinkSignal.StrongNegative);
+        check!.SignalType.Should().Be(LinkSignalType.StrongNegative);
         check.Reason.Should().Be("soft_404");
     }
 
@@ -232,7 +233,7 @@ public sealed class DomtutCaptureReaderTests
         var reader = new DomtutCaptureReader();
         FetchedDocument trashed = Document(DomtutPages.Detail.Replace("status-publish", "status-trash", StringComparison.Ordinal));
 
-        (await reader.ReadAvailabilityAsync(trashed, "7"))!.Signal.Should().Be(LinkSignal.StrongNegative);
+        (await reader.ReadAvailabilityAsync(trashed, "7"))!.SignalType.Should().Be(LinkSignalType.StrongNegative);
         (await reader.ReadAvailabilityAsync(trashed, "863")).Should().BeNull();
         (await reader.ReadAsync(trashed)).IsSuccess.Should().BeFalse();
     }
@@ -253,7 +254,7 @@ public sealed class DomtutCaptureReaderTests
         var reader = new DomtutCaptureReader();
         FetchedDocument moved = Document(DomtutPages.Detail, "https://domtut.uz/nedvizhimost/assalom-sohil") with { FinalUrl = new Uri(Detail) };
 
-        (await reader.ReadAvailabilityAsync(moved, "7"))!.Signal.Should().Be(LinkSignal.Present);
+        (await reader.ReadAvailabilityAsync(moved, "7"))!.SignalType.Should().Be(LinkSignalType.Present);
         (await reader.ReadAvailabilityAsync(moved, "863")).Should().BeNull();
         (await reader.ReadAvailabilityAsync(moved, Detail)).Should().BeNull();
         (await reader.ReadAvailabilityAsync(moved with { FinalUrl = new Uri(Catalog) }, "7")).Should().BeNull();
@@ -269,7 +270,7 @@ public sealed class DomtutCaptureReaderTests
     {
         LinkObservation? result = await new DomtutCaptureReader().ReadAvailabilityAsync(Document(string.Empty) with { StatusCode = status }, "7");
 
-        result!.Signal.Should().Be(LinkSignal.StrongNegative);
+        result!.SignalType.Should().Be(LinkSignalType.StrongNegative);
         result.Reason.Should().Be("direct_" + status);
         result.HttpStatus.Should().Be(status);
     }
@@ -286,8 +287,8 @@ public sealed class DomtutCaptureReaderTests
     {
         ChallengeVerdict? verdict = new DomtutCaptureReader().Detect(Probe(html));
 
-        verdict!.Outcome.Should().Be(FetchOutcome.Challenge);
-        verdict.Kind.Should().Be(ChallengeKind.CaptchaOther);
+        verdict!.OutcomeType.Should().Be(FetchOutcomeType.Challenge);
+        verdict.Type.Should().Be(ChallengeType.CaptchaOther);
         verdict.DetectorKey.Should().Be("domtut-uz");
         verdict.Evidence.Should().Be(evidence);
     }

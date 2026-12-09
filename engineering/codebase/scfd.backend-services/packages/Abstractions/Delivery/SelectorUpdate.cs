@@ -45,5 +45,5 @@ public sealed record SelectorUpdateModel
 public sealed record SubscriptionStateUpdate
 {
     /// <summary>Gets the requested state.</summary>
-    public required SubscriptionState State { get; init; }
+    public required SubscriptionStatus Status { get; init; }
 }

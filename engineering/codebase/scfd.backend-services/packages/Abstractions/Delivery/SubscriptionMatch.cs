@@ -11,7 +11,7 @@ public sealed record SubscriptionMatch
     public required int SelectorVersion { get; init; }
 
     /// <summary>Gets what the selector said.</summary>
-    public required SelectorVerdict Verdict { get; init; }
+    public required SelectorVerdictType VerdictType { get; init; }
 
     /// <summary>Gets the clauses behind the verdict, in evaluation order.</summary>
     public IReadOnlyList<string> Clauses { get; init; } = [];

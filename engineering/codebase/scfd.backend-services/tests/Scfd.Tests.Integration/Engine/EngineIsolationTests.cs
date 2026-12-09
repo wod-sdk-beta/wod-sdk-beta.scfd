@@ -141,7 +141,7 @@ public sealed class EngineIsolationTests
     [Fact]
     public async Task Claim_ShouldNotCountGatedRateLimitResumes_TowardTheAttemptsCeiling()
     {
-        var broker = new ScriptedEnumerate(Answer.Requested429, Answer.Gated, Answer.Requested429, Answer.Gated, Answer.Requested429, Answer.Done);
+        var broker = new ScriptedEnumerate(AnswerType.Requested429, AnswerType.Gated, AnswerType.Requested429, AnswerType.Gated, AnswerType.Requested429, AnswerType.Done);
         await using var host = await EngineHost.StartAsync(services => services.AddSingleton<IStepBroker>(broker));
         var registration = await host.RegisterAsync();
         using var scope = host.Services.CreateScope();
@@ -170,7 +170,7 @@ public sealed class EngineIsolationTests
     [Fact]
     public async Task Claim_ShouldStillFailAnItem_AfterFiveClaimsThatRequestedOrFailed()
     {
-        var broker = new ScriptedEnumerate(Answer.Requested429, Answer.Requested429, Answer.Requested429, Answer.Done);
+        var broker = new ScriptedEnumerate(AnswerType.Requested429, AnswerType.Requested429, AnswerType.Requested429, AnswerType.Done);
         await using var host = await EngineHost.StartAsync(services => services.AddSingleton<IStepBroker>(broker));
         var registration = await host.RegisterAsync();
         using var scope = host.Services.CreateScope();
@@ -182,7 +182,7 @@ public sealed class EngineIsolationTests
         foreach (var lost in new[] { false, true, false, true, false })
         {
             if (lost)
-                (await engine.ClaimAsync(ScfdEngine.ClaimPool.Shared, CancellationToken.None)).Should().NotBeNull("the claim's worker dies");
+                (await engine.ClaimAsync(ScfdEngine.ClaimPoolType.Shared, CancellationToken.None)).Should().NotBeNull("the claim's worker dies");
             else
                 (await host.ProcessAsync()).Should().BeTrue();
             host.Clock.Advance(TimeSpan.FromDays(1));
@@ -202,7 +202,7 @@ public sealed class EngineIsolationTests
     }
 
     private static ScheduleDeclaration Every5Minutes() =>
-        new() { Kind = WorkKind.Capture, Mode = ScheduleMode.Interval, Every = TimeSpan.FromMinutes(5) };
+        new() { Type = WorkType.Capture, ModeType = ScheduleModeType.Interval, Every = TimeSpan.FromMinutes(5) };
 
     private static Task<long> Runs(EngineHost host, Guid pipelineId) =>
         host.ScalarAsync<long>("SELECT count(*) FROM scfd.runs WHERE pipeline_id=@pipeline", ("pipeline", pipelineId));
@@ -230,12 +230,12 @@ public sealed class EngineIsolationTests
             new RefusingPostBroker((IPostBroker)ActivatorUtilities.CreateInstance(provider, inner.ImplementationType!)));
     }
 
-    private enum Answer { Requested429, Gated, Done }
+    private enum AnswerType { Requested429, Gated, Done }
 
     /// <summary>Plays the generic site adapter's enumerate step as a capture that resumes after a rate limit: each claim
     /// takes the next answer. A real 429 sends a request and reports its status; a gated answer is the host cooldown
     /// refusing before any request, as the request gate reports it.</summary>
-    private sealed class ScriptedEnumerate(params Answer[] script) : IStepBroker
+    private sealed class ScriptedEnumerate(params AnswerType[] script) : IStepBroker
     {
         private int next;
 
@@ -250,20 +250,20 @@ public sealed class EngineIsolationTests
         public Task<StepResult> ExecuteAsync(StepItem item, IStepContext context, CancellationToken cancellationToken = default)
         {
             var answer = script[next++];
-            if (answer == Answer.Requested429)
-                context.Observe(new StepSignal { Outcome = FetchOutcome.RateLimited, HttpStatus = 429, RetryAfter = TimeSpan.FromMinutes(1) });
+            if (answer == AnswerType.Requested429)
+                context.Observe(new StepSignal { OutcomeType = FetchOutcomeType.RateLimited, HttpStatus = 429, RetryAfter = TimeSpan.FromMinutes(1) });
 
             return Task.FromResult(answer switch
             {
-                Answer.Requested429 => new StepResult
+                AnswerType.Requested429 => new StepResult
                 {
-                    Outcome = FetchOutcome.RateLimited, RetryAfter = TimeSpan.FromMinutes(1), ResourceUsage = new() { Requests = 1 },
+                    OutcomeType = FetchOutcomeType.RateLimited, RetryAfter = TimeSpan.FromMinutes(1), ResourceUsage = new() { Requests = 1 },
                 },
-                Answer.Gated => new StepResult
+                AnswerType.Gated => new StepResult
                 {
-                    Outcome = FetchOutcome.RateLimited, RetryAfter = TimeSpan.FromMinutes(1), Message = "The host's cooldown holds the request.",
+                    OutcomeType = FetchOutcomeType.RateLimited, RetryAfter = TimeSpan.FromMinutes(1), Message = "The host's cooldown holds the request.",
                 },
-                _ => new StepResult { Outcome = FetchOutcome.Ok, ResourceUsage = new() { Requests = 1 } },
+                _ => new StepResult { OutcomeType = FetchOutcomeType.Ok, ResourceUsage = new() { Requests = 1 } },
             });
         }
     }

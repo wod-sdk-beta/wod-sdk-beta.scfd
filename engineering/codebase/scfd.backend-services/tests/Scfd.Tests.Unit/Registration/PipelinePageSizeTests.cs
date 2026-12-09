@@ -3,6 +3,7 @@ using WoW.Two.Sdk.Beta.Be.Foundation.Results;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module.Registration;
 using WoW.Two.Sdk.Beta.Be.Scfd.Pipelines;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
+using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostSources.Enums;
 using WoW.Two.Sdk.Beta.Be.Scfd.Testing.Registration;
 
 namespace Scfd.Tests.Unit.Registration;
@@ -56,8 +57,8 @@ public sealed class PipelinePageSizeTests
         var tenant = Value(await registry.RegisterTenantAsync(new() { Slug = "page-size", Name = "Page size" }));
         var source = Value(await registry.DeclarePostSourceAsync(new()
         {
-            Family = PostSourceFamily.Site, PostPublisherId = await registry.PublisherIdAsync("example.test"), Handle = "example.test",
-            Posture = PostSourcePosture.OwnFetch,
+            Spec = PostSourceSpecs.FromLegacy(PostSourceFamily.Site, "example.test"),
+            PostPublisherId = await registry.PublisherIdAsync("example.test"),
         }));
         var declaration = new PipelineDeclaration
         {

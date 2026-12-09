@@ -99,7 +99,7 @@ internal static class PostgresSubscriptionPreviewReadRepository
         await using var command = connection.Command(transaction, """
             SELECT id,revision,base::text,field_prov::text,last_updated_at
             FROM scfd.posts
-            WHERE merged_into IS NULL AND purged_at IS NULL AND state='live' AND last_updated_at >= @since
+            WHERE merged_into IS NULL AND purged_at IS NULL AND status='live' AND last_updated_at >= @since
             ORDER BY last_updated_at DESC,id DESC LIMIT @limit
             """, ("since", since), ("limit", maxPosts + 1));
         await using var reader = await command.ExecuteReaderAsync(ct);

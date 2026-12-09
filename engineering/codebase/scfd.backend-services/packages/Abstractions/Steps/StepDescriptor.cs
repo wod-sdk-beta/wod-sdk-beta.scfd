@@ -7,7 +7,7 @@ public sealed record StepDescriptor
     public required string Key { get; init; }
 
     /// <summary>Gets what the step does.</summary>
-    public required StepRole Role { get; init; }
+    public required StepRoleType RoleType { get; init; }
 
     /// <summary>Gets what the step needs to read its content.</summary>
     public StepRequirements Requires { get; init; } = new();

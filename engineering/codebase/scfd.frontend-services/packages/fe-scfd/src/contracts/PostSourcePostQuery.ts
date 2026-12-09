@@ -5,7 +5,7 @@ import type { PostSourcePostModel } from './PostSourceOverviewModel';
  * collected; `collected` is first collected; `deleted` is the time a post went gone, with live posts after the gone
  * ones.
  */
-export const PostSourcePostSort = {
+export const PostSourcePostSortType = {
   /** Refers to the posted sort. */
   Posted: 'posted',
   /** Refers to the collected sort. */
@@ -14,10 +14,10 @@ export const PostSourcePostSort = {
   Deleted: 'deleted',
 } as const;
 
-export type PostSourcePostSort = (typeof PostSourcePostSort)[keyof typeof PostSourcePostSort];
+export type PostSourcePostSortType = (typeof PostSourcePostSortType)[keyof typeof PostSourcePostSortType];
 
 /** The sorts in their pill order; `posted` is the default and is never written to the address. */
-export const PostSourcePostSorts: readonly PostSourcePostSort[] = Object.values(PostSourcePostSort);
+export const PostSourcePostSorts: readonly PostSourcePostSortType[] = Object.values(PostSourcePostSortType);
 
 /** Defines the general filter keys every source answers, on the Posts and Processed tabs alike. */
 export const PostSourcePostFilterKey = {
@@ -50,7 +50,7 @@ export interface PostSourcePostQuery {
   /** The text to find in a post's title or body. */
   readonly search?: string;
   readonly filters?: PostSourcePostFilters;
-  readonly sort?: PostSourcePostSort;
+  readonly sortType?: PostSourcePostSortType;
   readonly limit?: number;
   readonly cursor?: string | null;
   /** Narrows the posts query to one post, for a post's own page. */

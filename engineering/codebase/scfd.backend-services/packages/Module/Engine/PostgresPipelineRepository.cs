@@ -13,10 +13,10 @@ internal static class PostgresPipelineRepository
         CancellationToken ct) =>
         await connection.ExecuteAsync(null,
             $"""
-            UPDATE scfd.pipelines p SET state=@state,pause_reason=@reason,state_since=@now
+            UPDATE scfd.pipelines p SET status=@state,pause_reason_type=@reason,state_since=@now
             FROM scfd.post_sources s WHERE p.id=@id AND s.id=p.post_source_id
-              AND (p.state='active' OR (p.state='paused' AND p.pause_reason='operator'))
-              AND (@paused OR (s.permission IN ('open','granted') AND s.state='active' AND NOT {CatalogGate.PostSourceOff}))
+              AND (p.status='active' OR (p.status='paused' AND p.pause_reason_type='operator'))
+              AND (@paused OR (s.permission IN ('open','granted') AND s.status='active' AND NOT {CatalogGate.PostSourceOff}))
             """, ct, ("id", pipelineId), ("paused", isPaused), ("state", isPaused ? "paused" : "active"),
             ("reason", isPaused ? "operator" : null), ("now", now));
 }

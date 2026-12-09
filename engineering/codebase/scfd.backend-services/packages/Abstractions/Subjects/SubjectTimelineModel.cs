@@ -28,7 +28,7 @@ public sealed record SubjectTimelineModel
     public required SubjectStatus Status { get; init; }
 
     /// <summary>Gets how often an event runs.</summary>
-    public required Cadence Cadence { get; init; }
+    public required CadenceType CadenceType { get; init; }
 
     /// <summary>Gets how sure the cadence is, 0 to 1.</summary>
     public decimal CadenceConfidence { get; init; }

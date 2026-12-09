@@ -14,6 +14,7 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
 using WoW.Two.Sdk.Beta.Be.Scfd.Steps;
 using WoW.Two.Sdk.Beta.Be.ScfdAdapters.Olx;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources.Olx;
+using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostSources.Enums;
 
 namespace ScfdAdapters.Tests.Unit.Sources.Olx;
 
@@ -160,12 +161,12 @@ public sealed class OlxCaptureReaderTests
         PostEnvelope post = Value(await new RulesPostExtractor().ExtractAsync(capture, new() { Family = PostSourceFamily.Site }));
 
         capture.PublishedAtUtc.Should().Be(new DateTimeOffset(2026, 10, 8, 16, 26, 22, TimeSpan.Zero));
-        post.Kind.Should().Be(PostKind.Listing);
+        post.Type.Should().Be(PostType.Listing);
         post.Title.Should().Be("Oak desk");
         post.Text.Should().Contain("Full description.\nSecond paragraph.");
         post.Prices.Should().ContainSingle().Which.Amount.Should().Be(700);
         post.Prices[0].Currency.Should().Be("USD");
-        post.Prices[0].Role.Should().Be(PriceRole.Listed);
+        post.Prices[0].RoleType.Should().Be(PriceRoleType.Listed);
         post.Author!.Name.Should().Be("Public seller");
         post.Contacts.Should().ContainSingle().Which.Value.Should().Be("+998712051414");
         post.Extras["source"].GetProperty("fields").GetProperty("attributes").GetProperty("Condition").GetString().Should().Be("Used");
@@ -356,7 +357,7 @@ public sealed class OlxCaptureReaderTests
         LinkObservation? check = await new OlxCaptureReader().ReadAvailabilityAsync(Document(html), "Ab12");
 
         check.Should().NotBeNull();
-        check!.Signal.Should().Be(LinkSignal.StrongNegative);
+        check!.SignalType.Should().Be(LinkSignalType.StrongNegative);
         check.Reason.Should().Be("soft_404");
     }
 
@@ -376,7 +377,7 @@ public sealed class OlxCaptureReaderTests
         var reader = new OlxCaptureReader();
         FetchedDocument same = Document(Visible()) with { FinalUrl = new Uri("https://www.olx.uz/d/ru/obyavlenie/new-slug-IDAb12.html") };
 
-        (await reader.ReadAvailabilityAsync(same, "Ab12"))!.Signal.Should().Be(LinkSignal.Present);
+        (await reader.ReadAvailabilityAsync(same, "Ab12"))!.SignalType.Should().Be(LinkSignalType.Present);
         (await reader.ReadAvailabilityAsync(same with { FinalUrl = new Uri("https://www.olx.uz/oz/") }, "Ab12")).Should().BeNull();
         FetchedDocument unrelatedMissing = Document("<div data-testid='ad-inactive'>Unavailable</div>") with
         {
@@ -393,7 +394,7 @@ public sealed class OlxCaptureReaderTests
         var reader = new OlxCaptureReader();
         string inactive = Native("2026-10-08T21:26:22+05:00", "2026-10-26T05:01:46+05:00", false);
 
-        (await reader.ReadAvailabilityAsync(Document(inactive), "Ab12"))!.Signal.Should().Be(LinkSignal.StrongNegative);
+        (await reader.ReadAvailabilityAsync(Document(inactive), "Ab12"))!.SignalType.Should().Be(LinkSignalType.StrongNegative);
         string conflict = Visible() + "<div data-testid='ad-unavailable'></div>" + Native("2026-10-08T21:26:22+05:00", "2026-10-26T05:01:46+05:00");
         (await reader.ReadAvailabilityAsync(Document(conflict), "Ab12")).Should().BeNull();
     }
@@ -423,9 +424,9 @@ public sealed class OlxCaptureReaderTests
     {
         ChallengeVerdict? verdict = new OlxCaptureReader().Detect(Probe(html));
 
-        verdict!.Outcome.Should().Be(FetchOutcome.Challenge);
-        verdict.Kind.Should().Be(ChallengeKind.CaptchaFriction);
-        verdict.DetectorKey.Should().Be("olx-uz");
+        verdict!.OutcomeType.Should().Be(FetchOutcomeType.Challenge);
+        verdict.Type.Should().Be(ChallengeType.CaptchaFriction);
+        verdict.DetectorKey.Should().Be("olx_uz_website");
         verdict.Evidence.Should().Be(evidence);
     }
 
@@ -450,8 +451,8 @@ public sealed class OlxCaptureReaderTests
 
         new GenericChallengeDetector(TimeProvider.System).Detect(probe).Should().BeNull();
         ChallengeVerdict? verdict = provider.GetRequiredService<IChallengeDetector>().Detect(probe);
-        verdict!.Outcome.Should().Be(FetchOutcome.Challenge);
-        verdict.DetectorKey.Should().Be("olx-uz");
+        verdict!.OutcomeType.Should().Be(FetchOutcomeType.Challenge);
+        verdict.DetectorKey.Should().Be("olx_uz_website");
     }
 
     [Theory]

@@ -33,14 +33,14 @@ internal sealed class SourceFetchHandler(
         Uri? uri = request.RequestUri;
 
         if (!IsWebUri(uri) || request.Method != HttpMethod.Get && request.Method != HttpMethod.Head)
-            return Synthetic(request, FetchOutcome.InvalidRedirect, HttpStatusCode.BadRequest, "Only absolute HTTP(S) page reads are supported.");
+            return Synthetic(request, FetchOutcomeType.InvalidRedirect, HttpStatusCode.BadRequest, "Only absolute HTTP(S) page reads are supported.");
 
         var policy = request.Options.TryGetValue(SourceFetchMetadata.RequestKey, out var supplied)
             ? supplied
             : new FetchRequest { Uri = uri! };
 
         if (policy.DestinationPolicy is not null && !policy.DestinationPolicy.IsAllowed(uri!))
-            return Synthetic(request, FetchOutcome.NotApproved, HttpStatusCode.BadRequest, "The source does not permit this page route.");
+            return Synthetic(request, FetchOutcomeType.NotApproved, HttpStatusCode.BadRequest, "The source does not permit this page route.");
         if (policy.Pace is { } pace)
             return await SendPacedAsync(request, policy, pace, uri!, resourceUsage, cancellationToken);
 
@@ -49,7 +49,7 @@ internal sealed class SourceFetchHandler(
         try
         {
             if (lease.State.Permission is not ("open" or "granted") || lease.State.PolicyPermission is not ("open" or "granted"))
-                return Synthetic(request, FetchOutcome.Restricted, HttpStatusCode.Forbidden, "Operator host policy does not permit this fetch.");
+                return Synthetic(request, FetchOutcomeType.Restricted, HttpStatusCode.Forbidden, "Operator host policy does not permit this fetch.");
 
             var now = clock.GetUtcNow();
             var pausedUntil = Later(lease.State.PausedUntil, lease.State.RetryAfterUntil);
@@ -57,14 +57,14 @@ internal sealed class SourceFetchHandler(
             if (pausedUntil > now)
             {
                 var outcome = PauseOutcome(lease.State.PauseReason);
-                return Synthetic(request, outcome, outcome == FetchOutcome.RateLimited ? HttpStatusCode.TooManyRequests : HttpStatusCode.Forbidden,
+                return Synthetic(request, outcome, outcome == FetchOutcomeType.RateLimited ? HttpStatusCode.TooManyRequests : HttpStatusCode.Forbidden,
                     "Host remains paused after its previous response.", pausedUntil - now);
             }
 
             await using var route = await transports.AcquireAsync(uri, cookies, PrefixPolicy(request, uri) is not null, cancellationToken);
 
             if (!route.IsAllowed(uri))
-                return Synthetic(request, FetchOutcome.InvalidRedirect, HttpStatusCode.BadRequest, "Configured route does not allow the destination.");
+                return Synthetic(request, FetchOutcomeType.InvalidRedirect, HttpStatusCode.BadRequest, "Configured route does not allow the destination.");
 
             bool isSharedCache = !route.IsPrivate && route.Cookies is null
                 && !request.Headers.Contains("Authorization") && !request.Headers.Contains("Cookie");
@@ -81,7 +81,7 @@ internal sealed class SourceFetchHandler(
 
             for (int redirects = 0; ; redirects++)
             {
-                if (policy.RobotsPolicy == RobotsPolicy.Obey)
+                if (policy.RobotsPolicyType == RobotsPolicyType.Obey)
                 {
                     var robots = await EnsureRobotsAsync(uri, route, lease, robotsState, gap, request, resourceUsage, cancellationToken);
 
@@ -94,7 +94,7 @@ internal sealed class SourceFetchHandler(
                         gap = crawlDelay;
 
                     if (!rules.IsAllowed(uri))
-                        return Synthetic(request, FetchOutcome.RobotsDisallowed, HttpStatusCode.Forbidden, "Host robots policy disallows this path.");
+                        return Synthetic(request, FetchOutcomeType.RobotsDisallowed, HttpStatusCode.Forbidden, "Host robots policy disallows this path.");
                 }
 
                 var validators = isSharedCache && policy.ShouldCacheResponse ? await lease.GetValidatorsAsync(uri.AbsoluteUri, cancellationToken) : null;
@@ -110,7 +110,7 @@ internal sealed class SourceFetchHandler(
                         || policy.DestinationPolicy is not null && !policy.DestinationPolicy.IsAllowed(next!))
                     {
                         response.Dispose();
-                        return Synthetic(request, FetchOutcome.InvalidRedirect, HttpStatusCode.BadGateway, "Redirect left the source host or violated its transport policy.");
+                        return Synthetic(request, FetchOutcomeType.InvalidRedirect, HttpStatusCode.BadGateway, "Redirect left the source host or violated its transport policy.");
                     }
 
                     response.Dispose();
@@ -137,15 +137,15 @@ internal sealed class SourceFetchHandler(
 
                 if (verdict is not null)
                 {
-                    var backoff = Pause(lease.State, verdict.Outcome, verdict.RetryAfter);
-                    request.Options.Set(SourceFetchMetadata.ResponseKey, new(verdict.Outcome, verdict.Kind, backoff, verdict.Evidence));
+                    var backoff = Pause(lease.State, verdict.OutcomeType, verdict.RetryAfter);
+                    request.Options.Set(SourceFetchMetadata.ResponseKey, new(verdict.OutcomeType, verdict.Type, backoff, verdict.Evidence));
                     return response;
                 }
 
-                var outcome = status is 404 or 410 ? FetchOutcome.Gone
-                    : status == 304 || response.IsSuccessStatusCode ? FetchOutcome.Ok : FetchOutcome.HttpError;
+                var outcome = status is 404 or 410 ? FetchOutcomeType.Gone
+                    : status == 304 || response.IsSuccessStatusCode ? FetchOutcomeType.Ok : FetchOutcomeType.HttpError;
                 var retryAfter = GenericChallengeDetector.ParseRetryAfter(Headers(response), clock.GetUtcNow());
-                if (outcome == FetchOutcome.HttpError)
+                if (outcome == FetchOutcomeType.HttpError)
                     retryAfter = Pause(lease.State, outcome, retryAfter);
                 else
                 {
@@ -172,26 +172,26 @@ internal sealed class SourceFetchHandler(
         }
         catch (FetchTransportUnavailableException)
         {
-            return Synthetic(request, FetchOutcome.CapabilityUnavailable, HttpStatusCode.ServiceUnavailable,
+            return Synthetic(request, FetchOutcomeType.CapabilityUnavailable, HttpStatusCode.ServiceUnavailable,
                 "The configured route or session is unavailable. Check its provider settings.");
         }
         catch (HttpRequestException error) when (IsBlockedDestination(error))
         {
-            return Synthetic(request, FetchOutcome.InvalidRedirect, HttpStatusCode.BadRequest, "Destination failed the public-network policy.");
+            return Synthetic(request, FetchOutcomeType.InvalidRedirect, HttpStatusCode.BadRequest, "Destination failed the public-network policy.");
         }
         catch (ResponseTooLargeException)
         {
-            Pause(lease.State, FetchOutcome.ResponseTooLarge, null);
-            return Synthetic(request, FetchOutcome.ResponseTooLarge, HttpStatusCode.RequestEntityTooLarge, "Response exceeded the configured byte limit.");
+            Pause(lease.State, FetchOutcomeType.ResponseTooLarge, null);
+            return Synthetic(request, FetchOutcomeType.ResponseTooLarge, HttpStatusCode.RequestEntityTooLarge, "Response exceeded the configured byte limit.");
         }
         catch (ResponseDecodeException)
         {
-            return Synthetic(request, FetchOutcome.DecodeError, HttpStatusCode.BadGateway, DecodeMessage);
+            return Synthetic(request, FetchOutcomeType.DecodeError, HttpStatusCode.BadGateway, DecodeMessage);
         }
         catch (HttpRequestException)
         {
-            var delay = Pause(lease.State, FetchOutcome.NetworkError, null);
-            return Synthetic(request, FetchOutcome.NetworkError, HttpStatusCode.BadGateway, "Direct connection failed.", delay);
+            var delay = Pause(lease.State, FetchOutcomeType.NetworkError, null);
+            return Synthetic(request, FetchOutcomeType.NetworkError, HttpStatusCode.BadGateway, "Direct connection failed.", delay);
         }
         finally
         {
@@ -240,7 +240,7 @@ internal sealed class SourceFetchHandler(
                         || policy.DestinationPolicy is not null && !policy.DestinationPolicy.IsAllowed(next!))
                     {
                         response.Dispose();
-                        return Synthetic(request, FetchOutcome.InvalidRedirect, HttpStatusCode.BadGateway, "Redirect left the source host or violated its transport policy.");
+                        return Synthetic(request, FetchOutcomeType.InvalidRedirect, HttpStatusCode.BadGateway, "Redirect left the source host or violated its transport policy.");
                     }
 
                     response.Dispose();
@@ -267,15 +267,15 @@ internal sealed class SourceFetchHandler(
 
                 if (verdict is not null)
                 {
-                    var backoff = await RecordPauseAsync(host, verdict.Outcome, verdict.RetryAfter);
-                    request.Options.Set(SourceFetchMetadata.ResponseKey, new(verdict.Outcome, verdict.Kind, backoff, verdict.Evidence));
+                    var backoff = await RecordPauseAsync(host, verdict.OutcomeType, verdict.RetryAfter);
+                    request.Options.Set(SourceFetchMetadata.ResponseKey, new(verdict.OutcomeType, verdict.Type, backoff, verdict.Evidence));
                     return response;
                 }
 
-                var outcome = status is 404 or 410 ? FetchOutcome.Gone
-                    : status == 304 || response.IsSuccessStatusCode ? FetchOutcome.Ok : FetchOutcome.HttpError;
+                var outcome = status is 404 or 410 ? FetchOutcomeType.Gone
+                    : status == 304 || response.IsSuccessStatusCode ? FetchOutcomeType.Ok : FetchOutcomeType.HttpError;
                 var retryAfter = GenericChallengeDetector.ParseRetryAfter(Headers(response), clock.GetUtcNow());
-                if (outcome == FetchOutcome.HttpError)
+                if (outcome == FetchOutcomeType.HttpError)
                     retryAfter = await RecordPauseAsync(host, outcome, retryAfter);
                 else
                     await RecordSuccessAsync(host, uri, request.Method, policy, response, body, retryAfter, reserved);
@@ -285,28 +285,28 @@ internal sealed class SourceFetchHandler(
         }
         catch (FetchTransportUnavailableException)
         {
-            return Synthetic(request, FetchOutcome.CapabilityUnavailable, HttpStatusCode.ServiceUnavailable,
+            return Synthetic(request, FetchOutcomeType.CapabilityUnavailable, HttpStatusCode.ServiceUnavailable,
                 "The configured route or session is unavailable. Check its provider settings.");
         }
         catch (HttpRequestException error) when (IsBlockedDestination(error))
         {
-            return Synthetic(request, FetchOutcome.InvalidRedirect, HttpStatusCode.BadRequest, "Destination failed the public-network policy.");
+            return Synthetic(request, FetchOutcomeType.InvalidRedirect, HttpStatusCode.BadRequest, "Destination failed the public-network policy.");
         }
         catch (ResponseTooLargeException)
         {
-            await RecordPauseAsync(host, FetchOutcome.ResponseTooLarge, null);
+            await RecordPauseAsync(host, FetchOutcomeType.ResponseTooLarge, null);
 
-            return Synthetic(request, FetchOutcome.ResponseTooLarge, HttpStatusCode.RequestEntityTooLarge, "Response exceeded the configured byte limit.");
+            return Synthetic(request, FetchOutcomeType.ResponseTooLarge, HttpStatusCode.RequestEntityTooLarge, "Response exceeded the configured byte limit.");
         }
         catch (ResponseDecodeException)
         {
-            return Synthetic(request, FetchOutcome.DecodeError, HttpStatusCode.BadGateway, DecodeMessage);
+            return Synthetic(request, FetchOutcomeType.DecodeError, HttpStatusCode.BadGateway, DecodeMessage);
         }
         catch (HttpRequestException)
         {
-            var delay = await RecordPauseAsync(host, FetchOutcome.NetworkError, null);
+            var delay = await RecordPauseAsync(host, FetchOutcomeType.NetworkError, null);
 
-            return Synthetic(request, FetchOutcome.NetworkError, HttpStatusCode.BadGateway, "Direct connection failed.", delay);
+            return Synthetic(request, FetchOutcomeType.NetworkError, HttpStatusCode.BadGateway, "Direct connection failed.", delay);
         }
         finally
         {
@@ -326,7 +326,7 @@ internal sealed class SourceFetchHandler(
         try
         {
             if (lease.State.Permission is not ("open" or "granted") || lease.State.PolicyPermission is not ("open" or "granted"))
-                return new(Synthetic(request, FetchOutcome.Restricted, HttpStatusCode.Forbidden, "Operator host policy does not permit this fetch."));
+                return new(Synthetic(request, FetchOutcomeType.Restricted, HttpStatusCode.Forbidden, "Operator host policy does not permit this fetch."));
 
             var now = clock.GetUtcNow();
 
@@ -337,7 +337,7 @@ internal sealed class SourceFetchHandler(
             var route = held.Route;
 
             if (!route.IsAllowed(uri))
-                return new(Synthetic(request, FetchOutcome.InvalidRedirect, HttpStatusCode.BadRequest, "Configured route does not allow the destination."));
+                return new(Synthetic(request, FetchOutcomeType.InvalidRedirect, HttpStatusCode.BadRequest, "Configured route does not allow the destination."));
 
             bool isSharedCache = !route.IsPrivate && route.Cookies is null
                 && !request.Headers.Contains("Authorization") && !request.Headers.Contains("Cookie");
@@ -367,7 +367,7 @@ internal sealed class SourceFetchHandler(
                     gap = adaptive;
             }
 
-            if (policy.RobotsPolicy == RobotsPolicy.Obey)
+            if (policy.RobotsPolicyType == RobotsPolicyType.Obey)
             {
                 var robots = await EnsureRobotsAsync(uri, route, lease, robotsState, gap, request, resourceUsage, cancellationToken);
 
@@ -380,7 +380,7 @@ internal sealed class SourceFetchHandler(
                     gap = crawlDelay;
 
                 if (!rules.IsAllowed(uri))
-                    return new(Synthetic(request, FetchOutcome.RobotsDisallowed, HttpStatusCode.Forbidden, "Host robots policy disallows this path."));
+                    return new(Synthetic(request, FetchOutcomeType.RobotsDisallowed, HttpStatusCode.Forbidden, "Host robots policy disallows this path."));
             }
 
             var validators = isSharedCache && policy.ShouldCacheResponse ? await lease.GetValidatorsAsync(uri.AbsoluteUri, cancellationToken) : null;
@@ -421,7 +421,7 @@ internal sealed class SourceFetchHandler(
             return null;
 
         var outcome = PauseOutcome(state.PauseReason);
-        return Synthetic(request, outcome, outcome == FetchOutcome.RateLimited ? HttpStatusCode.TooManyRequests : HttpStatusCode.Forbidden,
+        return Synthetic(request, outcome, outcome == FetchOutcomeType.RateLimited ? HttpStatusCode.TooManyRequests : HttpStatusCode.Forbidden,
             "Host remains paused after its previous response.", until - now);
     }
 
@@ -435,7 +435,7 @@ internal sealed class SourceFetchHandler(
 
     /// <summary>Takes the host lock briefly to pause the host after a refusal, an HTTP error, a network error or an oversize reply.</summary>
     /// <returns>How long the host is paused.</returns>
-    private async Task<TimeSpan> RecordPauseAsync(string host, FetchOutcome outcome, TimeSpan? retryAfter)
+    private async Task<TimeSpan> RecordPauseAsync(string host, FetchOutcomeType outcome, TimeSpan? retryAfter)
     {
         using var bounded = new CancellationTokenSource(options.Timeout);
         await using var lease = await hosts.AcquireAsync(host, bounded.Token);
@@ -533,7 +533,7 @@ internal sealed class SourceFetchHandler(
                     Uri? next = location is null ? null : location.IsAbsoluteUri ? location : new Uri(target, location);
 
                     if (redirects >= options.MaximumRedirects || !IsSafeRedirect(target, next) || !route.IsAllowed(next!))
-                        return (Synthetic(original, FetchOutcome.InvalidRedirect, HttpStatusCode.BadGateway, "Robots redirect left the source host."), false);
+                        return (Synthetic(original, FetchOutcomeType.InvalidRedirect, HttpStatusCode.BadGateway, "Robots redirect left the source host."), false);
 
                     target = next!;
                     continue;
@@ -542,10 +542,10 @@ internal sealed class SourceFetchHandler(
                 byte[] body = await response.Content.ReadAsByteArrayAsync(cancellationToken);
                 var verdict = Detect(target, response, body);
 
-                if (verdict is not null && verdict.Outcome != FetchOutcome.Blocked)
+                if (verdict is not null && verdict.OutcomeType != FetchOutcomeType.Blocked)
                 {
-                    TimeSpan wait = Pause(lease.State, verdict.Outcome, verdict.RetryAfter);
-                    return (Synthetic(original, verdict.Outcome, response.StatusCode, "Robots request was refused.", wait, verdict.Kind), false);
+                    TimeSpan wait = Pause(lease.State, verdict.OutcomeType, verdict.RetryAfter);
+                    return (Synthetic(original, verdict.OutcomeType, response.StatusCode, "Robots request was refused.", wait, verdict.Type), false);
                 }
 
                 robotsState.RobotsOrigin = origin;
@@ -559,8 +559,8 @@ internal sealed class SourceFetchHandler(
 
         if (robotsState.RobotsStatus >= 500)
         {
-            TimeSpan delay = Pause(lease.State, FetchOutcome.HttpError, TimeSpan.FromMinutes(5));
-            return (Synthetic(original, FetchOutcome.HttpError, HttpStatusCode.ServiceUnavailable, "Robots policy is temporarily unavailable.", delay), !fresh);
+            TimeSpan delay = Pause(lease.State, FetchOutcomeType.HttpError, TimeSpan.FromMinutes(5));
+            return (Synthetic(original, FetchOutcomeType.HttpError, HttpStatusCode.ServiceUnavailable, "Robots policy is temporarily unavailable.", delay), !fresh);
         }
 
         return (null, !fresh);
@@ -748,7 +748,7 @@ internal sealed class SourceFetchHandler(
         Body = Decode(body.AsSpan(0, Math.Min(body.Length, ChallengeBodyBytes)).ToArray(), response.Content.Headers.ContentType?.CharSet)
     });
 
-    private TimeSpan Pause(FetchHostState state, FetchOutcome outcome, TimeSpan? retryAfter)
+    private TimeSpan Pause(FetchHostState state, FetchOutcomeType outcome, TimeSpan? retryAfter)
     {
         state.ConsecutiveFailures++;
         double factor = Math.Pow(2, Math.Min(state.ConsecutiveFailures - 1, 10));
@@ -800,8 +800,8 @@ internal sealed class SourceFetchHandler(
         return Encoding.UTF8.GetString(body);
     }
 
-    private static HttpResponseMessage Synthetic(HttpRequestMessage request, FetchOutcome outcome, HttpStatusCode status,
-        string message, TimeSpan? retryAfter = null, ChallengeKind? challenge = null)
+    private static HttpResponseMessage Synthetic(HttpRequestMessage request, FetchOutcomeType outcome, HttpStatusCode status,
+        string message, TimeSpan? retryAfter = null, ChallengeType? challenge = null)
     {
         request.Options.Set(SourceFetchMetadata.ResponseKey, new(outcome, challenge, retryAfter, message));
         var response = new HttpResponseMessage(status) { RequestMessage = request, Content = new ByteArrayContent([]) };
@@ -812,8 +812,8 @@ internal sealed class SourceFetchHandler(
     }
 
     /// <summary>Reads the outcome a stored pause records; an unreadable reason, comma-separated names included, reads as rate limited.</summary>
-    private static FetchOutcome PauseOutcome(string? reason) =>
-        reason?.Contains(',') != true && Enum.TryParse<FetchOutcome>(reason, out var previous) ? previous : FetchOutcome.RateLimited;
+    private static FetchOutcomeType PauseOutcome(string? reason) =>
+        reason?.Contains(',') != true && Enum.TryParse<FetchOutcomeType>(reason, out var previous) ? previous : FetchOutcomeType.RateLimited;
 
     private const string DecodeMessage = "The response used a content encoding the fetcher cannot decode, or its encoded body was corrupt.";
 

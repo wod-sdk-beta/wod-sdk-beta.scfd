@@ -45,7 +45,7 @@ internal sealed class RentalTermsProcessor(IServiceProvider services) : ICapture
             route => route is null ? new(StepOperationStatus.Failed, Message: reason) : new());
 
         if (chat is null)
-            return new(new StepResult { Outcome = FetchOutcome.CapabilityUnavailable, Message = reason });
+            return new(new StepResult { OutcomeType = FetchOutcomeType.CapabilityUnavailable, Message = reason });
 
         if (string.IsNullOrWhiteSpace(input.Text))
             return await input.Trace.RunOperationAsync("call-model", () => Task.FromResult(Completed(new
@@ -89,7 +89,7 @@ internal sealed class RentalTermsProcessor(IServiceProvider services) : ICapture
             .Take(20).ToArray();
     }
 
-    private static CaptureProcessResult Completed<T>(T result) => new(new StepResult { Outcome = FetchOutcome.Ok },
+    private static CaptureProcessResult Completed<T>(T result) => new(new StepResult { OutcomeType = FetchOutcomeType.Ok },
         JsonSerializer.SerializeToElement(result, JsonOptionsConstants.Default));
 
     private static string? Text(JsonElement node, string key) =>

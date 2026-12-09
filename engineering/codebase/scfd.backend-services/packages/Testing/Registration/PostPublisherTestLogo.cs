@@ -1,5 +1,5 @@
 using WoW.Two.Sdk.Beta.Be.Files.Content;
-using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostPublishers;
+using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostPublishers.Constants;
 
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Testing.Registration;
 

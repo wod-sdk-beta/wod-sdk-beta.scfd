@@ -13,10 +13,10 @@ public sealed record PostSourcePostFollowUpCaptureModel
     public required Guid PipelineId { get; init; }
 
     /// <summary>Gets which collection or processing stage ran.</summary>
-    public WorkKind Kind { get; init; } = WorkKind.Capture;
+    public WorkType Type { get; init; } = WorkType.Capture;
 
     /// <summary>Gets what queued the run, so a run started by hand can be told from a scheduled one.</summary>
-    public RunTrigger Trigger { get; init; } = RunTrigger.Manual;
+    public RunTriggerType TriggerType { get; init; } = RunTriggerType.Manual;
 
     /// <summary>Gets when the run finished, else when it was queued (UTC).</summary>
     public required DateTimeOffset At { get; init; }
@@ -25,7 +25,7 @@ public sealed record PostSourcePostFollowUpCaptureModel
     public required RunStatus Status { get; init; }
 
     /// <summary>Gets why the run stopped.</summary>
-    public RunReason? Reason { get; init; }
+    public RunReasonType? ReasonType { get; init; }
 
     /// <summary>Gets the posts the run created, falling back to changed captures for older runs.</summary>
     public required int NewPosts { get; init; }

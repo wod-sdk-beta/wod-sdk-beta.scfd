@@ -5,7 +5,7 @@ container-scoped reads, merge and unmerge; `AddScfdPosts()` registers the Postgr
 
 | Implements | Over |
 |---|---|
-| link upsert by `(post_source_id, external_key)`, dedup tiers 0–2, `ResolvePost`, merge and undo (`move_link`), the link state machine and the post rollup | `Readers.Capture`, `Extraction.PostEnvelope`, `Steps.LinkObservation`; states `Posts.LinkState`, `Posts.PostState`, roles `Posts.LinkRole` |
+| link upsert by `(post_source_id, external_key)`, dedup tiers 0–2, `ResolvePost`, merge and undo (`move_link`), the link state machine and the post rollup | `Readers.Capture`, `Extraction.PostEnvelope`, `Steps.LinkObservation`; states `Posts.LinkStatus`, `Posts.PostStatus`, roles `Posts.LinkRoleType` |
 
 - Owns: `scfd.posts`, `scfd.post_texts` (trigram GIN on `match_text`), `scfd.post_links`,
   `scfd.link_schedule`, `scfd.link_readings`, `scfd.link_events`, `scfd.link_check_log`, `scfd.captures`

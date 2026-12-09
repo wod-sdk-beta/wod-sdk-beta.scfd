@@ -9,9 +9,9 @@ export const ExtractionFieldKey = {
   /** Refers to the place. */
   Place: 'place',
   /** Refers to the event format. */
-  Format: 'format',
+  Format: 'formatType',
   /** Refers to how the event is entered. */
-  Access: 'access',
+  Access: 'accessType',
   /** Refers to the price list, indexed by `[n]`. */
   Prices: 'prices',
   /** Refers to when registration opens. */
@@ -24,12 +24,12 @@ export const ExtractionFieldKey = {
   Languages: 'languages',
   /** Refers to what a listing offers. */
   OfferType: 'offerType',
-  /** Refers to the property kind. */
-  PropertyKind: 'propertyKind',
+  /** Refers to the property type. */
+  PropertyType: 'propertyType',
   /** Refers to the advertised use of a space. */
-  SpaceUse: 'space.use',
-  /** Refers to the commercial kind of a space. */
-  SpaceCommercialKind: 'space.commercialKind',
+  SpaceUse: 'space.useType',
+  /** Refers to the commercial type of a space. */
+  SpaceCommercialType: 'space.commercialType',
   /** Refers to the level of a space. */
   SpaceLevel: 'space.level',
   /** Refers to the listing price. */

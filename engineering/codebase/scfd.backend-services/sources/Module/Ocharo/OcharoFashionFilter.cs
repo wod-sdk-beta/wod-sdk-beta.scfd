@@ -16,7 +16,7 @@ public sealed partial class OcharoFashionFilter : IDeliveryPostFilter
     /// <inheritdoc />
     public bool IsMatch(PostEnvelope envelope)
     {
-        if (envelope.Kind != PostKind.Event)
+        if (envelope.Type != PostType.Event)
             return false;
 
         if (envelope.Extras.TryGetValue("schemaOrg", out JsonElement node) && node.ValueKind == JsonValueKind.Object)

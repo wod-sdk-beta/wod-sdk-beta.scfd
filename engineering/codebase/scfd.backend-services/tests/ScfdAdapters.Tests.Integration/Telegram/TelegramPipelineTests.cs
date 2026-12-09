@@ -20,6 +20,7 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Sources.Readers;
 using WoW.Two.Sdk.Beta.Be.Scfd.Registration;
 using WoW.Two.Sdk.Beta.Be.Scfd.Runs;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
+using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostSources.Enums;
 using WoW.Two.Sdk.Beta.Be.Scfd.Steps;
 using WoW.Two.Sdk.Beta.Be.ScfdAdapters.Module.Ocharo;
 
@@ -46,11 +47,11 @@ public sealed class TelegramPipelineTests
 
         run.Status.Should().Be(RunStatus.Partial, "the third page is the run's budget, not the end of the channel's history");
         fixture.Fetcher.Requests.Select(request => request.Uri.AbsoluteUri).Should().Equal(Newest, Newest + "?before=18", Newest + "?before=15");
-        fixture.Fetcher.Requests.Should().OnlyContain(request => request.MinDelay == TimeSpan.FromSeconds(10) && request.RobotsPolicy == RobotsPolicy.Obey);
+        fixture.Fetcher.Requests.Should().OnlyContain(request => request.MinDelay == TimeSpan.FromSeconds(10) && request.RobotsPolicyType == RobotsPolicyType.Obey);
         run.Captured.Should().Be(9);
         run.NewPosts.Should().Be(9);
         run.Pages.Should().Be(3);
-        run.CompletionReason.Should().Be(RunReason.PageLimit, "older posts exist beyond the third page");
+        run.CompletionReasonType.Should().Be(RunReasonType.PageLimit, "older posts exist beyond the third page");
 
         var posts = Value(await fixture.Posts.ListPostsAsync(100));
 
@@ -111,7 +112,7 @@ public sealed class TelegramPipelineTests
 
         fixture.Fetcher.Requests.Should().ContainSingle("a challenge is not retried through another route");
         run.Captured.Should().Be(0);
-        run.FetchOutcome.Should().Be(FetchOutcome.Challenge);
+        run.FetchOutcomeType.Should().Be(FetchOutcomeType.Challenge);
         run.Status.Should().NotBe(RunStatus.Completed);
         Value(await fixture.Posts.ListPostsAsync(100)).Should().BeEmpty();
     }
@@ -165,9 +166,11 @@ public sealed class TelegramPipelineTests
             Value(await registry.RegisterTenantAsync(new() { Slug = "telegram-fixture", Name = "Telegram fixture", IsPlatformCredentialsAllowed = false }));
             var source = Value(await registry.Declarer().DeclarePostSourceAsync(new()
             {
-                Family = PostSourceFamily.Telegram, PostPublisherId = await registry.Declarer().PublisherIdAsync("demo_channel"), Handle = "demo_channel",
-                Posture = PostSourcePosture.OwnFetch,
-                ModelProcessing = ModelProcessingMode.Off, RobotsPolicy = RobotsPolicy.Obey, Authority = 80,
+                Spec = PostSourceSpecs.FromLegacy(PostSourceFamily.Telegram, "demo_channel"),
+                PostPublisherId = await registry.Declarer().PublisherIdAsync("demo_channel"),
+                ModelProcessingModeType = ModelProcessingModeType.Off,
+                RobotsPolicyType = RobotsPolicyType.Obey,
+                Authority = 80,
                 CheckPolicy = "none",
             }));
 
@@ -222,14 +225,14 @@ public sealed class TelegramPipelineTests
             if (IsChallenge)
                 return Task.FromResult(new FetchResponse
                 {
-                    Outcome = FetchOutcome.Challenge, ResourceUsage = new() { Requests = 1 }, Message = "A challenge stood in the way.",
+                    OutcomeType = FetchOutcomeType.Challenge, ResourceUsage = new() { Requests = 1 }, Message = "A challenge stood in the way.",
                 });
 
             string body = Pages.TryGetValue(request.Uri.AbsoluteUri, out string? page) ? page
                 : throw new InvalidOperationException("Unexpected fixture URL: " + request.Uri.AbsoluteUri);
             return Task.FromResult(new FetchResponse
             {
-                Outcome = FetchOutcome.Ok, ResourceUsage = new() { Requests = 1, Bytes = Encoding.UTF8.GetByteCount(body) },
+                OutcomeType = FetchOutcomeType.Ok, ResourceUsage = new() { Requests = 1, Bytes = Encoding.UTF8.GetByteCount(body) },
                 Document = new FetchedDocument
                 {
                     RequestUrl = request.Uri, FinalUrl = request.Uri, ContentType = "text/html; charset=utf-8", StatusCode = 200,

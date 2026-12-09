@@ -4,6 +4,7 @@ using AwesomeAssertions;
 using WoW.Two.Sdk.Beta.Be.Scfd.Extraction;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module.Extraction;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
+using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostSources.Enums;
 using WoW.Two.Sdk.Beta.Be.ScfdAdapters.Instagram;
 using OcharoFashionFilter = WoW.Two.Sdk.Beta.Be.ScfdAdapters.Module.Ocharo.OcharoFashionFilter;
 
@@ -40,7 +41,7 @@ public sealed class InstagramCaptureTests
 
         var result = await new RulesPostExtractor().ExtractAsync(capture, new() { Family = PostSourceFamily.Instagram });
         var envelope = ((WoW.Two.Sdk.Beta.Be.Foundation.Results.Result<PostEnvelope>.Success)result).Value;
-        envelope.Kind.Should().Be(PostKind.Event);
+        envelope.Type.Should().Be(PostType.Event);
         envelope.Dates.Should().BeEmpty();
         new OcharoFashionFilter().IsMatch(envelope).Should().BeTrue();
         envelope.Extras["schemaOrg"].GetProperty("instagram").GetProperty("isReviewRequired").GetBoolean().Should().BeTrue();

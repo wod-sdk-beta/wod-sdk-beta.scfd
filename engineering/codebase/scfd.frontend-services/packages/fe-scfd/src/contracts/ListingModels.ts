@@ -1,9 +1,9 @@
-import type { ListingPeriod, ListingTransaction } from './WireVocabularies';
-import type { BuildYearRole, PropertyKind } from './WireVocabularies';
+import type { ListingPeriodType, ListingTransactionType } from './WireVocabularies';
+import type { BuildYearRole, PropertyType } from './WireVocabularies';
 
 /** Housing fields shipped with a source's post list. */
 export interface PostSourceListingSummary {
-  readonly propertyKind?: PropertyKind;
+  readonly propertyType?: PropertyType;
   readonly space?: ListingSpaceSummary;
   readonly rooms?: number;
   readonly totalAreaM2?: number;
@@ -11,25 +11,25 @@ export interface PostSourceListingSummary {
   readonly buildingFloors?: number;
   readonly city?: string;
   readonly district?: string;
-  readonly transaction?: ListingTransaction;
-  readonly period?: ListingPeriod;
+  readonly transactionType?: ListingTransactionType;
+  readonly periodType?: ListingPeriodType;
   readonly price?: ListingMoney;
   /** The stated move-in day for an apartment rental, as a calendar date. */
   readonly availableFrom?: string;
 }
 
 /** Represents the listing facts a card draws: the wire summary, or the wider text of a processed answer. */
-export type ListingCardSummary = Omit<PostSourceListingSummary, 'propertyKind' | 'transaction' | 'period'> & {
-  readonly propertyKind?: string;
-  readonly transaction?: string;
-  readonly period?: string;
+export type ListingCardSummary = Omit<PostSourceListingSummary, 'propertyType' | 'transactionType' | 'periodType'> & {
+  readonly propertyType?: string;
+  readonly transactionType?: string;
+  readonly periodType?: string;
 };
 
 /** Advertised use, physical level and commercial subtype of the offered space. */
 export interface ListingSpaceSummary {
-  readonly use?: string;
+  readonly useType?: string;
   readonly level?: string;
-  readonly commercialKind?: string;
+  readonly commercialType?: string;
 }
 
 /** Decimal amounts use the source's stated currency and price basis. */
@@ -46,12 +46,12 @@ export interface ListingMoney {
 export interface ListingProjection {
   readonly schema: 'wow2.listing.v1';
   readonly property: {
-    readonly kind?: PropertyKind;
-    readonly marketSegment?: string;
-    readonly construction?: string;
-    readonly buildYear?: { readonly from?: number; readonly to?: number; readonly role: BuildYearRole };
-    readonly finishing?: string;
-    readonly renovation?: string;
+    readonly type?: PropertyType;
+    readonly marketSegmentType?: string;
+    readonly constructionType?: string;
+    readonly buildYear?: { readonly from?: number; readonly to?: number; readonly roleType: BuildYearRole };
+    readonly finishingType?: string;
+    readonly renovationType?: string;
   };
   readonly unit: {
     readonly rooms?: number;
@@ -62,11 +62,11 @@ export interface ListingProjection {
     readonly kitchenAreaM2?: number;
     readonly lotAreaM2?: number;
     readonly ceilingHeightM?: number;
-    readonly bathroomArrangement?: string;
+    readonly bathroomArrangementType?: string;
     readonly bathroomsMin?: number;
-    readonly furnishing?: string;
-    readonly layout?: string;
-    readonly roomConnectivity?: string;
+    readonly furnishingType?: string;
+    readonly layoutType?: string;
+    readonly roomConnectivityType?: string;
   };
   readonly offers?: readonly ListingOffer[];
   readonly place?: {
@@ -76,8 +76,8 @@ export interface ListingProjection {
     readonly latitude?: number;
     readonly longitude?: number;
   };
-  readonly features?: readonly { readonly code: string; readonly scope: string; readonly isPresent: boolean }[];
-  readonly publisher?: { readonly accountClass?: string; readonly isVerified?: boolean };
+  readonly features?: readonly { readonly code: string; readonly scopeType: string; readonly isPresent: boolean }[];
+  readonly publisher?: { readonly accountClassType?: string; readonly isVerified?: boolean };
   readonly qualityFlags?: readonly string[];
   readonly unknownValues?: readonly {
     readonly path: string;
@@ -88,8 +88,8 @@ export interface ListingProjection {
 }
 
 export interface ListingOffer {
-  readonly transaction?: string;
-  readonly period?: string;
+  readonly transactionType?: string;
+  readonly periodType?: string;
   readonly price?: ListingMoney;
   readonly previousPrice?: ListingMoney;
   readonly isNegotiable?: boolean;

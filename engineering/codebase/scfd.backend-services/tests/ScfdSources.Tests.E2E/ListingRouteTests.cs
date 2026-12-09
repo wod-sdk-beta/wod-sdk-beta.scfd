@@ -69,8 +69,8 @@ public sealed class ListingRouteTests
 
             var post = ad.Post;
             post.Base.Tags.Select(tag => tag.Tag).Should().Equal("type:listing", "domain:" + node, "domain:real-estate");
-            post.Base.Tags.Should().OnlyContain(tag => tag.Tier == ExtractionTier.Rules && tag.Version == "section-implied@1");
-            post.Base.EventKind.Should().BeNull(search);
+            post.Base.Tags.Should().OnlyContain(tag => tag.TierLevel == ExtractionTierLevel.Rules && tag.Version == "section-implied@1");
+            post.Base.FormatType.Should().BeNull(search);
             post.Base.Extras.Keys.Should().NotContain("postTags");
             (await ScalarAsync<long>(stack, Work, ("post", post.Id), ("kind", "post-tags"))).Should().Be(0, search);
             (await ScalarAsync<long>(stack, Work, ("post", post.Id), ("kind", "extract-listing"))).Should().Be(1, search);
@@ -188,7 +188,7 @@ public sealed class ListingRouteTests
         var pipeline = (await scope.ServiceProvider.GetRequiredService<IRegistrationBroker>().GetPipelineAsync(pipelineId)).ValueOrThrow();
 
         var saved = await SaveAsync(scope.ServiceProvider, pipeline.PostSourceId, runId, "https://www.afisha.uz/ru/2026/12/01/synthetic-show",
-            "synthetic-show", "Moda haftaligi", "Moda haftaligi 12-14 dekabr kunlari bo'ladi.", PostKind.Event);
+            "synthetic-show", "Moda haftaligi", "Moda haftaligi 12-14 dekabr kunlari bo'ladi.", PostType.Event);
 
         saved.Post.Base.Tags.Should().BeEmpty("the model has not tagged it yet");
         (await ScalarAsync<long>(stack, Work, ("post", saved.Post.Id), ("kind", "post-tags"))).Should().Be(1);
@@ -268,11 +268,11 @@ public sealed class ListingRouteTests
 
         return await SaveAsync(scope.ServiceProvider, row.GetProperty("postSourceId").GetGuid(),
             haven.Runs[row.GetProperty("pipelineId").GetGuid()], $"https://www.olx.uz/d/obyavlenie/synthetic-{key}.html", key, $"{Title} {key}", Text,
-            PostKind.Listing);
+            PostType.Listing);
     }
 
     private static async Task<CaptureSaveResult> SaveAsync(IServiceProvider services, Guid postSourceId, Guid runId, string url, string key,
-        string title, string text, PostKind kind)
+        string title, string text, PostType kind)
     {
         var capture = new Capture
         {
@@ -281,7 +281,7 @@ public sealed class ListingRouteTests
         };
         var envelope = new PostEnvelope
         {
-            Kind = kind, Title = title, Text = text, Language = new PostLanguage { Code = "uz" },
+            Type = kind, Title = title, Text = text, Language = new PostLanguage { Code = "uz" },
             Extraction = new ExtractionStamp { NormVersion = "test@1", RulesVersion = "test@1" },
         };
 
@@ -318,27 +318,27 @@ public sealed class ListingRouteTests
     {
         title = "2-room flat for rent",
         categoryPath = new[] { "Ko'chmas mulk", "Ijara" },
-        propertyKind = "apartment",
-        invalid = (string?)null,
+        propertyType = "apartment",
+        invalidReasonType = (string?)null,
         offerType = "rent",
-        price = new { amount = 500m, currency = "usd", period = "month", negotiable = false, evidence = "Narxi 500 USD oyiga" },
+        price = new { amount = 500m, currencyType = "usd", periodType = "month", negotiable = false, evidence = "Narxi 500 USD oyiga" },
         item = new
         {
-            propertyType = (string?)null, buildingType = (string?)null, yearBuilt = (int?)null, rooms = (int?)2, layout = (string?)null,
+            propertyType = (string?)null, buildingType = (string?)null, yearBuilt = (int?)null, rooms = (int?)2, layoutType = (string?)null,
             areaM2 = new { total = (decimal?)null, living = (decimal?)null, kitchen = (decimal?)null }, floor = (int?)null, floors = (int?)null,
-            ceilingM = (decimal?)null, bathrooms = new { count = (int?)null, type = (string?)null }, renovation = (string?)null, building = (string?)null,
+            ceilingM = (decimal?)null, bathrooms = new { count = (int?)null, type = (string?)null }, renovationLevel = (string?)null, building = (string?)null,
         },
-        furnished = "unknown",
+        furnishedType = "unknown",
         apartmentAmenities = Array.Empty<string>(),
         nearbyAmenities = Array.Empty<string>(),
         location = new { district = (string?)null, city = "Tashkent", address = (string?)null },
         landmarks = Array.Empty<object>(),
-        author = new { kind = "owner" },
+        author = new { type = "owner" },
         noAgents = false,
-        relation = new { role = "announcement", changes = Array.Empty<string>(), status = (string?)null },
+        relation = new { roleType = "announcement", changes = Array.Empty<string>(), status = (string?)null },
         rentalTerms = new
         {
-            deposit = new { status = "present", claims = new[] { new { evidence = "Depozit: 500 USD", value = new { amount = 500m, currency = "usd", rentMultiple = (decimal?)null } } } },
+            deposit = new { status = "present", claims = new[] { new { evidence = "Depozit: 500 USD", value = new { amount = 500m, currencyType = "usd", rentMultiple = (decimal?)null } } } },
             advanceRent = new { status = "unknown", claims = Array.Empty<object>() },
             utilities = new { status = "unknown", claims = Array.Empty<object>() },
             minimumStay = new { status = "unknown", claims = Array.Empty<object>() },

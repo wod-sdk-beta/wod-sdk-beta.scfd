@@ -4,8 +4,9 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Module.Registration;
 using WoW.Two.Sdk.Beta.Be.Scfd.PostPublishers.Models;
 using WoW.Two.Sdk.Beta.Be.Scfd.Registration;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
-using WoW.Two.Sdk.Beta.Be.Scfd.Testing.Registration;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostPublishers.Models;
+using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostSources.Enums;
+using WoW.Two.Sdk.Beta.Be.Scfd.Testing.Registration;
 
 // ReSharper disable once CheckNamespace
 namespace Scfd.Tests.Shared;
@@ -46,16 +47,16 @@ internal sealed class HostSourceDeclarer(IServiceProvider services) : IPostSourc
     /// <summary>Declares a source the way a provisioner does, under a publisher named after its handle.</summary>
     /// <param name="family">The source's family.</param>
     /// <param name="handle">The source's handle.</param>
-    /// <param name="posture">How the source's posts are reached.</param>
-    internal async Task<PostSourceModel> DeclareAsync(PostSourceFamily family, string handle, PostSourcePosture posture) =>
+    internal async Task<PostSourceModel> DeclareAsync(PostSourceFamily family, string handle) =>
         (await DeclarePostSourceAsync(new PostSourceRegistration
         {
-            Family = family, PostPublisherId = await this.PublisherIdAsync(handle), Handle = handle, Posture = posture,
+            Spec = PostSourceSpecs.FromLegacy(family, handle),
+            PostPublisherId = await this.PublisherIdAsync(handle),
         })).ValueOrThrow();
 
     /// <summary>Declares an own-fetch site source the way a provisioner does, under a publisher named after its handle.</summary>
     /// <param name="handle">The source's host name.</param>
-    internal Task<PostSourceModel> DeclareSiteAsync(string handle) => DeclareAsync(PostSourceFamily.Site, handle, PostSourcePosture.OwnFetch);
+    internal Task<PostSourceModel> DeclareSiteAsync(string handle) => DeclareAsync(PostSourceFamily.Site, handle);
 
     /// <inheritdoc />
     public async Task<Result<PostPublisherModel>> DeclarePostPublisherAsync(PostPublisherSpec spec, CancellationToken cancellationToken = default)

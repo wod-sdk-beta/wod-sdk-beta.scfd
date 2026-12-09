@@ -6,8 +6,10 @@ using AngleSharp.Dom;
 using AngleSharp.Html.Parser;
 using WoW.Two.Sdk.Beta.Be.Foundation.Errors;
 using WoW.Two.Sdk.Beta.Be.Foundation.Results;
-using WoW.Two.Sdk.Beta.Be.Scfd.Sources.Categories;
+using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostSourceCategories;
+using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostSourceCategories.Models;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources.Challenges;
+using WoW.Two.Sdk.Beta.Be.Scfd.Sources.Olx.Constants;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources.Readers;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources.Fetching;
 using Capture = WoW.Two.Sdk.Beta.Be.Scfd.Sources.Readers.Capture;
@@ -33,7 +35,7 @@ public sealed partial class OlxCaptureReader : ICaptureReader, ILinkAvailability
     };
 
     /// <inheritdoc />
-    public string Key => "olx-uz";
+    public string Key => OlxConstants.SourceKey;
 
     /// <inheritdoc />
     public bool IsAllowed(Uri destination)
@@ -168,7 +170,7 @@ public sealed partial class OlxCaptureReader : ICaptureReader, ILinkAvailability
         if (!CanCheck(document) || OlxUrls.AdKey(document.RequestUrl) != externalKey
             || OlxUrls.AdKey(document.FinalUrl) != externalKey) return null;
         if (document.StatusCode is 404 or 410)
-            return new() { ExternalKey = externalKey, Signal = LinkSignal.StrongNegative, Reason = "direct_" + document.StatusCode, HttpStatus = document.StatusCode };
+            return new() { ExternalKey = externalKey, SignalType = LinkSignalType.StrongNegative, Reason = "direct_" + document.StatusCode, HttpStatus = document.StatusCode };
         if (!IsHtml(document) || !OlxUrls.IsHost(document.FinalUrl.IdnHost) || document.StatusCode != 200) return null;
 
         IDocument html = await new HtmlParser().ParseDocumentAsync(Decode(document), cancellationToken);
@@ -183,19 +185,19 @@ public sealed partial class OlxCaptureReader : ICaptureReader, ILinkAvailability
         {
             if (matched && native!.Value.TryGetProperty("isActive", out JsonElement active) && active.ValueKind == JsonValueKind.True) return null;
 
-            return new() { ExternalKey = externalKey, Signal = LinkSignal.StrongNegative, Reason = "soft_404", HttpStatus = 200 };
+            return new() { ExternalKey = externalKey, SignalType = LinkSignalType.StrongNegative, Reason = "soft_404", HttpStatus = 200 };
         }
         if (OlxUrls.AdKey(document.FinalUrl) != externalKey) return null;
 
         Result<CaptureReadResult> read = await ReadAsync(document, cancellationToken);
 
         return read is Result<CaptureReadResult>.Success { Value.Captures.Count: 1 }
-            ? new() { ExternalKey = externalKey, Signal = LinkSignal.Present, Reason = "seen_again", HttpStatus = 200 } : null;
+            ? new() { ExternalKey = externalKey, SignalType = LinkSignalType.Present, Reason = "seen_again", HttpStatus = 200 } : null;
     }
 
     /// <inheritdoc />
     /// <remarks>Reads OLX's own HTML only. OLX's access challenge (its title or challenge form) is a
-    /// <see cref="FetchOutcome.Challenge"/> even at 200, so the fetch pauses the host instead of the reader failing the page.</remarks>
+    /// <see cref="FetchOutcomeType.Challenge"/> even at 200, so the fetch pauses the host instead of the reader failing the page.</remarks>
     public ChallengeVerdict? Detect(ChallengeProbe probe)
     {
         ArgumentNullException.ThrowIfNull(probe);
@@ -204,7 +206,7 @@ public sealed partial class OlxCaptureReader : ICaptureReader, ILinkAvailability
         string? marker = ChallengeMarker(new HtmlParser().ParseDocument(probe.Body));
 
         return marker is null ? null
-            : new() { Outcome = FetchOutcome.Challenge, Kind = ChallengeKind.CaptchaFriction, DetectorKey = Key, Evidence = marker };
+            : new() { OutcomeType = FetchOutcomeType.Challenge, Type = ChallengeType.CaptchaFriction, DetectorKey = Key, Evidence = marker };
     }
 
     private static bool CanBeChallenge(ChallengeProbe probe)
@@ -329,14 +331,14 @@ public sealed partial class OlxCaptureReader : ICaptureReader, ILinkAvailability
 
     /// <summary>Finds the deepest category of OLX's tree that the capture's published category path names; none without
     /// a path, or with one of any other shape.</summary>
-    internal static SourceCategoryNode? CategoryNode(Capture capture)
+    internal static ExternalCategorySpec? CategoryNode(Capture capture)
     {
         return PublishedCategoryPath(capture) is { } path ? CategoryNode(path) : null;
     }
 
     /// <summary>Finds the deepest category of OLX's tree that a category path names; none for a path of any other
     /// shape.</summary>
-    private static SourceCategoryNode? CategoryNode(string path)
+    private static ExternalCategorySpec? CategoryNode(string path)
     {
         string[] segments = path.Split('/', StringSplitOptions.RemoveEmptyEntries);
         if (segments is ["oz" or "ru", ..]) segments = segments[1..];
@@ -446,7 +448,7 @@ public sealed partial class OlxCaptureReader : ICaptureReader, ILinkAvailability
             if (!urls.TryGetValue(key, out Uri? current) || current.AbsoluteUri.Contains(";s=", StringComparison.Ordinal) && !uri.AbsoluteUri.Contains(";s=", StringComparison.Ordinal)) urls[key] = uri;
         }
 
-        return urls.Values.Select((uri, index) => new CaptureMedia { Url = uri.AbsoluteUri, Kind = MediaKind.Image, Position = index }).ToArray();
+        return urls.Values.Select((uri, index) => new CaptureMedia { Url = uri.AbsoluteUri, Type = MediaType.Image, Position = index }).ToArray();
     }
 
     private static IEnumerable<string?> PhotoUrls(JsonElement? owner, string field)

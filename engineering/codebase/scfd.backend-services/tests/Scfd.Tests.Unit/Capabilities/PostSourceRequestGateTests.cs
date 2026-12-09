@@ -19,7 +19,7 @@ public sealed class PostSourceRequestGateTests
         await using var reservation = await PostSourceRequestGate.AcquireAsync(repository, "shared.example", new FixedClock(), default,
             TimeSpan.FromMilliseconds(stepDelay));
 
-        reservation.Outcome.Should().Be(FetchOutcome.Ok);
+        reservation.OutcomeType.Should().Be(FetchOutcomeType.Ok);
         repository.Lease.State.NextAllowedAt.Should().Be(Now.AddMilliseconds(expected));
     }
 
@@ -34,12 +34,12 @@ public sealed class PostSourceRequestGateTests
 
         await using var reservation = await PostSourceRequestGate.AcquireAsync(repository, "www.instagram.com", new FixedClock(), default);
 
-        reservation.Outcome.Should().Be(FetchOutcome.Ok);
+        reservation.OutcomeType.Should().Be(FetchOutcomeType.Ok);
         repository.Host.Should().Be("www.instagram.com");
         repository.Lease.Saves.Should().Be(1);
         repository.Lease.State.NextAllowedAt.Should().Be(Now.AddSeconds(5));
 
-        await reservation.CompleteAsync(FetchOutcome.Ok);
+        await reservation.CompleteAsync(FetchOutcomeType.Ok);
 
         repository.Lease.State.ConsecutiveFailures.Should().Be(0);
         repository.Lease.State.PauseReason.Should().BeNull();
@@ -58,9 +58,9 @@ public sealed class PostSourceRequestGateTests
 
         await using (var reservation = await PostSourceRequestGate.AcquireAsync(repository, "shared.example", new FixedClock(), default))
         {
-            reservation.Outcome.Should().Be(FetchOutcome.Restricted);
+            reservation.OutcomeType.Should().Be(FetchOutcomeType.Restricted);
 
-            await reservation.CompleteAsync(FetchOutcome.Ok);
+            await reservation.CompleteAsync(FetchOutcomeType.Ok);
 
             repository.Lease.Saves.Should().Be(0);
         }
@@ -78,7 +78,7 @@ public sealed class PostSourceRequestGateTests
 
         await using var reservation = await PostSourceRequestGate.AcquireAsync(repository, "shared.example", new FixedClock(), default);
 
-        reservation.Outcome.Should().Be(FetchOutcome.RateLimited);
+        reservation.OutcomeType.Should().Be(FetchOutcomeType.RateLimited);
         reservation.RetryAfter.Should().Be(TimeSpan.FromMinutes(2));
         repository.Lease.Saves.Should().Be(0);
     }
@@ -114,7 +114,7 @@ public sealed class PostSourceRequestGateTests
 
         // The provider call took two seconds, so the pace restarts from the completion, not from the reservation.
         clock.Advance(TimeSpan.FromSeconds(2));
-        await reservation.CompleteAsync(FetchOutcome.Ok, cooldownSeconds is { } seconds ? TimeSpan.FromSeconds(seconds) : null, default);
+        await reservation.CompleteAsync(FetchOutcomeType.Ok, cooldownSeconds is { } seconds ? TimeSpan.FromSeconds(seconds) : null, default);
 
         repository.Lease.Saves.Should().Be(2);
         repository.Lease.State.NextAllowedAt.Should().Be(Now.AddSeconds(7));

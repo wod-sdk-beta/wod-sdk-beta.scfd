@@ -19,5 +19,5 @@ public sealed record AdapterDescriptor
 
     /// <summary>Gets each work kind's plan: the step keys it runs, in order, such as capture →
     /// <c>enumerate, detail, contact, media, extract</c>.</summary>
-    public required IReadOnlyDictionary<WorkKind, IReadOnlyList<string>> Plans { get; init; }
+    public required IReadOnlyDictionary<WorkType, IReadOnlyList<string>> Plans { get; init; }
 }

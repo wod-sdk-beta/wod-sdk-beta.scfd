@@ -101,8 +101,8 @@ public sealed class PostSourceCatalogSetupTests
 
         var list = await host.Scoped<PostSourceCatalogBroker>().ListAsync();
 
-        list.Single(entry => entry.Key == "ocharo.anons").State.Should().Be(CatalogState.Off);
-        list.Single(entry => entry.Key == "ocharo.afisha").State.Should().Be(CatalogState.On);
+        list.Single(entry => entry.Key == "ocharo.anons").Status.Should().Be(CatalogStatus.Off);
+        list.Single(entry => entry.Key == "ocharo.afisha").Status.Should().Be(CatalogStatus.On);
     }
 
     [Fact]
@@ -110,18 +110,18 @@ public sealed class PostSourceCatalogSetupTests
     {
         await using var host = await StartAsync();
         var broker = host.Scoped<PostSourceCatalogBroker>();
-        (await broker.ListAsync()).Should().HaveCount(67 + 10).And.OnlyContain(entry => entry.State == CatalogState.New, "a fresh instance starts with every entry new");
+        (await broker.ListAsync()).Should().HaveCount(67 + 10).And.OnlyContain(entry => entry.Status == CatalogStatus.New, "a fresh instance starts with every entry new");
 
         var on = Value(await broker.SwitchAsync("ocharo.afisha", true, "subject-1"));
 
-        on.State.Should().Be(CatalogState.On);
+        on.Status.Should().Be(CatalogStatus.On);
         (on.UpdatedBy, on.PostSources.Count).Should().Be(("subject-1", 2));
         var registry = host.Scoped<IRegistrationBroker>();
         var sources = Value(await registry.ListPostSourcesAsync());
 
         sources.Select(source => source.Handle).Should().BeEquivalentTo(new[] { "www.afisha.uz", "afishauzb" });
         sources.Should().OnlyContain(source => source.CatalogKey == "ocharo.afisha" && source.IsTurnedOn
-            && source.ModelProcessing == ModelProcessingMode.Off);
+            && source.ModelProcessingModeType == ModelProcessingModeType.Off);
 
         var pipelines = Value(await registry.ListPipelinesAsync());
 
@@ -138,7 +138,7 @@ public sealed class PostSourceCatalogSetupTests
 
         var on = Value(await broker.SwitchAsync("marketplace.olx_uz", true, "subject-2"));
 
-        on.State.Should().Be(CatalogState.On);
+        on.Status.Should().Be(CatalogStatus.On);
         on.PostSources.Should().ContainSingle("OLX is listed by the Haven and the Listings profiles, and one pool holds one OLX source");
         var registry = host.Scoped<IRegistrationBroker>();
         var pipelineCounts = new List<int>();
@@ -146,7 +146,7 @@ public sealed class PostSourceCatalogSetupTests
         {
             var source = Value(await registry.GetPostSourceAsync(created.PostSourceId));
 
-            (source.Handle, source.CatalogKey, source.ModelProcessing).Should().Be(("www.olx.uz", "marketplace.olx_uz", ModelProcessingMode.Off));
+            (source.Handle, source.CatalogKey, source.ModelProcessingModeType).Should().Be(("www.olx.uz", "marketplace.olx_uz", ModelProcessingModeType.Off));
 
             var pipelines = Value(await registry.ListPipelinesAsync());
 

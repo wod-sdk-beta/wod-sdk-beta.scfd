@@ -41,11 +41,11 @@ public sealed class ModulePostSourceOverviewConformanceTests : PostSourceOvervie
         HostPause.WriteAsync(fixture.ConnectionString, source.Handle, until);
     protected override Task<bool> FinishRunAsync(RunModel run, RunStatus status, DateTimeOffset at) =>
         RunFinish.WriteAsync(fixture.ConnectionString, run.Id, status, at);
-    protected override Task<bool> RefuseRunAsync(RunModel run, FetchOutcome outcome, DateTimeOffset at) =>
+    protected override Task<bool> RefuseRunAsync(RunModel run, FetchOutcomeType outcome, DateTimeOffset at) =>
         RunFinish.RefuseAsync(fixture.ConnectionString, run.Id, outcome, at);
     protected override Task<bool> FailHostAsync(PostSourceModel source, int failures) =>
         HostPause.FailAsync(fixture.ConnectionString, source.Handle, failures);
-    protected override Task<bool> SetNextDueAsync(PipelineModel pipeline, WorkKind kind, DateTimeOffset due) =>
+    protected override Task<bool> SetNextDueAsync(PipelineModel pipeline, WorkType kind, DateTimeOffset due) =>
         ScheduleDue.WriteAsync(fixture.ConnectionString, pipeline.Id, kind, due);
     protected override Task<bool> SeedDetailsBacklogAsync(PipelineModel pipeline, int pending, int failed) =>
         DetailsBacklog.WriteAsync(fixture.ConnectionString, pipeline, pending, failed);
@@ -67,11 +67,11 @@ public sealed class ClientPostSourceOverviewConformanceTests(PostSourceClientFix
         HostPause.WriteAsync(fixture.ConnectionString, source.Handle, until);
     protected override Task<bool> FinishRunAsync(RunModel run, RunStatus status, DateTimeOffset at) =>
         RunFinish.WriteAsync(fixture.ConnectionString, run.Id, status, at);
-    protected override Task<bool> RefuseRunAsync(RunModel run, FetchOutcome outcome, DateTimeOffset at) =>
+    protected override Task<bool> RefuseRunAsync(RunModel run, FetchOutcomeType outcome, DateTimeOffset at) =>
         RunFinish.RefuseAsync(fixture.ConnectionString, run.Id, outcome, at);
     protected override Task<bool> FailHostAsync(PostSourceModel source, int failures) =>
         HostPause.FailAsync(fixture.ConnectionString, source.Handle, failures);
-    protected override Task<bool> SetNextDueAsync(PipelineModel pipeline, WorkKind kind, DateTimeOffset due) =>
+    protected override Task<bool> SetNextDueAsync(PipelineModel pipeline, WorkType kind, DateTimeOffset due) =>
         ScheduleDue.WriteAsync(fixture.ConnectionString, pipeline.Id, kind, due);
     protected override Task<bool> SeedDetailsBacklogAsync(PipelineModel pipeline, int pending, int failed) =>
         DetailsBacklog.WriteAsync(fixture.ConnectionString, pipeline, pending, failed);
@@ -122,9 +122,9 @@ public sealed class FakePostSourceOverviewConformanceTests : PostSourceOverviewB
         return Task.FromResult(true);
     }
 
-    protected override Task<bool> RefuseRunAsync(RunModel run, FetchOutcome outcome, DateTimeOffset at)
+    protected override Task<bool> RefuseRunAsync(RunModel run, FetchOutcomeType outcome, DateTimeOffset at)
     {
-        runs.SeedRuns([run with { Status = RunStatus.Failed, FetchOutcome = outcome, QueuedAtUtc = at, FinishedAtUtc = at }]);
+        runs.SeedRuns([run with { Status = RunStatus.Failed, FetchOutcomeType = outcome, QueuedAtUtc = at, FinishedAtUtc = at }]);
         return Task.FromResult(true);
     }
 
@@ -134,7 +134,7 @@ public sealed class FakePostSourceOverviewConformanceTests : PostSourceOverviewB
         return Task.FromResult(true);
     }
 
-    protected override Task<bool> SetNextDueAsync(PipelineModel pipeline, WorkKind kind, DateTimeOffset due) =>
+    protected override Task<bool> SetNextDueAsync(PipelineModel pipeline, WorkType kind, DateTimeOffset due) =>
         Task.FromResult(registry.SetNextDue(pipeline.Id, kind, due) is Result<PipelineModel>.Success);
 
     protected override Task<bool> SeedDetailsBacklogAsync(PipelineModel pipeline, int pending, int failed)
@@ -183,7 +183,7 @@ internal static class HostPause
         await connection.OpenAsync();
         await using var command = new NpgsqlCommand("""
             INSERT INTO scfd.host_state(host_key) VALUES(@host) ON CONFLICT DO NOTHING;
-            INSERT INTO scfd.host_lane(host_key,lane,consecutive_failures,last_challenge_kind,paused_until)
+            INSERT INTO scfd.host_lane(host_key,lane,consecutive_failures,last_challenge_type,paused_until)
             VALUES(@host,'default',1,'CaptchaTurnstile',@until)
             ON CONFLICT (host_key,lane) DO UPDATE SET paused_until=EXCLUDED.paused_until
             """, connection);
@@ -214,12 +214,12 @@ internal static class HostPause
 /// <summary>Stamps a schedule row's next due time in a PostgreSQL store, as the scheduler leaves it.</summary>
 internal static class ScheduleDue
 {
-    internal static async Task<bool> WriteAsync(string connectionString, Guid pipelineId, WorkKind kind, DateTimeOffset due)
+    internal static async Task<bool> WriteAsync(string connectionString, Guid pipelineId, WorkType kind, DateTimeOffset due)
     {
         await using var connection = new NpgsqlConnection(connectionString);
         await connection.OpenAsync();
         await using var command = new NpgsqlCommand(
-            "UPDATE scfd.schedules SET next_due_at=@due WHERE pipeline_id=@pipeline AND kind=@kind", connection);
+            "UPDATE scfd.schedules SET next_due_at=@due WHERE pipeline_id=@pipeline AND type=@kind", connection);
         command.Parameters.AddWithValue("due", due);
         command.Parameters.AddWithValue("pipeline", pipelineId);
         command.Parameters.AddWithValue("kind", kind.ToString().ToLowerInvariant());
@@ -247,12 +247,12 @@ internal static class RunFinish
     }
 
     /// <summary>Ends a run as a refusal leaves it: failed with the host's answer as its fetch outcome, at one moment.</summary>
-    internal static async Task<bool> RefuseAsync(string connectionString, Guid runId, FetchOutcome outcome, DateTimeOffset at)
+    internal static async Task<bool> RefuseAsync(string connectionString, Guid runId, FetchOutcomeType outcome, DateTimeOffset at)
     {
         await using var connection = new NpgsqlConnection(connectionString);
         await connection.OpenAsync();
         await using var command = new NpgsqlCommand("""
-            UPDATE scfd.runs SET status='failed',fetch_outcome=@outcome,scheduled_for=@at,queued_at=@at,started_at=@at,finished_at=@at
+            UPDATE scfd.runs SET status='failed',fetch_outcome_type=@outcome,scheduled_for=@at,queued_at=@at,started_at=@at,finished_at=@at
             WHERE id=@id
             """, connection);
         command.Parameters.AddWithValue("outcome", string.Concat(outcome.ToString().Select((letter, index) =>

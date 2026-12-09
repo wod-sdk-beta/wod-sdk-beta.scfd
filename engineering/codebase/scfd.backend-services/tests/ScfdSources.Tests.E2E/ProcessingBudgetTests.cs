@@ -39,7 +39,7 @@ public sealed class ProcessingBudgetTests
 
         var reading = await DataAsync(response);
 
-        reading.GetProperty("state").GetString().Should().Be("open");
+        reading.GetProperty("status").GetString().Should().Be("open");
         reading.GetProperty("limitMicroUsd").GetInt64().Should().Be(10_000_000);
         reading.GetProperty("softMicroUsd").GetInt64().Should().Be(5_000_000);
         reading.GetProperty("spentMicroUsd").GetInt64().Should().Be(0);
@@ -59,7 +59,7 @@ public sealed class ProcessingBudgetTests
         string last = verb.Output.TrimEnd().Split('\n')[^1];
         verb.Output.TrimEnd().Split('\n').Should().ContainSingle("the verb prints one JSON line");
         using var line = JsonDocument.Parse(last);
-        line.RootElement.GetProperty("state").GetString().Should().Be("open");
+        line.RootElement.GetProperty("status").GetString().Should().Be("open");
         line.RootElement.GetProperty("limitMicroUsd").GetInt64().Should().Be(10_000_000);
         line.RootElement.GetProperty("spentUsd").GetDecimal().Should().Be(0m);
         last.Should().Contain("\"limitUsd\":10.0000").And.Contain("\"softUsd\":5.0000").And.Contain("\"spentUsd\":0.0000");
@@ -71,26 +71,26 @@ public sealed class ProcessingBudgetTests
     {
         await using var noLimit = await StartAsync(new Dictionary<string, string?> { [AiEnabledSetting] = "true" });
         using var noLimitClient = Client(noLimit, OperatorKey);
-        (await DataAsync(await noLimitClient.GetAsync("/api/processing/budget"))).GetProperty("state").GetString().Should().Be("off");
+        (await DataAsync(await noLimitClient.GetAsync("/api/processing/budget"))).GetProperty("status").GetString().Should().Be("off");
 
         var noLimitVerb = await VerbAsync(noLimit.Services, "budget");
 
         noLimitVerb.Exit.Should().Be(0, noLimitVerb.Error);
         using (var line = JsonDocument.Parse(noLimitVerb.Output.TrimEnd().Split('\n')[^1]))
-            line.RootElement.GetProperty("state").GetString().Should().Be("off");
+            line.RootElement.GetProperty("status").GetString().Should().Be("off");
 
         await using var noAi = await StartAsync(new Dictionary<string, string?> { [AiEnabledSetting] = "false", [Limit] = "10" });
         using var noAiClient = Client(noAi, OperatorKey);
         await using (var scope = noAi.Services.CreateAsyncScope())
             scope.ServiceProvider.GetService<IInferencesBroker>().Should().NotBeNull("every internal host reads the log whatever the switch");
         // Nothing calls a model without shared AI, so the guard stays off though a limit is set and the log is there.
-        (await DataAsync(await noAiClient.GetAsync("/api/processing/budget"))).GetProperty("state").GetString().Should().Be("off");
+        (await DataAsync(await noAiClient.GetAsync("/api/processing/budget"))).GetProperty("status").GetString().Should().Be("off");
 
         var noAiVerb = await VerbAsync(noAi.Services, "budget");
 
         noAiVerb.Exit.Should().Be(0, noAiVerb.Error);
         using (var line = JsonDocument.Parse(noAiVerb.Output.TrimEnd().Split('\n')[^1]))
-            line.RootElement.GetProperty("state").GetString().Should().Be("off");
+            line.RootElement.GetProperty("status").GetString().Should().Be("off");
     }
 
     [Fact]

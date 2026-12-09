@@ -16,7 +16,7 @@ public sealed record CatalogPostSourceModel
     public string? Description { get; init; }
 
     /// <summary>Gets what the entry collects.</summary>
-    public required CatalogKind Kind { get; init; }
+    public required CatalogType Type { get; init; }
 
     /// <summary>Gets the hosts the entry's sources read.</summary>
     public required IReadOnlyList<CatalogHost> Hosts { get; init; }
@@ -25,7 +25,7 @@ public sealed record CatalogPostSourceModel
     public required int Channels { get; init; }
 
     /// <summary>Gets where the entry stands on this instance.</summary>
-    public required CatalogState State { get; init; }
+    public required CatalogStatus Status { get; init; }
 
     /// <summary>Gets when the entry's record last changed (UTC); null when the entry has no record.</summary>
     public DateTimeOffset? UpdatedAtUtc { get; init; }
@@ -38,7 +38,7 @@ public sealed record CatalogPostSourceModel
 }
 
 /// <summary>Refers to where a catalog entry stands on an instance.</summary>
-public enum CatalogState
+public enum CatalogStatus
 {
     /// <summary>No record and no source set up: the entry is listed as available.</summary>
     New,

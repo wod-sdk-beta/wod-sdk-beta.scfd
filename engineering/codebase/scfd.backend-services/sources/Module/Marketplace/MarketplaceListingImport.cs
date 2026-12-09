@@ -73,7 +73,7 @@ public sealed class MarketplaceListingImporter(
         if (target.Pipeline is not { } pipeline || target.SubscriptionId is null)
             return Result<CaptureSaveResult>.Fail(AppErrorFactory.NotFound("Run marketplace setup before importing listings."));
         if (await registry.GetPostSourceAsync(pipeline.PostSourceId, cancellationToken) is not Result<PostSourceModel>.Success { Value: var registered }
-            || registered.State != PostSourceState.Active || registered.Permission != PostSourcePermission.Restricted)
+            || registered.Status != PostSourceStatus.Active || registered.Permission != PostSourcePermission.Restricted)
             return Result<CaptureSaveResult>.Fail(AppErrorFactory.Conflict("The marketplace source is unavailable for imports."));
 
         string canonical = new UriBuilder(url) { Fragment = string.Empty, Query = string.Empty }.Uri.AbsoluteUri;
@@ -104,10 +104,10 @@ public sealed class MarketplaceListingImporter(
         };
         var envelope = new PostEnvelope
         {
-            Kind = PostKind.Listing, Title = title, Text = item.Description,
+            Type = PostType.Listing, Title = title, Text = item.Description,
             Author = item.SellerName is null ? null : new() { Name = item.SellerName },
-            PostedAt = postedAtText is null ? null : new() { Value = postedAtText, Precision = DatePrecision.Second },
-            Media = imageUrls.Select(image => new PostMedia { Kind = MediaKind.Image, Url = image }).ToArray(),
+            PostedAt = postedAtText is null ? null : new() { Value = postedAtText, PrecisionLevel = DatePrecisionLevel.Second },
+            Media = imageUrls.Select(image => new PostMedia { Type = MediaType.Image, Url = image }).ToArray(),
             Prices = item.PriceText is null ? [] : [new() { Raw = item.PriceText }],
             Extras = new Dictionary<string, JsonElement> { ["source"] = source },
             Extraction = new() { NormVersion = "marketplace-import@1", RulesVersion = "marketplace-import@1" },

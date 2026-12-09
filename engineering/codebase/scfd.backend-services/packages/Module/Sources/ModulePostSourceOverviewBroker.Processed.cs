@@ -71,7 +71,7 @@ internal sealed partial class ModulePostSourceOverviewBroker
         {
             new()
             {
-                Pass = ProcessingPass.PostTags, Status = post.Tags.Status, Error = post.Tags.Error,
+                PassType = ProcessingPassType.PostTags, Status = post.Tags.Status, ErrorType = post.Tags.ErrorType,
                 InferenceId = row.TagsInference?.InferenceId, Answer = post.Tags.Answer,
                 Attempts = post.Tags.Answer.Rule is null ? AttemptsOf(PostTagsConstants.UseCase, row.TagsInference, logged) : [],
             },
@@ -79,14 +79,14 @@ internal sealed partial class ModulePostSourceOverviewBroker
         if (post.Extraction is { } extraction)
             passes.Add(new ProcessedPassModel
             {
-                Pass = Stored<ProcessingPass>(UseCaseText(extraction.UseCase)), Status = extraction.Status, Error = extraction.Error,
+                PassType = Stored<ProcessingPassType>(UseCaseText(extraction.UseCaseType)), Status = extraction.Status, ErrorType = extraction.ErrorType,
                 InferenceId = row.ExtractionInference?.InferenceId, Answer = extraction.Answer,
-                Attempts = AttemptsOf(UseCaseText(extraction.UseCase), row.ExtractionInference, logged),
+                Attempts = AttemptsOf(UseCaseText(extraction.UseCaseType), row.ExtractionInference, logged),
             });
 
         return Result<PostSourceProcessedPostDetailsModel>.Ok(new PostSourceProcessedPostDetailsModel
         {
-            Post = post, Evidence = EvidenceOf(post.Extraction?.UseCase, row.ExtractionAnswer), Passes = passes,
+            Post = post, Evidence = EvidenceOf(post.Extraction?.UseCaseType, row.ExtractionAnswer), Passes = passes,
         });
     }
 

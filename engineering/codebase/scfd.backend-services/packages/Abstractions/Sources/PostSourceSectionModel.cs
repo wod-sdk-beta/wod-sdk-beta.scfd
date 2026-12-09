@@ -21,10 +21,10 @@ public sealed record PostSourceSectionModel
     public required bool IsPaused { get; init; }
 
     /// <summary>Gets the configured manual action, or null when the source, pipeline or selected stage cannot run.</summary>
-    public WorkKind? PostFollowUpCaptureKind { get; init; }
+    public WorkType? PostFollowUpCaptureType { get; init; }
 
     /// <summary>Gets the kind of the earliest next automatic run, when its due time is known.</summary>
-    public WorkKind? NextWorkKind { get; init; }
+    public WorkType? NextWorkType { get; init; }
 
     /// <summary>Gets the enabled capture schedule's interval; null when capture is off or runs on a cron.</summary>
     public TimeSpan? CaptureEvery { get; init; }

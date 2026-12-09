@@ -50,7 +50,7 @@ public sealed class OcharoPostSourcesTests
             },
         };
         new OcharoFashionFilter().IsMatch(envelope).Should().BeFalse();
-        new OcharoFashionFilter().IsMatch(Envelope("Fashion Week", "Fashion show") with { Kind = PostKind.News }).Should().BeFalse();
+        new OcharoFashionFilter().IsMatch(Envelope("Fashion Week", "Fashion show") with { Type = PostType.News }).Should().BeFalse();
     }
 
     [Fact]
@@ -71,13 +71,13 @@ public sealed class OcharoPostSourcesTests
         var sources = Value(await registry.ListPostSourcesAsync());
 
         sources.Should().OnlyContain(source => !source.IsAiAllowed
-            && source.RobotsPolicy == RobotsPolicy.Obey);
+            && source.RobotsPolicyType == RobotsPolicyType.Obey);
         var uzexpocentre = first.PostSources.Where(route => route.PostSourceKey == "uzexpocentre-uz").Select(route => route.PostSourceId).Distinct().Single();
         sources.Single(source => source.Id == uzexpocentre).CheckPolicy.Should().Be("none");
 
         var pipelines = Value(await registry.ListPipelinesAsync());
 
-        pipelines.Should().OnlyContain(pipeline => pipeline.Ai == AiMode.Off && pipeline.Schedules.All(schedule => !schedule.IsEnabled));
+        pipelines.Should().OnlyContain(pipeline => pipeline.AiModeType == AiModeType.Off && pipeline.Schedules.All(schedule => !schedule.IsEnabled));
 
         var subscriptions = Value(await delivery.ListSubscriptionsAsync(first.TenantId));
 
@@ -110,19 +110,19 @@ public sealed class OcharoPostSourcesTests
         foreach (var route in manual.PostSources)
         {
             var pipeline = Value(await registry.GetPipelineAsync(route.PipelineId));
-            var capture = pipeline.Schedules.Single(row => row.Kind == WorkKind.Capture);
-            (capture.Mode, capture.Cron, capture.Every, capture.TimeZone, capture.IsEnabled)
-                .Should().Be((ScheduleMode.Cron, "0 1,7,13,19 * * *", (TimeSpan?)null, "Asia/Tashkent", true), "the request switched the declared row on");
-            var check = pipeline.Schedules.Single(row => row.Kind == WorkKind.Check);
-            (check.Mode, check.Cron, check.Every, check.TimeZone, check.IsEnabled)
-                .Should().Be((ScheduleMode.Interval, (string?)null, (TimeSpan?)TimeSpan.FromHours(24), "Asia/Tashkent", true));
+            var capture = pipeline.Schedules.Single(row => row.Type == WorkType.Capture);
+            (capture.ModeType, capture.Cron, capture.Every, capture.TimeZone, capture.IsEnabled)
+                .Should().Be((ScheduleModeType.Cron, "0 1,7,13,19 * * *", (TimeSpan?)null, "Asia/Tashkent", true), "the request switched the declared row on");
+            var check = pipeline.Schedules.Single(row => row.Type == WorkType.Check);
+            (check.ModeType, check.Cron, check.Every, check.TimeZone, check.IsEnabled)
+                .Should().Be((ScheduleModeType.Interval, (string?)null, (TimeSpan?)TimeSpan.FromHours(24), "Asia/Tashkent", true));
         }
         foreach (var route in scheduled.PostSources.Where(route => route.PostPublisherId == "teplo"))
         {
             var capture = Value(await registry.GetPipelineAsync(route.PipelineId)).Schedules.Should().ContainSingle().Subject;
 
-            (capture.Kind, capture.Mode, capture.Cron, capture.IsEnabled)
-                .Should().Be((WorkKind.Capture, ScheduleMode.Cron, "0 1,7,13,19 * * *", false), "Instagram capture stays disabled");
+            (capture.Type, capture.ModeType, capture.Cron, capture.IsEnabled)
+                .Should().Be((WorkType.Capture, ScheduleModeType.Cron, "0 1,7,13,19 * * *", false), "Instagram capture stays disabled");
         }
     }
 
@@ -136,7 +136,7 @@ public sealed class OcharoPostSourcesTests
         var (sixHours, bare) = (earlier.PostSources[0].PipelineId, earlier.PostSources[1].PipelineId);
         foreach (var (id, schedules) in new (Guid, List<ScheduleDeclaration>)[]
         {
-            (sixHours, [new() { Kind = WorkKind.Capture, Mode = ScheduleMode.Interval, Every = TimeSpan.FromHours(6), TimeZone = "Asia/Tashkent", IsEnabled = false }]),
+            (sixHours, [new() { Type = WorkType.Capture, ModeType = ScheduleModeType.Interval, Every = TimeSpan.FromHours(6), TimeZone = "Asia/Tashkent", IsEnabled = false }]),
             (bare, []),
         })
         {
@@ -146,13 +146,13 @@ public sealed class OcharoPostSourcesTests
 
         Value(await provisioner.EnsureAsync(enableSchedules: true, postPublisherIds: ["afisha"])).Should().BeEquivalentTo(earlier);
 
-        var kept = Value(await registry.GetPipelineAsync(sixHours)).Schedules.Single(row => row.Kind == WorkKind.Capture);
+        var kept = Value(await registry.GetPipelineAsync(sixHours)).Schedules.Single(row => row.Type == WorkType.Capture);
 
-        (kept.Mode, kept.Every, kept.IsEnabled).Should().Be((ScheduleMode.Interval, (TimeSpan?)TimeSpan.FromHours(6), true));
+        (kept.ModeType, kept.Every, kept.IsEnabled).Should().Be((ScheduleModeType.Interval, (TimeSpan?)TimeSpan.FromHours(6), true));
 
-        var added = Value(await registry.GetPipelineAsync(bare)).Schedules.Single(row => row.Kind == WorkKind.Capture);
+        var added = Value(await registry.GetPipelineAsync(bare)).Schedules.Single(row => row.Type == WorkType.Capture);
 
-        (added.Mode, added.Cron, added.IsEnabled).Should().Be((ScheduleMode.Cron, "0 1,7,13,19 * * *", true));
+        (added.ModeType, added.Cron, added.IsEnabled).Should().Be((ScheduleModeType.Cron, "0 1,7,13,19 * * *", true));
     }
 
     [Fact]
@@ -168,8 +168,8 @@ public sealed class OcharoPostSourcesTests
             Name = tuned.Name, Scope = tuned.Scope,
             Schedules = tuned.Schedules.Select(row => new ScheduleDeclaration
             {
-                Kind = row.Kind, Mode = row.Kind == WorkKind.Capture ? ScheduleMode.Interval : row.Mode,
-                Every = row.Kind == WorkKind.Capture ? TimeSpan.FromHours(12) : row.Every,
+                Type = row.Type, ModeType = row.Type == WorkType.Capture ? ScheduleModeType.Interval : row.ModeType,
+                Every = row.Type == WorkType.Capture ? TimeSpan.FromHours(12) : row.Every,
                 TimeZone = row.TimeZone, IsEnabled = false,
             }).ToList(),
         }));
@@ -181,7 +181,7 @@ public sealed class OcharoPostSourcesTests
         var pipelines = Value(await registry.ListPipelinesAsync());
 
         pipelines.Should().OnlyContain(pipeline => pipeline.Schedules.Count > 0 && pipeline.Schedules.All(schedule => schedule.IsEnabled));
-        Value(await registry.GetPipelineAsync(tuned.Id)).Schedules.Single(row => row.Kind == WorkKind.Capture).Every
+        Value(await registry.GetPipelineAsync(tuned.Id)).Schedules.Single(row => row.Type == WorkType.Capture).Every
             .Should().Be(TimeSpan.FromHours(12));
         Value(await provisioner.EnsureAsync(enableSchedules: true, postPublisherIds: ["afisha"])).Should().BeEquivalentTo(manual);
     }
@@ -234,23 +234,23 @@ public sealed class OcharoPostSourcesTests
         var delivery = new FakeDeliveryBroker(new FakePostBroker(registry), registry, null, [new OcharoFashionFilter()]);
         var provisioner = new OcharoPostSourceProvisioner(registry, new FakePostSourceDeclarations(registry), delivery);
 
-        OcharoSetup manual = Value(await provisioner.EnsureAsync(postPublisherIds: ["afisha"], modelProcessing: ModelProcessingMode.Manual));
+        OcharoSetup manual = Value(await provisioner.EnsureAsync(postPublisherIds: ["afisha"], modelProcessing: ModelProcessingModeType.Manual));
 
-        Value(await registry.ListPostSourcesAsync()).Should().ContainSingle().Which.ModelProcessing.Should().Be(ModelProcessingMode.Manual);
+        Value(await registry.ListPostSourcesAsync()).Should().ContainSingle().Which.ModelProcessingModeType.Should().Be(ModelProcessingModeType.Manual);
 
-        Value(await provisioner.EnsureAsync(postPublisherIds: ["afisha"], modelProcessing: ModelProcessingMode.Auto)).Should().BeEquivalentTo(manual);
-        Value(await registry.ListPostSourcesAsync()).Single().ModelProcessing.Should().Be(ModelProcessingMode.Auto);
+        Value(await provisioner.EnsureAsync(postPublisherIds: ["afisha"], modelProcessing: ModelProcessingModeType.Auto)).Should().BeEquivalentTo(manual);
+        Value(await registry.ListPostSourcesAsync()).Single().ModelProcessingModeType.Should().Be(ModelProcessingModeType.Auto);
 
         Value(await provisioner.EnsureAsync(enableSchedules: true, postPublisherIds: ["afisha"])).Should().BeEquivalentTo(manual);
-        Value(await registry.ListPostSourcesAsync()).Single().ModelProcessing.Should().Be(ModelProcessingMode.Auto);
+        Value(await registry.ListPostSourcesAsync()).Single().ModelProcessingModeType.Should().Be(ModelProcessingModeType.Auto);
 
-        Value(await provisioner.EnsureAsync(postPublisherIds: ["afisha"], modelProcessing: ModelProcessingMode.Off)).Should().BeEquivalentTo(manual);
-        Value(await registry.ListPostSourcesAsync()).Single().ModelProcessing.Should().Be(ModelProcessingMode.Off);
+        Value(await provisioner.EnsureAsync(postPublisherIds: ["afisha"], modelProcessing: ModelProcessingModeType.Off)).Should().BeEquivalentTo(manual);
+        Value(await registry.ListPostSourcesAsync()).Single().ModelProcessingModeType.Should().Be(ModelProcessingModeType.Off);
     }
 
     private static PostEnvelope Envelope(string title, string text) => new()
     {
-        Kind = PostKind.Event, Title = title, Text = text,
+        Type = PostType.Event, Title = title, Text = text,
         Extraction = new() { NormVersion = "test@1", RulesVersion = "test@1" },
     };
     private static T Value<T>(Result<T> result) where T : notnull => result is Result<T>.Success success

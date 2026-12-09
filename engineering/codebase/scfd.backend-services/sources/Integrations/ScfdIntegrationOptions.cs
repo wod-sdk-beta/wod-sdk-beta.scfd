@@ -69,7 +69,7 @@ public sealed class ScfdIntegrationOptions
 
         return Routes is not null && Routes.All(route => route is not null
             && (string.IsNullOrWhiteSpace(route.ProxyProfile)
-                || route.Mode == FetchRouteMode.Proxy && route.Proxy is null && route.IpLease is null
+                || route.ModeType == FetchRouteModeType.Proxy && route.Proxy is null && route.IpLease is null
                 && profiles.ContainsKey(route.ProxyProfile)));
     }
 

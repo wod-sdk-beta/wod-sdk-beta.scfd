@@ -28,16 +28,16 @@ public sealed partial class JoymeeSourceAdapter : IListingFieldMap
 
         if (rawKind is { Raw: not ("1" or "Квартира") }) return null;
 
-        var kind = rawKind is null ? (ListingPropertyKind?)null : ListingPropertyKind.Apartment;
-        input.Record("/property/kind", rawKind, "sourceField");
+        var kind = rawKind is null ? (ListingPropertyType?)null : ListingPropertyType.Apartment;
+        input.Record("/property/type", rawKind, "sourceField");
         var rawDeal = input.Native("dealType") ?? input.Attribute("Тип сделки");
-        var rent = rawDeal is { Raw: "2" or "Долгосрочная аренда" } ? (ListingTransaction?)ListingTransaction.Rent : null;
-        if (rent is not null) input.Record("/offers/0/transaction", rawDeal, "sourceField");
-        else input.Reject("/offers/0/transaction", rawDeal, "providerCode");
+        var rent = rawDeal is { Raw: "2" or "Долгосрочная аренда" } ? (ListingTransactionType?)ListingTransactionType.Rent : null;
+        if (rent is not null) input.Record("/offers/0/transactionType", rawDeal, "sourceField");
+        else input.Reject("/offers/0/transactionType", rawDeal, "providerCode");
 
-        input.Reject("/property/renovation", input.Native("detail", "repair"), "providerCode");
+        input.Reject("/property/renovationType", input.Native("detail", "repair"), "providerCode");
         input.Reject("/property", input.Native("detail", "apartment_type"), "providerCode");
-        input.Reject("/publisher/accountClass", input.Native("advertiserType"), "providerCode");
+        input.Reject("/publisher/accountClassType", input.Native("advertiserType"), "providerCode");
         var unit = new ListingUnit(
             Rooms: input.Count("/unit/rooms", input.Native("detail", "room_quantity") ?? input.Attribute("Количество комнат"), 0, 250),
             Floor: input.Count("/unit/floor", input.Native("detail", "floor_number") ?? input.Attribute("Этаж"), -20, 300),

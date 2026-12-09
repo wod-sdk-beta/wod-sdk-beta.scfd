@@ -22,7 +22,7 @@ import {
   type PostSourcePostFilters,
   type PostSourcePostModel,
   type PostSourcePostPage,
-  PostSourcePostSort,
+  PostSourcePostSortType,
 } from '../../contracts';
 import { useScfdConsole, type ScfdConsole } from './ScfdConsole';
 
@@ -34,7 +34,7 @@ const DefaultMaximumPageSize = 90;
 
 interface PostSelection {
   filters: PostSourcePostFilters;
-  sort: PostSourcePostSort;
+  sort: PostSourcePostSortType;
 }
 
 /** The selection without empty lists, so the same choice always reads as the same query. */
@@ -106,7 +106,7 @@ export function usePostSourcePostPages(
 ) {
   const session = useScfdConsole();
   const search = ref('');
-  const selected = shallowRef<PostSelection>({ filters: {}, sort: PostSourcePostSort.Posted });
+  const selected = shallowRef<PostSelection>({ filters: {}, sort: PostSourcePostSortType.Posted });
   /** Key → the values chosen; a new selection with the same values leaves the list as it is. */
   const filters = computed({
     get: () => selected.value.filters,
@@ -117,7 +117,7 @@ export function usePostSourcePostPages(
   });
   const sort = computed({
     get: () => selected.value.sort,
-    set: (value: PostSourcePostSort) => {
+    set: (value: PostSourcePostSortType) => {
       if (value !== selected.value.sort) selected.value = { ...selected.value, sort: value };
     },
   });
@@ -152,7 +152,7 @@ export function usePostSourcePostPages(
     const saved = store.get(key);
     restoring = true;
     search.value = saved?.search ?? '';
-    selected.value = { filters: saved?.filters ?? {}, sort: saved?.sort ?? PostSourcePostSort.Posted };
+    selected.value = { filters: saved?.filters ?? {}, sort: saved?.sort ?? PostSourcePostSortType.Posted };
     displayedFilters.value = saved?.displayedFilters ?? {};
     page.value = saved?.loader?.meta;
     restoring = false;
@@ -166,7 +166,7 @@ export function usePostSourcePostPages(
       const shown = view.value;
       const result = await session.queryPostSourcePosts(
         shown.postSourceId,
-        { search: shown.search, filters: shown.filters, sort: shown.sort, ...(cursor ? { cursor } : {}), limit },
+        { search: shown.search, filters: shown.filters, sortType: shown.sort, ...(cursor ? { cursor } : {}), limit },
         signal,
       );
       if (!result.ok) return result;
@@ -189,8 +189,8 @@ export function usePostSourcePostPages(
     isSameItem: (current, next) =>
       current.revision === next.revision &&
       current.lastUpdatedAt === next.lastUpdatedAt &&
-      current.state === next.state &&
-      current.eventTiming === next.eventTiming,
+      current.status === next.status &&
+      current.eventTimingType === next.eventTimingType,
     focusTarget: (element) => element.querySelector<HTMLElement>('[data-post-link]'),
     onFailure: (failure, phase) =>
       session.reportReadFailure(

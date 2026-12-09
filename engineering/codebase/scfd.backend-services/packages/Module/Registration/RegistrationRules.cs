@@ -9,6 +9,7 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
 using WoW.Two.Sdk.Beta.Be.Scfd.Steps;
 using WoW.Two.Sdk.Beta.Be.Scfd.Tenants;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostPublishers.Models;
+using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostSources.Enums;
 
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Registration;
 
@@ -112,7 +113,7 @@ internal static partial class RegistrationRules
         if (registration.CheckPolicy is { } checkPolicy && !PostSourceConstants.CheckPolicies.Contains(checkPolicy))
             return RegistrationErrors.Invalid($"The check policy '{checkPolicy}' is not seeded.");
 
-        return Enum.IsDefined(registration.ModelProcessing) ? null : RegistrationErrors.Invalid("Model processing is off, manual or auto.");
+        return Enum.IsDefined(registration.ModelProcessingModeType) ? null : RegistrationErrors.Invalid("Model processing is off, manual or auto.");
     }
 
     /// <summary>Holds a code declaration to the gates the removed registration handler enforced, which no caller can
@@ -127,13 +128,13 @@ internal static partial class RegistrationRules
     /// <param name="handle">The declaration's handle, normalized.</param>
     public static AppError? ValidateDeclaredPostSource(PostSourceRegistration declaration, string handle)
     {
-        var key = SourceKey(declaration.Family, handle);
+        var key = SourceKey(PostSourceSpecLegacy.FamilyOf(declaration.Spec, declaration.Permission), handle);
 
         if (declaration.PostPublisherId == Guid.Empty)
             return RegistrationErrors.Invalid(BreaksRule(key, PublisherNamingRule, "A source names the publisher code declared for it."));
-        if (declaration.RobotsPolicy != RobotsPolicy.Obey)
+        if (declaration.RobotsPolicyType != RobotsPolicyType.Obey)
             return RegistrationErrors.Invalid(BreaksRule(key, RobotsIgnoreRule,
-                $"A declared source reads inside robots.txt, so its robots policy is {RobotsPolicy.Obey}, not {declaration.RobotsPolicy}."));
+                $"A declared source reads inside robots.txt, so its robots policy is {RobotsPolicyType.Obey}, not {declaration.RobotsPolicyType}."));
 
         return declaration.CapabilityPolicy is { } policy && ValidateCapabilityPolicy(policy) is { } policyError
             ? RegistrationErrors.Invalid(BreaksRule(key, CapabilityPolicyRule, policyError.Message))
@@ -176,7 +177,7 @@ internal static partial class RegistrationRules
     /// <summary>Validates a pipeline's display name, schedules, step overrides and limits; a schedule's first slot is computed
     /// from <c>now</c>, the system clock when null.</summary>
     public static AppError? ValidatePipeline(PipelineDeclaration declaration, Func<string, bool>? hasProcessor = null,
-        IReadOnlySet<WorkKind>? disabledStages = null, DateTimeOffset? now = null)
+        IReadOnlySet<WorkType>? disabledStages = null, DateTimeOffset? now = null)
     {
         if (declaration.Name is { } name && NormalizeName(name, PipelineConstants.MaxNameLength).Error is { } nameError)
             return nameError;
@@ -188,17 +189,17 @@ internal static partial class RegistrationRules
     /// <summary>Validates schedule rows: schedulable kinds, one row per kind, the spec each mode needs, a known zone, and a
     /// first slot for every row that is not manual, computed from <c>now</c>, the system clock when null.</summary>
     public static AppError? ValidateSchedules(IReadOnlyList<ScheduleDeclaration> schedules,
-        Func<string, bool>? hasProcessor = null, IReadOnlySet<WorkKind>? disabledStages = null, DateTimeOffset? now = null)
+        Func<string, bool>? hasProcessor = null, IReadOnlySet<WorkType>? disabledStages = null, DateTimeOffset? now = null)
     {
-        var kinds = new HashSet<WorkKind>();
+        var kinds = new HashSet<WorkType>();
         bool scheduledCapture = false;
         bool scheduledStages = false;
         foreach (var schedule in schedules)
         {
-            if (!PipelineConstants.SchedulableKinds.Contains(schedule.Kind))
-                return RegistrationErrors.Invalid($"A schedule row cannot run '{schedule.Kind}'; declare a sweep as Post Preview Capture, refresh and check rows.");
-            if (!kinds.Add(schedule.Kind))
-                return RegistrationErrors.Invalid($"A pipeline holds one schedule row per kind; '{schedule.Kind}' repeats.");
+            if (!PipelineConstants.SchedulableTypes.Contains(schedule.Type))
+                return RegistrationErrors.Invalid($"A schedule row cannot run '{schedule.Type}'; declare a sweep as Post Preview Capture, refresh and check rows.");
+            if (!kinds.Add(schedule.Type))
+                return RegistrationErrors.Invalid($"A pipeline holds one schedule row per kind; '{schedule.Type}' repeats.");
             if (ValidateScheduleSpec(schedule) is { } specError)
                 return specError;
 
@@ -206,17 +207,17 @@ internal static partial class RegistrationRules
             {
                 if (stage.CatalogUrl is not null)
                     return RegistrationErrors.Invalid("Discovery entry points come from the source catalog.");
-                if (schedule.Kind == WorkKind.PostFollowUpCapture && stage.BatchSize is < 1 or > PipelineConstants.MaxPostFollowUpCaptureBatch)
+                if (schedule.Type == WorkType.PostFollowUpCapture && stage.BatchSize is < 1 or > PipelineConstants.MaxPostFollowUpCaptureBatch)
                     return RegistrationErrors.Invalid($"The Post FollowUp Capture batch size must be 1–{PipelineConstants.MaxPostFollowUpCaptureBatch}.");
-                if (schedule.Kind == WorkKind.PostContentProcessing && stage.BatchSize is < 1 or > PipelineConstants.MaxItemsCap)
+                if (schedule.Type == WorkType.PostContentProcessing && stage.BatchSize is < 1 or > PipelineConstants.MaxItemsCap)
                     return RegistrationErrors.Invalid($"The Post Content Processing batch size must be 1–{PipelineConstants.MaxItemsCap}.");
-                if (schedule.Kind is not (WorkKind.PostPreviewCapture or WorkKind.PostFollowUpCapture or WorkKind.PostContentProcessing)
+                if (schedule.Type is not (WorkType.PostPreviewCapture or WorkType.PostFollowUpCapture or WorkType.PostContentProcessing)
                     || ((stage.TitleContains is not null || stage.PublishedSinceUtc is not null || stage.Model is not null || stage.Processor is not null
                         || stage.PromptVersion is not null)
-                        && schedule.Kind != WorkKind.PostContentProcessing)
-                    || (stage.Walk is not null && schedule.Kind != WorkKind.PostPreviewCapture)
-                    || (stage.Parallel is not null && schedule.Kind != WorkKind.PostFollowUpCapture)
-                    || (stage.GapMs is not null && schedule.Kind is not (WorkKind.PostPreviewCapture or WorkKind.PostFollowUpCapture)))
+                        && schedule.Type != WorkType.PostContentProcessing)
+                    || (stage.WalkType is not null && schedule.Type != WorkType.PostPreviewCapture)
+                    || (stage.Parallel is not null && schedule.Type != WorkType.PostFollowUpCapture)
+                    || (stage.GapMs is not null && schedule.Type is not (WorkType.PostPreviewCapture or WorkType.PostFollowUpCapture)))
                     return RegistrationErrors.Invalid("These stage settings do not apply to this work kind.");
                 if (stage.GapMs is < 0 or > PipelineConstants.MaxGapMs)
                     return RegistrationErrors.Invalid($"The request gap must be 0–{PipelineConstants.MaxGapMs} ms.");
@@ -241,11 +242,11 @@ internal static partial class RegistrationRules
             if (ValidateFirstSlot(schedule, now ?? TimeProvider.System.GetUtcNow()) is { } slotError)
                 return slotError;
 
-            if (schedule.IsEnabled && schedule.Mode != ScheduleMode.Manual)
+            if (schedule.IsEnabled && schedule.ModeType != ScheduleModeType.Manual)
             {
-                scheduledCapture |= schedule.Kind == WorkKind.Capture;
-                scheduledStages |= schedule.Kind is WorkKind.PostPreviewCapture or WorkKind.PostFollowUpCapture
-                    && !(schedule.Stage?.IsDisabled ?? disabledStages?.Contains(schedule.Kind) ?? false);
+                scheduledCapture |= schedule.Type == WorkType.Capture;
+                scheduledStages |= schedule.Type is WorkType.PostPreviewCapture or WorkType.PostFollowUpCapture
+                    && !(schedule.Stage?.IsDisabled ?? disabledStages?.Contains(schedule.Type) ?? false);
             }
         }
 
@@ -362,21 +363,21 @@ internal static partial class RegistrationRules
         return builder.ToString();
     }
 
-    private static AppError? ValidateScheduleSpec(ScheduleDeclaration schedule) => schedule.Mode switch
+    private static AppError? ValidateScheduleSpec(ScheduleDeclaration schedule) => schedule.ModeType switch
     {
-        ScheduleMode.Interval when schedule.Every is not { } every || every < PipelineConstants.MinIntervalFor(schedule.Kind) =>
-            RegistrationErrors.Invalid(schedule.Kind == WorkKind.PostFollowUpCapture
+        ScheduleModeType.Interval when schedule.Every is not { } every || every < PipelineConstants.MinIntervalFor(schedule.Type) =>
+            RegistrationErrors.Invalid(schedule.Type == WorkType.PostFollowUpCapture
                 ? $"A Post FollowUp Capture interval schedule runs every {PipelineConstants.MinPostFollowUpCaptureInterval.TotalSeconds:0} seconds or more."
                 : $"An interval schedule runs every {PipelineConstants.MinInterval.TotalMinutes:0} minutes or more."),
-        ScheduleMode.Interval when schedule.Cron is not null => RegistrationErrors.Invalid("An interval schedule takes no cron expression."),
-        ScheduleMode.Cron when !IsCron(schedule.Cron) =>
+        ScheduleModeType.Interval when schedule.Cron is not null => RegistrationErrors.Invalid("An interval schedule takes no cron expression."),
+        ScheduleModeType.Cron when !IsCron(schedule.Cron) =>
             RegistrationErrors.Invalid("A cron schedule needs a five- or six-field cron expression."),
-        ScheduleMode.Cron when !ScheduleCron.CanParse(schedule.Cron) =>
-            RegistrationErrors.Invalid($"The {ScheduleKindName(schedule.Kind)} schedule's cron expression '{schedule.Cron}' cannot be read."),
-        ScheduleMode.Cron when schedule.Every is not null => RegistrationErrors.Invalid("A cron schedule takes no interval."),
-        ScheduleMode.Adaptive when schedule.Every is not { } min || min < PipelineConstants.MinIntervalFor(schedule.Kind)
+        ScheduleModeType.Cron when !ScheduleCron.CanParse(schedule.Cron) =>
+            RegistrationErrors.Invalid($"The {ScheduleKindName(schedule.Type)} schedule's cron expression '{schedule.Cron}' cannot be read."),
+        ScheduleModeType.Cron when schedule.Every is not null => RegistrationErrors.Invalid("A cron schedule takes no interval."),
+        ScheduleModeType.Adaptive when schedule.Every is not { } min || min < PipelineConstants.MinIntervalFor(schedule.Type)
                                    || schedule.MaxEvery is not { } max || max < min =>
-            RegistrationErrors.Invalid(schedule.Kind == WorkKind.PostFollowUpCapture
+            RegistrationErrors.Invalid(schedule.Type == WorkType.PostFollowUpCapture
                 ? "An adaptive schedule needs a shortest interval of at least fifteen seconds and a longest at or above it."
                 : "An adaptive schedule needs a shortest interval of at least five minutes and a longest at or above it."),
         _ => null,
@@ -400,29 +401,29 @@ internal static partial class RegistrationRules
     /// never names a time inside its daily window, or a date that never occurs.</summary>
     private static AppError? ValidateFirstSlot(ScheduleDeclaration schedule, DateTimeOffset now)
     {
-        if (schedule.Mode == ScheduleMode.Manual)
+        if (schedule.ModeType == ScheduleModeType.Manual)
             return null;
 
         // A disabled row is checked as if enabled, so enabling it later cannot leave it with no slot.
         var model = new ScheduleModel
         {
-            Id = Guid.Empty, Kind = schedule.Kind, Mode = schedule.Mode, Every = schedule.Every, MaxEvery = schedule.MaxEvery,
+            Id = Guid.Empty, Type = schedule.Type, ModeType = schedule.ModeType, Every = schedule.Every, MaxEvery = schedule.MaxEvery,
             Cron = schedule.Cron, TimeZone = schedule.TimeZone, Window = schedule.Window, IsEnabled = true, Stage = schedule.Stage,
         };
 
         return ScheduleCalculator.Next(model, now, first: true) is null
             ? RegistrationErrors.Invalid(schedule.Window is null
-                ? $"The {ScheduleKindName(schedule.Kind)} schedule never falls due: its cron expression '{schedule.Cron}' names no time that occurs."
-                : $"The {ScheduleKindName(schedule.Kind)} schedule never falls due: its cron expression '{schedule.Cron}' names no time inside its daily window.")
+                ? $"The {ScheduleKindName(schedule.Type)} schedule never falls due: its cron expression '{schedule.Cron}' names no time that occurs."
+                : $"The {ScheduleKindName(schedule.Type)} schedule never falls due: its cron expression '{schedule.Cron}' names no time inside its daily window.")
             : null;
     }
 
     /// <summary>Names a schedule kind in messages and log text: a stage by its full name, any other kind in lower case.</summary>
-    internal static string ScheduleKindName(WorkKind kind) => kind switch
+    internal static string ScheduleKindName(WorkType kind) => kind switch
     {
-        WorkKind.PostPreviewCapture => "Post Preview Capture",
-        WorkKind.PostFollowUpCapture => "Post FollowUp Capture",
-        WorkKind.PostContentProcessing => "Post Content Processing",
+        WorkType.PostPreviewCapture => "Post Preview Capture",
+        WorkType.PostFollowUpCapture => "Post FollowUp Capture",
+        WorkType.PostContentProcessing => "Post Content Processing",
         _ => kind.ToString().ToLowerInvariant(),
     };
 

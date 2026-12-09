@@ -2,6 +2,7 @@ using System.Text.Json;
 using WoW.Two.Sdk.Beta.Be.Foundation.Serialization;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module.Persistence;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module.Persistence.Entities;
+using WoW.Two.Sdk.Beta.Be.Scfd.Module.Sources.Entities;
 using WoW.Two.Sdk.Beta.Be.Scfd.Pipelines;
 using WoW.Two.Sdk.Beta.Be.Scfd.PostPublishers;
 using WoW.Two.Sdk.Beta.Be.Scfd.PostPublishers.Models;
@@ -19,7 +20,7 @@ internal static class RegistrationMapper
         Id = row.Id,
         Slug = row.Slug,
         Name = row.Name,
-        State = row.State,
+        Status = row.Status,
         IsPlatformCredentialsAllowed = row.IsPlatformCredentialsAllowed,
         CreatedAtUtc = row.CreatedAt,
     };
@@ -31,7 +32,7 @@ internal static class RegistrationMapper
         Name = row.Name,
         Prefix = row.Prefix,
         Scopes = [.. row.Scopes.Select(ApiKeyScopeExtensions.Parse)],
-        State = row.RevokedAt is null ? ApiKeyState.Active : ApiKeyState.Revoked,
+        Status = row.RevokedAt is null ? ApiKeyStatus.Active : ApiKeyStatus.Revoked,
         CreatedAtUtc = row.CreatedAt,
         ExpiresAtUtc = row.ExpiresAt,
         LastUsedAtUtc = row.LastUsedAt,
@@ -46,19 +47,19 @@ internal static class RegistrationMapper
         
         Family = row.Family,
         Handle = row.Handle,
-        Name = row.DisplayName,
+        Name = row.Name,
         PostPublisherId = row.PostPublisherId,
         Posture = row.Posture,
         Permission = row.Permission,
-        ModelProcessing = row.ModelProcessing,
-        RobotsPolicy = row.RobotsPolicy,
+        ModelProcessingModeType = row.ModelProcessingModeType,
+        RobotsPolicyType = row.RobotsPolicyType,
         Authority = row.Authority,
         RetentionClass = row.RetentionClass,
         CheckPolicy = checkPolicy,
         CapabilityPolicy = StoreJson.Read(row.CapabilityPolicy, new CapabilityPolicy()),
         CatalogKey = row.CatalogKey,
         IsTurnedOn = isTurnedOn,
-        State = row.State,
+        Status = row.Status,
         StateSinceUtc = row.StateSince,
         CreatedAtUtc = row.CreatedAt,
     };
@@ -83,15 +84,15 @@ internal static class RegistrationMapper
         ScopeKey = row.ScopeKey,
         Scope = StoreJson.Read(row.Scope, new PipelineScope()),
         Name = row.Name,
-        State = row.State,
-        PauseReason = row.PauseReason,
+        Status = row.Status,
+        PauseReasonType = row.PauseReasonType,
         IsPinned = row.IsPinned,
-        Ai = row.AiMode,
+        AiModeType = row.AiModeType,
         Limits = StoreJson.Read(row.Limits, new PipelineLimits()),
         Steps = StoreJson.Read<IReadOnlyDictionary<string, StepOverride>>(row.StepOverrides, new Dictionary<string, StepOverride>()),
-        Schedules = [.. schedules.OrderBy(schedule => schedule.Kind).Select(ToModel)],
+        Schedules = [.. schedules.OrderBy(schedule => schedule.Type).Select(ToModel)],
         AutoOff = row.AutoOffAt is { } at && row.AutoOffRunId is { } runId
-            ? new PipelineAutoOffModel { AtUtc = at, RunId = runId, Failures = row.AutoOffFailures ?? 0, Reason = row.AutoOffReason is { } stored ? SnakeCaseEnum<FetchOutcome>.ReadStored(stored) : null }
+            ? new PipelineAutoOffModel { AtUtc = at, RunId = runId, Failures = row.AutoOffFailures ?? 0, ReasonType = row.AutoOffReason is { } stored ? SnakeCaseEnum<FetchOutcomeType>.ReadStored(stored) : null }
             : null,
         CreatedAtUtc = row.CreatedAt,
     };
@@ -99,8 +100,8 @@ internal static class RegistrationMapper
     public static ScheduleModel ToModel(this ScheduleEntity row) => new()
     {
         Id = row.Id,
-        Kind = row.Kind,
-        Mode = row.Mode,
+        Type = row.Type,
+        ModeType = row.ModeType,
         Every = row.EveryInterval,
         MaxEvery = row.MaxInterval,
         Cron = row.Cron,

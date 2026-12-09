@@ -21,19 +21,19 @@ internal static class RunSeedWriter
         foreach (var run in runs)
         {
             var command = new NpgsqlBatchCommand("""
-                INSERT INTO scfd.runs(id,pipeline_id,kind,trigger,scheduled_for,queued_at,status,completion_reason,
+                INSERT INTO scfd.runs(id,pipeline_id,type,trigger_type,scheduled_for,queued_at,status,completion_reason_type,
                     started_at,finished_at)
                 VALUES(@id,@pipeline,@kind,@trigger,@slot,@queued,@status,@reason,@started,@finished)
                 """);
             command.Parameters.AddWithValue("id", run.Id);
             command.Parameters.AddWithValue("pipeline", run.PipelineId);
-            command.Parameters.AddWithValue("kind", SnakeCaseEnum<WorkKind>.ToText(run.Kind));
-            command.Parameters.AddWithValue("trigger", SnakeCaseEnum<RunTrigger>.ToText(run.Trigger));
+            command.Parameters.AddWithValue("kind", SnakeCaseEnum<WorkType>.ToText(run.Type));
+            command.Parameters.AddWithValue("trigger", SnakeCaseEnum<RunTriggerType>.ToText(run.TriggerType));
             // The store keeps one run per pipeline, kind and schedule slot, so each seed takes a slot of its own.
             command.Parameters.AddWithValue("slot", FirstSlot.AddSeconds(Interlocked.Increment(ref slots)));
             command.Parameters.AddWithValue("queued", run.QueuedAtUtc);
             command.Parameters.AddWithValue("status", SnakeCaseEnum<RunStatus>.ToText(run.Status));
-            command.Parameters.AddWithValue("reason", run.CompletionReason is { } reason ? SnakeCaseEnum<RunReason>.ToText(reason) : DBNull.Value);
+            command.Parameters.AddWithValue("reason", run.CompletionReasonType is { } reason ? SnakeCaseEnum<RunReasonType>.ToText(reason) : DBNull.Value);
             command.Parameters.AddWithValue("started", run.StartedAtUtc is { } started ? started : DBNull.Value);
             command.Parameters.AddWithValue("finished", run.FinishedAtUtc is { } finished ? finished : DBNull.Value);
             batch.BatchCommands.Add(command);

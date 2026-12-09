@@ -12,9 +12,9 @@ public sealed class FakePageFetcher(TimeProvider? clock = null) : IPageFetcher
     private readonly TimeProvider clock = clock ?? TimeProvider.System;
     private readonly Lock gate = new();
     private readonly Dictionary<string, (int Status, string Body, string ContentType)> pages = new(StringComparer.Ordinal);
-    private readonly Dictionary<string, (FetchOutcome Outcome, TimeSpan? RetryAfter)> refusals = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, (FetchOutcomeType Outcome, TimeSpan? RetryAfter)> refusals = new(StringComparer.Ordinal);
     private readonly List<FetchRequest> requests = [];
-    private (FetchOutcome Outcome, TimeSpan? RetryAfter)? everyRead;
+    private (FetchOutcomeType Outcome, TimeSpan? RetryAfter)? everyRead;
 
     /// <summary>Gets the requests fetched so far, in order.</summary>
     public IReadOnlyList<FetchRequest> Requests
@@ -30,8 +30,8 @@ public sealed class FakePageFetcher(TimeProvider? clock = null) : IPageFetcher
     /// <param name="url">The page's URL.</param>
     /// <param name="body">The page's body, sent as UTF-8.</param>
     /// <param name="contentType">The page's media type.</param>
-    /// <param name="statusCode">The page's HTTP status; <c>404</c> and <c>410</c> answer <see cref="FetchOutcome.Gone"/>, another
-    /// non-success status <see cref="FetchOutcome.HttpError"/>.</param>
+    /// <param name="statusCode">The page's HTTP status; <c>404</c> and <c>410</c> answer <see cref="FetchOutcomeType.Gone"/>, another
+    /// non-success status <see cref="FetchOutcomeType.HttpError"/>.</param>
     /// <returns>The same fake.</returns>
     public FakePageFetcher Page(Uri url, string body, string contentType = "text/html", int statusCode = 200)
     {
@@ -51,7 +51,7 @@ public sealed class FakePageFetcher(TimeProvider? clock = null) : IPageFetcher
     /// <param name="outcome">The outcome the page answers.</param>
     /// <param name="retryAfter">The host's wait.</param>
     /// <returns>The same fake.</returns>
-    public FakePageFetcher Refuse(Uri url, FetchOutcome outcome, TimeSpan? retryAfter = null)
+    public FakePageFetcher Refuse(Uri url, FetchOutcomeType outcome, TimeSpan? retryAfter = null)
     {
         ArgumentNullException.ThrowIfNull(url);
         lock (gate)
@@ -64,7 +64,7 @@ public sealed class FakePageFetcher(TimeProvider? clock = null) : IPageFetcher
     /// <param name="outcome">The outcome every fetch answers.</param>
     /// <param name="retryAfter">The host's wait.</param>
     /// <returns>The same fake.</returns>
-    public FakePageFetcher AnswerEveryRead(FetchOutcome outcome, TimeSpan? retryAfter = null)
+    public FakePageFetcher AnswerEveryRead(FetchOutcomeType outcome, TimeSpan? retryAfter = null)
     {
         lock (gate)
             everyRead = (outcome, retryAfter);
@@ -82,28 +82,28 @@ public sealed class FakePageFetcher(TimeProvider? clock = null) : IPageFetcher
         {
             requests.Add(request);
             if (request.DestinationPolicy is { } policy && !policy.IsAllowed(request.Uri))
-                return Task.FromResult(Refusal(request.Uri, FetchOutcome.NotApproved, null));
+                return Task.FromResult(Refusal(request.Uri, FetchOutcomeType.NotApproved, null));
             if (everyRead is { } every)
                 return Task.FromResult(Refusal(request.Uri, every.Outcome, every.RetryAfter));
             if (refusals.TryGetValue(request.Uri.AbsoluteUri, out var refusal))
                 return Task.FromResult(Refusal(request.Uri, refusal.Outcome, refusal.RetryAfter));
 
             var page = pages.TryGetValue(request.Uri.AbsoluteUri, out var found) ? found : (Status: 404, Body: string.Empty, ContentType: "text/html");
-            var outcome = page.Status is 404 or 410 ? FetchOutcome.Gone
-                : page.Status is >= 200 and < 300 or 304 ? FetchOutcome.Ok : FetchOutcome.HttpError;
+            var outcome = page.Status is 404 or 410 ? FetchOutcomeType.Gone
+                : page.Status is >= 200 and < 300 or 304 ? FetchOutcomeType.Ok : FetchOutcomeType.HttpError;
             var document = Document(request.Uri, page.Status, page.Body, page.ContentType);
             return Task.FromResult(new FetchResponse
             {
-                Outcome = outcome, Document = document, IsNotModified = page.Status == 304,
+                OutcomeType = outcome, Document = document, IsNotModified = page.Status == 304,
                 ResourceUsage = new FetchResourceUsage { Requests = 1, Bytes = document.Body.Length },
             });
         }
     }
 
-    private FetchResponse Refusal(Uri url, FetchOutcome outcome, TimeSpan? retryAfter) => new()
+    private FetchResponse Refusal(Uri url, FetchOutcomeType outcome, TimeSpan? retryAfter) => new()
     {
-        Outcome = outcome, RetryAfter = retryAfter, Message = $"The fake answered {outcome}.",
-        Document = outcome == FetchOutcome.Gone ? Document(url, 404, string.Empty, "text/html") : null,
+        OutcomeType = outcome, RetryAfter = retryAfter, Message = $"The fake answered {outcome}.",
+        Document = outcome == FetchOutcomeType.Gone ? Document(url, 404, string.Empty, "text/html") : null,
         ResourceUsage = new FetchResourceUsage { Requests = 1 },
     };
 

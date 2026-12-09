@@ -30,12 +30,12 @@ public sealed class InstagramStepBroker(IInstagramMediaBroker broker, IOptions<I
             || !Uri.TryCreate(item.Target, UriKind.Absolute, out var uri) || uri.Fragment.Length > 0
             || !InstagramPublishers.TryReadProfile(uri.GetLeftPart(UriPartial.Path), out _, out string targetProfile)
             || targetProfile != profile)
-            return new() { Outcome = FetchOutcome.NotApproved, Message = "The request must match the publisher profile saved in this pipeline." };
+            return new() { OutcomeType = FetchOutcomeType.NotApproved, Message = "The request must match the publisher profile saved in this pipeline." };
 
         int maximumPosts = InstagramCollectionLimits.PostsPerRun(context.Limits);
 
         if (maximumPosts is < 1 or > PipelineConstants.MaxItemsCap)
-            return new() { Outcome = FetchOutcome.NotApproved, Message = "The saved Instagram pipeline has an invalid post limit." };
+            return new() { OutcomeType = FetchOutcomeType.NotApproved, Message = "The saved Instagram pipeline has an invalid post limit." };
 
         string? after = null;
         int pageNumber = 0;
@@ -43,7 +43,7 @@ public sealed class InstagramStepBroker(IInstagramMediaBroker broker, IOptions<I
         int recognized = 0;
 
         if (item.Payload is { ValueKind: not JsonValueKind.Object })
-            return new() { Outcome = FetchOutcome.UnexpectedContent, Message = "Invalid Instagram continuation state." };
+            return new() { OutcomeType = FetchOutcomeType.UnexpectedContent, Message = "Invalid Instagram continuation state." };
 
         if (item.Payload is { ValueKind: JsonValueKind.Object } payload)
         {
@@ -55,7 +55,7 @@ public sealed class InstagramStepBroker(IInstagramMediaBroker broker, IOptions<I
                 || !count.TryGetInt32(out scanned) || scanned < 1 || scanned >= maximumPosts
                 || !payload.TryGetProperty("recognized", out var accepted) || accepted.ValueKind != JsonValueKind.Number
                 || !accepted.TryGetInt32(out recognized) || recognized < 0 || recognized > scanned || after is null)
-                return new() { Outcome = FetchOutcome.UnexpectedContent, Message = "Invalid Instagram continuation state." };
+                return new() { OutcomeType = FetchOutcomeType.UnexpectedContent, Message = "Invalid Instagram continuation state." };
         }
         int remaining = maximumPosts - scanned;
         int pageSize = Math.Min(InstagramCollectionLimits.RequestSize, remaining);
@@ -63,21 +63,21 @@ public sealed class InstagramStepBroker(IInstagramMediaBroker broker, IOptions<I
         TimeSpan gap = InstagramCollectionLimits.RequestGap(options?.Value.RequestsPerHour ?? InstagramCollectionLimits.DefaultRequestsPerHour);
         await using (var lease = await context.AcquireRequestAsync(gap, cancellationToken))
         {
-            if (lease.Outcome != FetchOutcome.Ok)
-                return new() { Outcome = lease.Outcome, RetryAfter = lease.RetryAfter, Message = "The provider request gate did not admit this request." };
+            if (lease.OutcomeType != FetchOutcomeType.Ok)
+                return new() { OutcomeType = lease.OutcomeType, RetryAfter = lease.RetryAfter, Message = "The provider request gate did not admit this request." };
 
             result = await broker.ReadTracedAsync(username, pageSize, after, context, cancellationToken);
-            await lease.CompleteAsync(result.Outcome, result.RetryAfter, cancellationToken);
+            await lease.CompleteAsync(result.OutcomeType, result.RetryAfter, cancellationToken);
         }
 
         context.Observe(new()
         {
-            Outcome = result.Outcome, HttpStatus = result.HttpStatus,
+            OutcomeType = result.OutcomeType, HttpStatus = result.HttpStatus,
             Bytes = result.ResourceUsage.Bytes, RetryAfter = result.RetryAfter,
         });
 
-        if (result.Outcome != FetchOutcome.Ok)
-            return new() { Outcome = result.Outcome, ResourceUsage = result.ResourceUsage, RetryAfter = result.RetryAfter, Message = result.Message };
+        if (result.OutcomeType != FetchOutcomeType.Ok)
+            return new() { OutcomeType = result.OutcomeType, ResourceUsage = result.ResourceUsage, RetryAfter = result.RetryAfter, Message = result.Message };
 
         JsonElement[] media = [.. result.Media.Take(remaining)];
         scanned += media.Length;
@@ -110,10 +110,10 @@ public sealed class InstagramStepBroker(IInstagramMediaBroker broker, IOptions<I
 
         return new()
         {
-            Outcome = next.Length == 0 && captures.Length == 0 && (media.Length > 0 || scanned > 0 && recognized == 0)
-                ? FetchOutcome.Unrecognized : FetchOutcome.Ok,
+            OutcomeType = next.Length == 0 && captures.Length == 0 && (media.Length > 0 || scanned > 0 && recognized == 0)
+                ? FetchOutcomeType.Unrecognized : FetchOutcomeType.Ok,
             Captures = captures, Next = next, ResourceUsage = result.ResourceUsage, RetryAfter = result.RetryAfter, IsEnumerationComplete = false,
-            CompletionReason = postLimit ? RunReason.ItemLimit : pageLimit ? RunReason.PageLimit : null,
+            CompletionReasonType = postLimit ? RunReasonType.ItemLimit : pageLimit ? RunReasonType.PageLimit : null,
             Message = limitMessage ?? (captures.Length != result.Media.Count
                 ? "Some malformed media records were skipped; review the source response." : null),
         };

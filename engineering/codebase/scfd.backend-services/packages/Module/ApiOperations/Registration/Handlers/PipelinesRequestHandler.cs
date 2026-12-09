@@ -100,20 +100,20 @@ internal sealed class PipelinesRequestHandler(IRegistrationBroker broker, Pipeli
     /// <inheritdoc />
     public async ValueTask<AppResult<IReadOnlyList<PipelineDiscoveryModel>>> HandleAsync(ListPipelineDiscoveriesQuery message, CancellationToken ct)
     {
-        var (pipelineId, state, offset, limit, resolvedCaller) = message;
+        var (pipelineId, status, offset, limit, resolvedCaller) = message;
 
         if (await VisibleAsync(pipelineId, ct, resolvedCaller) is null)
             return AppResult<IReadOnlyList<PipelineDiscoveryModel>>.Fail(RegistrationErrors.PipelineNotFound(pipelineId));
-        if (offset < 0 || limit is < 1 or > 200 || state is not (null or "pending" or "captured" or "failed" or "gone"))
-            return AppResult<IReadOnlyList<PipelineDiscoveryModel>>.Fail(AppErrorFactory.Validation("Use a known discovery state, a positive page size and a nonnegative offset."));
+        if (offset < 0 || limit is < 1 or > 200 || status is not (null or "pending" or "captured" or "failed" or "gone"))
+            return AppResult<IReadOnlyList<PipelineDiscoveryModel>>.Fail(AppErrorFactory.Validation("Use a known discovery status, a positive page size and a nonnegative offset."));
 
-        return AppResult<IReadOnlyList<PipelineDiscoveryModel>>.Ok(await stages.DiscoveriesAsync(pipelineId, state, offset, limit, ct));
+        return AppResult<IReadOnlyList<PipelineDiscoveryModel>>.Ok(await stages.DiscoveriesAsync(pipelineId, status, offset, limit, ct));
     }
 
     private static bool IsSettingOperatorPacing(IReadOnlyList<ScheduleDeclaration> schedules, IReadOnlyList<ScheduleModel> stored) =>
         schedules.Any(schedule =>
         {
-            var current = stored.FirstOrDefault(row => row.Kind == schedule.Kind)?.Stage;
+            var current = stored.FirstOrDefault(row => row.Type == schedule.Type)?.Stage;
             return schedule.Stage is { } stage && (stage.GapMs != current?.GapMs || stage.Parallel != current?.Parallel);
         });
 

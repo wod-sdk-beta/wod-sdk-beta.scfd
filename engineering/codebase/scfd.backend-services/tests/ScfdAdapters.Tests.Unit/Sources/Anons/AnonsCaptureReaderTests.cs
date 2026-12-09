@@ -293,7 +293,7 @@ public sealed class AnonsCaptureReaderTests
         string standIn = Page(new { startDate = "2026-10-31" }, "Garment fair.")
             .Replace($"href=\"{Article}\"", "href=\"https://anons.uz/ru/events\"", StringComparison.Ordinal);
 
-        (await reader.ReadAvailabilityAsync(own, Article))!.Signal.Should().Be(LinkSignal.Present);
+        (await reader.ReadAvailabilityAsync(own, Article))!.SignalType.Should().Be(LinkSignalType.Present);
         (await reader.ReadAvailabilityAsync(own with { FinalUrl = new Uri("https://anons.uz/ru/events") }, Article)).Should().BeNull();
         (await reader.ReadAvailabilityAsync(own with { FinalUrl = new Uri("https://anons.uz/ru") }, Article)).Should().BeNull();
         (await reader.ReadAvailabilityAsync(own with { FinalUrl = new Uri("https://anons.uz/ru/events/other") }, Article)).Should().BeNull();
@@ -312,7 +312,7 @@ public sealed class AnonsCaptureReaderTests
 
         LinkObservation? direct = await reader.ReadAvailabilityAsync(missing, Article);
 
-        direct!.Signal.Should().Be(LinkSignal.StrongNegative);
+        direct!.SignalType.Should().Be(LinkSignalType.StrongNegative);
         direct.Reason.Should().Be("direct_" + status);
         (await reader.ReadAvailabilityAsync(missing with { FinalUrl = new Uri("https://anons.uz/ru/events") }, Article)).Should().BeNull();
     }
@@ -326,7 +326,7 @@ public sealed class AnonsCaptureReaderTests
 
         LinkObservation? gone = await new AnonsCaptureReader().ReadAvailabilityAsync(missing, Key);
 
-        gone!.Signal.Should().Be(LinkSignal.StrongNegative);
+        gone!.SignalType.Should().Be(LinkSignalType.StrongNegative);
         gone.ExternalKey.Should().Be(Key);
         gone.Reason.Should().Be("direct_404");
     }
@@ -340,7 +340,7 @@ public sealed class AnonsCaptureReaderTests
         LinkObservation? seen = await new AnonsCaptureReader().ReadAvailabilityAsync(Document(html, Article), Article);
 
         html.Should().NotContain("canonical");
-        seen!.Signal.Should().Be(LinkSignal.Present);
+        seen!.SignalType.Should().Be(LinkSignalType.Present);
         seen.Reason.Should().Be("seen_again");
     }
 

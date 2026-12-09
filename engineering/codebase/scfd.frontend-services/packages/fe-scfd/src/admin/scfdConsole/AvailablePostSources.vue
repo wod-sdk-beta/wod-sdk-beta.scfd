@@ -29,14 +29,14 @@ const session = useScfdConsole();
 const { catalog, catalogState, canOperate } = session;
 const search = ref('');
 
-const available = computed(() => catalog.value.filter((entry) => entry.state !== CatalogPostSourceState.On));
+const available = computed(() => catalog.value.filter((entry) => entry.status !== CatalogPostSourceState.On));
 const query = computed(() => search.value.trim().toLowerCase());
 const matching = computed(() => available.value.filter((entry) => catalogMatches(entry, query.value)));
 /** The matching entries under their kind, each section in name order; a kind with none is left out. */
 const sections = computed(() =>
   CatalogKinds.map((item) => ({
     ...item,
-    entries: matching.value.filter((entry) => entry.kind === item.kind).sort((a, b) => a.name.localeCompare(b.name)),
+    entries: matching.value.filter((entry) => entry.type === item.kind).sort((a, b) => a.name.localeCompare(b.name)),
   })).filter((section) => section.entries.length > 0),
 );
 /** The count waits while the catalog first loads, and after a failed read with nothing to show. */

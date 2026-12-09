@@ -30,18 +30,18 @@ afterEach(() => {
 
 const listing: ListingProjection = {
   schema: 'wow2.listing.v1',
-  property: { kind: 'apartment' },
+  property: { type: 'apartment' },
   unit: { rooms: 2, floor: 4, buildingFloors: 9, totalAreaM2: 58 },
-  offers: [{ transaction: 'rent', period: 'month', price: { amount: 400, currency: 'USD' } }],
+  offers: [{ transactionType: 'rent', periodType: 'month', price: { amount: 400, currency: 'USD' } }],
   place: { city: 'Toshkent shahri', district: 'Chilonzor tumani' },
 };
 
 function postOf(extras?: Record<string, unknown>): PostDetails {
   const post = {
     id: 'post-1',
-    state: 'live',
+    status: 'live',
     revision: 1,
-    base: { schema: 'wow2.post.v1', kind: extras ? 'listing' : 'post', title: 'A post', extras },
+    base: { schema: 'wow2.post.v1', type: extras ? 'listing' : 'post', title: 'A post', extras },
     links: [],
     fieldSources: {},
     firstSeenAtUtc: '2026-11-27T09:00:00Z',
@@ -96,11 +96,11 @@ describe('post page listing facts', () => {
       postOf({
         listing: {
           ...listing,
-          unit: { ...listing.unit, furnishing: 'furnished' },
-          property: { kind: 'apartment', construction: 'brick' },
+          unit: { ...listing.unit, furnishingType: 'furnished' },
+          property: { type: 'apartment', constructionType: 'brick' },
           features: [
-            { code: 'internet', scope: 'unit', isPresent: true },
-            { code: 'park', scope: 'nearby', isPresent: true },
+            { code: 'internet', scopeType: 'unit', isPresent: true },
+            { code: 'park', scopeType: 'nearby', isPresent: true },
           ],
         },
       }),
@@ -129,35 +129,35 @@ function storedListingOf(value: unknown, listOf: (...entries: unknown[]) => unkn
   return {
     schema: 'wow2.listing.v1',
     property: {
-      kind: value,
-      marketSegment: value,
-      construction: value,
+      type: value,
+      marketSegmentType: value,
+      constructionType: value,
       buildYear: value,
-      finishing: value,
-      renovation: value,
+      finishingType: value,
+      renovationType: value,
     },
     unit: {
       rooms: value,
       floor: 4,
       buildingFloors: value,
       totalAreaM2: value,
-      layout: value,
-      roomConnectivity: value,
-      bathroomArrangement: value,
+      layoutType: value,
+      roomConnectivityType: value,
+      bathroomArrangementType: value,
       bathroomsMin: value,
       ceilingHeightM: value,
-      furnishing: value,
+      furnishingType: value,
     },
     offers: [
       {
-        transaction: value,
-        period: value,
+        transactionType: value,
+        periodType: value,
         price: { amount: 400, currency: value, raw: value, basis: value },
         previousPrice: { amount: 500, currency: value },
       },
     ],
     place: { city: value, district: value, address: value },
-    features: listOf(value, { scope: 'unit', isPresent: true, code: value }),
+    features: listOf(value, { scopeType: 'unit', isPresent: true, code: value }),
     qualityFlags: listOf(value),
     unknownValues: listOf(value, { sourcePath: value, raw: value }),
   };
@@ -178,8 +178,8 @@ describe('post page stored listing values that are not text', () => {
     ['a number', 7, '7'],
     ['a boolean', true, undefined],
     ['an object', { code: 'apartment' }, undefined],
-  ])('renders the page with %s under property.kind', async (_, kind, shown) => {
-    const page = await mountPost(postOf({ listing: { ...listing, property: { kind } } }));
+  ])('renders the page with %s under property.type', async (_, kind, shown) => {
+    const page = await mountPost(postOf({ listing: { ...listing, property: { type: kind } } }));
     expect(factOf(page, 'Property')).toBe(shown);
     expect(factOf(page, 'Floor')).toBe('Floor 4 of 9');
     expect(page.get('section[aria-label="Offer"]').text()).toContain('400 USD / month');

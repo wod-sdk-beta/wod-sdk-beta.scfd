@@ -40,7 +40,7 @@ internal static class PostgresPostExtractionRepository
         byte[] contentHash, CancellationToken ct)
     {
         await using var command = connection.Command(transaction, """
-            SELECT subject_type,domains::text,about,timeframe,title_en FROM scfd.post_tags
+            SELECT subject_type,domains::text,about,timeframe_type,title_en FROM scfd.post_tags
             WHERE post_id=@post AND content_hash=@hash AND status='done'
             """, ("post", postId), ("hash", contentHash));
         await using var reader = await command.ExecuteReaderAsync(ct);

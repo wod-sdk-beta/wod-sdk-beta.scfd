@@ -10,6 +10,7 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Subjects.Enums;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources.Readers;
 using WoW.Two.Sdk.Beta.Be.Scfd.Registration;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
+using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostSources.Enums;
 using WoW.Two.Sdk.Beta.Be.Scfd.Tenants;
 using WoW.Two.Sdk.Beta.Be.Scfd.Testing.Registration;
 using Xunit;
@@ -65,21 +66,21 @@ public abstract class SubscriptionPreviewConformance
         preview.IsTruncated.Should().BeFalse();
         preview.PostSources.Should().Equal(
             new PreviewPostSourceCount { PostSourceId = context.PostSource, Name = "Source A", PostPublisherId = publisherId, Considered = 4, Matched = 2, Pending = 0 },
-            new PreviewPostSourceCount { PostSourceId = otherPostSource, PostPublisherId = sitePublisherId, Considered = 2, Matched = 0, Pending = 1 });
+            new PreviewPostSourceCount { PostSourceId = otherPostSource, Name = $"other.{context.Unique}.example", PostPublisherId = sitePublisherId, Considered = 2, Matched = 0, Pending = 1 });
         preview.Clauses.Should().Equal(
             new PreviewClauseCount { Clause = "type", Removes = 1 },
             new PreviewClauseCount { Clause = "domain:style-fashion", Adds = 1 },
             new PreviewClauseCount { Clause = "topic:fashion-show", Adds = 1 },
             new PreviewClauseCount { Clause = "except:" + Beauty, Removes = 1 });
         preview.Samples.Should().HaveCount(2);
-        preview.Samples.Should().OnlyContain(post => post.Verdict == SelectorVerdict.Match && post.Revision == 1);
+        preview.Samples.Should().OnlyContain(post => post.VerdictType == SelectorVerdictType.Match && post.Revision == 1);
         var sampledFashion = preview.Samples.Single(post => post.PostId == fashion);
         sampledFashion.Title.Should().Be("High fashion event");
         sampledFashion.TitleEn.Should().Be("Tashkent Fashion Week");
         sampledFashion.Clauses.Should().Equal("type:event", "domain:style-fashion");
         preview.Samples.Single(post => post.PostId == show).Clauses.Should().Equal("type:event", "topic:fashion-show");
         preview.NearMisses.Should().HaveCount(2);
-        preview.NearMisses.Should().OnlyContain(post => post.Verdict == SelectorVerdict.NoMatch);
+        preview.NearMisses.Should().OnlyContain(post => post.VerdictType == SelectorVerdictType.NoMatch);
         preview.NearMisses.Single(post => post.Title == "A listing").Clauses.Should().Equal("type");
         preview.NearMisses.Single(post => post.Title == "Beauty expo").Clauses.Should().Equal("except:" + Beauty);
 
@@ -134,8 +135,8 @@ public abstract class SubscriptionPreviewConformance
         var tenant = Value(await Registry.RegisterTenantAsync(new TenantRegistration { Slug = "preview-" + unique, Name = "Preview conformance" }));
         var source = Value(await Declarer.DeclarePostSourceAsync(new PostSourceRegistration
         {
-            Family = PostSourceFamily.Site, PostPublisherId = await Declarer.PublisherIdAsync(unique + ".example"), Handle = unique + ".example",
-            Posture = PostSourcePosture.OwnFetch,
+            Spec = PostSourceSpecs.FromLegacy(PostSourceFamily.Site, unique + ".example"),
+            PostPublisherId = await Declarer.PublisherIdAsync(unique + ".example"),
         }));
 
         return new Context(unique, tenant.Id, source.Id);
@@ -144,8 +145,8 @@ public abstract class SubscriptionPreviewConformance
     private async Task<Guid> PostSourceAsync(Context context, string name) =>
         Value(await Declarer.DeclarePostSourceAsync(new PostSourceRegistration
         {
-            Family = PostSourceFamily.Site, PostPublisherId = await Declarer.PublisherIdAsync($"{name}.{context.Unique}.example"), Handle = $"{name}.{context.Unique}.example",
-            Posture = PostSourcePosture.OwnFetch,
+            Spec = PostSourceSpecs.FromLegacy(PostSourceFamily.Site, $"{name}.{context.Unique}.example"),
+            PostPublisherId = await Declarer.PublisherIdAsync($"{name}.{context.Unique}.example"),
         })).Id;
 
     /// <summary>Saves one capture whose envelope carries the Layer 1 tags, as a resolved answer would, and returns its post.</summary>
@@ -159,8 +160,8 @@ public abstract class SubscriptionPreviewConformance
         };
         var saved = Value(await Posts.SaveCaptureAsync(source, null, capture, new PostEnvelope
         {
-            Kind = PostKind.Event, Title = title, Text = capture.ContentProjection,
-            Tags = [.. tags.Select(tag => new PostTag { Tag = tag, Tier = ExtractionTier.SmallModel })],
+            Type = PostType.Event, Title = title, Text = capture.ContentProjection,
+            Tags = [.. tags.Select(tag => new PostTag { Tag = tag, TierLevel = ExtractionTierLevel.SmallModel })],
             Extras = titleEn is null ? new Dictionary<string, JsonElement>()
                 : new Dictionary<string, JsonElement> { ["postTags"] = JsonSerializer.SerializeToElement(new { titleEn }) },
             Extraction = new ExtractionStamp { NormVersion = "test@1", RulesVersion = "test@1" },

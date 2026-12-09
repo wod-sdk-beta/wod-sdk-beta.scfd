@@ -51,14 +51,14 @@ public sealed class PostTagsValidationTests
     {
         var tags = PostTagsValidation.Validate(Answer() with
         {
-            SubjectType = PostSubjectType.Unsure, Timeframe = PostTimeframe.Unsure,
+            SubjectType = PostSubjectType.Unsure, TimeframeType = PostTimeframeType.Unsure,
             Flags = [new("subjectType", "a job call", "opportunity")],
         }, Active);
 
         tags.SubjectType.Should().Be("unsure");
         tags.Timeframe.Should().Be("unsure");
         tags.Flags.Should().Equal(new PostTagsFlag("subjectType", "a job call", "opportunity"),
-            new PostTagsFlag("timeframe", "the model chose unsure", null));
+            new PostTagsFlag("timeframeType", "the model chose unsure", null));
     }
 
     [Fact]
@@ -77,11 +77,11 @@ public sealed class PostTagsValidationTests
         var schema = JsonNode.Parse(PostTagsDefinition.OutputSchema)!.AsObject();
 
         schema["required"]!.AsArray().Select(node => node!.GetValue<string>()).Should().BeEquivalentTo(
-            "subjectType", "domains", "topics", "about", "timeframe", "items", "language", "confidence", "titleEn", "flags");
+            "subjectType", "domains", "topics", "about", "timeframeType", "items", "language", "confidence", "titleEn", "flags");
         schema["additionalProperties"]!.GetValue<bool>().Should().BeFalse();
         schema["properties"]!["subjectType"]!["enum"]!.AsArray().Select(node => node!.GetValue<string>())
             .Should().Equal("event", "listing", "none", "unsure");
-        schema["properties"]!["timeframe"]!["enum"]!.AsArray().Select(node => node!.GetValue<string>())
+        schema["properties"]!["timeframeType"]!["enum"]!.AsArray().Select(node => node!.GetValue<string>())
             .Should().Equal("upcoming", "ongoing", "past", "evergreen", "unsure");
     }
 
@@ -91,7 +91,7 @@ public sealed class PostTagsValidationTests
         string json = JsonSerializer.Serialize(new
         {
             subjectType = "listing", domains = new[] { new { node = "real-estate", primary = true } }, topics = new[] { "rent" },
-            about = "a flat", timeframe = "evergreen", items = 1, language = "ru", confidence = 0.8, titleEn = "Flat for rent",
+            about = "a flat", timeframeType = "evergreen", items = 1, language = "ru", confidence = 0.8, titleEn = "Flat for rent",
             flags = Array.Empty<object>(),
         });
 
@@ -106,5 +106,5 @@ public sealed class PostTagsValidationTests
     }
 
     internal static PostTagsAnswer Answer() => new(PostSubjectType.Event, [new("style-fashion", true)], ["fashion-week"], "a fashion week",
-        PostTimeframe.Upcoming, 1, "uz", 0.9, "Tashkent Fashion Week", []);
+        PostTimeframeType.Upcoming, 1, "uz", 0.9, "Tashkent Fashion Week", []);
 }

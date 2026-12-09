@@ -28,7 +28,7 @@ public sealed record SubjectSeed
     public SubjectStatus Status { get; init; } = SubjectStatus.Active;
 
     /// <summary>Gets its cadence.</summary>
-    public Cadence Cadence { get; init; } = Cadence.Unknown;
+    public CadenceType CadenceType { get; init; } = CadenceType.Unknown;
 
     /// <summary>Gets its occurrences; a predicted one is <c>estimated</c>.</summary>
     public IReadOnlyList<OccurrenceModel> Occurrences { get; init; } = [];
@@ -47,10 +47,10 @@ public sealed record SubjectRelationSeed
     public required Guid PostId { get; init; }
 
     /// <summary>Gets the role.</summary>
-    public SubjectRole Role { get; init; } = SubjectRole.Announcement;
+    public SubjectRoleType RoleType { get; init; } = SubjectRoleType.Announcement;
 
     /// <summary>Gets what an <c>update</c> updated.</summary>
-    public IReadOnlyList<SubjectPostUpdate> Updates { get; init; } = [];
+    public IReadOnlyList<SubjectPostUpdateType> Updates { get; init; } = [];
 
     /// <summary>Gets the occurrence the post is about.</summary>
     public Guid? OccurrenceId { get; init; }

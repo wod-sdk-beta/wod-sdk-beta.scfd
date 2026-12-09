@@ -34,7 +34,7 @@ function entriesOf<Entry>(list: readonly Entry[] | undefined): Entry[] {
 }
 
 const buildYearLabel = computed(() => {
-  switch (props.listing.property.buildYear?.role) {
+  switch (props.listing.property.buildYear?.roleType) {
     case BuildYearRole.BuiltOrHandover:
       return 'Built or handed over';
     case BuildYearRole.Handover:
@@ -49,16 +49,19 @@ const propertyFacts = computed(() => {
   const bathrooms = textOf(unit.bathroomsMin);
   const ceilingHeight = textOf(unit.ceilingHeightM);
   return present([
-    { label: 'Property', value: wordOf(property.kind) },
-    { label: 'Market', value: wordOf(property.marketSegment) },
+    { label: 'Property', value: wordOf(property.type) },
+    { label: 'Market', value: wordOf(property.marketSegmentType) },
     { label: 'Rooms', value: textOf(unit.rooms) },
     { label: 'Floor', value: floorOf(unit.floor, unit.buildingFloors) },
     { label: 'Total area', value: areaOf(unit.totalAreaM2) },
     { label: 'Living area', value: areaOf(unit.livingAreaM2) },
     { label: 'Kitchen area', value: areaOf(unit.kitchenAreaM2) },
     { label: 'Lot area', value: areaOf(unit.lotAreaM2) },
-    { label: 'Layout', value: [wordOf(unit.layout), wordOf(unit.roomConnectivity)].filter(Boolean).join(' · ') },
-    { label: 'Bathroom', value: bathrooms ? `${bathrooms}+` : wordOf(unit.bathroomArrangement) },
+    {
+      label: 'Layout',
+      value: [wordOf(unit.layoutType), wordOf(unit.roomConnectivityType)].filter(Boolean).join(' · '),
+    },
+    { label: 'Bathroom', value: bathrooms ? `${bathrooms}+` : wordOf(unit.bathroomArrangementType) },
     { label: 'Ceiling height', value: ceilingHeight && `${ceilingHeight} m` },
   ]);
 });
@@ -66,11 +69,11 @@ const propertyFacts = computed(() => {
 const buildingFacts = computed(() => {
   const { unit, property } = props.listing;
   return present([
-    { label: 'Construction', value: wordOf(property.construction) },
+    { label: 'Construction', value: wordOf(property.constructionType) },
     { label: buildYearLabel.value, value: yearOf(property.buildYear) },
-    { label: 'Finish', value: wordOf(property.finishing) },
-    { label: 'Renovation', value: wordOf(property.renovation) },
-    { label: 'Furnishing', value: wordOf(unit.furnishing) },
+    { label: 'Finish', value: wordOf(property.finishingType) },
+    { label: 'Renovation', value: wordOf(property.renovationType) },
+    { label: 'Furnishing', value: wordOf(unit.furnishingType) },
   ]);
 });
 const factPanels = computed(() =>
@@ -86,7 +89,7 @@ const featureGroups = computed(() =>
     .map(([scope, label]) => ({
       label,
       items: entriesOf(props.listing.features)
-        .filter((feature) => feature.scope === scope && feature.isPresent)
+        .filter((feature) => feature.scopeType === scope && feature.isPresent)
         .map((feature) => wordOf(feature.code))
         .filter(Boolean),
     }))

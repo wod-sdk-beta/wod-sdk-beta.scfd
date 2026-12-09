@@ -16,7 +16,7 @@ public sealed record ProcessedAnswerSeed
     public ExtractionStatus Status { get; init; } = ExtractionStatus.Done;
 
     /// <summary>Gets why a failed or unavailable answer has no tags.</summary>
-    public AiFailureReason? Error { get; init; }
+    public AiFailureReasonType? ErrorType { get; init; }
 
     /// <summary>Gets the subject type: <c>event</c>, <c>listing</c>, <c>none</c> or <c>unsure</c>; none for an answer
     /// that is not done.</summary>
@@ -32,7 +32,7 @@ public sealed record ProcessedAnswerSeed
     public string? About { get; init; }
 
     /// <summary>Gets the timeframe; <c>upcoming</c> unless stated.</summary>
-    public PostTimeframe? Timeframe { get; init; } = PostTimeframe.Upcoming;
+    public PostTimeframeType? TimeframeType { get; init; } = PostTimeframeType.Upcoming;
 
     /// <summary>Gets the English title.</summary>
     public string? TitleEn { get; init; }
@@ -60,13 +60,13 @@ public sealed record ProcessedAnswerSeed
 public sealed record ProcessedExtractionSeed
 {
     /// <summary>Gets the use case: <c>extract-event</c> or <c>extract-listing</c>.</summary>
-    public ExtractionUseCase UseCase { get; init; } = ExtractionUseCase.ExtractEvent;
+    public ExtractionUseCaseType UseCaseType { get; init; } = ExtractionUseCaseType.ExtractEvent;
 
     /// <summary>Gets the status: <c>done</c>, <c>failed</c> or <c>unavailable</c>.</summary>
     public ExtractionStatus Status { get; init; } = ExtractionStatus.Done;
 
     /// <summary>Gets the role.</summary>
-    public SubjectRole? Role { get; init; } = SubjectRole.Announcement;
+    public SubjectRoleType? RoleType { get; init; } = SubjectRoleType.Announcement;
 
     /// <summary>Gets the event an <c>extract-event</c> answer states; a store writes it in the answer's own shape.</summary>
     public ProcessedEventSummary? Event { get; init; }

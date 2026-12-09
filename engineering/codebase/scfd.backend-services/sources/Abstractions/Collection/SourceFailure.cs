@@ -6,23 +6,23 @@ namespace WoW.Two.Sdk.Beta.Be.Scfd.Sources.Collection;
 /// <summary>Represents why a read failed: the outcome, its group and what the read saw.</summary>
 public sealed record SourceFailure
 {
-    /// <summary>Gets the group of <see cref="Outcome"/>.</summary>
-    public SourceFailureGroup Group { get; private init; }
+    /// <summary>Gets the group of <see cref="OutcomeType"/>.</summary>
+    public SourceFailureGroupType GroupType { get; private init; }
 
     /// <summary>Gets the failure outcome.</summary>
-    /// <exception cref="ArgumentOutOfRangeException">The value is <see cref="FetchOutcome.Ok"/> or undefined.</exception>
-    public required FetchOutcome Outcome
+    /// <exception cref="ArgumentOutOfRangeException">The value is <see cref="FetchOutcomeType.Ok"/> or undefined.</exception>
+    public required FetchOutcomeType OutcomeType
     {
         get;
         init
         {
-            Group = GroupOf(value);
+            GroupType = GroupOf(value);
             field = value;
         }
     }
 
     /// <summary>Gets the challenge kind, when the host answered one.</summary>
-    public ChallengeKind? Challenge { get; init; }
+    public ChallengeType? ChallengeType { get; init; }
 
     /// <summary>Gets the host's wait, when it named one.</summary>
     public TimeSpan? RetryAfter { get; init; }
@@ -31,20 +31,20 @@ public sealed record SourceFailure
     public SourceFailureEvidence Evidence { get; init; } = new();
 
     /// <summary>Gets the group a failed outcome belongs to.</summary>
-    /// <param name="outcome">The read's outcome; never <see cref="FetchOutcome.Ok"/>.</param>
+    /// <param name="outcome">The read's outcome; never <see cref="FetchOutcomeType.Ok"/>.</param>
     /// <returns>The group.</returns>
-    /// <exception cref="ArgumentOutOfRangeException"><paramref name="outcome"/> is <see cref="FetchOutcome.Ok"/> or undefined.</exception>
-    public static SourceFailureGroup GroupOf(FetchOutcome outcome) => outcome switch
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="outcome"/> is <see cref="FetchOutcomeType.Ok"/> or undefined.</exception>
+    public static SourceFailureGroupType GroupOf(FetchOutcomeType outcome) => outcome switch
     {
-        FetchOutcome.Challenge or FetchOutcome.WaitingRoom or FetchOutcome.Blocked or FetchOutcome.RateLimited
-            or FetchOutcome.LoginRequired or FetchOutcome.RobotsDisallowed or FetchOutcome.Restricted
-            or FetchOutcome.NotApproved => SourceFailureGroup.Blocker,
-        FetchOutcome.NetworkError or FetchOutcome.FetchTimeout or FetchOutcome.HttpError
-            or FetchOutcome.InvalidRedirect => SourceFailureGroup.Network,
-        FetchOutcome.Gone or FetchOutcome.Unrecognized or FetchOutcome.UnexpectedContent or FetchOutcome.DecodeError
-            or FetchOutcome.ResponseTooLarge => SourceFailureGroup.Content,
-        FetchOutcome.RenderRequired or FetchOutcome.CapabilityUnavailable or FetchOutcome.ProviderFailed
-            or FetchOutcome.QuotaExhausted or FetchOutcome.BudgetExceeded => SourceFailureGroup.Capability,
+        FetchOutcomeType.Challenge or FetchOutcomeType.WaitingRoom or FetchOutcomeType.Blocked or FetchOutcomeType.RateLimited
+            or FetchOutcomeType.LoginRequired or FetchOutcomeType.RobotsDisallowed or FetchOutcomeType.Restricted
+            or FetchOutcomeType.NotApproved => SourceFailureGroupType.Blocker,
+        FetchOutcomeType.NetworkError or FetchOutcomeType.FetchTimeout or FetchOutcomeType.HttpError
+            or FetchOutcomeType.InvalidRedirect => SourceFailureGroupType.Network,
+        FetchOutcomeType.Gone or FetchOutcomeType.Unrecognized or FetchOutcomeType.UnexpectedContent or FetchOutcomeType.DecodeError
+            or FetchOutcomeType.ResponseTooLarge => SourceFailureGroupType.Content,
+        FetchOutcomeType.RenderRequired or FetchOutcomeType.CapabilityUnavailable or FetchOutcomeType.ProviderFailed
+            or FetchOutcomeType.QuotaExhausted or FetchOutcomeType.BudgetExceeded => SourceFailureGroupType.Capability,
         _ => throw new ArgumentOutOfRangeException(nameof(outcome), outcome, "Only a defined outcome other than Ok has a failure group."),
     };
 }

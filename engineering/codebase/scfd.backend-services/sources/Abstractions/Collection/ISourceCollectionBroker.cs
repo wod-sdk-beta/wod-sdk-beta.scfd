@@ -8,11 +8,11 @@ namespace WoW.Two.Sdk.Beta.Be.Scfd.Sources.Collection;
 /// challenge, block or rate limit is a failure, never solved.</remarks>
 public interface ISourceCollectionBroker
 {
-    /// <summary>Gets the registry's key, such as <c>olx-uz</c>; it is the broker's DI key.</summary>
+    /// <summary>Gets the registry's key, such as <c>olx_uz_website</c>; it is the broker's DI key.</summary>
     string SourceKey { get; }
 
     /// <summary>Gets how the broker reads a page: a static fetch or a browser render.</summary>
-    SourceCollectionMode Mode { get; }
+    SourceCollectionModeType ModeType { get; }
 
     /// <summary>Reads one catalog page.</summary>
     /// <remarks>

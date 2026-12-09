@@ -14,7 +14,7 @@ internal static class PostgresHostRepository
     {
         await using NpgsqlCommand command = connection.Command(null,
             """
-            SELECT l.host_key,l.lane,l.paused_until,l.consecutive_failures,l.last_challenge_kind,
+            SELECT l.host_key,l.lane,l.paused_until,l.consecutive_failures,l.last_challenge_type,
               count(*) FILTER(WHERE w.state='queued')::int,count(*) FILTER(WHERE w.state='running')::int
             FROM scfd.host_lane l JOIN scfd.work_item w ON w.host_key=l.host_key AND w.lane=l.lane
              GROUP BY l.host_key,l.lane ORDER BY l.host_key,l.lane
@@ -26,7 +26,7 @@ internal static class PostgresHostRepository
             {
                 HostKey = reader.GetString(0), Lane = reader.GetString(1),
                 PausedUntilUtc = reader.IsDBNull(2) ? null : reader.GetFieldValue<DateTimeOffset>(2),
-                ConsecutiveFailures = reader.GetInt32(3), LastChallengeKind = reader.IsDBNull(4) ? null : Enum.Parse<ChallengeKind>(reader.GetString(4)),
+                ConsecutiveFailures = reader.GetInt32(3), LastChallengeType = reader.IsDBNull(4) ? null : Enum.Parse<ChallengeType>(reader.GetString(4)),
                 Queued = reader.GetInt32(5), Running = reader.GetInt32(6),
             });
 

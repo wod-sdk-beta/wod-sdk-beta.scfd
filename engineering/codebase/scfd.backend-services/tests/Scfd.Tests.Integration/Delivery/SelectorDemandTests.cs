@@ -16,6 +16,7 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Module.Delivery;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module.PostExtraction;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module.Posts;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
+using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostSources.Enums;
 using WoW.Two.Sdk.Beta.Be.Scfd.Subjects.Enums;
 using WoW.Two.Sdk.Beta.Be.Scfd.Tenants;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources.Readers;
@@ -73,17 +74,17 @@ public sealed class SelectorDemandTests
         demand.Invalidate();
         (await demand.WantedAsync()).Should().Equal(In("event:style-fashion"));
 
-        PostHost.Value(await host.Delivery.SetStateAsync(subscription.Id, SubscriptionState.Suspended));
+        PostHost.Value(await host.Delivery.SetStateAsync(subscription.Id, SubscriptionStatus.Suspended));
 
         (await demand.WantedAsync()).Should().Equal(In("event:style-fashion"), "the pairs are cached for ten seconds");
         demand.Invalidate();
         (await demand.WantedAsync()).Should().BeEmpty("a suspended selector wants nothing");
 
-        PostHost.Value(await host.Delivery.SetStateAsync(subscription.Id, SubscriptionState.Active));
+        PostHost.Value(await host.Delivery.SetStateAsync(subscription.Id, SubscriptionStatus.Active));
         demand.Invalidate();
         (await demand.WantedAsync()).Should().Equal(In("event:style-fashion"));
 
-        PostHost.Value(await host.Delivery.SetStateAsync(subscription.Id, SubscriptionState.Archived));
+        PostHost.Value(await host.Delivery.SetStateAsync(subscription.Id, SubscriptionStatus.Archived));
         demand.Invalidate();
         (await demand.WantedAsync()).Should().BeEmpty("an archived selector wants nothing");
     }
@@ -245,7 +246,7 @@ public sealed class SelectorDemandTests
         await TagFlatsAsync(host, 1);
         (await WorkAsync(host, first, "extract-listing")).Should().Be(1);
 
-        PostHost.Value(await host.Delivery.SetStateAsync(mine.Id, SubscriptionState.Archived));
+        PostHost.Value(await host.Delivery.SetStateAsync(mine.Id, SubscriptionStatus.Archived));
         host.Clock.Advance(TimeSpan.FromSeconds(11));
 
         (await demand.WantedAsync()).Should().Equal(In("listing:real-estate"), "the other tenant's selector still wants the pair");
@@ -253,7 +254,7 @@ public sealed class SelectorDemandTests
         await TagFlatsAsync(host, 1);
         (await WorkAsync(host, second, "extract-listing")).Should().Be(1, "B's selector still wants its flat");
 
-        PostHost.Value(await host.Delivery.SetStateAsync(theirs.Id, SubscriptionState.Archived));
+        PostHost.Value(await host.Delivery.SetStateAsync(theirs.Id, SubscriptionStatus.Archived));
         host.Clock.Advance(TimeSpan.FromSeconds(11));
 
         (await demand.WantedAsync()).Should().BeEmpty("no active selector wants the pair any more");
@@ -293,7 +294,7 @@ public sealed class SelectorDemandTests
     private static async Task<SubscriptionModel> SubscribeAsync(PostHost host, string name, SubscriptionSelector selector) =>
         PostHost.Value(await host.Delivery.SubscribeAsync(new SubscriptionDeclaration
         {
-            TenantId = host.TenantId, Name = name, Selector = selector, Backfill = BackfillMode.None,
+            TenantId = host.TenantId, Name = name, Selector = selector, BackfillModeType = BackfillModeType.None,
         }));
 
     /// <summary>Pairs a selector or the configured list wants.</summary>
@@ -306,8 +307,10 @@ public sealed class SelectorDemandTests
         var tenant = PostHost.Value(await host.Registry.RegisterTenantAsync(new TenantRegistration { Slug = slug, Name = slug })).Id;
         var source = PostHost.Value(await host.Registry.Declarer().DeclarePostSourceAsync(new PostSourceRegistration
         {
-            Family = PostSourceFamily.Site, PostPublisherId = await host.Registry.Declarer().PublisherIdAsync($"{slug}.uz"), Handle = $"{slug}.uz",
-            Posture = PostSourcePosture.OwnFetch, Authority = 50, CheckPolicy = "web-direct",
+            Spec = PostSourceSpecs.FromLegacy(PostSourceFamily.Site, $"{slug}.uz"),
+            PostPublisherId = await host.Registry.Declarer().PublisherIdAsync($"{slug}.uz"),
+            Authority = 50,
+            CheckPolicy = "web-direct",
         })).Id;
 
         return new TenantSpace(tenant, source, $"{slug}.uz");

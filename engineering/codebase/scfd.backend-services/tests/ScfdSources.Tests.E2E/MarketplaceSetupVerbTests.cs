@@ -12,6 +12,7 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Registration;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
 using WoW.Two.Sdk.Beta.Be.Scfd.Tenants;
 using WoW.Two.Sdk.Beta.Be.Meta;
+using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostSources.Enums;
 
 namespace ScfdSources.Tests.E2E;
 
@@ -108,16 +109,16 @@ public sealed class MarketplaceSetupVerbTests
         var afterClose = await ModesAsync(host);
 
         created.Exit.Should().Be(0, created.Error);
-        afterCreate.Collected.Should().HaveCount(3).And.OnlyContain(mode => mode == ModelProcessingMode.Manual, "OLX, Joymee and BirBir's collector");
-        afterCreate.Imports.Should().HaveCount(2).And.OnlyContain(mode => mode == ModelProcessingMode.Off, "imports keep their consent posture");
+        afterCreate.Collected.Should().HaveCount(3).And.OnlyContain(mode => mode == ModelProcessingModeType.Manual, "OLX, Joymee and BirBir's collector");
+        afterCreate.Imports.Should().HaveCount(2).And.OnlyContain(mode => mode == ModelProcessingModeType.Off, "imports keep their consent posture");
         opened.Exit.Should().Be(0, opened.Error);
-        afterOpen.Collected.Should().OnlyContain(mode => mode == ModelProcessingMode.Auto);
-        afterOpen.Imports.Should().OnlyContain(mode => mode == ModelProcessingMode.Off);
+        afterOpen.Collected.Should().OnlyContain(mode => mode == ModelProcessingModeType.Auto);
+        afterOpen.Imports.Should().OnlyContain(mode => mode == ModelProcessingModeType.Off);
         kept.Exit.Should().Be(0, kept.Error);
-        afterKeep.Collected.Should().OnlyContain(mode => mode == ModelProcessingMode.Auto, "no option leaves a source as it is");
+        afterKeep.Collected.Should().OnlyContain(mode => mode == ModelProcessingModeType.Auto, "no option leaves a source as it is");
         closed.Exit.Should().Be(0, closed.Error);
-        afterClose.Collected.Should().OnlyContain(mode => mode == ModelProcessingMode.Off);
-        afterClose.Imports.Should().OnlyContain(mode => mode == ModelProcessingMode.Off);
+        afterClose.Collected.Should().OnlyContain(mode => mode == ModelProcessingModeType.Off);
+        afterClose.Imports.Should().OnlyContain(mode => mode == ModelProcessingModeType.Off);
     }
 
     [Fact]
@@ -138,10 +139,10 @@ public sealed class MarketplaceSetupVerbTests
 
         var stillManual = await ModesAsync(host);
 
-        registered.Collected.Should().HaveCount(3).And.OnlyContain(mode => mode == ModelProcessingMode.Off);
-        opened.Collected.Should().OnlyContain(mode => mode == ModelProcessingMode.Auto, "--allow-ai works as model processing auto");
-        opened.Imports.Should().OnlyContain(mode => mode == ModelProcessingMode.Off);
-        stillManual.Collected.Should().OnlyContain(mode => mode == ModelProcessingMode.Manual, "the older switch never changes a source that is not closed");
+        registered.Collected.Should().HaveCount(3).And.OnlyContain(mode => mode == ModelProcessingModeType.Off);
+        opened.Collected.Should().OnlyContain(mode => mode == ModelProcessingModeType.Auto, "--allow-ai works as model processing auto");
+        opened.Imports.Should().OnlyContain(mode => mode == ModelProcessingModeType.Off);
+        stillManual.Collected.Should().OnlyContain(mode => mode == ModelProcessingModeType.Manual, "the older switch never changes a source that is not closed");
     }
 
     [Theory]
@@ -183,15 +184,15 @@ public sealed class MarketplaceSetupVerbTests
     }
 
     /// <summary>Reads the model-processing mode of the haven container's sources: the collected ones, and the import-only ones.</summary>
-    private static async Task<(IReadOnlyList<ModelProcessingMode> Collected, IReadOnlyList<ModelProcessingMode> Imports)> ModesAsync(WebApplication host)
+    private static async Task<(IReadOnlyList<ModelProcessingModeType> Collected, IReadOnlyList<ModelProcessingModeType> Imports)> ModesAsync(WebApplication host)
     {
         using var scope = host.Services.CreateScope();
         var registry = scope.ServiceProvider.GetRequiredService<IRegistrationBroker>();
         var tenant = Assert.IsType<Result<IReadOnlyList<TenantModel>>.Success>(await registry.ListTenantsAsync()).Value.Single(item => item.Slug == "haven");
         var sources = Assert.IsType<Result<IReadOnlyList<PostSourceModel>>.Success>(await registry.ListPostSourcesAsync()).Value;
 
-        return ([.. sources.Where(source => source.Family != PostSourceFamily.Manual).Select(source => source.ModelProcessing)],
-            [.. sources.Where(source => source.Family == PostSourceFamily.Manual).Select(source => source.ModelProcessing)]);
+        return ([.. sources.Where(source => source.Family != PostSourceFamily.Manual).Select(source => source.ModelProcessingModeType)],
+            [.. sources.Where(source => source.Family == PostSourceFamily.Manual).Select(source => source.ModelProcessingModeType)]);
     }
 
     private static JsonElement Last(string output) => JsonDocument.Parse(output.TrimEnd().Split('\n')[^1]).RootElement.Clone();

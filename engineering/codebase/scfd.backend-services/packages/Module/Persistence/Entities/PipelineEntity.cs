@@ -19,15 +19,15 @@ internal sealed class PipelineEntity
 
     public string? Name { get; set; }
 
-    public required PipelineState State { get; set; }
+    public required PipelineStatus Status { get; set; }
 
-    public PipelinePauseReason? PauseReason { get; set; }
+    public PipelinePauseReasonType? PauseReasonType { get; set; }
 
     public required DateTimeOffset StateSince { get; set; }
 
     public required bool IsPinned { get; set; }
 
-    public required AiMode AiMode { get; set; }
+    public required AiModeType AiModeType { get; set; }
 
     /// <summary>Gets or sets the jsonb per-run limits.</summary>
     public required string Limits { get; set; }

@@ -24,7 +24,7 @@ internal static class RunPlanner
         PostSourceModel source,
         IReadOnlyList<ISourceAdapter> adapters,
         IServiceProvider services,
-        WorkKind kind,
+        WorkType kind,
         DateTimeOffset now,
         Guid? scheduleId,
         DateTimeOffset? scheduledFor,
@@ -32,7 +32,7 @@ internal static class RunPlanner
         QueueOutcome? outcome = null)
     {
         await using (NpgsqlCommand gate = connection.Command(transaction,
-            "SELECT state FROM scfd.pipelines WHERE id = @id FOR UPDATE", ("id", pipeline.Id)))
+            "SELECT status FROM scfd.pipelines WHERE id = @id FOR UPDATE", ("id", pipeline.Id)))
         {
             if (await gate.ExecuteScalarAsync(ct) is not "active")
                 return Result<Guid>.Fail(AppErrorFactory.Conflict("The pipeline is not active."));
@@ -40,55 +40,55 @@ internal static class RunPlanner
 
         if (!source.IsTurnedOn)
             return Result<Guid>.Fail(PostSourceCatalogConstants.TurnedOff());
-        if (source.State != PostSourceState.Active || source.Permission is not (PostSourcePermission.Open or PostSourcePermission.Granted))
+        if (source.Status != PostSourceStatus.Active || source.Permission is not (PostSourcePermission.Open or PostSourcePermission.Granted))
             return Result<Guid>.Fail(AppErrorFactory.Forbidden("The source is not available for fetching."));
 
         var stage = StageOptions(pipeline, kind);
 
         if (stage?.IsDisabled is true)
             return Result<Guid>.Fail(AppErrorFactory.Conflict("This stage is disabled."));
-        if (kind == WorkKind.PostContentProcessing
+        if (kind == WorkType.PostContentProcessing
             && await CaptureProcessors.PreflightAsync(CaptureProcessors.Resolve(services, stage), source, stage!, ct,
                 automatic: scheduleId is not null) is { } processingError)
             return Result<Guid>.Fail(processingError);
 
         await using (NpgsqlCommand active = connection.Command(transaction,
-            "SELECT id FROM scfd.runs WHERE pipeline_id = @pipeline AND kind = @kind AND status IN ('queued','running','paused')",
-            ("pipeline", pipeline.Id), ("kind", SnakeCaseEnum<WorkKind>.ToText(kind))))
+            "SELECT id FROM scfd.runs WHERE pipeline_id = @pipeline AND type = @kind AND status IN ('queued','running','paused')",
+            ("pipeline", pipeline.Id), ("kind", SnakeCaseEnum<WorkType>.ToText(kind))))
         {
             if (await active.ExecuteScalarAsync(ct) is Guid existing)
                 return Result<Guid>.Ok(existing);
         }
 
         ISourceAdapter? adapter = adapters.LastOrDefault(candidate => candidate.CanServe(source));
-        AdapterDescriptor descriptor = adapter?.Describe(source) ?? new AdapterDescriptor { Steps = [], Plans = new Dictionary<WorkKind, IReadOnlyList<string>>() };
+        AdapterDescriptor descriptor = adapter?.Describe(source) ?? new AdapterDescriptor { Steps = [], Plans = new Dictionary<WorkType, IReadOnlyList<string>>() };
 
         if (PostSourceAddress.Resolve(source, descriptor) is null)
             return Result<Guid>.Fail(AppErrorFactory.Validation("The adapter's source address is invalid."));
 
         var steps = StageSteps(descriptor, kind);
-        if (kind == WorkKind.PostContentProcessing)
+        if (kind == WorkType.PostContentProcessing)
             descriptor = descriptor with
             {
-                Steps = [.. descriptor.Steps, new StepDescriptor { Key = PostgresProcessingRepository.Step, Role = StepRole.Extract }],
+                Steps = [.. descriptor.Steps, new StepDescriptor { Key = PostgresProcessingRepository.Step, RoleType = StepRoleType.Extract }],
             };
-        var catalog = kind == WorkKind.PostPreviewCapture ? DiscoverySection(adapter, source, pipeline.Scope) : null;
-        bool available = steps.Count > 0 && (kind != WorkKind.PostPreviewCapture || catalog is not null);
+        var catalog = kind == WorkType.PostPreviewCapture ? DiscoverySection(adapter, source, pipeline.Scope) : null;
+        bool available = steps.Count > 0 && (kind != WorkType.PostPreviewCapture || catalog is not null);
 
         // A scheduled Post FollowUp Capture slot with nothing due queues no run, so a 15 s cadence does not fill a pipeline's run lists with
         // no_items runs; the scheduler passes the slot without stamping it. A Post FollowUp Capture that fails at queue time still records its
         // failure, and a manual Post FollowUp Capture still records no_items.
-        if (kind == WorkKind.PostFollowUpCapture && scheduleId is not null && available
+        if (kind == WorkType.PostFollowUpCapture && scheduleId is not null && available
             && !await PostgresDiscoveryRepository.HasAnyDueAsync(connection, transaction, pipeline, source, now, ct))
             return Result<Guid>.Fail(AppErrorFactory.Conflict("Nothing is due to collect."));
         // A scheduled Post Content Processing slot with no reading to process passes the same way; a run started by hand still
         // records no_items.
-        if (kind == WorkKind.PostContentProcessing && scheduleId is not null && available
+        if (kind == WorkType.PostContentProcessing && scheduleId is not null && available
             && !await PostgresProcessingRepository.HasAnyDueAsync(connection, transaction, pipeline, source, stage!, now, ct))
             return Result<Guid>.Fail(AppErrorFactory.Conflict("Nothing is due to process."));
 
         string? initialTarget = null;
-        if (available && kind is not (WorkKind.Check or WorkKind.Refresh or WorkKind.PostFollowUpCapture or WorkKind.PostContentProcessing))
+        if (available && kind is not (WorkType.Check or WorkType.Refresh or WorkType.PostFollowUpCapture or WorkType.PostContentProcessing))
         {
             initialTarget = catalog?.Url ?? pipeline.Scope.Url
                 ?? descriptor.SourceUrl ?? $"https://{source.Handle}/{(steps[0] == "enumerate" ? "sitemap.xml" : "")}";
@@ -111,11 +111,11 @@ internal static class RunPlanner
         // A full or new walk ends at the catalog's end, a page with nothing new, or its byte and time budgets, so the pipeline's
         // request budget does not cut it; a Post FollowUp Capture run's requests follow its batch, so the pipeline's request budget does not bind
         // it either. The engine's own request default still bounds both.
-        bool wholeWalk = stage?.Walk is DiscoveryWalk.Full or DiscoveryWalk.New;
+        bool wholeWalk = stage?.WalkType is DiscoveryWalkType.Full or DiscoveryWalkType.New;
         var limits = kind switch
         {
-            WorkKind.PostPreviewCapture => pipeline.Limits with { MaxPages = null, MaxRequests = wholeWalk ? null : pipeline.Limits.MaxRequests },
-            WorkKind.PostFollowUpCapture => pipeline.Limits with { MaxItems = stage!.BatchSize, MaxRequests = null },
+            WorkType.PostPreviewCapture => pipeline.Limits with { MaxPages = null, MaxRequests = wholeWalk ? null : pipeline.Limits.MaxRequests },
+            WorkType.PostFollowUpCapture => pipeline.Limits with { MaxItems = stage!.BatchSize, MaxRequests = null },
             _ => pipeline.Limits,
         };
         if (adapter is IPostSourceRunLimitsResolver resolver)
@@ -126,24 +126,24 @@ internal static class RunPlanner
 
         var frozen = new FrozenRun(pipeline with { Limits = limits }, source, adapter?.Key ?? "unavailable", descriptor)
         {
-            Kind = kind, Stage = stage,
-            CatalogEntry = kind == WorkKind.PostPreviewCapture && initialTarget is not null ? PostgresDiscoveryRepository.Address(initialTarget) : null,
+            Type = kind, Stage = stage,
+            CatalogEntry = kind == WorkType.PostPreviewCapture && initialTarget is not null ? PostgresDiscoveryRepository.Address(initialTarget) : null,
         };
         Guid runId = Guid.CreateVersion7(now);
         int inserted = await connection.ExecuteAsync(transaction,
             """
-            INSERT INTO scfd.runs(id,pipeline_id,schedule_id,kind,trigger,scheduled_for,frozen,status,steps,
-                queued_at,finished_at,fetch_outcome,completion_reason,message,new_posts)
+            INSERT INTO scfd.runs(id,pipeline_id,schedule_id,type,trigger_type,scheduled_for,frozen,status,steps,
+                queued_at,finished_at,fetch_outcome_type,completion_reason_type,message,new_posts)
             VALUES(@id,@pipeline,@schedule,@kind,@trigger,@slot,@frozen::jsonb,@status,@steps::jsonb,@now,
                 @finished,@outcome,@reason,@message,0)
-            ON CONFLICT (pipeline_id,kind,scheduled_for) DO NOTHING
+            ON CONFLICT (pipeline_id,type,scheduled_for) DO NOTHING
             """, ct,
             ("id", runId), ("pipeline", pipeline.Id), ("schedule", scheduleId),
-            ("kind", SnakeCaseEnum<WorkKind>.ToText(kind)), ("trigger", SnakeCaseEnum<RunTrigger>.ToText(scheduleId is null ? RunTrigger.Manual : RunTrigger.Schedule)),
+            ("kind", SnakeCaseEnum<WorkType>.ToText(kind)), ("trigger", SnakeCaseEnum<RunTriggerType>.ToText(scheduleId is null ? RunTriggerType.Manual : RunTriggerType.Schedule)),
             ("slot", scheduledFor ?? now), ("frozen", StoreJson.Write(frozen)), ("status", available ? "queued" : "failed"),
             ("steps", StoreJson.Write(steps)), ("now", now), ("finished", available ? null : now),
             ("outcome", available ? null : "capability_unavailable"), ("reason", available ? null : "source_outcome"),
-            ("message", available ? null : kind == WorkKind.PostPreviewCapture && catalog is null
+            ("message", available ? null : kind == WorkType.PostPreviewCapture && catalog is null
                 ? "This pipeline has no published discovery catalog." : "No registered adapter offers this work kind."));
         if (outcome is not null)
         {
@@ -152,8 +152,8 @@ internal static class RunPlanner
         }
 
         await using (NpgsqlCommand actual = connection.Command(transaction,
-            "SELECT id FROM scfd.runs WHERE pipeline_id=@pipeline AND kind=@kind AND scheduled_for=@slot",
-            ("pipeline", pipeline.Id), ("kind", SnakeCaseEnum<WorkKind>.ToText(kind)), ("slot", scheduledFor ?? now)))
+            "SELECT id FROM scfd.runs WHERE pipeline_id=@pipeline AND type=@kind AND scheduled_for=@slot",
+            ("pipeline", pipeline.Id), ("kind", SnakeCaseEnum<WorkType>.ToText(kind)), ("slot", scheduledFor ?? now)))
         {
             runId = (Guid)(await actual.ExecuteScalarAsync(ct))!;
         }
@@ -161,20 +161,20 @@ internal static class RunPlanner
         if (!available)
             return Result<Guid>.Ok(runId);
 
-        if (kind == WorkKind.PostPreviewCapture)
+        if (kind == WorkType.PostPreviewCapture)
         {
             await PostgresDiscoveryRepository.SeedCatalogAsync(connection, transaction, frozen, runId, steps[0], frozen.CatalogEntry!,
                 restart: wholeWalk, now, ct);
         }
-        else if (kind == WorkKind.PostFollowUpCapture)
+        else if (kind == WorkType.PostFollowUpCapture)
         {
             await PostgresDiscoveryRepository.SeedDetailsAsync(connection, transaction, frozen, runId, steps[0], now, ct);
         }
-        else if (kind == WorkKind.PostContentProcessing)
+        else if (kind == WorkType.PostContentProcessing)
         {
             await PostgresProcessingRepository.SeedAsync(connection, transaction, frozen, runId, now, ct);
         }
-        else if (kind is WorkKind.Check or WorkKind.Refresh)
+        else if (kind is WorkType.Check or WorkType.Refresh)
         {
             var links = new List<(Guid Id, string Url, string ExternalKey)>();
             await using (NpgsqlCommand known = connection.Command(transaction,
@@ -184,7 +184,7 @@ internal static class RunPlanner
                   AND (@refresh OR s.next_check_at IS NULL OR s.next_check_at<=@now)
                   AND l.check_capability <> 'none'
                 ORDER BY s.next_check_at NULLS FIRST,l.id LIMIT @limit
-                """, ("source", source.Id), ("refresh", kind == WorkKind.Refresh),
+                """, ("source", source.Id), ("refresh", kind == WorkType.Refresh),
                 ("now", now), ("limit", pipeline.Limits.MaxProbes ?? pipeline.Limits.MaxItems ?? 2000)))
             {
                 await using NpgsqlDataReader reader = await known.ExecuteReaderAsync(ct);
@@ -208,30 +208,30 @@ internal static class RunPlanner
 
         await connection.ExecuteAsync(transaction,
             """
-            UPDATE scfd.runs SET status='completed',completion_reason=@reason,finished_at=@now
+            UPDATE scfd.runs SET status='completed',completion_reason_type=@reason,finished_at=@now
             WHERE id=@id AND NOT EXISTS(SELECT 1 FROM scfd.work_item WHERE run_id=@id)
-            """, ct, ("id", runId), ("now", now), ("reason", SnakeCaseEnum<RunReason>.ToText(RunReason.NoItems)));
+            """, ct, ("id", runId), ("now", now), ("reason", SnakeCaseEnum<RunReasonType>.ToText(RunReasonType.NoItems)));
 
         return Result<Guid>.Ok(runId);
     }
 
-    internal static PipelineStageOptions? StageOptions(PipelineModel pipeline, WorkKind kind) =>
-        pipeline.Schedules.FirstOrDefault(row => row.Kind == kind)?.Stage ?? kind switch
+    internal static PipelineStageOptions? StageOptions(PipelineModel pipeline, WorkType kind) =>
+        pipeline.Schedules.FirstOrDefault(row => row.Type == kind)?.Stage ?? kind switch
         {
-            WorkKind.PostPreviewCapture => new PipelineStageOptions { BatchSize = pipeline.Limits.MaxPages ?? 10 },
-            WorkKind.PostFollowUpCapture => new PipelineStageOptions { BatchSize = Math.Min(pipeline.Limits.MaxItems ?? 50, PipelineConstants.MaxPostFollowUpCaptureBatch) },
-            WorkKind.PostContentProcessing => new PipelineStageOptions { BatchSize = 50 },
+            WorkType.PostPreviewCapture => new PipelineStageOptions { BatchSize = pipeline.Limits.MaxPages ?? 10 },
+            WorkType.PostFollowUpCapture => new PipelineStageOptions { BatchSize = Math.Min(pipeline.Limits.MaxItems ?? 50, PipelineConstants.MaxPostFollowUpCaptureBatch) },
+            WorkType.PostContentProcessing => new PipelineStageOptions { BatchSize = 50 },
             _ => null,
         };
 
-    internal static IReadOnlyList<string> StageSteps(AdapterDescriptor descriptor, WorkKind kind) => kind switch
+    internal static IReadOnlyList<string> StageSteps(AdapterDescriptor descriptor, WorkType kind) => kind switch
     {
-        WorkKind.PostPreviewCapture => (descriptor.Plans.GetValueOrDefault(WorkKind.PostPreviewCapture)
-            ?? descriptor.Plans.GetValueOrDefault(WorkKind.Capture) ?? [])
-            .Where(key => descriptor.Steps.Any(step => step.Key == key && step.Role == StepRole.Enumerate)).ToArray(),
-        WorkKind.PostFollowUpCapture => descriptor.Steps.Where(step => step.Role == StepRole.Detail && !step.IsOptional)
+        WorkType.PostPreviewCapture => (descriptor.Plans.GetValueOrDefault(WorkType.PostPreviewCapture)
+            ?? descriptor.Plans.GetValueOrDefault(WorkType.Capture) ?? [])
+            .Where(key => descriptor.Steps.Any(step => step.Key == key && step.RoleType == StepRoleType.Enumerate)).ToArray(),
+        WorkType.PostFollowUpCapture => descriptor.Steps.Where(step => step.RoleType == StepRoleType.Detail && !step.IsOptional)
             .Select(step => step.Key).Take(1).ToArray(),
-        WorkKind.PostContentProcessing => [PostgresProcessingRepository.Step],
+        WorkType.PostContentProcessing => [PostgresProcessingRepository.Step],
         _ => descriptor.Plans.GetValueOrDefault(kind) ?? [],
     };
 
@@ -262,7 +262,7 @@ internal static class RunPlanner
         return !scope.IsRestrictedToPath && uri.IsDefaultPort;
     }
 
-    internal static async Task<EnqueueResult> EnqueueAsync(
+    internal static async Task<EnqueueResultType> EnqueueAsync(
         NpgsqlConnection connection,
         NpgsqlTransaction transaction,
         FrozenRun frozen,
@@ -275,15 +275,15 @@ internal static class RunPlanner
         var postSourceAddress = PostSourceAddress.Resolve(frozen.PostSource, frozen.Adapter);
 
         if (step is null || postSourceAddress is null
-            || (frozen.Kind != WorkKind.PostContentProcessing && !IsInScope(target.Target, frozen.PostSource, frozen.Pipeline.Scope, frozen.Adapter)))
-            return EnqueueResult.Skipped;
+            || (frozen.Type != WorkType.PostContentProcessing && !IsInScope(target.Target, frozen.PostSource, frozen.Pipeline.Scope, frozen.Adapter)))
+            return EnqueueResultType.Skipped;
 
         frozen.Pipeline.Steps.TryGetValue(step.Key, out StepOverride? change);
 
         if (step.IsOptional && change?.IsEnabled != true)
-            return EnqueueResult.Skipped;
+            return EnqueueResultType.Skipped;
 
-        string address = frozen.Kind == WorkKind.PostContentProcessing ? target.Target : PostgresDiscoveryRepository.Address(target.Target);
+        string address = frozen.Type == WorkType.PostContentProcessing ? target.Target : PostgresDiscoveryRepository.Address(target.Target);
         if (frozen.Pipeline.Limits.MaxPages is { } pageLimit && PageSteps(frozen) is var pageSteps
             && pageSteps.Contains(step.Key, StringComparer.Ordinal))
         {
@@ -296,16 +296,16 @@ internal static class RunPlanner
             int admitted = (int)(await count.ExecuteScalarAsync(ct))!;
 
             if (admitted < 0)
-                return EnqueueResult.Skipped;
+                return EnqueueResultType.Skipped;
             if (admitted >= pageLimit)
-                return EnqueueResult.PageLimit;
+                return EnqueueResultType.PageLimit;
         }
         StepCapabilityPolicy? policy = frozen.PostSource.CapabilityPolicy.Steps.GetValueOrDefault(step.Key);
-        string lane = frozen.Kind == WorkKind.PostContentProcessing ? PostgresProcessingRepository.Step
+        string lane = frozen.Type == WorkType.PostContentProcessing ? PostgresProcessingRepository.Step
             : change?.Lane ?? policy?.Lane ?? frozen.PostSource.CapabilityPolicy.Defaults?.Lane ?? step.Lane;
         // A Post Preview Capture or Post FollowUp Capture stage that sets its own gap, or fetches in parallel, paces its requests itself: the plan carries it,
         // so work already queued keeps the pacing it was queued with.
-        StepRequirements requirements = frozen.Kind is WorkKind.PostPreviewCapture or WorkKind.PostFollowUpCapture
+        StepRequirements requirements = frozen.Type is WorkType.PostPreviewCapture or WorkType.PostFollowUpCapture
             && frozen.Stage is { } tuned && (tuned.GapMs is not null || tuned.Parallel > 1)
             ? step.Requires with { Pace = new() { Gap = tuned.GapMs is { } gapMs ? TimeSpan.FromMilliseconds(gapMs) : null } }
             : step.Requires;
@@ -325,9 +325,9 @@ internal static class RunPlanner
             """, ct, ("id", Guid.CreateVersion7(now)), ("run", runId),
             ("pipeline", frozen.Pipeline.Id), ("host", plan.HostKey), ("step", step.Key), ("lane", lane),
             ("plan", StoreJson.Write(plan)), ("target", address),
-            ("payload", target.Payload?.GetRawText()), ("priority", (short)(target.Priority ?? WorkPriority.Fresh)), ("now", now));
+            ("payload", target.Payload?.GetRawText()), ("priority", (short)(target.PriorityLevel ?? WorkPriorityLevel.Fresh)), ("now", now));
 
-        return added == 0 ? EnqueueResult.Skipped : EnqueueResult.Enqueued;
+        return added == 0 ? EnqueueResultType.Skipped : EnqueueResultType.Enqueued;
     }
 
     /// <summary>Names the steps whose pages count against <see cref="PipelineLimits.MaxPages"/>.</summary>
@@ -336,10 +336,10 @@ internal static class RunPlanner
     /// listing pages only.</remarks>
     internal static string[] PageSteps(FrozenRun frozen)
     {
-        IReadOnlyList<string> plan = frozen.Adapter.Plans.GetValueOrDefault(frozen.Kind) ?? [];
-        bool readsListings = frozen.Adapter.Steps.Any(step => step.Role == StepRole.Enumerate && plan.Contains(step.Key));
+        IReadOnlyList<string> plan = frozen.Adapter.Plans.GetValueOrDefault(frozen.Type) ?? [];
+        bool readsListings = frozen.Adapter.Steps.Any(step => step.RoleType == StepRoleType.Enumerate && plan.Contains(step.Key));
         return [.. frozen.Adapter.Steps
-            .Where(step => step.Role == StepRole.Enumerate || (readsListings && step.Role == StepRole.Detail))
+            .Where(step => step.RoleType == StepRoleType.Enumerate || (readsListings && step.RoleType == StepRoleType.Detail))
             .Select(step => step.Key)];
     }
 
@@ -370,7 +370,7 @@ internal static class RunPlanner
         if (targets.Count < 2)
             return targets;
 
-        var detailSteps = frozen.Adapter.Steps.Where(step => step.Role == StepRole.Detail).Select(step => step.Key)
+        var detailSteps = frozen.Adapter.Steps.Where(step => step.RoleType == StepRoleType.Detail).Select(step => step.Key)
             .ToHashSet(StringComparer.Ordinal);
         string?[] addresses = [.. targets.Select(target => detailSteps.Contains(target.StepKey) ? TryAddress(target.Target) : null)];
 
@@ -396,12 +396,12 @@ internal static class RunPlanner
     /// <param name="now">The clock's time.</param>
     internal static TimeSpan RecentReadWindow(FrozenRun frozen, DateTimeOffset now)
     {
-        ScheduleModel? schedule = frozen.Pipeline.Schedules.FirstOrDefault(row => row.Kind == frozen.Kind)
-            ?? frozen.Pipeline.Schedules.FirstOrDefault(row => row.Kind == WorkKind.Capture);
+        ScheduleModel? schedule = frozen.Pipeline.Schedules.FirstOrDefault(row => row.Type == frozen.Type)
+            ?? frozen.Pipeline.Schedules.FirstOrDefault(row => row.Type == WorkType.Capture);
 
         if (schedule is null)
             return DefaultRecentRead;
-        if (schedule.Mode == ScheduleMode.Cron)
+        if (schedule.ModeType == ScheduleModeType.Cron)
         {
             try
             {
@@ -443,7 +443,7 @@ internal static class RunPlanner
         var known = new Dictionary<string, DateTimeOffset?>(StringComparer.Ordinal);
         await using NpgsqlCommand command = connection.Command(transaction,
             """
-            SELECT l.external_key,l.url,l.url_key,l.state,s.last_seen_at
+            SELECT l.external_key,l.url,l.url_key,l.status,s.last_seen_at
             FROM scfd.post_links l LEFT JOIN scfd.link_schedule s ON s.link_id=l.id
             WHERE l.post_source_id=@source
               AND (l.external_key=ANY(@addresses) OR l.url_key=ANY(@keys))
@@ -469,7 +469,7 @@ internal static class RunPlanner
         return known;
     }
 
-    internal enum EnqueueResult { Skipped, Enqueued, PageLimit }
+    internal enum EnqueueResultType { Skipped, Enqueued, PageLimit }
 
     /// <summary>Reports to a <see cref="QueueAsync"/> caller whether the call inserted a run or reused one.</summary>
     internal sealed class QueueOutcome

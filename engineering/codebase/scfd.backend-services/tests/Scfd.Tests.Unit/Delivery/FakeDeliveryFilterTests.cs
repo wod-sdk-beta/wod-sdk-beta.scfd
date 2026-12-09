@@ -10,6 +10,7 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Pipelines;
 using WoW.Two.Sdk.Beta.Be.Scfd.Posts;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources.Readers;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
+using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostSources.Enums;
 using WoW.Two.Sdk.Beta.Be.Scfd.Steps;
 using WoW.Two.Sdk.Beta.Be.Scfd.Tenants;
 using WoW.Two.Sdk.Beta.Be.Scfd.Testing.Delivery;
@@ -85,7 +86,7 @@ public sealed class FakeDeliveryFilterTests
         var changed = capture with { ContentProjection = "Concert instead", CapturedAtUtc = host.Clock.GetUtcNow() };
         Value(await host.Posts.SaveCaptureAsync(host.PostSource, null, changed, Envelope("Concert")));
         Value(await host.Posts.ObserveLinkAsync(host.PostSource,
-            new LinkObservation { ExternalKey = capture.ExternalKey, Signal = LinkSignal.StrongNegative, Reason = "direct_410", HttpStatus = 410 }));
+            new LinkObservation { ExternalKey = capture.ExternalKey, SignalType = LinkSignalType.StrongNegative, Reason = "direct_410", HttpStatus = 410 }));
         host.Clock.Advance(TimeSpan.FromHours(1));
         Value(await host.Posts.SaveCaptureAsync(host.PostSource, null, changed with { CapturedAtUtc = host.Clock.GetUtcNow() }, Envelope("Concert")));
         var survivor = Value(await SaveAsync(host, "survivor", "Another concert"));
@@ -98,7 +99,7 @@ public sealed class FakeDeliveryFilterTests
             DeliveryEventType.LinkState, DeliveryEventType.PostMerged);
         page.Data.Should().OnlyContain(item => item.PostId == known.Post.Id);
         page.Data[1].Data!.Value.GetProperty("base").GetProperty("title").GetString().Should().Be("Concert");
-        page.Data[2].Data!.Value.GetProperty("state").GetString().Should().Be("gone");
+        page.Data[2].Data!.Value.GetProperty("status").GetString().Should().Be("gone");
         page.Data[3].Data!.Value.GetProperty("mergedInto").GetGuid().Should().Be(survivor.Post.Id);
     }
 
@@ -147,13 +148,13 @@ public sealed class FakeDeliveryFilterTests
         var tenant = Value(await registry.RegisterTenantAsync(new TenantRegistration { Slug = "events", Name = "Events" }));
         var source = Value(await registry.DeclarePostSourceAsync(new PostSourceRegistration
         {
-            Family = PostSourceFamily.Site, PostPublisherId = await registry.PublisherIdAsync("fixture.example"), Handle = "fixture.example",
-            Posture = PostSourcePosture.OwnFetch,
+            Spec = PostSourceSpecs.FromLegacy(PostSourceFamily.Site, "fixture.example"),
+            PostPublisherId = await registry.PublisherIdAsync("fixture.example"),
         }));
         var pipeline = Value(await registry.DeclarePipelineAsync(new PipelineDeclaration
         {
             PostSourceId = source.Id,
-            Schedules = [new ScheduleDeclaration { Kind = WorkKind.Capture, Mode = ScheduleMode.Interval, Every = TimeSpan.FromHours(1) }],
+            Schedules = [new ScheduleDeclaration { Type = WorkType.Capture, ModeType = ScheduleModeType.Interval, Every = TimeSpan.FromHours(1) }],
         }));
         var posts = new FakePostBroker(registry, clock);
         return new Context(tenant.Id, source.Id, pipeline.Id, clock, posts, new FakeDeliveryBroker(posts, registry, clock, filters));
@@ -169,7 +170,7 @@ public sealed class FakeDeliveryFilterTests
     };
     private static PostEnvelope Envelope(string title) => new()
     {
-        Kind = PostKind.Event, Title = title, Text = title, Extraction = new ExtractionStamp { NormVersion = "test@1", RulesVersion = "test@1" },
+        Type = PostType.Event, Title = title, Text = title, Extraction = new ExtractionStamp { NormVersion = "test@1", RulesVersion = "test@1" },
     };
     private static SubscriptionDeclaration Declaration(Context host) => new()
     {

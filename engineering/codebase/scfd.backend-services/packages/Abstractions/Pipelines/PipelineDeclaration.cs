@@ -23,7 +23,7 @@ public sealed record PipelineDeclaration
     public PipelineLimits Limits { get; init; } = new();
 
     /// <summary>Gets the AI switch.</summary>
-    public AiMode Ai { get; init; } = AiMode.Off;
+    public AiModeType AiModeType { get; init; } = AiModeType.Off;
 
     /// <summary>Gets whether the pipeline keeps running with no subscriber.</summary>
     public bool IsPinned { get; init; }

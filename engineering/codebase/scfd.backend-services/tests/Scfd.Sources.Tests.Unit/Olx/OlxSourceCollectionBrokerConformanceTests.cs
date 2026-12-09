@@ -27,5 +27,5 @@ public sealed class OlxSourceCollectionBrokerConformanceTests : SourceCollection
 
     protected override Uri ItemUrl => OlxPages.Ad;
 
-    protected override void AnswerEveryRead(FetchOutcome outcome, TimeSpan? retryAfter = null) => pages.AnswerEveryRead(outcome, retryAfter);
+    protected override void AnswerEveryRead(FetchOutcomeType outcome, TimeSpan? retryAfter = null) => pages.AnswerEveryRead(outcome, retryAfter);
 }

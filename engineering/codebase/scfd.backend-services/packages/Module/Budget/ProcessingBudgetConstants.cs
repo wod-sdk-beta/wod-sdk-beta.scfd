@@ -7,6 +7,6 @@ public static class ProcessingBudgetConstants
     public const string SectionName = "Scfd:Processing:Budget";
 
     /// <summary>The camelCase reason a gated pass stores, or a stage reports, in place of a model call when the guard is at
-    /// <see cref="BudgetState.Hard"/>; it is the text of the AI failure reason <c>BudgetExhausted</c>.</summary>
+    /// <see cref="BudgetStatus.Hard"/>; it is the text of the AI failure reason <c>BudgetExhausted</c>.</summary>
     public const string ExhaustedReason = "budgetExhausted";
 }

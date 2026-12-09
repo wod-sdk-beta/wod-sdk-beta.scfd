@@ -63,27 +63,27 @@ public sealed class FakePostBroker(IRegistrationBroker registry, TimeProvider? c
                 var postId = candidates.Length == 1 ? candidates[0] : Guid.CreateVersion7(now);
                 isNewPost = !posts.ContainsKey(postId);
                 if (isNewPost)
-                    posts[postId] = new PostModel { Id = postId, State = PostState.Live, Revision = 1,
+                    posts[postId] = new PostModel { Id = postId, Status = PostStatus.Live, Revision = 1,
                         Base = envelope, FirstSeenAtUtc = now, LastUpdatedAtUtc = now };
                 entry = new LinkEntry { Id = Guid.CreateVersion7(now), PostId = postId, PostSourceId = postSourceId, Key = capture.ExternalKey,
-                    Url = capture.Url, State = LinkState.Live, StateSince = now, Role = capture.Role, Envelope = envelope, Authority = source.Authority, IsCheckable = source.CheckPolicy != "none",
+                    Url = capture.Url, Status = LinkStatus.Live, StateSince = now, RoleType = capture.RoleType, Envelope = envelope, Authority = source.Authority, IsCheckable = source.CheckPolicy != "none",
                     FirstSeen = now, FirstRun = runId };
                 links.Add(entry.Id, entry);
             }
 
             if ((entry.At is { } at && capture.CapturedAtUtc < at)
-                || (entry.State is LinkState.Suspect or LinkState.Gone && capture.CapturedAtUtc <= entry.StateSince))
+                || (entry.Status is LinkStatus.Suspect or LinkStatus.Gone && capture.CapturedAtUtc <= entry.StateSince))
                 return Result<CaptureSaveResult>.Ok(new CaptureSaveResult { Post = Read(entry.PostId), LinkId = entry.Id, IsUpdated = false });
 
             var changed = entry.Hash != hash;
-            var restored = entry.State is LinkState.Suspect or LinkState.Gone;
+            var restored = entry.Status is LinkStatus.Suspect or LinkStatus.Gone;
             Guid? captureId = null;
             if (changed)
             {
                 captureId = Guid.CreateVersion7(now); entry.CaptureId = captureId; entry.At = capture.CapturedAtUtc;
                 entry.Hash = hash; entry.Envelope = envelope; entry.Origin = capture.OriginKey; entry.Url = capture.Url;
             }
-            if (restored) { entry.State = LinkState.Relisted; entry.StateSince = now; }
+            if (restored) { entry.Status = LinkStatus.Relisted; entry.StateSince = now; }
             entry.Missing = 0;
             if (entry.LastSeen is null || entry.LastSeen < capture.CapturedAtUtc) entry.LastSeen = capture.CapturedAtUtc;
             if (entry.NextCheck is null || entry.NextCheck < capture.CapturedAtUtc.AddHours(6))
@@ -102,7 +102,7 @@ public sealed class FakePostBroker(IRegistrationBroker registry, TimeProvider? c
     public async Task<Result<PostModel>> ObserveLinkAsync(Guid postSourceId, LinkObservation observation, Guid? runId = null, CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        if (!Enum.IsDefined(observation.Signal) || !Reasons.Contains(observation.Reason)) return Invalid<PostModel>("Invalid observation.");
+        if (!Enum.IsDefined(observation.SignalType) || !Reasons.Contains(observation.Reason)) return Invalid<PostModel>("Invalid observation.");
 
         var postSourceResult = await registry.GetPostSourceAsync(postSourceId, cancellationToken);
 
@@ -112,30 +112,30 @@ public sealed class FakePostBroker(IRegistrationBroker registry, TimeProvider? c
 
             if (entry is null) return Missing<PostModel>("Link not found in the source.");
             if (!IsValidRun(runId, postSourceId)) return Invalid<PostModel>("The run must belong to its source.");
-            if (observation.Signal != LinkSignal.Present && (!entry.IsCheckable || postSourceResult is not Result<PostSourceModel>.Success { Value.State: PostSourceState.Active }))
+            if (observation.SignalType != LinkSignalType.Present && (!entry.IsCheckable || postSourceResult is not Result<PostSourceModel>.Success { Value.Status: PostSourceStatus.Active }))
                 return Result<PostModel>.Ok(Read(entry.PostId));
             if (runId is { } run && !observed.Add((entry.Id, run))) return Result<PostModel>.Ok(Read(entry.PostId));
 
             entry.CheckedAt = time.GetUtcNow();
             entry.NextCheck = entry.CheckedAt.Value.AddHours(6);
             entry.CheckCount++;
-            entry.Outcome = observation.Signal;
+            entry.OutcomeType = observation.SignalType;
             entry.CheckHttpStatus = observation.HttpStatus;
             entry.CheckRunId = runId;
-            if (observation.Signal == LinkSignal.Present) entry.LastSeen = entry.CheckedAt;
-            entry.Missing = observation.Signal == LinkSignal.Present ? 0 : entry.Missing + 1;
-            var next = observation.Signal switch
+            if (observation.SignalType == LinkSignalType.Present) entry.LastSeen = entry.CheckedAt;
+            entry.Missing = observation.SignalType == LinkSignalType.Present ? 0 : entry.Missing + 1;
+            var next = observation.SignalType switch
             {
-                LinkSignal.Present when entry.State == LinkState.Gone => LinkState.Relisted,
-                LinkSignal.Present => LinkState.Live,
-                LinkSignal.StrongNegative when observation.Reason is "direct_410" or "compliance_delete" or "delete_update" => LinkState.Gone,
-                LinkSignal.StrongNegative when entry.Missing >= 2 => LinkState.Gone,
-                _ when entry.State == LinkState.Gone => LinkState.Gone,
-                _ => LinkState.Suspect,
+                LinkSignalType.Present when entry.Status == LinkStatus.Gone => LinkStatus.Relisted,
+                LinkSignalType.Present => LinkStatus.Live,
+                LinkSignalType.StrongNegative when observation.Reason is "direct_410" or "compliance_delete" or "delete_update" => LinkStatus.Gone,
+                LinkSignalType.StrongNegative when entry.Missing >= 2 => LinkStatus.Gone,
+                _ when entry.Status == LinkStatus.Gone => LinkStatus.Gone,
+                _ => LinkStatus.Suspect,
             };
-            if (entry.State != next)
+            if (entry.Status != next)
             {
-                entry.State = next; entry.StateSince = time.GetUtcNow(); Resolve(entry.PostId, true);
+                entry.Status = next; entry.StateSince = time.GetUtcNow(); Resolve(entry.PostId, true);
                 Updated?.Invoke(Read(entry.PostId), DeliveryEventType.LinkState, runId, entry.Id);
             }
 
@@ -210,7 +210,7 @@ public sealed class FakePostBroker(IRegistrationBroker registry, TimeProvider? c
     /// <summary>Gets the links with when each was first seen and the run of its first capture.</summary>
     internal IReadOnlyList<LinkView> Links() => [.. links.Values
         .Select(link => new LinkView(link.Id, link.PostId, link.PostSourceId, link.Url, link.FirstSeen, link.FirstRun,
-            link.State == LinkState.Gone ? link.StateSince : null))];
+            link.Status == LinkStatus.Gone ? link.StateSince : null))];
 
     /// <summary>Gets a post as stored, or null when the fake holds none.</summary>
     internal PostModel? Find(Guid postId) => posts.TryGetValue(postId, out var post) ? post : null;
@@ -223,9 +223,9 @@ public sealed class FakePostBroker(IRegistrationBroker registry, TimeProvider? c
 
     private PostModel Read(Guid id) => posts[id] with { Links = links.Values.Where(link => link.PostId == id).Select(link => new PostLinkModel
     {
-        Id = link.Id, PostSourceId = link.PostSourceId, ExternalKey = link.Key, Url = link.Url, State = link.State, Role = link.Role, CaptureId = link.CaptureId, CapturedAtUtc = link.At,
+        Id = link.Id, PostSourceId = link.PostSourceId, ExternalKey = link.Key, Url = link.Url, Status = link.Status, RoleType = link.RoleType, CaptureId = link.CaptureId, CapturedAtUtc = link.At,
         LastCheckedAtUtc = link.CheckedAt, LastSeenAtUtc = link.LastSeen, NextCheckEligibleAtUtc = link.NextCheck,
-        LastCheckOutcome = link.Outcome, LastCheckHttpStatus = link.CheckHttpStatus,
+        LastCheckOutcomeType = link.OutcomeType, LastCheckHttpStatus = link.CheckHttpStatus,
         LastCheckRunId = link.CheckRunId, CheckCount = link.CheckCount,
         SourceFields = link.Envelope.Extras.TryGetValue("source", out var native) ? native : null,
     }).ToArray() };
@@ -264,7 +264,7 @@ public sealed class FakePostBroker(IRegistrationBroker registry, TimeProvider? c
     private void Resolve(Guid postId, bool bump)
     {
         var before = posts[postId].Base;
-        var rows = links.Values.Where(link => link.PostId == postId).OrderBy(link => link.State is LinkState.Live or LinkState.Relisted ? 0 : 1)
+        var rows = links.Values.Where(link => link.PostId == postId).OrderBy(link => link.Status is LinkStatus.Live or LinkStatus.Relisted ? 0 : 1)
             .ThenByDescending(link => link.Authority).ThenByDescending(link => link.At).ThenBy(link => link.Id).ToArray();
 
         if (rows.Length == 0) return;
@@ -287,8 +287,8 @@ public sealed class FakePostBroker(IRegistrationBroker registry, TimeProvider? c
         {
             Base = JsonSerializer.Deserialize<PostEnvelope>(JsonSerializer.Serialize(fields), TestWireJson.Options)!, FieldSources = provenance,
             Revision = posts[postId].Revision + (bump ? 1 : 0), LastUpdatedAtUtc = time.GetUtcNow(),
-            State = checkable.Length == 0 || checkable.Any(row => row.State is LinkState.Live or LinkState.Relisted) ? PostState.Live
-                : checkable.Any(row => row.State == LinkState.Suspect) ? PostState.Suspect : PostState.Gone,
+            Status = checkable.Length == 0 || checkable.Any(row => row.Status is LinkStatus.Live or LinkStatus.Relisted) ? PostStatus.Live
+                : checkable.Any(row => row.Status == LinkStatus.Suspect) ? PostStatus.Suspect : PostStatus.Gone,
         };
         Record(postId, bump ? before : null);
     }
@@ -308,12 +308,12 @@ public sealed class FakePostBroker(IRegistrationBroker registry, TimeProvider? c
         internal required PostEnvelope Envelope;
         internal int Authority, Missing;
         internal bool IsCheckable;
-        internal LinkState State;
-        internal LinkRole Role;
+        internal LinkStatus Status;
+        internal LinkRoleType RoleType;
         internal Guid? CaptureId;
         internal DateTimeOffset? At;
         internal DateTimeOffset? CheckedAt, LastSeen, NextCheck;
-        internal LinkSignal? Outcome;
+        internal LinkSignalType? OutcomeType;
         internal int CheckCount;
         internal int? CheckHttpStatus;
         internal Guid? CheckRunId;

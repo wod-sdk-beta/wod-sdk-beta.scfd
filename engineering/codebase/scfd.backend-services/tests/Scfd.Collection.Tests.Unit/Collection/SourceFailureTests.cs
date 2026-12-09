@@ -6,35 +6,35 @@ namespace Scfd.Collection.Tests.Unit.Collection;
 
 public sealed class SourceFailureTests
 {
-    private static readonly Dictionary<FetchOutcome, SourceFailureGroup> Expected = new()
+    private static readonly Dictionary<FetchOutcomeType, SourceFailureGroupType> Expected = new()
     {
-        { FetchOutcome.Challenge, SourceFailureGroup.Blocker },
-        { FetchOutcome.WaitingRoom, SourceFailureGroup.Blocker },
-        { FetchOutcome.Blocked, SourceFailureGroup.Blocker },
-        { FetchOutcome.RateLimited, SourceFailureGroup.Blocker },
-        { FetchOutcome.LoginRequired, SourceFailureGroup.Blocker },
-        { FetchOutcome.RobotsDisallowed, SourceFailureGroup.Blocker },
-        { FetchOutcome.Restricted, SourceFailureGroup.Blocker },
-        { FetchOutcome.NotApproved, SourceFailureGroup.Blocker },
-        { FetchOutcome.NetworkError, SourceFailureGroup.Network },
-        { FetchOutcome.FetchTimeout, SourceFailureGroup.Network },
-        { FetchOutcome.HttpError, SourceFailureGroup.Network },
-        { FetchOutcome.InvalidRedirect, SourceFailureGroup.Network },
-        { FetchOutcome.Gone, SourceFailureGroup.Content },
-        { FetchOutcome.Unrecognized, SourceFailureGroup.Content },
-        { FetchOutcome.UnexpectedContent, SourceFailureGroup.Content },
-        { FetchOutcome.DecodeError, SourceFailureGroup.Content },
-        { FetchOutcome.ResponseTooLarge, SourceFailureGroup.Content },
-        { FetchOutcome.RenderRequired, SourceFailureGroup.Capability },
-        { FetchOutcome.CapabilityUnavailable, SourceFailureGroup.Capability },
-        { FetchOutcome.ProviderFailed, SourceFailureGroup.Capability },
-        { FetchOutcome.QuotaExhausted, SourceFailureGroup.Capability },
-        { FetchOutcome.BudgetExceeded, SourceFailureGroup.Capability },
+        { FetchOutcomeType.Challenge, SourceFailureGroupType.Blocker },
+        { FetchOutcomeType.WaitingRoom, SourceFailureGroupType.Blocker },
+        { FetchOutcomeType.Blocked, SourceFailureGroupType.Blocker },
+        { FetchOutcomeType.RateLimited, SourceFailureGroupType.Blocker },
+        { FetchOutcomeType.LoginRequired, SourceFailureGroupType.Blocker },
+        { FetchOutcomeType.RobotsDisallowed, SourceFailureGroupType.Blocker },
+        { FetchOutcomeType.Restricted, SourceFailureGroupType.Blocker },
+        { FetchOutcomeType.NotApproved, SourceFailureGroupType.Blocker },
+        { FetchOutcomeType.NetworkError, SourceFailureGroupType.Network },
+        { FetchOutcomeType.FetchTimeout, SourceFailureGroupType.Network },
+        { FetchOutcomeType.HttpError, SourceFailureGroupType.Network },
+        { FetchOutcomeType.InvalidRedirect, SourceFailureGroupType.Network },
+        { FetchOutcomeType.Gone, SourceFailureGroupType.Content },
+        { FetchOutcomeType.Unrecognized, SourceFailureGroupType.Content },
+        { FetchOutcomeType.UnexpectedContent, SourceFailureGroupType.Content },
+        { FetchOutcomeType.DecodeError, SourceFailureGroupType.Content },
+        { FetchOutcomeType.ResponseTooLarge, SourceFailureGroupType.Content },
+        { FetchOutcomeType.RenderRequired, SourceFailureGroupType.Capability },
+        { FetchOutcomeType.CapabilityUnavailable, SourceFailureGroupType.Capability },
+        { FetchOutcomeType.ProviderFailed, SourceFailureGroupType.Capability },
+        { FetchOutcomeType.QuotaExhausted, SourceFailureGroupType.Capability },
+        { FetchOutcomeType.BudgetExceeded, SourceFailureGroupType.Capability },
     };
 
-    public static TheoryData<FetchOutcome, SourceFailureGroup> Rows()
+    public static TheoryData<FetchOutcomeType, SourceFailureGroupType> Rows()
     {
-        var rows = new TheoryData<FetchOutcome, SourceFailureGroup>();
+        var rows = new TheoryData<FetchOutcomeType, SourceFailureGroupType>();
         foreach (var (outcome, group) in Expected)
             rows.Add(outcome, group);
 
@@ -43,24 +43,24 @@ public sealed class SourceFailureTests
 
     [Theory]
     [MemberData(nameof(Rows))]
-    public void GroupOf_ShouldPlaceTheOutcomeInItsGroup(FetchOutcome outcome, SourceFailureGroup group)
+    public void GroupOf_ShouldPlaceTheOutcomeInItsGroup(FetchOutcomeType outcome, SourceFailureGroupType group)
     {
         SourceFailure.GroupOf(outcome).Should().Be(group);
-        new SourceFailure { Outcome = outcome }.Group.Should().Be(group);
+        new SourceFailure { OutcomeType = outcome }.GroupType.Should().Be(group);
     }
 
     [Fact]
     public void GroupTable_ShouldHoldARowForEveryOutcomeButOk()
     {
-        Expected.Keys.Should().BeEquivalentTo(Enum.GetValues<FetchOutcome>().Where(outcome => outcome != FetchOutcome.Ok));
+        Expected.Keys.Should().BeEquivalentTo(Enum.GetValues<FetchOutcomeType>().Where(outcome => outcome != FetchOutcomeType.Ok));
     }
 
     [Theory]
-    [InlineData(FetchOutcome.Ok)]
-    [InlineData((FetchOutcome)999)]
-    public void GroupOf_ShouldThrow_WhenTheOutcomeIsNoFailure(FetchOutcome outcome)
+    [InlineData(FetchOutcomeType.Ok)]
+    [InlineData((FetchOutcomeType)999)]
+    public void GroupOf_ShouldThrow_WhenTheOutcomeIsNoFailure(FetchOutcomeType outcome)
     {
         FluentActions.Invoking(() => SourceFailure.GroupOf(outcome)).Should().Throw<ArgumentOutOfRangeException>();
-        FluentActions.Invoking(() => new SourceFailure { Outcome = outcome }).Should().Throw<ArgumentOutOfRangeException>();
+        FluentActions.Invoking(() => new SourceFailure { OutcomeType = outcome }).Should().Throw<ArgumentOutOfRangeException>();
     }
 }

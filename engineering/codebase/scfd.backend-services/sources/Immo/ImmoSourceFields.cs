@@ -30,7 +30,7 @@ public sealed record ImmoSourceFields
     internal const int AttributeValueLimit = 500;
 
     /// <summary>Gets what the post describes: one apartment ad or one residential complex.</summary>
-    public required ImmoKind Kind { get; init; }
+    public required ImmoType Type { get; init; }
     /// <summary>Gets the numeric ID within its kind, as a string.</summary>
     [MaxLength(IdLimit)] public required string ExternalId { get; init; }
     /// <summary>Gets the site's own address for the post.</summary>
@@ -38,7 +38,7 @@ public sealed record ImmoSourceFields
     /// <summary>Gets the URL slug, without the ID suffix.</summary>
     [MaxLength(LabelLimit)] public string? Slug { get; init; }
     /// <summary>Gets the language the page was rendered in, when known.</summary>
-    public ImmoLocale? Locale { get; init; }
+    public ImmoLocaleType? LocaleType { get; init; }
     /// <summary>Gets the title in the page language (<c>name</c>).</summary>
     [MaxLength(TitleLimit)] public required string Title { get; init; }
     /// <summary>Gets the Uzbek title (<c>name_uz</c>).</summary>
@@ -63,7 +63,7 @@ public sealed record ImmoSourceFields
     /// <summary>Gets the currency label as published, such as <c>y.e.</c>.</summary>
     [MaxLength(LabelLimit)] public string? CurrencyLabel { get; init; }
     /// <summary>Gets the currency the label stands for; <c>y.e.</c> is read as US dollars.</summary>
-    public ImmoCurrency? Currency { get; init; }
+    public ImmoCurrencyType? CurrencyType { get; init; }
     /// <summary>Gets whether an apartment's price is a "from" price.</summary>
     public bool? IsPriceFrom { get; init; }
     /// <summary>Gets whether the source flags an apartment as available on mortgage.</summary>
@@ -333,7 +333,7 @@ public sealed record ImmoPromotion
 }
 
 /// <summary>The kinds of post the reader keeps.</summary>
-public enum ImmoKind
+public enum ImmoType
 {
     /// <summary>One apartment for sale, read from the apartment catalog.</summary>
     Apartment,
@@ -342,7 +342,7 @@ public enum ImmoKind
 }
 
 /// <summary>The page languages Immo renders.</summary>
-public enum ImmoLocale
+public enum ImmoLocaleType
 {
     /// <summary>Russian, the default.</summary>
     Ru,
@@ -351,7 +351,7 @@ public enum ImmoLocale
 }
 
 /// <summary>The currencies Immo prices in.</summary>
-public enum ImmoCurrency
+public enum ImmoCurrencyType
 {
     /// <summary>US dollar, which the site labels <c>y.e.</c> (conventional units).</summary>
     [JsonStringEnumMemberName("USD")]

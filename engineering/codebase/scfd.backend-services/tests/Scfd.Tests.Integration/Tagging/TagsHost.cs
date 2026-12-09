@@ -23,6 +23,7 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Posts;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources.Readers;
 using WoW.Two.Sdk.Beta.Be.Scfd.Registration;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
+using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostSources.Enums;
 using WoW.Two.Sdk.Beta.Be.Scfd.Tenants;
 
 namespace Scfd.Tests.Integration.Tagging;
@@ -86,7 +87,7 @@ internal sealed class TagsHost(ServiceProvider services, AsyncServiceScope scope
         host.PipelineId = PostHost.Value(await host.Registry.DeclarePipelineAsync(new PipelineDeclaration
         {
             PostSourceId = host.PostSourceId,
-            Schedules = [new ScheduleDeclaration { Kind = WorkKind.Capture, Mode = ScheduleMode.Interval, Every = TimeSpan.FromHours(1) }],
+            Schedules = [new ScheduleDeclaration { Type = WorkType.Capture, ModeType = ScheduleModeType.Interval, Every = TimeSpan.FromHours(1) }],
         })).Id;
         if (ai && register)
             await host.RegisterPromptAsync();
@@ -97,8 +98,10 @@ internal sealed class TagsHost(ServiceProvider services, AsyncServiceScope scope
     internal async Task<Guid> PostSourceAsync(string handle) =>
         PostHost.Value(await Registry.Declarer().DeclarePostSourceAsync(new PostSourceRegistration
         {
-            Family = PostSourceFamily.Site, PostPublisherId = await Registry.Declarer().PublisherIdAsync(handle), Handle = handle,
-            Posture = PostSourcePosture.OwnFetch, Authority = 50, CheckPolicy = "web-direct",
+            Spec = PostSourceSpecs.FromLegacy(PostSourceFamily.Site, handle),
+            PostPublisherId = await Registry.Declarer().PublisherIdAsync(handle),
+            Authority = 50,
+            CheckPolicy = "web-direct",
         })).Id;
 
     internal async Task RegisterPromptAsync()
@@ -138,7 +141,7 @@ internal sealed class TagsHost(ServiceProvider services, AsyncServiceScope scope
             domains = domains ?? [new { node = "style-fashion", primary = true }],
             topics = topics ?? ["fashion-week"],
             about = "a fashion week",
-            timeframe,
+            timeframeType = timeframe,
             items = 1,
             language = "en",
             confidence = 0.9,

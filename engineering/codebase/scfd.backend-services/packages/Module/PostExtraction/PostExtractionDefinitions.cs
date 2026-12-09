@@ -14,7 +14,7 @@ namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.PostExtraction;
 ///     <c>occurrences</c> (<c>[{starts, ends, precision, certainty, evidence}]</c>), <c>place</c>, <c>organizer</c>,
 ///     <c>format</c>, <c>access</c>, <c>prices</c>, <c>registration</c>, <c>participation</c>, <c>status</c>,
 ///     <c>relation</c>, <c>fashion</c>, <c>flags</c> and optional <c>languages</c>
-///   - <c>extract-listing</c> (schema version 2, <c>ListingAnswer.cs</c>): <c>title</c>, <c>categoryPath</c>, <c>propertyKind</c>,
+///   - <c>extract-listing</c> (schema version 2, <c>ListingAnswer.cs</c>): <c>title</c>, <c>categoryPath</c>, <c>propertyType</c>,
 ///     <c>invalid</c>, <c>offerType</c>, <c>price</c>, <c>item</c> (building and unit), optional <c>space</c>, <c>furnished</c>, the amenity lists,
 ///     <c>location</c>, <c>landmarks</c>, <c>author</c> (<c>{kind}</c>, no names or contacts), <c>noAgents</c>, <c>relation</c>,
 ///     <c>rentalTerms</c> (deposit, advance rent, utilities, minimum stay and commission), the tenant lists, <c>urgent</c>
@@ -37,7 +37,7 @@ public static class PostExtractionDefinitions
 
     /// <summary>Gets the allowed event format keys and human-readable definitions for extraction and matching prompts.
     /// The keys serialize from the same enum as the extraction schema.</summary>
-    public static string EventFormatDefinitions { get; } = string.Join('\n', Enum.GetValues<EventFormat>().Select(format =>
+    public static string EventFormatDefinitions { get; } = string.Join('\n', Enum.GetValues<EventFormatType>().Select(format =>
         $"{JsonSerializer.SerializeToElement(format, EvidenceWire.Options).GetString()} - {Describe(format)}"));
 
     /// <summary>Returns the variables a use case's prompt may use, including its extra event or listing context.</summary>
@@ -83,20 +83,20 @@ public static class PostExtractionDefinitions
         }
     }
 
-    private static string Describe(EventFormat format) => format switch
+    private static string Describe(EventFormatType format) => format switch
     {
-        EventFormat.Expo => "Large organized showcase with many exhibitors presenting work or products.",
-        EventFormat.TradeFair => "Industry or business fair for exhibitors, buyers and professional trade.",
-        EventFormat.Runway => "A fashion show with a runway or an organized presentation of a collection.",
-        EventFormat.Festival => "A named festival with a program of activities or performances.",
-        EventFormat.Competition => "A judged or scored contest, tournament or competition.",
-        EventFormat.Conference => "An organized forum, summit or conference with professional or educational sessions.",
-        EventFormat.Market => "A market or bazaar where vendors offer goods directly to visitors.",
-        EventFormat.Exhibition => "A curated display of artworks, artifacts or collections.",
-        EventFormat.Workshop => "A hands-on class or session in which participants practice or make something.",
-        EventFormat.Concert => "A scheduled performance primarily centered on live music.",
-        EventFormat.Other => "A recognizable event format outside the available categories, such as a public talk.",
-        EventFormat.Unsure => "There is insufficient evidence to determine the format.",
+        EventFormatType.Expo => "Large organized showcase with many exhibitors presenting work or products.",
+        EventFormatType.TradeFair => "Industry or business fair for exhibitors, buyers and professional trade.",
+        EventFormatType.Runway => "A fashion show with a runway or an organized presentation of a collection.",
+        EventFormatType.Festival => "A named festival with a program of activities or performances.",
+        EventFormatType.Competition => "A judged or scored contest, tournament or competition.",
+        EventFormatType.Conference => "An organized forum, summit or conference with professional or educational sessions.",
+        EventFormatType.Market => "A market or bazaar where vendors offer goods directly to visitors.",
+        EventFormatType.Exhibition => "A curated display of artworks, artifacts or collections.",
+        EventFormatType.Workshop => "A hands-on class or session in which participants practice or make something.",
+        EventFormatType.Concert => "A scheduled performance primarily centered on live music.",
+        EventFormatType.Other => "A recognizable event format outside the available categories, such as a public talk.",
+        EventFormatType.Unsure => "There is insufficient evidence to determine the format.",
         _ => throw new ArgumentOutOfRangeException(nameof(format)),
     };
 
@@ -109,7 +109,7 @@ public static class PostExtractionDefinitions
             schema["properties"]!["languages"]!["description"] =
                 "Languages explicitly stated for the event itself. Use BCP 47 codes and quote the wording that states which language the event is conducted in. Omit when unstated. Do not infer from the post's language, locale, location, or event name.";
             schema["properties"]!["fieldEvidence"]!["description"] =
-                "For each of name, place, format, access and status, give a short verbatim quote from the supplied post that supports that field. Leave an entry empty when no quote supports it.";
+                "For each of name, place, formatType, accessType and status, give a short verbatim quote from the supplied post that supports that field. Leave an entry empty when no quote supports it.";
         }
         else if (answer == typeof(ExtractListingAnswer))
         {
@@ -121,7 +121,7 @@ public static class PostExtractionDefinitions
             var levelEvidence = space["properties"]!["levelEvidence"]!.AsObject();
             levelEvidence["type"] = "string";
             levelEvidence.Remove("default");
-            schema["properties"]!["price"]!["properties"]!["basis"]!["description"] =
+            schema["properties"]!["price"]!["properties"]!["basisType"]!["description"] =
                 "Set to per-square-meter for an evidenced rate per square metre. Omit for a whole-unit amount.";
         }
 
@@ -136,11 +136,11 @@ internal sealed record ExtractEventAnswer(
     IReadOnlyList<EventOccurrence> Occurrences,
     EventPlace Place,
     string? Organizer,
-    EventFormat Format,
-    EventAccess Access,
+    EventFormatType FormatType,
+    EventAccessType AccessType,
     IReadOnlyList<EventPrice> Prices,
     EventRegistration Registration,
-    IReadOnlyList<EventParticipation> Participation,
+    IReadOnlyList<EventParticipationType> Participation,
     EventStatus Status,
     SubjectRelation Relation,
     FashionDetails? Fashion,
@@ -156,7 +156,7 @@ internal sealed record ExtractEventAnswer(
 }
 
 /// <summary>Represents the source quotes for an event's summary.</summary>
-internal sealed record EventFieldEvidence(string? Name, string? Place, string? Format, string? Access, string? Status);
+internal sealed record EventFieldEvidence(string? Name, string? Place, string? FormatType, string? AccessType, string? Status);
 
 /// <summary>Represents a stated language of the event itself.</summary>
 internal sealed record EventLanguage(string Code, string Evidence);
@@ -165,13 +165,13 @@ internal sealed record EventLanguage(string Code, string Evidence);
 internal sealed record EventName(string En, string? Original);
 
 /// <summary>Represents an event occurrence with the precision, certainty and evidence of its dates.</summary>
-internal sealed record EventOccurrence(string Starts, string? Ends, DatePrecision Precision, DateCertainty Certainty, string Evidence);
+internal sealed record EventOccurrence(string Starts, string? Ends, DatePrecisionLevel PrecisionLevel, DateCertaintyType CertaintyType, string Evidence);
 
 /// <summary>Represents where the event takes place.</summary>
 internal sealed record EventPlace(string? Venue, string? City, string? Country);
 
 /// <summary>Refers to what kind of event it is.</summary>
-internal enum EventFormat
+internal enum EventFormatType
 {
     Expo,
     [JsonStringEnumMemberName("trade-fair")] TradeFair,
@@ -188,7 +188,7 @@ internal enum EventFormat
 }
 
 /// <summary>Refers to how one gets in.</summary>
-internal enum EventAccess { Free, Ticketed, Application, Unknown }
+internal enum EventAccessType { Free, Ticketed, Application, Unknown }
 
 /// <summary>Represents a stated price: an amount (none for a price stated without one), its currency, what it buys and the
 /// quote it comes from.</summary>
@@ -198,16 +198,16 @@ internal sealed record EventPrice(decimal? Amount, string? Currency, string? Lab
 internal sealed record EventRegistration(EvidencedDate? Opens, EvidencedDate? Deadline, string? Link);
 
 /// <summary>Represents a proposed date with its precision and source evidence.</summary>
-internal sealed record EvidencedDate(string Value, DatePrecision Precision, string Evidence);
+internal sealed record EvidencedDate(string Value, DatePrecisionLevel PrecisionLevel, string Evidence);
 
 /// <summary>Refers to who can take part.</summary>
-internal enum EventParticipation { Exhibitor, Visitor, Contestant, Speaker, Unsure }
+internal enum EventParticipationType { Exhibitor, Visitor, Contestant, Speaker, Unsure }
 
 /// <summary>Refers to the event's state as the post tells it.</summary>
 internal enum EventStatus { Scheduled, Cancelled, Postponed, Held, Unsure }
 
 /// <summary>Represents a post's relation to its subject and the updates it reports.</summary>
-internal sealed record SubjectRelation(SubjectRole Role, [property: JsonPropertyName("changes")] IReadOnlyList<SubjectPostUpdate> Updates,
+internal sealed record SubjectRelation(SubjectRoleType RoleType, [property: JsonPropertyName("changes")] IReadOnlyList<SubjectPostUpdateType> Updates,
     RelationStatus? Status);
 
 /// <summary>Refers to the new status an update announces.</summary>
@@ -221,16 +221,16 @@ internal enum RelationStatus
 
 /// <summary>Represents the fashion block, filled only when the post's primary domain is under <c>style-fashion</c>.</summary>
 internal sealed record FashionDetails(
-    IReadOnlyList<FashionSegment> Segments,
+    IReadOnlyList<FashionSegmentType> Segments,
     IReadOnlyList<string> GarmentCategories,
-    IReadOnlyList<FashionExhibitor> ExhibitorProfile,
-    FashionAudience Audience);
+    IReadOnlyList<FashionExhibitorType> ExhibitorProfile,
+    FashionAudienceType AudienceType);
 
 /// <summary>Refers to a fashion segment the event covers.</summary>
-internal enum FashionSegment { Apparel, Textile, Accessories, Jewelry, Footwear, Handmade, Beauty, Unsure }
+internal enum FashionSegmentType { Apparel, Textile, Accessories, Jewelry, Footwear, Handmade, Beauty, Unsure }
 
 /// <summary>Refers to who exhibits or shows.</summary>
-internal enum FashionExhibitor { Designers, Brands, Manufacturers, Suppliers, Retailers, Artisans, Students, Unsure }
+internal enum FashionExhibitorType { Designers, Brands, Manufacturers, Suppliers, Retailers, Artisans, Students, Unsure }
 
 /// <summary>Refers to whom the event is for.</summary>
-internal enum FashionAudience { Trade, Consumer, Mixed, Unknown, Unsure }
+internal enum FashionAudienceType { Trade, Consumer, Mixed, Unknown, Unsure }

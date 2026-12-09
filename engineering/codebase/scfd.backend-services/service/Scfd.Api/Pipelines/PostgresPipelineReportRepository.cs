@@ -10,7 +10,7 @@ namespace Scfd.Api.Pipelines;
 internal static class PostgresPipelineReportRepository
 {
     private const string ActiveSql = """
-        SELECT id,pipeline_id,kind,status,trigger,queued_at,started_at
+        SELECT id,pipeline_id,type,status,trigger_type,queued_at,started_at
         FROM scfd.runs WHERE status IN ('queued','running','paused')
         ORDER BY queued_at,id
         """;
@@ -23,7 +23,7 @@ internal static class PostgresPipelineReportRepository
     /// the host's pause and Retry-After hold: every kind but Post Content Processing, the claim's own test of <c>runs.kind</c>. Only
     /// claimable items count, by the claim's own state test (queued, or running past its lease), so finished items hold no lane.</summary>
     private const string HostHeldLanesSql = """
-        SELECT w.host_key,w.lane,bool_or(r.kind<>'post_content_processing')
+        SELECT w.host_key,w.lane,bool_or(r.type<>'post_content_processing')
         FROM scfd.work_item w JOIN scfd.runs r ON r.id=w.run_id
         WHERE w.host_key = ANY(@hosts)
           AND (w.state='queued' OR (w.state='running' AND w.lease_until<=@now))
@@ -31,9 +31,9 @@ internal static class PostgresPipelineReportRepository
         """;
 
     private const string Last24hSql = """
-        SELECT kind,count(*),COALESCE(sum(requests),0)::bigint,COALESCE(sum(bytes),0)::bigint
+        SELECT type,count(*),COALESCE(sum(requests),0)::bigint,COALESCE(sum(bytes),0)::bigint
         FROM scfd.runs WHERE pipeline_id=@pipeline AND COALESCE(started_at,queued_at)>=@since
-        GROUP BY kind ORDER BY kind
+        GROUP BY type ORDER BY type
         """;
 
     /// <summary>Reads every queued, running and paused run, oldest first, in one read-only query.</summary>
@@ -50,8 +50,8 @@ internal static class PostgresPipelineReportRepository
         while (await reader.ReadAsync(ct))
             runs.Add(new ActiveRunModel
             {
-                RunId = reader.GetGuid(0), PipelineId = reader.GetGuid(1), Kind = reader.GetString(2), Status = reader.GetString(3),
-                Trigger = reader.GetString(4), QueuedAt = reader.GetFieldValue<DateTimeOffset>(5),
+                RunId = reader.GetGuid(0), PipelineId = reader.GetGuid(1), Type = reader.GetString(2), Status = reader.GetString(3),
+                TriggerType = reader.GetString(4), QueuedAt = reader.GetFieldValue<DateTimeOffset>(5),
                 StartedAt = reader.IsDBNull(6) ? null : reader.GetFieldValue<DateTimeOffset>(6),
             });
 
@@ -81,7 +81,7 @@ internal static class PostgresPipelineReportRepository
                 {
                     PausedUntil = reader.IsDBNull(1) ? null : reader.GetFieldValue<DateTimeOffset>(1),
                     RetryAfterUntil = reader.IsDBNull(2) ? null : reader.GetFieldValue<DateTimeOffset>(2),
-                    Reason = reader.IsDBNull(3) ? null : reader.GetString(3),
+                    ReasonType = reader.IsDBNull(3) ? null : reader.GetString(3),
                 };
         }
 
@@ -117,7 +117,7 @@ internal static class PostgresPipelineReportRepository
         while (await reader.ReadAsync(ct))
             kinds.Add(new RunKindTotalsModel
             {
-                Kind = reader.GetString(0), Runs = reader.GetInt64(1), Requests = reader.GetInt64(2), Bytes = reader.GetInt64(3),
+                Type = reader.GetString(0), Runs = reader.GetInt64(1), Requests = reader.GetInt64(2), Bytes = reader.GetInt64(3),
             });
 
         return kinds;

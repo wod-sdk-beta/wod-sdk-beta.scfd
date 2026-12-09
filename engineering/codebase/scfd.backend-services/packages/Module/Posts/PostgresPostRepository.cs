@@ -70,14 +70,14 @@ internal static class PostgresPostRepository
     }
 
     /// <summary>Selects a post row as <see cref="ReadPostRow"/> reads it; the caller adds the filter.</summary>
-    private const string PostColumns = "SELECT id,state,revision,base::text,field_prov::text,first_seen_at,last_updated_at,merged_into FROM scfd.posts";
+    private const string PostColumns = "SELECT id,status,revision,base::text,field_prov::text,first_seen_at,last_updated_at,merged_into FROM scfd.posts";
 
     /// <summary>Selects a link with its latest check and duplicate as <see cref="ReadLinkRow"/> reads it, and its post
     /// at <see cref="LinkPostColumn"/>; the caller adds the filter and the order.</summary>
     private const string LinkColumns = """
-        SELECT l.id,l.post_source_id,l.external_key,l.url,l.state,l.role,l.latest_capture_id,l.latest_captured_at,
+        SELECT l.id,l.post_source_id,l.external_key,l.url,l.status,l.role_type,l.latest_capture_id,l.latest_captured_at,
             s.last_checked_at,s.last_seen_at,s.next_check_at,s.last_outcome,
-            c.http_status,c.run_id,r.kind,COALESCE(s.check_count,0),(n.fields->'extras'->'source')::text,
+            c.http_status,c.run_id,r.type,COALESCE(s.check_count,0),(n.fields->'extras'->'source')::text,
             dr.id,dr.post_id,dr.url,d.match,d.similarity,l.post_id,dr.post_source_id
         FROM scfd.post_links l
         LEFT JOIN scfd.link_schedule s ON s.link_id=l.id
@@ -97,7 +97,7 @@ internal static class PostgresPostRepository
 
     private static PostModel ReadPostRow(NpgsqlDataReader reader) => new()
     {
-        Id = reader.GetGuid(0), State = Enum.Parse<PostState>(reader.GetString(1), true), Revision = reader.GetInt32(2),
+        Id = reader.GetGuid(0), Status = Enum.Parse<PostStatus>(reader.GetString(1), true), Revision = reader.GetInt32(2),
         Base = StoreJson.Read(reader.GetString(3), EmptyEnvelope()),
         FieldSources = StoreJson.Read(reader.GetString(4), new Dictionary<string, Guid>()),
         FirstSeenAtUtc = reader.GetFieldValue<DateTimeOffset>(5), LastUpdatedAtUtc = reader.GetFieldValue<DateTimeOffset>(6),
@@ -107,15 +107,15 @@ internal static class PostgresPostRepository
     private static PostLinkModel ReadLinkRow(NpgsqlDataReader reader) => new()
     {
         Id = reader.GetGuid(0), PostSourceId = reader.GetGuid(1), ExternalKey = reader.GetString(2), Url = reader.GetString(3),
-        State = Enum.Parse<LinkState>(reader.GetString(4), true), Role = Enum.Parse<LinkRole>(reader.GetString(5), true),
+        Status = Enum.Parse<LinkStatus>(reader.GetString(4), true), RoleType = Enum.Parse<LinkRoleType>(reader.GetString(5), true),
         CaptureId = reader.IsDBNull(6) ? null : reader.GetGuid(6), CapturedAtUtc = reader.IsDBNull(7) ? null : reader.GetFieldValue<DateTimeOffset>(7),
         LastCheckedAtUtc = reader.IsDBNull(8) ? null : reader.GetFieldValue<DateTimeOffset>(8),
         LastSeenAtUtc = reader.IsDBNull(9) ? null : reader.GetFieldValue<DateTimeOffset>(9),
         NextCheckEligibleAtUtc = reader.IsDBNull(10) ? null : reader.GetFieldValue<DateTimeOffset>(10),
-        LastCheckOutcome = reader.IsDBNull(11) ? null : Enum.Parse<LinkSignal>(reader.GetString(11)),
+        LastCheckOutcomeType = reader.IsDBNull(11) ? null : Enum.Parse<LinkSignalType>(reader.GetString(11)),
         LastCheckHttpStatus = reader.IsDBNull(12) ? null : reader.GetInt16(12),
         LastCheckRunId = reader.IsDBNull(13) ? null : reader.GetGuid(13),
-        LastCheckRunKind = reader.IsDBNull(14) ? null : SnakeCaseEnum<WorkKind>.Parse(reader.GetString(14)),
+        LastCheckRunType = reader.IsDBNull(14) ? null : SnakeCaseEnum<WorkType>.Parse(reader.GetString(14)),
         CheckCount = reader.GetInt32(15),
         SourceFields = reader.IsDBNull(16) ? null : JsonSerializer.Deserialize<JsonElement>(reader.GetString(16)),
         Duplicate = PostgresPostDuplicateRepository.ReadDuplicate(reader, 17) is { } duplicate ? duplicate with { ReferencePostSourceId = reader.GetGuid(23) } : null,
@@ -179,7 +179,7 @@ internal static class PostgresPostRepository
             LEFT JOIN scfd.post_texts t ON t.post_id=p.id
             LEFT JOIN scfd.link_readings r ON r.link_id=l.id
             WHERE p.merged_into IS NULL AND p.purged_at IS NULL
-              AND l.retired_at IS NULL AND l.role IN ('primary','alternate','copy')
+              AND l.retired_at IS NULL AND l.role_type IN ('primary','alternate','copy')
               AND NOT (CAST(@origin AS text) IS NOT NULL AND l.origin_key IS NOT NULL AND l.origin_key<>@origin)
               AND (l.url_key=@url OR (CAST(@origin AS text) IS NOT NULL AND l.origin_key=@origin)
                    OR (p.kind=@kind AND t.num_sig=@signature AND r.contacts=CAST(@contacts AS jsonb)
@@ -205,7 +205,7 @@ internal static class PostgresPostRepository
             SELECT l.id,r.fields::text FROM scfd.post_links l JOIN scfd.post_sources s ON s.id=l.post_source_id
             JOIN scfd.link_readings r ON r.link_id=l.id
             WHERE l.post_id=@post AND l.retired_at IS NULL
-            ORDER BY CASE WHEN l.state IN ('live','relisted') THEN 0 ELSE 1 END,s.authority DESC,r.captured_at DESC,l.id
+            ORDER BY CASE WHEN l.status IN ('live','relisted') THEN 0 ELSE 1 END,s.authority DESC,r.captured_at DESC,l.id
             """, ("post", postId));
         await using var reader = await command.ExecuteReaderAsync(ct);
         while (await reader.ReadAsync(ct)) readings.Add((reader.GetGuid(0), StoreJson.Read(reader.GetString(1), EmptyEnvelope())));
@@ -225,11 +225,11 @@ internal static class PostgresPostRepository
         connection.ExecuteAsync(transaction, """
             WITH rollup AS (SELECT CASE
                 WHEN NOT EXISTS(SELECT 1 FROM scfd.post_links WHERE post_id=@post AND retired_at IS NULL AND check_capability<>'none') THEN 'live'
-                WHEN EXISTS(SELECT 1 FROM scfd.post_links WHERE post_id=@post AND retired_at IS NULL AND check_capability<>'none' AND state IN ('live','relisted')) THEN 'live'
-                WHEN EXISTS(SELECT 1 FROM scfd.post_links WHERE post_id=@post AND retired_at IS NULL AND check_capability<>'none' AND state='suspect') THEN 'suspect'
+                WHEN EXISTS(SELECT 1 FROM scfd.post_links WHERE post_id=@post AND retired_at IS NULL AND check_capability<>'none' AND status IN ('live','relisted')) THEN 'live'
+                WHEN EXISTS(SELECT 1 FROM scfd.post_links WHERE post_id=@post AND retired_at IS NULL AND check_capability<>'none' AND status='suspect') THEN 'suspect'
                 ELSE 'gone' END AS state)
-            UPDATE scfd.posts p SET state_since=CASE WHEN p.state<>rollup.state THEN @now ELSE p.state_since END,
-                state=rollup.state FROM rollup WHERE p.id=@post
+            UPDATE scfd.posts p SET state_since=CASE WHEN p.status<>rollup.state THEN @now ELSE p.state_since END,
+                status=rollup.state FROM rollup WHERE p.id=@post
             """, ct, ("post", postId), ("now", now));
 
     /// <summary>Writes a resolved post: its base, provenance, kind and revision, and its text for the language.</summary>

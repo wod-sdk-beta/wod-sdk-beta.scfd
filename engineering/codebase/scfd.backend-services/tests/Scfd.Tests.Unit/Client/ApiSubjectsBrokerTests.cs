@@ -25,7 +25,7 @@ public sealed class ApiSubjectsBrokerTests
         handler.Paths[^1].Should().Be($"/api/subjects?q=%D0%9D%D0%B5%D0%B4%D0%B5%D0%BB%D1%8F%20%D0%BC%D0%BE%D0%B4%D1%8B%20%26%20co"
             + "&type=event&domain=style-fashion&limit=5");
 
-        await broker.ListPostsAsync(subject, 2024, SubjectRole.Report, 10, "ab+c/d=");
+        await broker.ListPostsAsync(subject, 2024, SubjectRoleType.Report, 10, "ab+c/d=");
 
         handler.Paths[^1].Should().Be($"/api/subjects/{subject}/posts?year=2024&role=report&limit=10&cursor=ab%2Bc%2Fd%3D");
 

@@ -37,7 +37,7 @@ public sealed record RealtingSourceFields
     /// <summary>Gets the page language, such as <c>ru</c>.</summary>
     [MaxLength(CodeLimit)] public string? Locale { get; init; }
     /// <summary>Gets the transaction the ad URL belongs to.</summary>
-    public required RealtingDeal Deal { get; init; }
+    public required RealtingDealType DealType { get; init; }
     /// <summary>Gets the site's own listing category, such as <c>sale</c> or <c>long-term-rental</c>.</summary>
     [MaxLength(CodeLimit)] public string? ListingCategory { get; init; }
     /// <summary>Gets the site's own property kind, such as <c>apartment</c>, <c>house</c> or <c>office</c>.</summary>
@@ -225,7 +225,7 @@ public sealed record RealtingPricePoint
 }
 
 /// <summary>The transactions Realting's Tashkent catalogs publish.</summary>
-public enum RealtingDeal
+public enum RealtingDealType
 {
     /// <summary>A sale, read from <c>/property/{id}</c>.</summary>
     Sale,

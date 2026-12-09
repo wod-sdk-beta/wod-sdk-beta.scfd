@@ -31,7 +31,7 @@ pair; a change takes the next free number. Source readers add no schema.
   `scfd:current-answer`; `034-scfd-ai-subjects` converted the stored `harvest:` ones.
 - The pipeline stages read `post_preview_capture`, `post_follow_up_capture` and `post_content_processing` in
   `scfd.schedules.kind` and `scfd.runs.kind` (wire `postPreviewCapture`, `postFollowUpCapture`, `postContentProcessing`,
-  C# `WorkKind` members of the same names); `035-stage-names` converted the stored `discover`, `harvest` and `process`
+  C# `WorkType` members of the same names); `035-stage-names` converted the stored `discover`, `harvest` and `process`
   rows, the kind checks, and the kind and plan keys a run froze in `scfd.runs.frozen`. Its rollback restores them.
 - A rental-terms call names its capture by the AI subject `scfd:capture:{id}`, and an Uzexpocentre calendar row keeps the
   external key `{calendar url}#row-{hash}`; `036-scfd-data-keys` converted the stored capture subjects with the old
@@ -45,7 +45,7 @@ pair; a change takes the next free number. Source readers add no schema.
   wherever a stored post kept it — `scfd.posts.base` and `field_prov`, `scfd.link_readings.fields` and `tier_map`, each
   delivered snapshot in `scfd.subscription_event.payload` (its `base`, the base's `fieldSources` and its own
   `fieldSources`), and the field name in `scfd.post_revisions.changed`. A verdict kind that was an `extract-event` format
-  became the base's `eventKind`, which the code writes now; a kind copied from the subject type went with the verdict. Its
+  became the base's `eventKind` (written as `formatType` since the enum-member rename); a kind copied from the subject type went with the verdict. Its
   rollback is a documented no-op: a verdict depended on the wanted pairs the host had, so nothing can restore it.
 - A post's processing passes reach `scfd.processing_results` through the post's links: `038-processing-results-link`
   builds `scfd.ix_processing_results_link` on `link_id` concurrently (`-- @no-transaction`). Its rollback drops the index
@@ -142,7 +142,7 @@ pair; a change takes the next free number. Source readers add no schema.
   read and no query has used since 064. The drop of a partitioned index cannot be concurrent. Its Rollback builds the
   index again on `expires_at` where `scrubbed_at IS NULL`, holding capture writes while it runs.
 - A delivered event keeps its links as written, so one from before 035 named a `links[].lastCheckRunKind` `discover`,
-  `harvest` or `process`, which no consumer reads into `WorkKind?`. `066-payload-stage-kinds` gives those values in
+  `harvest` or `process`, which no consumer reads into `WorkType?`. `066-payload-stage-kinds` gives those values in
   `scfd.subscription_event.payload` 035's new names in the snake_case the payload writes (`post_preview_capture`,
   `post_follow_up_capture`, `post_content_processing`) and changes nothing else in a payload. It first records each value
   in `scfd.stage_kind_rewrites`: the event's `event_id`, the value's `path` inside the payload and its `old_value`. A
@@ -240,6 +240,12 @@ pair; a change takes the next free number. Source readers add no schema.
   publisher's membership flag. Its Rollback restores the original name.
 - `079-source-asset-uuid-v7` adds `scfd.new_uuid_v7()` for favicon and image job IDs. The generator uses the
   PostgreSQL 16 functions for time and random bytes. Its Rollback drops the function. Existing asset IDs stay valid.
+- `080-enum-member-names` renames 26 columns to their C# member's name (`kind` to `type`, `state` to `status`, `mode` to
+  `mode_type`, `role` to `role_type`) and the native enum types `post_source_robots_policy` and `post_source_state` to
+  `robots_policy_type` and `post_source_status`. Constraint and index names stay. The Rollback restores the old names.
+  Stored JSON documents keep their old keys; the prototype data reset covers them. It also redefines
+  `scfd.search_event_spans` to read the stored dates' `roleType` and `certaintyType` and the extraction occurrences'
+  `certaintyType`; the Rollback restores the old keys.
 - A new table is created as `scfd.<plain name>`. The unified listings table will be `scfd.residential`; it does not
   exist yet.
 - No plain name is a Postgres reserved word, so every object kept its old name minus `harvest_`.

@@ -72,7 +72,7 @@ public sealed class CallerResolver(
             || principal.GetOrganizationRole(organizationId) is null
             || !settings.OrganizationTenants.TryGetValue(organizationId.ToString("D"), out var tenantId)
             || await broker.GetTenantAsync(tenantId, cancellationToken)
-                is not Result<TenantModel>.Success { Value.State: TenantState.Active })
+                is not Result<TenantModel>.Success { Value.Status: TenantStatus.Active })
             return null;
 
         var scopes = ScfdScopeConstants.All.Where(scope => scope != ScfdScopeConstants.TenantsManage
@@ -103,7 +103,7 @@ public sealed class CallerResolver(
 
         if (scopes.Length == 0 || grant.TenantId is { } tenantId
             && await broker.GetTenantAsync(tenantId, cancellationToken)
-                is not Result<TenantModel>.Success { Value.State: TenantState.Active })
+                is not Result<TenantModel>.Success { Value.Status: TenantStatus.Active })
             return null;
 
         return new Caller(grant.IsOperator, grant.TenantId) { Scopes = scopes };

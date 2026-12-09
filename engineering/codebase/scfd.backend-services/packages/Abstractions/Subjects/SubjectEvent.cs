@@ -33,7 +33,7 @@ public sealed record SubjectEvent
     public required SubjectStatus Status { get; init; }
 
     /// <summary>Gets its cadence at the time.</summary>
-    public required Cadence Cadence { get; init; }
+    public required CadenceType CadenceType { get; init; }
 
     /// <summary>Gets the occurrence an <c>occurrence.*</c> event is about.</summary>
     public Guid? OccurrenceId { get; init; }
@@ -46,7 +46,7 @@ public sealed record SubjectEvent
 
     /// <summary>Gets what changed: <c>dates</c>, <c>status</c> or <c>place</c> of an occurrence; <c>status</c>,
     /// <c>cadence</c> or <c>price</c> of a subject.</summary>
-    public IReadOnlyList<SubjectEventUpdate> Updates { get; init; } = [];
+    public IReadOnlyList<SubjectEventUpdateType> Updates { get; init; } = [];
 
     /// <summary>Gets the subject a merge folded this one into, or the one a split keeps it apart from.</summary>
     public Guid? RelatedSubjectId { get; init; }

@@ -1,5 +1,6 @@
 using WoW.Two.Sdk.Beta.Be.Scfd.Pipelines;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
+using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostSources.Enums;
 using WoW.Two.Sdk.Beta.Be.Scfd.Steps;
 
 namespace WoW.Two.Sdk.Beta.Be.ScfdAdapters.BirBir;
@@ -21,13 +22,13 @@ public sealed partial class BirBirSourceAdapter : ISourceAdapter, IPostSourceCon
 
     /// <inheritdoc />
     public bool CanServe(PostSourceModel source) =>
-        source.Handle == Host && source.Family is PostSourceFamily.Site or PostSourceFamily.Manual;
+        source.Handle == Host && PostSourceSpecLegacy.IsWeb(source.Family);
 
     /// <inheritdoc />
     public PostSourceConfigurationModel DescribeConfiguration(PostSourceModel source) => new()
     {
         DisplayName = "BirBir",
-        Readiness = CanCollect(source) ? PostSourceReadiness.Ready : PostSourceReadiness.ConfigurationRequired,
+        ReadinessType = CanCollect(source) ? PostSourceReadinessType.Ready : PostSourceReadinessType.ConfigurationRequired,
         Message = CanCollect(source) ? "Collection starts from the published rental category."
             : "Register BirBir as a readable site source with robots enabled.",
         ScopeSchema = PostSourceScopeSchemas.Catalog(Sections(source)),
@@ -37,7 +38,7 @@ public sealed partial class BirBirSourceAdapter : ISourceAdapter, IPostSourceCon
     /// <inheritdoc />
     /// <remarks>The rental category implies <c>listing</c> and <c>real-estate/apartments</c>, as OLX's apartments section does, so a
     /// post it supplies is tagged in code, not by a model.</remarks>
-    public IReadOnlyList<PostSourceSectionDefinition> Sections(PostSourceModel source) => source.Family == Family
+    public IReadOnlyList<PostSourceSectionDefinition> Sections(PostSourceModel source) => IsCollected(source.Family)
         ? [new("Tashkent apartment rentals", RentalCatalog, "ru")
             {
                 Key = "apartments-rent", IsRestrictedToPath = false, ShouldRegisterPassivePipeline = false,
@@ -49,25 +50,28 @@ public sealed partial class BirBirSourceAdapter : ISourceAdapter, IPostSourceCon
     public AdapterDescriptor Describe(PostSourceModel source)
     {
         if (!CanCollect(source))
-            return new() { Steps = [], Plans = new Dictionary<WorkKind, IReadOnlyList<string>>() };
+            return new() { Steps = [], Plans = new Dictionary<WorkType, IReadOnlyList<string>>() };
 
         var pacing = new StepRequirements { MinDelay = TimeSpan.FromSeconds(3) };
         return new()
         {
             Steps =
             [
-                new() { Key = "enumerate", Role = StepRole.Enumerate, Requires = pacing },
-                new() { Key = "detail", Role = StepRole.Detail, Requires = pacing },
+                new() { Key = "enumerate", RoleType = StepRoleType.Enumerate, Requires = pacing },
+                new() { Key = "detail", RoleType = StepRoleType.Detail, Requires = pacing },
             ],
-            Plans = new Dictionary<WorkKind, IReadOnlyList<string>>
+            Plans = new Dictionary<WorkType, IReadOnlyList<string>>
             {
-                [WorkKind.Capture] = ["enumerate", "detail"],
-                [WorkKind.PostPreviewCapture] = ["enumerate", "detail"],
-                [WorkKind.Link] = ["detail"],
+                [WorkType.Capture] = ["enumerate", "detail"],
+                [WorkType.PostPreviewCapture] = ["enumerate", "detail"],
+                [WorkType.Link] = ["detail"],
             },
         };
     }
 
-    private static bool CanCollect(PostSourceModel source) => source.Family == PostSourceFamily.Site
-        && source.Permission is PostSourcePermission.Open or PostSourcePermission.Granted && source.RobotsPolicy == RobotsPolicy.Obey;
+    private static bool IsCollected(PostSourceFamily family) =>
+        PostSourceSpecLegacy.IsWeb(family) && family != PostSourceFamily.Manual;
+
+    private static bool CanCollect(PostSourceModel source) => IsCollected(source.Family)
+        && source.Permission is PostSourcePermission.Open or PostSourcePermission.Granted && source.RobotsPolicyType == RobotsPolicyType.Obey;
 }

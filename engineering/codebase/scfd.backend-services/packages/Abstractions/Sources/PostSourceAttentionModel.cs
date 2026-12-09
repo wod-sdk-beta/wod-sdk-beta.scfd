@@ -6,16 +6,16 @@ namespace WoW.Two.Sdk.Beta.Be.Scfd.Sources;
 public sealed record PostSourceAttentionModel
 {
     /// <summary>Gets what needs the operator.</summary>
-    public required PostSourceAttentionKind Kind { get; init; }
+    public required PostSourceAttentionType Type { get; init; }
 
     /// <summary>Gets how much it weighs.</summary>
-    public required PostSourceAttentionSeverity Severity { get; init; }
+    public required PostSourceAttentionSeverityLevel SeverityLevel { get; init; }
 
     /// <summary>Gets the section it concerns; null for the whole source.</summary>
     public Guid? PipelineId { get; init; }
 
     /// <summary>Gets the stage it concerns; null for the whole source.</summary>
-    public WorkKind? StageKind { get; init; }
+    public WorkType? StageType { get; init; }
 
     /// <summary>Gets when the problem happened or was last seen (UTC); null when no moment is known.</summary>
     public DateTimeOffset? At { get; init; }
@@ -24,5 +24,5 @@ public sealed record PostSourceAttentionModel
     public int? Count { get; init; }
 
     /// <summary>Gets why: the host's pause reason, or the refusal's fetch outcome.</summary>
-    public FetchOutcome? Reason { get; init; }
+    public FetchOutcomeType? ReasonType { get; init; }
 }

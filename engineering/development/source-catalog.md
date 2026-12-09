@@ -1,6 +1,6 @@
 # Source catalog
 
-*Last updated: 2026-12-07*
+*Last updated: 2026-12-08*
 
 Each SCFD instance chooses which registered sources it ever uses. The image ships every registered source (the Ocharo
 registry, the marketplace sites); the instance's own database records which of them are turned on. The console's
@@ -52,8 +52,8 @@ site, channel, or feed from which SCFD collects that material. OLX is the publis
   when that publisher is not declared, and no publisher is derived from a handle. The old derivation (the handle as name,
   its snake_case slug as key) and its helper `RegistrationRules.SitePublisher` are gone; migration 055 filed the sources
   that stood without a publisher under their site's publisher once, and stays applied.
-- **Key.** The publisher's logical registry identity. SCFD accepts a key after trimming and lowercasing it, with up
-  to 64 characters in lowercase snake_case. Publisher keys are unique across the SCFD database.
+- **Key.** The publisher's logical registry identity. The registry supplies up to 64 characters in lowercase
+  snake_case. SCFD validates the supplied key. Publisher keys are unique across the SCFD database.
 - **Name.** The publisher's display label. The current database also enforces case-insensitive name uniqueness.
 - **Enforced** by `OcharoPostPublisherRuleTests` and `MarketplacePostPublisherRuleTests` in `ScfdAdapters.Tests.Unit`: they
   load every registry route, preset seed and marketplace profile, run setup against the fake registry and fail naming a
@@ -64,6 +64,69 @@ site, channel, or feed from which SCFD collects that material. OLX is the publis
   (operator, `ManagePostSources`); no route declares a publisher or a source. Setup never moves it, so a source of a registry
   site filed under another publisher stays outside the Ocharo selector until moved.
 - **`Other`.** The console's `Other` bucket is only a safety net for a source whose publisher the list does not return.
+
+## Post source declaration and storage
+
+A registry groups each source under its owning publisher. `PostSourceSpec` carries, in order, the source's `Key`,
+`PostPublisherKey`, `Name`, `Type`, `Url` and `ReadMethod`. The host resolves the publisher's UUID and puts it in
+`PostSourceRegistration` along with the declaration and host policy.
+
+| Field | Holds |
+|---|---|
+| `Key` | The source's snake_case key, up to 64 characters, such as `olx_uz_website`; it need not start with the publisher's key. Categories target it. |
+| `PostPublisherKey` | The key of the publisher that runs the source. |
+| `Name` | The source's name; every source has one. |
+| `Type` | The platform the source publishes on: `Web`, `Telegram`, `Instagram`, `X`, `Facebook`, `WhatsApp`, `YouTube`, `Threads` or `TikTok`. |
+| `Url` | The address the source is read from, absolute http or https, up to 2048 characters. Required for every source. |
+| `ReadMethod` | How the source is read, required for every source: `Page` (an HTML page and the posts it links; reads JSON-LD when present), `Sitemap` (every URL the site's sitemap lists), `Feed` (RSS, Atom or ICS) or `Api` (a provider's API). |
+
+The validator also checks the key's, the publisher key's and the name's shape and bounds, and that the read method is a
+defined value for every type.
+
+Every source states its read method, a named-reader source included. A named web reader claims a web source by its host,
+whichever web family the read method stores it under; it does not look at the read method. So Uybor and Joymee state
+`Api`, the other named web readers state `Page`, a generic site states `Sitemap`, Telegram states `Page` (the public
+`t.me/s` preview) and Instagram states `Api` (Business Discovery).
+
+In SCFD, `scfd.post_sources.id` is the source's UUID and `post_publisher_id` is required. The table's unique
+`(family, handle)` pair identifies a source across the host. SCFD stores the name in `display_name` and uses the handle as the
+display fallback. Migration 053 bounds the handle and name at 255 and 200 characters. The EF mapping uses
+`PostSourceConstants.MaxHandleLength` and `PostSourceSpecConstants.MaxNameLength`. SCFD does not store the key yet.
+
+### Temporary mapping to the stored family, handle and posture
+
+The stored source keeps the legacy family, handle and posture until the entity layer stores the type, URL,
+read method and render flag. The registration boundary, the module's declare path and `FakeRegistrationBroker`, maps the
+spec and the registration's `Permission` through one class, [PostSourceSpecLegacy](../codebase/scfd.backend-services/packages/Abstractions/Sources/PostSourceSpecLegacy.cs),
+and then normalizes the handle as before. Remove the class when the entity layer stores the new fields.
+
+| Stored | Rule |
+|---|---|
+| Family | `Manual` for a `Web` source registered with `Permission.Restricted`, the import-only marketplace sites. Any other source of a non-web type gives that type's family (`Telegram`, `Instagram`, `X`, `Facebook`, `Whatsapp`, `Youtube`, `Threads`, `Tiktok`). Any other web source gives `Page`, `Site`, `Feed` or `Api` for the read method `Page`, `Sitemap`, `Feed` or `Api`. No source gives `Intake`. |
+| Handle | The URL's host for a web source; `tg:` and the channel name for Telegram, without a `/s/` segment; the first path segment of the URL for any other type; the key when the URL is not absolute. |
+| Posture | `ConsentedIntake` for a `Web` source registered with `Permission.Restricted`, `Official` for Instagram, otherwise `OwnFetch`. The media-copy rule and the marketplace import-only check read it. |
+
+The permission carries the import-only case because the unique `(family, handle)` index must keep BirBir's import and
+collection sources in different families.
+
+`Structured` is no longer a declarable family: a page that carries JSON-LD is declared as `ReadMethod.Page`. The generic
+readers choose by the fetched document, not by family, and the JSON-LD reader runs before the page reader for every
+family, so a `Page` source reads JSON-LD when a page carries it. A row stored as `Structured` keeps its adapter,
+`generic-structured`, and keeps working.
+
+The Marketplace setup declares each site as a web source at `https://{site.Handle}/` with the site's read method (`Api`
+for Joymee and Uybor, `Page` for the others); an import-only site registers with `Permission.Restricted`, which stores
+it as `Manual`. The Ocharo setup maps each profile's family to the new shape: `Site` is a web source read by `Sitemap`
+for the `generic-site` profile and by `Page` for a named reader, `Structured` and `Page` read as `Page`, `Feed` as
+`Feed`, `Render` has no specification because the reader finds a JavaScript-only page while reading it, `Telegram` reads
+as `Page` at `https://t.me/{name}` and `Instagram` as `Api` at `https://www.instagram.com/{name}/`. Both look up a
+source by the family its specification maps to, so a named-reader site stores `Page` or `Api`, not `Site`, and a
+`Structured` profile stores `Page`.
+
+Registration normalizes handles by family and validates the supplied name and host settings before writing. It stages
+the source and its passive sections in one unit of work. A repeated family and handle produces a conflict.
+`PostSourceModel` carries the registered source and its host state to SCFD clients. A TikTok source needs a
+`tiktok` label in the `post_source_family` store type, which no migration adds yet.
 
 ## Publisher registration today
 
@@ -82,7 +145,9 @@ site, channel, or feed from which SCFD collects that material. OLX is the publis
 
 ### Publisher registry convention
 
-- Each registry package owns one publisher and can declare multiple sources for it. Hosts compose those packages.
+- Each publisher has its own registry package, which declares the publisher and every source it runs: the OLX.uz
+  package holds `olx_uz`, its site, Telegram and Instagram sources and its category trees. Ocharo's 125 and
+  Marketplace's 11 publishers each get a package. Hosts compose those packages.
 - Each publisher key identifies one row across the SCFD database. A source from another registry can reference it.
 - Registries supply final values. The host validates the key's syntax and the name and description's bounds and
   whitespace exactly as supplied.

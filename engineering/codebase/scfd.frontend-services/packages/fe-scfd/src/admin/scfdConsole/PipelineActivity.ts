@@ -1,9 +1,9 @@
 import { InertPillVariant } from '@wow-two-beta/fe/presentation/display';
-import { type RunModel, PipelineStageKind, RunStatus, WorkKind } from '../../contracts';
+import { type RunModel, PipelineStageKind, RunStatus, WorkType } from '../../contracts';
 
 import { distinctReasonWords, plural } from './PostSourceWords';
 
-export const WorkLabels: Record<WorkKind, string> = {
+export const WorkLabels: Record<WorkType, string> = {
   postPreviewCapture: 'Post Preview Capture',
   postFollowUpCapture: 'Post FollowUp Capture',
   postContentProcessing: 'Post Content Processing',
@@ -20,7 +20,7 @@ export const WorkLabels: Record<WorkKind, string> = {
  * Each stage's pipeline by its initials, for a row, a table cell or a chip; there its full name (`WorkLabels`) sits in
  * a tooltip and the accessible name. Headings and sentences keep the full name.
  */
-export const WorkInitials: Partial<Record<WorkKind, string>> = {
+export const WorkInitials: Partial<Record<WorkType, string>> = {
   postPreviewCapture: 'PPC',
   postFollowUpCapture: 'PFC',
   postContentProcessing: 'PCP',
@@ -34,16 +34,16 @@ export const StageOrder: readonly PipelineStageKind[] = [
 ];
 
 /** A copy of `stages` sorted in stage order, whatever order the server sent them in. */
-export function inStageOrder<T extends { readonly kind: PipelineStageKind }>(stages: readonly T[]): T[] {
-  return [...stages].sort((a, b) => StageOrder.indexOf(a.kind) - StageOrder.indexOf(b.kind));
+export function inStageOrder<T extends { readonly type: PipelineStageKind }>(stages: readonly T[]): T[] {
+  return [...stages].sort((a, b) => StageOrder.indexOf(a.type) - StageOrder.indexOf(b.type));
 }
 
 /**
  * A run's kind in words: lowercase for a sentence, or a stage's initials when `compact` suits a row, a cell or a chip.
  * A kind without initials keeps its lowercase words either way; a legacy full collection is `collection`.
  */
-export function runKindWords(kind: WorkKind, compact = false) {
-  if (kind === WorkKind.Capture) return 'collection';
+export function runKindWords(kind: WorkType, compact = false) {
+  if (kind === WorkType.Capture) return 'collection';
   return (compact ? WorkInitials[kind] : undefined) ?? WorkLabels[kind].toLowerCase();
 }
 
@@ -91,16 +91,16 @@ function captureCounts(run: RunModel) {
  */
 export function runCountParts(run: RunModel, withReason = false): RunCountPart[] {
   const counts =
-    run.kind === PipelineStageKind.PostPreviewCapture
+    run.type === PipelineStageKind.PostPreviewCapture
       ? [plural(run.pages, 'page'), `${run.discovered} found`]
-      : run.kind === PipelineStageKind.PostContentProcessing
+      : run.type === PipelineStageKind.PostContentProcessing
         ? [`${run.captured} processed`, `${run.unchanged} unchanged`]
-        : run.kind === WorkKind.Capture
+        : run.type === WorkType.Capture
           ? captureCounts(run)
           : [`${run.captured} captured`, `${run.unchanged} unchanged`];
   const parts: RunCountPart[] = counts.map((text) => ({ text }));
   if (run.failed) parts.push({ text: `${run.failed} failed`, isFailure: true });
-  const stop = withReason ? distinctReasonWords(run.status, run.completionReason) : undefined;
+  const stop = withReason ? distinctReasonWords(run.status, run.completionReasonType) : undefined;
   if (stop) parts.push({ text: stop });
   return parts;
 }

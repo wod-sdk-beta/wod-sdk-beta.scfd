@@ -116,15 +116,15 @@ public sealed record ListingProjection
 }
 
 /// <summary>Represents published real-estate characteristics.</summary>
-/// <param name="Kind">The property kind, independent of construction or market.</param>
-/// <param name="MarketSegment">The new-build or resale segment.</param>
-/// <param name="Construction">The published construction type.</param>
+/// <param name="Type">The property kind, independent of construction or market.</param>
+/// <param name="MarketSegmentType">The new-build or resale segment.</param>
+/// <param name="ConstructionType">The published construction type.</param>
 /// <param name="BuildYear">A year or year range with its source role.</param>
-/// <param name="Finishing">The finish stage.</param>
-/// <param name="Renovation">The stated renovation descriptor.</param>
-public sealed record ListingProperty(ListingPropertyKind? Kind = null, ListingMarketSegment? MarketSegment = null,
-    ListingConstruction? Construction = null, ListingBuildYear? BuildYear = null,
-    ListingFinishing? Finishing = null, ListingRenovation? Renovation = null);
+/// <param name="FinishingType">The finish stage.</param>
+/// <param name="RenovationType">The stated renovation descriptor.</param>
+public sealed record ListingProperty(ListingPropertyType? Type = null, ListingMarketSegmentType? MarketSegmentType = null,
+    ListingConstructionType? ConstructionType = null, ListingBuildYear? BuildYear = null,
+    ListingFinishingType? FinishingType = null, ListingRenovationType? RenovationType = null);
 
 /// <summary>Represents the unit counts and measurements supplied by the source.</summary>
 /// <param name="Rooms">The source's room count.</param>
@@ -135,24 +135,24 @@ public sealed record ListingProperty(ListingPropertyKind? Kind = null, ListingMa
 /// <param name="KitchenAreaM2">The stated kitchen area in square metres.</param>
 /// <param name="LotAreaM2">The stated lot area in square metres.</param>
 /// <param name="CeilingHeightM">The ceiling height in metres.</param>
-/// <param name="BathroomArrangement">The reported bathroom arrangement.</param>
+/// <param name="BathroomArrangementType">The reported bathroom arrangement.</param>
 /// <param name="BathroomsMin">The stated lower bound on bathrooms.</param>
-/// <param name="Furnishing">Whether the unit is furnished.</param>
-/// <param name="Layout">The unit style.</param>
-/// <param name="RoomConnectivity">Whether rooms are separate or adjacent.</param>
+/// <param name="FurnishingType">Whether the unit is furnished.</param>
+/// <param name="LayoutType">The unit style.</param>
+/// <param name="RoomConnectivityType">Whether rooms are separate or adjacent.</param>
 public sealed record ListingUnit(short? Rooms = null, short? Floor = null, short? BuildingFloors = null,
     decimal? TotalAreaM2 = null, decimal? LivingAreaM2 = null, decimal? KitchenAreaM2 = null, decimal? LotAreaM2 = null,
-    decimal? CeilingHeightM = null, ListingBathroomArrangement? BathroomArrangement = null, short? BathroomsMin = null,
-    ListingFurnishing? Furnishing = null, ListingLayout? Layout = null, ListingRoomConnectivity? RoomConnectivity = null);
+    decimal? CeilingHeightM = null, ListingBathroomArrangementType? BathroomArrangementType = null, short? BathroomsMin = null,
+    ListingFurnishingType? FurnishingType = null, ListingLayoutType? LayoutType = null, ListingRoomConnectivityType? RoomConnectivityType = null);
 
 /// <summary>Represents the terms published with a listing offer.</summary>
-/// <param name="Transaction">The transaction kind.</param>
-/// <param name="Period">The time basis of the asking price.</param>
+/// <param name="TransactionType">The transaction kind.</param>
+/// <param name="PeriodType">The time basis of the asking price.</param>
 /// <param name="Price">The stated asking price.</param>
 /// <param name="PreviousPrice">An earlier asking price explicitly provided by the source.</param>
 /// <param name="IsNegotiable">The published negotiability flag.</param>
 /// <param name="HasCommission">The commission applicability flag.</param>
-public sealed record ListingOffer(ListingTransaction? Transaction = null, ListingPeriod? Period = null,
+public sealed record ListingOffer(ListingTransactionType? TransactionType = null, ListingPeriodType? PeriodType = null,
     ListingMoney? Price = null, ListingMoney? PreviousPrice = null, bool? IsNegotiable = null, bool? HasCommission = null);
 
 /// <summary>Represents an exact monetary amount or range with an optional currency.</summary>
@@ -166,8 +166,8 @@ public sealed record ListingMoney(decimal? Amount, string? Currency, string? Raw
 /// <summary>Represents a source's stated construction period.</summary>
 /// <param name="From">The inclusive first year.</param>
 /// <param name="To">The inclusive last year.</param>
-/// <param name="Role">The kind of date represented.</param>
-public sealed record ListingBuildYear(short? From, short? To, ListingBuildYearRole Role);
+/// <param name="RoleType">The kind of date represented.</param>
+public sealed record ListingBuildYear(short? From, short? To, ListingBuildYearRoleType RoleType);
 
 /// <summary>Represents the source's location labels and map point.</summary>
 /// <param name="City">The published city.</param>
@@ -179,14 +179,14 @@ public sealed record ListingPlace(string? City, string? District, string? Addres
 
 /// <summary>Represents a feature observed at a particular scope.</summary>
 /// <param name="Code">The shared feature code.</param>
-/// <param name="Scope">The part of the property or its surroundings the feature describes.</param>
+/// <param name="ScopeType">The part of the property or its surroundings the feature describes.</param>
 /// <param name="IsPresent">Whether the feature is explicitly reported present.</param>
-public sealed record ListingFeature(string Code, ListingFeatureScope Scope, bool IsPresent);
+public sealed record ListingFeature(string Code, ListingFeatureScopeType ScopeType, bool IsPresent);
 
 /// <summary>Represents publisher details supplied by the marketplace.</summary>
-/// <param name="AccountClass">The marketplace account class when understood.</param>
+/// <param name="AccountClassType">The marketplace account class when understood.</param>
 /// <param name="IsVerified">The marketplace verification marker, where supplied.</param>
-public sealed record ListingPublisher(ListingAccountClass? AccountClass, bool? IsVerified);
+public sealed record ListingPublisher(ListingAccountClassType? AccountClassType, bool? IsVerified);
 
 /// <summary>Represents the listing's native input and mapper version.</summary>
 /// <param name="SourceSchema">The producer's native schema identifier.</param>

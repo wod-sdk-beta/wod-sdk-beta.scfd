@@ -211,7 +211,7 @@ public sealed partial class DomtutCaptureReader : ICaptureReader, ILinkAvailabil
 
         if (document.StatusCode is 404 or 410)
             return landed == requested
-                ? new() { ExternalKey = externalKey, Signal = LinkSignal.StrongNegative, Reason = "direct_" + document.StatusCode, HttpStatus = document.StatusCode }
+                ? new() { ExternalKey = externalKey, SignalType = LinkSignalType.StrongNegative, Reason = "direct_" + document.StatusCode, HttpStatus = document.StatusCode }
                 : null;
         if (landed is null || !IsHtml(document) || document.StatusCode != 200) return null;
 
@@ -225,19 +225,19 @@ public sealed partial class DomtutCaptureReader : ICaptureReader, ILinkAvailabil
         if (id is not null && id != externalKey) return null;
         if (IsRemoved(html, property))
             return id == externalKey || id is null && landed == requested
-                ? new() { ExternalKey = externalKey, Signal = LinkSignal.StrongNegative, Reason = "soft_404", HttpStatus = 200 }
+                ? new() { ExternalKey = externalKey, SignalType = LinkSignalType.StrongNegative, Reason = "soft_404", HttpStatus = 200 }
                 : null;
         if (id is null) return null;
 
         Result<CaptureReadResult> read = await ReadAsync(document, cancellationToken);
 
         return read is Result<CaptureReadResult>.Success { Value.Captures: [{ } capture] } && capture.ExternalKey == externalKey
-            ? new() { ExternalKey = externalKey, Signal = LinkSignal.Present, Reason = "seen_again", HttpStatus = 200 } : null;
+            ? new() { ExternalKey = externalKey, SignalType = LinkSignalType.Present, Reason = "seen_again", HttpStatus = 200 } : null;
     }
 
     /// <inheritdoc />
     /// <remarks>Reads Domtut's own HTML only. A Domtut challenge page (its title or challenge form) is a
-    /// <see cref="FetchOutcome.Challenge"/> even at 200, so the fetch pauses the host instead of the reader failing the page.</remarks>
+    /// <see cref="FetchOutcomeType.Challenge"/> even at 200, so the fetch pauses the host instead of the reader failing the page.</remarks>
     public ChallengeVerdict? Detect(ChallengeProbe probe)
     {
         ArgumentNullException.ThrowIfNull(probe);
@@ -246,7 +246,7 @@ public sealed partial class DomtutCaptureReader : ICaptureReader, ILinkAvailabil
         string? marker = ChallengeMarker(new HtmlParser().ParseDocument(probe.Body));
 
         return marker is null ? null
-            : new() { Outcome = FetchOutcome.Challenge, Kind = ChallengeKind.CaptchaOther, DetectorKey = Key, Evidence = marker };
+            : new() { OutcomeType = FetchOutcomeType.Challenge, Type = ChallengeType.CaptchaOther, DetectorKey = Key, Evidence = marker };
     }
 
     private static bool CanBeChallenge(ChallengeProbe probe)
@@ -363,7 +363,7 @@ public sealed partial class DomtutCaptureReader : ICaptureReader, ILinkAvailabil
                 urls[key] = new Uri(uri.GetLeftPart(UriPartial.Path));
         }
 
-        return urls.Values.Select((uri, index) => new CaptureMedia { Url = uri.AbsoluteUri, Kind = MediaKind.Image, Position = index }).ToArray();
+        return urls.Values.Select((uri, index) => new CaptureMedia { Url = uri.AbsoluteUri, Type = MediaType.Image, Position = index }).ToArray();
     }
 
     private static JsonElement? Original(IDocument html, string slug)

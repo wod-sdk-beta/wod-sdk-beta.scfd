@@ -8,7 +8,7 @@ namespace WoW.Two.Sdk.Beta.Be.Scfd.Runs;
 public interface IRunBroker
 {
     /// <summary>Queues a manual execution; concurrent requests join an existing active run.</summary>
-    Task<Result<RunModel>> StartAsync(Guid pipelineId, WorkKind kind = WorkKind.Capture, CancellationToken cancellationToken = default);
+    Task<Result<RunModel>> StartAsync(Guid pipelineId, WorkType kind = WorkType.Capture, CancellationToken cancellationToken = default);
     /// <summary>Reads a run.</summary>
     Task<Result<RunModel>> GetAsync(Guid runId, CancellationToken cancellationToken = default);
     /// <summary>Lists the most recent executions of a pipeline.</summary>

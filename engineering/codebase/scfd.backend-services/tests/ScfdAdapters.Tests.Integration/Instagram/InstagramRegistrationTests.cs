@@ -9,6 +9,7 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Module.Registration;
 using WoW.Two.Sdk.Beta.Be.Scfd.Pipelines;
 using WoW.Two.Sdk.Beta.Be.Scfd.Registration;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
+using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostSources.Enums;
 using WoW.Two.Sdk.Beta.Be.Scfd.Tenants;
 using WoW.Two.Sdk.Beta.Be.ScfdAdapters.Instagram;
 
@@ -35,9 +36,10 @@ public sealed class InstagramRegistrationTests
         var tenant = Value(await registry.RegisterTenantAsync(new TenantRegistration { Slug = "registry-consumer", Name = "Registry consumer" }));
         var source = Value(await registry.Declarer().DeclarePostSourceAsync(new PostSourceRegistration
         {
-            Family = PostSourceFamily.Instagram, PostPublisherId = await registry.Declarer().PublisherIdAsync(host), Handle = host,
-            Posture = PostSourcePosture.Official,
-            IsAiAllowed = false, CheckPolicy = "none",
+            Spec = PostSourceSpecs.FromLegacy(PostSourceFamily.Instagram, host),
+            PostPublisherId = await registry.Declarer().PublisherIdAsync(host),
+            IsAiAllowed = false,
+            CheckPolicy = "none",
         }));
 
         Value(await registry.ListPipelinesAsync()).Should().BeEmpty();
@@ -49,17 +51,17 @@ public sealed class InstagramRegistrationTests
             Limits = new() { PageSize = 5, MaxPages = 3 },
         }));
 
-        first.State.Should().Be(PipelineState.Active);
+        first.Status.Should().Be(PipelineStatus.Active);
         first.Scope.IsRestrictedToPath.Should().BeFalse();
         first.Schedules.Should().BeEmpty();
-        first.Ai.Should().Be(AiMode.Off);
+        first.AiModeType.Should().Be(AiModeType.Off);
         first.IsPinned.Should().BeFalse();
 
         Value(await registry.UpdatePipelineAsync(first.Id, new()
         {
             Name = "My saved publisher", Scope = first.Scope,
             Limits = new() { PageSize = 7, MaxPages = 2 },
-            Schedules = [new() { Kind = WorkKind.Capture, Mode = ScheduleMode.Interval, Every = TimeSpan.FromHours(12), IsEnabled = false }],
+            Schedules = [new() { Type = WorkType.Capture, ModeType = ScheduleModeType.Interval, Every = TimeSpan.FromHours(12), IsEnabled = false }],
         }));
         await provider.ReconcileScfdPostSourceSectionsAsync(CancellationToken.None);
         await provider.ReconcileScfdPostSourceSectionsAsync(CancellationToken.None);

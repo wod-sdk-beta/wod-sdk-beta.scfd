@@ -1,5 +1,6 @@
 using WoW.Two.Sdk.Beta.Be.Scfd.Pipelines;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
+using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostSources.Enums;
 using WoW.Two.Sdk.Beta.Be.Scfd.Steps;
 
 namespace WoW.Two.Sdk.Beta.Be.ScfdAdapters.Uybor;
@@ -33,7 +34,7 @@ public sealed class UyborSourceAdapter : ISourceAdapter, IPostSourceConfiguratio
     /// <inheritdoc />
     public bool CanServe(PostSourceModel source)
     {
-        return source.Family == Family && source.Handle == Host;
+        return PostSourceSpecLegacy.IsWeb(source.Family) && source.Handle == Host;
     }
 
     /// <inheritdoc />
@@ -80,12 +81,12 @@ public sealed class UyborSourceAdapter : ISourceAdapter, IPostSourceConfiguratio
         var requirements = new StepRequirements { MinDelay = TimeSpan.FromSeconds(3) };
         return new()
         {
-            Steps = [new() { Key = "enumerate", Role = StepRole.Enumerate, Requires = requirements }],
-            Plans = new Dictionary<WorkKind, IReadOnlyList<string>>
+            Steps = [new() { Key = "enumerate", RoleType = StepRoleType.Enumerate, Requires = requirements }],
+            Plans = new Dictionary<WorkType, IReadOnlyList<string>>
             {
-                [WorkKind.Capture] = ["enumerate"],
-                [WorkKind.PostPreviewCapture] = ["enumerate"],
-                [WorkKind.Sweep] = ["enumerate"],
+                [WorkType.Capture] = ["enumerate"],
+                [WorkType.PostPreviewCapture] = ["enumerate"],
+                [WorkType.Sweep] = ["enumerate"],
             },
         };
     }

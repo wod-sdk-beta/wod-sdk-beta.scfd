@@ -1,5 +1,6 @@
 using WoW.Two.Sdk.Beta.Be.Scfd.Pipelines;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
+using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostSources.Enums;
 using WoW.Two.Sdk.Beta.Be.Scfd.Steps;
 
 namespace WoW.Two.Sdk.Beta.Be.ScfdAdapters.SalomUy;
@@ -26,7 +27,7 @@ public sealed partial class SalomUySourceAdapter : ISourceAdapter, IPostSourceCo
     public PostSourceFamily Family => PostSourceFamily.Site;
 
     /// <inheritdoc />
-    public bool CanServe(PostSourceModel source) => source.Family == Family && source.Handle == Host;
+    public bool CanServe(PostSourceModel source) => PostSourceSpecLegacy.IsWeb(source.Family) && source.Handle == Host;
 
     /// <inheritdoc />
     public PostSourceConfigurationModel DescribeConfiguration(PostSourceModel source)
@@ -61,14 +62,14 @@ public sealed partial class SalomUySourceAdapter : ISourceAdapter, IPostSourceCo
         {
             Steps =
             [
-                new() { Key = "enumerate", Role = StepRole.Enumerate, Requires = pacing },
-                new() { Key = "detail", Role = StepRole.Detail, Requires = pacing },
+                new() { Key = "enumerate", RoleType = StepRoleType.Enumerate, Requires = pacing },
+                new() { Key = "detail", RoleType = StepRoleType.Detail, Requires = pacing },
             ],
-            Plans = new Dictionary<WorkKind, IReadOnlyList<string>>
+            Plans = new Dictionary<WorkType, IReadOnlyList<string>>
             {
-                [WorkKind.Capture] = ["enumerate", "detail"],
-                [WorkKind.PostPreviewCapture] = ["enumerate", "detail"],
-                [WorkKind.Sweep] = ["enumerate", "detail"],
+                [WorkType.Capture] = ["enumerate", "detail"],
+                [WorkType.PostPreviewCapture] = ["enumerate", "detail"],
+                [WorkType.Sweep] = ["enumerate", "detail"],
             },
         };
     }

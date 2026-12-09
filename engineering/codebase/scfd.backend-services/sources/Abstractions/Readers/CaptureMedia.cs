@@ -7,7 +7,7 @@ public sealed record CaptureMedia
     public required string Url { get; init; }
 
     /// <summary>Gets the kind of media.</summary>
-    public required MediaKind Kind { get; init; }
+    public required MediaType Type { get; init; }
 
     /// <summary>Gets the media's position in the post's gallery.</summary>
     public int Position { get; init; }

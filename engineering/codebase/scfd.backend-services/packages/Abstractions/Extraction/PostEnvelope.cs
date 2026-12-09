@@ -11,7 +11,7 @@ public sealed record PostEnvelope
     public string Schema { get; init; } = PostEnvelopeConstants.Schema;
 
     /// <summary>Gets what the post is.</summary>
-    public PostKind? Kind { get; init; }
+    public PostType? Type { get; init; }
 
     /// <summary>Gets the title, verbatim; null for channel posts, never generated.</summary>
     public string? Title { get; init; }
@@ -63,8 +63,8 @@ public sealed record PostEnvelope
     /// <summary>Gets where each field came from, by field name.</summary>
     public IReadOnlyDictionary<string, FieldSource> FieldSources { get; init; } = new Dictionary<string, FieldSource>();
 
-    /// <summary>Gets the event's kind, if known.</summary>
-    public string? EventKind { get; init; }
+    /// <summary>Gets the event's format type, if known.</summary>
+    public string? FormatType { get; init; }
 
     /// <summary>Gets the flags, such as <c>low_confidence</c> or <c>ai_skipped:{gate}</c>.</summary>
     public IReadOnlyList<string> Flags { get; init; } = [];

@@ -11,6 +11,7 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Pipelines.Enums;
 using WoW.Two.Sdk.Beta.Be.Scfd.Runs;
 using WoW.Two.Sdk.Beta.Be.Scfd.Runs.Enums;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
+using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostSources.Enums;
 using WoW.Two.Sdk.Beta.Be.Scfd.Steps;
 using WoW.Two.Sdk.Beta.Be.Scfd.Steps.Enums;
 
@@ -23,7 +24,7 @@ public sealed class PipelineStages(
     IEnumerable<IStepBroker> brokers,
     TimeProvider clock, IServiceProvider services, IServiceProviderIsKeyedService keyedServices)
 {
-    private static readonly WorkKind[] Kinds = [.. PipelineStageKinds.All];
+    private static readonly WorkType[] Types = [.. PipelineStageKinds.All];
 
     /// <summary>Tells whether a section can run a stage: the source is readable and the pipeline active, the adapter plans
     /// the stage's steps, and discovery has a published catalog for the section. The stage list and the source summary share it.</summary>
@@ -33,9 +34,9 @@ public sealed class PipelineStages(
     /// <param name="catalog">The section's discovery catalog (<see cref="RunPlanner.DiscoverySection"/>).</param>
     /// <param name="kind">The stage.</param>
     internal static bool IsAvailable(PipelineModel pipeline, PostSourceModel source, AdapterDescriptor descriptor,
-        PostSourceSectionDefinition? catalog, WorkKind kind) =>
-        pipeline.State == PipelineState.Active && PostSourceCollectionSelection.CanRead(source)
-        && RunPlanner.StageSteps(descriptor, kind).Count > 0 && (kind != WorkKind.PostPreviewCapture || catalog is not null);
+        PostSourceSectionDefinition? catalog, WorkType kind) =>
+        pipeline.Status == PipelineStatus.Active && PostSourceCollectionSelection.CanRead(source)
+        && RunPlanner.StageSteps(descriptor, kind).Count > 0 && (kind != WorkType.PostPreviewCapture || catalog is not null);
 
     /// <summary>Returns the SQL of a one-row derived table that counts a section's discovered items waiting for a details
     /// capture: <c>pending</c>, the queued ones, and <c>failed</c>, the failed ones with the parked included — the Post
@@ -52,7 +53,7 @@ public sealed class PipelineStages(
     /// <param name="adapter">The serving adapter.</param>
     /// <param name="source">The source.</param>
     internal static AdapterDescriptor Describe(ISourceAdapter? adapter, PostSourceModel source) => adapter?.Describe(source)
-        ?? new AdapterDescriptor { Steps = [], Plans = new Dictionary<WorkKind, IReadOnlyList<string>>() };
+        ?? new AdapterDescriptor { Steps = [], Plans = new Dictionary<WorkType, IReadOnlyList<string>>() };
 
     /// <summary>Resolves one registered section by its instance configuration identity.</summary>
     public async Task<Guid?> FindSectionAsync(string? source, PostSourceFamily? family, string? sectionUrl,
@@ -87,9 +88,9 @@ public sealed class PipelineStages(
         await using var connection = await database.OpenConnectionAsync(ct);
         var recent = new List<RunModel>();
         await using (var command = connection.Command(null, $"""
-            SELECT recent.* FROM (VALUES ('post_preview_capture'),('post_follow_up_capture'),('post_content_processing')) stage(kind)
+            SELECT recent.* FROM (VALUES ('post_preview_capture'),('post_follow_up_capture'),('post_content_processing')) stage(type)
             CROSS JOIN LATERAL (
-                SELECT {RunSqlConstants.Columns} FROM scfd.runs WHERE pipeline_id=@pipeline AND kind=stage.kind
+                SELECT {RunSqlConstants.Columns} FROM scfd.runs WHERE pipeline_id=@pipeline AND type=stage.type
                 ORDER BY queued_at DESC,id DESC LIMIT 5
             ) recent ORDER BY recent.queued_at DESC,recent.id DESC
             """, ("pipeline", pipeline.Id)))
@@ -98,7 +99,7 @@ public sealed class PipelineStages(
             while (await reader.ReadAsync(ct))
                 recent.Add(RunMapper.ToModel(reader));
         }
-        var pending = new Dictionary<WorkKind, long?>();
+        var pending = new Dictionary<WorkType, long?>();
         long failed;
         await using (var command = connection.Command(null, $"""
             SELECT (SELECT count(*) FROM scfd.catalog_pages WHERE pipeline_id=@pipeline AND completed_at IS NULL),
@@ -108,42 +109,42 @@ public sealed class PipelineStages(
         await using (var reader = await command.ExecuteReaderAsync(ct))
         {
             await reader.ReadAsync(ct);
-            pending[WorkKind.PostPreviewCapture] = reader.GetInt64(0);
-            pending[WorkKind.PostFollowUpCapture] = reader.GetInt64(1);
+            pending[WorkType.PostPreviewCapture] = reader.GetInt64(0);
+            pending[WorkType.PostFollowUpCapture] = reader.GetInt64(1);
             failed = reader.GetInt64(2);
         }
         var catalog = RunPlanner.DiscoverySection(adapter, source, pipeline.Scope);
         var processorLabels = CaptureProcessors.PublicLabels(services, source);
         string[] processorKeys = [.. processorLabels.Keys];
-        var processOptions = RunPlanner.StageOptions(pipeline, WorkKind.PostContentProcessing)!;
+        var processOptions = RunPlanner.StageOptions(pipeline, WorkType.PostContentProcessing)!;
         var readiness = await CaptureProcessors.PreflightAsync(
             CaptureProcessors.Resolve(services, processOptions), source, processOptions, ct);
 
-        return Kinds.Select(kind =>
+        return Types.Select(kind =>
         {
             var steps = RunPlanner.StageSteps(descriptor, kind);
             var options = RunPlanner.StageOptions(pipeline, kind)!;
-            var processor = kind == WorkKind.PostContentProcessing ? CaptureProcessors.Resolve(services, options) : null;
+            var processor = kind == WorkType.PostContentProcessing ? CaptureProcessors.Resolve(services, options) : null;
             if (processor is not null)
                 options = options with { Processor = processor.Key };
 
             return new PipelineStageModel(kind, IsAvailable(pipeline, source, descriptor, catalog, kind),
-                pipeline.Schedules.FirstOrDefault(schedule => schedule.Kind == kind), options,
-                pending.GetValueOrDefault(kind), kind == WorkKind.PostFollowUpCapture ? failed : null,
-                recent.Where(run => PipelineStageKinds.StageOf(run.Kind) == kind).ToArray())
+                pipeline.Schedules.FirstOrDefault(schedule => schedule.Type == kind), options,
+                pending.GetValueOrDefault(kind), kind == WorkType.PostFollowUpCapture ? failed : null,
+                recent.Where(run => PipelineStageKinds.StageOf(run.Type) == kind).ToArray())
             {
-                Catalog = kind == WorkKind.PostPreviewCapture ? catalog : null,
-                ProcessorKeys = kind == WorkKind.PostContentProcessing ? processorKeys : [],
-                ProcessorLabels = kind == WorkKind.PostContentProcessing ? processorLabels : new Dictionary<string, string>(),
+                Catalog = kind == WorkType.PostPreviewCapture ? catalog : null,
+                ProcessorKeys = kind == WorkType.PostContentProcessing ? processorKeys : [],
+                ProcessorLabels = kind == WorkType.PostContentProcessing ? processorLabels : new Dictionary<string, string>(),
                 OperationKeys = PlanOf(kind, steps, adapter?.Key, processor),
-                ReadinessError = kind == WorkKind.PostContentProcessing ? readiness?.Message : null,
+                ReadinessError = kind == WorkType.PostContentProcessing ? readiness?.Message : null,
             };
         }).ToArray();
     }
 
-    private IReadOnlyList<string> PlanOf(WorkKind kind, IReadOnlyList<string> steps, string? adapterKey, ICaptureProcessor? processor)
+    private IReadOnlyList<string> PlanOf(WorkType kind, IReadOnlyList<string> steps, string? adapterKey, ICaptureProcessor? processor)
     {
-        if (kind == WorkKind.PostContentProcessing)
+        if (kind == WorkType.PostContentProcessing)
             return CaptureProcessingService.OperationKeys(processor);
 
         var operations = new List<string>();
@@ -156,7 +157,7 @@ public sealed class PipelineStages(
         if (operations.Count == 0)
             return operations;
 
-        if (kind == WorkKind.PostFollowUpCapture)
+        if (kind == WorkType.PostFollowUpCapture)
             operations.AddRange(["normalize-capture", "save-capture"]);
         else
             operations.Add("save-discoveries");
@@ -168,7 +169,7 @@ public sealed class PipelineStages(
     public async Task<Result<bool>> SaveAsync(PipelineModel pipeline, PostSourceModel source, ScheduleDeclaration schedule,
         bool seedOnly, CancellationToken ct)
     {
-        if (!Kinds.Contains(schedule.Kind) || schedule.Stage is null)
+        if (!Types.Contains(schedule.Type) || schedule.Stage is null)
             return Invalid("Select a stage and provide its settings.");
         // A startup seed never touches a pipeline whose schedules were turned off automatically.
         if (seedOnly && pipeline.AutoOff is not null)
@@ -180,14 +181,14 @@ public sealed class PipelineStages(
         await using var transaction = await connection.BeginTransactionAsync(ct);
         await connection.ExecuteAsync(transaction,
             AdvisoryLocks.LockScheduler, ct);
-        var kind = SnakeCaseEnum<WorkKind>.ToText(schedule.Kind);
-        if (schedule.Kind == WorkKind.PostContentProcessing && schedule.IsEnabled && schedule.Mode != ScheduleMode.Manual)
+        var kind = SnakeCaseEnum<WorkType>.ToText(schedule.Type);
+        if (schedule.Type == WorkType.PostContentProcessing && schedule.IsEnabled && schedule.ModeType != ScheduleModeType.Manual)
         {
             await using var command = connection.Command(transaction, """
                 SELECT EXISTS (SELECT 1 FROM scfd.schedules
-                           WHERE pipeline_id=@pipeline AND kind=@kind AND stage_options IS NOT NULL),
+                           WHERE pipeline_id=@pipeline AND type=@kind AND stage_options IS NOT NULL),
                        COALESCE(@disabled::boolean, (SELECT stage_options->>'isDisabled'='true'
-                           FROM scfd.schedules WHERE pipeline_id=@pipeline AND kind=@kind), false)
+                           FROM scfd.schedules WHERE pipeline_id=@pipeline AND type=@kind), false)
                 """, ("pipeline", pipeline.Id), ("kind", kind), ("disabled", schedule.Stage.IsDisabled));
             bool exists;
             bool disabled;
@@ -204,15 +205,15 @@ public sealed class PipelineStages(
                     source, schedule.Stage, ct, automatic: true) is { } processingError)
                 return Result<bool>.Fail(processingError);
         }
-        if ((schedule.Kind is WorkKind.PostPreviewCapture or WorkKind.PostFollowUpCapture) && schedule.IsEnabled && schedule.Mode != ScheduleMode.Manual)
+        if ((schedule.Type is WorkType.PostPreviewCapture or WorkType.PostFollowUpCapture) && schedule.IsEnabled && schedule.ModeType != ScheduleModeType.Manual)
         {
             await using var command = connection.Command(transaction, """
                 SELECT EXISTS (SELECT 1 FROM scfd.schedules
-                           WHERE pipeline_id=@pipeline AND kind=@kind AND stage_options IS NOT NULL),
+                           WHERE pipeline_id=@pipeline AND type=@kind AND stage_options IS NOT NULL),
                        COALESCE(@disabled::boolean, (SELECT stage_options->>'isDisabled'='true'
-                           FROM scfd.schedules WHERE pipeline_id=@pipeline AND kind=@kind), false),
+                           FROM scfd.schedules WHERE pipeline_id=@pipeline AND type=@kind), false),
                        EXISTS (SELECT 1 FROM scfd.schedules
-                           WHERE pipeline_id=@pipeline AND kind='capture' AND is_enabled AND mode<>'manual')
+                           WHERE pipeline_id=@pipeline AND type='capture' AND is_enabled AND mode_type<>'manual')
                 """, ("pipeline", pipeline.Id), ("kind", kind), ("disabled", schedule.Stage.IsDisabled));
             await using var reader = await command.ExecuteReaderAsync(ct);
             await reader.ReadAsync(ct);
@@ -225,37 +226,37 @@ public sealed class PipelineStages(
                 // Startup seeds fill missing options without changing the section's chosen capture path.
                 if (reader.GetBoolean(2))
                     return seedOnly ? Result<bool>.Ok(false) : Invalid(RegistrationRules.SchedulePathConflict);
-                if (schedule.Kind == WorkKind.PostPreviewCapture
+                if (schedule.Type == WorkType.PostPreviewCapture
                     && RunPlanner.DiscoverySection(adapters.LastOrDefault(adapter => adapter.CanServe(source)), source, pipeline.Scope) is null)
                     return Invalid("This pipeline has no published discovery catalog.");
             }
         }
         var now = clock.GetUtcNow();
-        bool tracksLiveness = !seedOnly && schedule.Kind is WorkKind.PostPreviewCapture or WorkKind.PostFollowUpCapture;
+        bool tracksLiveness = !seedOnly && schedule.Type is WorkType.PostPreviewCapture or WorkType.PostFollowUpCapture;
         bool wasLive = tracksLiveness && await IsLiveAsync(connection, transaction, pipeline.Id, kind, ct);
         int changed = await connection.ExecuteAsync(transaction, """
-            INSERT INTO scfd.schedules(id,pipeline_id,kind,mode,every_interval,max_interval,cron,
+            INSERT INTO scfd.schedules(id,pipeline_id,type,mode_type,every_interval,max_interval,cron,
                 time_zone,window_start,window_end,is_enabled,created_at,stage_options)
             VALUES(@id,@pipeline,@kind,@mode,@every,@max,@cron,@zone,@start,@end,@enabled,@now,@stage::jsonb)
-            ON CONFLICT(pipeline_id,kind) DO UPDATE SET
-                mode=excluded.mode,every_interval=excluded.every_interval,max_interval=excluded.max_interval,cron=excluded.cron,
+            ON CONFLICT(pipeline_id,type) DO UPDATE SET
+                mode_type=excluded.mode_type,every_interval=excluded.every_interval,max_interval=excluded.max_interval,cron=excluded.cron,
                 time_zone=excluded.time_zone,window_start=excluded.window_start,window_end=excluded.window_end,
                 is_enabled=excluded.is_enabled,
                 stage_options=CASE WHEN excluded.stage_options->>'isDisabled' IS NULL
                     AND scfd.schedules.stage_options->>'isDisabled' IS NOT NULL
                     THEN jsonb_set(excluded.stage_options,'{isDisabled}',scfd.schedules.stage_options->'isDisabled')
                     ELSE excluded.stage_options END,
-                next_due_at=CASE WHEN (scfd.schedules.mode,scfd.schedules.every_interval,scfd.schedules.max_interval,
+                next_due_at=CASE WHEN (scfd.schedules.mode_type,scfd.schedules.every_interval,scfd.schedules.max_interval,
                     scfd.schedules.cron,scfd.schedules.time_zone,scfd.schedules.window_start,scfd.schedules.window_end,
                     scfd.schedules.is_enabled, scfd.schedules.stage_options->>'startsOn',
                     coalesce(scfd.schedules.stage_options->>'isDisabled','false')) IS DISTINCT FROM
-                    (excluded.mode,excluded.every_interval,excluded.max_interval,excluded.cron,excluded.time_zone,
+                    (excluded.mode_type,excluded.every_interval,excluded.max_interval,excluded.cron,excluded.time_zone,
                     excluded.window_start,excluded.window_end,excluded.is_enabled,excluded.stage_options->>'startsOn',
                     coalesce(excluded.stage_options->>'isDisabled',scfd.schedules.stage_options->>'isDisabled','false'))
                     THEN NULL ELSE scfd.schedules.next_due_at END
             WHERE NOT @seed OR scfd.schedules.stage_options IS NULL
             """, ct, ("id", Guid.CreateVersion7(now)), ("pipeline", pipeline.Id),
-            ("kind", kind), ("mode", SnakeCaseEnum<ScheduleMode>.ToText(schedule.Mode)),
+            ("kind", kind), ("mode", SnakeCaseEnum<ScheduleModeType>.ToText(schedule.ModeType)),
             ("every", schedule.Every), ("max", schedule.MaxEvery), ("cron", schedule.Cron?.Trim()), ("zone", schedule.TimeZone),
             ("start", schedule.Window?.Start), ("end", schedule.Window?.End), ("enabled", schedule.IsEnabled), ("now", now),
             ("stage", StoreJson.Write(schedule.Stage)), ("seed", seedOnly));
@@ -285,7 +286,7 @@ public sealed class PipelineStages(
         while (await reader.ReadAsync(ct))
             rows.Add(new(reader.GetGuid(0), reader.GetString(1), reader.GetString(2), String(reader, 3), Date(reader, 4),
                 reader.GetFieldValue<DateTimeOffset>(5), reader.GetString(6),
-                SnakeCaseEnum<DiscoveryState>.Parse(reader.GetString(7)), reader.GetFieldValue<DateTimeOffset>(8),
+                SnakeCaseEnum<DiscoveryStatus>.Parse(reader.GetString(7)), reader.GetFieldValue<DateTimeOffset>(8),
                 reader.IsDBNull(9) ? null : reader.GetGuid(9),
                 reader.IsDBNull(10) ? null : JsonSerializer.Deserialize<JsonElement>(reader.GetString(10))));
 
@@ -323,7 +324,7 @@ public sealed class PipelineStages(
                         };
                 }
             rows.Add(new(reader.GetGuid(0), reader.GetString(1), reader.GetString(2), reader.GetInt32(3),
-                reader.GetFieldValue<DateTimeOffset>(4), finished, String(reader, 6) is { } outcome ? SnakeCaseEnum<RunAttemptOutcome>.Parse(outcome) : null, String(reader, 7), Date(reader, 8),
+                reader.GetFieldValue<DateTimeOffset>(4), finished, String(reader, 6) is { } outcome ? SnakeCaseEnum<RunAttemptOutcomeType>.Parse(outcome) : null, String(reader, 7), Date(reader, 8),
                 reader.IsDBNull(9) ? null : reader.GetInt16(9), reader.GetInt32(10)) { Operations = operations });
         }
 
@@ -335,7 +336,7 @@ public sealed class PipelineStages(
         CancellationToken ct)
     {
         await using var command = connection.Command(transaction, """
-            SELECT EXISTS (SELECT 1 FROM scfd.schedules WHERE pipeline_id=@pipeline AND kind=@kind AND is_enabled AND mode<>'manual'
+            SELECT EXISTS (SELECT 1 FROM scfd.schedules WHERE pipeline_id=@pipeline AND type=@kind AND is_enabled AND mode_type<>'manual'
                 AND stage_options->>'isDisabled' IS DISTINCT FROM 'true')
             """, ("pipeline", pipelineId), ("kind", kind));
 

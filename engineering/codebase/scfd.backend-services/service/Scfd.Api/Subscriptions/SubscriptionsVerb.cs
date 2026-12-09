@@ -188,9 +188,9 @@ public static partial class SubscriptionsVerb
         {
             switch (rawState.ToLowerInvariant())
             {
-                case "active": request.State = SubscriptionState.Active; break;
-                case "suspended": request.State = SubscriptionState.Suspended; break;
-                case "archived": request.State = SubscriptionState.Archived; break;
+                case "active": request.Status = SubscriptionStatus.Active; break;
+                case "suspended": request.Status = SubscriptionStatus.Suspended; break;
+                case "archived": request.Status = SubscriptionStatus.Archived; break;
                 default: return false;
             }
         }
@@ -261,7 +261,7 @@ public static partial class SubscriptionsVerb
         internal string? Against { get; set; }
         internal SubscriptionSelector? Set { get; set; }
         internal DateTimeOffset? Since { get; set; }
-        internal SubscriptionState? State { get; set; }
+        internal SubscriptionStatus? Status { get; set; }
         internal int? Limit { get; set; }
         internal int? Samples { get; set; }
         internal Guid? Post { get; set; }
@@ -292,7 +292,7 @@ public static partial class SubscriptionsVerb
                 case "show":
                     return await ShowAsync(subscription);
                 case "state":
-                    return await StateAsync(subscription, request.State!.Value);
+                    return await StateAsync(subscription, request.Status!.Value);
                 case "adopt":
                     return await AdoptAsync(subscription, request);
             }
@@ -322,13 +322,13 @@ public static partial class SubscriptionsVerb
                 {
                     id = subscription.Id,
                     tenant = slugs.GetValueOrDefault(subscription.TenantId),
-                    kind = subscription.Kind,
+                    type = subscription.Type,
                     name = subscription.Name,
                     filterKey = subscription.FilterKey,
                     selectorVersion = subscription.SelectorVersion,
                     pipelineId = subscription.PipelineId,
                     schema = subscription.Schema,
-                    state = subscription.State,
+                    status = subscription.Status,
                     createdAtUtc = subscription.CreatedAtUtc,
                 }).ToArray(),
             });
@@ -380,13 +380,13 @@ public static partial class SubscriptionsVerb
             return 0;
         }
 
-        private async Task<int> StateAsync(SubscriptionModel subscription, SubscriptionState wanted)
+        private async Task<int> StateAsync(SubscriptionModel subscription, SubscriptionStatus wanted)
         {
             var moved = Value(await delivery.SetStateAsync(subscription.Id, wanted, ct));
-            await error.WriteLineAsync(subscription.State == moved.State
-                ? $"{Label(subscription)}: already {Lower(moved.State)}"
-                : $"{Label(subscription)}: {Lower(subscription.State)} -> {Lower(moved.State)}");
-            await WriteResultAsync(new { subscriptionId = moved.Id, name = moved.Name, kind = moved.Kind, state = moved.State });
+            await error.WriteLineAsync(subscription.Status == moved.Status
+                ? $"{Label(subscription)}: already {Lower(moved.Status)}"
+                : $"{Label(subscription)}: {Lower(subscription.Status)} -> {Lower(moved.Status)}");
+            await WriteResultAsync(new { subscriptionId = moved.Id, name = moved.Name, type = moved.Type, status = moved.Status });
 
             return 0;
         }
@@ -448,7 +448,7 @@ public static partial class SubscriptionsVerb
                 + $"{diff.OutOfScope} out of scope, {diff.Both} both, {diff.FilterOnly} filter only, {diff.SelectorOnly} selector only, {diff.Neither} neither, "
                 + $"{diff.Pending} pending, {diff.FilterUndecided} filter undecided");
             foreach (var item in diff.Items)
-                await error.WriteLineAsync($"  {item.PostId:D} filter {item.Filter} selector {Label(item.Selector)} [{string.Join(", ", item.Clauses)}] {item.PostSource ?? "-"}");
+                await error.WriteLineAsync($"  {item.PostId:D} filter {item.Filter} selector {Label(item.SelectorVerdictType)} [{string.Join(", ", item.Clauses)}] {item.PostSource ?? "-"}");
             await WriteResultAsync(diff);
 
             return 0;
@@ -458,16 +458,16 @@ public static partial class SubscriptionsVerb
         {
             var operations = services.GetRequiredService<ISubscriptionOperationsBroker>();
             var model = Value(await operations.ExplainAsync(subscription.Id, post, ct));
-            await error.WriteLineAsync($"{Label(subscription)} v{subscription.SelectorVersion}: post {model.PostId:D} revision {model.Revision} is {Label(model.Verdict)} "
-                + $"[{string.Join(", ", model.Clauses)}], log holds {Lower(model.Held)}");
+            await error.WriteLineAsync($"{Label(subscription)} v{subscription.SelectorVersion}: post {model.PostId:D} revision {model.Revision} is {Label(model.VerdictType)} "
+                + $"[{string.Join(", ", model.Clauses)}], log holds {Lower(model.HeldStatus)}");
             await WriteResultAsync(new
             {
                 subscription = Label(subscription),
                 selectorVersion = subscription.SelectorVersion,
                 postId = model.PostId,
                 revision = model.Revision,
-                held = model.Held,
-                verdict = model.Verdict,
+                heldStatus = model.HeldStatus,
+                verdictType = model.VerdictType,
                 clauses = model.Clauses,
                 context = model.Context,
                 subjectType = model.SubjectType,
@@ -533,7 +533,7 @@ public static partial class SubscriptionsVerb
             }
 
             var named = Value(await delivery.ListSubscriptionsAsync(tenant?.Id, ct)).Where(subscription => subscription.Name == token).ToList();
-            var live = named.Where(subscription => subscription.State != SubscriptionState.Archived).ToList();
+            var live = named.Where(subscription => subscription.Status != SubscriptionStatus.Archived).ToList();
             var matches = live.Count > 0 ? live : named;
             return matches.Count switch
             {
@@ -544,9 +544,9 @@ public static partial class SubscriptionsVerb
             };
         }
 
-        private static SubscriptionSelector RequireSelector(SubscriptionModel subscription) => subscription is { Kind: SubscriptionKind.Selector, Selector: { } selector }
+        private static SubscriptionSelector RequireSelector(SubscriptionModel subscription) => subscription is { Type: SubscriptionType.Selector, Selector: { } selector }
             ? selector
-            : throw new Refusal($"Subscription {Label(subscription)} is a {Lower(subscription.Kind)} subscription, not a selector subscription.");
+            : throw new Refusal($"Subscription {Label(subscription)} is a {Lower(subscription.Type)} subscription, not a selector subscription.");
 
         private async Task WriteResultAsync(object result)
         {
@@ -567,15 +567,15 @@ public static partial class SubscriptionsVerb
 
     private static string Label(SubscriptionModel subscription) => subscription.Name ?? subscription.Id.ToString("D");
 
-    private static string Label(SelectorVerdict verdict) => JsonNamingPolicy.CamelCase.ConvertName(verdict.ToString());
+    private static string Label(SelectorVerdictType verdict) => JsonNamingPolicy.CamelCase.ConvertName(verdict.ToString());
 
     private static string Lower<TEnum>(TEnum value) where TEnum : struct, Enum => value.ToString().ToLowerInvariant();
 
     private static string Time(DateTimeOffset? at) => at?.UtcDateTime.ToString("yyyy-MM-dd'T'HH:mm'Z'", CultureInfo.InvariantCulture) ?? "-";
 
     private static string Row(SubscriptionModel subscription) =>
-        $"{subscription.Id:D} {Lower(subscription.Kind)} {subscription.Name ?? "-"} "
-        + $"{(subscription.Kind == SubscriptionKind.Selector ? $"selector v{subscription.SelectorVersion}" : subscription.FilterKey ?? "-")} {Lower(subscription.State)}";
+        $"{subscription.Id:D} {Lower(subscription.Type)} {subscription.Name ?? "-"} "
+        + $"{(subscription.Type == SubscriptionType.Selector ? $"selector v{subscription.SelectorVersion}" : subscription.FilterKey ?? "-")} {Lower(subscription.Status)}";
 
     private static object Cleaned(PreviewPost post) => new
     {
@@ -583,7 +583,7 @@ public static partial class SubscriptionsVerb
         revision = post.Revision,
         title = Clean(post.Title),
         titleEn = Clean(post.TitleEn),
-        verdict = post.Verdict,
+        verdictType = post.VerdictType,
         clauses = post.Clauses,
         lastUpdatedAtUtc = post.LastUpdatedAtUtc,
     };

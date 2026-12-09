@@ -36,13 +36,13 @@ internal sealed class IntegrationTestHost
 
     internal static CaptchaTask Task()
     {
-        return new CaptchaTask { Kind = CaptchaKind.RecaptchaV2, SiteKey = "public-site-key", WebsiteUrl = new Uri("https://source.example.test/event") };
+        return new CaptchaTask { Type = CaptchaType.RecaptchaV2, SiteKey = "public-site-key", WebsiteUrl = new Uri("https://source.example.test/event") };
     }
 
-    internal FetchRouteOptions AddRoute(FetchRouteMode mode = FetchRouteMode.Direct)
+    internal FetchRouteOptions AddRoute(FetchRouteModeType mode = FetchRouteModeType.Direct)
     {
         Options.Enabled = true;
-        var route = new FetchRouteOptions { Key = "source", Origin = "https://source.example.test", Mode = mode };
+        var route = new FetchRouteOptions { Key = "source", Origin = "https://source.example.test", ModeType = mode };
         Options.Routes.Add(route);
         return route;
     }

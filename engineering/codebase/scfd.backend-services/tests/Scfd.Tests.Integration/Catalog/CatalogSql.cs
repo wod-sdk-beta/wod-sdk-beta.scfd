@@ -1,6 +1,7 @@
 using Npgsql;
 using WoW.Two.Sdk.Beta.Be.Foundation.Results;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
+using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostSources.Enums;
 
 namespace Scfd.Tests.Integration.Catalog;
 
@@ -57,7 +58,7 @@ internal sealed class TestCatalog(string key, params CatalogEntry[] entries) : I
 
     internal static CatalogEntry Entry(string key, string name = "Entry") => new()
     {
-        Key = key, Catalog = key.Split('.')[0], Name = name, Kind = CatalogKind.Events, Channels = 1,
+        Key = key, Catalog = key.Split('.')[0], Name = name, Type = CatalogType.Events, Channels = 1,
         Hosts = [new CatalogHost(PostSourceFamily.Site, "mstar.uz")],
     };
 }

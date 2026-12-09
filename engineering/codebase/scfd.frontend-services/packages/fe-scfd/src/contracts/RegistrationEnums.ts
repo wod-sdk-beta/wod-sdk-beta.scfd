@@ -1,21 +1,21 @@
 /** Defines whether a tenant is active or suspended. */
-export const TenantState = {
+export const TenantStatus = {
   /** Refers to the active state. */
   Active: 'active',
   /** Refers to the suspended state. */
   Suspended: 'suspended',
 } as const;
 
-export type TenantState = (typeof TenantState)[keyof typeof TenantState];
+export type TenantStatus = (typeof TenantStatus)[keyof typeof TenantStatus];
 /** Defines the api key state. */
-export const ApiKeyState = {
+export const ApiKeyStatus = {
   /** Refers to the active state. */
   Active: 'active',
   /** Refers to the revoked state. */
   Revoked: 'revoked',
 } as const;
 
-export type ApiKeyState = (typeof ApiKeyState)[keyof typeof ApiKeyState];
+export type ApiKeyStatus = (typeof ApiKeyStatus)[keyof typeof ApiKeyStatus];
 /** Defines the source family. */
 export const PostSourceFamily = {
   /** Refers to the page family. */
@@ -82,7 +82,7 @@ export const PostSourcePermission = {
 
 export type PostSourcePermission = (typeof PostSourcePermission)[keyof typeof PostSourcePermission];
 /** Defines how a model may process a source's posts: never, on operator runs only, or automatically. */
-export const ModelProcessingMode = {
+export const ModelProcessingModeType = {
   /** Refers to the off mode. */
   Off: 'off',
   /** Refers to the manual mode. */
@@ -91,18 +91,18 @@ export const ModelProcessingMode = {
   Auto: 'auto',
 } as const;
 
-export type ModelProcessingMode = (typeof ModelProcessingMode)[keyof typeof ModelProcessingMode];
+export type ModelProcessingModeType = (typeof ModelProcessingModeType)[keyof typeof ModelProcessingModeType];
 /** Defines the robots policy. */
-export const RobotsPolicy = {
+export const RobotsPolicyType = {
   /** Refers to the obey policy. */
   Obey: 'obey',
   /** Refers to the ignore policy. */
   Ignore: 'ignore',
 } as const;
 
-export type RobotsPolicy = (typeof RobotsPolicy)[keyof typeof RobotsPolicy];
+export type RobotsPolicyType = (typeof RobotsPolicyType)[keyof typeof RobotsPolicyType];
 /** Defines the source state. */
-export const PostSourceState = {
+export const PostSourceStatus = {
   /** Refers to the active state. */
   Active: 'active',
   /** Refers to the paused state. */
@@ -117,9 +117,9 @@ export const PostSourceState = {
   Retired: 'retired',
 } as const;
 
-export type PostSourceState = (typeof PostSourceState)[keyof typeof PostSourceState];
+export type PostSourceStatus = (typeof PostSourceStatus)[keyof typeof PostSourceStatus];
 /** Defines the pipeline state. */
-export const PipelineState = {
+export const PipelineStatus = {
   /** Refers to the proposed state. */
   Proposed: 'proposed',
   /** Refers to the pending approval state. */
@@ -132,9 +132,9 @@ export const PipelineState = {
   Archived: 'archived',
 } as const;
 
-export type PipelineState = (typeof PipelineState)[keyof typeof PipelineState];
+export type PipelineStatus = (typeof PipelineStatus)[keyof typeof PipelineStatus];
 /** Defines the pipeline pause reason. */
-export const PipelinePauseReason = {
+export const PipelinePauseReasonType = {
   /** Refers to the operator reason. */
   Operator: 'operator',
   /** Refers to the budget hard reason. */
@@ -145,9 +145,9 @@ export const PipelinePauseReason = {
   Idle: 'idle',
 } as const;
 
-export type PipelinePauseReason = (typeof PipelinePauseReason)[keyof typeof PipelinePauseReason];
+export type PipelinePauseReasonType = (typeof PipelinePauseReasonType)[keyof typeof PipelinePauseReasonType];
 /** Defines the work kind. */
-export const WorkKind = {
+export const WorkType = {
   /** Refers to the capture kind. */
   Capture: 'capture',
   /** Refers to the post preview capture kind. */
@@ -170,9 +170,9 @@ export const WorkKind = {
   PostContentProcessing: 'postContentProcessing',
 } as const;
 
-export type WorkKind = (typeof WorkKind)[keyof typeof WorkKind];
+export type WorkType = (typeof WorkType)[keyof typeof WorkType];
 /** Defines the schedule mode. */
-export const ScheduleMode = {
+export const ScheduleModeType = {
   /** Refers to the manual mode. */
   Manual: 'manual',
   /** Refers to the interval mode. */
@@ -183,9 +183,9 @@ export const ScheduleMode = {
   Adaptive: 'adaptive',
 } as const;
 
-export type ScheduleMode = (typeof ScheduleMode)[keyof typeof ScheduleMode];
+export type ScheduleModeType = (typeof ScheduleModeType)[keyof typeof ScheduleModeType];
 /** Defines the ai mode. */
-export const AiMode = {
+export const AiModeType = {
   /** Refers to the off mode. */
   Off: 'off',
   /** Refers to the gaps mode. */
@@ -194,4 +194,4 @@ export const AiMode = {
   Full: 'full',
 } as const;
 
-export type AiMode = (typeof AiMode)[keyof typeof AiMode];
+export type AiModeType = (typeof AiModeType)[keyof typeof AiModeType];

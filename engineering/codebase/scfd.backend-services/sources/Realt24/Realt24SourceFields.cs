@@ -30,7 +30,7 @@ public sealed record Realt24SourceFields
     /// <summary>Gets the canonical ad URL.</summary>
     [MaxLength(UrlLimit)] public required string Url { get; init; }
     /// <summary>Gets the language the page was rendered in, when known.</summary>
-    public Realt24Locale? Locale { get; init; }
+    public Realt24LocaleType? LocaleType { get; init; }
     /// <summary>Gets the ad title (<c>name</c>).</summary>
     [MaxLength(TitleLimit)] public required string Title { get; init; }
     /// <summary>Gets the alternative title the source supplies (<c>secondaryName</c>).</summary>
@@ -40,7 +40,7 @@ public sealed record Realt24SourceFields
     /// <summary>Gets the ad's status key, such as <c>active</c>.</summary>
     [MaxLength(LabelLimit)] public string? Status { get; init; }
     /// <summary>Gets the transaction category (<c>categoryType.key</c>).</summary>
-    public required Realt24Transaction Transaction { get; init; }
+    public required Realt24TransactionType TransactionType { get; init; }
     /// <summary>Gets the category key, such as <c>rentresidential</c>.</summary>
     [MaxLength(LabelLimit)] public string? CategoryKey { get; init; }
     /// <summary>Gets the subcategory key: <c>flatrent</c>, <c>secondaryflatsale</c> or <c>newbuildingflatsale</c>.</summary>
@@ -50,7 +50,7 @@ public sealed record Realt24SourceFields
     /// <summary>Gets the price in the currency the seller chose.</summary>
     public decimal? PriceAmount { get; init; }
     /// <summary>Gets the currency the seller chose.</summary>
-    public Realt24Currency? Currency { get; init; }
+    public Realt24CurrencyType? CurrencyType { get; init; }
     /// <summary>Gets the price as the source converts it into each currency it offers.</summary>
     public Realt24Prices? Prices { get; init; }
     /// <summary>Gets the price per unit, such as per square metre on a sale, in each currency.</summary>
@@ -218,7 +218,7 @@ public sealed record Realt24Metro
 }
 
 /// <summary>The page languages Realt24 renders.</summary>
-public enum Realt24Locale
+public enum Realt24LocaleType
 {
     /// <summary>Uzbek (Latin), the default.</summary>
     Uz,
@@ -227,7 +227,7 @@ public enum Realt24Locale
 }
 
 /// <summary>The transaction categories the reader keeps.</summary>
-public enum Realt24Transaction
+public enum Realt24TransactionType
 {
     /// <summary>Long-term rent (<c>rent</c>).</summary>
     Rent,
@@ -236,7 +236,7 @@ public enum Realt24Transaction
 }
 
 /// <summary>The currencies Realt24 prices in.</summary>
-public enum Realt24Currency
+public enum Realt24CurrencyType
 {
     /// <summary>US dollar.</summary>
     [JsonStringEnumMemberName("USD")]

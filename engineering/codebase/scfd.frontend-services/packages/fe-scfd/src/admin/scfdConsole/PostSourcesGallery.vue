@@ -10,7 +10,7 @@ import {
   type PostSourceOverviewModel,
   PostSourceOverviewState,
   PostSourcePermission,
-  PostSourceState,
+  PostSourceStatus,
 } from '../../contracts';
 import { type GlyphName, Glyph } from './PostGlyphs';
 import PostSourceFilterPills from './PostSourceFilterPills.vue';
@@ -35,25 +35,25 @@ const Filters = [
     key: PostSourcesFilter.Collecting,
     label: 'Running',
     icon: Glyph.History,
-    keeps: (source: PostSourceOverviewModel) => source.state === PostSourceOverviewState.Collecting,
+    keeps: (source: PostSourceOverviewModel) => source.status === PostSourceOverviewState.Collecting,
   },
   {
     key: PostSourcesFilter.NeedsAttention,
     label: 'Needs attention',
     icon: Glyph.Attention,
-    keeps: (source: PostSourceOverviewModel) => source.state === PostSourceOverviewState.NeedsAttention,
+    keeps: (source: PostSourceOverviewModel) => source.status === PostSourceOverviewState.NeedsAttention,
   },
   {
     key: PostSourcesFilter.Healthy,
     label: 'Idle',
     icon: Glyph.Clock,
-    keeps: (source: PostSourceOverviewModel) => source.state === PostSourceOverviewState.Healthy,
+    keeps: (source: PostSourceOverviewModel) => source.status === PostSourceOverviewState.Healthy,
   },
   {
     key: PostSourcesFilter.Idle,
     label: 'Manual or disabled',
     icon: Glyph.Section,
-    keeps: (source: PostSourceOverviewModel) => source.state === PostSourceOverviewState.Idle,
+    keeps: (source: PostSourceOverviewModel) => source.status === PostSourceOverviewState.Idle,
   },
 ] as const;
 
@@ -146,7 +146,7 @@ const active = computed(
       sources.value
         .filter(
           (source) =>
-            source.state === PostSourceState.Active &&
+            source.status === PostSourceStatus.Active &&
             (source.permission === PostSourcePermission.Open || source.permission === PostSourcePermission.Granted),
         )
         .map((source) => source.id),

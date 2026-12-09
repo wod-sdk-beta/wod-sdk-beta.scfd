@@ -24,7 +24,7 @@ services.AddSourceCollection(configuration, fetch => fetch.UserAgent = "Haven/1.
 
 ```csharp
 services.AddSourceCollection(fetch => fetch.UserAgent = "Haven/1.0 (+https://example.org/bot)")
-    .AddSourceCollectionBroker<TBroker>("olx-uz"); // TBroker: the registry's static or browser-rendered broker
+    .AddSourceCollectionBroker<TBroker>("olx_uz_website"); // TBroker: the registry's static or browser-rendered broker
 ```
 
 - Registers the broker as one singleton: keyed `ISourceCollectionBroker` under the registry's key, in the enumerable of

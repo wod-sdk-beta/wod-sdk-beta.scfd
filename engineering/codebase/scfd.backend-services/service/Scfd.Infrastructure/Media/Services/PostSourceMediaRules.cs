@@ -3,6 +3,7 @@ using Microsoft.Extensions.DependencyInjection;
 using WoW.Two.Sdk.Beta.Be.Foundation.Results;
 using WoW.Two.Sdk.Beta.Be.Scfd.Registration;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
+using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostSources.Enums;
 using WoW.Two.Sdk.Beta.Be.Scfd.Steps;
 
 namespace Scfd.Infrastructure.Media.Services;
@@ -75,9 +76,9 @@ internal sealed class PostSourceMediaRules(IServiceScopeFactory scopes, IEnumera
         && domain.Contains('.') && domain.All(letter => char.IsAsciiLetterOrDigit(letter) || letter is '.' or '-') ? domain : null;
 
     /// <summary>The sources the queue's web branch covers: an active, permitted own-fetch source of a site-like family.</summary>
-    private static bool IsCopyable(PostSourceModel source) => source.State == PostSourceState.Active
+    private static bool IsCopyable(PostSourceModel source) => source.Status == PostSourceStatus.Active
         && source.Permission is PostSourcePermission.Open or PostSourcePermission.Granted
         && source.Posture == PostSourcePosture.OwnFetch
-        && source.Family is PostSourceFamily.Site or PostSourceFamily.Page or PostSourceFamily.Structured or PostSourceFamily.Render
-            or PostSourceFamily.Feed or PostSourceFamily.Listing;
+        && source.Family is PostSourceFamily.Site or PostSourceFamily.Page or PostSourceFamily.Structured
+            or PostSourceFamily.Render or PostSourceFamily.Api or PostSourceFamily.Feed or PostSourceFamily.Listing;
 }

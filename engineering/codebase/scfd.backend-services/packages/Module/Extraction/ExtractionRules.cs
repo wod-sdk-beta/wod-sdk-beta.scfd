@@ -8,7 +8,7 @@ namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Extraction;
 /// <summary>Extracts only values stated in source text; missing precision, currency and language remain unknown.</summary>
 internal static partial class ExtractionRules
 {
-    internal static PostDate? Date(string? raw, DateRole role)
+    internal static PostDate? Date(string? raw, DateRoleType role)
     {
         if (string.IsNullOrWhiteSpace(raw)) return null;
 
@@ -21,32 +21,32 @@ internal static partial class ExtractionRules
 
         if (year is < 1 or > 9999) return null;
 
-        var precision = DatePrecision.Year;
+        var precision = DatePrecisionLevel.Year;
         if (iso.Groups["month"].Success)
         {
             var month = int.Parse(iso.Groups["month"].Value, CultureInfo.InvariantCulture);
 
             if (month is < 1 or > 12) return null;
 
-            precision = DatePrecision.Month;
+            precision = DatePrecisionLevel.Month;
             if (iso.Groups["day"].Success)
             {
                 var day = int.Parse(iso.Groups["day"].Value, CultureInfo.InvariantCulture);
 
                 if (day < 1 || day > DateTime.DaysInMonth(year, month)) return null;
 
-                precision = DatePrecision.Day;
+                precision = DatePrecisionLevel.Day;
             }
         }
         if (iso.Groups["hour"].Success)
         {
             if (!DateTime.TryParse(value, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out _)) return null;
 
-            precision = iso.Groups["second"].Success ? DatePrecision.Second
-                : iso.Groups["minute"].Success ? DatePrecision.Minute : DatePrecision.Hour;
+            precision = iso.Groups["second"].Success ? DatePrecisionLevel.Second
+                : iso.Groups["minute"].Success ? DatePrecisionLevel.Minute : DatePrecisionLevel.Hour;
         }
 
-        return new PostDate { Role = role, Value = value, Precision = precision, Raw = raw };
+        return new PostDate { RoleType = role, Value = value, PrecisionLevel = precision, Raw = raw };
     }
 
     internal static IReadOnlyList<PostDate> Dates(string text)
@@ -54,12 +54,12 @@ internal static partial class ExtractionRules
         var dates = new List<PostDate>();
         foreach (Match match in TextDate().Matches(text))
         {
-            if (Date(match.Value, DateRole.Mentioned) is { } date) dates.Add(date);
+            if (Date(match.Value, DateRoleType.Mentioned) is { } date) dates.Add(date);
         }
         foreach (Match match in EuropeanDate().Matches(text))
         {
             var iso = $"{match.Groups["year"].Value}-{match.Groups["month"].Value}-{match.Groups["day"].Value}";
-            if (Date(iso, DateRole.Mentioned) is { } date) dates.Add(date with { Raw = match.Value });
+            if (Date(iso, DateRoleType.Mentioned) is { } date) dates.Add(date with { Raw = match.Value });
         }
 
         return dates.DistinctBy(date => date.Value).ToList();
@@ -112,11 +112,11 @@ internal static partial class ExtractionRules
             else if (international.Length == 0 && digits.Length == 9 && uzbekPostSource && UzbekLocal().IsMatch(digits)) digits = "998" + digits;
             else if (international.Length == 0 && !(digits.Length == 12 && digits.StartsWith("998", StringComparison.Ordinal))) continue;
             if (digits.Length is >= 8 and <= 15 && digits[0] != '0')
-                contacts.Add(new PostContact { Kind = ContactKind.Phone, Value = "+" + digits, Raw = raw });
+                contacts.Add(new PostContact { Type = ContactType.Phone, Value = "+" + digits, Raw = raw });
         }
         contacts.AddRange(Email().Matches(text).Cast<Match>().Select(match => new PostContact
-        { Kind = ContactKind.Email, Value = match.Value.ToLowerInvariant(), Raw = match.Value }));
-        return contacts.DistinctBy(contact => (contact.Kind, contact.Value)).ToList();
+        { Type = ContactType.Email, Value = match.Value.ToLowerInvariant(), Raw = match.Value }));
+        return contacts.DistinctBy(contact => (contact.Type, contact.Value)).ToList();
     }
 
     internal static PostLanguage Language(string text, string? locale)

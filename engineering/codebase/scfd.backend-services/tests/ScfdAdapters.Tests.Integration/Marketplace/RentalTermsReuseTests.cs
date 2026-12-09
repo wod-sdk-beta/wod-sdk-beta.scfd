@@ -53,7 +53,7 @@ public sealed class RentalTermsReuseTests
             PostSourceId = apartments.PostSourceId, Name = "Fixture rental terms v2", Scope = new() { Url = Listing },
             Schedules = [new()
             {
-                Kind = WorkKind.PostContentProcessing, Mode = ScheduleMode.Manual,
+                Type = WorkType.PostContentProcessing, ModeType = ScheduleModeType.Manual,
                 Stage = new() { BatchSize = 1, Processor = RentalTermsDefinition.ProcessorKey, Model = Route, PromptVersion = PromptVersion },
             }],
         }));
@@ -107,7 +107,7 @@ public sealed class RentalTermsReuseTests
             Body = Encoding.UTF8.GetBytes(projection), ContentProjection = projection,
         }, new PostEnvelope
         {
-            Title = "Apartment", Text = text, Language = new() { Code = "uz" }, Kind = PostKind.Listing,
+            Title = "Apartment", Text = text, Language = new() { Code = "uz" }, Type = PostType.Listing,
             Extraction = new() { NormVersion = "fixture", RulesVersion = "fixture" },
         }));
 
@@ -117,7 +117,7 @@ public sealed class RentalTermsReuseTests
     private static async Task<RunStatus> RunAsync(IServiceProvider services, Guid pipelineId)
     {
         var runs = services.GetRequiredService<IRunBroker>();
-        var run = Value(await runs.StartAsync(pipelineId, WorkKind.PostContentProcessing));
+        var run = Value(await runs.StartAsync(pipelineId, WorkType.PostContentProcessing));
         var engine = services.GetRequiredService<ScfdEngine>();
         while (await engine.ProcessNextAsync())
         {

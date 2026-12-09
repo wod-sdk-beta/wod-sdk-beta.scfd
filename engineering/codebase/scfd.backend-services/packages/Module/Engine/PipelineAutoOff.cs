@@ -33,11 +33,11 @@ public sealed class PipelineAutoOff(
     internal static readonly string Verdict =
         $"""
         CASE
-          WHEN r.kind NOT IN ('capture','check','refresh','post_preview_capture','post_follow_up_capture')
+          WHEN r.type NOT IN ('capture','check','refresh','post_preview_capture','post_follow_up_capture')
             OR r.status NOT IN ('completed','partial','failed')
-            OR (r.status = 'completed' AND r.completion_reason = '{SnakeCaseEnum<RunReason>.ToText(RunReason.NoItems)}') THEN 'skip'
+            OR (r.status = 'completed' AND r.completion_reason_type = '{SnakeCaseEnum<RunReasonType>.ToText(RunReasonType.NoItems)}') THEN 'skip'
           WHEN r.status = 'completed'
-            OR r.captured + r.unchanged + CASE WHEN r.kind = 'post_preview_capture' THEN r.discovered ELSE 0 END > 0 THEN 'reset'
+            OR r.captured + r.unchanged + CASE WHEN r.type = 'post_preview_capture' THEN r.discovered ELSE 0 END > 0 THEN 'reset'
           WHEN r.status = 'failed' OR r.failed > 0 THEN 'failed'
           ELSE 'skip'
         END
@@ -46,8 +46,8 @@ public sealed class PipelineAutoOff(
     /// <summary>Tells whether a schedule kind is one of the five that count and turn off; Post Content Processing never is.</summary>
     /// <param name="kind">The schedule's work kind.</param>
     /// <returns>True for capture, check, refresh, Post Preview Capture and Post FollowUp Capture.</returns>
-    internal static bool IsCollecting(WorkKind kind) =>
-        kind is WorkKind.Capture or WorkKind.Check or WorkKind.Refresh or WorkKind.PostPreviewCapture or WorkKind.PostFollowUpCapture;
+    internal static bool IsCollecting(WorkType kind) =>
+        kind is WorkType.Capture or WorkType.Check or WorkType.Refresh or WorkType.PostPreviewCapture or WorkType.PostFollowUpCapture;
 
     /// <summary>Turns the pipeline's collecting schedules off when its newest runs reach the count. The caller holds the scheduler lock.</summary>
     /// <param name="connection">The caller's open connection.</param>
@@ -83,8 +83,8 @@ public sealed class PipelineAutoOff(
         int seen = 0;
         await using (NpgsqlCommand runs = connection.Command(transaction,
             $"""
-            SELECT v.id,v.verdict,v.fetch_outcome FROM (
-                SELECT r.id,r.queued_at,r.fetch_outcome,r.status,{Verdict} AS verdict
+            SELECT v.id,v.verdict,v.fetch_outcome_type FROM (
+                SELECT r.id,r.queued_at,r.fetch_outcome_type,r.status,{Verdict} AS verdict
                 FROM scfd.runs r WHERE r.pipeline_id=@pipeline AND (@since::timestamptz IS NULL OR r.queued_at>=@since)
             ) v WHERE v.verdict<>'skip' ORDER BY v.queued_at DESC,v.id DESC LIMIT @after
             """, ("pipeline", pipelineId), ("since", since), ("after", after)))
@@ -110,7 +110,7 @@ public sealed class PipelineAutoOff(
         await using (NpgsqlCommand off = connection.Command(transaction,
             $"""
             UPDATE scfd.schedules SET is_enabled=false,next_due_at=NULL
-            WHERE pipeline_id=@pipeline AND kind IN ({Kinds}) AND is_enabled AND mode<>'manual' RETURNING kind
+            WHERE pipeline_id=@pipeline AND type IN ({Kinds}) AND is_enabled AND mode_type<>'manual' RETURNING type
             """, ("pipeline", pipelineId)))
         {
             await using NpgsqlDataReader reader = await off.ExecuteReaderAsync(ct);
@@ -189,7 +189,7 @@ public sealed class PipelineAutoOff(
                 {
                     AtUtc = reader.GetFieldValue<DateTimeOffset>(2), RunId = reader.GetGuid(3),
                     Failures = reader.IsDBNull(4) ? 0 : reader.GetInt32(4),
-                    Reason = reader.IsDBNull(5) ? null : SnakeCaseEnum<FetchOutcome>.ReadStored(reader.GetString(5)),
+                    ReasonType = reader.IsDBNull(5) ? null : SnakeCaseEnum<FetchOutcomeType>.ReadStored(reader.GetString(5)),
                 };
         }
 

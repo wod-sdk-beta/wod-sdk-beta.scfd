@@ -41,7 +41,7 @@ public sealed record Capture
     public string? OriginKey { get; init; }
 
     /// <summary>Gets how the link shows its post.</summary>
-    public LinkRole Role { get; init; } = LinkRole.Primary;
+    public LinkRoleType RoleType { get; init; } = LinkRoleType.Primary;
 
     /// <summary>Gets the external key of the thread root for parts and replies.</summary>
     public string? ParentExternalKey { get; init; }

@@ -16,8 +16,8 @@ public sealed record HostHealthModel
     /// <summary>Gets the lane's consecutive failures.</summary>
     public int ConsecutiveFailures { get; init; }
     /// <summary>Gets the last challenge kind.</summary>
-    [JsonConverter(typeof(PascalCaseEnumConverter<ChallengeKind>))]
-    public ChallengeKind? LastChallengeKind { get; init; }
+    [JsonConverter(typeof(PascalCaseEnumConverter<ChallengeType>))]
+    public ChallengeType? LastChallengeType { get; init; }
     /// <summary>Gets the number of queued items.</summary>
     public int Queued { get; init; }
     /// <summary>Gets the number of running items.</summary>

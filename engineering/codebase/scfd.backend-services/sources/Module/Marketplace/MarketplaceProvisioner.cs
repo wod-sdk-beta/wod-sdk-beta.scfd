@@ -2,12 +2,14 @@ using WoW.Two.Sdk.Beta.Be.Foundation.Errors;
 using WoW.Two.Sdk.Beta.Be.Foundation.Results;
 using WoW.Two.Sdk.Beta.Be.Scfd.Delivery;
 using WoW.Two.Sdk.Beta.Be.Scfd.Extraction;
+using WoW.Two.Sdk.Beta.Be.Scfd.Module.Registration;
 using WoW.Two.Sdk.Beta.Be.Scfd.Pipelines;
 using WoW.Two.Sdk.Beta.Be.Scfd.Registration;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
+using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostSources.Enums;
+using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostSources.Models;
 using WoW.Two.Sdk.Beta.Be.Scfd.Tenants;
 using WoW.Two.Sdk.Beta.Be.ScfdAdapters.Module.PostPublishers;
-using WoW.Two.Sdk.Beta.Be.Scfd.Module.Registration;
 
 namespace WoW.Two.Sdk.Beta.Be.ScfdAdapters.Module.Marketplace;
 
@@ -38,16 +40,16 @@ public sealed class MarketplaceProvisioner
     /// switches on the profile's cadences of pipelines that already exist, keeping an operator-tuned interval.</summary>
     /// <remarks>Repeat calls reuse identities and issue no key unless <paramref name="keys"/> asks. Call setup through one
     /// operator host at a time; the registry rejects conflicting creates. Collected sources start closed to models
-    /// (<see cref="ModelProcessingMode.Off"/>); <paramref name="modelProcessing"/> sets the mode of every collected source, new or
+    /// (<see cref="ModelProcessingModeType.Off"/>); <paramref name="modelProcessing"/> sets the mode of every collected source, new or
     /// existing, as <c>ocharo setup --model-processing</c> does, and without it an existing source keeps the mode it has.
     /// <paramref name="allowAi"/> alone is the older switch: it opens a closed collected source to
-    /// <see cref="ModelProcessingMode.Auto"/> and never changes a <c>manual</c> or <c>auto</c> one. Import-only sources keep their
+    /// <see cref="ModelProcessingModeType.Auto"/> and never changes a <c>manual</c> or <c>auto</c> one. Import-only sources keep their
     /// submitter-consent posture and their mode.</remarks>
     /// <param name="profile">The profile to apply.</param>
     /// <param name="enableSchedules">Whether the capture and check cadences run.</param>
     /// <param name="keys">Whether to issue or rotate the consumer's key.</param>
-    /// <param name="allowAi">The older switch that opens closed collected sources to <see cref="ModelProcessingMode.Auto"/>; with
-    /// <paramref name="modelProcessing"/> it is refused unless that is <see cref="ModelProcessingMode.Auto"/>.</param>
+    /// <param name="allowAi">The older switch that opens closed collected sources to <see cref="ModelProcessingModeType.Auto"/>; with
+    /// <paramref name="modelProcessing"/> it is refused unless that is <see cref="ModelProcessingModeType.Auto"/>.</param>
     /// <param name="modelProcessing">The model-processing mode to set on the profile's collected sources, or none to keep each as it is.</param>
     /// <param name="cancellationToken">The token that cancels setup.</param>
     /// <param name="siteKey">The one site to set up, as the catalog names an entry: only that site's searches, wherever the profile lists
@@ -58,15 +60,15 @@ public sealed class MarketplaceProvisioner
     /// <returns>The IDs, the entries a whole-profile setup skipped because the instance turned them off
     /// (<see cref="MarketplaceSetup.Skipped"/>), and a key secret only when this call issued one.</returns>
     public async Task<Result<MarketplaceSetup>> EnsureAsync(MarketplaceProfile profile, bool enableSchedules = false,
-        MarketplaceKeyAction keys = MarketplaceKeyAction.None, bool allowAi = false, ModelProcessingMode? modelProcessing = null,
+        MarketplaceKeyActionType keys = MarketplaceKeyActionType.None, bool allowAi = false, ModelProcessingModeType? modelProcessing = null,
         CancellationToken cancellationToken = default, string? siteKey = null, bool recordCatalog = true)
     {
         ArgumentNullException.ThrowIfNull(profile);
-        if (allowAi && modelProcessing is { } other && other != ModelProcessingMode.Auto)
+        if (allowAi && modelProcessing is { } other && other != ModelProcessingModeType.Auto)
             return Invalid("allowAi means model processing auto; ask for one or the other.");
 
         bool opensOnly = allowAi && modelProcessing is null;
-        modelProcessing ??= allowAi ? ModelProcessingMode.Auto : null;
+        modelProcessing ??= allowAi ? ModelProcessingModeType.Auto : null;
 
         if (profile.Searches.Count == 0 || profile.Searches.Select(search => search.Key).Distinct(StringComparer.Ordinal).Count() != profile.Searches.Count)
             return Invalid("A marketplace profile needs one or more searches with distinct keys.");
@@ -109,7 +111,7 @@ public sealed class MarketplaceProvisioner
             {
                 if (!sources.TryGetValue(search.Site, out var source))
                     sources[search.Site] = source = await EnsurePostSourceAsync(search.Site, modelProcessing, opensOnly, cancellationToken);
-                bool canCapture = !search.Site.IsImportOnly && source.State == PostSourceState.Active
+                bool canCapture = !search.Site.IsImportOnly && source.Status == PostSourceStatus.Active
                     && source.Permission is PostSourcePermission.Open or PostSourcePermission.Granted;
                 var schedules = Cadence(profile, search.Site, enableSchedules && canCapture);
                 PipelineModel? pipeline = pipelines.SingleOrDefault(item => item.PostSourceId == source.Id && item.Scope.Url == search.Url);
@@ -127,17 +129,17 @@ public sealed class MarketplaceProvisioner
                     pipeline = Value(await registry.DeclarePipelineAsync(new()
                     {
                         PostSourceId = source.Id, Scope = new() { Url = search.Url }, Name = search.Name,
-                        Ai = AiMode.Off, IsPinned = false, Schedules = schedules, Limits = profile.Limits,
+                        AiModeType = AiModeType.Off, IsPinned = false, Schedules = schedules, Limits = profile.Limits,
                     }, cancellationToken));
                     pipelines.Add(pipeline);
                 }
 
-                if (pipeline.Ai != AiMode.Off)
+                if (pipeline.AiModeType != AiModeType.Off)
                     return Conflict($"The existing {search.Key} pipeline enables AI. Review it before applying this profile.");
 
                 SubscriptionModel? subscription = subscriptions.FirstOrDefault(item =>
                     item.PipelineId == pipeline.Id && item.FilterKey == MarketplaceListingFilter.FilterKey
-                    && item.Schema == PostEnvelopeConstants.Schema && item.State == SubscriptionState.Active
+                    && item.Schema == PostEnvelopeConstants.Schema && item.Status == SubscriptionStatus.Active
                     && item.Context.TryGetValue("catalog", out string? catalog) && catalog == profile.Catalog);
                 if (subscription is null)
                 {
@@ -146,12 +148,12 @@ public sealed class MarketplaceProvisioner
                         TenantId = tenant.Id, PipelineId = pipeline.Id,
                         FilterKey = MarketplaceListingFilter.FilterKey, Schema = PostEnvelopeConstants.Schema,
                         Context = new Dictionary<string, string> { ["catalog"] = profile.Catalog, ["search"] = search.Key },
-                        Backfill = BackfillMode.Live,
+                        BackfillModeType = BackfillModeType.Live,
                     }, cancellationToken));
                     subscriptions.Add(subscription);
                 }
                 rows.Add(new(search.Key, search.Url, source.Id, pipeline.Id, subscription.Id, search.Site.IsImportOnly,
-                    canCapture && pipeline.State == PipelineState.Active));
+                    canCapture && pipeline.Status == PipelineStatus.Active));
             }
 
             if (records is not null && recordCatalog)
@@ -193,11 +195,11 @@ public sealed class MarketplaceProvisioner
                 var source = sources.SingleOrDefault(item => item.Handle == search.Site.Handle && item.Family == Family(search.Site));
                 PipelineModel? pipeline = pipelines.FirstOrDefault(item => item.PostSourceId == source?.Id && item.Scope.Url == search.Url);
                 Guid? subscription = pipeline is null ? null : subscriptions.FirstOrDefault(item => item.PipelineId == pipeline.Id
-                    && item.FilterKey == MarketplaceListingFilter.FilterKey && item.State == SubscriptionState.Active)?.Id;
+                    && item.FilterKey == MarketplaceListingFilter.FilterKey && item.Status == SubscriptionStatus.Active)?.Id;
                 return new MarketplaceSearchStatus(search.Key, pipeline, subscription);
             }).ToList();
             int active = Value(await registry.ListApiKeysAsync(tenant.Id, cancellationToken))
-                .Count(item => item.Name == profile.Consumer && item.State == ApiKeyState.Active);
+                .Count(item => item.Name == profile.Consumer && item.Status == ApiKeyStatus.Active);
 
             return Result<MarketplaceStatus>.Ok(new(profile.Key, tenant.Id, rows, active));
         }
@@ -206,14 +208,14 @@ public sealed class MarketplaceProvisioner
 
     /// <summary>Creates or reuses the source for a marketplace site, named and grouped for the console; an
     /// operator's name or publisher is kept, and a collected source takes the requested model-processing mode.</summary>
-    private async Task<PostSourceModel> EnsurePostSourceAsync(MarketplaceSite site, ModelProcessingMode? modelProcessing,
+    private async Task<PostSourceModel> EnsurePostSourceAsync(MarketplaceSite site, ModelProcessingModeType? modelProcessing,
         bool opensOnly, CancellationToken cancellationToken)
     {
         var sources = Value(await registry.ListPostSourcesAsync(cancellationToken));
         var family = Family(site);
         var source = sources.SingleOrDefault(item => item.Family == family && item.Handle == site.Handle);
 
-        ModelProcessingMode? requested = site.IsImportOnly ? null : modelProcessing;
+        ModelProcessingModeType? requested = site.IsImportOnly ? null : modelProcessing;
 
         if (source is null)
         {
@@ -228,22 +230,23 @@ public sealed class MarketplaceProvisioner
                 }, cancellationToken));
             source = Value(await declarations.DeclarePostSourceAsync(new()
             {
-                Family = family, Handle = site.Handle, PostPublisherId = publisher.Id,
-                Posture = site.IsImportOnly ? PostSourcePosture.ConsentedIntake : PostSourcePosture.OwnFetch,
-                Permission = site.IsImportOnly ? PostSourcePermission.Restricted : PostSourcePermission.Open,
-                ModelProcessing = requested ?? ModelProcessingMode.Off, RobotsPolicy = RobotsPolicy.Obey,
+                Spec = SpecOf(site),
+                PostPublisherId = publisher.Id,
+                Permission = PermissionOf(site),
+                ModelProcessingModeType = requested ?? ModelProcessingModeType.Off,
+                RobotsPolicyType = RobotsPolicyType.Obey,
                 CheckPolicy = site.CheckPolicy,
             }, cancellationToken));
         }
 
-        if (source.RobotsPolicy != RobotsPolicy.Obey || (site.IsImportOnly && source.IsAiAllowed))
+        if (source.RobotsPolicyType != RobotsPolicyType.Obey || (site.IsImportOnly && source.IsAiAllowed))
             throw new ProvisioningFailure(AppErrorFactory.Conflict(
                 $"The existing {site.Name} source has a different AI or robots posture. Review it before applying this profile."));
         if (site.IsImportOnly && (source.Posture != PostSourcePosture.ConsentedIntake || source.Permission != PostSourcePermission.Restricted))
             throw new ProvisioningFailure(AppErrorFactory.Conflict($"The existing {site.Name} source is not restricted to imports."));
 
-        bool setsMode = requested is { } mode && source.ModelProcessing != mode
-            && (!opensOnly || source.ModelProcessing == ModelProcessingMode.Off);
+        bool setsMode = requested is { } mode && source.ModelProcessingModeType != mode
+            && (!opensOnly || source.ModelProcessingModeType == ModelProcessingModeType.Off);
 
         if (source.Name is not null && !setsMode)
             return source;
@@ -251,31 +254,54 @@ public sealed class MarketplaceProvisioner
         return Value(await registry.UpdatePostSourceAsync(source.Id, new()
         {
             Name = source.Name is null ? site.Name : null,
-            ModelProcessing = setsMode ? requested : null,
+            ModelProcessingModeType = setsMode ? requested : null,
         }, cancellationToken));
     }
 
-    /// <summary>Gets the family a site's source carries: manual for an import-only site, else a site.</summary>
+    /// <summary>Gets the family a site's source carries: manual for an import-only site, else the family its read
+    /// method maps to.</summary>
     /// <param name="site">The marketplace site.</param>
-    internal static PostSourceFamily FamilyOf(MarketplaceSite site) => site.IsImportOnly ? PostSourceFamily.Manual : PostSourceFamily.Site;
+    internal static PostSourceFamily FamilyOf(MarketplaceSite site)
+    {
+        return PostSourceSpecLegacy.FamilyOf(SpecOf(site), PermissionOf(site));
+    }
 
     private static PostSourceFamily Family(MarketplaceSite site) => FamilyOf(site);
 
+    /// <summary>Gets the permission a site's source registers with: restricted for an import-only site, which the legacy
+    /// mapping stores as manual, else open.</summary>
+    /// <param name="site">The marketplace site.</param>
+    internal static PostSourcePermission PermissionOf(MarketplaceSite site) =>
+        site.IsImportOnly ? PostSourcePermission.Restricted : PostSourcePermission.Open;
+
+    /// <summary>Builds the declaration specification of a site's source: a web source at the site's root, read by the
+    /// site's read method.</summary>
+    /// <param name="site">The marketplace site.</param>
+    internal static PostSourceSpec SpecOf(MarketplaceSite site) => new()
+    {
+        Key = $"{site.Key}_website",
+        PostPublisherKey = site.Key,
+        Name = site.Name,
+        Type = PostSourceType.Web,
+        Url = new Uri($"https://{site.Handle}/"),
+        ReadMethod = site.ReadMethod,
+    };
+
     /// <summary>Issues or rotates the consumer's <c>events:read</c> key as asked, and reports the newest active one.</summary>
-    private async Task<MarketplaceConsumerKey?> EnsureKeyAsync(Guid tenantId, string consumer, MarketplaceKeyAction action,
+    private async Task<MarketplaceConsumerKey?> EnsureKeyAsync(Guid tenantId, string consumer, MarketplaceKeyActionType action,
         CancellationToken cancellationToken)
     {
         var active = Value(await registry.ListApiKeysAsync(tenantId, cancellationToken))
-            .Where(item => item.Name == consumer && item.State == ApiKeyState.Active)
+            .Where(item => item.Name == consumer && item.Status == ApiKeyStatus.Active)
             .OrderByDescending(item => item.CreatedAtUtc).ToList();
-        if (action == MarketplaceKeyAction.Rotate)
+        if (action == MarketplaceKeyActionType.Rotate)
         {
             foreach (ApiKeyModel key in active)
                 Value(await registry.RevokeApiKeyAsync(tenantId, key.Id, cancellationToken));
             active.Clear();
         }
 
-        if (action == MarketplaceKeyAction.None || active.Count > 0)
+        if (action == MarketplaceKeyActionType.None || active.Count > 0)
             return active.FirstOrDefault() is { } newest ? new(newest.Id, newest.Prefix, null) : null;
 
         IssuedApiKeyModel issued = Value(await registry.IssueApiKeyAsync(tenantId, new()
@@ -294,10 +320,10 @@ public sealed class MarketplaceProvisioner
 
         var schedules = new List<ScheduleDeclaration>
         {
-            new() { Kind = WorkKind.Capture, Mode = ScheduleMode.Interval, Every = profile.CaptureEvery, TimeZone = profile.TimeZone, IsEnabled = isEnabled },
+            new() { Type = WorkType.Capture, ModeType = ScheduleModeType.Interval, Every = profile.CaptureEvery, TimeZone = profile.TimeZone, IsEnabled = isEnabled },
         };
         if (site.CheckPolicy != "none")
-            schedules.Add(new() { Kind = WorkKind.Check, Mode = ScheduleMode.Interval, Every = profile.CheckEvery, TimeZone = profile.TimeZone, IsEnabled = isEnabled });
+            schedules.Add(new() { Type = WorkType.Check, ModeType = ScheduleModeType.Interval, Every = profile.CheckEvery, TimeZone = profile.TimeZone, IsEnabled = isEnabled });
 
         return schedules;
     }

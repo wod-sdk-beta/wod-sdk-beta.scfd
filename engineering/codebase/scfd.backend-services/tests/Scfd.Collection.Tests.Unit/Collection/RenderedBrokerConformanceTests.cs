@@ -23,13 +23,13 @@ public sealed class RenderedBrokerConformanceTests : SourceCollectionBrokerConfo
 
     protected override Uri ItemUrl => TestRegistry.Ad("1");
 
-    protected override void AnswerEveryRead(FetchOutcome outcome, TimeSpan? retryAfter = null)
+    protected override void AnswerEveryRead(FetchOutcomeType outcome, TimeSpan? retryAfter = null)
     {
         switch (outcome)
         {
-            case FetchOutcome.Gone: renderer.Page(TestRegistry.Ad("1"), string.Empty, 404); break;
-            case FetchOutcome.RobotsDisallowed: host.Robots = "User-agent: *\nDisallow: /"; break;
-            case FetchOutcome.RateLimited: renderer.Page(TestRegistry.Ad("1"), string.Empty, 429); break;
+            case FetchOutcomeType.Gone: renderer.Page(TestRegistry.Ad("1"), string.Empty, 404); break;
+            case FetchOutcomeType.RobotsDisallowed: host.Robots = "User-agent: *\nDisallow: /"; break;
+            case FetchOutcomeType.RateLimited: renderer.Page(TestRegistry.Ad("1"), string.Empty, 429); break;
             default: renderer.Page(TestRegistry.Ad("1"), string.Empty, 500); break;
         }
     }

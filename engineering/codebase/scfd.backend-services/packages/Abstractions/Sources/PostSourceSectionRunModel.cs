@@ -10,10 +10,10 @@ public sealed record PostSourceSectionRunModel
     public required Guid RunId { get; init; }
 
     /// <summary>Gets the work the run did.</summary>
-    public required WorkKind Kind { get; init; }
+    public required WorkType Type { get; init; }
 
     /// <summary>Gets what queued the run, so a run started by hand can be told from a scheduled one.</summary>
-    public RunTrigger Trigger { get; init; } = RunTrigger.Manual;
+    public RunTriggerType TriggerType { get; init; } = RunTriggerType.Manual;
 
     /// <summary>Gets when the run finished, else when it was queued (UTC).</summary>
     public required DateTimeOffset At { get; init; }
@@ -22,7 +22,7 @@ public sealed record PostSourceSectionRunModel
     public required RunStatus Status { get; init; }
 
     /// <summary>Gets why the run stopped.</summary>
-    public RunReason? Reason { get; init; }
+    public RunReasonType? ReasonType { get; init; }
 
     /// <summary>Gets the captures the run changed or created.</summary>
     public required int NewPosts { get; init; }

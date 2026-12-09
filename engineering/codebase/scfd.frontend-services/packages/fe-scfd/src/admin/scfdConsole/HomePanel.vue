@@ -9,8 +9,8 @@ import {
   RunStatus,
   PostSourceOverviewState,
   PostSourcePermission,
-  PostSourceState,
-  SubscriptionState,
+  PostSourceStatus,
+  SubscriptionStatus,
 } from '../../contracts';
 
 import ConsoleLink from './ConsoleLink.vue';
@@ -82,11 +82,11 @@ const subscriptionsKnown = computed(
 const activeRuns = computed(() => runs.value.filter(isActiveRun).length);
 const failedRuns = computed(() => runs.value.filter(isFailedRun).length);
 const attention = computed(() =>
-  overviews.value.filter((source) => source.state === PostSourceOverviewState.NeedsAttention),
+  overviews.value.filter((source) => source.status === PostSourceOverviewState.NeedsAttention),
 );
 const collected = computed(() => overviews.value.filter((source) => source.sections.some((row) => row.isCollecting)));
 const activeSubscriptions = computed(() =>
-  subscriptions.value.filter((item) => item.state === SubscriptionState.Active),
+  subscriptions.value.filter((item) => item.status === SubscriptionStatus.Active),
 );
 /** The sections the active subscriptions follow. */
 const followedSections = computed(() => new Set(activeSubscriptions.value.map((item) => item.pipelineId)).size);
@@ -101,12 +101,12 @@ function pendingWords(state: ReadState) {
 function reasonsOf(source: PostSourceOverviewModel): AttentionReason[] {
   // An overview from a server that predates the health block carries none.
   const health: Partial<PostSourceHealthModel> = source.health ?? {};
-  const { pausedUntil, pauseReason, consecutiveFailures = 0 } = health;
+  const { pausedUntil, pauseReasonType: pauseReason, consecutiveFailures = 0 } = health;
   const reasons: AttentionReason[] = [];
   const unreadable =
-    (source.postSourceState !== undefined &&
-      source.postSourceState !== PostSourceState.Active &&
-      source.postSourceState !== PostSourceState.Paused) ||
+    (source.postSourceStatus !== undefined &&
+      source.postSourceStatus !== PostSourceStatus.Active &&
+      source.postSourceStatus !== PostSourceStatus.Paused) ||
     source.permission === PostSourcePermission.Restricted ||
     source.permission === PostSourcePermission.Denied;
   if (unreadable)

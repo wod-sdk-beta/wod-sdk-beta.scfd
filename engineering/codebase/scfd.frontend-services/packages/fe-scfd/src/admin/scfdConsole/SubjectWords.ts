@@ -3,9 +3,9 @@ import {
   type SubjectPostModel,
   type SubjectSummaryModel,
   type OccurrenceModel,
-  type Cadence,
-  SubjectRole,
-  DatePrecision,
+  type CadenceType,
+  SubjectRoleType,
+  DatePrecisionLevel,
   OccurrenceStatus,
   SubjectType,
 } from '../../contracts';
@@ -19,7 +19,7 @@ const Dashes = /-/g;
 const Months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
 /** How often a subject runs, in words. */
-export function cadenceWords(cadence: Cadence) {
+export function cadenceWords(cadence: CadenceType) {
   const words: Record<string, string> = {
     annual: 'Every year',
     semiannual: 'Twice a year',
@@ -45,16 +45,19 @@ export function subjectKindWords(type: SubjectType) {
 }
 
 /** A `yyyy-MM-dd` day at a precision: `Nov 2026` for a month, `2026` for a year, else the day's dates. */
-function dayAt(value: string, precision: DatePrecision) {
+function dayAt(value: string, precision: DatePrecisionLevel) {
   const [year, month] = value.split('-');
-  if (precision === DatePrecision.Year) return year ?? value;
-  if (precision === DatePrecision.Month) return month ? `${Months[Number(month) - 1] ?? month} ${year}` : value;
+  if (precision === DatePrecisionLevel.Year) return year ?? value;
+  if (precision === DatePrecisionLevel.Month) return month ? `${Months[Number(month) - 1] ?? month} ${year}` : value;
   return undefined;
 }
 
 /** An occurrence's dates as precise as they are known: `21–23 Nov 2026`, `Oct 2026`, `2026`. */
-export function occurrenceDates(occurrence: Pick<OccurrenceModel, 'starts' | 'ends' | 'precision'>, now = new Date()) {
-  const coarse = dayAt(occurrence.starts, occurrence.precision);
+export function occurrenceDates(
+  occurrence: Pick<OccurrenceModel, 'starts' | 'ends' | 'precisionLevel'>,
+  now = new Date(),
+) {
+  const coarse = dayAt(occurrence.starts, occurrence.precisionLevel);
   if (coarse) return coarse;
   return eventDatesOf(occurrence.starts, occurrence.ends, now) ?? occurrence.starts;
 }
@@ -82,15 +85,17 @@ export function countsText(subject: Pick<SubjectSummaryModel, 'occurrences' | 'p
 }
 
 /** A post's role in words, with what an update changed: `update: dates, place`. */
-export function roleWords(post: Pick<SubjectPostModel, 'role' | 'updates'>) {
-  return post.role === SubjectRole.Update && post.updates.length ? `update: ${post.updates.join(', ')}` : post.role;
+export function roleWords(post: Pick<SubjectPostModel, 'roleType' | 'updates'>) {
+  return post.roleType === SubjectRoleType.Update && post.updates.length
+    ? `update: ${post.updates.join(', ')}`
+    : post.roleType;
 }
 
 /** A role's pill tone. */
-export function roleTone(role: SubjectRole): InertPillVariant {
-  if (role === SubjectRole.Announcement) return InertPillVariant.Info;
-  if (role === SubjectRole.Update) return InertPillVariant.Warning;
-  if (role === SubjectRole.Report) return InertPillVariant.Success;
+export function roleTone(role: SubjectRoleType): InertPillVariant {
+  if (role === SubjectRoleType.Announcement) return InertPillVariant.Info;
+  if (role === SubjectRoleType.Update) return InertPillVariant.Warning;
+  if (role === SubjectRoleType.Report) return InertPillVariant.Success;
   return InertPillVariant.Neutral;
 }
 

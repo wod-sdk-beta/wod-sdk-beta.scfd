@@ -18,5 +18,5 @@ public sealed record MarketplaceSetupRequest
     public bool IsAiAllowed { get; init; }
 
     /// <summary>Gets the requested model-processing mode for the profile's collected sources.</summary>
-    public ModelProcessingMode? ModelProcessing { get; init; }
+    public ModelProcessingModeType? ModelProcessingModeType { get; init; }
 }

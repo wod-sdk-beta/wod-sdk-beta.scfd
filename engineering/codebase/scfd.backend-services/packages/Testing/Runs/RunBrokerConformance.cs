@@ -5,6 +5,7 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Pipelines;
 using WoW.Two.Sdk.Beta.Be.Scfd.Registration;
 using WoW.Two.Sdk.Beta.Be.Scfd.Runs;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
+using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostSources.Enums;
 using WoW.Two.Sdk.Beta.Be.Scfd.Tenants;
 using WoW.Two.Sdk.Beta.Be.Web.Contracts.Paging;
 using WoW.Two.Sdk.Beta.Be.Scfd.Testing.Registration;
@@ -40,7 +41,7 @@ public abstract class RunBrokerConformance
         var context = await PostSourceContextAsync(3);
         // Four runs share each queue time, so one pipeline holds two runs of the same time.
         var seeds = Enumerable.Range(0, 12).Select(index => Seed(context, context.Pipelines[index % 3],
-            SeedStart.AddMinutes(index / 4), RunStatus.Completed, RunReason.Exhausted)).ToArray();
+            SeedStart.AddMinutes(index / 4), RunStatus.Completed, RunReasonType.Exhausted)).ToArray();
         await SeedRunsAsync(seeds);
         var expected = seeds.OrderByDescending(run => run.QueuedAtUtc).ThenByDescending(run => run.Id).Select(run => run.Id).ToArray();
 
@@ -71,17 +72,17 @@ public abstract class RunBrokerConformance
         var context = await PostSourceContextAsync(3);
         var other = await PostSourceContextAsync(1);
         Guid first = context.Pipelines[0], second = context.Pipelines[1], idle = context.Pipelines[2];
-        (Guid Pipeline, RunStatus Status, RunReason? Reason)[] rows =
+        (Guid Pipeline, RunStatus Status, RunReasonType? Reason)[] rows =
         [
-            (first, RunStatus.Failed, RunReason.ExecutionFailed), (first, RunStatus.Interrupted, RunReason.LeaseExpired),
-            (first, RunStatus.Partial, RunReason.PageLimit), (first, RunStatus.Partial, RunReason.ItemLimit),
-            (first, RunStatus.Partial, RunReason.RequestLimit), (first, RunStatus.Completed, RunReason.Exhausted),
-            (first, RunStatus.Cancelled, RunReason.Cancelled), (second, RunStatus.Failed, RunReason.SourceOutcome),
-            (second, RunStatus.Completed, RunReason.NoItems),
+            (first, RunStatus.Failed, RunReasonType.ExecutionFailed), (first, RunStatus.Interrupted, RunReasonType.LeaseExpired),
+            (first, RunStatus.Partial, RunReasonType.PageLimit), (first, RunStatus.Partial, RunReasonType.ItemLimit),
+            (first, RunStatus.Partial, RunReasonType.RequestLimit), (first, RunStatus.Completed, RunReasonType.Exhausted),
+            (first, RunStatus.Cancelled, RunReasonType.Cancelled), (second, RunStatus.Failed, RunReasonType.SourceOutcome),
+            (second, RunStatus.Completed, RunReasonType.NoItems),
         ];
         var seeds = rows.Select((row, index) => Seed(context, row.Pipeline, SeedStart.AddMinutes(index), row.Status, row.Reason)).ToArray();
         await SeedRunsAsync(seeds);
-        await SeedRunsAsync([Seed(other, other.Pipelines[0], SeedStart, RunStatus.Failed, RunReason.ExecutionFailed)]);
+        await SeedRunsAsync([Seed(other, other.Pipelines[0], SeedStart, RunStatus.Failed, RunReasonType.ExecutionFailed)]);
 
         async Task<PostSourceRunPage> ReadAsync(Guid? pipeline = null, bool? attention = null) => Value(await Runs.ListByPostSourceAsync(
             context.PostSource, new PostSourceRunQuery { PipelineId = pipeline, IsAttentionNeeded = attention, PageSize = PostSourceRunQuery.MaxPageSize }));
@@ -103,10 +104,10 @@ public abstract class RunBrokerConformance
 
         var attention = await ReadAsync(attention: true);
         attention.Items.Select(run => run.Id).Should().Equal(Newest(run => run.IsAttentionNeeded));
-        attention.Items.Select(run => (run.Status, run.CompletionReason)).Should().BeEquivalentTo(new (RunStatus, RunReason?)[]
+        attention.Items.Select(run => (run.Status, run.CompletionReasonType)).Should().BeEquivalentTo(new (RunStatus, RunReasonType?)[]
         {
-            (RunStatus.Failed, RunReason.ExecutionFailed), (RunStatus.Interrupted, RunReason.LeaseExpired),
-            (RunStatus.Partial, RunReason.RequestLimit), (RunStatus.Failed, RunReason.SourceOutcome),
+            (RunStatus.Failed, RunReasonType.ExecutionFailed), (RunStatus.Interrupted, RunReasonType.LeaseExpired),
+            (RunStatus.Partial, RunReasonType.RequestLimit), (RunStatus.Failed, RunReasonType.SourceOutcome),
         }, "a partial run that met its page or item limit needs no attention");
         attention.TotalCount.Should().Be(4);
         (await ReadAsync(attention: false)).Items.Select(run => run.Id).Should().Equal(Newest(run => !run.IsAttentionNeeded));
@@ -133,12 +134,12 @@ public abstract class RunBrokerConformance
     public async Task ListByPostSource_ShouldFilterAttentionAsRunAttentionMatches_ForEveryStatusAndReason()
     {
         var context = await PostSourceContextAsync(1);
-        RunReason?[] reasons = [null, .. Enum.GetValues<RunReason>().Select(reason => (RunReason?)reason)];
+        RunReasonType?[] reasons = [null, .. Enum.GetValues<RunReasonType>().Select(reason => (RunReasonType?)reason)];
         var finished = new[] { RunStatus.Completed, RunStatus.Partial, RunStatus.Failed, RunStatus.Cancelled, RunStatus.Interrupted }
-            .SelectMany(status => reasons.Select(reason => (Status: status, Reason: reason, Kind: WorkKind.Capture)));
+            .SelectMany(status => reasons.Select(reason => (Status: status, Reason: reason, Kind: WorkType.Capture)));
         // One run of a kind may be active at a time, so each active status takes a kind of its own.
-        (RunStatus Status, RunReason? Reason, WorkKind Kind)[] active =
-            [(RunStatus.Queued, null, WorkKind.Capture), (RunStatus.Running, null, WorkKind.PostPreviewCapture), (RunStatus.Paused, null, WorkKind.Refresh)];
+        (RunStatus Status, RunReasonType? Reason, WorkType Kind)[] active =
+            [(RunStatus.Queued, null, WorkType.Capture), (RunStatus.Running, null, WorkType.PostPreviewCapture), (RunStatus.Paused, null, WorkType.Refresh)];
         var seeds = finished.Concat(active).Select((row, index) =>
             Seed(context, context.Pipelines[0], SeedStart.AddSeconds(index), row.Status, row.Reason, row.Kind)).ToArray();
         await SeedRunsAsync(seeds);
@@ -159,7 +160,7 @@ public abstract class RunBrokerConformance
             return ids;
         }
 
-        var matches = seeds.Where(run => RunAttention.IsMatch(run.Status, run.CompletionReason)).Select(run => run.Id).ToArray();
+        var matches = seeds.Where(run => RunAttention.IsMatch(run.Status, run.CompletionReasonType)).Select(run => run.Id).ToArray();
 
         (await ReadAllAsync(true)).Should().BeEquivalentTo(matches);
         (await ReadAllAsync(false)).Should().BeEquivalentTo(seeds.Select(run => run.Id).Except(matches));
@@ -174,7 +175,7 @@ public abstract class RunBrokerConformance
     {
         var context = await PostSourceContextAsync(1);
         await SeedRunsAsync([.. Enumerable.Range(0, 101).Select(index =>
-            Seed(context, context.Pipelines[0], SeedStart.AddMinutes(index), RunStatus.Completed, RunReason.Exhausted))]);
+            Seed(context, context.Pipelines[0], SeedStart.AddMinutes(index), RunStatus.Completed, RunReasonType.Exhausted))]);
 
         async Task<PostSourceRunPage> ReadAsync(int? size, string? token = null) =>
             Value(await Runs.ListByPostSourceAsync(context.PostSource, new PostSourceRunQuery { PageSize = size, PageToken = token }));
@@ -199,8 +200,8 @@ public abstract class RunBrokerConformance
     public async Task ListByPostSource_ShouldReportAMissingPostSource_AndRefuseATokenNoPageAnsweredWith()
     {
         var context = await PostSourceContextAsync(1);
-        await SeedRunsAsync([Seed(context, context.Pipelines[0], SeedStart, RunStatus.Completed, RunReason.Exhausted),
-            Seed(context, context.Pipelines[0], SeedStart.AddMinutes(1), RunStatus.Completed, RunReason.Exhausted)]);
+        await SeedRunsAsync([Seed(context, context.Pipelines[0], SeedStart, RunStatus.Completed, RunReasonType.Exhausted),
+            Seed(context, context.Pipelines[0], SeedStart.AddMinutes(1), RunStatus.Completed, RunReasonType.Exhausted)]);
         var token = Value(await Runs.ListByPostSourceAsync(context.PostSource, new PostSourceRunQuery { PageSize = 1 })).NextPageToken!;
 
         Error(await Runs.ListByPostSourceAsync(Guid.NewGuid(), new PostSourceRunQuery())).Type.Should().Be(AppErrorType.NotFound);
@@ -221,12 +222,12 @@ public abstract class RunBrokerConformance
         var day = new DateTimeOffset(2026, 11, 2, 0, 0, 0, TimeSpan.Zero);
         Guid first = context.Pipelines[0], second = context.Pipelines[1];
         // Seed finishes 30 s after its queue time.
-        var overnight = Seed(context, first, day.AddSeconds(-15), RunStatus.Completed, RunReason.Exhausted);
-        var morning = Seed(context, first, day.AddHours(10), RunStatus.Completed, RunReason.Exhausted);
-        var failed = Seed(context, first, day.AddHours(11), RunStatus.Failed, RunReason.ExecutionFailed);
-        var other = Seed(context, second, day.AddHours(12), RunStatus.Partial, RunReason.PageLimit);
-        var late = Seed(context, first, day.AddDays(1).AddSeconds(-15), RunStatus.Completed, RunReason.Exhausted);
-        var before = Seed(context, second, day.AddHours(-12), RunStatus.Completed, RunReason.Exhausted);
+        var overnight = Seed(context, first, day.AddSeconds(-15), RunStatus.Completed, RunReasonType.Exhausted);
+        var morning = Seed(context, first, day.AddHours(10), RunStatus.Completed, RunReasonType.Exhausted);
+        var failed = Seed(context, first, day.AddHours(11), RunStatus.Failed, RunReasonType.ExecutionFailed);
+        var other = Seed(context, second, day.AddHours(12), RunStatus.Partial, RunReasonType.PageLimit);
+        var late = Seed(context, first, day.AddDays(1).AddSeconds(-15), RunStatus.Completed, RunReasonType.Exhausted);
+        var before = Seed(context, second, day.AddHours(-12), RunStatus.Completed, RunReasonType.Exhausted);
         var queued = Seed(context, second, day.AddHours(13), RunStatus.Queued, null);
         RunModel[] seeds = [overnight, morning, failed, other, late, before, queued];
         await SeedRunsAsync(seeds);
@@ -284,8 +285,8 @@ public abstract class RunBrokerConformance
 
         joined.Id.Should().Be(first.Id);
         joined.Status.Should().Be(RunStatus.Queued);
-        joined.Kind.Should().Be(WorkKind.Capture);
-        joined.Trigger.Should().Be(RunTrigger.Manual, "a started run was asked for by hand");
+        joined.Type.Should().Be(WorkType.Capture);
+        joined.TriggerType.Should().Be(RunTriggerType.Manual, "a started run was asked for by hand");
         joined.Requests.Should().Be(0);
         Value(await Runs.GetAsync(first.Id)).Id.Should().Be(first.Id);
         Value(await Runs.ListAsync(context.Pipeline)).Should().ContainSingle().Which.Id.Should().Be(first.Id);
@@ -301,7 +302,7 @@ public abstract class RunBrokerConformance
         var second = Value(await Runs.CancelAsync(queued.Id));
 
         first.Status.Should().Be(RunStatus.Cancelled);
-        first.CompletionReason.Should().Be(RunReason.Cancelled);
+        first.CompletionReasonType.Should().Be(RunReasonType.Cancelled);
         first.FinishedAtUtc.Should().NotBeNull();
         second.FinishedAtUtc.Should().Be(first.FinishedAtUtc);
         Value(await Runs.ListAsync(context.Pipeline)).Should().ContainSingle().Which.Status.Should().Be(RunStatus.Cancelled);
@@ -313,11 +314,11 @@ public abstract class RunBrokerConformance
     {
         var context = await ContextAsync();
 
-        Value(await Runs.SetPausedAsync(context.Pipeline, true)).State.Should().Be(PipelineState.Paused);
-        Value(await Registry.GetPipelineAsync(context.Pipeline)).PauseReason.Should().Be(PipelinePauseReason.Operator);
+        Value(await Runs.SetPausedAsync(context.Pipeline, true)).Status.Should().Be(PipelineStatus.Paused);
+        Value(await Registry.GetPipelineAsync(context.Pipeline)).PauseReasonType.Should().Be(PipelinePauseReasonType.Operator);
         Error(await Runs.StartAsync(context.Pipeline)).Type.Should().Be(AppErrorType.Conflict);
-        Value(await Runs.SetPausedAsync(context.Pipeline, false)).State.Should().Be(PipelineState.Active);
-        Value(await Registry.GetPipelineAsync(context.Pipeline)).PauseReason.Should().BeNull();
+        Value(await Runs.SetPausedAsync(context.Pipeline, false)).Status.Should().Be(PipelineStatus.Active);
+        Value(await Registry.GetPipelineAsync(context.Pipeline)).PauseReasonType.Should().BeNull();
         Value(await Runs.StartAsync(context.Pipeline)).Status.Should().Be(RunStatus.Queued);
     }
 
@@ -328,7 +329,7 @@ public abstract class RunBrokerConformance
         var first = await ContextAsync();
         var second = await ContextAsync();
         Value(await Runs.StartAsync(first.Pipeline));
-        Value(await Runs.StartAsync(first.Pipeline, WorkKind.PostPreviewCapture));
+        Value(await Runs.StartAsync(first.Pipeline, WorkType.PostPreviewCapture));
         var foreign = Value(await Runs.StartAsync(second.Pipeline));
 
         Value(await Runs.ListAsync(first.Pipeline)).Should().HaveCount(2).And.OnlyContain(run => run.PipelineId == first.Pipeline);
@@ -388,7 +389,7 @@ public abstract class RunBrokerConformance
     {
         var context = await ContextAsync();
 
-        Error(await Runs.StartAsync(context.Pipeline, (WorkKind)999)).Type.Should().Be(AppErrorType.Validation);
+        Error(await Runs.StartAsync(context.Pipeline, (WorkType)999)).Type.Should().Be(AppErrorType.Validation);
         Value(await Runs.ListAsync(context.Pipeline)).Should().BeEmpty();
     }
 
@@ -416,8 +417,8 @@ public abstract class RunBrokerConformance
         string host = unique + ".example";
         var source = Value(await Declarer.DeclarePostSourceAsync(new PostSourceRegistration
         {
-            PostPublisherId = await Declarer.PublisherIdAsync(host), Handle = host, Family = PostSourceFamily.Site,
-            Posture = PostSourcePosture.OwnFetch,
+            Spec = PostSourceSpecs.FromLegacy(PostSourceFamily.Site, host),
+            PostPublisherId = await Declarer.PublisherIdAsync(host),
         }));
         var pipeline = Value(await Registry.DeclarePipelineAsync(new PipelineDeclaration { PostSourceId = source.Id }));
 
@@ -440,16 +441,16 @@ public abstract class RunBrokerConformance
     }
 
     /// <summary>Builds a run as a worker would have left it, queued at <paramref name="queuedAt"/>.</summary>
-    private static RunModel Seed(PostSourceContext context, Guid pipeline, DateTimeOffset queuedAt, RunStatus status, RunReason? reason,
-        WorkKind kind = WorkKind.Capture)
+    private static RunModel Seed(PostSourceContext context, Guid pipeline, DateTimeOffset queuedAt, RunStatus status, RunReasonType? reason,
+        WorkType kind = WorkType.Capture)
     {
         bool finished = status is not (RunStatus.Queued or RunStatus.Running or RunStatus.Paused);
 
         return new RunModel
         {
-            Id = Guid.NewGuid(), PipelineId = pipeline, Kind = kind, Trigger = RunTrigger.Schedule,
+            Id = Guid.NewGuid(), PipelineId = pipeline, Type = kind, TriggerType = RunTriggerType.Schedule,
             Status = status, QueuedAtUtc = queuedAt, StartedAtUtc = status == RunStatus.Queued ? null : queuedAt.AddSeconds(1),
-            FinishedAtUtc = finished ? queuedAt.AddSeconds(30) : null, CompletionReason = reason,
+            FinishedAtUtc = finished ? queuedAt.AddSeconds(30) : null, CompletionReasonType = reason,
         };
     }
 

@@ -37,7 +37,7 @@ public sealed class PostEventKindTests
         var tagged = PostHost.Value(await host.Posts.GetPostAsync(saved.Post.Id));
 
         tagged.Revision.Should().Be(2);
-        tagged.Base.EventKind.Should().BeNull("no event answer names a format yet");
+        tagged.Base.FormatType.Should().BeNull("no event answer names a format yet");
         NoVerdict(tagged.Base);
         (await host.ScalarAsync<string[]>("SELECT updated_fields FROM scfd.post_revisions WHERE post_id=@post AND revision=2", ("post", tagged.Id)))
             .Should().Equal("extras", "tags");
@@ -48,7 +48,7 @@ public sealed class PostEventKindTests
         payload.TryGetProperty("classification", out _).Should().BeFalse();
 
         host.Caller.Enqueue(ScriptedAiModelCaller.Answer(PostExtractionTests.EventAnswer(
-            occurrences: [new { starts = "2026-12", ends = (string?)null, precision = "month", certainty = "estimated", evidence = "dekabrda" }])));
+            occurrences: [new { starts = "2026-12", ends = (string?)null, precisionLevel = "month", certaintyType = "estimated", evidence = "dekabrda" }])));
         var extraction = PostExtractionTests.Extraction(host);
 
         (await extraction.ProcessDueAsync()).Should().Be(1);
@@ -56,17 +56,17 @@ public sealed class PostEventKindTests
         var estimated = PostHost.Value(await host.Posts.GetPostAsync(saved.Post.Id));
 
         estimated.Revision.Should().Be(3);
-        estimated.Base.EventKind.Should().Be("runway", "a done extract-event answer names the format");
+        estimated.Base.FormatType.Should().Be("runway", "a done extract-event answer names the format");
         NoVerdict(estimated.Base);
         (await host.ScalarAsync<string[]>("SELECT updated_fields FROM scfd.post_revisions WHERE post_id=@post AND revision=3", ("post", tagged.Id)))
-            .Should().Equal("dates", "eventKind");
+            .Should().Equal("dates", "formatType");
         EventSchemaMapper.Map(estimated.Base)!.Value.GetProperty("kind").GetString().Should().Be("runway");
         estimated.Base.Dates.Should().ContainSingle().Which.Should().Be(new PostDate
         {
-            Role = DateRole.Start, Value = "2026-12", Precision = DatePrecision.Month, Raw = "dekabrda", Certainty = DateCertainty.Estimated,
+            RoleType = DateRoleType.Start, Value = "2026-12", PrecisionLevel = DatePrecisionLevel.Month, Raw = "dekabrda", CertaintyType = DateCertaintyType.Estimated,
         });
         var starts = EventSchemaMapper.Map(estimated.Base)!.Value.GetProperty("starts");
-        starts.GetProperty("certainty").GetString().Should().Be("estimated");
+        starts.GetProperty("certaintyType").GetString().Should().Be("estimated");
         starts.GetProperty("value").GetString().Should().Be("2026-12");
         (await EventsAsync(host, subscription.Id)).Should().Be("post.new:1,post.changed:2,post.changed:3");
         (await host.ScalarAsync<long>("SELECT count(*) FROM scfd.post_work WHERE post_id=@post", ("post", saved.Post.Id)))
@@ -76,11 +76,11 @@ public sealed class PostEventKindTests
         var stated = await SaveDatedAsync(host, "fw", Title, Text, "2026-12-12");
 
         stated.Post.Revision.Should().Be(4);
-        stated.Post.Base.Dates.Should().ContainSingle().Which.Certainty.Should().BeNull("a stated date carries no certainty value");
+        stated.Post.Base.Dates.Should().ContainSingle().Which.CertaintyType.Should().BeNull("a stated date carries no certainty value");
         starts = EventSchemaMapper.Map(stated.Post.Base)!.Value.GetProperty("starts");
         starts.GetProperty("value").GetString().Should().Be("2026-12-12");
-        starts.GetProperty("certainty").GetString().Should().Be("stated", "a later stated date replaces the estimate");
-        stated.Post.Base.EventKind.Should().Be("runway", "the title and text did not change, so the answers still apply");
+        starts.GetProperty("certaintyType").GetString().Should().Be("stated", "a later stated date replaces the estimate");
+        stated.Post.Base.FormatType.Should().Be("runway", "the title and text did not change, so the answers still apply");
         (await EventsAsync(host, subscription.Id)).Should().Be("post.new:1,post.changed:2,post.changed:3,post.changed:4");
     }
 
@@ -105,7 +105,7 @@ public sealed class PostEventKindTests
             var post = PostHost.Value(await host.Posts.GetPostAsync(id));
 
             post.Revision.Should().Be(2, "the tags still raise their own revision");
-            post.Base.EventKind.Should().BeNull();
+            post.Base.FormatType.Should().BeNull();
             NoVerdict(post.Base);
         }
         (await host.ScalarAsync<long>("SELECT count(*) FROM scfd.posts WHERE base ? 'classification' OR field_prov ? 'classification'"))
@@ -122,7 +122,7 @@ public sealed class PostEventKindTests
         var without = await SaveDatedAsync(plain, "fw", Title, Text, null);
 
         withAi.Post.Revision.Should().Be(1);
-        withAi.Post.Base.EventKind.Should().BeNull();
+        withAi.Post.Base.FormatType.Should().BeNull();
         withAi.Post.Base.Tags.Should().BeEmpty();
         JsonSerializer.Serialize(withAi.Post.Base, JsonOptionsConstants.Default)
             .Should().Be(JsonSerializer.Serialize(without.Post.Base, JsonOptionsConstants.Default));
@@ -148,7 +148,7 @@ public sealed class PostEventKindTests
         };
         var envelope = PostStoreTests.Envelope(title, text) with
         {
-            Dates = start is null ? [] : [new PostDate { Role = DateRole.Start, Value = start, Precision = DatePrecision.Day, Raw = start }],
+            Dates = start is null ? [] : [new PostDate { RoleType = DateRoleType.Start, Value = start, PrecisionLevel = DatePrecisionLevel.Day, Raw = start }],
         };
 
         return PostHost.Value(await host.Posts.SaveCaptureAsync(host.PostSourceId, null, capture, envelope));

@@ -26,7 +26,11 @@ const atLabel = computed(() => (props.run.startedAtUtc ? 'Ran' : 'Queued'));
 const figures = computed(() =>
   [
     { key: 'duration', label: 'Duration', value: durationWords(props.run.startedAtUtc, props.run.finishedAtUtc) },
-    { key: 'trigger', label: 'Trigger', value: props.run.trigger ? TriggerWords[props.run.trigger] : undefined },
+    {
+      key: 'trigger',
+      label: 'Trigger',
+      value: props.run.triggerType ? TriggerWords[props.run.triggerType] : undefined,
+    },
     { key: 'result', label: 'Result', value: runCounts(props.run) },
     { key: 'requests', label: 'Requests', value: props.compact ? undefined : String(props.run.requests) },
   ].filter((figure): figure is { key: string; label: string; value: string } => !!figure.value),

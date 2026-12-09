@@ -9,6 +9,7 @@ using WoW.Two.Sdk.Beta.Be.Foundation.Results;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module.Persistence;
 using WoW.Two.Sdk.Beta.Be.Scfd.Registration;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
+using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostSources.Enums;
 using WoW.Two.Sdk.Beta.Be.Scfd.Testing.Registration;
 
 namespace Scfd.Tests.E2E;
@@ -45,7 +46,7 @@ public sealed class RegistrationEndpointTests(ScfdApiFixture fixture)
         var tenant = await DataAsync(response);
 
         tenant.GetProperty("slug").GetString().Should().Be(slug);
-        tenant.GetProperty("state").GetString().Should().Be("active");
+        tenant.GetProperty("status").GetString().Should().Be("active");
     }
 
     [Fact]
@@ -111,8 +112,8 @@ public sealed class RegistrationEndpointTests(ScfdApiFixture fixture)
         var declarer = new HostSourceDeclarer(fixture.Host.Services);
         var declared = (await declarer.DeclarePostSourceAsync(new PostSourceRegistration
         {
-            Family = PostSourceFamily.Structured, PostPublisherId = await declarer.PublisherIdAsync("voyage"), Handle = "https://Voyage.uz/events",
-            Posture = PostSourcePosture.OwnFetch,
+            Spec = PostSourceSpecs.FromLegacy(PostSourceFamily.Page, "https://Voyage.uz/events"),
+            PostPublisherId = await declarer.PublisherIdAsync("voyage"),
             CapabilityPolicy = new CapabilityPolicy
             {
                 Steps = new Dictionary<string, StepCapabilityPolicy> { ["detail"] = new() { Lane = "detail", MaxUsdPerMonth = 3 } },
@@ -126,10 +127,10 @@ public sealed class RegistrationEndpointTests(ScfdApiFixture fixture)
         var source = await DataAsync(response);
 
         source.GetProperty("handle").GetString().Should().Be("voyage.uz");
-        source.GetProperty("family").GetString().Should().Be("structured");
+        source.GetProperty("family").GetString().Should().Be("page");
         source.GetProperty("posture").GetString().Should().Be("ownFetch");
         source.GetProperty("permission").GetString().Should().Be("open");
-        source.GetProperty("robotsPolicy").GetString().Should().Be("obey");
+        source.GetProperty("robotsPolicyType").GetString().Should().Be("obey");
         source.GetProperty("capabilityPolicy").GetProperty("steps").GetProperty("detail").GetProperty("lane").GetString().Should().Be("detail");
     }
 
@@ -167,7 +168,7 @@ public sealed class RegistrationEndpointTests(ScfdApiFixture fixture)
         var pipeline = await DataAsync(declared);
         var id = pipeline.GetProperty("id").GetString();
 
-        pipeline.GetProperty("state").GetString().Should().Be("active");
+        pipeline.GetProperty("status").GetString().Should().Be("active");
         pipeline.GetProperty("schedules")[0].GetProperty("every").GetString().Should().Be("PT1H");
 
         using var read = await manager.GetAsync($"/api/pipelines/{id}");
@@ -208,7 +209,7 @@ public sealed class RegistrationEndpointTests(ScfdApiFixture fixture)
 
         before.StatusCode.Should().Be(HttpStatusCode.OK);
         revoke.StatusCode.Should().Be(HttpStatusCode.OK);
-        (await DataAsync(revoke)).GetProperty("state").GetString().Should().Be("revoked");
+        (await DataAsync(revoke)).GetProperty("status").GetString().Should().Be("revoked");
         after.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
     }
 
@@ -231,8 +232,8 @@ public sealed class RegistrationEndpointTests(ScfdApiFixture fixture)
 
         metadata.GetProperty("postSourceId").GetString().Should().Be(source);
         metadata.GetProperty("adapterKey").GetString().Should().NotBeNullOrWhiteSpace();
-        metadata.GetProperty("workKinds").EnumerateArray().Select(kind => kind.GetString()).Should().Contain("capture");
-        metadata.GetProperty("configuration").GetProperty("readiness").GetString().Should().Be("ready");
+        metadata.GetProperty("workTypes").EnumerateArray().Select(kind => kind.GetString()).Should().Contain("capture");
+        metadata.GetProperty("configuration").GetProperty("readinessType").GetString().Should().Be("ready");
         metadata.GetProperty("configuration").GetProperty("scopeSchema").GetProperty("properties").GetProperty("url")
             .GetProperty("format").GetString().Should().Be("uri");
     }
@@ -245,14 +246,14 @@ public sealed class RegistrationEndpointTests(ScfdApiFixture fixture)
         var declarer = new HostSourceDeclarer(fixture.Host.Services);
         var source = (await declarer.DeclarePostSourceAsync(new PostSourceRegistration
         {
-            Family = PostSourceFamily.Youtube, PostPublisherId = await declarer.PublisherIdAsync("youtube.com"), Handle = "youtube.com",
-            Posture = PostSourcePosture.Official,
+            Spec = PostSourceSpecs.FromLegacy(PostSourceFamily.Youtube, "youtube.com"),
+            PostPublisherId = await declarer.PublisherIdAsync("youtube.com"),
         })).ValueOrThrow().Id;
         using var response = await admin.GetAsync($"/api/post-sources/{source}/capabilities");
         JsonElement metadata = await DataAsync(response);
 
-        metadata.GetProperty("workKinds").GetArrayLength().Should().Be(0);
-        metadata.GetProperty("configuration").GetProperty("readiness").GetString().Should().Be("unavailable");
+        metadata.GetProperty("workTypes").GetArrayLength().Should().Be(0);
+        metadata.GetProperty("configuration").GetProperty("readinessType").GetString().Should().Be("unavailable");
     }
 
     [Theory]
@@ -273,7 +274,7 @@ public sealed class RegistrationEndpointTests(ScfdApiFixture fixture)
 
     private static string Pipeline(string source) => $$"""
         {"postSourceId":"{{source}}",
-         "schedules":[{"kind":"postPreviewCapture","mode":"interval","every":"PT1H"}]}
+         "schedules":[{"type":"postPreviewCapture","modeType":"interval","every":"PT1H"}]}
         """;
 
     private static async Task<HttpResponseMessage> PostAsync(HttpClient client, string path, string json) =>

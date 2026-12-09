@@ -8,5 +8,5 @@ namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.ApiOperations.Runs.Commands;
 
 internal sealed record StartPipelineRunCommand(
     Guid PipelineId,
-    WorkKind Kind,
+    WorkType Type,
     Caller? Caller) : ICommand<AppResult<RunModel>>;

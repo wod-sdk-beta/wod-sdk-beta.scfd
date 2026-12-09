@@ -7,6 +7,7 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Module.Readers;
 using WoW.Two.Sdk.Beta.Be.Scfd.Pipelines;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources.Readers;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
+using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostSources.Enums;
 
 namespace Scfd.Tests.Unit.Extraction;
 
@@ -30,13 +31,13 @@ public sealed class RulesPostExtractorTests
 
         PostEnvelope post = (await new RulesPostExtractor().ExtractAsync(capture, new() { Family = PostSourceFamily.Site })).Data();
 
-        post.Kind.Should().Be(PostKind.Listing);
-        post.Prices.Should().ContainSingle().Which.Role.Should().Be(PriceRole.Listed);
+        post.Type.Should().Be(PostType.Listing);
+        post.Prices.Should().ContainSingle().Which.RoleType.Should().Be(PriceRoleType.Listed);
         post.Prices[0].Amount.Should().Be(700);
         post.Prices[0].Currency.Should().Be("USD");
         post.Author!.Name.Should().Be("Public seller");
         post.Location!.Mentions.Should().Contain(mention => mention.Text == "Tashkent");
-        post.Links.Should().OnlyContain(link => link.Kind == PostLinkKind.Site);
+        post.Links.Should().OnlyContain(link => link.Type == PostLinkType.Site);
         post.Dates.Should().BeEmpty();
         post.Extras.ContainsKey("event").Should().BeFalse();
     }
@@ -67,7 +68,7 @@ public sealed class RulesPostExtractorTests
         post.Text.Should().Contain("paragraph.\nТелефон");
         post.Flags.Should().Contain("source_warning:fixture_warning");
         post.Extras["source"].GetProperty("fields").GetProperty("customField").GetString().Should().Be("retained");
-        post.FieldSources["sourceTags"].Tier.Should().Be(ExtractionTier.Deterministic);
+        post.FieldSources["sourceTags"].TierLevel.Should().Be(ExtractionTierLevel.Deterministic);
         post.Extraction.RulesVersion.Should().Be("rules@5");
     }
 
@@ -101,22 +102,22 @@ public sealed class RulesPostExtractorTests
         result.IsSuccess.Should().BeTrue();
         var post = result.Data();
         post.Schema.Should().Be("wow2.post.v1");
-        post.Kind.Should().Be(PostKind.Event);
+        post.Type.Should().Be(PostType.Event);
         post.Title.Should().Be("The concert");
-        post.Dates.Should().Contain(date => date.Role == DateRole.Start && date.Value == "2026-11-03T19:00:00+05:00");
+        post.Dates.Should().Contain(date => date.RoleType == DateRoleType.Start && date.Value == "2026-11-03T19:00:00+05:00");
         post.Prices[0].Amount.Should().Be(150000);
-        post.Location!.Mentions.Should().Contain(place => place.Kind == LocationKind.City && place.Text == "Tashkent");
+        post.Location!.Mentions.Should().Contain(place => place.Type == LocationType.City && place.Text == "Tashkent");
         post.Media[0].Url.Should().Be("https://mstar.uz/poster.jpg");
         post.Extras["event"].GetProperty("schema").GetString().Should().Be("wow2.event.v1");
-        post.Extras["event"].GetProperty("starts").GetProperty("precision").GetString().Should().Be("second");
-        post.FieldSources["prices"].Tier.Should().Be(ExtractionTier.Deterministic);
+        post.Extras["event"].GetProperty("starts").GetProperty("precisionLevel").GetString().Should().Be("second");
+        post.FieldSources["prices"].TierLevel.Should().Be(ExtractionTierLevel.Deterministic);
         post.Extraction.Ai.Should().BeNull();
         var mapped = post.Extras["event"];
         mapped.GetProperty("organizer").GetProperty("name").GetString().Should().Be("Mstar");
         mapped.GetProperty("mapping").GetProperty("rules").GetString().Should().Be("rules@5");
         mapped.GetProperty("mapping").GetProperty("parser").GetString().Should().Be("schema.org.event");
         mapped.GetProperty("place").GetProperty("mentions").EnumerateArray()
-            .Should().Contain(mention => mention.GetProperty("kind").GetString() == "city", "enums travel as camelCase strings");
+            .Should().Contain(mention => mention.GetProperty("type").GetString() == "city", "enums travel as camelCase strings");
         mapped.GetProperty("offers")[0].EnumerateObject().Where(property => property.Value.ValueKind == JsonValueKind.Number)
             .Select(property => property.Name).Should().NotContain("role");
     }
@@ -126,8 +127,8 @@ public sealed class RulesPostExtractorTests
     {
         var envelope = new PostEnvelope
         {
-            Kind = PostKind.Event, Title = "Fashion week", Author = new() { Name = "Staff writer" },
-            PostedAt = new() { Value = "2026-09-02T08:13:47.0000000+00:00", Precision = DatePrecision.Second, TimeZone = "UTC" },
+            Type = PostType.Event, Title = "Fashion week", Author = new() { Name = "Staff writer" },
+            PostedAt = new() { Value = "2026-09-02T08:13:47.0000000+00:00", PrecisionLevel = DatePrecisionLevel.Second, TimeZone = "UTC" },
             Extraction = new() { NormVersion = "norm@1", RulesVersion = "rules@4" },
         };
 
@@ -135,7 +136,7 @@ public sealed class RulesPostExtractorTests
 
         mapped.GetProperty("organizer").ValueKind.Should().Be(JsonValueKind.Null);
         mapped.GetProperty("postedAt").GetProperty("value").GetString().Should().StartWith("2026-09-02");
-        mapped.GetProperty("postedAt").GetProperty("precision").GetString().Should().Be("second");
+        mapped.GetProperty("postedAt").GetProperty("precisionLevel").GetString().Should().Be("second");
         mapped.TryGetProperty("classification", out _).Should().BeFalse();
         mapped.GetProperty("kind").ValueKind.Should().Be(JsonValueKind.Null);
     }
@@ -145,7 +146,7 @@ public sealed class RulesPostExtractorTests
     {
         var envelope = new PostEnvelope
         {
-            Kind = PostKind.Event, Title = "Runway show", EventKind = "runway",
+            Type = PostType.Event, Title = "Runway show", FormatType = "runway",
             Extraction = new() { NormVersion = "norm@1", RulesVersion = "rules@4" },
         };
 
@@ -160,9 +161,9 @@ public sealed class RulesPostExtractorTests
     {
         var post = await ExtractEvent("""{"@type":"Event","name":"Exhibition","startDate":"2026-11","endDate":"2026-12-03"}""");
 
-        post.Dates.Single(date => date.Role == DateRole.Start).Precision.Should().Be(DatePrecision.Month);
-        post.Dates.Single(date => date.Role == DateRole.Start).Value.Should().Be("2026-11");
-        post.Dates.Single(date => date.Role == DateRole.End).Precision.Should().Be(DatePrecision.Day);
+        post.Dates.Single(date => date.RoleType == DateRoleType.Start).PrecisionLevel.Should().Be(DatePrecisionLevel.Month);
+        post.Dates.Single(date => date.RoleType == DateRoleType.Start).Value.Should().Be("2026-11");
+        post.Dates.Single(date => date.RoleType == DateRoleType.End).PrecisionLevel.Should().Be(DatePrecisionLevel.Day);
     }
 
     [Theory]
@@ -199,17 +200,17 @@ public sealed class RulesPostExtractorTests
             """, "https://voyage.uz/event/1"));
         var result = await new RulesPostExtractor().ExtractAsync(read.Data().Captures[0], new()
         {
-            Family = PostSourceFamily.Page, Ai = AiMode.Full, IsAiAllowed = false, IsAiWithinBudget = false,
+            Family = PostSourceFamily.Page, AiModeType = AiModeType.Full, IsAiAllowed = false, IsAiWithinBudget = false,
         });
         var post = result.Data();
-        post.Contacts.Should().Contain(contact => contact.Kind == ContactKind.Phone && contact.Value == "+998901234567");
-        post.Contacts.Should().Contain(contact => contact.Kind == ContactKind.Phone && contact.Value == "+998917654321");
-        post.Contacts.Should().Contain(contact => contact.Kind == ContactKind.Email && contact.Value == "info@example.uz");
+        post.Contacts.Should().Contain(contact => contact.Type == ContactType.Phone && contact.Value == "+998901234567");
+        post.Contacts.Should().Contain(contact => contact.Type == ContactType.Phone && contact.Value == "+998917654321");
+        post.Contacts.Should().Contain(contact => contact.Type == ContactType.Email && contact.Value == "info@example.uz");
         post.Prices[0].Amount.Should().Be(150000);
         post.Prices[0].Currency.Should().Be("UZS");
         post.Dates.Should().Contain(date => date.Value == "2026-11-03");
         post.Language!.Code.Should().Be("uz");
-        post.Extraction.TiersRun.Should().Equal(ExtractionTier.Deterministic, ExtractionTier.Rules);
+        post.Extraction.TiersRun.Should().Equal(ExtractionTierLevel.Deterministic, ExtractionTierLevel.Rules);
         post.Extraction.Ai.Should().BeNull();
         post.Flags.Should().Contain("ai_skipped:capability_unavailable");
     }

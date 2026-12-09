@@ -41,7 +41,7 @@ public sealed class PostExtractionTests
             Schema = PostEnvelopeConstants.EventSchema,
             Selector = new SubscriptionSelector { SubjectTypes = [SubjectType.Event], Topics = ["textile"] },
         }));
-        var capture = PostStoreTests.Envelope(Title, Text) with { Kind = null };
+        var capture = PostStoreTests.Envelope(Title, Text) with { Type = null };
         var saved = await host.SaveAsync("fw", Title, Text, envelope: capture);
         host.Caller.Enqueue(ScriptedAiModelCaller.Answer(TagsHost.Answer(topics: ["textile"])));
         await host.Tags.ProcessDueAsync();
@@ -54,12 +54,12 @@ public sealed class PostExtractionTests
 
         var post = PostHost.Value(await host.Posts.GetPostAsync(saved.Post.Id));
 
-        post.Base.Kind.Should().Be(PostKind.Event);
+        post.Base.Type.Should().Be(PostType.Event);
         (await host.ScalarAsync<long>("""
             SELECT count(*) FROM scfd.subscription_event WHERE subscription_id=@subscription
                 AND post_id=@post AND type='post.new' AND matched->'clauses' ? 'topic:textile'
             """, ("subscription", subscription.Id), ("post", saved.Post.Id))).Should().Be(1);
-        post.Base.Dates.Should().Contain(date => date.Role == DateRole.Start && date.Value == "2026-12-12");
+        post.Base.Dates.Should().Contain(date => date.RoleType == DateRoleType.Start && date.Value == "2026-12-12");
     }
 
     [Fact]
@@ -114,8 +114,8 @@ public sealed class PostExtractionTests
         var post = PostHost.Value(await host.Posts.GetPostAsync(saved.Post.Id));
 
         post.Revision.Should().Be(3, "the tags raised one revision; the answer's kind and estimated dates the next");
-        post.Base.EventKind.Should().Be("runway");
-        post.Base.Dates.Select(date => $"{date.Role}:{date.Value}:{date.Certainty}")
+        post.Base.FormatType.Should().Be("runway");
+        post.Base.Dates.Select(date => $"{date.RoleType}:{date.Value}:{date.CertaintyType}")
             .Should().Equal("Start:2026-12-12:Estimated", "End:2026-12-14:Estimated");
         post.Base.Extras.Keys.Should().NotContain(key => key.StartsWith("extract", StringComparison.OrdinalIgnoreCase));
         var call = host.Caller.Requests.Should().HaveCount(2).And.Subject.Last();
@@ -270,7 +270,7 @@ public sealed class PostExtractionTests
         {
             answer.RootElement.GetProperty("price").GetProperty("amount").GetDecimal().Should().Be(500m);
             answer.RootElement.GetProperty("rentalTerms").GetProperty("deposit").GetProperty("status").GetString().Should().Be("present");
-            answer.RootElement.GetProperty("author").EnumerateObject().Select(property => property.Name).Should().Equal("kind");
+            answer.RootElement.GetProperty("author").EnumerateObject().Select(property => property.Name).Should().Equal("type");
         }
 
         (await Extraction(host).BackfillAsync(new PostExtractionBackfillRequest())).ValueOrThrow().Should().Be(0, "the content has its answer");
@@ -292,7 +292,7 @@ public sealed class PostExtractionTests
         dry.Status.Should().Be(ExtractionStatus.Done);
         dry.UseCase.Should().Be("extract-event");
         dry.IsStored.Should().BeFalse();
-        dry.Answer!.Value.GetProperty("format").GetString().Should().Be("runway");
+        dry.Answer!.Value.GetProperty("formatType").GetString().Should().Be("runway");
         (await host.ScalarAsync<long>("SELECT count(*) FROM scfd.post_extractions")).Should().Be(0);
 
         var run = (await Extraction(host).RunAsync(saved.Post.Id)).ValueOrThrow();
@@ -357,7 +357,7 @@ public sealed class PostExtractionTests
         ("post", postId), ("useCase", useCase));
 
     private static object Occurrence(string starts, string? ends, string evidence) =>
-        new { starts, ends, precision = "day", certainty = "stated", evidence };
+        new { starts, ends, precisionLevel = "day", certaintyType = "stated", evidence };
 
     private static object Price(decimal amount, string evidence) => new { amount, currency = "UZS", label = "entry", evidence };
 
@@ -370,14 +370,14 @@ public sealed class PostExtractionTests
             occurrences = occurrences ?? [Occurrence("2026-12-12", "2026-12-14", "12-14 dekabr")],
             place = new { venue = "Uzexpocentre", city = "Tashkent", country = "Uzbekistan" },
             organizer,
-            format = "runway",
-            access = "ticketed",
+            formatType = "runway",
+            accessType = "ticketed",
             prices = prices ?? [Price(50_000m, "Kirish 50 000 so'm")],
-            registration = new { opens = (object?)null, deadline = new { value = "2026-12-01", precision = "day", evidence = "1 dekabrgacha" }, link = (string?)null },
+            registration = new { opens = (object?)null, deadline = new { value = "2026-12-01", precisionLevel = "day", evidence = "1 dekabrgacha" }, link = (string?)null },
             participation = new[] { "visitor", "exhibitor" },
             status,
-            relation = new { role, changes = changes ?? [], status = relationStatus },
-            fashion = new { segments = new[] { "apparel" }, garmentCategories = new[] { "womenswear" }, exhibitorProfile = new[] { "designers" }, audience = "mixed" },
+            relation = new { roleType = role, changes = changes ?? [], status = relationStatus },
+            fashion = new { segments = new[] { "apparel" }, garmentCategories = new[] { "womenswear" }, exhibitorProfile = new[] { "designers" }, audienceType = "mixed" },
             flags = Array.Empty<object>(),
         });
 
@@ -385,27 +385,27 @@ public sealed class PostExtractionTests
     {
         title = "2-room flat for rent",
         categoryPath = new[] { "Ko'chmas mulk", "Ijara" },
-        propertyKind = "apartment",
-        invalid = (string?)null,
+        propertyType = "apartment",
+        invalidReasonType = (string?)null,
         offerType = "rent",
-        price = new { amount = 500m, currency = "usd", period = "month", negotiable = false, evidence = "Narxi 500 USD oyiga" },
+        price = new { amount = 500m, currencyType = "usd", periodType = "month", negotiable = false, evidence = "Narxi 500 USD oyiga" },
         item = new
         {
-            propertyType = (string?)null, buildingType = (string?)null, yearBuilt = (int?)null, rooms = (int?)2, layout = (string?)null,
+            propertyType = (string?)null, buildingType = (string?)null, yearBuilt = (int?)null, rooms = (int?)2, layoutType = (string?)null,
             areaM2 = new { total = (decimal?)null, living = (decimal?)null, kitchen = (decimal?)null }, floor = (int?)null, floors = (int?)null,
-            ceilingM = (decimal?)null, bathrooms = new { count = (int?)null, type = (string?)null }, renovation = (string?)null, building = (string?)null,
+            ceilingM = (decimal?)null, bathrooms = new { count = (int?)null, type = (string?)null }, renovationLevel = (string?)null, building = (string?)null,
         },
-        furnished = "unknown",
+        furnishedType = "unknown",
         apartmentAmenities = Array.Empty<string>(),
         nearbyAmenities = Array.Empty<string>(),
         location = new { district = (string?)null, city = "Tashkent", address = (string?)null },
         landmarks = Array.Empty<object>(),
-        author = new { kind = "owner" },
+        author = new { type = "owner" },
         noAgents = false,
-        relation = new { role = "announcement", changes = Array.Empty<string>(), status = (string?)null },
+        relation = new { roleType = "announcement", changes = Array.Empty<string>(), status = (string?)null },
         rentalTerms = new
         {
-            deposit = new { status = "present", claims = new[] { new { evidence = "Depozit: 500 USD", value = new { amount = 500m, currency = "usd", rentMultiple = (decimal?)null } } } },
+            deposit = new { status = "present", claims = new[] { new { evidence = "Depozit: 500 USD", value = new { amount = 500m, currencyType = "usd", rentMultiple = (decimal?)null } } } },
             advanceRent = new { status = "unknown", claims = Array.Empty<object>() },
             utilities = new { status = "unknown", claims = Array.Empty<object>() },
             minimumStay = new { status = "unknown", claims = Array.Empty<object>() },

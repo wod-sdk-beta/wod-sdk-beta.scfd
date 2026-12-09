@@ -137,13 +137,13 @@ public sealed partial class ListingFieldInput
     /// <summary>Reads whether the unit is furnished from a yes-or-no value.</summary>
     /// <param name="input">The native value.</param>
     /// <returns>The furnishing, or null when absent or unreadable.</returns>
-    public ListingFurnishing? Furnishing(ListingNativeValue? input)
+    public ListingFurnishingType? Furnishing(ListingNativeValue? input)
     {
-        var path = "/unit/furnishing";
+        var path = "/unit/furnishingType";
         return Bool(path, input) switch
         {
-            true => ListingFurnishing.Furnished,
-            false => ListingFurnishing.Unfurnished,
+            true => ListingFurnishingType.Furnished,
+            false => ListingFurnishingType.Unfurnished,
             _ => null,
         };
     }
@@ -284,7 +284,7 @@ public sealed partial class ListingFieldInput
             return null;
         }
 
-        var role = built is null ? ListingBuildYearRole.BuiltOrHandover : ListingBuildYearRole.Built;
+        var role = built is null ? ListingBuildYearRoleType.BuiltOrHandover : ListingBuildYearRoleType.Built;
         var before = match.Groups["before"].Success;
         short? last = before ? (short)(first - 1) : short.TryParse(match.Groups["to"].Value, out short end) ? end : first;
 
@@ -333,14 +333,14 @@ public sealed partial class ListingFieldInput
     /// <summary>Flags measurements that contradict each other, such as a floor above the building's floors.</summary>
     /// <param name="unit">The unit as read.</param>
     /// <param name="property">The property kind, when known.</param>
-    public void CheckMeasurements(ListingUnit unit, ListingPropertyKind? property)
+    public void CheckMeasurements(ListingUnit unit, ListingPropertyType? property)
     {
         if (unit.Floor is { } floor && unit.BuildingFloors is { } floors && floor > floors)
             Flag("floorExceedsBuildingFloors");
         if (unit.TotalAreaM2 is { } area && unit.LivingAreaM2 > area) Flag("livingAreaExceedsTotalArea");
         if (unit.TotalAreaM2 is { } total && unit.LivingAreaM2 + unit.KitchenAreaM2 > total)
             Flag("livingPlusKitchenExceedsTotalArea");
-        if (property == ListingPropertyKind.Apartment && unit.TotalAreaM2 > 5000) Flag("implausibleApartmentArea");
+        if (property == ListingPropertyType.Apartment && unit.TotalAreaM2 > 5000) Flag("implausibleApartmentArea");
     }
 
     /// <summary>Adds the features a comma-separated label list names, each once per scope, recording each as evidence.</summary>
@@ -349,7 +349,7 @@ public sealed partial class ListingFieldInput
     /// <param name="scope">The scope of the listed features.</param>
     /// <param name="labels">The labels and their feature codes, built with <see cref="Aliases{T}"/>; a pair of labels with a comma
     /// between them may name one feature.</param>
-    public void AddFeatures(List<ListingFeature> results, ListingNativeValue? input, ListingFeatureScope scope,
+    public void AddFeatures(List<ListingFeature> results, ListingNativeValue? input, ListingFeatureScopeType scope,
         IReadOnlyDictionary<string, string> labels)
     {
         ArgumentNullException.ThrowIfNull(results);
@@ -368,7 +368,7 @@ public sealed partial class ListingFieldInput
                 continue;
             }
 
-            if (results.Any(feature => feature.Scope == scope && feature.Code == code)) continue;
+            if (results.Any(feature => feature.ScopeType == scope && feature.Code == code)) continue;
 
             Record($"/features/{results.Count}", input, "sourceLabel");
             results.Add(new(code, scope, true));
@@ -437,7 +437,7 @@ public sealed partial class ListingFieldInput
     /// <summary>Reads the period a rent price covers, such as <c>month</c> or <c>сутки</c>.</summary>
     /// <param name="stated">The native period.</param>
     /// <returns>The period, or null when absent or unmapped.</returns>
-    public ListingPeriod? Period(ListingNativeValue? stated) => Enum("/offers/0/period", stated, Periods);
+    public ListingPeriodType? Period(ListingNativeValue? stated) => Enum("/offers/0/periodType", stated, Periods);
 
     /// <summary>Reads an ISO currency code from a code or a sign, such as <c>usd</c>, <c>$</c>, <c>сум</c> or the conventional
     /// units <c>у.е.</c> (also <c>у. е.</c>, <c>уе</c>, <c>y.e.</c>, <c>ue</c>, <c>uye</c>), which Tashkent listings use for US
@@ -477,10 +477,10 @@ public sealed partial class ListingFieldInput
     public static T? Alias<T>(string? value, IReadOnlyDictionary<string, T> choices) where T : struct =>
         choices.TryGetValue(AliasKey(value), out var result) ? result : null;
 
-    private static readonly IReadOnlyDictionary<string, ListingPeriod> Periods = Aliases(
-        ("month", ListingPeriod.Month), ("месяц", ListingPeriod.Month), ("oyiga", ListingPeriod.Month),
-        ("day", ListingPeriod.Day), ("сутки", ListingPeriod.Day), ("kuniga", ListingPeriod.Day),
-        ("night", ListingPeriod.Night), ("week", ListingPeriod.Week), ("hour", ListingPeriod.Hour), ("year", ListingPeriod.Year));
+    private static readonly IReadOnlyDictionary<string, ListingPeriodType> Periods = Aliases(
+        ("month", ListingPeriodType.Month), ("месяц", ListingPeriodType.Month), ("oyiga", ListingPeriodType.Month),
+        ("day", ListingPeriodType.Day), ("сутки", ListingPeriodType.Day), ("kuniga", ListingPeriodType.Day),
+        ("night", ListingPeriodType.Night), ("week", ListingPeriodType.Week), ("hour", ListingPeriodType.Hour), ("year", ListingPeriodType.Year));
 
     private static Dictionary<string, ListingNativeValue> ReadAttributes(JsonElement fields)
     {

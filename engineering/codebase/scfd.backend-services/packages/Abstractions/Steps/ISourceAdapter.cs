@@ -1,4 +1,5 @@
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
+using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostSources.Enums;
 
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Steps;
 
@@ -8,7 +9,7 @@ namespace WoW.Two.Sdk.Beta.Be.Scfd.Steps;
 /// contract and core; a host registers each in code.</remarks>
 public interface ISourceAdapter
 {
-    /// <summary>Gets the adapter's stable key, such as <c>jsonld-event</c> or <c>olx-uz</c>.</summary>
+    /// <summary>Gets the adapter's stable key, such as <c>jsonld-event</c> or <c>olx_uz_website</c>.</summary>
     string Key { get; }
 
     /// <summary>Gets the family the adapter reads.</summary>

@@ -1,4 +1,4 @@
-import { ProcessingPass } from '../../contracts/WireVocabularies';
+import { ProcessingPassType } from '../../contracts/WireVocabularies';
 import { InertPillVariant } from '@wow-two-beta/fe/presentation/display';
 import { AiBrandNames, aiModelLabel, resolveAiBrand } from '@wow-two-beta/fe/domain/aiBrands';
 import {
@@ -10,15 +10,15 @@ import {
   type ProcessedOccurrenceModel,
   type ProcessedPriceModel,
   type ProcessedTagsModel,
-  AccessKind,
+  AccessType,
   Certainty,
   ExtractionStatus,
-  ExtractionUseCase,
+  ExtractionUseCaseType,
   OfferType,
   ProcessedSubjectType,
 } from '../../contracts';
 
-import { commercialKindOf, priceBasisOf, spaceUseOf, wordOf } from './ListingWords';
+import { commercialTypeOf, priceBasisOf, spaceUseOf, wordOf } from './ListingWords';
 
 import { languageName } from './PostSourceSections';
 
@@ -150,7 +150,7 @@ export function provenanceLines(tags: ProcessedTagsModel, extraction?: Processed
   const lines = [`tags ${answerLine(tags.answer)}`];
   if (extraction)
     lines.push(
-      `${subjectTypeWords(extraction.useCase === ExtractionUseCase.ExtractListing ? ProcessedSubjectType.Listing : ProcessedSubjectType.Event)} ${answerLine(extraction.answer)}`,
+      `${subjectTypeWords(extraction.useCaseType === ExtractionUseCaseType.ExtractListing ? ProcessedSubjectType.Listing : ProcessedSubjectType.Event)} ${answerLine(extraction.answer)}`,
     );
   const answered = answeredAt(tags, extraction);
   if (answered) lines.push(`answered ${agoOf(answered, now)}`);
@@ -205,13 +205,13 @@ export function priceText(price?: ProcessedPriceModel, period = false) {
       : new Intl.NumberFormat('en-US', { maximumFractionDigits: 2 }).format(price.amount);
   const value = [amount, price.currency].filter(Boolean).join(' ');
   if (!value) return price.label;
-  return [value, priceBasisOf(price.basis), period ? price.label : undefined].filter(Boolean).join('/');
+  return [value, priceBasisOf(price.basisType), period ? price.label : undefined].filter(Boolean).join('/');
 }
 
 /** An occurrence's dates with how they are known: `21–23 Nov 2026 · stated`. */
 export function occurrenceText(occurrence: ProcessedOccurrenceModel, now = new Date()) {
   const dates = eventDatesOf(occurrence.starts, occurrence.ends, now) ?? occurrence.starts;
-  return [dates, occurrence.certainty].filter(Boolean).join(' · ') || undefined;
+  return [dates, occurrence.certaintyType].filter(Boolean).join(' · ') || undefined;
 }
 
 /** A place from its parts, smallest first. */
@@ -230,8 +230,8 @@ export function eventLines(event: ProcessedEventSummary, now = new Date()): Even
   const name = [event.name, event.editionLabel].filter(Boolean).join(' · ');
   const dates = event.occurrences.map((occurrence) => occurrenceText(occurrence, now)).filter(Boolean);
   const terms = [
-    event.format,
-    event.access && event.access !== AccessKind.Unknown ? event.access : undefined,
+    event.formatType,
+    event.accessType && event.accessType !== AccessType.Unknown ? event.accessType : undefined,
     ...event.prices.map((price) => [priceText(price), price.label].filter(Boolean).join(' ')),
   ].filter(Boolean);
   const languages = event.languages?.map(languageName).join(', ');
@@ -247,10 +247,10 @@ export function eventLines(event: ProcessedEventSummary, now = new Date()): Even
 }
 
 /** What each pass is called on the processed post's page. */
-export const PassWords: Record<ProcessingPass, string> = {
-  [ProcessingPass.PostTags]: 'Tags',
-  [ProcessingPass.ExtractEvent]: 'Event extraction',
-  [ProcessingPass.ExtractListing]: 'Listing extraction',
+export const PassWords: Record<ProcessingPassType, string> = {
+  [ProcessingPassType.PostTags]: 'Tags',
+  [ProcessingPassType.ExtractEvent]: 'Event extraction',
+  [ProcessingPassType.ExtractListing]: 'Listing extraction',
 };
 
 /** The words of each rental term an answer's evidence carries. @internal */
@@ -296,7 +296,7 @@ export function extractionRows(
   const add = (key: string, label: string, value?: string, certainty?: string) => {
     if (!value) return;
     const entry = quoted.get(key);
-    const sure = certainty ?? entry?.certainty;
+    const sure = certainty ?? entry?.certaintyType;
     rows.push({ key, label, value, ...(sure ? { certainty: sure } : {}), quotes: entry?.quotes ?? [], flags: [] });
   };
   const numbered = (label: string, index: number, count: number) => (count > 1 ? `${label} ${index + 1}` : label);
@@ -311,12 +311,12 @@ export function extractionRows(
         `${ExtractionFieldKey.Occurrences}[${index}]`,
         numbered('Dates', index, event.occurrences.length),
         eventDatesOf(occurrence.starts, occurrence.ends, now) ?? occurrence.starts,
-        occurrence.certainty,
+        occurrence.certaintyType,
       ),
     );
     add(ExtractionFieldKey.Place, 'Place', placeText(event.venue, event.city, event.country));
-    add(ExtractionFieldKey.Format, 'Format', event.format);
-    add(ExtractionFieldKey.Access, 'Access', event.access);
+    add(ExtractionFieldKey.Format, 'Format', event.formatType);
+    add(ExtractionFieldKey.Access, 'Access', event.accessType);
     event.prices.forEach((price, index) =>
       add(
         `${ExtractionFieldKey.Prices}[${index}]`,
@@ -340,9 +340,9 @@ export function extractionRows(
   const listing = extraction.status === ExtractionStatus.Done ? extraction.listing : undefined;
   if (listing) {
     add(ExtractionFieldKey.OfferType, 'Offer', listing.offerType);
-    add(ExtractionFieldKey.PropertyKind, 'Property', wordOf(listing.propertyKind));
-    add(ExtractionFieldKey.SpaceUse, 'Advertised use', spaceUseOf(listing.space?.use));
-    add(ExtractionFieldKey.SpaceCommercialKind, 'Commercial type', commercialKindOf(listing.space?.commercialKind));
+    add(ExtractionFieldKey.PropertyType, 'Property', wordOf(listing.propertyType));
+    add(ExtractionFieldKey.SpaceUse, 'Advertised use', spaceUseOf(listing.space?.useType));
+    add(ExtractionFieldKey.SpaceCommercialType, 'Commercial type', commercialTypeOf(listing.space?.commercialType));
     add(ExtractionFieldKey.SpaceLevel, 'Level', wordOf(listing.space?.level));
     add(ExtractionFieldKey.Price, 'Price', priceText(listing.price, listing.offerType === OfferType.Rent));
     if (listing.rooms !== undefined && listing.rooms !== null)
@@ -353,7 +353,7 @@ export function extractionRows(
     for (const [term, label] of Object.entries(RentalTermLabels)) {
       const path = `${ExtractionFieldKey.RentalTerms}.${term}`;
       const entry = quoted.get(path);
-      add(path, label, entry?.value ?? entry?.certainty);
+      add(path, label, entry?.value ?? entry?.certaintyType);
     }
   }
 
@@ -372,7 +372,9 @@ const TagFieldWords: Record<string, string> = {
   subjectType: 'Subject type',
   domains: 'Domains',
   topics: 'Topics',
+  /** The service flags the field as `timeframe`; a model names it by the answer's property, `timeframeType`. */
   timeframe: 'Timeframe',
+  timeframeType: 'Timeframe',
   about: 'About',
   titleEn: 'English title',
 };

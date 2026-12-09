@@ -46,7 +46,7 @@ public sealed class SpendGuardTests
         host.Clock.Advance(TimeSpan.FromMinutes(1));
         var soft = await Budget(host).ReadAsync();
 
-        soft.State.Should().Be(BudgetState.Soft);
+        soft.Status.Should().Be(BudgetStatus.Soft);
         soft.SpentMicroUsd.Should().BeInRange(50_000, 99_999);
         soft.Rows.Select(row => (row.UseCase, row.Model, row.Attempts)).Should().BeEquivalentTo(
             new[] { ("post-tags", Sonnet, 1L), ("post-tags", Haiku, 1L) }, "the failed attempt counts as an attempt and costs nothing");
@@ -59,7 +59,7 @@ public sealed class SpendGuardTests
 
         Routes(host, seen).Should().Equal(new[] { Haiku }, "a soft guard keeps only the last route");
         host.Clock.Advance(TimeSpan.FromMinutes(1));
-        (await Budget(host).ReadAsync()).State.Should().Be(BudgetState.Hard);
+        (await Budget(host).ReadAsync()).Status.Should().Be(BudgetStatus.Hard);
 
         var held = await host.SaveAsync("held", Title, "Moda haftaligi fevralda bo'ladi.");
         string before = await host.ScalarAsync<string>(TagsRow, ("post", held.Post.Id), ("kind", PostTagsConstants.WorkKind));
@@ -79,7 +79,7 @@ public sealed class SpendGuardTests
 
         var december = await Budget(host).ReadAsync();
 
-        december.State.Should().Be(BudgetState.Open);
+        december.Status.Should().Be(BudgetStatus.Open);
         december.WindowStartUtc.Should().Be(new DateTimeOffset(2026, 12, 1, 0, 0, 0, TimeSpan.Zero));
         december.SpentMicroUsd.Should().BeLessThan(1_000);
         (await host.ScalarAsync<string>("SELECT status FROM scfd.post_tags WHERE post_id=@post", ("post", held.Post.Id))).Should().Be("done");
@@ -167,7 +167,7 @@ public sealed class SpendGuardTests
 
         Routes(host, seen).Should().Equal(Sonnet, Haiku);
         host.Clock.Advance(TimeSpan.FromMinutes(1));
-        (await Budget(host).ReadAsync()).State.Should().Be(BudgetState.Soft);
+        (await Budget(host).ReadAsync()).Status.Should().Be(BudgetStatus.Soft);
         seen = host.Caller.Requests.Count;
         host.Caller.Enqueue(ScriptedAiModelCaller.Answer(PostExtractionTests.EventAnswer(), inputTokens: SoftTokens));
 
@@ -175,7 +175,7 @@ public sealed class SpendGuardTests
 
         Routes(host, seen).Should().Equal(new[] { Haiku }, "a soft guard keeps only the last route");
         host.Clock.Advance(TimeSpan.FromMinutes(1));
-        (await Budget(host).ReadAsync()).State.Should().Be(BudgetState.Hard);
+        (await Budget(host).ReadAsync()).Status.Should().Be(BudgetStatus.Hard);
 
         var queued = await host.ScalarAsync<Guid>("SELECT post_id FROM scfd.post_work WHERE kind='extract-event'");
         string before = await host.ScalarAsync<string>(TagsRow, ("post", queued), ("kind", PostExtractionConstants.EventUseCase));
@@ -205,7 +205,7 @@ public sealed class SpendGuardTests
 
         dry.IsDryRun.Should().BeTrue();
         dry.Budget.Should().NotBeNull();
-        dry.Budget!.State.Should().Be(BudgetState.Hard);
+        dry.Budget!.Status.Should().Be(BudgetStatus.Hard);
         dry.Budget.LimitMicroUsd.Should().Be(100_000);
         dry.Budget.SpentMicroUsd.Should().BeGreaterThanOrEqualTo(100_000);
 

@@ -45,6 +45,8 @@ engineering/             ← the HOW
   through `IPageFetcher`, `IFetchHostGate` or collectors. `sources/Module` composes them over `packages/Module`.
 - Source posture: read directly, identified, inside `robots.txt` and paced; a challenge, block or rate limit pauses
   the source. Proxy/IP, CAPTCHA, account-session and Instagram integrations stay disabled until explicitly configured.
+- SCFD has no permission, restriction or authorization state for a source. A source is on or off: one the challenger
+  can't unblock turns off after repeated failures, or an operator turns it off by hand (developer, 2026-12-08).
 - Management screens ship in `fe-scfd`'s `./admin` export; `apps/web`'s console composes them and builds none itself.
 - Standalone UI work uses `pnpm dev:demo` with synthetic client data. `VITE_API_TARGET` selects a local API key host.
 - Source capability discovery returns declarative metadata through `IPostSourceConfigurationProvider`; no reader

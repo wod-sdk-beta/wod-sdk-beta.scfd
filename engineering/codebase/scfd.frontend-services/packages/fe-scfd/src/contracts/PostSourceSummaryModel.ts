@@ -1,6 +1,6 @@
 import type { PipelineStageKind } from './PipelineStagesModel';
 import type { PostSourcePostFollowUpCaptureModel } from './PostSourceOverviewModel';
-import type { FetchOutcome } from './WireVocabularies';
+import type { FetchOutcomeType } from './WireVocabularies';
 
 /** Mirrors `PostSourceSummaryModel`: what a source's Overview reads — its sections' stages, what needs the operator, its days. */
 export interface PostSourceSummaryModel {
@@ -35,9 +35,9 @@ export type StageMode = (typeof StageMode)[keyof typeof StageMode];
 
 /** Mirrors `PostSourceStageSummaryModel`: one stage's last result, its active run and its next run. */
 export interface PostSourceStageSummaryModel {
-  readonly kind: PipelineStageKind;
+  readonly type: PipelineStageKind;
   /** `scheduled` when an enabled schedule drives the stage, `onDemand` otherwise. */
-  readonly mode: StageMode;
+  readonly modeType: StageMode;
   /** The enabled schedule's interval. Omitted on demand. */
   readonly every?: string;
   /** The stage's newest finished run (completed, partial, failed, cancelled, interrupted). */
@@ -84,18 +84,18 @@ export const AttentionKind = {
 export type AttentionKind = (typeof AttentionKind)[keyof typeof AttentionKind];
 
 /** The kind of a row of the attention list, under its earlier name. */
-export type PostSourceAttentionKind = AttentionKind;
+export type PostSourceAttentionType = AttentionKind;
 
 /** Mirrors `PostSourceAttentionModel`: one problem that needs the operator. */
 export interface PostSourceAttentionModel {
-  readonly kind: PostSourceAttentionKind;
-  readonly severity: AttentionSeverity;
+  readonly type: PostSourceAttentionType;
+  readonly severityLevel: AttentionSeverity;
   readonly pipelineId?: string;
-  readonly stageKind?: PipelineStageKind;
+  readonly stageType?: PipelineStageKind;
   /** When the problem happened or was last seen. */
   readonly at?: string;
   readonly count?: number;
-  readonly reason?: FetchOutcome;
+  readonly reasonType?: FetchOutcomeType;
 }
 
 /** Mirrors `PostSourceDayActivityModel`: one UTC day's runs and new posts. */

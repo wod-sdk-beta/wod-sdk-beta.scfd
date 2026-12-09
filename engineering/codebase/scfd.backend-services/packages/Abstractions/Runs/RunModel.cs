@@ -11,10 +11,10 @@ public sealed record RunModel
     /// <summary>Gets the pipeline the run executes.</summary>
     public required Guid PipelineId { get; init; }
     /// <summary>Gets the requested work.</summary>
-    public required WorkKind Kind { get; init; }
-    /// <summary>Gets what queued the run: a person (<see cref="RunTrigger.Manual"/>) or a schedule row
-    /// (<see cref="RunTrigger.Schedule"/>). A reply from a service that predates the field reads as manual.</summary>
-    public RunTrigger Trigger { get; init; } = RunTrigger.Manual;
+    public required WorkType Type { get; init; }
+    /// <summary>Gets what queued the run: a person (<see cref="RunTriggerType.Manual"/>) or a schedule row
+    /// (<see cref="RunTriggerType.Schedule"/>). A reply from a service that predates the field reads as manual.</summary>
+    public RunTriggerType TriggerType { get; init; } = RunTriggerType.Manual;
     /// <summary>Gets the run's state.</summary>
     public required RunStatus Status { get; init; }
     /// <summary>Gets when the run was queued.</summary>
@@ -40,12 +40,12 @@ public sealed record RunModel
     /// <summary>Gets the bytes read.</summary>
     public long Bytes { get; init; }
     /// <summary>Gets the last refusal or error outcome.</summary>
-    public FetchOutcome? FetchOutcome { get; init; }
+    public FetchOutcomeType? FetchOutcomeType { get; init; }
     /// <summary>Gets why a run stopped.</summary>
-    public RunReason? CompletionReason { get; init; }
+    public RunReasonType? CompletionReasonType { get; init; }
     /// <summary>Gets the latest progress message.</summary>
     public string? Message { get; init; }
     /// <summary>Gets whether the run needs a person's attention, by <see cref="RunAttention.IsMatch"/>: it failed, it was
     /// interrupted, or it stopped partway for a reason other than its page or item limit.</summary>
-    public bool IsAttentionNeeded => RunAttention.IsMatch(Status, CompletionReason);
+    public bool IsAttentionNeeded => RunAttention.IsMatch(Status, CompletionReasonType);
 }

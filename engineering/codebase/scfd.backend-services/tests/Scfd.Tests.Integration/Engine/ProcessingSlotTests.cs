@@ -38,17 +38,17 @@ public sealed class ProcessingSlotTests
 
         (await ProcessingRunsAsync(host, pipeline.Id)).Should().Be(0, "an empty scheduled slot writes no run row");
         (await host.ScalarAsync<DateTimeOffset>(
-                "SELECT next_due_at FROM scfd.schedules WHERE pipeline_id=@p AND kind='post_content_processing'", ("p", pipeline.Id)))
+                "SELECT next_due_at FROM scfd.schedules WHERE pipeline_id=@p AND type='post_content_processing'", ("p", pipeline.Id)))
             .Should().Be(host.Clock.GetUtcNow().Add(every), "the slot passes and the next one is still computed");
         (await host.ScalarAsync<long>(
-                "SELECT count(*) FROM scfd.schedules WHERE pipeline_id=@p AND kind='post_content_processing' AND last_queued_at IS NOT NULL",
+                "SELECT count(*) FROM scfd.schedules WHERE pipeline_id=@p AND type='post_content_processing' AND last_queued_at IS NOT NULL",
                 ("p", pipeline.Id)))
             .Should().Be(0, "no run was queued, so the schedule does not look freshly queued");
 
-        var manual = (await runs.StartAsync(pipeline.Id, WorkKind.PostContentProcessing)).ValueOrThrow();
+        var manual = (await runs.StartAsync(pipeline.Id, WorkType.PostContentProcessing)).ValueOrThrow();
 
         manual.Status.Should().Be(RunStatus.Completed);
-        manual.CompletionReason.Should().Be(RunReason.NoItems, "a run started by hand still records that it had nothing to do");
+        manual.CompletionReasonType.Should().Be(RunReasonType.NoItems, "a run started by hand still records that it had nothing to do");
         (await ProcessingRunsAsync(host, pipeline.Id)).Should().Be(1);
 
         var capture = await SaveReadingAsync(services, pipeline, source, host.Clock.GetUtcNow());
@@ -66,14 +66,14 @@ public sealed class ProcessingSlotTests
     }
 
     private static Task<long> ProcessingRunsAsync(EngineHost host, Guid pipelineId) =>
-        host.ScalarAsync<long>("SELECT count(*) FROM scfd.runs WHERE pipeline_id=@p AND kind='post_content_processing'", ("p", pipelineId));
+        host.ScalarAsync<long>("SELECT count(*) FROM scfd.runs WHERE pipeline_id=@p AND type='post_content_processing'", ("p", pipelineId));
 
     private static async Task ScheduleAsync(IServiceProvider services, PipelineModel pipeline, PostSourceModel source, string processor,
         TimeSpan every)
     {
         var stage = new ScheduleDeclaration
         {
-            Kind = WorkKind.PostContentProcessing, Mode = ScheduleMode.Interval, Every = every,
+            Type = WorkType.PostContentProcessing, ModeType = ScheduleModeType.Interval, Every = every,
             Stage = new PipelineStageOptions { BatchSize = 5, Processor = processor, Model = "fixture/model", PromptVersion = 1 },
         };
         (await services.GetRequiredService<PipelineStages>().SaveAsync(pipeline, source, stage, seedOnly: false, CancellationToken.None))
@@ -109,7 +109,7 @@ public sealed class ProcessingSlotTests
         {
             Calls.Add(input.CaptureId);
 
-            return Task.FromResult(new CaptureProcessResult(new StepResult { Outcome = FetchOutcome.Ok },
+            return Task.FromResult(new CaptureProcessResult(new StepResult { OutcomeType = FetchOutcomeType.Ok },
                 JsonSerializer.SerializeToElement(new { promptVersion = input.PromptVersion })));
         }
     }

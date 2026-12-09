@@ -1,27 +1,27 @@
-import type { WorkKind } from './RegistrationEnums';
+import type { WorkType } from './RegistrationEnums';
 import {
-  DatePrecision,
-  type FetchOutcome,
+  DatePrecisionLevel,
+  type FetchOutcomeType,
   type HostChallengeKind,
   type LinkCheckOutcome,
   type LinkCheckRunKind,
-  type PostDuplicateMatch,
-  type RunReason,
+  type PostDuplicateMatchType,
+  type RunReasonType,
 } from './WireVocabularies';
 import type {
-  ContactKind,
-  DateRole,
+  ContactType,
+  DateRoleType,
   DeliveryEventType,
-  ExtractionTier,
-  LinkRole,
-  LinkState,
-  MediaKind,
+  ExtractionTierLevel,
+  LinkRoleType,
+  LinkStatus,
+  MediaType,
   MentionKind,
-  PostKind,
-  PostLinkKind,
-  PriceRole,
+  PostType,
+  PostLinkType,
+  PriceRoleType,
   SubscriptionMode,
-  SubscriptionState,
+  SubscriptionStatus,
 } from './WireVocabularies';
 
 /** Defines the state of a run in the engine. */
@@ -47,7 +47,7 @@ export const RunStatus = {
 export type RunStatus = (typeof RunStatus)[keyof typeof RunStatus];
 
 /** Defines whether a canonical post is still on its source. */
-export const PostState = {
+export const PostStatus = {
   /** Refers to the live state. */
   Live: 'live',
   /** Refers to the suspect state. */
@@ -56,10 +56,10 @@ export const PostState = {
   Gone: 'gone',
 } as const;
 
-export type PostState = (typeof PostState)[keyof typeof PostState];
+export type PostStatus = (typeof PostStatus)[keyof typeof PostStatus];
 
 /** Defines what queued a run — a person (`manual`, the console's "run now") or a schedule row. */
-export const RunTrigger = {
+export const RunTriggerType = {
   /** Refers to the manual trigger. */
   Manual: 'manual',
   /** Refers to the schedule trigger. */
@@ -74,15 +74,15 @@ export const RunTrigger = {
   Link: 'link',
 } as const;
 
-export type RunTrigger = (typeof RunTrigger)[keyof typeof RunTrigger];
+export type RunTriggerType = (typeof RunTriggerType)[keyof typeof RunTriggerType];
 
 /** Mirrors a durable execution and its progress counters. */
 export interface RunModel {
   readonly id: string;
   readonly pipelineId: string;
-  readonly kind: WorkKind;
+  readonly type: WorkType;
   /** What queued the run; a server that predates the field leaves it out, and the console then counts the run as manual. */
-  readonly trigger?: RunTrigger;
+  readonly triggerType?: RunTriggerType;
   readonly status: RunStatus;
   readonly queuedAtUtc: string;
   readonly startedAtUtc?: string;
@@ -95,8 +95,8 @@ export interface RunModel {
   readonly pages: number;
   readonly requests: number;
   readonly bytes: number;
-  readonly fetchOutcome?: FetchOutcome;
-  readonly completionReason?: RunReason;
+  readonly fetchOutcomeType?: FetchOutcomeType;
+  readonly completionReasonType?: RunReasonType;
   readonly message?: string;
   /**
    * Mirrors `RunModel.NeedsAttention` (`RunAttention.Matches`): failed, interrupted, or partial for a reason other than
@@ -111,7 +111,7 @@ export interface HostHealthModel {
   readonly lane: string;
   readonly pausedUntilUtc?: string;
   readonly consecutiveFailures: number;
-  readonly lastChallengeKind?: HostChallengeKind;
+  readonly lastChallengeType?: HostChallengeKind;
   readonly queued: number;
   readonly running: number;
 }
@@ -121,7 +121,7 @@ export interface PostDuplicateModel {
   readonly groupId: string;
   readonly referencePostId: string;
   readonly referenceUrl: string;
-  readonly match: PostDuplicateMatch;
+  readonly matchType: PostDuplicateMatchType;
   readonly similarity: number;
   /** The source of the reference link, when the read knows it; a tenant's copy drops a reference to a source it may not see. */
   readonly referencePostSourceId?: string;
@@ -133,17 +133,17 @@ export interface PostLinkModel {
   readonly postSourceId: string;
   readonly externalKey: string;
   readonly url: string;
-  readonly state: LinkState;
-  readonly role: LinkRole;
+  readonly status: LinkStatus;
+  readonly roleType: LinkRoleType;
   readonly captureId?: string;
   readonly capturedAtUtc?: string;
   readonly lastCheckedAtUtc?: string;
   readonly lastSeenAtUtc?: string;
   readonly nextCheckEligibleAtUtc?: string;
-  readonly lastCheckOutcome?: LinkCheckOutcome;
+  readonly lastCheckOutcomeType?: LinkCheckOutcome;
   readonly lastCheckHttpStatus?: number;
   readonly lastCheckRunId?: string;
-  readonly lastCheckRunKind?: LinkCheckRunKind;
+  readonly lastCheckRunType?: LinkCheckRunKind;
   readonly checkCount?: number;
   readonly sourceFields?: Readonly<Record<string, unknown>>;
   readonly duplicate?: PostDuplicateModel;
@@ -152,11 +152,11 @@ export interface PostLinkModel {
 /** Mirrors a canonical post, its source links and field provenance. */
 export interface PostModel {
   readonly id: string;
-  readonly state: PostState;
+  readonly status: PostStatus;
   readonly revision: number;
   readonly base: {
     readonly schema: string;
-    readonly kind?: PostKind;
+    readonly type?: PostType;
     readonly title?: string;
     readonly text?: string;
     readonly author?: { readonly name?: string; readonly url?: string; readonly id?: string };
@@ -164,26 +164,34 @@ export interface PostModel {
     readonly prices?: readonly {
       readonly raw?: string;
       readonly currency?: string;
-      readonly role: PriceRole;
+      readonly roleType: PriceRoleType;
       readonly free: boolean;
     }[];
-    readonly postedAt?: { readonly value: string; readonly precision: DatePrecision; readonly timeZone?: string };
+    readonly postedAt?: {
+      readonly value: string;
+      readonly precisionLevel: DatePrecisionLevel;
+      readonly timeZone?: string;
+    };
     readonly dates?: readonly {
-      readonly role: DateRole;
+      readonly roleType: DateRoleType;
       readonly value: string;
       readonly end?: string;
-      readonly precision: DatePrecision;
+      readonly precisionLevel: DatePrecisionLevel;
       readonly raw?: string;
     }[];
     readonly location?: {
-      readonly mentions: readonly { readonly text: string; readonly kind: MentionKind }[];
+      readonly mentions: readonly { readonly text: string; readonly type: MentionKind }[];
       readonly geo?: { readonly latitude: number; readonly longitude: number };
     };
-    readonly contacts?: readonly { readonly kind: ContactKind; readonly value: string; readonly raw?: string }[];
-    readonly media?: readonly { readonly kind: MediaKind; readonly url: string; readonly role?: string }[];
-    readonly links?: readonly { readonly kind: PostLinkKind; readonly url: string; readonly text?: string }[];
+    readonly contacts?: readonly { readonly type: ContactType; readonly value: string; readonly raw?: string }[];
+    readonly media?: readonly { readonly type: MediaType; readonly url: string; readonly role?: string }[];
+    readonly links?: readonly { readonly type: PostLinkType; readonly url: string; readonly text?: string }[];
     readonly sourceTags?: readonly string[];
-    readonly tags?: readonly { readonly tag: string; readonly tier: ExtractionTier; readonly version?: string }[];
+    readonly tags?: readonly {
+      readonly tag: string;
+      readonly tierLevel: ExtractionTierLevel;
+      readonly version?: string;
+    }[];
     readonly flags?: readonly string[];
     readonly extraction?: {
       readonly normVersion: string;
@@ -212,8 +220,8 @@ export interface SubscriptionModel {
   readonly pipelineId?: string;
   readonly schema?: string;
   readonly filterKey?: string;
-  readonly mode: SubscriptionMode;
-  readonly state: SubscriptionState;
+  readonly modeType: SubscriptionMode;
+  readonly status: SubscriptionStatus;
   readonly context: Readonly<Record<string, string>>;
   readonly createdAtUtc: string;
 }

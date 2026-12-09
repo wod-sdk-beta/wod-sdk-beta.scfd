@@ -20,13 +20,13 @@ internal sealed record SearchEvidence(int Position, PostSearchHit? Hit);
 internal sealed partial class PostgresPostSearchRepository([FromKeyedServices(ScfdModuleConstants.ServiceKey)] NpgsqlDataSource dataSource,
     ListingFieldMaps listingMaps)
 {
-    private const string EvidenceFields = "'title','text','tags','location','dates','kind','postedAt'";
+    private const string EvidenceFields = "'title','text','tags','location','dates','type','postedAt'";
 
     private const string LinkAllowed = $"""
-        l.retired_at IS NULL AND l.state IN ('live', 'relisted')
+        l.retired_at IS NULL AND l.status IN ('live', 'relisted')
         AND l.url ~* '^https?://[^/?#[:space:]]+[^[:space:]]*$'
-        AND s.state <> 'retired' AND s.permission <> 'denied' AND NOT {CatalogGate.PostSourceOff}
-        AND (NOT @modelOnly OR s.model_processing = 'auto' OR (@allowManual AND s.model_processing = 'manual'))
+        AND s.status <> 'retired' AND s.permission <> 'denied' AND NOT {CatalogGate.PostSourceOff}
+        AND (NOT @modelOnly OR s.model_processing_mode_type = 'auto' OR (@allowManual AND s.model_processing_mode_type = 'manual'))
         AND (cardinality(@includePostSources) = 0 OR s.id = ANY(@includePostSources))
         AND (cardinality(@includePublishers) = 0 OR s.post_publisher_id = ANY(@includePublishers))
         AND s.id <> ALL(@excludePostSources)
@@ -68,7 +68,7 @@ internal sealed partial class PostgresPostSearchRepository([FromKeyedServices(Sc
             WHERE l.post_id = p.id AND ({LinkAllowed})
               {(savedLinks ? "AND l.id = saved.link_id" : "")}
             ORDER BY (l.id::text = coalesce(p.field_prov->>'text', p.field_prov->>'title')) DESC NULLS LAST,
-                     (l.role = 'primary') DESC, l.id
+                     (l.role_type = 'primary') DESC, l.id
             LIMIT 1
         ) link ON true
         {(content ? PostContent : "")}
@@ -84,7 +84,7 @@ internal sealed partial class PostgresPostSearchRepository([FromKeyedServices(Sc
     private static readonly string EligibleWithoutContent = EligibleSql(content: false);
 
     private static string EligibleSql(bool content) => $"""
-        p.state = 'live' AND p.merged_into IS NULL AND p.purged_at IS NULL
+        p.status = 'live' AND p.merged_into IS NULL AND p.purged_at IS NULL
         AND (NOT @modelOnly OR {PostgresPostTagsRepository.ModeSql} IN ('auto', CASE WHEN @allowManual THEN 'manual' ELSE 'auto' END))
         AND NOT EXISTS (
             SELECT 1 FROM jsonb_each_text(p.field_prov) f
@@ -119,12 +119,12 @@ internal sealed partial class PostgresPostSearchRepository([FromKeyedServices(Sc
         LEFT JOIN scfd.post_duplicates d ON d.link_id = link.id
         """;
 
-    private static string MatchFields(PostSearchSort sort) => $"""
+    private static string MatchFields(PostSearchSortType sort) => $"""
         p.id AS post_id, link.id AS link_id, p.revision,
         coalesce(d.reference_link_id, link.id) AS duplicate_group, p.published_at, {SortDate(sort)} AS sort_date
         """;
     private const string RelevanceOrder = "closeness DESC, published_at DESC NULLS LAST, post_id";
-    private static string RankedMatches(PostSearchSort sort) => $"""
+    private static string RankedMatches(PostSearchSortType sort) => $"""
         SELECT post_id, link_id, revision, duplicate_group, closeness, sort_date
         FROM (
             SELECT DISTINCT ON (duplicate_group) * FROM ranked
@@ -134,7 +134,7 @@ internal sealed partial class PostgresPostSearchRepository([FromKeyedServices(Sc
         LIMIT @limit
         """;
 
-    private static string KeywordSql(PostSearchSort sort, bool realEstate) => $"""
+    private static string KeywordSql(PostSearchSortType sort, bool realEstate) => $"""
         WITH tokens AS (
             SELECT term FROM unnest(tsvector_to_array(to_tsvector('simple', @query))) term
         ), terms AS (
@@ -150,7 +150,7 @@ internal sealed partial class PostgresPostSearchRepository([FromKeyedServices(Sc
         ), documents AS MATERIALIZED (
             SELECT p.id, scfd.search_terms(p.base) AS terms
             FROM scfd.posts p CROSS JOIN queries q
-            WHERE p.state = 'live' AND p.merged_into IS NULL AND p.purged_at IS NULL
+            WHERE p.status = 'live' AND p.merged_into IS NULL AND p.purged_at IS NULL
               AND scfd.search_terms(p.base) @@ q.any_term
         ), ranked AS (
             SELECT {MatchFields(sort)},
@@ -171,7 +171,7 @@ internal sealed partial class PostgresPostSearchRepository([FromKeyedServices(Sc
         {RankedMatches(sort)}
         """;
 
-    private static string BrowseListingsSql(PostSearchSort sort) => $"""
+    private static string BrowseListingsSql(PostSearchSortType sort) => $"""
         WITH ranked AS (
             SELECT {MatchFields(sort)}, 0::double precision AS closeness
             {WithContentEvidence}
@@ -231,12 +231,12 @@ internal sealed partial class PostgresPostSearchRepository([FromKeyedServices(Sc
 
             var hit = new PostSearchHit(reader.GetGuid(0), reader.GetInt32(1), reader.GetGuid(2), url,
                 reader.GetFieldValue<string[]>(8).Where(IsExternalUrl).ToArray(),
-                SnakeCaseEnum<PostSearchHitKind>.Parse(reader.GetString(4)),
+                SnakeCaseEnum<PostSearchHitType>.Parse(reader.GetString(4)),
                 PostTagsContent.Cut(PhoneScrub.Apply(post.Title), 600),
                 PostTagsContent.Text(post, 2400),
                 reader.IsDBNull(6) ? null : PostTagsContent.Cut(PhoneScrub.Apply(reader.GetString(6)), 600),
                 reader.IsDBNull(7) ? null : reader.GetFieldValue<DateTimeOffset>(7),
-                (post.Dates ?? []).Where(date => date.Certainty != DateCertainty.Estimated).Take(8).ToArray(),
+                (post.Dates ?? []).Where(date => date.CertaintyType != DateCertaintyType.Estimated).Take(8).ToArray(),
                 post.Location?.Mentions?.Select(mention => PostTagsContent.Cut(PhoneScrub.Apply(mention.Text), 160))
                     .Distinct(StringComparer.Ordinal).Take(8).ToArray() ?? [],
                 (post.Tags ?? []).Select(tag => tag.Tag).Take(32).ToArray(), position, reader.GetDouble(10))

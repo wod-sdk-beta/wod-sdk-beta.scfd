@@ -7,6 +7,7 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Sources.Readers;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
 using WoW.Two.Sdk.Beta.Be.Scfd.Steps;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources.Olx;
+using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostSources.Enums;
 
 namespace ScfdAdapters.Tests.Unit.Sources.Olx;
 
@@ -26,7 +27,7 @@ public sealed class OlxSellerPhonesTests
 
         post.Contacts.Select(contact => contact.Value).Should().BeEquivalentTo(["+998901234567", "+998937654321"],
             "the tel: link and the seller name give one number, and the attribute gives the other");
-        post.Contacts.Should().OnlyContain(contact => contact.Kind == ContactKind.Phone);
+        post.Contacts.Should().OnlyContain(contact => contact.Type == ContactType.Phone);
         post.FieldSources["contacts"].Rule.Should().Be("e164-and-email@3");
         post.Author!.Name.Should().Be("+998 90 123 45 67");
         post.Extras["source"].GetProperty("fields").GetProperty("sellerName").GetString().Should().Be("+998 90 123 45 67");

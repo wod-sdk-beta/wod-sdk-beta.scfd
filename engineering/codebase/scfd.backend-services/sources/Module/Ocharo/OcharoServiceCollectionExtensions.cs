@@ -2,6 +2,8 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using WoW.Two.Sdk.Beta.Be.Scfd.Delivery;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module.Readers;
+using WoW.Two.Sdk.Beta.Be.Scfd.Module.Registration;
+using WoW.Two.Sdk.Beta.Be.Scfd.Registration;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
 using WoW.Two.Sdk.Beta.Be.ScfdAdapters.Afisha;
 using WoW.Two.Sdk.Beta.Be.ScfdAdapters.Anons;
@@ -9,8 +11,6 @@ using WoW.Two.Sdk.Beta.Be.ScfdAdapters.Caex;
 using WoW.Two.Sdk.Beta.Be.ScfdAdapters.Craftfair;
 using WoW.Two.Sdk.Beta.Be.ScfdAdapters.Telegram;
 using WoW.Two.Sdk.Beta.Be.ScfdAdapters.Uzexpocentre;
-using WoW.Two.Sdk.Beta.Be.Scfd.Module.Registration;
-using WoW.Two.Sdk.Beta.Be.Scfd.Registration;
 
 namespace WoW.Two.Sdk.Beta.Be.ScfdAdapters.Module.Ocharo;
 

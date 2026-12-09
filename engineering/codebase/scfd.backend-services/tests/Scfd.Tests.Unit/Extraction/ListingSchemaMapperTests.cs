@@ -31,21 +31,21 @@ public sealed class ListingSchemaMapperTests
             },
         });
 
-        projection.Property.Kind.Should().Be(ListingPropertyKind.Apartment);
-        projection.Property.MarketSegment.Should().Be(ListingMarketSegment.Resale);
-        projection.Property.Construction.Should().Be(ListingConstruction.Brick);
-        projection.Property.BuildYear.Should().Be(new ListingBuildYear(1990, 2000, ListingBuildYearRole.BuiltOrHandover));
+        projection.Property.Type.Should().Be(ListingPropertyType.Apartment);
+        projection.Property.MarketSegmentType.Should().Be(ListingMarketSegmentType.Resale);
+        projection.Property.ConstructionType.Should().Be(ListingConstructionType.Brick);
+        projection.Property.BuildYear.Should().Be(new ListingBuildYear(1990, 2000, ListingBuildYearRoleType.BuiltOrHandover));
         projection.Unit.TotalAreaM2.Should().Be(98.25m);
-        projection.Unit.RoomConnectivity.Should().Be(ListingRoomConnectivity.Mixed);
+        projection.Unit.RoomConnectivityType.Should().Be(ListingRoomConnectivityType.Mixed);
         projection.Unit.Floor.Should().Be(5);
         projection.Unit.BuildingFloors.Should().Be(9);
         projection.Unit.CeilingHeightM.Should().Be(2.8m);
         projection.Unit.BathroomsMin.Should().Be(2);
-        projection.Unit.BathroomArrangement.Should().BeNull();
+        projection.Unit.BathroomArrangementType.Should().BeNull();
 
         var offer = projection.Offers.Should().ContainSingle().Which;
-        offer.Transaction.Should().Be(ListingTransaction.Rent);
-        offer.Period.Should().BeNull();
+        offer.TransactionType.Should().Be(ListingTransactionType.Rent);
+        offer.PeriodType.Should().BeNull();
         offer.Price!.Amount.Should().Be(1234.56m);
         offer.Price.Currency.Should().Be("USD");
         offer.HasCommission.Should().BeFalse();
@@ -72,7 +72,7 @@ public sealed class ListingSchemaMapperTests
             },
         });
         projection.Offers[0].Price!.Amount.Should().Be(800);
-        projection.Offers[0].Transaction.Should().BeNull();
+        projection.Offers[0].TransactionType.Should().BeNull();
         projection.Unit.CeilingHeightM.Should().BeNull();
         projection.QualityFlags.Should().BeEquivalentTo(["floorExceedsBuildingFloors", "livingAreaExceedsTotalArea", "priceAmountConflict"]);
         projection.UnknownValues.Should().Contain(item => item.Reason == "ambiguousCeilingUnit" && item.Raw == "2 850");
@@ -96,7 +96,7 @@ public sealed class ListingSchemaMapperTests
         projection.Offers[0].Price!.Currency.Should().Be("USD");
         projection.Offers[0].PreviousPrice!.Amount.Should().Be(550m);
         projection.Offers[0].PreviousPrice!.Currency.Should().BeNull();
-        projection.Property.Renovation.Should().BeNull();
+        projection.Property.RenovationType.Should().BeNull();
         projection.UnknownValues.Select(item => item.SourcePath).Should().BeEquivalentTo(
             ["/fields/detail/repair", "/fields/detail/apartment_type", "/fields/advertiserType"]);
     }
@@ -116,7 +116,7 @@ public sealed class ListingSchemaMapperTests
 
     private static PostEnvelope Envelope(string schema, object fields) => new()
     {
-        Kind = PostKind.Listing,
+        Type = PostType.Listing,
         Extras = new Dictionary<string, JsonElement>
         {
             ["source"] = JsonSerializer.SerializeToElement(new { schema, parserVersion = "test@1", fields }),

@@ -22,16 +22,16 @@ public sealed partial class SalomUySourceAdapter : IListingFieldMap
         ArgumentNullException.ThrowIfNull(input);
 
         var url = input.Native("url");
-        input.Record("/property/kind", url, "listingRoute");
-        input.Record("/property/marketSegment", url, "listingRoute");
-        input.Record("/offers/0/transaction", url, "listingRoute");
+        input.Record("/property/type", url, "listingRoute");
+        input.Record("/property/marketSegmentType", url, "listingRoute");
+        input.Record("/offers/0/transactionType", url, "listingRoute");
 
         var unit = new ListingUnit(
             Rooms: input.Count("/unit/rooms", input.Native("roomCount"), 1, 250),
             Floor: input.Count("/unit/floor", input.Native("floor"), -20, 300),
             BuildingFloors: input.Count("/unit/buildingFloors", input.Native("buildingFloors"), 1, 300),
             TotalAreaM2: input.Area("/unit/totalAreaM2", input.Native("areaSquareMetres")));
-        input.CheckMeasurements(unit, ListingPropertyKind.Apartment);
+        input.CheckMeasurements(unit, ListingPropertyType.Apartment);
 
         var currencyField = input.Native("currency");
         var currency = ListingFieldInput.Currency(currencyField?.Raw);
@@ -44,9 +44,9 @@ public sealed partial class SalomUySourceAdapter : IListingFieldMap
 
         return new()
         {
-            Property = new(ListingPropertyKind.Apartment, ListingMarketSegment.Resale),
+            Property = new(ListingPropertyType.Apartment, ListingMarketSegmentType.Resale),
             Unit = unit,
-            Offers = [new(ListingTransaction.Sale, Price: price)],
+            Offers = [new(ListingTransactionType.Sale, Price: price)],
             Place = place,
             Mapping = input.Mapping,
         };

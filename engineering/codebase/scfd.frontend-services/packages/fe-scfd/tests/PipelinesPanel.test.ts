@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { ScfdConsole } from '../src/admin/scfdConsole/ScfdConsole';
 import type { PipelineModel, RunModel } from '../src/contracts';
 import PipelinesPanel from '../src/admin/scfdConsole/PipelinesPanel.vue';
-import { FetchOutcome, RunReason } from '../src/contracts';
+import { FetchOutcomeType, RunReasonType } from '../src/contracts';
 
 let session: ScfdConsole;
 vi.mock('../src/admin/scfdConsole/ScfdConsole', () => ({ useScfdConsole: () => session }));
@@ -25,13 +25,13 @@ const LinkStub = defineComponent({
 type ReadState = 'loading' | 'ready' | 'unavailable' | 'stale';
 
 const pipelineOf = (id: string, fields: Partial<PipelineModel> = {}): PipelineModel =>
-  ({ id, postSourceId: 'afisha', state: 'active', schedules: [], ...fields }) as PipelineModel;
+  ({ id, postSourceId: 'afisha', status: 'active', schedules: [], ...fields }) as PipelineModel;
 let runIds = 0;
 const runOf = (pipelineId: string, fields: Partial<RunModel>): RunModel =>
   ({
     id: `r${++runIds}`,
     pipelineId,
-    kind: 'postPreviewCapture',
+    type: 'postPreviewCapture',
     status: 'completed',
     queuedAtUtc: '2026-11-30T08:00:00Z',
     finishedAtUtc: '2026-11-30T08:05:00Z',
@@ -78,15 +78,15 @@ describe('needs attention', () => {
         pipelineOf('stage', { name: 'Stage' }),
         pipelineOf('off', {
           name: 'Off',
-          autoOff: { atUtc: '2026-11-30T07:00:00Z', runId: 'r-off', failures: 3, reason: FetchOutcome.Blocked },
+          autoOff: { atUtc: '2026-11-30T07:00:00Z', runId: 'r-off', failures: 3, reasonType: FetchOutcomeType.Blocked },
         }),
         pipelineOf('quiet', { name: 'Quiet' }),
       ],
       [
-        runOf('limit', { status: 'partial', completionReason: RunReason.PageLimit, failed: 2 }),
-        runOf('partial', { status: 'partial', completionReason: RunReason.SourceOutcome }),
-        runOf('stage', { kind: 'postPreviewCapture', queuedAtUtc: '2026-11-30T09:00:00Z' }),
-        runOf('stage', { kind: 'postContentProcessing', status: 'failed', queuedAtUtc: '2026-11-30T08:30:00Z' }),
+        runOf('limit', { status: 'partial', completionReasonType: RunReasonType.PageLimit, failed: 2 }),
+        runOf('partial', { status: 'partial', completionReasonType: RunReasonType.SourceOutcome }),
+        runOf('stage', { type: 'postPreviewCapture', queuedAtUtc: '2026-11-30T09:00:00Z' }),
+        runOf('stage', { type: 'postContentProcessing', status: 'failed', queuedAtUtc: '2026-11-30T08:30:00Z' }),
         runOf('quiet', { status: 'paused', failed: 1 }),
       ],
     );
@@ -98,7 +98,7 @@ describe('needs attention', () => {
   it("takes the server's own verdict when the run carries one", () => {
     const { wrapper } = show(
       [pipelineOf('p1')],
-      [runOf('p1', { status: 'partial', completionReason: RunReason.SourceOutcome, isAttentionNeeded: false })],
+      [runOf('p1', { status: 'partial', completionReasonType: RunReasonType.SourceOutcome, isAttentionNeeded: false })],
     );
     expect(filterNamed(wrapper, 'attention').attributes('aria-label')).toBe('Needs attention 0');
   });
@@ -109,9 +109,9 @@ describe('stage chips', () => {
     const { wrapper } = show(
       [pipelineOf('p1', { name: 'Fashion' })],
       [
-        runOf('p1', { kind: 'postPreviewCapture', status: 'completed', queuedAtUtc: '2026-11-30T09:00:00Z' }),
-        runOf('p1', { kind: 'postContentProcessing', status: 'failed', queuedAtUtc: '2026-11-30T08:00:00Z' }),
-        runOf('p1', { kind: 'postContentProcessing', status: 'completed', queuedAtUtc: '2026-11-29T08:00:00Z' }),
+        runOf('p1', { type: 'postPreviewCapture', status: 'completed', queuedAtUtc: '2026-11-30T09:00:00Z' }),
+        runOf('p1', { type: 'postContentProcessing', status: 'failed', queuedAtUtc: '2026-11-30T08:00:00Z' }),
+        runOf('p1', { type: 'postContentProcessing', status: 'completed', queuedAtUtc: '2026-11-29T08:00:00Z' }),
       ],
     );
     const chip = (kind: string) => rowOf(wrapper, 'p1').get(`[data-stage-chip="${kind}"]`);
@@ -143,8 +143,8 @@ describe('stage chips', () => {
 
   it("keeps the Last run cell for the run in flight and names its stage, and the next run's, by initials", async () => {
     const next = {
-      kind: 'postContentProcessing',
-      mode: 'interval',
+      type: 'postContentProcessing',
+      modeType: 'interval',
       every: 'PT2H',
       isEnabled: true,
       nextDueAtUtc: '2026-11-30T10:00:00Z',
@@ -152,7 +152,7 @@ describe('stage chips', () => {
     const { wrapper } = show(
       [pipelineOf('busy', { schedules: [next] }), pipelineOf('idle')],
       [
-        runOf('busy', { kind: 'postFollowUpCapture', status: 'running', finishedAtUtc: undefined }),
+        runOf('busy', { type: 'postFollowUpCapture', status: 'running', finishedAtUtc: undefined }),
         runOf('idle', { status: 'completed' }),
       ],
     );
@@ -185,7 +185,12 @@ describe('auto-off and state', () => {
   it('shows the auto-off reason at every width and links its run', () => {
     const { wrapper } = show([
       pipelineOf('p1', {
-        autoOff: { atUtc: '2026-11-30T07:00:00Z', runId: 'r-off', failures: 3, reason: FetchOutcome.RateLimited },
+        autoOff: {
+          atUtc: '2026-11-30T07:00:00Z',
+          runId: 'r-off',
+          failures: 3,
+          reasonType: FetchOutcomeType.RateLimited,
+        },
       }),
     ]);
     const autoOff = rowOf(wrapper, 'p1').get('[data-auto-off]');
@@ -196,7 +201,7 @@ describe('auto-off and state', () => {
   });
 
   it('shows a section that is not active as a lowercase state pill in the Last run cell', () => {
-    const { wrapper } = show([pipelineOf('p1', { state: 'pendingApproval' })]);
+    const { wrapper } = show([pipelineOf('p1', { status: 'pendingApproval' })]);
     expect(rowOf(wrapper, 'p1').get('[data-pipeline-state]').text()).toBe('pending approval');
   });
 });

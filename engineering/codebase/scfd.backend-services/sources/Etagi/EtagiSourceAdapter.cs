@@ -1,5 +1,6 @@
 using WoW.Two.Sdk.Beta.Be.Scfd.Pipelines;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
+using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostSources.Enums;
 using WoW.Two.Sdk.Beta.Be.Scfd.Steps;
 
 namespace WoW.Two.Sdk.Beta.Be.ScfdAdapters.Etagi;
@@ -28,7 +29,7 @@ public sealed class EtagiSourceAdapter : ISourceAdapter, IPostSourceConfiguratio
     /// <inheritdoc />
     public bool CanServe(PostSourceModel source)
     {
-        return source.Family == Family && source.Handle == Host;
+        return PostSourceSpecLegacy.IsWeb(source.Family) && source.Handle == Host;
     }
 
     /// <inheritdoc />
@@ -73,14 +74,14 @@ public sealed class EtagiSourceAdapter : ISourceAdapter, IPostSourceConfiguratio
         {
             Steps =
             [
-                new() { Key = "enumerate", Role = StepRole.Enumerate, Requires = requirements },
-                new() { Key = "detail", Role = StepRole.Detail, Requires = requirements },
+                new() { Key = "enumerate", RoleType = StepRoleType.Enumerate, Requires = requirements },
+                new() { Key = "detail", RoleType = StepRoleType.Detail, Requires = requirements },
             ],
-            Plans = new Dictionary<WorkKind, IReadOnlyList<string>>
+            Plans = new Dictionary<WorkType, IReadOnlyList<string>>
             {
-                [WorkKind.Capture] = ["enumerate", "detail"],
-                [WorkKind.PostPreviewCapture] = ["enumerate", "detail"],
-                [WorkKind.Sweep] = ["enumerate", "detail"],
+                [WorkType.Capture] = ["enumerate", "detail"],
+                [WorkType.PostPreviewCapture] = ["enumerate", "detail"],
+                [WorkType.Sweep] = ["enumerate", "detail"],
             },
         };
     }

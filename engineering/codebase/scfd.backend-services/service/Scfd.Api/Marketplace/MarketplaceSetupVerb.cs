@@ -88,7 +88,7 @@ public static class MarketplaceSetupVerb
             var broker = scope.ServiceProvider.GetRequiredService<IRunBroker>();
             foreach (var search in value.Searches.Where(search => search.CanCapture))
             {
-                var started = await broker.StartAsync(search.PipelineId, WorkKind.Capture, ct);
+                var started = await broker.StartAsync(search.PipelineId, WorkType.Capture, ct);
 
                 if (started is not Result<RunModel>.Success { Value: var queued })
                 {
@@ -98,7 +98,7 @@ public static class MarketplaceSetupVerb
                     return 1;
                 }
 
-                runs.Add(new { pipelineId = search.PipelineId, kind = "capture", runId = queued.Id });
+                runs.Add(new { pipelineId = search.PipelineId, type = "capture", runId = queued.Id });
             }
         }
 
@@ -162,14 +162,14 @@ public static class MarketplaceSetupVerb
 
             IReadOnlyList<RunModel> recent = await runs.ListAsync(pipeline.Id, 20, ct) is Result<IReadOnlyList<RunModel>>.Success { Value: var list }
                 ? list : [];
-            var parts = pipeline.Schedules.OrderBy(schedule => schedule.Kind).Select(schedule =>
+            var parts = pipeline.Schedules.OrderBy(schedule => schedule.Type).Select(schedule =>
             {
                 string cadence = schedule.IsEnabled ? Cadence(schedule) + " due " + Time(schedule.NextDueAtUtc) : "off";
-                RunModel? last = recent.Where(item => item.Kind == schedule.Kind).MaxBy(item => item.QueuedAtUtc);
-                return $"{Snake(schedule.Kind)} {cadence}" + (last is null ? "" : $" last {Snake(last.Status)}"
-                    + (last.CompletionReason is { } reason ? "/" + Snake(reason) : "") + " " + Time(last.FinishedAtUtc ?? last.QueuedAtUtc)
+                RunModel? last = recent.Where(item => item.Type == schedule.Type).MaxBy(item => item.QueuedAtUtc);
+                return $"{Snake(schedule.Type)} {cadence}" + (last is null ? "" : $" last {Snake(last.Status)}"
+                    + (last.CompletionReasonType is { } reason ? "/" + Snake(reason) : "") + " " + Time(last.FinishedAtUtc ?? last.QueuedAtUtc)
                     + $" {last.Captured} captured {last.Failed} failed {last.Requests} requests"
-                    + (last.FetchOutcome is { } outcome ? " fetch " + Snake(outcome) : ""));
+                    + (last.FetchOutcomeType is { } outcome ? " fetch " + Snake(outcome) : ""));
             });
             string delivered = search.SubscriptionId is not { } subscription ? " no subscription"
                 : await delivery.PullAsync(subscription, null, 100, ct) is Result<CursorPage<DeliveryEvent>>.Success { Value: var page }
@@ -185,7 +185,7 @@ public static class MarketplaceSetupVerb
         var hosts = health.Select(host => $"{host.HostKey}/{host.Lane}"
             + (host.PausedUntilUtc > now ? " paused until " + Time(host.PausedUntilUtc) : " open")
             + (host.ConsecutiveFailures > 0 ? $" {host.ConsecutiveFailures} failures" : "")
-            + (host.LastChallengeKind is { } challenge ? " challenge " + challenge : "")
+            + (host.LastChallengeType is { } challenge ? " challenge " + challenge : "")
             + $" {host.Queued} queued {host.Running} running").ToList();
         foreach (string host in hosts)
             await error.WriteLineAsync("host " + host);
@@ -212,7 +212,7 @@ public static class MarketplaceSetupVerb
     private static string Snake<TEnum>(TEnum value) where TEnum : struct, Enum => CaseMapper.ToSnakeCase(value.ToString());
 
     private static bool TryParse(IReadOnlyList<string> arguments, out string command, out MarketplaceProfile profile, out bool schedules,
-        out bool run, out bool allowAi, out ModelProcessingMode? modelProcessing, out MarketplaceKeyAction keys)
+        out bool run, out bool allowAi, out ModelProcessingModeType? modelProcessing, out MarketplaceKeyActionType keys)
     {
         command = arguments.Count > 0 ? arguments[0] : "";
         profile = null!;
@@ -220,7 +220,7 @@ public static class MarketplaceSetupVerb
         run = false;
         allowAi = false;
         modelProcessing = null;
-        keys = MarketplaceKeyAction.None;
+        keys = MarketplaceKeyActionType.None;
 
         if (command is not ("setup" or "status"))
             return false;
@@ -249,11 +249,11 @@ public static class MarketplaceSetupVerb
                     modelProcessing = mode;
                     index++;
                     break;
-                case "--issue-key" when setup && keys != MarketplaceKeyAction.Rotate:
-                    keys = MarketplaceKeyAction.Issue;
+                case "--issue-key" when setup && keys != MarketplaceKeyActionType.Rotate:
+                    keys = MarketplaceKeyActionType.Issue;
                     break;
-                case "--rotate-key" when setup && keys != MarketplaceKeyAction.Issue:
-                    keys = MarketplaceKeyAction.Rotate;
+                case "--rotate-key" when setup && keys != MarketplaceKeyActionType.Issue:
+                    keys = MarketplaceKeyActionType.Rotate;
                     break;
                 default:
                     return false;

@@ -8,7 +8,7 @@ namespace WoW.Two.Sdk.Beta.Be.Scfd.Steps;
 public sealed record StepRequirements
 {
     /// <summary>Gets whether the step needs a rendering browser, for pages that show their content only through JavaScript.</summary>
-    public RenderNeed Render { get; init; } = RenderNeed.Never;
+    public RenderNeedType RenderNeedType { get; init; } = RenderNeedType.Never;
 
     /// <summary>Gets the least gap between the step's requests to one host; the host's own pacing when null, and the
     /// longer of the two wins.</summary>

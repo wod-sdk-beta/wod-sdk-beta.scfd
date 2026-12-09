@@ -177,7 +177,7 @@ public static class SubjectsVerb
 
         var reads = services.GetRequiredService<ISubjectsBroker>();
 
-        if (!SubjectQueryRules.TryRead<SubjectRole>(options.GetValueOrDefault("role"), out var role))
+        if (!SubjectQueryRules.TryRead<SubjectRoleType>(options.GetValueOrDefault("role"), out var role))
             return await WriteAsync(Result<CursorPage<SubjectPostModel>>.Fail(SubjectQueryRules.UnknownRole()), output, error, Document);
 
         return await WriteAsync(await reads.ListPostsAsync(id, year, role, limit,

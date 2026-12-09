@@ -5,23 +5,31 @@ using System.Text.RegularExpressions;
 using System.Text.Json;
 using WoW.Two.Sdk.Beta.Be.Foundation.Errors;
 using WoW.Two.Sdk.Beta.Be.Foundation.Results;
+using WoW.Two.Sdk.Beta.Be.Foundation.Validation;
 using WoW.Two.Sdk.Beta.Be.Scfd.Pipelines;
 using WoW.Two.Sdk.Beta.Be.Scfd.PostPublishers;
 using WoW.Two.Sdk.Beta.Be.Scfd.PostPublishers.Models;
 using WoW.Two.Sdk.Beta.Be.Scfd.Registration;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
+using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostSources.Constants;
+using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostSources.Models;
+using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostSources.Validators;
 using WoW.Two.Sdk.Beta.Be.Scfd.Steps;
 using WoW.Two.Sdk.Beta.Be.Scfd.Tenants;
 using WoW.Two.Sdk.Beta.Be.Scfd.Tenants.Enums;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostPublishers.Models;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostPublishers.Validators;
+using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostSources.Enums;
 
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Testing.Registration;
 
 /// <summary>Integrates an in-memory stand-in for SCFD's registry, for a consumer's tests; it passes the conformance
 /// suite, so a test may rely on it as on the module.</summary>
 /// <param name="time">The clock rows are stamped with; the system clock when omitted.</param>
-public sealed partial class FakeRegistrationBroker(TimeProvider? time = null) : IRegistrationBroker, IPostSourceDeclarer
+/// <param name="publisherValidator">The validator of a declared publisher; the publisher rules when omitted.</param>
+/// <param name="sourceValidator">The validator of a declared source; the source rules when omitted.</param>
+public sealed partial class FakeRegistrationBroker(TimeProvider? time = null, IValidator<PostPublisherSpec>? publisherValidator = null,
+    IValidator<PostSourceSpec>? sourceValidator = null) : IRegistrationBroker, IPostSourceDeclarer
 {
     private const string Alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789";
 
@@ -37,6 +45,12 @@ public sealed partial class FakeRegistrationBroker(TimeProvider? time = null) : 
     private readonly List<PostSourceModel> sources = [];
     private readonly List<PostPublisherModel> publishers = [];
     private readonly List<PipelineModel> pipelines = [];
+
+    private readonly IValidator<PostPublisherSpec> publisherRules =
+        publisherValidator ?? new FluentValidationAdapter<PostPublisherSpec>([new PostPublisherSpecValidator()]);
+
+    private readonly IValidator<PostSourceSpec> sourceRules =
+        sourceValidator ?? new FluentValidationAdapter<PostSourceSpec>([new PostSourceSpecValidator()]);
 
     private TimeProvider Clock => time ?? TimeProvider.System;
 
@@ -64,7 +78,7 @@ public sealed partial class FakeRegistrationBroker(TimeProvider? time = null) : 
                 Id = Guid.CreateVersion7(now),
                 Slug = slug,
                 Name = name,
-                State = TenantState.Active,
+                Status = TenantStatus.Active,
                 IsPlatformCredentialsAllowed = registration.IsPlatformCredentialsAllowed,
                 CreatedAtUtc = now,
             };
@@ -114,8 +128,8 @@ public sealed partial class FakeRegistrationBroker(TimeProvider? time = null) : 
                 Name = name,
                 Prefix = secret[..(ApiKeyConstants.Marker.Length + 8)],
                 Scopes = [.. issue.Scopes.Distinct(StringComparer.Ordinal)
-                    .Select(scope => JsonSerializer.SerializeToElement(scope).Deserialize<ApiKeyScope>())],
-                State = ApiKeyState.Active,
+                    .Select(scope => JsonSerializer.SerializeToElement(scope).Deserialize<ApiKeyScopeType>())],
+                Status = ApiKeyStatus.Active,
                 CreatedAtUtc = now,
                 ExpiresAtUtc = issue.ExpiresAtUtc?.ToUniversalTime(),
             };
@@ -156,8 +170,8 @@ public sealed partial class FakeRegistrationBroker(TimeProvider? time = null) : 
             if (index < 0)
                 return Fail<ApiKeyModel>(RegistrationErrors.ApiKeyNotFound(keyId));
 
-            if (keys[index].Key.State == ApiKeyState.Active)
-                keys[index] = (keys[index].Key with { State = ApiKeyState.Revoked, RevokedAtUtc = Clock.GetUtcNow() }, keys[index].Hash);
+            if (keys[index].Key.Status == ApiKeyStatus.Active)
+                keys[index] = (keys[index].Key with { Status = ApiKeyStatus.Revoked, RevokedAtUtc = Clock.GetUtcNow() }, keys[index].Hash);
 
             return Ok(keys[index].Key);
         }
@@ -166,44 +180,53 @@ public sealed partial class FakeRegistrationBroker(TimeProvider? time = null) : 
     /// <inheritdoc />
     public Task<Result<PostSourceModel>> DeclarePostSourceAsync(PostSourceRegistration registration, CancellationToken cancellationToken = default)
     {
+        if (sourceRules.Validate(registration.Spec) is { } validationError)
+            return Fail<PostSourceModel>(validationError);
+
+        var spec = registration.Spec;
+        var family = PostSourceSpecLegacy.FamilyOf(spec, registration.Permission);
         if (registration.PostPublisherId == Guid.Empty)
             return Fail<PostSourceModel>(RegistrationErrors.Invalid("A source names the publisher code declared for it."));
-        if (Handle(registration.Family, registration.Handle) is not { } handle)
+        if (Handle(family, PostSourceSpecLegacy.HandleOf(spec)) is not { } handle)
             return Fail<PostSourceModel>(RegistrationErrors.Invalid("The handle is malformed."));
-        if (registration.RobotsPolicy != RobotsPolicy.Obey)
+        var name = spec.Name?.Trim();
+        if (name is { Length: 0 or > PostSourceSpecConstants.MaxNameLength })
+            return Fail<PostSourceModel>(RegistrationErrors.Invalid($"The name must be 1–{PostSourceSpecConstants.MaxNameLength} characters."));
+        if (registration.RobotsPolicyType != RobotsPolicyType.Obey)
             return Fail<PostSourceModel>(RegistrationErrors.Invalid("A declared source reads inside robots.txt: its robots policy is obey."));
         if (registration.Authority is < 0 or > 100
             || !PostSourceConstants.RetentionClasses.Contains(registration.RetentionClass)
             || (registration.CheckPolicy is { } checkPolicy && !PostSourceConstants.CheckPolicies.Contains(checkPolicy))
-            || !Enum.IsDefined(registration.ModelProcessing)
+            || !Enum.IsDefined(registration.ModelProcessingModeType)
             || (registration.CapabilityPolicy is { } policy && !IsValid(policy)))
             return Fail<PostSourceModel>(RegistrationErrors.Invalid("The source is malformed."));
 
         lock (gate)
         {
-            if (sources.Any(source => source.Family == registration.Family && source.Handle == handle))
-                return Fail<PostSourceModel>(RegistrationErrors.PostSourceExists(handle));
-
             if (!publishers.Exists(publisher => publisher.Id == registration.PostPublisherId))
                 return Fail<PostSourceModel>(RegistrationErrors.PostPublisherNotFound(registration.PostPublisherId));
+
+            if (sources.Any(source => source.Family == family && source.Handle == handle))
+                return Fail<PostSourceModel>(RegistrationErrors.PostSourceExists(handle));
 
             var now = Clock.GetUtcNow();
             var source = new PostSourceModel
             {
                 Id = Guid.CreateVersion7(now),
                 
-                Family = registration.Family,
+                Family = family,
                 Handle = handle,
+                Name = name,
                 PostPublisherId = registration.PostPublisherId,
-                Posture = registration.Posture,
+                Posture = PostSourceSpecLegacy.PostureOf(spec, registration.Permission),
                 Permission = registration.Permission,
-                ModelProcessing = registration.ModelProcessing,
-                RobotsPolicy = registration.RobotsPolicy,
+                ModelProcessingModeType = registration.ModelProcessingModeType,
+                RobotsPolicyType = registration.RobotsPolicyType,
                 Authority = registration.Authority,
                 RetentionClass = registration.RetentionClass,
                 CheckPolicy = registration.CheckPolicy,
                 CapabilityPolicy = registration.CapabilityPolicy ?? new CapabilityPolicy(),
-                State = PostSourceState.Active,
+                Status = PostSourceStatus.Active,
                 StateSinceUtc = now,
                 CreatedAtUtc = now,
             };
@@ -254,7 +277,7 @@ public sealed partial class FakeRegistrationBroker(TimeProvider? time = null) : 
 
             var source = sources[index];
 
-            if (update.IsPaused is not null && source.State is not (PostSourceState.Active or PostSourceState.Paused))
+            if (update.IsPaused is not null && source.Status is not (PostSourceStatus.Active or PostSourceStatus.Paused))
                 return Fail<PostSourceModel>(AppErrorFactory.Conflict("The source cannot change its master pause while unavailable or retired."));
 
             if (update.PostPublisherId is { } postPublisherId)
@@ -266,10 +289,10 @@ public sealed partial class FakeRegistrationBroker(TimeProvider? time = null) : 
 
             if (update.Name is not null)
                 source = source with { Name = displayName };
-            if (update.IsPaused is { } isPaused && source.State != (isPaused ? PostSourceState.Paused : PostSourceState.Active))
-                source = source with { State = isPaused ? PostSourceState.Paused : PostSourceState.Active, StateSinceUtc = Clock.GetUtcNow() };
+            if (update.IsPaused is { } isPaused && source.Status != (isPaused ? PostSourceStatus.Paused : PostSourceStatus.Active))
+                source = source with { Status = isPaused ? PostSourceStatus.Paused : PostSourceStatus.Active, StateSinceUtc = Clock.GetUtcNow() };
             if (mode is { } processing)
-                source = source with { ModelProcessing = processing };
+                source = source with { ModelProcessingModeType = processing };
             sources[index] = source;
             return Ok(source);
         }
@@ -278,7 +301,7 @@ public sealed partial class FakeRegistrationBroker(TimeProvider? time = null) : 
     /// <inheritdoc />
     public Task<Result<PostPublisherModel>> DeclarePostPublisherAsync(PostPublisherSpec spec, CancellationToken cancellationToken = default)
     {
-        if (PostPublisherSpecValidator.Default.Validate(spec) is { } error)
+        if (publisherRules.Validate(spec) is { } error)
             return Fail<PostPublisherModel>(error);
 
         lock (gate)
@@ -349,16 +372,16 @@ public sealed partial class FakeRegistrationBroker(TimeProvider? time = null) : 
                 ScopeKey = scopeKey,
                 Scope = declaration.Scope ?? new PipelineScope(),
                 Name = declaration.Name?.Trim(),
-                State = source.Permission is PostSourcePermission.Open or PostSourcePermission.Granted ? PipelineState.Active : PipelineState.PendingApproval,
+                Status = source.Permission is PostSourcePermission.Open or PostSourcePermission.Granted ? PipelineStatus.Active : PipelineStatus.PendingApproval,
                 IsPinned = declaration.IsPinned,
-                Ai = declaration.Ai,
+                AiModeType = declaration.AiModeType,
                 Limits = declaration.Limits,
                 Steps = declaration.Steps,
-                Schedules = [.. declaration.Schedules.OrderBy(schedule => schedule.Kind).Select(schedule => new ScheduleModel
+                Schedules = [.. declaration.Schedules.OrderBy(schedule => schedule.Type).Select(schedule => new ScheduleModel
                 {
                     Id = Guid.CreateVersion7(now),
-                    Kind = schedule.Kind,
-                    Mode = schedule.Mode,
+                    Type = schedule.Type,
+                    ModeType = schedule.ModeType,
                     Every = schedule.Every,
                     MaxEvery = schedule.MaxEvery,
                     Cron = schedule.Cron?.Trim(),
@@ -412,22 +435,22 @@ public sealed partial class FakeRegistrationBroker(TimeProvider? time = null) : 
                     && candidate.PostSourceId == pipeline.PostSourceId && candidate.ScopeKey == scopeKey))
                 return Fail<PipelineModel>(RegistrationErrors.PipelineExists(scopeKey));
 
-            var schedules = pipeline.Schedules.ToDictionary(row => row.Kind);
+            var schedules = pipeline.Schedules.ToDictionary(row => row.Type);
             foreach (var previous in pipeline.Schedules)
-                if (update.Schedules.All(spec => spec.Kind != previous.Kind))
-                    schedules[previous.Kind] = previous with { IsEnabled = false, NextDueAtUtc = null };
+                if (update.Schedules.All(spec => spec.Type != previous.Type))
+                    schedules[previous.Type] = previous with { IsEnabled = false, NextDueAtUtc = null };
             foreach (var spec in update.Schedules)
-                schedules[spec.Kind] = new ScheduleModel
+                schedules[spec.Type] = new ScheduleModel
                 {
-                    Id = schedules.GetValueOrDefault(spec.Kind)?.Id ?? Guid.CreateVersion7(Clock.GetUtcNow()),
-                    Kind = spec.Kind, Mode = spec.Mode, Every = spec.Every, MaxEvery = spec.MaxEvery,
+                    Id = schedules.GetValueOrDefault(spec.Type)?.Id ?? Guid.CreateVersion7(Clock.GetUtcNow()),
+                    Type = spec.Type, ModeType = spec.ModeType, Every = spec.Every, MaxEvery = spec.MaxEvery,
                     Cron = spec.Cron?.Trim(), TimeZone = spec.TimeZone, Window = spec.Window, IsEnabled = spec.IsEnabled,
-                    Stage = spec.Stage ?? schedules.GetValueOrDefault(spec.Kind)?.Stage,
+                    Stage = spec.Stage ?? schedules.GetValueOrDefault(spec.Type)?.Stage,
                 };
             pipelines[index] = pipeline with
             {
                 Name = update.Name?.Trim(), Scope = update.Scope, ScopeKey = scopeKey, Limits = limits,
-                Schedules = [.. schedules.Values.OrderBy(row => row.Kind)],
+                Schedules = [.. schedules.Values.OrderBy(row => row.Type)],
             };
             return Ok(pipelines[index]);
         }
@@ -456,24 +479,24 @@ public sealed partial class FakeRegistrationBroker(TimeProvider? time = null) : 
     /// <param name="kind">The schedule row's work kind.</param>
     /// <param name="nextDueAtUtc">The time the row is next due.</param>
     /// <returns>The pipeline; <c>NotFound</c> when no pipeline or row matches.</returns>
-    public Result<PipelineModel> SetNextDue(Guid pipelineId, WorkKind kind, DateTimeOffset? nextDueAtUtc)
+    public Result<PipelineModel> SetNextDue(Guid pipelineId, WorkType kind, DateTimeOffset? nextDueAtUtc)
     {
         lock (gate)
         {
             int index = pipelines.FindIndex(pipeline => pipeline.Id == pipelineId);
 
-            if (index < 0 || pipelines[index].Schedules.All(row => row.Kind != kind))
+            if (index < 0 || pipelines[index].Schedules.All(row => row.Type != kind))
                 return Result<PipelineModel>.Fail(RegistrationErrors.PipelineNotFound(pipelineId));
 
             pipelines[index] = pipelines[index] with
             {
-                Schedules = [.. pipelines[index].Schedules.Select(row => row.Kind == kind ? row with { NextDueAtUtc = nextDueAtUtc } : row)],
+                Schedules = [.. pipelines[index].Schedules.Select(row => row.Type == kind ? row with { NextDueAtUtc = nextDueAtUtc } : row)],
             };
             return Result<PipelineModel>.Ok(pipelines[index]);
         }
     }
 
-    internal Result<PipelineModel> SetPipelineState(Guid pipelineId, PipelineState state, PipelinePauseReason? pauseReason)
+    internal Result<PipelineModel> SetPipelineState(Guid pipelineId, PipelineStatus state, PipelinePauseReasonType? pauseReason)
     {
         lock (gate)
         {
@@ -482,7 +505,7 @@ public sealed partial class FakeRegistrationBroker(TimeProvider? time = null) : 
             if (index < 0)
                 return Result<PipelineModel>.Fail(RegistrationErrors.PipelineNotFound(pipelineId));
 
-            pipelines[index] = pipelines[index] with { State = state, PauseReason = pauseReason };
+            pipelines[index] = pipelines[index] with { Status = state, PauseReasonType = pauseReason };
             return Result<PipelineModel>.Ok(pipelines[index]);
         }
     }
@@ -578,17 +601,17 @@ public sealed partial class FakeRegistrationBroker(TimeProvider? time = null) : 
 
     private static bool IsValid(IReadOnlyList<ScheduleDeclaration> schedules)
     {
-        var kinds = new HashSet<WorkKind>();
+        var kinds = new HashSet<WorkType>();
         return schedules.All(schedule =>
-            PipelineConstants.SchedulableKinds.Contains(schedule.Kind)
-            && kinds.Add(schedule.Kind)
+            PipelineConstants.SchedulableTypes.Contains(schedule.Type)
+            && kinds.Add(schedule.Type)
             && TimeZoneInfo.TryFindSystemTimeZoneById(schedule.TimeZone, out _)
             && (schedule.Window is not { } window || window.Start != window.End)
-            && schedule.Mode switch
+            && schedule.ModeType switch
             {
-                ScheduleMode.Interval => schedule.Every >= PipelineConstants.MinIntervalFor(schedule.Kind) && schedule.Cron is null,
-                ScheduleMode.Cron => schedule.Every is null && schedule.Cron?.Split(' ', StringSplitOptions.RemoveEmptyEntries).Length is 5 or 6,
-                ScheduleMode.Adaptive => schedule.Every >= PipelineConstants.MinIntervalFor(schedule.Kind) && schedule.MaxEvery >= schedule.Every,
+                ScheduleModeType.Interval => schedule.Every >= PipelineConstants.MinIntervalFor(schedule.Type) && schedule.Cron is null,
+                ScheduleModeType.Cron => schedule.Every is null && schedule.Cron?.Split(' ', StringSplitOptions.RemoveEmptyEntries).Length is 5 or 6,
+                ScheduleModeType.Adaptive => schedule.Every >= PipelineConstants.MinIntervalFor(schedule.Type) && schedule.MaxEvery >= schedule.Every,
                 _ => true,
             });
     }

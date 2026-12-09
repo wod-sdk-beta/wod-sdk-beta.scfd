@@ -59,7 +59,7 @@ public sealed class FakeSubscriptionPreviewBroker : ISubscriptionPreviewBroker
 
         if (SelectorRules.Validate(selector) is { } problem) return Invalid(problem);
 
-        if (await registry.GetTenantAsync(request.TenantId, cancellationToken) is not Result<TenantModel>.Success { Value.State: TenantState.Active })
+        if (await registry.GetTenantAsync(request.TenantId, cancellationToken) is not Result<TenantModel>.Success { Value.Status: TenantStatus.Active })
             return Missing("Active tenant not found.");
         if (await FakeDeliveryBroker.RefsProblemAsync(registry, selector, cancellationToken) is { } refusal) return Invalid(refusal);
 
@@ -69,7 +69,7 @@ public sealed class FakeSubscriptionPreviewBroker : ISubscriptionPreviewBroker
         List<PostModel> window;
 
         lock (posts.Gate)
-            window = [.. posts.Snapshot().Where(post => post.MergedInto is null && post.State == PostState.Live && post.LastUpdatedAtUtc >= since)
+            window = [.. posts.Snapshot().Where(post => post.MergedInto is null && post.Status == PostStatus.Live && post.LastUpdatedAtUtc >= since)
                 .OrderByDescending(post => post.LastUpdatedAtUtc).ThenByDescending(post => post.Id).Take(MaxPosts + 1)];
 
         bool truncated = window.Count > MaxPosts;
@@ -97,10 +97,10 @@ public sealed class FakeSubscriptionPreviewBroker : ISubscriptionPreviewBroker
             var facts = FakeDeliveryBroker.Facts(post, publishers);
             var evaluation = SubscriptionSelectorMatcher.Evaluate(selector, facts, sections, request.Schema, NoContext);
             if (post.Base.Tags.Any(SelectorRules.IsAnswerTag)) tagged++;
-            switch (evaluation.Verdict)
+            switch (evaluation.VerdictType)
             {
-                case SelectorVerdict.Match: matched++; break;
-                case SelectorVerdict.NoMatch: noMatch++; break;
+                case SelectorVerdictType.Match: matched++; break;
+                case SelectorVerdictType.NoMatch: noMatch++; break;
                 default: pending++; break;
             }
 
@@ -108,31 +108,31 @@ public sealed class FakeSubscriptionPreviewBroker : ISubscriptionPreviewBroker
             {
                 if (!perPostSource.TryGetValue(postSourceId, out var counts)) perPostSource[postSourceId] = counts = new int[3];
                 counts[0]++;
-                if (evaluation.Verdict == SelectorVerdict.Match) counts[1]++;
-                if (evaluation.Verdict == SelectorVerdict.Pending) counts[2]++;
+                if (evaluation.VerdictType == SelectorVerdictType.Match) counts[1]++;
+                if (evaluation.VerdictType == SelectorVerdictType.Pending) counts[2]++;
             }
 
-            if (evaluation.Verdict == SelectorVerdict.Match)
+            if (evaluation.VerdictType == SelectorVerdictType.Match)
             {
                 var subjects = evaluation.Clauses.Where(clause => clause.StartsWith(DomainPrefix, StringComparison.Ordinal)
                     || clause.StartsWith(TopicPrefix, StringComparison.Ordinal)).ToList();
                 if (subjects.Count == 1)
                     adds[subjects[0]] = adds.GetValueOrDefault(subjects[0]) + 1;
                 if (samples.Count < request.Samples)
-                    samples.Add(Named(post, SelectorVerdict.Match, evaluation.Clauses));
+                    samples.Add(Named(post, SelectorVerdictType.Match, evaluation.Clauses));
                 continue;
             }
 
             var admitting = new List<string>();
             foreach (string name in evaluation.Clauses.Select(RelaxationName).OfType<string>().Distinct(StringComparer.Ordinal))
                 if (relaxations.TryGetValue(name, out var relaxed)
-                    && SubscriptionSelectorMatcher.Evaluate(relaxed, facts, sections, request.Schema, NoContext).Verdict == SelectorVerdict.Match)
+                    && SubscriptionSelectorMatcher.Evaluate(relaxed, facts, sections, request.Schema, NoContext).VerdictType == SelectorVerdictType.Match)
                 {
                     removes[name] = removes.GetValueOrDefault(name) + 1;
                     admitting.Add(name);
                 }
-            if (evaluation.Verdict == SelectorVerdict.NoMatch && admitting.Count > 0 && nearMisses.Count < MaxNearMisses)
-                nearMisses.Add(Named(post, SelectorVerdict.NoMatch, admitting));
+            if (evaluation.VerdictType == SelectorVerdictType.NoMatch && admitting.Count > 0 && nearMisses.Count < MaxNearMisses)
+                nearMisses.Add(Named(post, SelectorVerdictType.NoMatch, admitting));
         }
 
         return new SubscriptionPreviewModel
@@ -162,7 +162,7 @@ public sealed class FakeSubscriptionPreviewBroker : ISubscriptionPreviewBroker
 
         var admitted = anyPostSourceClause
             ? facts.Links.Where(link => SubscriptionSelectorMatcher.Evaluate(postSourceOnly,
-                new SelectorPostFacts { Envelope = AdmissionEnvelope, Links = [link] }, sections, null, NoContext).Verdict == SelectorVerdict.Match).ToList()
+                new SelectorPostFacts { Envelope = AdmissionEnvelope, Links = [link] }, sections, null, NoContext).VerdictType == SelectorVerdictType.Match).ToList()
             : [.. facts.Links];
         return (admitted.FirstOrDefault(link => link.LinkId == facts.PrimaryLinkId) ?? admitted.FirstOrDefault())?.PostSourceId;
     }
@@ -212,9 +212,9 @@ public sealed class FakeSubscriptionPreviewBroker : ISubscriptionPreviewBroker
             || clause.StartsWith(ExcludeTopicPrefix, StringComparison.Ordinal) || clause.StartsWith(ExcludeTimeframePrefix, StringComparison.Ordinal) ? clause
         : null;
 
-    private static PreviewPost Named(PostModel post, SelectorVerdict verdict, IReadOnlyList<string> clauses) => new()
+    private static PreviewPost Named(PostModel post, SelectorVerdictType verdict, IReadOnlyList<string> clauses) => new()
     {
-        PostId = post.Id, Revision = post.Revision, Title = post.Base.Title, TitleEn = TitleEn(post.Base), Verdict = verdict,
+        PostId = post.Id, Revision = post.Revision, Title = post.Base.Title, TitleEn = TitleEn(post.Base), VerdictType = verdict,
         Clauses = [.. clauses], LastUpdatedAtUtc = post.LastUpdatedAtUtc,
     };
 

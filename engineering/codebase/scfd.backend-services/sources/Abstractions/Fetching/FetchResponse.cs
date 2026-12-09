@@ -7,13 +7,13 @@ namespace WoW.Two.Sdk.Beta.Be.Scfd.Sources.Fetching;
 public sealed record FetchResponse
 {
     /// <summary>Gets what the host answered, without retrying through another route.</summary>
-    public required FetchOutcome Outcome { get; init; }
+    public required FetchOutcomeType OutcomeType { get; init; }
 
     /// <summary>Gets the response, including a 404, 410 or 304, when a response arrived.</summary>
     public FetchedDocument? Document { get; init; }
 
     /// <summary>Gets the kind of challenge when one was detected.</summary>
-    public ChallengeKind? Challenge { get; init; }
+    public ChallengeType? ChallengeType { get; init; }
 
     /// <summary>Gets the minimum time before the host may be tried again.</summary>
     public TimeSpan? RetryAfter { get; init; }

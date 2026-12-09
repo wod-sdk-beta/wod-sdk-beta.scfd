@@ -23,7 +23,7 @@ public sealed class PostgresPostSourceAssetRepository([FromKeyedServices(ScfdMod
             INSERT INTO scfd.source_assets(id,post_source_id,kind,origin_url)
             SELECT scfd.new_uuid_v7(),s.id,'favicon','https://' || s.handle || '/'
             FROM scfd.post_sources s
-            WHERE s.family IN ('site','page','structured','render','feed','listing') AND s.state='active'
+            WHERE s.family IN ('site','page','structured','render','api','feed','listing') AND s.status='active'
                 AND s.permission IN ('open','granted') AND s.posture='own_fetch'
                 AND EXISTS (SELECT 1 FROM scfd.pipelines p WHERE p.post_source_id=s.id)
             ON CONFLICT DO NOTHING;
@@ -41,12 +41,12 @@ public sealed class PostgresPostSourceAssetRepository([FromKeyedServices(ScfdMod
                 CROSS JOIN LATERAL jsonb_array_elements(CASE WHEN jsonb_typeof(p.base->'media')='array'
                     THEN p.base->'media' ELSE '[]'::jsonb END) WITH ORDINALITY m(value,position)
                 CROSS JOIN LATERAL (SELECT lower(substring(m.value->>'url' from '^https://([A-Za-z0-9.-]+)/')) AS host) h
-                WHERE s.state='active' AND s.permission IN ('open','granted')
-                    AND p.merged_into IS NULL AND p.state<>'gone' AND l.retired_at IS NULL
+                WHERE s.status='active' AND s.permission IN ('open','granted')
+                    AND p.merged_into IS NULL AND p.status<>'gone' AND l.retired_at IS NULL
                     AND l.first_seen_at >= (SELECT collect_after FROM scfd.source_image_policy WHERE is_singleton)
-                    AND m.value->>'kind'='image' AND m.position<=COALESCE(lim.max_images,@images)
+                    AND m.value->>'type'='image' AND m.position<=COALESCE(lim.max_images,@images)
                     AND length(m.value->>'url')<=2000
-                    AND ((s.family IN ('site','page','structured','render','feed','listing') AND s.posture='own_fetch'
+                    AND ((s.family IN ('site','page','structured','render','api','feed','listing') AND s.posture='own_fetch'
                             AND (starts_with(m.value->>'url','https://' || s.handle || '/')
                                 OR EXISTS (SELECT 1 FROM rules r WHERE r.post_source_id=s.id
                                     AND (h.host=r.domain OR right(h.host,length(r.domain)+1)='.' || r.domain))))
@@ -77,16 +77,16 @@ public sealed class PostgresPostSourceAssetRepository([FromKeyedServices(ScfdMod
             ), next AS (
                 SELECT a.id,s.handle,s.family FROM scfd.source_assets a JOIN scfd.post_sources s ON s.id=a.post_source_id
                 LEFT JOIN scfd.host_state h ON h.host_key=CASE WHEN s.family='instagram' THEN 'www.instagram.com' ELSE s.handle END
-                WHERE a.file_id IS NULL AND a.retry_at<=now() AND s.state='active'
+                WHERE a.file_id IS NULL AND a.retry_at<=now() AND s.status='active'
                     AND s.permission IN ('open','granted')
-                    AND ((s.family IN ('site','page','structured','render','feed','listing') AND s.posture='own_fetch')
+                    AND ((s.family IN ('site','page','structured','render','api','feed','listing') AND s.posture='own_fetch')
                         OR (s.family='instagram' AND s.posture='official' AND a.kind='image'))
                     AND (a.kind='favicon' OR EXISTS (
                         SELECT 1 FROM scfd.posts p JOIN scfd.post_links l ON l.post_id=p.id
                         CROSS JOIN LATERAL jsonb_array_elements(CASE WHEN jsonb_typeof(p.base->'media')='array'
                             THEN p.base->'media' ELSE '[]'::jsonb END) WITH ORDINALITY m(value,position)
-                        WHERE l.post_source_id=a.post_source_id AND l.retired_at IS NULL AND p.merged_into IS NULL AND p.state<>'gone'
-                            AND m.value->>'kind'='image' AND m.value->>'url'=a.origin_url
+                        WHERE l.post_source_id=a.post_source_id AND l.retired_at IS NULL AND p.merged_into IS NULL AND p.status<>'gone'
+                            AND m.value->>'type'='image' AND m.value->>'url'=a.origin_url
                             AND m.position<=COALESCE((SELECT lim.max_images FROM limits lim WHERE lim.post_source_id=a.post_source_id),@images)
                             -- Source catalog (CatalogGate.PostOff, which this host cannot reach): a post whose every link
                             -- is a source the instance turned off is not fetched; its copy stays queued and unclaimed until one is on.

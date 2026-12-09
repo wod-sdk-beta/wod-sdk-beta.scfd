@@ -45,13 +45,13 @@ public sealed class PageCaptureReader : ICaptureReader
         var media = html.QuerySelectorAll("img[src],video[src],video source[src]").Select(element => new
         {
             Url = ReaderSupport.Url(document.FinalUrl, element.GetAttribute("src")),
-            Kind = element.LocalName is "video" or "source" ? MediaKind.Video : MediaKind.Image,
+            Kind = element.LocalName is "video" or "source" ? MediaType.Video : MediaType.Image,
         }).Where(item => item.Url is not null).DistinctBy(item => item.Url).Select((item, index) => new CaptureMedia
         {
-            Url = item.Url!, Kind = item.Kind, Position = index,
+            Url = item.Url!, Type = item.Kind, Position = index,
         }).ToList();
         if (ReaderSupport.Url(document.FinalUrl, Meta("og:image")) is { } cover && media.All(item => item.Url != cover))
-            media.Insert(0, new CaptureMedia { Url = cover, Kind = MediaKind.Image });
+            media.Insert(0, new CaptureMedia { Url = cover, Type = MediaType.Image });
         var structured = JsonSerializer.SerializeToElement(new
         {
             reader = "page", title, text, description = Meta("og:description") ?? Meta("description"),

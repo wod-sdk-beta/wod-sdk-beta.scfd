@@ -30,11 +30,11 @@ internal static class SubjectMatchLookup
                 return null;
 
             answer = saved;
-            var date = extract.Occurrences?.FirstOrDefault(o => o.Certainty == DateCertainty.Stated);
+            var date = extract.Occurrences?.FirstOrDefault(o => o.CertaintyType == DateCertaintyType.Stated);
             string? text = await PostgresEventMatchRepository.ReadPostTextAsync(connection, postId, ct);
             evidence = new(
                 Clip(extract.Name?.En), Clip(extract.Name?.Original), Clip(extract.Organizer), Clip(extract.Place?.Venue),
-                Clip(extract.Place?.City), SubjectResolver.Wire(extract.Format), Clip(extract.EditionLabel),
+                Clip(extract.Place?.City), SubjectResolver.Wire(extract.FormatType), Clip(extract.EditionLabel),
                 MatchableUrl(extract.Registration?.Link), answer.Role,
                 date?.Starts, date?.Ends, PostTagsContent.Cut(PhoneScrub.Apply(text), PostgresEventMatchRepository.EvidenceLimit));
             initial = await PostgresEventMatchRepository.FindAsync(connection, post.PostId, evidence, null, ct);

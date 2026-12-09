@@ -25,6 +25,7 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Sources.Readers;
 using WoW.Two.Sdk.Beta.Be.Scfd.Registration;
 using WoW.Two.Sdk.Beta.Be.Scfd.Runs;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
+using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostSources.Enums;
 using WoW.Two.Sdk.Beta.Be.Scfd.Steps;
 using WoW.Two.Sdk.Beta.Be.Scfd.Tenants;
 using WoW.Two.Sdk.Beta.Be.ScfdAdapters.Module.Marketplace;
@@ -55,8 +56,9 @@ public sealed class OlxPipelineTests
         Guid tenant = Value(await registry.RegisterTenantAsync(new TenantRegistration { Slug = "olx-test", Name = "OLX test" })).Id;
         Guid source = Value(await registry.Declarer().DeclarePostSourceAsync(new PostSourceRegistration
         {
-            Family = PostSourceFamily.Site, PostPublisherId = await registry.Declarer().PublisherIdAsync("www.olx.uz"), Handle = "www.olx.uz",
-            Posture = PostSourcePosture.OwnFetch, IsAiAllowed = false,
+            Spec = PostSourceSpecs.FromLegacy(PostSourceFamily.Site, "www.olx.uz"),
+            PostPublisherId = await registry.Declarer().PublisherIdAsync("www.olx.uz"),
+            IsAiAllowed = false,
             CheckPolicy = "web-direct",
         })).Id;
         Guid pipeline = Value(await registry.DeclarePipelineAsync(new PipelineDeclaration
@@ -84,7 +86,7 @@ public sealed class OlxPipelineTests
         IReadOnlyList<PostModel> captured = Value(await posts.ListPostsAsync());
 
         captured.Should().HaveCount(2);
-        captured.Should().OnlyContain(post => post.Base.Kind == PostKind.Listing);
+        captured.Should().OnlyContain(post => post.Base.Type == PostType.Listing);
         captured.SelectMany(post => post.Links).Select(link => link.ExternalKey).Should().BeEquivalentTo("Ab12", "Cd34");
 
         var delivered = Value(await delivery.PullAsync(subscription));
@@ -94,31 +96,31 @@ public sealed class OlxPipelineTests
 
         clock.Advance(TimeSpan.FromHours(7));
         fetcher.State = "unknown";
-        Guid unknown = Value(await runs.StartAsync(pipeline, WorkKind.Check)).Id;
+        Guid unknown = Value(await runs.StartAsync(pipeline, WorkType.Check)).Id;
         await Drain(engine, clock);
 
         Value(await runs.GetAsync(unknown)).Failed.Should().Be(2);
-        Value(await posts.ListPostsAsync()).Should().OnlyContain(post => post.State == PostState.Live && post.Links.Single().CheckCount == 1);
+        Value(await posts.ListPostsAsync()).Should().OnlyContain(post => post.Status == PostStatus.Live && post.Links.Single().CheckCount == 1);
 
         fetcher.State = "inactive";
-        Guid firstMissing = Value(await runs.StartAsync(pipeline, WorkKind.Check)).Id;
+        Guid firstMissing = Value(await runs.StartAsync(pipeline, WorkType.Check)).Id;
         await Drain(engine, clock);
 
         Value(await runs.GetAsync(firstMissing)).Status.Should().Be(RunStatus.Completed);
-        Value(await posts.ListPostsAsync()).Should().OnlyContain(post => post.State == PostState.Suspect);
+        Value(await posts.ListPostsAsync()).Should().OnlyContain(post => post.Status == PostStatus.Suspect);
 
         clock.Advance(TimeSpan.FromHours(7));
-        Value(await runs.StartAsync(pipeline, WorkKind.Check));
+        Value(await runs.StartAsync(pipeline, WorkType.Check));
         await Drain(engine, clock);
 
-        Value(await posts.ListPostsAsync()).Should().OnlyContain(post => post.State == PostState.Gone);
+        Value(await posts.ListPostsAsync()).Should().OnlyContain(post => post.Status == PostStatus.Gone);
 
         clock.Advance(TimeSpan.FromHours(7));
         fetcher.State = "active";
-        Value(await runs.StartAsync(pipeline, WorkKind.Check));
+        Value(await runs.StartAsync(pipeline, WorkType.Check));
         await Drain(engine, clock);
 
-        Value(await posts.ListPostsAsync()).Should().OnlyContain(post => post.State == PostState.Live && post.Links.Single().State == LinkState.Relisted);
+        Value(await posts.ListPostsAsync()).Should().OnlyContain(post => post.Status == PostStatus.Live && post.Links.Single().Status == LinkStatus.Relisted);
     }
 
     [Theory]
@@ -149,8 +151,9 @@ public sealed class OlxPipelineTests
         Value(await registry.RegisterTenantAsync(new TenantRegistration { Slug = "olx-test", Name = "OLX test" }));
         Guid source = Value(await registry.Declarer().DeclarePostSourceAsync(new PostSourceRegistration
         {
-            Family = PostSourceFamily.Site, PostPublisherId = await registry.Declarer().PublisherIdAsync("www.olx.uz"), Handle = "www.olx.uz",
-            Posture = PostSourcePosture.OwnFetch, IsAiAllowed = false,
+            Spec = PostSourceSpecs.FromLegacy(PostSourceFamily.Site, "www.olx.uz"),
+            PostPublisherId = await registry.Declarer().PublisherIdAsync("www.olx.uz"),
+            IsAiAllowed = false,
             CheckPolicy = "web-direct",
         })).Id;
         Guid pipeline = Value(await registry.DeclarePipelineAsync(new PipelineDeclaration
@@ -213,7 +216,7 @@ public sealed class OlxPipelineTests
 
             return Task.FromResult(new FetchResponse
             {
-                Outcome = FetchOutcome.Ok, ResourceUsage = new() { Requests = 1, Bytes = Encoding.UTF8.GetByteCount(html) },
+                OutcomeType = FetchOutcomeType.Ok, ResourceUsage = new() { Requests = 1, Bytes = Encoding.UTF8.GetByteCount(html) },
                 Document = new() { RequestUrl = request.Uri, FinalUrl = request.Uri, StatusCode = 200, ContentType = "text/html", Body = Encoding.UTF8.GetBytes(html), FetchedAtUtc = clock.GetUtcNow() },
             });
         }

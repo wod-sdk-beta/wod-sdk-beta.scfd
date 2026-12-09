@@ -59,7 +59,7 @@ internal static partial class PostExtractionContent
         string title = PostTagsContent.Title(envelope);
         string text = PhoneScrub.Apply(envelope.Text) ?? "";
         string cut = PostTagsContent.Cut(text, maxTextChars);
-        var listed = envelope.Prices is [{ Role: PriceRole.Listed, Amount: > 0, Free: false, Min: null, Max: null } price]
+        var listed = envelope.Prices is [{ RoleType: PriceRoleType.Listed, Amount: > 0, Free: false, Min: null, Max: null } price]
             ? price : null;
         return new($"{title}\n{text}", title.Length + 1 + cut.Length, Render(Prices(envelope.Prices), "none"),
             Render(PostTagsContent.Dates(envelope.Dates), "none"), Render(PostTagsContent.Place(envelope.Location), "unknown"),
@@ -165,7 +165,7 @@ internal static partial class PostExtractionContent
                 : price.Raw?.Trim() ?? "unknown";
             string currency = string.IsNullOrWhiteSpace(price.Currency) ? "" : " " + price.Currency.Trim();
             string per = string.IsNullOrWhiteSpace(price.Per) ? "" : "/" + price.Per.Trim();
-            return $"{price.Role.ToString().ToLowerInvariant()}: {amount}{currency}{per}";
+            return $"{price.RoleType.ToString().ToLowerInvariant()}: {amount}{currency}{per}";
         }));
 
     private static string? Render(string render, string absent) => render == absent ? null : render;

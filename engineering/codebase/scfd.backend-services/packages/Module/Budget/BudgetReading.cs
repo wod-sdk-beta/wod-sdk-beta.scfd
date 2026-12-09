@@ -3,7 +3,7 @@ using System.Globalization;
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Budget;
 
 /// <summary>Says how a pass that calls a model behaves at the current spend.</summary>
-public enum BudgetState
+public enum BudgetStatus
 {
     /// <summary>No limit is set, or the host composes no inference log: nothing changes.</summary>
     Off,
@@ -23,7 +23,7 @@ public enum BudgetState
 public sealed record BudgetReading
 {
     /// <summary>Gets what the passes do at this spend.</summary>
-    public required BudgetState State { get; init; }
+    public required BudgetStatus Status { get; init; }
 
     /// <summary>Gets when the window started (UTC): the cycle's start day, or <see cref="ProcessingBudgetOptions.SinceUtc"/>.</summary>
     public required DateTimeOffset WindowStartUtc { get; init; }
@@ -73,10 +73,10 @@ public sealed record BudgetReading
     {
         ArgumentNullException.ThrowIfNull(models);
 
-        return State == BudgetState.Soft && models.Count > 1 ? [models[^1]] : models;
+        return Status == BudgetStatus.Soft && models.Count > 1 ? [models[^1]] : models;
     }
 
-    /// <summary>Words the refusal of a call made while the state is <see cref="BudgetState.Hard"/>.</summary>
+    /// <summary>Words the refusal of a call made while the state is <see cref="BudgetStatus.Hard"/>.</summary>
     /// <returns>A sentence naming the spend, the limit and the setting to raise.</returns>
     public string RefusalMessage() => HasReadFailed
         ? "The AI spend could not be read from the inference log, so model calls are held back; check the AI module's database."

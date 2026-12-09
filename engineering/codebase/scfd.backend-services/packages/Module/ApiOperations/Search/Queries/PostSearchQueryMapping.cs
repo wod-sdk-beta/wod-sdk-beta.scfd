@@ -6,7 +6,7 @@ namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.ApiOperations.Search.Queries;
 /// <summary>Projects SCFD broker inputs into the application search requests.</summary>
 internal static class PostSearchQueryMapping
 {
-    internal static bool HasInitialSearchInputs(string? searchText, PostSearchMode? mode, PostSearchKind? kind,
+    internal static bool HasInitialSearchInputs(string? searchText, PostSearchModeType? mode, PostSearchType? kind,
         string? tag, PostSearchDateFilter? dateFilter, bool includeAnswer, PostSearchSourceFilter postSourceFilter) =>
         searchText is not null || mode.HasValue || kind.HasValue || tag is not null || dateFilter is not null || includeAnswer
         || postSourceFilter is not

@@ -9,7 +9,7 @@ public abstract class BrowserRenderedSourceCollectionBroker(RenderedPageCollecto
     private readonly RenderedPageCollector collector = collector ?? throw new ArgumentNullException(nameof(collector));
 
     /// <inheritdoc />
-    public sealed override SourceCollectionMode Mode => SourceCollectionMode.BrowserRendered;
+    public sealed override SourceCollectionModeType ModeType => SourceCollectionModeType.BrowserRendered;
 
     private protected sealed override Task<CollectedPage> CollectAsync(PageCollectionRequest request, CancellationToken cancellationToken) =>
         collector.CollectAsync(request, cancellationToken);

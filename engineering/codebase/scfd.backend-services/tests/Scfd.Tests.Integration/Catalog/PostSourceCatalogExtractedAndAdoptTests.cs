@@ -64,7 +64,7 @@ public sealed class PostSourceCatalogExtractedAndAdoptTests
             PostStoreTests.Capture(host, "fw", "A fashion week."), Tagged("Fashion week", "A fashion week.", FashionTags)));
         PostHost.Value(await scope.Posts.SaveCaptureAsync(host.PostSourceId, null,
             PostStoreTests.Capture(host, "run", "A marathon."), Tagged("A marathon", "A marathon.", SportsTags)));
-        var into = PostHost.Value(await scope.Delivery.SubscribeAsync(Selector(host, "adopting") with { Backfill = BackfillMode.None }));
+        var into = PostHost.Value(await scope.Delivery.SubscribeAsync(Selector(host, "adopting") with { BackfillModeType = BackfillModeType.None }));
 
         (await host.PullUntilAsync(old.Id, page => page.Data.Count >= 2)).Data.Should().HaveCount(2, "the channel holds both posts");
 
@@ -101,7 +101,7 @@ public sealed class PostSourceCatalogExtractedAndAdoptTests
 
     private static SubscriptionDeclaration Channel(PostHost host) => new()
     {
-        TenantId = host.TenantId, PipelineId = host.PipelineId, Schema = "wow2.event.v1", Backfill = BackfillMode.None,
+        TenantId = host.TenantId, PipelineId = host.PipelineId, Schema = "wow2.event.v1", BackfillModeType = BackfillModeType.None,
     };
 
     private static SubscriptionDeclaration Selector(PostHost host, string name) => new()
@@ -111,7 +111,7 @@ public sealed class PostSourceCatalogExtractedAndAdoptTests
 
     private static PostEnvelope Tagged(string title, string text, string[] tags) => PostStoreTests.Envelope(title, text) with
     {
-        Tags = [.. tags.Select(tag => new PostTag { Tag = tag, Tier = ExtractionTier.SmallModel })],
+        Tags = [.. tags.Select(tag => new PostTag { Tag = tag, TierLevel = ExtractionTierLevel.SmallModel })],
     };
 
     /// <summary>Opens the module again over the host's database with the subscription operations broker.</summary>

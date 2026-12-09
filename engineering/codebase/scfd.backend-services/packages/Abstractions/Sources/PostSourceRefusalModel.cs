@@ -9,7 +9,7 @@ public sealed record PostSourceRefusalModel
     public required DateTimeOffset At { get; init; }
 
     /// <summary>Gets what the host answered.</summary>
-    public required FetchOutcome Outcome { get; init; }
+    public required FetchOutcomeType OutcomeType { get; init; }
 
     /// <summary>Gets the run's last progress message.</summary>
     public string? Message { get; init; }

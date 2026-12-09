@@ -16,7 +16,7 @@ import PostAgePill from './PostAgePill.vue';
 import PostPills from './PostPills.vue';
 import { useScfdConsole, type PostDetails } from './ScfdConsole';
 
-import { type PostSourcePostModel, CaptureFlag, PostState, LinkRole, MediaKind } from '../../contracts';
+import { type PostSourcePostModel, CaptureFlag, PostStatus, LinkRoleType, MediaType } from '../../contracts';
 
 import {
   ageOf,
@@ -99,10 +99,10 @@ const place = computed(() => {
 });
 const postSourceLink = computed(() => {
   const links = post.value?.links.filter((link) => link.postSourceId === props.postSourceId) ?? [];
-  return links.find((link) => link.role === LinkRole.Primary) ?? links[0];
+  return links.find((link) => link.roleType === LinkRoleType.Primary) ?? links[0];
 });
 const gone = computed(
-  () => (postSourceLink.value?.state ?? listed.value?.state ?? post.value?.state) === PostState.Gone,
+  () => (postSourceLink.value?.status ?? listed.value?.status ?? post.value?.status) === PostStatus.Gone,
 );
 const original = computed(() => webUrlOf(postSourceLink.value?.url ?? listed.value?.url));
 /** Why the original cannot be opened, when it cannot. */
@@ -133,7 +133,7 @@ const updatedAt = computed(() =>
 );
 /** The source's image list prefers private copies, including when the post's captured URL is older. */
 const images = computed(() => {
-  const originals = (base.value?.media ?? []).filter((item) => item.kind === MediaKind.Image).map((item) => item.url);
+  const originals = (base.value?.media ?? []).filter((item) => item.type === MediaType.Image).map((item) => item.url);
   const stored = listed.value?.imageUrls ?? [];
   const urls = originals.length
     ? originals.map((url, index) => {
@@ -143,7 +143,7 @@ const images = computed(() => {
     : stored;
   return urls.map(imageSrcOf).filter((url): url is string => !!url);
 });
-const kind = computed(() => base.value?.kind ?? 'post');
+const kind = computed(() => base.value?.type ?? 'post');
 const hasGallery = computed(() => view.value?.shouldShowPhotos !== false && images.value.length > 0);
 const capturedText = computed(() => (view.value?.shouldShowSourceText ? base.value?.text : undefined));
 /** Whether the main column has anything; without it the side panels take the whole width. */

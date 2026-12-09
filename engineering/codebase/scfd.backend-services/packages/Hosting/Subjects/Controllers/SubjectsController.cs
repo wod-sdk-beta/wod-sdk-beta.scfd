@@ -75,7 +75,7 @@ public sealed class SubjectsController(ISender sender, CallerResolver callers) :
         [FromQuery(Name = SubjectRouteConstants.LimitParameter)] int limit = SubjectRouteConstants.DefaultPostsLimit,
         [FromQuery(Name = SubjectRouteConstants.CursorParameter)] string? cursor = null, CancellationToken ct = default)
     {
-        if (!SubjectQueryRules.TryRead<SubjectRole>(role, out var subjectRole))
+        if (!SubjectQueryRules.TryRead<SubjectRoleType>(role, out var subjectRole))
             return this.ToProblem(SubjectQueryRules.UnknownRole());
 
         var resolvedCaller = await callers.ResolveAsync(User, ct);

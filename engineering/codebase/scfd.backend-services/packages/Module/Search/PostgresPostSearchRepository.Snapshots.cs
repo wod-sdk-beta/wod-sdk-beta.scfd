@@ -99,7 +99,7 @@ internal sealed partial class PostgresPostSearchRepository
             return null;
 
         var criteria = StoreJson.Read(reader.GetString(1), new PostSearchCriteria());
-        var method = StoreJson.Read(reader.GetString(2), new PostSearchMethod(PostSearchMode.Text, "weightedFullText", [], []));
+        var method = StoreJson.Read(reader.GetString(2), new PostSearchMethod(PostSearchModeType.Text, "weightedFullText", [], []));
 
         return new(reader.GetGuid(0), criteria, method, reader.GetFieldValue<DateTimeOffset>(3), reader.GetInt32(4),
             reader.GetBoolean(5), reader.GetInt32(6));
@@ -149,7 +149,7 @@ internal sealed partial class PostgresPostSearchRepository
             WHERE {Eligible} {DateFilter(sort)} {(realEstate ? RealEstateMatch : "")}
             ORDER BY saved.position
             LIMIT @limit
-            """, query, query.Mode == PostSearchMode.Ai, IsManualAllowed(query), limit);
+            """, query, query.ModeType == PostSearchModeType.Ai, IsManualAllowed(query), limit);
     }
 
     internal static bool IsManualAllowed(PostSearchCriteria query) => query.IncludePostSourceIds.Count > 0;

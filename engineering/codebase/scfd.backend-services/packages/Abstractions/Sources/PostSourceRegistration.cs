@@ -1,20 +1,15 @@
+using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostSources.Models;
+
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Sources;
 
-/// <summary>Represents the declaration specification of a post source.</summary>
+/// <summary>Represents a post source registration in an SCFD host.</summary>
 public sealed record PostSourceRegistration
 {
+    /// <summary>Gets the source's specification.</summary>
+    public required PostSourceSpec Spec { get; init; }
 
-    /// <summary>Gets the kind of origin the source is.</summary>
-    public required PostSourceFamily Family { get; init; }
-
-    /// <summary>Gets the source's handle within its family.</summary>
-    public required string Handle { get; init; }
-
-    /// <summary>Gets the source's publisher.</summary>
+    /// <summary>Gets the source's publisher identifier.</summary>
     public required Guid PostPublisherId { get; init; }
-
-    /// <summary>Gets the route class the source is read through.</summary>
-    public required PostSourcePosture Posture { get; init; }
 
     /// <summary>Gets the operator's collecting switch.</summary>
     public PostSourcePermission Permission { get; init; } = PostSourcePermission.Open;
@@ -23,19 +18,19 @@ public sealed record PostSourceRegistration
     /// <remarks>Setting this alias to a different value sets the mode to automatic or off.</remarks>
     public bool IsAiAllowed
     {
-        get => ModelProcessing != ModelProcessingMode.Off;
+        get => ModelProcessingModeType != ModelProcessingModeType.Off;
         init
         {
             if (value != IsAiAllowed)
-                ModelProcessing = value ? ModelProcessingMode.Auto : ModelProcessingMode.Off;
+                ModelProcessingModeType = value ? ModelProcessingModeType.Auto : ModelProcessingModeType.Off;
         }
     }
 
     /// <summary>Gets how a model may access the source's posts.</summary>
-    public ModelProcessingMode ModelProcessing { get; init; } = ModelProcessingMode.Auto;
+    public ModelProcessingModeType ModelProcessingModeType { get; init; } = ModelProcessingModeType.Auto;
 
     /// <summary>Gets the source's policy for <c>robots.txt</c>.</summary>
-    public RobotsPolicy RobotsPolicy { get; init; } = RobotsPolicy.Obey;
+    public RobotsPolicyType RobotsPolicyType { get; init; } = RobotsPolicyType.Obey;
 
     /// <summary>Gets the source's proximity score to what it reports.</summary>
     public int Authority { get; init; } = PostSourceConstants.DefaultAuthority;

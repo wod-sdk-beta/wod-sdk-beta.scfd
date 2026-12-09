@@ -64,7 +64,7 @@ public sealed class PostSourceProcessedTests
         var page = PostHost.Value(await overview.QueryPostSourceProcessedAsync(host.PostSourceId, new PostSourceProcessedQuery()));
 
         page.Items.Should().ContainSingle().Which.Should().Match<PostSourceProcessedPostModel>(post => post.PostId == saved.Post.Id
-            && post.Kind == PostKind.Event && post.State == PostState.Live && post.Language == "en" && post.PipelineId == null);
+            && post.Type == PostType.Event && post.Status == PostStatus.Live && post.Language == "en" && post.PipelineId == null);
 
         var source = PostHost.Value(await overview.ListOverviewAsync()).Single(row => row.PostSourceId == host.PostSourceId);
 
@@ -91,7 +91,7 @@ public sealed class PostSourceProcessedTests
         details.Post.PostId.Should().Be(saved.Post.Id);
         details.Evidence.Should().BeEmpty("no extraction ran");
         var pass = details.Passes.Should().ContainSingle().Subject;
-        pass.Should().Match<ProcessedPassModel>(value => value.Pass == ProcessingPass.PostTags && value.Status == ExtractionStatus.Done && value.InferenceId != null
+        pass.Should().Match<ProcessedPassModel>(value => value.PassType == ProcessingPassType.PostTags && value.Status == ExtractionStatus.Done && value.InferenceId != null
             && value.Answer.LatencyMs == 50 && value.Answer.InputTokens == 100 && value.Answer.OutputTokens == 20);
         pass.Attempts.Should().ContainSingle().Which.Should().Match<ProcessedAttemptModel>(attempt => attempt.Id == pass.InferenceId
             && attempt.Outcome == AiOutcome.Succeeded && attempt.LatencyMs == 50 && attempt.Provider == "anthropic");

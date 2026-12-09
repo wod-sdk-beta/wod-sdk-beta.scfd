@@ -61,7 +61,7 @@ const markLines = computed(() => [`Ran ${dateTimeOf(ranAt.value)}`]);
 </script>
 
 <template>
-  <li class="flex min-w-0 items-start gap-3 py-4" v-bind="{ 'data-pass': props.pass.pass }">
+  <li class="flex min-w-0 items-start gap-3 py-4" v-bind="{ 'data-pass': props.pass.passType }">
     <span class="shrink-0" v-bind="{ 'data-pass-brand': '' }">
       <InertPill
         v-if="answer.rule"
@@ -78,7 +78,7 @@ const markLines = computed(() => [`Ran ${dateTimeOf(ranAt.value)}`]);
     </span>
     <div class="grid min-w-0 flex-1 gap-1.5">
       <div class="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
-        <span class="text-sm font-semibold">{{ PassWords[props.pass.pass] ?? props.pass.pass }}</span>
+        <span class="text-sm font-semibold">{{ PassWords[props.pass.passType] ?? props.pass.passType }}</span>
         <span class="text-sm text-muted-foreground">{{ label }}</span>
         <InertPill
           v-if="props.pass.status !== ExtractionStatus.Done"
@@ -91,7 +91,7 @@ const markLines = computed(() => [`Ran ${dateTimeOf(ranAt.value)}`]);
           final attempt {{ calls.number }} of {{ calls.total }}
         </InertPill>
       </div>
-      <p v-if="props.pass.error" class="text-sm break-words text-muted-foreground">{{ props.pass.error }}</p>
+      <p v-if="props.pass.errorType" class="text-sm break-words text-muted-foreground">{{ props.pass.errorType }}</p>
       <dl class="flex flex-wrap gap-x-5 gap-y-1 text-xs">
         <div v-for="figure in figures" :key="figure.label" class="flex gap-1.5">
           <dt class="text-muted-foreground">{{ figure.label }}</dt>

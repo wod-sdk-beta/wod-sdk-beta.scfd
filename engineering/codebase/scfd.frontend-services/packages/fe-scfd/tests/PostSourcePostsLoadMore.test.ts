@@ -34,7 +34,7 @@ const source = (
   name: 'Afisha',
   family: 'site',
   handle: 'afisha.uz',
-  state: 'healthy',
+  status: 'healthy',
   postCount: 120,
   sections: [],
   newPostsDaily: [],
@@ -52,8 +52,8 @@ const source = (
 const post = (id: string): PostSourcePostModel => ({
   postId: id,
   title: 'Concert ' + id,
-  kind: 'event',
-  state: 'live',
+  type: 'event',
+  status: 'live',
   revision: 1,
   firstSeenAt: '2026-11-16T00:00:00Z',
   lastUpdatedAt: '2026-11-16T00:00:00Z',
@@ -150,7 +150,7 @@ describe('Posts load more', () => {
     const { wrapper, scroller, loader } = mountTab();
     await flushPromises();
     expect(rowCount(wrapper)).toBe(30);
-    expect(reads()).toEqual([expect.objectContaining({ limit: 30, search: '', filters: {}, sort: 'posted' })]);
+    expect(reads()).toEqual([expect.objectContaining({ limit: 30, search: '', filters: {}, sortType: 'posted' })]);
     expect(reads()[0]?.cursor).toBeUndefined();
     expect(loader().state.value).toBe('gated');
     expect(isButtonShown(wrapper)).toBe(true);

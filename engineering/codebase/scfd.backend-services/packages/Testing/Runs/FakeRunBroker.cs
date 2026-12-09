@@ -4,6 +4,7 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Pipelines;
 using WoW.Two.Sdk.Beta.Be.Scfd.Registration;
 using WoW.Two.Sdk.Beta.Be.Scfd.Runs;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
+using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostSources.Enums;
 using WoW.Two.Sdk.Beta.Be.Scfd.Steps;
 using WoW.Two.Sdk.Beta.Be.Scfd.Testing.Registration;
 using WoW.Two.Sdk.Beta.Be.Web.Contracts.Paging;
@@ -22,7 +23,7 @@ public sealed class FakeRunBroker(FakeRegistrationBroker registry, TimeProvider?
     private TimeProvider Clock => time ?? TimeProvider.System;
 
     /// <inheritdoc />
-    public async Task<Result<RunModel>> StartAsync(Guid pipelineId, WorkKind kind = WorkKind.Capture, CancellationToken cancellationToken = default)
+    public async Task<Result<RunModel>> StartAsync(Guid pipelineId, WorkType kind = WorkType.Capture, CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
         if (!Enum.IsDefined(kind))
@@ -31,38 +32,38 @@ public sealed class FakeRunBroker(FakeRegistrationBroker registry, TimeProvider?
             return Result<RunModel>.Fail(RegistrationErrors.PipelineNotFound(pipelineId));
         if (await registry.GetPostSourceAsync(pipeline.PostSourceId, cancellationToken) is not Result<PostSourceModel>.Success { Value: var source })
             return Result<RunModel>.Fail(RegistrationErrors.PostSourceNotFound(pipeline.PostSourceId));
-        if (pipeline.State != PipelineState.Active)
+        if (pipeline.Status != PipelineStatus.Active)
             return Result<RunModel>.Fail(AppErrorFactory.Conflict("The pipeline is not active."));
         if (!source.IsTurnedOn)
             return Result<RunModel>.Fail(PostSourceCatalogConstants.TurnedOff());
-        if (source.State != PostSourceState.Active || source.Permission is not (PostSourcePermission.Open or PostSourcePermission.Granted))
+        if (source.Status != PostSourceStatus.Active || source.Permission is not (PostSourcePermission.Open or PostSourcePermission.Granted))
             return Result<RunModel>.Fail(AppErrorFactory.Forbidden("The source is not available for fetching."));
 
         lock (gate)
         {
-            var existing = runs.Values.FirstOrDefault(run => run.PipelineId == pipelineId && run.Kind == kind
+            var existing = runs.Values.FirstOrDefault(run => run.PipelineId == pipelineId && run.Type == kind
                 && run.Status is RunStatus.Queued or RunStatus.Running or RunStatus.Paused);
 
             if (existing is not null)
                 return Result<RunModel>.Ok(existing);
 
             var now = Clock.GetUtcNow();
-            var sameSlot = runs.Values.FirstOrDefault(run => run.PipelineId == pipelineId && run.Kind == kind && run.QueuedAtUtc == now);
+            var sameSlot = runs.Values.FirstOrDefault(run => run.PipelineId == pipelineId && run.Type == kind && run.QueuedAtUtc == now);
 
             if (sameSlot is not null)
                 return Result<RunModel>.Ok(sameSlot);
 
             bool available = source.Family is PostSourceFamily.Site or PostSourceFamily.Page or PostSourceFamily.Structured or PostSourceFamily.Feed or PostSourceFamily.Link
-                && kind is WorkKind.Capture or WorkKind.PostPreviewCapture or WorkKind.Refresh or WorkKind.Sweep or WorkKind.Check or WorkKind.Link;
-            bool empty = kind is WorkKind.Check or WorkKind.Refresh;
+                && kind is WorkType.Capture or WorkType.PostPreviewCapture or WorkType.Refresh or WorkType.Sweep or WorkType.Check or WorkType.Link;
+            bool empty = kind is WorkType.Check or WorkType.Refresh;
             var run = new RunModel
             {
-                Id = Guid.CreateVersion7(now), PipelineId = pipelineId, Kind = kind,
-                Trigger = RunTrigger.Manual,
+                Id = Guid.CreateVersion7(now), PipelineId = pipelineId, Type = kind,
+                TriggerType = RunTriggerType.Manual,
                 Status =!available ? RunStatus.Failed : empty ? RunStatus.Completed : RunStatus.Queued, QueuedAtUtc = now,
                 FinishedAtUtc = !available || empty ? now : null,
-                FetchOutcome = available ? null : FetchOutcome.CapabilityUnavailable,
-                CompletionReason = !available ? RunReason.SourceOutcome : empty ? RunReason.NoItems : null,
+                FetchOutcomeType = available ? null : FetchOutcomeType.CapabilityUnavailable,
+                CompletionReasonType = !available ? RunReasonType.SourceOutcome : empty ? RunReasonType.NoItems : null,
                 Message = available ? null : "No registered adapter offers this work kind.",
             };
             runs[run.Id] = run;
@@ -165,7 +166,7 @@ public sealed class FakeRunBroker(FakeRegistrationBroker registry, TimeProvider?
                 return Task.FromResult(Missing());
 
             if (run.Status is RunStatus.Queued or RunStatus.Running or RunStatus.Paused)
-                runs[runId] = run = run with { Status = RunStatus.Cancelled, FinishedAtUtc = Clock.GetUtcNow(), CompletionReason = RunReason.Cancelled };
+                runs[runId] = run = run with { Status = RunStatus.Cancelled, FinishedAtUtc = Clock.GetUtcNow(), CompletionReasonType = RunReasonType.Cancelled };
 
             return Task.FromResult(Result<RunModel>.Ok(run));
         }
@@ -182,13 +183,13 @@ public sealed class FakeRunBroker(FakeRegistrationBroker registry, TimeProvider?
 
         if (!isPaused && source is Result<PostSourceModel>.Success { Value.IsTurnedOn: false })
             return Result<PipelineModel>.Fail(PostSourceCatalogConstants.TurnedOff());
-        if (pipeline.State is not (PipelineState.Active or PipelineState.Paused)
-            || pipeline.State == PipelineState.Paused && pipeline.PauseReason != PipelinePauseReason.Operator
-            || !isPaused && source is not Result<PostSourceModel>.Success { Value: { State: PostSourceState.Active, Permission: PostSourcePermission.Open or PostSourcePermission.Granted } })
+        if (pipeline.Status is not (PipelineStatus.Active or PipelineStatus.Paused)
+            || pipeline.Status == PipelineStatus.Paused && pipeline.PauseReasonType != PipelinePauseReasonType.Operator
+            || !isPaused && source is not Result<PostSourceModel>.Success { Value: { Status: PostSourceStatus.Active, Permission: PostSourcePermission.Open or PostSourcePermission.Granted } })
             return Result<PipelineModel>.Fail(AppErrorFactory.Conflict("The pipeline cannot change state with its current source permission."));
 
-        return registry.SetPipelineState(pipelineId, isPaused ? PipelineState.Paused : PipelineState.Active,
-            isPaused ? PipelinePauseReason.Operator : null);
+        return registry.SetPipelineState(pipelineId, isPaused ? PipelineStatus.Paused : PipelineStatus.Active,
+            isPaused ? PipelinePauseReasonType.Operator : null);
     }
 
     /// <inheritdoc />
@@ -240,7 +241,7 @@ public sealed class FakeRunBroker(FakeRegistrationBroker registry, TimeProvider?
         lock (gate)
         {
             var refused = runs.Values
-                .Where(run => pipelines.Contains(run.PipelineId) && run.FetchOutcome is { } outcome && Refusals.Contains(outcome))
+                .Where(run => pipelines.Contains(run.PipelineId) && run.FetchOutcomeType is { } outcome && Refusals.Contains(outcome))
                 .OrderByDescending(run => run.QueuedAtUtc).ThenByDescending(run => run.Id).FirstOrDefault();
             return new PostSourceHealthModel
             {
@@ -249,17 +250,17 @@ public sealed class FakeRunBroker(FakeRegistrationBroker registry, TimeProvider?
                 ConsecutiveFailures = 0,
                 LastRefusal = refused is null ? null : new PostSourceRefusalModel
                 {
-                    At = refused.FinishedAtUtc ?? refused.QueuedAtUtc, Outcome = refused.FetchOutcome!.Value, Message = refused.Message,
+                    At = refused.FinishedAtUtc ?? refused.QueuedAtUtc, OutcomeType = refused.FetchOutcomeType!.Value, Message = refused.Message,
                 },
             };
         }
     }
 
     /// <summary>Gets the fetch outcomes that count as a refusal or a challenge.</summary>
-    internal static IReadOnlySet<FetchOutcome> Refusals { get; } = new HashSet<FetchOutcome>
+    internal static IReadOnlySet<FetchOutcomeType> Refusals { get; } = new HashSet<FetchOutcomeType>
     {
-        FetchOutcome.Challenge, FetchOutcome.WaitingRoom, FetchOutcome.Blocked, FetchOutcome.RateLimited,
-        FetchOutcome.RobotsDisallowed, FetchOutcome.Restricted, FetchOutcome.LoginRequired,
+        FetchOutcomeType.Challenge, FetchOutcomeType.WaitingRoom, FetchOutcomeType.Blocked, FetchOutcomeType.RateLimited,
+        FetchOutcomeType.RobotsDisallowed, FetchOutcomeType.Restricted, FetchOutcomeType.LoginRequired,
     };
 
     private static Result<RunModel> Missing() => Result<RunModel>.Fail(AppErrorFactory.NotFound("The run was not found."));

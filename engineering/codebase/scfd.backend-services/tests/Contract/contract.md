@@ -24,8 +24,8 @@ Golden pages of SCFD's pull wire. `wow2.event.v1/` holds `GET api/subscriptions/
   deadline. `10-unmatched` is a delivered post whose next revision the filter rejects: `post.new`, then
   `post.unmatched` at revision 2 carrying that revision. `11-estimated` is an undated show through the AI passes,
   answered by the scripted caller: `post.new` without `starts`, the tags' revision (no `kind` yet), the `extract-event`
-  revision with `starts.certainty=estimated` at month precision (kind `runway`, the answer's format), and a later
-  capture stating the day as `starts.certainty=stated`. Every `starts` and `ends` carries `certainty` since S17.
+  revision with `starts.certaintyType=estimated` at month precision (kind `runway`, the answer's format), and a later
+  capture stating the day as `starts.certaintyType=stated`. Every `starts` and `ends` carries `certaintyType` since S17.
 - `06-event-kind` carries the top-level `kind`: four posts whose kind the test sets, `runway` twice and none twice; case
   11 has the `extract-event` pass write one. It replaced `06-classification` on 2026-11-30, when the relevance verdict
   left SCFD: no page carries `classification`, and a tags-only revision has `kind: null` where it had the subject type
@@ -70,6 +70,12 @@ The rule for `wow2.post.v1` and `wow2.event.v1`, the schemas these pages pin:
 
 `wow2.event.v1` (the pages' git history before 2026-11-30 lives under `harvest.backend-services/tests/Contract`):
 
+- 2026-12-09: enum-valued keys take the name of their enum member. On the pages: a subscription's `kind` is `type`, `mode` is
+  `modeType`, `backfill` is `backfillModeType` and `state` is `status`; a link's `kind` is `type`, `role` is `roleType`, `state` is
+  `status` and `lastCheckOutcome` is `lastCheckOutcomeType`; a media item's, mention's and similar nested `kind` is `type`;
+  `starts`/`ends` `precision` is `precisionLevel` and `certainty` is `certaintyType`; a selector match's `verdict` is `verdictType`.
+  The event record's own `kind` (the event kind, a string) stays. Breaking. Move: the Events golden copy and every reader of
+  these keys; the `fe-scfd` `./contracts` mirror moved with it.
 - 2026-12-06: `isAiWanted` is gone from the subscription: nothing ever stored or read it, so every answer held `false`.
   `subscription.json` and `selector/subscription.json` drop it. Breaking. Move: the Events golden copy. No other consumer
   code reads the key, and the `fe-scfd` `./contracts` mirror never had it.
@@ -114,7 +120,7 @@ The rule for `wow2.post.v1` and `wow2.event.v1`, the schemas these pages pin:
 ## `wow2.event.v1/selector/`
 
 Golden pages of a selector subscription, the same `GET api/subscriptions/{id}/events` wire with `match` on each event and the
-payload's top-level `context`. Files: `subscription.json` (the subscription's own `GET`: `kind`, `name`, `selector`,
+payload's top-level `context`. Files: `subscription.json` (the subscription's own `GET`: `type`, `name`, `selector`,
 `selectorVersion`), `01-match.json`, `02-change.json` and `manifest.json` (`sha256` and case names per file, names relative
 to the folder). The existing channel files keep their bytes; Events copies the folder with them.
 
@@ -125,7 +131,7 @@ to the folder). The existing channel files keep their bytes; Events copies the f
   `domains [style-fashion]`, one include ref to the container's post publisher with context `{"defaultKind":"exhibition"}`;
   one container, one publisher, one source.
 - `01-match`: an event post the model tagged `type:event` and `domain:style-fashion/high-fashion` (with its ancestor, as
-  the tags overlay writes it) arrives as `post.new`, reason `ingest`, `match {selectorVersion 1, verdict match, clauses
+  the tags overlay writes it) arrives as `post.new`, reason `ingest`, `match {selectorVersion 1, verdictType match, clauses
   [type:event, domain:style-fashion]}`, and `data.context` is `{catalog, defaultKind}`.
 - `02-change`: the selector is replaced by one that adds `excludeDomains [style-fashion/high-fashion]`; the change re-judges the
   post the log holds on the same cursor, so it arrives as `post.unmatched`, reason `resync`, `match {2, noMatch,

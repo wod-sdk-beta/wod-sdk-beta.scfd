@@ -38,7 +38,7 @@ public sealed class PostSourceRunPagesTests
         // Five runs share each queue time, so ties fall within a pipeline as well as across them. Every seventh run failed;
         // every eleventh stopped partway, at its page limit (no attention) or its request budget (attention).
         await host.ExecuteAsync("""
-            INSERT INTO scfd.runs(id,pipeline_id,kind,trigger,scheduled_for,queued_at,status,completion_reason,finished_at)
+            INSERT INTO scfd.runs(id,pipeline_id,type,trigger_type,scheduled_for,queued_at,status,completion_reason_type,finished_at)
             SELECT gen_random_uuid(), (@pipelines)[1 + n % 3], 'capture', 'schedule',
                    @newest - make_interval(secs => n), @newest - make_interval(secs => n / 5),
                    CASE WHEN n % 7 = 0 THEN 'failed' WHEN n % 11 = 0 THEN 'partial' ELSE 'completed' END,

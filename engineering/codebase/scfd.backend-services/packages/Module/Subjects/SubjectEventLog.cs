@@ -78,13 +78,13 @@ internal static class SubjectEventLog
 
         if (before is not null)
         {
-            var changed = new List<SubjectEventUpdate>();
+            var changed = new List<SubjectEventUpdateType>();
             if (before.Status != subject.Status)
-                changed.Add(SubjectEventUpdate.Status);
+                changed.Add(SubjectEventUpdateType.Status);
             if (before.Cadence != subject.Cadence)
-                changed.Add(SubjectEventUpdate.Cadence);
+                changed.Add(SubjectEventUpdateType.Cadence);
             if (!JsonNode.DeepEquals(before.Price, Price(subject)))
-                changed.Add(SubjectEventUpdate.Price);
+                changed.Add(SubjectEventUpdateType.Price);
             if (changed.Count > 0)
                 events.Add(Event(SubjectEventType.SubjectUpdated, subject, postId, at, changes: changed));
         }
@@ -116,7 +116,7 @@ internal static class SubjectEventLog
     /// <summary>Returns an occurrence as the contract shows it.</summary>
     internal static OccurrenceModel Model(OccurrenceEntity row) => new()
     {
-        Id = row.Id, Label = row.Label, Starts = row.Starts, Ends = row.Ends, Precision = SubjectJson.Read<DatePrecision>(row.Precision), Certainty = SubjectJson.Read<DateCertainty>(row.Certainty),
+        Id = row.Id, Label = row.Label, Starts = row.Starts, Ends = row.Ends, PrecisionLevel = SubjectJson.Read<DatePrecisionLevel>(row.Precision), CertaintyType = SubjectJson.Read<DateCertaintyType>(row.Certainty),
         IsPredicted = row.IsPredicted, Status = row.Status, Place = Place(row.Place),
     };
 
@@ -134,15 +134,15 @@ internal static class SubjectEventLog
     }
 
     /// <summary>Names what moved between two states of one occurrence: <c>dates</c>, <c>status</c>, <c>place</c>.</summary>
-    internal static List<SubjectEventUpdate> Updates(OccurrenceModel old, OccurrenceModel now)
+    internal static List<SubjectEventUpdateType> Updates(OccurrenceModel old, OccurrenceModel now)
     {
-        var changes = new List<SubjectEventUpdate>();
-        if (old.Starts != now.Starts || old.Ends != now.Ends || old.Precision != now.Precision || old.Certainty != now.Certainty)
-            changes.Add(SubjectEventUpdate.Dates);
+        var changes = new List<SubjectEventUpdateType>();
+        if (old.Starts != now.Starts || old.Ends != now.Ends || old.PrecisionLevel != now.PrecisionLevel || old.CertaintyType != now.CertaintyType)
+            changes.Add(SubjectEventUpdateType.Dates);
         if (old.Status != now.Status)
-            changes.Add(SubjectEventUpdate.Status);
+            changes.Add(SubjectEventUpdateType.Status);
         if (old.Place != now.Place)
-            changes.Add(SubjectEventUpdate.Place);
+            changes.Add(SubjectEventUpdateType.Place);
 
         return changes;
     }
@@ -153,9 +153,9 @@ internal static class SubjectEventLog
     };
 
     private static SubjectEventEntity Event(SubjectEventType type, SubjectEntity subject, Guid? postId, DateTimeOffset at, OccurrenceModel? occurrence = null,
-        OccurrenceModel? previous = null, IReadOnlyList<SubjectEventUpdate>? changes = null, Guid? related = null, Guid? replaces = null)
+        OccurrenceModel? previous = null, IReadOnlyList<SubjectEventUpdateType>? changes = null, Guid? related = null, Guid? replaces = null)
     {
-        var payload = new JsonObject { ["name"] = subject.Name, ["status"] = SubjectJson.Wire(subject.Status), ["cadence"] = subject.Cadence };
+        var payload = new JsonObject { ["name"] = subject.Name, ["status"] = SubjectJson.Wire(subject.Status), ["cadenceType"] = subject.Cadence };
         if (occurrence is not null)
             payload["occurrence"] = JsonSerializer.SerializeToNode(occurrence, SubjectJson.Options);
         if (previous is not null)

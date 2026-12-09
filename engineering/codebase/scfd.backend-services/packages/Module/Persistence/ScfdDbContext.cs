@@ -2,10 +2,12 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module.Persistence.Entities;
+using WoW.Two.Sdk.Beta.Be.Scfd.Module.Sources.Entities;
 using WoW.Two.Sdk.Beta.Be.Scfd.Pipelines;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
-using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostPublishers;
+using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostPublishers.Constants;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostPublishers.Entities;
+using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostSources.Constants;
 using WoW.Two.Sdk.Beta.Be.Scfd.Tenants;
 
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Persistence;
@@ -65,9 +67,11 @@ internal sealed class ScfdDbContext(DbContextOptions<ScfdDbContext> options) : D
         publisher.Property(row => row.Name).HasMaxLength(PostPublisherConstants.MaxNameLength);
         publisher.Property(row => row.Description).HasMaxLength(PostPublisherConstants.MaxDescriptionLength);
 
-        var source = modelBuilder.Entity<PostSourceEntity>().ToTable(PostSourceEntity.TableName);
+        var source = modelBuilder.Entity<PostSourceEntity>().ToTable("post_sources");
         source.HasKey(row => row.Id);
-        source.Property(row => row.ModelProcessing).HasConversion(Text<ModelProcessingMode>());
+        source.Property(row => row.Handle).HasMaxLength(PostSourceConstants.MaxHandleLength);
+        source.Property(row => row.Name).HasColumnName("display_name").HasMaxLength(PostSourceSpecConstants.MaxNameLength);
+        source.Property(row => row.ModelProcessingModeType).HasConversion(Text<ModelProcessingModeType>());
         Jsonb(source.Property(row => row.CapabilityPolicy));
 
         var catalog = modelBuilder.Entity<CatalogRecordEntity>().ToTable(CatalogRecordEntity.TableName);
@@ -77,22 +81,22 @@ internal sealed class ScfdDbContext(DbContextOptions<ScfdDbContext> options) : D
         pipeline.HasKey(row => row.Id);
         pipeline.Property(row => row.PostSourceId).HasColumnName("post_source_id");
         pipeline.HasOne<PostSourceEntity>().WithMany().HasForeignKey(row => row.PostSourceId);
-        pipeline.Property(row => row.State).HasConversion(Text<PipelineState>());
-        pipeline.Property(row => row.PauseReason).HasConversion(Text<PipelinePauseReason>());
-        pipeline.Property(row => row.AiMode).HasConversion(Text<AiMode>());
+        pipeline.Property(row => row.Status).HasConversion(Text<PipelineStatus>());
+        pipeline.Property(row => row.PauseReasonType).HasConversion(Text<PipelinePauseReasonType>());
+        pipeline.Property(row => row.AiModeType).HasConversion(Text<AiModeType>());
         Jsonb(pipeline.Property(row => row.Scope));
         Jsonb(pipeline.Property(row => row.Limits));
         Jsonb(pipeline.Property(row => row.StepOverrides));
 
         var schedule = modelBuilder.Entity<ScheduleEntity>().ToTable(ScheduleEntity.TableName);
         schedule.HasKey(row => row.Id);
-        schedule.Property(row => row.Kind).HasConversion(Text<WorkKind>());
-        schedule.Property(row => row.Mode).HasConversion(Text<ScheduleMode>());
+        schedule.Property(row => row.Type).HasConversion(Text<WorkType>());
+        schedule.Property(row => row.ModeType).HasConversion(Text<ScheduleModeType>());
         schedule.Property(row => row.StageOptions).HasColumnType("jsonb");
 
         var tenant = modelBuilder.Entity<TenantEntity>().ToTable(TenantEntity.TableName);
         tenant.HasKey(row => row.Id);
-        tenant.Property(row => row.State).HasConversion(Text<TenantState>());
+        tenant.Property(row => row.Status).HasConversion(Text<TenantStatus>());
 
         var key = modelBuilder.Entity<ApiKeyEntity>().ToTable(ApiKeyEntity.TableName);
         key.HasKey(row => row.Id);

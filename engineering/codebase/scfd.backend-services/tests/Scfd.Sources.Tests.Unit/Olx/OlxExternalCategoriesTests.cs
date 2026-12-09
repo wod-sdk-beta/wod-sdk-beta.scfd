@@ -1,6 +1,7 @@
 using System.Reflection;
 using AwesomeAssertions;
-using WoW.Two.Sdk.Beta.Be.Scfd.Sources.Categories;
+using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostSourceCategories;
+using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostSourceCategories.Enums;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources.Olx;
 
 namespace Scfd.Sources.Tests.Unit.Olx;
@@ -20,7 +21,7 @@ public sealed class OlxExternalCategoriesTests
     public void Constants_ShouldNameTheOlxExternalLayer()
     {
         Constants().Should().NotBeEmpty().And.OnlyContain(
-            constant => constant.Source == "olx-uz" && constant.Layer == CategoryLayer.External);
+            constant => constant.Source == "olx_uz_website" && constant.LayerType == CategoryLayerType.External);
     }
 
     [Fact]

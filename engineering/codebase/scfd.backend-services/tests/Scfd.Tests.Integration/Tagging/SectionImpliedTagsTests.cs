@@ -24,6 +24,7 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Sources.Readers;
 using WoW.Two.Sdk.Beta.Be.Scfd.Registration;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources.Enums;
+using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostSources.Enums;
 using WoW.Two.Sdk.Beta.Be.Scfd.Steps;
 using Capture = WoW.Two.Sdk.Beta.Be.Scfd.Sources.Readers.Capture;
 
@@ -57,14 +58,14 @@ public sealed class SectionImpliedTagsTests
         var post = saved.Post;
         post.Revision.Should().Be(1, "the rule tags are part of the write that creates the post");
         post.Base.Tags.Select(tag => tag.Tag).Should().Equal("type:listing", "domain:real-estate/apartments", "domain:real-estate");
-        post.Base.Tags.Should().OnlyContain(tag => tag.Tier == ExtractionTier.Rules && tag.Version == "section-implied@1" && tag.Score == null);
+        post.Base.Tags.Should().OnlyContain(tag => tag.TierLevel == ExtractionTierLevel.Rules && tag.Version == "section-implied@1" && tag.Score == null);
         post.Base.Extras.Keys.Should().NotContain("postTags", "a rule writes no English title");
-        post.Base.EventKind.Should().BeNull("a listing has no event kind");
+        post.Base.FormatType.Should().BeNull("a listing has no event kind");
 
         (await WorkAsync(host, post.Id, "post-tags")).Should().Be(0, "no tagging call is queued");
         (await WorkAsync(host, post.Id, "extract-listing")).Should().Be(1, "extraction is queued on the write");
         (await host.ScalarAsync<string>("""
-            SELECT status || '|' || subject_type || '|' || (domains->0->>'node') || '|' || (domains->0->>'primary') || '|' || timeframe || '|'
+            SELECT status || '|' || subject_type || '|' || (domains->0->>'node') || '|' || (domains->0->>'primary') || '|' || timeframe_type || '|'
                 || (model IS NULL) || '|' || (prompt_version IS NULL) || '|' || (inference_id IS NULL) || '|' || (title_en IS NULL)
                 || '|' || (topics = '{}') || '|' || prompt_hash || '|' || revision
             FROM scfd.post_tags WHERE post_id=@post
@@ -104,7 +105,7 @@ public sealed class SectionImpliedTagsTests
     public async Task Write_ShouldTagInCodeButQueueNothing_UnderManual_AndLetANamedRunExtract()
     {
         await using var host = await StartAsync();
-        var olx = await OlxAsync(host, ModelProcessingMode.Manual);
+        var olx = await OlxAsync(host, ModelProcessingModeType.Manual);
 
         var saved = await olx.SaveAsync(await olx.PipelineAsync(ApartmentsUrl), "IDmanu", Title, Text);
 
@@ -125,7 +126,7 @@ public sealed class SectionImpliedTagsTests
     public async Task Write_ShouldTagInCodeButQueueNothing_UnderOff_AndRefuseANamedRun()
     {
         await using var host = await StartAsync();
-        var olx = await OlxAsync(host, ModelProcessingMode.Off);
+        var olx = await OlxAsync(host, ModelProcessingModeType.Off);
 
         var saved = await olx.SaveAsync(await olx.PipelineAsync(ApartmentsUrl), "IDoff0", Title, Text);
 
@@ -275,7 +276,7 @@ public sealed class SectionImpliedTagsTests
         delivered.Select(item => item.Type).Should().Equal(DeliveryEventType.PostNew);
         delivered[0].PostId.Should().Be(saved.Post.Id);
         delivered[0].Match.Should().NotBeNull();
-        delivered[0].Match!.Verdict.Should().Be(SelectorVerdict.Match, "the rule's tags are an answer the selector reads");
+        delivered[0].Match!.VerdictType.Should().Be(SelectorVerdictType.Match, "the rule's tags are an answer the selector reads");
         delivered[0].Match!.Clauses.Should().Equal("type:listing");
         Events(await PullAsync(host, events.Id)).Should().BeEmpty("the ad is judged a listing, not an event");
         (await host.ScalarAsync<long>("SELECT count(*) FROM scfd.subscription_event WHERE subscription_id=@subscription",
@@ -291,7 +292,7 @@ public sealed class SectionImpliedTagsTests
         var saved = await olx.SaveAsync(await olx.PipelineAsync(ApartmentsUrl), "IDnowt", Title, Text);
 
         saved.Post.Base.Tags.Select(tag => tag.Tag).Should().Equal("type:listing", "domain:real-estate/apartments", "domain:real-estate");
-        saved.Post.Base.Tags.Should().OnlyContain(tag => tag.Tier == ExtractionTier.Rules);
+        saved.Post.Base.Tags.Should().OnlyContain(tag => tag.TierLevel == ExtractionTierLevel.Rules);
         (await WorkAsync(host, saved.Post.Id, "post-tags")).Should().Be(0);
         (await WorkAsync(host, saved.Post.Id, "extract-listing")).Should().Be(0, "no demand wants listing + real-estate");
         (await host.ScalarAsync<long>("SELECT count(*) FROM scfd.post_work WHERE post_id=@post", ("post", saved.Post.Id))).Should().Be(0);
@@ -320,7 +321,7 @@ public sealed class SectionImpliedTagsTests
         var pipeline = await olx.PipelineAsync(ApartmentsUrl);
         var holder = await SubscribeAsync(host, pipeline);
         var saved = await olx.SaveAsync(pipeline, "IDdone", Title, Text);
-        var late = await SubscribeAsync(host, pipeline, BackfillMode.None);
+        var late = await SubscribeAsync(host, pipeline, BackfillModeType.None);
         host.Caller.Enqueue(ScriptedAiModelCaller.Answer(PostExtractionTests.ListingAnswer()));
 
         (await PostExtractionTests.Extraction(host).ProcessDueAsync()).Should().Be(1);
@@ -340,7 +341,7 @@ public sealed class SectionImpliedTagsTests
         ai.GetProperty("costMicroUsd").GetInt64().Should().BeGreaterThanOrEqualTo(0);
         ai.GetProperty("revision").GetInt32().Should().Be(1, "the revision the answer read");
         ai.GetProperty("answer").GetProperty("price").GetProperty("amount").GetDecimal().Should().Be(500m);
-        ai.GetProperty("answer").GetProperty("propertyKind").GetString().Should().Be("apartment");
+        ai.GetProperty("answer").GetProperty("propertyType").GetString().Should().Be("apartment");
         ai.GetProperty("flags").ValueKind.Should().Be(JsonValueKind.Array);
         ai.GetRawText().Should().NotContain("phone").And.NotContain("contacts").And.NotContain("sellerName");
         events[1].Data!.Value.GetProperty("base").GetProperty("tags").GetArrayLength().Should().Be(3);
@@ -423,22 +424,24 @@ public sealed class SectionImpliedTagsTests
         return host;
     }
 
-    private static async Task<Olx> OlxAsync(TagsHost host, ModelProcessingMode mode = ModelProcessingMode.Auto)
+    private static async Task<Olx> OlxAsync(TagsHost host, ModelProcessingModeType mode = ModelProcessingModeType.Auto)
     {
         var source = PostHost.Value(await host.Registry.Declarer().DeclarePostSourceAsync(new PostSourceRegistration
         {
-            Family = PostSourceFamily.Site, PostPublisherId = await host.Registry.Declarer().PublisherIdAsync("olx.uz"), Handle = "olx.uz",
-            Posture = PostSourcePosture.OwnFetch, Authority = 50, CheckPolicy = "web-direct",
-            ModelProcessing = mode,
+            Spec = PostSourceSpecs.FromLegacy(PostSourceFamily.Site, "olx.uz"),
+            PostPublisherId = await host.Registry.Declarer().PublisherIdAsync("olx.uz"),
+            Authority = 50,
+            CheckPolicy = "web-direct",
+            ModelProcessingModeType = mode,
         }));
 
         return new Olx(host, source.Id);
     }
 
-    private static async Task<Guid> SubscribeAsync(TagsHost host, Guid pipeline, BackfillMode backfill = BackfillMode.Live, string? filterKey = null) =>
+    private static async Task<Guid> SubscribeAsync(TagsHost host, Guid pipeline, BackfillModeType backfill = BackfillModeType.Live, string? filterKey = null) =>
         PostHost.Value(await host.Delivery.SubscribeAsync(new SubscriptionDeclaration
         {
-            TenantId = host.TenantId, PipelineId = pipeline, Backfill = backfill, FilterKey = filterKey,
+            TenantId = host.TenantId, PipelineId = pipeline, BackfillModeType = backfill, FilterKey = filterKey,
         })).Id;
 
     /// <summary>Pulls a subscription's page, waiting up to five seconds for <paramref name="expected"/> events: a pull reads below the
@@ -475,7 +478,7 @@ public sealed class SectionImpliedTagsTests
             var run = Guid.CreateVersion7(Host.Clock.GetUtcNow());
             await Host.ScalarAsync<long>("""
                 WITH run AS (
-                    INSERT INTO scfd.runs(id,pipeline_id,kind,trigger,scheduled_for,status,queued_at,started_at)
+                    INSERT INTO scfd.runs(id,pipeline_id,type,trigger_type,scheduled_for,status,queued_at,started_at)
                     SELECT @run,id,'capture','manual',@now,'completed',@now,@now FROM scfd.pipelines WHERE id=@pipeline RETURNING 1)
                 SELECT count(*) FROM run
                 """, ("run", run), ("now", Host.Clock.GetUtcNow()), ("pipeline", pipeline));
@@ -487,7 +490,7 @@ public sealed class SectionImpliedTagsTests
             };
             var envelope = new PostEnvelope
             {
-                Kind = PostKind.Listing, Title = title, Text = text, Language = new PostLanguage { Code = "uz" },
+                Type = PostType.Listing, Title = title, Text = text, Language = new PostLanguage { Code = "uz" },
                 Extraction = new ExtractionStamp { NormVersion = "test@1", RulesVersion = "test@1" },
             };
 
@@ -502,7 +505,7 @@ public sealed class SectionImpliedTagsTests
 
         public string Key => FilterKey;
 
-        public bool IsMatch(PostEnvelope envelope) => envelope.Kind == PostKind.Listing;
+        public bool IsMatch(PostEnvelope envelope) => envelope.Type == PostType.Listing;
 
         public bool ShouldIgnoreTagOnlyUpdate => true;
     }
@@ -511,7 +514,7 @@ public sealed class SectionImpliedTagsTests
     /// implies none, and one names a taxonomy node that does not exist.</summary>
     private sealed class OlxCatalog : ISourceAdapter, IPostSourceSectionCatalog
     {
-        public string Key => "olx-uz";
+        public string Key => "olx_uz_website";
 
         public PostSourceFamily Family => PostSourceFamily.Site;
 
@@ -519,7 +522,7 @@ public sealed class SectionImpliedTagsTests
 
         public AdapterDescriptor Describe(PostSourceModel source) => new()
         {
-            SourceUrl = "https://www.olx.uz/", HostKey = "www.olx.uz", Steps = [], Plans = new Dictionary<WorkKind, IReadOnlyList<string>>(),
+            SourceUrl = "https://www.olx.uz/", HostKey = "www.olx.uz", Steps = [], Plans = new Dictionary<WorkType, IReadOnlyList<string>>(),
         };
 
         public IReadOnlyList<PostSourceSectionDefinition> Sections(PostSourceModel source) =>

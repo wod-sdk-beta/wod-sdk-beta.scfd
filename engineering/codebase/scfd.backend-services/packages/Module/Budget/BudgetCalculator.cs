@@ -26,14 +26,14 @@ internal static class BudgetCalculator
     /// <param name="spentMicroUsd">The spend in the window.</param>
     /// <param name="limitMicroUsd">The hard cap, or none.</param>
     /// <param name="softMicroUsd">The soft threshold, or none.</param>
-    internal static BudgetState Classify(long spentMicroUsd, long? limitMicroUsd, long? softMicroUsd)
+    internal static BudgetStatus Classify(long spentMicroUsd, long? limitMicroUsd, long? softMicroUsd)
     {
         if (limitMicroUsd is not { } limit)
-            return BudgetState.Off;
+            return BudgetStatus.Off;
         if (spentMicroUsd >= limit)
-            return BudgetState.Hard;
+            return BudgetStatus.Hard;
 
-        return softMicroUsd is { } soft && spentMicroUsd >= soft ? BudgetState.Soft : BudgetState.Open;
+        return softMicroUsd is { } soft && spentMicroUsd >= soft ? BudgetStatus.Soft : BudgetStatus.Open;
     }
 
     /// <summary>Projects the spend of the whole monthly window at the pace so far: spent over elapsed, times the window's length.</summary>
@@ -78,7 +78,7 @@ internal static class BudgetCalculator
         long? soft = limit is { } cap ? (long)Math.Round(cap * options.SoftShare, MidpointRounding.AwayFromZero) : null;
         return new BudgetReading
         {
-            State = Classify(spent, limit, soft), WindowStartUtc = window.Start, WindowEndUtc = window.End, LimitMicroUsd = limit,
+            Status = Classify(spent, limit, soft), WindowStartUtc = window.Start, WindowEndUtc = window.End, LimitMicroUsd = limit,
             SoftMicroUsd = soft, SpentMicroUsd = spent, ProjectedMicroUsd = Projection(spent, window, now), ReadAtUtc = now, Rows = rows,
         };
     }

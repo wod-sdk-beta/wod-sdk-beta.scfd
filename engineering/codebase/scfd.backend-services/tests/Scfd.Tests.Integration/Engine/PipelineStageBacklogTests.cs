@@ -31,15 +31,15 @@ public sealed class PipelineStageBacklogTests
 
         var stages = await scope.ServiceProvider.GetRequiredService<PipelineStages>().ListAsync(pipeline, source, CancellationToken.None);
 
-        stages.Single(stage => stage.Kind == WorkKind.PostFollowUpCapture).Should()
+        stages.Single(stage => stage.Type == WorkType.PostFollowUpCapture).Should()
             .Match<PipelineStageModel>(stage => stage.Pending == 3 && stage.Failed == 2);
-        stages.Where(stage => stage.Kind != WorkKind.PostFollowUpCapture).Should().OnlyContain(stage => stage.Failed == null);
+        stages.Where(stage => stage.Type != WorkType.PostFollowUpCapture).Should().OnlyContain(stage => stage.Failed == null);
 
         var summary = EngineHost.Data(await scope.ServiceProvider.GetRequiredService<IPostSourceOverviewBroker>().GetSummaryAsync(source.Id));
 
-        summary.Sections.Single(section => section.PipelineId == registration.PipelineId).Stages.Single(stage => stage.Kind == WorkKind.PostFollowUpCapture).Should()
+        summary.Sections.Single(section => section.PipelineId == registration.PipelineId).Stages.Single(stage => stage.Type == WorkType.PostFollowUpCapture).Should()
             .Match<PostSourceStageSummaryModel>(stage => stage.Pending == 3 && stage.Failed == 2);
-        summary.Attention.Should().ContainSingle(item => item.Kind == PostSourceAttentionKind.Backlog && item.PipelineId == registration.PipelineId).Which.Count.Should().Be(5);
+        summary.Attention.Should().ContainSingle(item => item.Type == PostSourceAttentionType.Backlog && item.PipelineId == registration.PipelineId).Which.Count.Should().Be(5);
     }
 
     private static async Task SeedAsync(EngineHost host, PipelineModel pipeline, params (string State, bool IsParked)[] rows)

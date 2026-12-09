@@ -6,7 +6,7 @@ export type { PostProcessingModel } from './PostProcessingModel';
 export type { ApiKeyModel, TenantModel } from './TenantModel';
 export type { PostSourceModel } from './PostSourceModel';
 export type { PostSourceCapabilitiesModel } from './PostSourceCapabilitiesModel';
-export { PostSourceReadiness, PostSourceScopeSchemaId } from './PostSourceCapabilitiesModel';
+export { PostSourceReadinessType, PostSourceScopeSchemaId } from './PostSourceCapabilitiesModel';
 export type { PostSourceImagePolicy, PostSourceImagePreset } from './PostSourceImagePolicy';
 export {
   type PostSourceFilteredPage,
@@ -17,7 +17,7 @@ export {
   type PostSourcePostFilters,
   type PostSourcePostPage,
   type PostSourcePostQuery,
-  PostSourcePostSort,
+  PostSourcePostSortType,
 } from './PostSourcePostQuery';
 export { PostSourcePostFilterKeys, PostSourcePostSearchMaxLength, PostSourcePostSorts } from './PostSourcePostQuery';
 export * from './PostSourceOverviewModel';
@@ -33,12 +33,12 @@ export type {
 export { RegistrationRouteConstants } from './RegistrationRouteConstants';
 export { ApiKeyConstants, ScfdScopeConstants } from './ScfdScopeConstants';
 export {
-  DiscoveryWalk,
+  DiscoveryWalkType,
   PipelineStageKind,
   type PipelineStageOptions,
   type PipelineStageModel,
   type PipelineDiscoveryModel,
-  DiscoveryState,
+  DiscoveryStatus,
   OperationResultStatus,
   type RunAttemptModel,
   type RunOperationModel,

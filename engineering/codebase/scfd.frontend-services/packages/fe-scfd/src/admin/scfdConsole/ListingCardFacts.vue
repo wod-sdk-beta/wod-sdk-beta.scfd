@@ -45,14 +45,14 @@ const CurrencyIcons: Readonly<Record<string, IconAdapter>> = {
   UZS: SomIcon,
 };
 
-const price = computed(() => cardPriceOf(props.listing.price, props.listing.period));
+const price = computed(() => cardPriceOf(props.listing.price, props.listing.periodType));
 const currencyIcon = computed(() =>
   price.value?.kind === CardPriceKind.Amount ? CurrencyIcons[price.value.currency] : undefined,
 );
 const facts = computed(() => (props.processed ? factsOf(props.listing) : []));
 const places = computed(() => (props.processed ? placePillsOf(props.listing) : []));
 const mapQuery = computed(() => (props.processed ? placeOfListing(props.listing) : ''));
-const rowOffer = computed(() => !props.onImage && props.processed && listingOfferOf(props.listing.transaction));
+const rowOffer = computed(() => !props.onImage && props.processed && listingOfferOf(props.listing.transactionType));
 const rowCategory = computed(() => !props.onImage && !props.processed);
 </script>
 
@@ -86,7 +86,7 @@ const rowCategory = computed(() => !props.onImage && !props.processed);
         </span>
         <template v-else>{{ price.title }}</template>
       </InertPill>
-      <ListingOfferPill v-if="rowOffer" :transaction="props.listing.transaction" :variant="props.variant" />
+      <ListingOfferPill v-if="rowOffer" :transaction="props.listing.transactionType" :variant="props.variant" />
       <InertPill
         v-if="rowCategory"
         :variant="props.variant"

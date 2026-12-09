@@ -33,7 +33,7 @@ public sealed record EtagiSourceFields
     /// <summary>Gets the canonical ad URL.</summary>
     [MaxLength(UrlLimit)] public required string Url { get; init; }
     /// <summary>Gets the language the page was rendered in, when known.</summary>
-    public EtagiLocale? Locale { get; init; }
+    public EtagiLocaleType? LocaleType { get; init; }
     /// <summary>Gets the ad title shown on the page, else the page's <c>title</c>.</summary>
     [MaxLength(TitleLimit)] public required string Title { get; init; }
     /// <summary>Gets the page's <c>title</c> element.</summary>
@@ -43,7 +43,7 @@ public sealed record EtagiSourceFields
     /// <summary>Gets the ad's status, such as <c>active</c>.</summary>
     [MaxLength(LabelLimit)] public string? Status { get; init; }
     /// <summary>Gets the deal type (<c>action_sl</c>).</summary>
-    public required EtagiTransaction Transaction { get; init; }
+    public required EtagiTransactionType TransactionType { get; init; }
     /// <summary>Gets the realty class (<c>class</c>); the reader keeps <c>flats</c> only.</summary>
     [MaxLength(LabelLimit)] public required string RealtyClass { get; init; }
     /// <summary>Gets the object type key (<c>type</c>), such as <c>flat</c>.</summary>
@@ -56,17 +56,17 @@ public sealed record EtagiSourceFields
     public int? TicketTypeId { get; init; }
     /// <summary>Gets the agency's property record ID (<c>_object_id</c>), which differs from the ad's object ID.</summary>
     [MaxLength(IdLimit)] public string? PropertyId { get; init; }
-    /// <summary>Gets the price (<c>price</c>) in <see cref="PriceCurrency"/>; per month on a rent ad.</summary>
+    /// <summary>Gets the price (<c>price</c>) in <see cref="PriceCurrencyType"/>; per month on a rent ad.</summary>
     public decimal? PriceAmount { get; init; }
     /// <summary>Gets the currency the page shows prices in (<c>ui.activeCurrency.selected</c>).</summary>
-    public EtagiCurrency? PriceCurrency { get; init; }
+    public EtagiCurrencyType? PriceCurrencyType { get; init; }
     /// <summary>Gets the price per square metre (<c>price_m2</c>).</summary>
     public decimal? PricePerSquareMetre { get; init; }
     /// <summary>Gets the displayed price, such as <c>269 000 у.е.</c>.</summary>
     [MaxLength(PriceTextLimit)] public string? PriceText { get; init; }
     /// <summary>Gets the displayed price period, such as <c>мес.</c> on a rent ad.</summary>
     [MaxLength(LabelLimit)] public string? PricePeriodText { get; init; }
-    /// <summary>Gets the rent deposit (<c>deposit</c>) in <see cref="PriceCurrency"/>.</summary>
+    /// <summary>Gets the rent deposit (<c>deposit</c>) in <see cref="PriceCurrencyType"/>.</summary>
     public decimal? Deposit { get; init; }
     /// <summary>Gets the area in square metres (<c>square</c>).</summary>
     public decimal? AreaSquareMetres { get; init; }
@@ -277,7 +277,7 @@ public sealed record EtagiMetro
 }
 
 /// <summary>The page languages Etagi Tashkent renders.</summary>
-public enum EtagiLocale
+public enum EtagiLocaleType
 {
     /// <summary>Russian, the default.</summary>
     Ru,
@@ -288,7 +288,7 @@ public enum EtagiLocale
 }
 
 /// <summary>The deal types the reader keeps, named as the source names them in <c>action_sl</c>.</summary>
-public enum EtagiTransaction
+public enum EtagiTransactionType
 {
     /// <summary>Sale (<c>sale</c>, the <c>/realty/</c> catalog).</summary>
     Sale,
@@ -297,7 +297,7 @@ public enum EtagiTransaction
 }
 
 /// <summary>The currencies Etagi Tashkent shows prices in (<c>lists.currencies</c>).</summary>
-public enum EtagiCurrency
+public enum EtagiCurrencyType
 {
     /// <summary>Conventional units (у.е.), the base currency; the site's UZS rate for it is the dollar rate.</summary>
     [JsonStringEnumMemberName("UE")]

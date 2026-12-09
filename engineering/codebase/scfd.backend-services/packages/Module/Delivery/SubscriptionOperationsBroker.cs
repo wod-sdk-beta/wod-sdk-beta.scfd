@@ -97,9 +97,9 @@ internal sealed class SubscriptionOperationsBroker(
             var evaluation = SubscriptionSelectorMatcher.Evaluate(selector,
                 new SelectorPostFacts { Envelope = envelope, Links = postLinks, PrimaryLinkId = primary }, scope.Sections, subscription.Schema, subscription.Context);
             bool? filter = postFilters.IsPassing(request.FilterKey, envelope);
-            bool selectorPasses = evaluation.Verdict == SelectorVerdict.Match;
+            bool selectorPasses = evaluation.VerdictType == SelectorVerdictType.Match;
 
-            if (evaluation.Verdict == SelectorVerdict.Pending)
+            if (evaluation.VerdictType == SelectorVerdictType.Pending)
             {
                 pending++;
                 if (request.ShouldIncludeItems && request.ShouldIncludePending) pendingItems.Add(Item(postId, envelope, admitted, primary, sources, filter, evaluation));
@@ -152,8 +152,8 @@ internal sealed class SubscriptionOperationsBroker(
         return Result<SelectorExplainModel>.Ok(new SelectorExplainModel
         {
             PostId = post.Id, Revision = post.Revision,
-            Held = newest is null ? PostHoldState.None : newest == DeliveryEventType.PostUnmatched.ToText() ? PostHoldState.Unmatched : PostHoldState.Held,
-            Verdict = evaluation.Verdict, Clauses = evaluation.Clauses, Context = evaluation.Context,
+            HeldStatus = newest is null ? PostHoldStatus.None : newest == DeliveryEventType.PostUnmatched.ToText() ? PostHoldStatus.Unmatched : PostHoldStatus.Held,
+            VerdictType = evaluation.VerdictType, Clauses = evaluation.Clauses, Context = evaluation.Context,
             SubjectType = tags.SubjectType, Domains = tags.Domains, Topics = tags.Topics,
         });
     }
@@ -177,7 +177,7 @@ internal sealed class SubscriptionOperationsBroker(
         if (into is null) return Missing<SelectorAdoptModel>("Subscription not found.");
         if (into.Selector is not { } selector || into.Version is not { } version)
             return Invalid<SelectorAdoptModel>("Only a selector subscription adopts posts.");
-        if (into.State != "active") return Conflict<SelectorAdoptModel>("Only an active selector subscription adopts posts.");
+        if (into.Status != "active") return Conflict<SelectorAdoptModel>("Only an active selector subscription adopts posts.");
 
         var sources = await PostgresSubscriptionRepository.ReadTenantsAsync(connection, transaction, from, cancellationToken);
         foreach (var id in from)
@@ -208,13 +208,13 @@ internal sealed class SubscriptionOperationsBroker(
             var evaluation = SubscriptionSelectorMatcher.Evaluate(
                 selector, PostgresSelectorRepository.Facts(post, scope.PostPublishers), scope.Sections, into.Schema, into.Context);
 
-            if (evaluation.Verdict == SelectorVerdict.Pending)
+            if (evaluation.VerdictType == SelectorVerdictType.Pending)
             {
                 pending++;
                 continue;
             }
 
-            var (type, reason) = evaluation.Verdict == SelectorVerdict.NoMatch ? (DeliveryEventType.PostUnmatched, "resync") : (DeliveryEventType.PostNew, "backfill");
+            var (type, reason) = evaluation.VerdictType == SelectorVerdictType.NoMatch ? (DeliveryEventType.PostUnmatched, "resync") : (DeliveryEventType.PostNew, "backfill");
 
             if (await DeliveryEventWriter.AppendOneAsync(connection, transaction, into.Id, post, type, null, null, reason, now, cancellationToken,
                     PostgresSelectorRepository.Matched(version, evaluation), suffix) == 0) continue;
@@ -237,7 +237,7 @@ internal sealed class SubscriptionOperationsBroker(
     private static IReadOnlyList<SelectorLink> Admitted(IReadOnlyList<SelectorLink> links, SubscriptionSelector postSourceOnly,
         IReadOnlyDictionary<Guid, SelectorSection> sections) =>
         [.. links.Where(link => SubscriptionSelectorMatcher.Evaluate(postSourceOnly, new SelectorPostFacts { Envelope = AdmissionEnvelope, Links = [link] },
-            sections, null, NoContext).Verdict == SelectorVerdict.Match)];
+            sections, null, NoContext).VerdictType == SelectorVerdictType.Match)];
 
     private static SelectorDiffItem Item(Guid postId, PostEnvelope envelope, IReadOnlyList<SelectorLink> admitted, Guid? primary,
         IReadOnlyDictionary<Guid, string> sources, bool? filter, SelectorEvaluation evaluation)
@@ -247,7 +247,7 @@ internal sealed class SubscriptionOperationsBroker(
         return new SelectorDiffItem
         {
             PostId = postId, PostSource = sources.GetValueOrDefault(contextLink.PostSourceId), Title = Clean(envelope.Title), TitleEn = Clean(TitleEn(envelope)),
-            Filter = filter is null ? "undecided" : filter == true ? "yes" : "no", Selector = evaluation.Verdict, Clauses = evaluation.Clauses,
+            Filter = filter is null ? "undecided" : filter == true ? "yes" : "no", SelectorVerdictType = evaluation.VerdictType, Clauses = evaluation.Clauses,
             SubjectType = tags.SubjectType, Domains = tags.Domains, Topics = tags.Topics, Timeframe = tags.Timeframe,
         };
     }

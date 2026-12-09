@@ -10,7 +10,7 @@ public sealed class SourceCollectionPipelineOptions
     /// <summary>Holds the configuration section prefix for named source pipelines.</summary>
     public const string SectionPrefix = "Sources:Pipelines";
 
-    /// <summary>Gets or sets the key of the registry's broker, such as <c>olx-uz</c>.</summary>
+    /// <summary>Gets or sets the key of the registry's broker, such as <c>olx_uz_website</c>.</summary>
     public string Source { get; set; } = string.Empty;
 
     /// <summary>Gets or sets the pipeline's catalog request.</summary>

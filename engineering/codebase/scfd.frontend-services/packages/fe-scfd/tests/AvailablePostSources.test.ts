@@ -26,13 +26,13 @@ const afisha: CatalogPostSourceModel = {
   catalog: 'ocharo',
   name: 'Afisha',
   description: 'Event listings across Uzbekistan.',
-  kind: 'events',
+  type: 'events',
   hosts: [
     { family: 'site', handle: 'www.afisha.uz' },
     { family: 'telegram', handle: 'afisha_uz' },
   ],
   channels: 6,
-  state: 'on',
+  status: 'on',
   updatedAtUtc: '2026-10-01T09:00:00Z',
   updatedBy: 'existing',
   postSources: [
@@ -44,10 +44,10 @@ const kultura: CatalogPostSourceModel = {
   key: 'ocharo.kultura',
   catalog: 'ocharo',
   name: 'Kultura',
-  kind: 'events',
+  type: 'events',
   hosts: [{ family: 'site', handle: 'kultura.uz' }],
   channels: 2,
-  state: 'off',
+  status: 'off',
   updatedAtUtc: '2026-11-08T12:00:00Z',
   updatedBy: 'operator-key',
   postSources: [{ postSourceId: 'source-3', name: 'Kultura.uz' }],
@@ -56,10 +56,10 @@ const philharmonic: CatalogPostSourceModel = {
   key: 'ocharo.city_philharmonic',
   catalog: 'ocharo',
   name: 'City Philharmonic',
-  kind: 'events',
+  type: 'events',
   hosts: [{ family: 'site', handle: 'city-philharmonic.example' }],
   channels: 1,
-  state: 'new',
+  status: 'new',
   postSources: [],
 };
 const birbir: CatalogPostSourceModel = {
@@ -67,10 +67,10 @@ const birbir: CatalogPostSourceModel = {
   catalog: 'marketplace',
   name: 'BirBir',
   description: 'Classified listings.',
-  kind: 'listings',
+  type: 'listings',
   hosts: [{ family: 'listing', handle: 'birbir.uz' }],
   channels: 3,
-  state: 'new',
+  status: 'new',
   postSources: [],
 };
 
@@ -81,8 +81,8 @@ const overview = (postSourceId: string, name: string, catalogKey?: string) => ({
   family: 'site',
   handle: `${postSourceId}.example`,
   ...(catalogKey ? { catalogKey } : {}),
-  state: 'idle',
-  postSourceState: 'active',
+  status: 'idle',
+  postSourceStatus: 'active',
   newPostsDaily: Array.from({ length: 14 }, () => 0),
   sections: [],
   health: { hostKey: 'www.afisha.uz', minDelayMs: 5000, consecutiveFailures: 0 },
@@ -130,7 +130,7 @@ function service(catalog: CatalogPostSourceModel[] = [afisha, kultura, philharmo
         if (!entry) return Response.json({ title: 'Unknown' }, { status: 404 });
         const next: CatalogPostSourceModel = {
           ...entry,
-          state: isTurnedOn ? 'on' : 'off',
+          status: isTurnedOn ? 'on' : 'off',
           updatedAtUtc: '2026-11-10T12:00:00Z',
           updatedBy: 'operator-key',
         };
@@ -141,8 +141,8 @@ function service(catalog: CatalogPostSourceModel[] = [afisha, kultura, philharmo
         return Response.json({
           data: {
             postSourceId: 'source-1',
-            workKinds: ['capture'],
-            configuration: { displayName: 'Afisha', readiness: 'ready', scopeSchema: { sections: [] } },
+            workTypes: ['capture'],
+            configuration: { displayName: 'Afisha', readinessType: 'ready', scopeSchema: { sections: [] } },
           },
         });
       const data =
@@ -152,7 +152,7 @@ function service(catalog: CatalogPostSourceModel[] = [afisha, kultura, philharmo
                 id: 'source-1',
                 handle: 'www.afisha.uz',
                 family: 'site',
-                state: 'active',
+                status: 'active',
                 permission: 'open',
                 catalogKey: 'ocharo.afisha',
                 isTurnedOn: true,
@@ -161,7 +161,7 @@ function service(catalog: CatalogPostSourceModel[] = [afisha, kultura, philharmo
                 id: 'source-2',
                 handle: 'afisha_uz',
                 family: 'telegram',
-                state: 'active',
+                status: 'active',
                 permission: 'open',
                 catalogKey: 'ocharo.afisha',
                 isTurnedOn: true,
@@ -171,7 +171,7 @@ function service(catalog: CatalogPostSourceModel[] = [afisha, kultura, philharmo
                 handle: 'kultura.uz',
                 name: 'Kultura.uz',
                 family: 'site',
-                state: 'active',
+                status: 'active',
                 permission: 'open',
                 catalogKey: 'ocharo.kultura',
                 isTurnedOn: false,
@@ -180,7 +180,7 @@ function service(catalog: CatalogPostSourceModel[] = [afisha, kultura, philharmo
                 id: 'source-4',
                 handle: 'by-hand.example',
                 family: 'site',
-                state: 'active',
+                status: 'active',
                 permission: 'open',
                 isTurnedOn: true,
               },

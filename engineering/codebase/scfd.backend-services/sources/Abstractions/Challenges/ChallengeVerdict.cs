@@ -6,13 +6,13 @@ namespace WoW.Two.Sdk.Beta.Be.Scfd.Sources.Challenges;
 /// detector that saw it and the marker that matched.</summary>
 public sealed record ChallengeVerdict
 {
-    /// <summary>Gets what the response is: <see cref="FetchOutcome.Challenge"/>, <see cref="FetchOutcome.WaitingRoom"/>,
-    /// <see cref="FetchOutcome.LoginRequired"/>, <see cref="FetchOutcome.Blocked"/> or
-    /// <see cref="FetchOutcome.RateLimited"/>.</summary>
-    public required FetchOutcome Outcome { get; init; }
+    /// <summary>Gets what the response is: <see cref="FetchOutcomeType.Challenge"/>, <see cref="FetchOutcomeType.WaitingRoom"/>,
+    /// <see cref="FetchOutcomeType.LoginRequired"/>, <see cref="FetchOutcomeType.Blocked"/> or
+    /// <see cref="FetchOutcomeType.RateLimited"/>.</summary>
+    public required FetchOutcomeType OutcomeType { get; init; }
 
-    /// <summary>Gets the kind of check, for <see cref="FetchOutcome.Challenge"/>.</summary>
-    public ChallengeKind? Kind { get; init; }
+    /// <summary>Gets the kind of check, for <see cref="FetchOutcomeType.Challenge"/>.</summary>
+    public ChallengeType? Type { get; init; }
 
     /// <summary>Gets how long the host asked to wait, from <c>Retry-After</c>.</summary>
     public TimeSpan? RetryAfter { get; init; }

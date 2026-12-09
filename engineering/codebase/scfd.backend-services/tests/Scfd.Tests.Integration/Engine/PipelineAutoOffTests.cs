@@ -27,7 +27,7 @@ public sealed class PipelineAutoOffTests
         var logs = new CapturedLogs();
         await using var host = await EngineHost.StartAsync(services => services.AddSingleton<ILoggerProvider>(logs));
         var registration = await host.RegisterAsync(schedules:
-            [Interval(WorkKind.Capture), Interval(WorkKind.Check, 24), Manual(WorkKind.Refresh), Interval(WorkKind.PostContentProcessing)]);
+            [Interval(WorkType.Capture), Interval(WorkType.Check, 24), Manual(WorkType.Refresh), Interval(WorkType.PostContentProcessing)]);
         await host.ExecuteAsync("UPDATE scfd.schedules SET next_due_at=@due", ("due", host.Clock.GetUtcNow().AddDays(1)));
         Block(host);
 
@@ -37,7 +37,7 @@ public sealed class PipelineAutoOffTests
             tenth = await RunAsync(host, registration.PipelineId);
 
             tenth.Status.Should().Be(RunStatus.Partial);
-            tenth.FetchOutcome.Should().Be(FetchOutcome.Blocked);
+            tenth.FetchOutcomeType.Should().Be(FetchOutcomeType.Blocked);
             if (index < 10)
             {
                 (await StateAsync(host, registration.PipelineId)).Should().Be(new PipelineAutoOffState(10, true, index, null));
@@ -47,11 +47,11 @@ public sealed class PipelineAutoOffTests
 
         (await IsEnabledAsync(host, registration.PipelineId, "capture")).Should().BeFalse();
         (await IsEnabledAsync(host, registration.PipelineId, "check")).Should().BeFalse();
-        (await host.ScalarAsync<long>("SELECT count(*) FROM scfd.schedules WHERE pipeline_id=@p AND next_due_at IS NOT NULL AND kind IN ('capture','check')",
+        (await host.ScalarAsync<long>("SELECT count(*) FROM scfd.schedules WHERE pipeline_id=@p AND next_due_at IS NOT NULL AND type IN ('capture','check')",
             ("p", registration.PipelineId))).Should().Be(0);
         (await IsEnabledAsync(host, registration.PipelineId, "refresh")).Should().BeTrue("a manual row stays");
         (await IsEnabledAsync(host, registration.PipelineId, "post_content_processing")).Should().BeTrue("a Post Content Processing row is never turned off");
-        (await host.ScalarAsync<string>("SELECT state FROM scfd.pipelines WHERE id=@p", ("p", registration.PipelineId))).Should().Be("active");
+        (await host.ScalarAsync<string>("SELECT status FROM scfd.pipelines WHERE id=@p", ("p", registration.PipelineId))).Should().Be("active");
 
         var pipeline = (await Registry(host).GetPipelineAsync(registration.PipelineId)).ValueOrThrow();
 
@@ -59,7 +59,7 @@ public sealed class PipelineAutoOffTests
         pipeline.AutoOff!.AtUtc.Should().Be(host.Clock.GetUtcNow());
         pipeline.AutoOff.RunId.Should().Be(tenth.Id);
         pipeline.AutoOff.Failures.Should().Be(10);
-        pipeline.AutoOff.Reason.Should().Be(FetchOutcome.Blocked);
+        pipeline.AutoOff.ReasonType.Should().Be(FetchOutcomeType.Blocked);
         (await StateAsync(host, registration.PipelineId)).Should().Be(new PipelineAutoOffState(10, true, 10, pipeline.AutoOff));
         var warning = logs.Warnings.Should().ContainSingle().Which;
         warning.Should().Contain(registration.PipelineId.ToString()).And.Contain("blocked").And.NotContain("http");
@@ -71,7 +71,7 @@ public sealed class PipelineAutoOffTests
     public async Task NineBlockedRuns_ShouldNotTurnThePipelineOff_WhenARunThatCapturesComesBetweenThem()
     {
         await using var host = await EngineHost.StartAsync();
-        var registration = await host.RegisterAsync(schedules: [Interval(WorkKind.Capture)]);
+        var registration = await host.RegisterAsync(schedules: [Interval(WorkType.Capture)]);
         Block(host);
         for (var index = 0; index < 9; index++)
             await RunAsync(host, registration.PipelineId);
@@ -98,33 +98,33 @@ public sealed class PipelineAutoOffTests
     public async Task NetworkErrorAndChallengeRuns_ShouldCount_WhileACancelledRunAndANoItemsRunNeitherCountNorReset()
     {
         await using var host = await EngineHost.StartAsync();
-        var registration = await host.RegisterAsync(schedules: [Interval(WorkKind.PostPreviewCapture), Manual(WorkKind.PostFollowUpCapture)]);
+        var registration = await host.RegisterAsync(schedules: [Interval(WorkType.PostPreviewCapture), Manual(WorkType.PostFollowUpCapture)]);
 
-        Block(host, FetchOutcome.NetworkError);
-        (await RunAsync(host, registration.PipelineId, WorkKind.PostPreviewCapture)).FetchOutcome.Should().Be(FetchOutcome.NetworkError);
+        Block(host, FetchOutcomeType.NetworkError);
+        (await RunAsync(host, registration.PipelineId, WorkType.PostPreviewCapture)).FetchOutcomeType.Should().Be(FetchOutcomeType.NetworkError);
         (await StateAsync(host, registration.PipelineId)).Failures.Should().Be(1);
-        Block(host, FetchOutcome.Challenge);
-        (await RunAsync(host, registration.PipelineId, WorkKind.PostPreviewCapture)).FetchOutcome.Should().Be(FetchOutcome.Challenge);
+        Block(host, FetchOutcomeType.Challenge);
+        (await RunAsync(host, registration.PipelineId, WorkType.PostPreviewCapture)).FetchOutcomeType.Should().Be(FetchOutcomeType.Challenge);
         (await StateAsync(host, registration.PipelineId)).Failures.Should().Be(2);
 
         using (var scope = host.Services.CreateScope())
         {
             var runs = scope.ServiceProvider.GetRequiredService<IRunBroker>();
-            var queued = EngineHost.Data(await runs.StartAsync(registration.PipelineId, WorkKind.Capture));
+            var queued = EngineHost.Data(await runs.StartAsync(registration.PipelineId, WorkType.Capture));
 
             EngineHost.Data(await runs.CancelAsync(queued.Id)).Status.Should().Be(RunStatus.Cancelled);
         }
 
         (await StateAsync(host, registration.PipelineId)).Failures.Should().Be(2, "a cancelled run says nothing");
 
-        var empty = await RunAsync(host, registration.PipelineId, WorkKind.PostFollowUpCapture);
+        var empty = await RunAsync(host, registration.PipelineId, WorkType.PostFollowUpCapture);
 
         empty.Status.Should().Be(RunStatus.Completed);
-        empty.CompletionReason.Should().Be(RunReason.NoItems);
+        empty.CompletionReasonType.Should().Be(RunReasonType.NoItems);
         (await StateAsync(host, registration.PipelineId)).Failures.Should().Be(2, "a run with nothing to do neither counts nor resets");
 
         Block(host);
-        await RunAsync(host, registration.PipelineId, WorkKind.PostPreviewCapture);
+        await RunAsync(host, registration.PipelineId, WorkType.PostPreviewCapture);
 
         (await StateAsync(host, registration.PipelineId)).Failures.Should().Be(3);
     }
@@ -133,24 +133,24 @@ public sealed class PipelineAutoOffTests
     public async Task ADiscoverRunThatSavedDiscoveries_ShouldStartTheCountAgain_EvenWhenItEndedFailed()
     {
         await using var host = await EngineHost.StartAsync();
-        var registration = await host.RegisterAsync(schedules: [Interval(WorkKind.PostPreviewCapture)]);
+        var registration = await host.RegisterAsync(schedules: [Interval(WorkType.PostPreviewCapture)]);
         Block(host);
-        await RunAsync(host, registration.PipelineId, WorkKind.PostPreviewCapture);
-        await RunAsync(host, registration.PipelineId, WorkKind.PostPreviewCapture);
+        await RunAsync(host, registration.PipelineId, WorkType.PostPreviewCapture);
+        await RunAsync(host, registration.PipelineId, WorkType.PostPreviewCapture);
 
         (await StateAsync(host, registration.PipelineId)).Failures.Should().Be(2);
 
         Fixtures(host);
-        var found = await RunAsync(host, registration.PipelineId, WorkKind.PostPreviewCapture);
+        var found = await RunAsync(host, registration.PipelineId, WorkType.PostPreviewCapture);
 
         found.Discovered.Should().Be(1);
 
-        await host.ExecuteAsync("UPDATE scfd.runs SET status='failed',completion_reason='detail_failures' WHERE id=@run", ("run", found.Id));
+        await host.ExecuteAsync("UPDATE scfd.runs SET status='failed',completion_reason_type='detail_failures' WHERE id=@run", ("run", found.Id));
 
         (await StateAsync(host, registration.PipelineId)).Failures.Should().Be(0);
 
         Block(host);
-        await RunAsync(host, registration.PipelineId, WorkKind.PostPreviewCapture);
+        await RunAsync(host, registration.PipelineId, WorkType.PostPreviewCapture);
 
         (await StateAsync(host, registration.PipelineId)).Failures.Should().Be(1);
     }
@@ -159,8 +159,8 @@ public sealed class PipelineAutoOffTests
     public async Task APipelinesOwnCount_ShouldWinOverTheHostsAndZeroShouldNeverTurnItOff()
     {
         await using var host = await EngineHost.StartAsync();
-        var own = await host.RegisterAsync(schedules: [Interval(WorkKind.Capture)]);
-        var never = await host.RegisterAsync(host: "never.example", schedules: [Interval(WorkKind.Capture)]);
+        var own = await host.RegisterAsync(schedules: [Interval(WorkType.Capture)]);
+        var never = await host.RegisterAsync(host: "never.example", schedules: [Interval(WorkType.Capture)]);
         using (var scope = host.Services.CreateScope())
         {
             var autoOff = scope.ServiceProvider.GetRequiredService<PipelineAutoOff>();
@@ -169,7 +169,7 @@ public sealed class PipelineAutoOffTests
         }
 
         Block(host);
-        host.Fetcher.Set("https://never.example/sitemap.xml", (_, _) => Task.FromResult(new FetchResponse { Outcome = FetchOutcome.Blocked }));
+        host.Fetcher.Set("https://never.example/sitemap.xml", (_, _) => Task.FromResult(new FetchResponse { OutcomeType = FetchOutcomeType.Blocked }));
 
         for (var index = 1; index <= 3; index++)
             await RunAsync(host, own.PipelineId);
@@ -200,7 +200,7 @@ public sealed class PipelineAutoOffTests
     public async Task TheHostsCount_ShouldApplyToAPipelineWithNoValueOfItsOwn()
     {
         await using var host = await EngineHost.StartAsync(services => services.Configure<ScfdEngineOptions>(options => options.AutoOffAfter = 2));
-        var registration = await host.RegisterAsync(schedules: [Interval(WorkKind.Capture)]);
+        var registration = await host.RegisterAsync(schedules: [Interval(WorkType.Capture)]);
         Block(host);
 
         await RunAsync(host, registration.PipelineId);
@@ -222,7 +222,7 @@ public sealed class PipelineAutoOffTests
         var logs = new CapturedLogs();
         await using var host = await EngineHost.StartAsync(services => services.AddSingleton<ILoggerProvider>(logs));
         var registration = await host.RegisterAsync(pipelineScope: new() { Url = "https://mstar.uz/unpublished" },
-            schedules: [Interval(WorkKind.PostPreviewCapture), Interval(WorkKind.PostFollowUpCapture)]);
+            schedules: [Interval(WorkType.PostPreviewCapture), Interval(WorkType.PostFollowUpCapture)]);
         using (var scope = host.Services.CreateScope())
             (await scope.ServiceProvider.GetRequiredService<PipelineAutoOff>().SetAfterAsync(registration.PipelineId, 3)).ValueOrThrow();
 
@@ -235,7 +235,7 @@ public sealed class PipelineAutoOffTests
             host.Clock.Advance(TimeSpan.FromHours(2));
         }
 
-        (await host.ScalarAsync<long>("SELECT count(*) FROM scfd.runs WHERE pipeline_id=@p AND kind='post_preview_capture' AND status='failed' AND fetch_outcome='capability_unavailable'",
+        (await host.ScalarAsync<long>("SELECT count(*) FROM scfd.runs WHERE pipeline_id=@p AND type='post_preview_capture' AND status='failed' AND fetch_outcome_type='capability_unavailable'",
             ("p", registration.PipelineId))).Should().Be(3);
         (await IsEnabledAsync(host, registration.PipelineId, "post_preview_capture")).Should().BeFalse();
         (await IsEnabledAsync(host, registration.PipelineId, "post_follow_up_capture")).Should().BeFalse();
@@ -244,7 +244,7 @@ public sealed class PipelineAutoOffTests
 
         state.Off.Should().NotBeNull();
         state.Off!.Failures.Should().Be(3);
-        state.Off.Reason.Should().Be(FetchOutcome.CapabilityUnavailable);
+        state.Off.ReasonType.Should().Be(FetchOutcomeType.CapabilityUnavailable);
         logs.Warnings.Should().ContainSingle();
 
         var runCount = await host.ScalarAsync<long>("SELECT count(*) FROM scfd.runs WHERE pipeline_id=@p", ("p", registration.PipelineId));
@@ -258,7 +258,7 @@ public sealed class PipelineAutoOffTests
     public async Task TurningARowBackOn_ShouldClearTheRecordAndTheCount_AndRunsQueuedBeforeItNeverCountAgain()
     {
         await using var host = await EngineHost.StartAsync();
-        var registration = await host.RegisterAsync(schedules: [Interval(WorkKind.Capture), Interval(WorkKind.Check, 24)]);
+        var registration = await host.RegisterAsync(schedules: [Interval(WorkType.Capture), Interval(WorkType.Check, 24)]);
         using (var scope = host.Services.CreateScope())
             (await scope.ServiceProvider.GetRequiredService<PipelineAutoOff>().SetAfterAsync(registration.PipelineId, 3)).ValueOrThrow();
         Block(host);
@@ -266,7 +266,7 @@ public sealed class PipelineAutoOffTests
         for (var index = 0; index < 2; index++)
             await RunAsync(host, registration.PipelineId);
         var pipeline = (await Registry(host).GetPipelineAsync(registration.PipelineId)).ValueOrThrow();
-        var unchanged = new PipelineUpdate { Name = pipeline.Name, Scope = pipeline.Scope, Schedules = [Interval(WorkKind.Capture), Interval(WorkKind.Check, 24)] };
+        var unchanged = new PipelineUpdate { Name = pipeline.Name, Scope = pipeline.Scope, Schedules = [Interval(WorkType.Capture), Interval(WorkType.Check, 24)] };
         host.Clock.Advance(TimeSpan.FromMinutes(1));
         EngineHost.Data(await Registry(host).UpdatePipelineAsync(registration.PipelineId, unchanged));
 
@@ -299,34 +299,34 @@ public sealed class PipelineAutoOffTests
     public async Task SavingAStageRow_ShouldClearTheRecordWhenItTurnsTheRowBackOn_AndAStartupSeedShouldLeaveATurnedOffPipelineAlone()
     {
         await using var host = await EngineHost.StartAsync();
-        var registration = await host.RegisterAsync(schedules: [Interval(WorkKind.PostPreviewCapture), Manual(WorkKind.PostFollowUpCapture)]);
+        var registration = await host.RegisterAsync(schedules: [Interval(WorkType.PostPreviewCapture), Manual(WorkType.PostFollowUpCapture)]);
         using (var scope = host.Services.CreateScope())
             (await scope.ServiceProvider.GetRequiredService<PipelineAutoOff>().SetAfterAsync(registration.PipelineId, 2)).ValueOrThrow();
         Block(host);
 
-        await RunAsync(host, registration.PipelineId, WorkKind.PostPreviewCapture);
+        await RunAsync(host, registration.PipelineId, WorkType.PostPreviewCapture);
         using var services = host.Services.CreateScope();
         var stages = services.ServiceProvider.GetRequiredService<PipelineStages>();
         var pipeline = (await Registry(host).GetPipelineAsync(registration.PipelineId)).ValueOrThrow();
         var source = (await Registry(host).GetPostSourceAsync(pipeline.PostSourceId)).ValueOrThrow();
         host.Clock.Advance(TimeSpan.FromMinutes(1));
-        (await stages.SaveAsync(pipeline, source, Stage(WorkKind.PostPreviewCapture), seedOnly: false, CancellationToken.None)).ValueOrThrow();
+        (await stages.SaveAsync(pipeline, source, Stage(WorkType.PostPreviewCapture), seedOnly: false, CancellationToken.None)).ValueOrThrow();
 
         (await StateAsync(host, registration.PipelineId)).Failures.Should().Be(1, "saving a live row as it was resets nothing");
 
-        await RunAsync(host, registration.PipelineId, WorkKind.PostPreviewCapture);
+        await RunAsync(host, registration.PipelineId, WorkType.PostPreviewCapture);
         pipeline = (await Registry(host).GetPipelineAsync(registration.PipelineId)).ValueOrThrow();
 
         pipeline.AutoOff.Should().NotBeNull();
         (await IsEnabledAsync(host, registration.PipelineId, "post_preview_capture")).Should().BeFalse();
 
-        (await stages.SaveAsync(pipeline, source, Stage(WorkKind.PostPreviewCapture), seedOnly: true, CancellationToken.None)).ValueOrThrow()
+        (await stages.SaveAsync(pipeline, source, Stage(WorkType.PostPreviewCapture), seedOnly: true, CancellationToken.None)).ValueOrThrow()
             .Should().BeFalse("a startup seed never touches a turned-off pipeline");
         (await IsEnabledAsync(host, registration.PipelineId, "post_preview_capture")).Should().BeFalse();
         (await StateAsync(host, registration.PipelineId)).Off.Should().NotBeNull();
 
         host.Clock.Advance(TimeSpan.FromMinutes(1));
-        (await stages.SaveAsync(pipeline, source, Stage(WorkKind.PostPreviewCapture), seedOnly: false, CancellationToken.None)).ValueOrThrow();
+        (await stages.SaveAsync(pipeline, source, Stage(WorkType.PostPreviewCapture), seedOnly: false, CancellationToken.None)).ValueOrThrow();
 
         (await IsEnabledAsync(host, registration.PipelineId, "post_preview_capture")).Should().BeTrue();
         (await StateAsync(host, registration.PipelineId)).Should().Be(new PipelineAutoOffState(2, false, 0, null));
@@ -338,7 +338,7 @@ public sealed class PipelineAutoOffTests
     {
         var logs = new CapturedLogs();
         await using var host = await EngineHost.StartAsync(services => services.AddSingleton<ILoggerProvider>(logs));
-        var registration = await host.RegisterAsync(schedules: [Interval(WorkKind.Capture)]);
+        var registration = await host.RegisterAsync(schedules: [Interval(WorkType.Capture)]);
         using (var scope = host.Services.CreateScope())
             (await scope.ServiceProvider.GetRequiredService<PipelineAutoOff>().SetAfterAsync(registration.PipelineId, 2)).ValueOrThrow();
         Block(host);
@@ -356,29 +356,29 @@ public sealed class PipelineAutoOffTests
         logs.Warnings.Should().ContainSingle();
     }
 
-    private static ScheduleDeclaration Interval(WorkKind kind, int hours = 1) => new()
+    private static ScheduleDeclaration Interval(WorkType kind, int hours = 1) => new()
     {
-        Kind = kind, Mode = ScheduleMode.Interval, Every = TimeSpan.FromHours(hours),
-        Stage = kind is WorkKind.PostPreviewCapture or WorkKind.PostFollowUpCapture or WorkKind.PostContentProcessing ? new() { BatchSize = 1 } : null,
+        Type = kind, ModeType = ScheduleModeType.Interval, Every = TimeSpan.FromHours(hours),
+        Stage = kind is WorkType.PostPreviewCapture or WorkType.PostFollowUpCapture or WorkType.PostContentProcessing ? new() { BatchSize = 1 } : null,
     };
 
-    private static ScheduleDeclaration Manual(WorkKind kind) => new()
+    private static ScheduleDeclaration Manual(WorkType kind) => new()
     {
-        Kind = kind, Mode = ScheduleMode.Manual,
-        Stage = kind is WorkKind.PostPreviewCapture or WorkKind.PostFollowUpCapture or WorkKind.PostContentProcessing ? new() { BatchSize = 1 } : null,
+        Type = kind, ModeType = ScheduleModeType.Manual,
+        Stage = kind is WorkType.PostPreviewCapture or WorkType.PostFollowUpCapture or WorkType.PostContentProcessing ? new() { BatchSize = 1 } : null,
     };
 
-    private static ScheduleDeclaration Stage(WorkKind kind) => Interval(kind);
+    private static ScheduleDeclaration Stage(WorkType kind) => Interval(kind);
 
     private static IRegistrationBroker Registry(EngineHost host) =>
         host.Services.CreateScope().ServiceProvider.GetRequiredService<IRegistrationBroker>();
 
     /// <summary>Makes the site's root page answer with a refusal or an error, and no capture.</summary>
-    private static void Block(EngineHost host, FetchOutcome outcome = FetchOutcome.Blocked) =>
+    private static void Block(EngineHost host, FetchOutcomeType outcome = FetchOutcomeType.Blocked) =>
         host.Fetcher.Set(Root, (_, _) => Task.FromResult(new FetchResponse
         {
-            Outcome = outcome, ResourceUsage = new() { Requests = 1 },
-            Challenge = outcome == FetchOutcome.Challenge ? ChallengeKind.CaptchaTurnstile : null,
+            OutcomeType = outcome, ResourceUsage = new() { Requests = 1 },
+            ChallengeType = outcome == FetchOutcomeType.Challenge ? ChallengeType.CaptchaTurnstile : null,
         }));
 
     private static void Fixtures(EngineHost host)
@@ -391,7 +391,7 @@ public sealed class PipelineAutoOffTests
     }
 
     /// <summary>Starts one run by hand after the lane's and the host's pauses, and works it off.</summary>
-    private static async Task<RunModel> RunAsync(EngineHost host, Guid pipeline, WorkKind kind = WorkKind.Capture)
+    private static async Task<RunModel> RunAsync(EngineHost host, Guid pipeline, WorkType kind = WorkType.Capture)
     {
         host.Clock.Advance(PastThePauses);
         using var scope = host.Services.CreateScope();
@@ -410,7 +410,7 @@ public sealed class PipelineAutoOffTests
     }
 
     private static Task<bool> IsEnabledAsync(EngineHost host, Guid pipeline, string kind) =>
-        host.ScalarAsync<bool>("SELECT is_enabled FROM scfd.schedules WHERE pipeline_id=@p AND kind=@k", ("p", pipeline), ("k", kind));
+        host.ScalarAsync<bool>("SELECT is_enabled FROM scfd.schedules WHERE pipeline_id=@p AND type=@k", ("p", pipeline), ("k", kind));
 
     /// <summary>Keeps the warnings the auto-off logs, to check what they name.</summary>
     private sealed class CapturedLogs : ILoggerProvider

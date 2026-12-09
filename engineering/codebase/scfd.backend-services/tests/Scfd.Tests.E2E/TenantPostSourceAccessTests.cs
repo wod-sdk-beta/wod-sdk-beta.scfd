@@ -13,6 +13,7 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Posts;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources.Readers;
 using WoW.Two.Sdk.Beta.Be.Scfd.Registration;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
+using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostSources.Enums;
 using WoW.Two.Sdk.Beta.Be.Scfd.Tenants;
 
 namespace Scfd.Tests.E2E;
@@ -95,12 +96,16 @@ public sealed class TenantPostSourceAccessTests(ScfdApiFixture fixture)
             Slug = "tenant-access-" + Guid.NewGuid().ToString("N")[..12], Name = "Tenant access fixture",
         })).ValueOrThrow();
 
-    private static async Task<PostSourceModel> PostSourceAsync(IRegistrationBroker registry) =>
-        (await registry.Declarer().DeclarePostSourceAsync(new PostSourceRegistration
+    private static async Task<PostSourceModel> PostSourceAsync(IRegistrationBroker registry)
+    {
+        var handle = $"tenant-access-{Guid.NewGuid():N}.example";
+
+        return (await registry.Declarer().DeclarePostSourceAsync(new PostSourceRegistration
         {
-            Family = PostSourceFamily.Site, PostPublisherId = await registry.Declarer().PublisherIdAsync($"tenant-access-{Guid.NewGuid():N}.example"), Handle = $"tenant-access-{Guid.NewGuid():N}.example",
-            Posture = PostSourcePosture.OwnFetch,
+            Spec = PostSourceSpecs.FromLegacy(PostSourceFamily.Site, handle),
+            PostPublisherId = await registry.Declarer().PublisherIdAsync(handle),
         })).ValueOrThrow();
+    }
 
     private static async Task<PipelineModel> PipelineAsync(IRegistrationBroker registry, PostSourceModel source) =>
         (await registry.DeclarePipelineAsync(new PipelineDeclaration { PostSourceId = source.Id })).ValueOrThrow();

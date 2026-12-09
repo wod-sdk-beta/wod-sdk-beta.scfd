@@ -9,10 +9,10 @@ public sealed record SubjectPostModel
     public required Guid PostId { get; init; }
 
     /// <summary>Gets the relation's role.</summary>
-    public required SubjectRole Role { get; init; }
+    public required SubjectRoleType RoleType { get; init; }
 
     /// <summary>Gets what an <c>update</c> updated: <c>dates</c>, <c>place</c>, <c>price</c>, <c>status</c> and the like.</summary>
-    public IReadOnlyList<SubjectPostUpdate> Updates { get; init; } = [];
+    public IReadOnlyList<SubjectPostUpdateType> Updates { get; init; } = [];
 
     /// <summary>Gets the occurrence the post is about, when it names one.</summary>
     public Guid? OccurrenceId { get; init; }

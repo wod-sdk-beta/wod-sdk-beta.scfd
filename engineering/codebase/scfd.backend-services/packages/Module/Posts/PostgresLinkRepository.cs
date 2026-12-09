@@ -17,7 +17,7 @@ internal static class PostgresLinkRepository
     internal static async Task<bool> IsCheckableAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid linkId, CancellationToken ct) =>
         await connection.ScalarAsync(transaction, """
             SELECT 1 FROM scfd.post_links l JOIN scfd.post_sources s ON s.id=l.post_source_id
-            WHERE l.id=@link AND l.check_capability<>'none' AND l.retired_at IS NULL AND s.state='active' AND s.permission IN ('open','granted')
+            WHERE l.id=@link AND l.check_capability<>'none' AND l.retired_at IS NULL AND s.status='active' AND s.permission IN ('open','granted')
             """, ct, ("link", linkId)) is not null;
 
     /// <summary>Logs a direct-fetch check of the link, once per run; returns the rows written (0 when the run already logged it).</summary>
@@ -28,25 +28,25 @@ internal static class PostgresLinkRepository
             VALUES(@id,@link,@now,'direct_fetch',@outcome,@status,@run,jsonb_build_object('reason',CAST(@reason AS text)))
             ON CONFLICT(link_id,run_id) WHERE run_id IS NOT NULL DO NOTHING
             """, ct, ("id", Guid.CreateVersion7(now)), ("link", linkId),
-            ("now", now), ("outcome", observation.Signal.ToString()), ("status", observation.HttpStatus is { } status ? (short)status : null),
+            ("now", now), ("outcome", observation.SignalType.ToString()), ("status", observation.HttpStatus is { } status ? (short)status : null),
             ("run", runId), ("reason", observation.Reason));
 
     /// <summary>Records a check on the link's schedule and returns its consecutive missing count.</summary>
     internal static async Task<int> RecordCheckAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid linkId, DateTimeOffset now,
-        LinkSignal signal, CancellationToken ct) =>
+        LinkSignalType signal, CancellationToken ct) =>
         Convert.ToInt32(await connection.ScalarAsync(transaction, """
             UPDATE scfd.link_schedule SET last_checked_at=@now,check_count=check_count+1,
                 consecutive_missing=CASE WHEN @present THEN 0 ELSE consecutive_missing+1 END,last_outcome=@outcome,
                 last_seen_at=CASE WHEN @present THEN @now ELSE last_seen_at END,next_check_at=@next,is_due=true
             WHERE link_id=@link RETURNING consecutive_missing
-            """, ct, ("now", now), ("present", signal == LinkSignal.Present),
+            """, ct, ("now", now), ("present", signal == LinkSignalType.Present),
             ("outcome", signal.ToString()), ("next", now.AddHours(6)), ("link", linkId)));
 
     /// <summary>Moves the link to a state and writes the state event.</summary>
-    internal static Task<int> SetStateAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid linkId, LinkState from, LinkState next,
+    internal static Task<int> SetStateAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid linkId, LinkStatus from, LinkStatus next,
         string reason, Guid? runId, DateTimeOffset now, CancellationToken ct) =>
         connection.ExecuteAsync(transaction, """
-            UPDATE scfd.post_links SET state=@state,state_since=@now,last_updated_at=@now,
+            UPDATE scfd.post_links SET status=@state,state_since=@now,last_updated_at=@now,
                 gone_at=CASE WHEN @state='gone' THEN @now ELSE NULL END,
                 relist_count=relist_count+CASE WHEN @state='relisted' THEN 1 ELSE 0 END WHERE id=@link;
             INSERT INTO scfd.link_events(id,link_id,at,from_state,to_state,reason,run_id)
@@ -94,7 +94,7 @@ internal static class PostgresLinkRepository
                 JOIN scfd.link_readings r ON r.link_id=l.id
                 WHERE @has_media AND l.post_id=@post AND l.retired_at IS NULL
                     AND jsonb_typeof(r.fields->'media')='array' AND r.fields->'media'<>'[]'::jsonb
-                ORDER BY CASE WHEN l.state IN ('live','relisted') THEN 0 ELSE 1 END,
+                ORDER BY CASE WHEN l.status IN ('live','relisted') THEN 0 ELSE 1 END,
                     s.authority DESC,r.captured_at DESC,l.id
                 LIMIT 1
             )
@@ -113,7 +113,7 @@ internal static class PostgresLinkRepository
         CancellationToken ct)
     {
         await using var command = connection.Command(transaction,
-            "SELECT id,post_id,latest_content_hash,state,latest_captured_at,state_since FROM scfd.post_links WHERE post_source_id=@source AND external_key=@key",
+            "SELECT id,post_id,latest_content_hash,status,latest_captured_at,state_since FROM scfd.post_links WHERE post_source_id=@source AND external_key=@key",
             ("source", postSourceId), ("key", externalKey));
         await using var reader = await command.ExecuteReaderAsync(ct);
 
@@ -121,7 +121,7 @@ internal static class PostgresLinkRepository
             ? new CapturedLinkModel
             {
                 Id = reader.GetGuid(0), PostId = reader.GetGuid(1), Hash = reader.IsDBNull(2) ? null : reader.GetFieldValue<byte[]>(2),
-                State = Enum.Parse<LinkState>(reader.GetString(3), true), CapturedAtUtc = reader.IsDBNull(4) ? null : reader.GetFieldValue<DateTimeOffset>(4),
+                Status = Enum.Parse<LinkStatus>(reader.GetString(3), true), CapturedAtUtc = reader.IsDBNull(4) ? null : reader.GetFieldValue<DateTimeOffset>(4),
                 StateSinceUtc = reader.GetFieldValue<DateTimeOffset>(5),
             }
             : null;
@@ -131,14 +131,14 @@ internal static class PostgresLinkRepository
     internal static Task<int> InsertAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid linkId, Guid postSourceId, Guid postId,
         Capture capture, byte[] urlKey, DateTimeOffset now, CancellationToken ct) =>
         connection.ExecuteAsync(transaction, """
-            INSERT INTO scfd.post_links(id,post_source_id,post_id,external_key,url,url_key,origin_key,role,locale,state_since,first_seen_at,last_updated_at,check_capability)
+            INSERT INTO scfd.post_links(id,post_source_id,post_id,external_key,url,url_key,origin_key,role_type,locale,state_since,first_seen_at,last_updated_at,check_capability)
             SELECT @id,@source,@post,@external,@url,@key,@origin,@role,@locale,@now,@now,@now,
                 CASE WHEN cp.key='none' THEN 'none' ELSE 'full' END
             FROM scfd.post_sources s LEFT JOIN scfd.check_policies cp ON cp.id=s.check_policy_id WHERE s.id=@source
             """, ct, ("id", linkId), ("source", postSourceId),
             ("post", postId), ("external", capture.ExternalKey), ("url", capture.Url),
             ("key", urlKey),
-            ("origin", capture.OriginKey), ("role", capture.Role.ToString().ToLowerInvariant()), ("locale", capture.Locale), ("now", now));
+            ("origin", capture.OriginKey), ("role", capture.RoleType.ToString().ToLowerInvariant()), ("locale", capture.Locale), ("now", now));
 
     /// <summary>Starts the link's check schedule: first check six hours after the capture.</summary>
     internal static Task<int> InsertScheduleAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid linkId, DateTimeOffset capturedAtUtc,

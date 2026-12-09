@@ -7,7 +7,7 @@ internal static class ScheduleCalculator
 {
     internal static DateTimeOffset? Next(ScheduleModel schedule, DateTimeOffset after, bool first = false)
     {
-        if (!schedule.IsEnabled || schedule.Mode == ScheduleMode.Manual)
+        if (!schedule.IsEnabled || schedule.ModeType == ScheduleModeType.Manual)
             return null;
 
         TimeZoneInfo zone = TimeZoneInfo.FindSystemTimeZoneById(schedule.TimeZone);
@@ -18,7 +18,7 @@ internal static class ScheduleCalculator
             first = true;
         }
         DateTimeOffset? due;
-        if (schedule.Mode == ScheduleMode.Cron)
+        if (schedule.ModeType == ScheduleModeType.Cron)
         {
             string expression = schedule.Cron ?? throw new ArgumentException("A cron expression is required.");
             due = ScheduleCron.Parse(expression).GetNextOccurrence(after, zone, inclusive: first);
@@ -46,7 +46,7 @@ internal static class ScheduleCalculator
             if (next <= local)
                 next = next.AddDays(1);
             DateTimeOffset windowStart = LocalInstant(next, zone);
-            due = schedule.Mode == ScheduleMode.Cron ? Next(schedule with { Window = null }, windowStart, first: true) : windowStart;
+            due = schedule.ModeType == ScheduleModeType.Cron ? Next(schedule with { Window = null }, windowStart, first: true) : windowStart;
         }
 
         return null;

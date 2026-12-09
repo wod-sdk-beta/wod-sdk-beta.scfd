@@ -6,6 +6,8 @@ using WoW.Two.Sdk.Beta.Be.Scfd.PostPublishers;
 using WoW.Two.Sdk.Beta.Be.Scfd.PostPublishers.Models;
 using WoW.Two.Sdk.Beta.Be.Scfd.Registration;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
+using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostSources.Constants;
+using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostSources.Enums;
 using WoW.Two.Sdk.Beta.Be.Scfd.Tenants;
 using WoW.Two.Sdk.Beta.Be.Scfd.Tenants.Enums;
 using Xunit;
@@ -39,7 +41,7 @@ public abstract class RegistrationBrokerConformance
 
         tenant.Slug.Should().Be($"events-{unique}");
         tenant.Name.Should().Be("Events");
-        tenant.State.Should().Be(TenantState.Active);
+        tenant.Status.Should().Be(TenantStatus.Active);
         tenant.IsPlatformCredentialsAllowed.Should().BeFalse();
         tenant.CreatedAtUtc.Should().BeCloseTo(Clock.GetUtcNow(), TimeSpan.FromMinutes(1));
         Value(await Broker.GetTenantAsync(tenant.Id)).Should().BeEquivalentTo(tenant);
@@ -98,8 +100,8 @@ public abstract class RegistrationBrokerConformance
         issued.Secret.Should().StartWith(ApiKeyConstants.Marker).And.MatchRegex($"^{ApiKeyConstants.Marker}[A-Za-z0-9]{{{ApiKeyConstants.RandomLength},}}$");
         issued.Secret.Should().StartWith(issued.Key.Prefix);
         issued.Key.Should().Match<ApiKeyModel>(key => key.TenantId == tenant.Id && key.Name == "events-service"
-            && key.State == ApiKeyState.Active && key.RevokedAtUtc == null);
-        issued.Key.Scopes.Should().BeEquivalentTo([ApiKeyScope.PipelinesManage, ApiKeyScope.EventsRead]);
+            && key.Status == ApiKeyStatus.Active && key.RevokedAtUtc == null);
+        issued.Key.Scopes.Should().BeEquivalentTo([ApiKeyScopeType.PipelinesManage, ApiKeyScopeType.EventsRead]);
         issued.Key.ExpiresAtUtc.Should().BeCloseTo(expires, TimeSpan.FromMilliseconds(1));
         Value(await Broker.GetApiKeyAsync(issued.Key.Id)).Should().BeEquivalentTo(issued.Key);
         Value(await Broker.ListApiKeysAsync(tenant.Id)).Should().ContainSingle().Which.Should().BeEquivalentTo(issued.Key);
@@ -159,10 +161,10 @@ public abstract class RegistrationBrokerConformance
         var revoked = Value(await Broker.RevokeApiKeyAsync(tenant.Id, issued.Key.Id));
         var again = Value(await Broker.RevokeApiKeyAsync(tenant.Id, issued.Key.Id));
 
-        revoked.State.Should().Be(ApiKeyState.Revoked);
+        revoked.Status.Should().Be(ApiKeyStatus.Revoked);
         revoked.RevokedAtUtc.Should().NotBeNull();
         again.RevokedAtUtc.Should().Be(revoked.RevokedAtUtc);
-        Value(await Broker.GetApiKeyAsync(issued.Key.Id)).State.Should().Be(ApiKeyState.Revoked);
+        Value(await Broker.GetApiKeyAsync(issued.Key.Id)).Status.Should().Be(ApiKeyStatus.Revoked);
     }
 
     /// <summary>A key revoked through another tenant, or no key at all, is not found.</summary>
@@ -187,16 +189,14 @@ public abstract class RegistrationBrokerConformance
 
         var source = Value(await Declarer.DeclarePostSourceAsync(new PostSourceRegistration
         {
-            
-            Family = PostSourceFamily.Structured,
-            PostPublisherId = await Declarer.PublisherIdAsync("mstar_uz"), Handle = " https://WWW.Mstar.UZ/events?page=2 ",
-            Posture = PostSourcePosture.OwnFetch,
+            Spec = PostSourceSpecs.FromLegacy(PostSourceFamily.Page, "https://WWW.Mstar.UZ/events?page=2"),
+            PostPublisherId = await Declarer.PublisherIdAsync("mstar_uz"),
         }));
 
         source.Should().Match<PostSourceModel>(model => model.Handle == "www.mstar.uz"
             && model.Permission == PostSourcePermission.Open && model.IsAiAllowed
-            && model.RobotsPolicy == RobotsPolicy.Obey && model.Authority == PostSourceConstants.DefaultAuthority
-            && model.RetentionClass == PostSourceConstants.StandardRetentionClass && model.CheckPolicy == null && model.State == PostSourceState.Active);
+            && model.RobotsPolicyType == RobotsPolicyType.Obey && model.Authority == PostSourceConstants.DefaultAuthority
+            && model.RetentionClass == PostSourceConstants.StandardRetentionClass && model.CheckPolicy == null && model.Status == PostSourceStatus.Active);
         Value(await Broker.GetPostSourceAsync(source.Id)).Should().BeEquivalentTo(source);
         Value(await Broker.ListPostSourcesAsync()).Should().ContainSingle(item => item.Id == source.Id);
     }
@@ -227,10 +227,14 @@ public abstract class RegistrationBrokerConformance
 
         PostSourceRegistration[] malformed =
         [
-            valid with { Handle = "not a host!" },
-            valid with { Family = PostSourceFamily.Telegram, Handle = "@a" },
+            valid with { Spec = valid.Spec with { Url = new Uri("/events", UriKind.Relative) } },
+            valid with { Spec = valid.Spec with { Url = new Uri("ftp://example.com/") } },
+            valid with { Spec = PostSourceSpecs.FromLegacy(PostSourceFamily.Telegram, "@a") },
+            valid with { Spec = valid.Spec with { Name = new string('x', PostSourceSpecConstants.MaxNameLength + 1) } },
+            valid with { Spec = valid.Spec with { Type = (PostSourceType)int.MaxValue } },
+            valid with { Spec = valid.Spec with { Url = null! } },
             valid with { Authority = 101 },
-            valid with { RobotsPolicy = RobotsPolicy.Ignore },
+            valid with { RobotsPolicyType = RobotsPolicyType.Ignore },
             valid with { RetentionClass = "forever" },
             valid with { CheckPolicy = "hourly" },
             valid with { CapabilityPolicy = new CapabilityPolicy { Defaults = new StepCapabilityPolicy { Lane = "Lane One" } } },
@@ -256,8 +260,10 @@ public abstract class RegistrationBrokerConformance
             MonthUsd = 30m,
         };
 
-        var source = Value(await Declarer.DeclarePostSourceAsync((await PostSource(PostSourceFamily.Listing, "olx.uz")) with
+        var declaration = await PostSource(PostSourceFamily.Site, "olx.uz");
+        var source = Value(await Declarer.DeclarePostSourceAsync(declaration with
         {
+            Spec = declaration.Spec with { Name = "OLX" },
             Permission = PostSourcePermission.Restricted,
             IsAiAllowed = false,
             Authority = 80,
@@ -267,9 +273,12 @@ public abstract class RegistrationBrokerConformance
         }));
 
         source.Should().Match<PostSourceModel>(model => model.Permission == PostSourcePermission.Restricted && !model.IsAiAllowed
-            && model.RobotsPolicy == RobotsPolicy.Obey && model.Authority == 80 && model.RetentionClass == "telegram" && model.CheckPolicy == "web-direct");
+            && model.RobotsPolicyType == RobotsPolicyType.Obey && model.Authority == 80 && model.RetentionClass == "telegram" && model.CheckPolicy == "web-direct");
         source.CapabilityPolicy.Should().BeEquivalentTo(policy);
-        Value(await Broker.GetPostSourceAsync(source.Id)).CapabilityPolicy.Should().BeEquivalentTo(policy);
+        source.Name.Should().Be("OLX");
+        var stored = Value(await Broker.GetPostSourceAsync(source.Id));
+        stored.Name.Should().Be(source.Name);
+        stored.CapabilityPolicy.Should().BeEquivalentTo(policy);
     }
 
     // ── Pipelines ───────────────────────────────────────────────────────────────────────────────────────────────────
@@ -286,28 +295,28 @@ public abstract class RegistrationBrokerConformance
             Name = " mstar sweep ",
             Schedules =
             [
-                new ScheduleDeclaration { Kind = WorkKind.PostPreviewCapture, Mode = ScheduleMode.Interval, Every = TimeSpan.FromHours(1) },
+                new ScheduleDeclaration { Type = WorkType.PostPreviewCapture, ModeType = ScheduleModeType.Interval, Every = TimeSpan.FromHours(1) },
                 new ScheduleDeclaration
                 {
-                    Kind = WorkKind.Refresh, Mode = ScheduleMode.Cron, Cron = "0 2 * * 1",
+                    Type = WorkType.Refresh, ModeType = ScheduleModeType.Cron, Cron = "0 2 * * 1",
                     Window = new ScheduleWindow { Start = new TimeOnly(1, 0), End = new TimeOnly(6, 0) },
                 },
-                new ScheduleDeclaration { Kind = WorkKind.Check, Mode = ScheduleMode.Manual, IsEnabled = false },
+                new ScheduleDeclaration { Type = WorkType.Check, ModeType = ScheduleModeType.Manual, IsEnabled = false },
             ],
             Steps = new Dictionary<string, StepOverride>
             {
                 ["contact"] = new() { IsEnabled = true, Lane = "contact", MaxUsdPerMonth = 5m },
             },
             Limits = new PipelineLimits { MaxRequests = 5000, MaxDuration = TimeSpan.FromHours(2) },
-            Ai = AiMode.Gaps,
+            AiModeType = AiModeType.Gaps,
             IsPinned = true,
         };
 
         var pipeline = Value(await Broker.DeclarePipelineAsync(declaration));
 
-        pipeline.Should().Match<PipelineModel>(model => model.ScopeKey == PipelineConstants.WholeScopeKey && model.State == PipelineState.Active
-            && model.PauseReason == null && model.Name == "mstar sweep" && model.IsPinned && model.Ai == AiMode.Gaps);
-        pipeline.Schedules.Select(schedule => schedule.Kind).Should().Equal(WorkKind.PostPreviewCapture, WorkKind.Refresh, WorkKind.Check);
+        pipeline.Should().Match<PipelineModel>(model => model.ScopeKey == PipelineConstants.WholeScopeKey && model.Status == PipelineStatus.Active
+            && model.PauseReasonType == null && model.Name == "mstar sweep" && model.IsPinned && model.AiModeType == AiModeType.Gaps);
+        pipeline.Schedules.Select(schedule => schedule.Type).Should().Equal(WorkType.PostPreviewCapture, WorkType.Refresh, WorkType.Check);
         pipeline.Schedules[0].Every.Should().Be(TimeSpan.FromHours(1));
         pipeline.Schedules[1].Should().Match<ScheduleModel>(schedule => schedule.Cron == "0 2 * * 1"
             && schedule.TimeZone == PipelineConstants.DefaultTimeZone && schedule.Window!.End == new TimeOnly(6, 0));
@@ -355,7 +364,7 @@ public abstract class RegistrationBrokerConformance
     {
         var source = await PostSourceAsync(PostSourcePermission.Restricted);
 
-        Value(await Broker.DeclarePipelineAsync(Pipeline(source))).State.Should().Be(PipelineState.PendingApproval);
+        Value(await Broker.DeclarePipelineAsync(Pipeline(source))).Status.Should().Be(PipelineStatus.PendingApproval);
     }
 
     /// <summary>A denied source fails validation.</summary>
@@ -384,16 +393,16 @@ public abstract class RegistrationBrokerConformance
         var source = await PostSourceAsync();
         var valid = Pipeline(source);
 
-        ScheduleDeclaration Every(TimeSpan every) => new() { Kind = WorkKind.Capture, Mode = ScheduleMode.Interval, Every = every };
+        ScheduleDeclaration Every(TimeSpan every) => new() { Type = WorkType.Capture, ModeType = ScheduleModeType.Interval, Every = every };
 
         PipelineDeclaration[] malformed =
         [
             valid with { Schedules = [Every(TimeSpan.FromMinutes(1))] },
-            valid with { Schedules = [new ScheduleDeclaration { Kind = WorkKind.Capture, Mode = ScheduleMode.Cron, Cron = "hourly" }] },
+            valid with { Schedules = [new ScheduleDeclaration { Type = WorkType.Capture, ModeType = ScheduleModeType.Cron, Cron = "hourly" }] },
             valid with { Schedules = [Every(TimeSpan.FromHours(1)), Every(TimeSpan.FromHours(2))] },
-            valid with { Schedules = [new ScheduleDeclaration { Kind = WorkKind.Sweep, Mode = ScheduleMode.Manual }] },
+            valid with { Schedules = [new ScheduleDeclaration { Type = WorkType.Sweep, ModeType = ScheduleModeType.Manual }] },
             valid with { Schedules = [Every(TimeSpan.FromHours(1)) with { TimeZone = "Mars/Olympus" }] },
-            valid with { Schedules = [new ScheduleDeclaration { Kind = WorkKind.Check, Mode = ScheduleMode.Adaptive, Every = TimeSpan.FromHours(2), MaxEvery = TimeSpan.FromHours(1) }] },
+            valid with { Schedules = [new ScheduleDeclaration { Type = WorkType.Check, ModeType = ScheduleModeType.Adaptive, Every = TimeSpan.FromHours(2), MaxEvery = TimeSpan.FromHours(1) }] },
             valid with { Steps = new Dictionary<string, StepOverride> { ["detail"] = new() { Lane = "Lane One" } } },
             valid with { Steps = new Dictionary<string, StepOverride> { ["detail"] = new() { MaxUsdPerMonth = -1 } } },
             valid with { Steps = new Dictionary<string, StepOverride> { ["has_underscore"] = new() } },
@@ -415,23 +424,23 @@ public abstract class RegistrationBrokerConformance
 
         ScheduleDeclaration PostFollowUpCapture(TimeSpan every) => new()
         {
-            Kind = WorkKind.PostFollowUpCapture, Mode = ScheduleMode.Interval, Every = every,
+            Type = WorkType.PostFollowUpCapture, ModeType = ScheduleModeType.Interval, Every = every,
             Stage = new() { BatchSize = 500, GapMs = 250, Parallel = 4 },
         };
 
         var postPreviewCapture = new ScheduleDeclaration
         {
-            Kind = WorkKind.PostPreviewCapture, Mode = ScheduleMode.Interval, Every = TimeSpan.FromMinutes(5),
-            Stage = new() { BatchSize = 1, Walk = DiscoveryWalk.New, GapMs = 100 },
+            Type = WorkType.PostPreviewCapture, ModeType = ScheduleModeType.Interval, Every = TimeSpan.FromMinutes(5),
+            Stage = new() { BatchSize = 1, WalkType = DiscoveryWalkType.New, GapMs = 100 },
         };
 
         var declared = Value(await Broker.DeclarePipelineAsync(Pipeline(source) with { Schedules = [postPreviewCapture, PostFollowUpCapture(TimeSpan.FromSeconds(15))] }));
 
-        var postFollowUpCapture = declared.Schedules.Single(row => row.Kind == WorkKind.PostFollowUpCapture);
+        var postFollowUpCapture = declared.Schedules.Single(row => row.Type == WorkType.PostFollowUpCapture);
         postFollowUpCapture.Every.Should().Be(TimeSpan.FromSeconds(15));
         postFollowUpCapture.Stage.Should().BeEquivalentTo(new PipelineStageOptions { BatchSize = 500, GapMs = 250, Parallel = 4 });
-        declared.Schedules.Single(row => row.Kind == WorkKind.PostPreviewCapture).Stage
-            .Should().BeEquivalentTo(new PipelineStageOptions { BatchSize = 1, Walk = DiscoveryWalk.New, GapMs = 100 });
+        declared.Schedules.Single(row => row.Type == WorkType.PostPreviewCapture).Stage
+            .Should().BeEquivalentTo(new PipelineStageOptions { BatchSize = 1, WalkType = DiscoveryWalkType.New, GapMs = 100 });
         // A live scheduler may queue the 15-second row between reads, so its next due time is not compared.
         Value(await Broker.GetPipelineAsync(declared.Id)).Schedules
             .Should().BeEquivalentTo(declared.Schedules, options => options.Excluding(schedule => schedule.NextDueAtUtc));
@@ -453,8 +462,8 @@ public abstract class RegistrationBrokerConformance
             Scope = declared.Scope, Schedules = [PostFollowUpCapture(TimeSpan.FromSeconds(30))],
         }));
 
-        updated.Schedules.Single(row => row.Kind == WorkKind.PostFollowUpCapture).Every.Should().Be(TimeSpan.FromSeconds(30));
-        Value(await Broker.GetPipelineAsync(declared.Id)).Schedules.Single(row => row.Kind == WorkKind.PostFollowUpCapture).Stage
+        updated.Schedules.Single(row => row.Type == WorkType.PostFollowUpCapture).Every.Should().Be(TimeSpan.FromSeconds(30));
+        Value(await Broker.GetPipelineAsync(declared.Id)).Schedules.Single(row => row.Type == WorkType.PostFollowUpCapture).Stage
             .Should().BeEquivalentTo(new PipelineStageOptions { BatchSize = 500, GapMs = 250, Parallel = 4 });
     }
 
@@ -468,8 +477,8 @@ public abstract class RegistrationBrokerConformance
             IsPinned = true,
             Schedules =
             [
-                new() { Kind = WorkKind.Capture, Mode = ScheduleMode.Interval, Every = TimeSpan.FromHours(1) },
-                new() { Kind = WorkKind.Check, Mode = ScheduleMode.Interval, Every = TimeSpan.FromHours(6) },
+                new() { Type = WorkType.Capture, ModeType = ScheduleModeType.Interval, Every = TimeSpan.FromHours(1) },
+                new() { Type = WorkType.Check, ModeType = ScheduleModeType.Interval, Every = TimeSpan.FromHours(6) },
             ],
         }));
         var scope = new PipelineScope
@@ -480,7 +489,7 @@ public abstract class RegistrationBrokerConformance
         var updated = Value(await Broker.UpdatePipelineAsync(original.Id, new PipelineUpdate
         {
             Name = " Saved filter ", Scope = scope,
-            Schedules = [new() { Kind = WorkKind.Capture, Mode = ScheduleMode.Cron, Cron = "0 9 * * *", TimeZone = "Asia/Tashkent", IsEnabled = false }],
+            Schedules = [new() { Type = WorkType.Capture, ModeType = ScheduleModeType.Cron, Cron = "0 9 * * *", TimeZone = "Asia/Tashkent", IsEnabled = false }],
         }));
 
         updated.Id.Should().Be(original.Id);
@@ -490,7 +499,7 @@ public abstract class RegistrationBrokerConformance
         updated.Scope.Should().BeEquivalentTo(scope);
         updated.Schedules.Select(row => row.Id).Should().BeEquivalentTo(original.Schedules.Select(row => row.Id));
         updated.Schedules.Should().OnlyContain(row => !row.IsEnabled);
-        updated.Schedules.Single(row => row.Kind == WorkKind.Capture).Cron.Should().Be("0 9 * * *");
+        updated.Schedules.Single(row => row.Type == WorkType.Capture).Cron.Should().Be("0 9 * * *");
         Value(await Broker.GetPipelineAsync(original.Id)).Should().BeEquivalentTo(updated);
     }
 
@@ -518,7 +527,7 @@ public abstract class RegistrationBrokerConformance
         var update = new PipelineUpdate
         {
             Scope = new() { Url = $"https://{source.Handle}/filtered" },
-            Schedules = [new() { Kind = WorkKind.Capture, Mode = ScheduleMode.Interval, Every = TimeSpan.FromMinutes(1) }],
+            Schedules = [new() { Type = WorkType.Capture, ModeType = ScheduleModeType.Interval, Every = TimeSpan.FromMinutes(1) }],
         };
         Error(await Broker.UpdatePipelineAsync(original.Id, update)).Type.Should().Be(AppErrorType.Validation);
         Value(await Broker.GetPipelineAsync(original.Id)).Should().BeEquivalentTo(original);
@@ -571,7 +580,8 @@ public abstract class RegistrationBrokerConformance
         var host = $"bare-{Guid.NewGuid():N}.example";
         var site = Value(await Declarer.DeclarePostSourceAsync(new PostSourceRegistration
         {
-            Family = PostSourceFamily.Site, PostPublisherId = await Declarer.PublisherIdAsync(host), Handle = host, Posture = PostSourcePosture.OwnFetch,
+            Spec = PostSourceSpecs.FromLegacy(PostSourceFamily.Site, host),
+            PostPublisherId = await Declarer.PublisherIdAsync(host),
         }));
         Value(await Broker.ListPostPublishersAsync()).Single(publisher => publisher.Id == site.PostPublisherId)
             .Should().Match<PostPublisherModel>(publisher => publisher.Name == host.Replace('.', '_').Replace('-', '_'));
@@ -579,16 +589,18 @@ public abstract class RegistrationBrokerConformance
         var channel = "t" + Guid.NewGuid().ToString("N")[..12];
         var telegram = Value(await Declarer.DeclarePostSourceAsync(new PostSourceRegistration
         {
-            Family = PostSourceFamily.Telegram, PostPublisherId = site.PostPublisherId, Handle = channel, Posture = PostSourcePosture.OwnFetch,
+            Spec = PostSourceSpecs.FromLegacy(PostSourceFamily.Telegram, channel),
+            PostPublisherId = site.PostPublisherId,
         }));
         telegram.PostPublisherId.Should().Be(site.PostPublisherId, "the publisher a declaration names holds every source filed under it");
         Value(await Broker.GetPostSourceAsync(telegram.Id)).PostPublisherId.Should().Be(site.PostPublisherId);
 
         Error(await Declarer.DeclarePostSourceAsync(new PostSourceRegistration
         {
-            Family = PostSourceFamily.Render, Handle = host, Posture = PostSourcePosture.OwnFetch, PostPublisherId = Guid.NewGuid(),
+            Spec = PostSourceSpecs.FromLegacy(PostSourceFamily.Page, host),
+            PostPublisherId = Guid.NewGuid(),
         })).Type.Should().Be(AppErrorType.NotFound);
-        Value(await Broker.ListPostSourcesAsync()).Should().NotContain(source => source.Family == PostSourceFamily.Render && source.Handle == host);
+        Value(await Broker.ListPostSourcesAsync()).Should().NotContain(source => source.Family == PostSourceFamily.Page && source.Handle == host);
     }
 
     /// <summary>A source that names no publisher is refused: no publisher is derived from its handle.</summary>
@@ -599,7 +611,8 @@ public abstract class RegistrationBrokerConformance
 
         var refused = Error(await Declarer.DeclarePostSourceAsync(new PostSourceRegistration
         {
-            Family = PostSourceFamily.X, Handle = handle, Posture = PostSourcePosture.OwnFetch, PostPublisherId = Guid.Empty,
+            Spec = PostSourceSpecs.FromLegacy(PostSourceFamily.X, handle),
+            PostPublisherId = Guid.Empty,
         }));
 
         refused.Type.Should().Be(AppErrorType.Validation);
@@ -654,33 +667,35 @@ public abstract class RegistrationBrokerConformance
     {
         var source = await PostSourceAsync();
 
-        source.ModelProcessing.Should().Be(ModelProcessingMode.Auto, "a declared source starts with automatic processing");
+        source.ModelProcessingModeType.Should().Be(ModelProcessingModeType.Auto, "a declared source starts with automatic processing");
 
-        var manual = Value(await Broker.UpdatePostSourceAsync(source.Id, new PostSourceUpdate { ModelProcessing = ModelProcessingMode.Manual }));
+        var manual = Value(await Broker.UpdatePostSourceAsync(source.Id, new PostSourceUpdate { ModelProcessingModeType = ModelProcessingModeType.Manual }));
 
-        manual.ModelProcessing.Should().Be(ModelProcessingMode.Manual);
+        manual.ModelProcessingModeType.Should().Be(ModelProcessingModeType.Manual);
         manual.IsAiAllowed.Should().BeTrue("a manual source may still reach a model on an operator run");
-        Value(await Broker.UpdatePostSourceAsync(source.Id, new PostSourceUpdate { Name = "Kept" })).ModelProcessing.Should().Be(ModelProcessingMode.Manual);
-        Value(await Broker.UpdatePostSourceAsync(source.Id, new PostSourceUpdate { IsAiAllowed = false })).ModelProcessing.Should().Be(ModelProcessingMode.Off);
-        Value(await Broker.UpdatePostSourceAsync(source.Id, new PostSourceUpdate { IsAiAllowed = true })).ModelProcessing.Should().Be(ModelProcessingMode.Auto);
-        Value(await Broker.UpdatePostSourceAsync(source.Id, new PostSourceUpdate { ModelProcessing = ModelProcessingMode.Manual, IsAiAllowed = true }))
-            .ModelProcessing.Should().Be(ModelProcessingMode.Manual);
-        (await Broker.UpdatePostSourceAsync(source.Id, new PostSourceUpdate { ModelProcessing = ModelProcessingMode.Manual, IsAiAllowed = false }))
+        Value(await Broker.UpdatePostSourceAsync(source.Id, new PostSourceUpdate { Name = "Kept" })).ModelProcessingModeType.Should().Be(ModelProcessingModeType.Manual);
+        Value(await Broker.UpdatePostSourceAsync(source.Id, new PostSourceUpdate { IsAiAllowed = false })).ModelProcessingModeType.Should().Be(ModelProcessingModeType.Off);
+        Value(await Broker.UpdatePostSourceAsync(source.Id, new PostSourceUpdate { IsAiAllowed = true })).ModelProcessingModeType.Should().Be(ModelProcessingModeType.Auto);
+        Value(await Broker.UpdatePostSourceAsync(source.Id, new PostSourceUpdate { ModelProcessingModeType = ModelProcessingModeType.Manual, IsAiAllowed = true }))
+            .ModelProcessingModeType.Should().Be(ModelProcessingModeType.Manual);
+        (await Broker.UpdatePostSourceAsync(source.Id, new PostSourceUpdate { ModelProcessingModeType = ModelProcessingModeType.Manual, IsAiAllowed = false }))
             .Should().BeOfType<Result<PostSourceModel>.Failure>().Which.Error.Type.Should().Be(AppErrorType.Validation);
-        Value(await Broker.GetPostSourceAsync(source.Id)).ModelProcessing.Should().Be(ModelProcessingMode.Manual);
+        Value(await Broker.GetPostSourceAsync(source.Id)).ModelProcessingModeType.Should().Be(ModelProcessingModeType.Manual);
 
         var registered = Value(await Declarer.DeclarePostSourceAsync(new PostSourceRegistration
         {
-            Family = PostSourceFamily.Site, PostPublisherId = await Declarer.PublisherIdAsync("manual.example"), Handle = "manual.example",
-            Posture = PostSourcePosture.OwnFetch, ModelProcessing = ModelProcessingMode.Manual,
+            Spec = PostSourceSpecs.FromLegacy(PostSourceFamily.Site, "manual.example"),
+            PostPublisherId = await Declarer.PublisherIdAsync("manual.example"),
+            ModelProcessingModeType = ModelProcessingModeType.Manual,
         }));
 
-        registered.ModelProcessing.Should().Be(ModelProcessingMode.Manual);
+        registered.ModelProcessingModeType.Should().Be(ModelProcessingModeType.Manual);
         Value(await Declarer.DeclarePostSourceAsync(new PostSourceRegistration
         {
-            Family = PostSourceFamily.Site, PostPublisherId = await Declarer.PublisherIdAsync("closed.example"), Handle = "closed.example",
-            Posture = PostSourcePosture.OwnFetch, IsAiAllowed = false,
-        })).ModelProcessing.Should().Be(ModelProcessingMode.Off);
+            Spec = PostSourceSpecs.FromLegacy(PostSourceFamily.Site, "closed.example"),
+            PostPublisherId = await Declarer.PublisherIdAsync("closed.example"),
+            IsAiAllowed = false,
+        })).ModelProcessingModeType.Should().Be(ModelProcessingModeType.Off);
     }
 
     /// <summary>An unknown publisher or source, or a long name, is refused.</summary>
@@ -693,7 +708,7 @@ public abstract class RegistrationBrokerConformance
         Error(await Broker.UpdatePostSourceAsync(source.Id, new PostSourceUpdate { Name = new string('n', RegistrationConstants.MaxNameLength + 1) }))
             .Type.Should().Be(AppErrorType.Validation);
         Error(await Broker.UpdatePostSourceAsync(Guid.NewGuid(), new PostSourceUpdate { Name = "Lost" })).Type.Should().Be(AppErrorType.NotFound);
-        Value(await Broker.GetPostSourceAsync(source.Id)).Should().Match<PostSourceModel>(value => value.Name == null && value.PostPublisherId == source.PostPublisherId);
+        Value(await Broker.GetPostSourceAsync(source.Id)).Should().Match<PostSourceModel>(value => value.Name == source.Name && value.PostPublisherId == source.PostPublisherId);
     }
 
     /// <summary>The source master pause persists without changing its registered sections or their schedules.</summary>
@@ -704,20 +719,20 @@ public abstract class RegistrationBrokerConformance
         var pipeline = Value(await Broker.DeclarePipelineAsync(new PipelineDeclaration
         {
             PostSourceId = source.Id,
-            Schedules = [new() { Kind = WorkKind.PostFollowUpCapture, Mode = ScheduleMode.Interval, Every = TimeSpan.FromHours(1), Stage = new() { BatchSize = 50 } }],
+            Schedules = [new() { Type = WorkType.PostFollowUpCapture, ModeType = ScheduleModeType.Interval, Every = TimeSpan.FromHours(1), Stage = new() { BatchSize = 50 } }],
         }));
 
         var paused = Value(await Broker.UpdatePostSourceAsync(source.Id, new PostSourceUpdate { IsPaused = true }));
 
-        paused.State.Should().Be(PostSourceState.Paused);
-        Value(await Broker.GetPostSourceAsync(source.Id)).State.Should().Be(PostSourceState.Paused);
-        Value(await Broker.UpdatePostSourceAsync(source.Id, new PostSourceUpdate { Name = "Renamed" })).State.Should().Be(PostSourceState.Paused);
+        paused.Status.Should().Be(PostSourceStatus.Paused);
+        Value(await Broker.GetPostSourceAsync(source.Id)).Status.Should().Be(PostSourceStatus.Paused);
+        Value(await Broker.UpdatePostSourceAsync(source.Id, new PostSourceUpdate { Name = "Renamed" })).Status.Should().Be(PostSourceStatus.Paused);
         Value(await Broker.UpdatePostSourceAsync(source.Id, new PostSourceUpdate { IsPaused = true })).StateSinceUtc.Should().Be(paused.StateSinceUtc);
         Value(await Broker.GetPipelineAsync(pipeline.Id)).Should().BeEquivalentTo(pipeline);
 
         var resumed = Value(await Broker.UpdatePostSourceAsync(source.Id, new PostSourceUpdate { IsPaused = false }));
 
-        resumed.State.Should().Be(PostSourceState.Active);
+        resumed.Status.Should().Be(PostSourceStatus.Active);
         resumed.Permission.Should().Be(source.Permission);
         resumed.Name.Should().Be("Renamed");
         Value(await Broker.GetPipelineAsync(pipeline.Id)).Should().BeEquivalentTo(pipeline);
@@ -737,10 +752,8 @@ public abstract class RegistrationBrokerConformance
     /// <param name="handle">The handle.</param>
     protected async Task<PostSourceRegistration> PostSource(PostSourceFamily family, string handle) => new()
     {
-        Family = family,
-        Handle = handle,
+        Spec = PostSourceSpecs.FromLegacy(family, handle, handle[..Math.Min(handle.Length, PostSourceSpecConstants.MaxNameLength)]),
         PostPublisherId = await Declarer.PublisherIdAsync(handle),
-        Posture = PostSourcePosture.OwnFetch,
     };
 
     /// <summary>Declares a fresh web source.</summary>

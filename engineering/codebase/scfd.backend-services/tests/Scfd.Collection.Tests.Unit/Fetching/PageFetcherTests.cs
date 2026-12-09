@@ -63,14 +63,14 @@ public sealed class PageFetcherTests
         var request = new FetchRequest
         {
             Uri = new Uri("https://example.com/catalog"),
-            RobotsPolicy = RobotsPolicy.Ignore,
+            RobotsPolicyType = RobotsPolicyType.Ignore,
             HtmlPrefixPolicy = new MarkerPrefixPolicy(),
             Pace = paced ? new RequestPace { Gap = TimeSpan.Zero } : null,
         };
 
         var prefix = await host.Fetcher.FetchAsync(request);
 
-        prefix.Outcome.Should().Be(FetchOutcome.Ok);
+        prefix.OutcomeType.Should().Be(FetchOutcomeType.Ok);
         prefix.Document!.IsBodyPrefix.Should().BeTrue();
         prefix.ResourceUsage.Bytes.Should().BeLessThan(160011);
         prefix.Document.Headers.Should().NotContain(header => header.Key.Equals("Content-Length", StringComparison.OrdinalIgnoreCase)
@@ -78,7 +78,7 @@ public sealed class PageFetcherTests
 
         var whole = await host.Fetcher.FetchAsync(request);
 
-        whole.Outcome.Should().Be(FetchOutcome.Ok);
+        whole.OutcomeType.Should().Be(FetchOutcomeType.Ok);
         whole.Document!.IsBodyPrefix.Should().BeFalse();
         whole.ResourceUsage.Bytes.Should().Be(tail.Length);
         host.Transport.Requests[1].Headers.Should().NotContainKey("If-None-Match");
@@ -105,10 +105,10 @@ public sealed class PageFetcherTests
 
         FetchResponse result = await host.Fetcher.FetchAsync(new FetchRequest
         {
-            Uri = new Uri("https://example.com/account"), RobotsPolicy = RobotsPolicy.Ignore, DestinationPolicy = new CatalogPolicy(),
+            Uri = new Uri("https://example.com/account"), RobotsPolicyType = RobotsPolicyType.Ignore, DestinationPolicy = new CatalogPolicy(),
         });
 
-        result.Outcome.Should().Be(FetchOutcome.NotApproved);
+        result.OutcomeType.Should().Be(FetchOutcomeType.NotApproved);
         host.Transport.Requests.Should().BeEmpty();
         result.ResourceUsage.Requests.Should().Be(0);
     }
@@ -123,10 +123,10 @@ public sealed class PageFetcherTests
 
         FetchResponse result = await host.Fetcher.FetchAsync(new FetchRequest
         {
-            Uri = new Uri("https://example.com/catalog/ad"), RobotsPolicy = RobotsPolicy.Ignore, DestinationPolicy = new CatalogPolicy(),
+            Uri = new Uri("https://example.com/catalog/ad"), RobotsPolicyType = RobotsPolicyType.Ignore, DestinationPolicy = new CatalogPolicy(),
         });
 
-        result.Outcome.Should().Be(FetchOutcome.InvalidRedirect);
+        result.OutcomeType.Should().Be(FetchOutcomeType.InvalidRedirect);
         host.Transport.Requests.Should().ContainSingle().Which.Uri.AbsolutePath.Should().Be("/catalog/ad");
     }
 
@@ -143,7 +143,7 @@ public sealed class PageFetcherTests
 
         var result = await host.Fetcher.FetchAsync(new FetchRequest { Uri = new Uri("https://example.com/private/a") });
 
-        result.Outcome.Should().Be(FetchOutcome.RobotsDisallowed);
+        result.OutcomeType.Should().Be(FetchOutcomeType.RobotsDisallowed);
         host.Transport.Requests.Should().ContainSingle().Which.Uri.AbsolutePath.Should().Be("/robots.txt");
         host.Transport.Requests[0].Headers["User-Agent"].Should().Be("WoW2.Sources/0.1");
     }
@@ -155,7 +155,7 @@ public sealed class PageFetcherTests
         host.Transport.Responses.Enqueue(FetchTestHost.Response(HttpStatusCode.Forbidden));
         var result = await host.Fetcher.FetchAsync(new FetchRequest { Uri = new Uri("https://example.com/a") });
 
-        result.Outcome.Should().Be(FetchOutcome.RobotsDisallowed);
+        result.OutcomeType.Should().Be(FetchOutcomeType.RobotsDisallowed);
         host.Transport.Requests.Should().ContainSingle();
     }
 
@@ -173,13 +173,13 @@ public sealed class PageFetcherTests
 
         var original = await host.Fetcher.FetchAsync(request);
 
-        original.Outcome.Should().Be(FetchOutcome.Ok);
+        original.OutcomeType.Should().Be(FetchOutcomeType.Ok);
         original.ResourceUsage.Requests.Should().Be(2, "robots and content are separate transport attempts");
         original.ResourceUsage.Bytes.Should().Be(5);
 
         var again = await host.Fetcher.FetchAsync(request);
 
-        again.Outcome.Should().Be(FetchOutcome.Ok);
+        again.OutcomeType.Should().Be(FetchOutcomeType.Ok);
         again.IsNotModified.Should().BeTrue();
         again.ResourceUsage.Requests.Should().Be(1);
         again.ResourceUsage.Bytes.Should().Be(0, "replaying a cached body reads no network bytes");
@@ -195,13 +195,13 @@ public sealed class PageFetcherTests
     {
         var host = new FetchTestHost();
         host.Transport.Responses.Enqueue(FetchTestHost.Response(HttpStatusCode.Forbidden, "<html>Verify you are human: hcaptcha.com</html>"));
-        var request = new FetchRequest { Uri = new Uri("https://example.com/event"), RobotsPolicy = RobotsPolicy.Ignore };
+        var request = new FetchRequest { Uri = new Uri("https://example.com/event"), RobotsPolicyType = RobotsPolicyType.Ignore };
 
         var first = await host.Fetcher.FetchAsync(request);
         var second = await host.Fetcher.FetchAsync(request);
 
-        first.Outcome.Should().Be(FetchOutcome.Challenge);
-        second.Outcome.Should().Be(FetchOutcome.Challenge);
+        first.OutcomeType.Should().Be(FetchOutcomeType.Challenge);
+        second.OutcomeType.Should().Be(FetchOutcomeType.Challenge);
         second.RetryAfter.Should().Be(TimeSpan.FromMinutes(5));
         second.ResourceUsage.Requests.Should().Be(0);
         host.Transport.Requests.Should().ContainSingle();
@@ -224,16 +224,16 @@ public sealed class PageFetcherTests
         var request = new FetchRequest
         {
             Uri = new Uri("https://example.com/feed.json"),
-            RobotsPolicy = RobotsPolicy.Ignore,
+            RobotsPolicyType = RobotsPolicyType.Ignore,
             Pace = paced ? new RequestPace() : null,
         };
 
         var first = await host.Fetcher.FetchAsync(request);
         var second = await host.Fetcher.FetchAsync(request);
 
-        first.Outcome.Should().Be(FetchOutcome.Challenge);
+        first.OutcomeType.Should().Be(FetchOutcomeType.Challenge);
         first.Message.Should().Be("cloudflare_challenge");
-        second.Outcome.Should().Be(FetchOutcome.Challenge);
+        second.OutcomeType.Should().Be(FetchOutcomeType.Challenge);
         second.RetryAfter.Should().Be(TimeSpan.FromMinutes(12));
         second.ResourceUsage.Requests.Should().Be(0);
         host.Transport.Requests.Should().ContainSingle();
@@ -247,9 +247,9 @@ public sealed class PageFetcherTests
         response.Headers.RetryAfter = new RetryConditionHeaderValue(TimeSpan.FromMinutes(30));
         host.Transport.Responses.Enqueue(response);
 
-        var result = await host.Fetcher.FetchAsync(new FetchRequest { Uri = new Uri("https://example.com/a"), RobotsPolicy = RobotsPolicy.Ignore });
+        var result = await host.Fetcher.FetchAsync(new FetchRequest { Uri = new Uri("https://example.com/a"), RobotsPolicyType = RobotsPolicyType.Ignore });
 
-        result.Outcome.Should().Be(FetchOutcome.RateLimited);
+        result.OutcomeType.Should().Be(FetchOutcomeType.RateLimited);
         result.RetryAfter.Should().Be(TimeSpan.FromMinutes(30));
         host.Hosts.State.RetryAfterUntil.Should().Be(host.Clock.Now.AddMinutes(30));
         host.Hosts.State.PausedUntil.Should().Be(host.Clock.Now.AddMinutes(30));
@@ -260,9 +260,9 @@ public sealed class PageFetcherTests
     {
         var host = new FetchTestHost();
         host.Transport.Responses.Enqueue(FetchTestHost.Response(HttpStatusCode.Gone));
-        var result = await host.Fetcher.FetchAsync(new FetchRequest { Uri = new Uri("https://example.com/a"), RobotsPolicy = RobotsPolicy.Ignore });
+        var result = await host.Fetcher.FetchAsync(new FetchRequest { Uri = new Uri("https://example.com/a"), RobotsPolicyType = RobotsPolicyType.Ignore });
 
-        result.Outcome.Should().Be(FetchOutcome.Gone);
+        result.OutcomeType.Should().Be(FetchOutcomeType.Gone);
         result.Document!.StatusCode.Should().Be(410);
     }
 
@@ -274,9 +274,9 @@ public sealed class PageFetcherTests
         redirect.Headers.Location = new Uri("/final", UriKind.Relative);
         host.Transport.Responses.Enqueue(redirect);
         host.Transport.Responses.Enqueue(FetchTestHost.Response(body: "event"));
-        var result = await host.Fetcher.FetchAsync(new FetchRequest { Uri = new Uri("https://example.com/start"), RobotsPolicy = RobotsPolicy.Ignore });
+        var result = await host.Fetcher.FetchAsync(new FetchRequest { Uri = new Uri("https://example.com/start"), RobotsPolicyType = RobotsPolicyType.Ignore });
 
-        result.Outcome.Should().Be(FetchOutcome.Ok);
+        result.OutcomeType.Should().Be(FetchOutcomeType.Ok);
         result.Document!.FinalUrl.AbsolutePath.Should().Be("/final");
         result.ResourceUsage.Requests.Should().Be(2);
         result.ResourceUsage.Bytes.Should().Be(13);
@@ -290,7 +290,7 @@ public sealed class PageFetcherTests
         first.Headers.ETag = new EntityTagHeaderValue("\"public\"");
         host.Transport.Responses.Enqueue(first);
         host.Transport.Responses.Enqueue(FetchTestHost.Response(body: "anonymous session"));
-        var request = new FetchRequest { Uri = new Uri("https://example.com/a"), RobotsPolicy = RobotsPolicy.Ignore };
+        var request = new FetchRequest { Uri = new Uri("https://example.com/a"), RobotsPolicyType = RobotsPolicyType.Ignore };
         await host.Fetcher.FetchAsync(request);
         await host.Fetcher.FetchAsync(request with { Cookies = new CookieContainer() });
 
@@ -308,7 +308,7 @@ public sealed class PageFetcherTests
         host.Transport.Responses.Enqueue(first);
         host.Transport.Responses.Enqueue(second);
         host.Transport.Responses.Enqueue(FetchTestHost.Response());
-        var request = new FetchRequest { Uri = new Uri("https://example.com/a"), RobotsPolicy = RobotsPolicy.Ignore };
+        var request = new FetchRequest { Uri = new Uri("https://example.com/a"), RobotsPolicyType = RobotsPolicyType.Ignore };
         await host.Fetcher.FetchAsync(request);
         await host.Fetcher.FetchAsync(request);
         await host.Fetcher.FetchAsync(request);
@@ -324,7 +324,7 @@ public sealed class PageFetcherTests
         host.Transport.Responses.Enqueue(FetchTestHost.Response(HttpStatusCode.ServiceUnavailable, "busy", "text/plain"));
         var response = await host.Fetcher.FetchAsync(new FetchRequest { Uri = new Uri("https://example.com/a") });
 
-        response.Outcome.Should().Be(FetchOutcome.HttpError);
+        response.OutcomeType.Should().Be(FetchOutcomeType.HttpError);
         response.ResourceUsage.Requests.Should().Be(1);
         host.Transport.Requests.Should().ContainSingle().Which.Uri.AbsolutePath.Should().Be("/robots.txt");
     }
@@ -341,9 +341,9 @@ public sealed class PageFetcherTests
         response.Headers.Location = new Uri(location);
         host.Transport.Responses.Enqueue(response);
 
-        var result = await host.Fetcher.FetchAsync(new FetchRequest { Uri = new Uri("https://example.com/event"), RobotsPolicy = RobotsPolicy.Ignore });
+        var result = await host.Fetcher.FetchAsync(new FetchRequest { Uri = new Uri("https://example.com/event"), RobotsPolicyType = RobotsPolicyType.Ignore });
 
-        result.Outcome.Should().Be(FetchOutcome.InvalidRedirect);
+        result.OutcomeType.Should().Be(FetchOutcomeType.InvalidRedirect);
         host.Transport.Requests.Should().ContainSingle();
     }
 
@@ -353,9 +353,9 @@ public sealed class PageFetcherTests
         var host = new FetchTestHost();
         host.Options.MaximumResponseBytes = 4;
         host.Transport.Responses.Enqueue(FetchTestHost.Response(body: "too much content"));
-        var result = await host.Fetcher.FetchAsync(new FetchRequest { Uri = new Uri("https://example.com/a"), RobotsPolicy = RobotsPolicy.Ignore });
+        var result = await host.Fetcher.FetchAsync(new FetchRequest { Uri = new Uri("https://example.com/a"), RobotsPolicyType = RobotsPolicyType.Ignore });
 
-        result.Outcome.Should().Be(FetchOutcome.ResponseTooLarge);
+        result.OutcomeType.Should().Be(FetchOutcomeType.ResponseTooLarge);
         result.Document!.Body.ToArray().Should().BeEmpty();
     }
 
@@ -364,7 +364,7 @@ public sealed class PageFetcherTests
     {
         var host = new FetchTestHost();
         host.Transport.Responses.Enqueue(FetchTestHost.Response());
-        await host.Fetcher.FetchAsync(new FetchRequest { Uri = new Uri("https://example.com/a"), RobotsPolicy = RobotsPolicy.Ignore, MinDelay = TimeSpan.FromSeconds(9) });
+        await host.Fetcher.FetchAsync(new FetchRequest { Uri = new Uri("https://example.com/a"), RobotsPolicyType = RobotsPolicyType.Ignore, MinDelay = TimeSpan.FromSeconds(9) });
 
         host.Hosts.State.NextAllowedAt.Should().Be(host.Clock.Now.AddSeconds(9));
     }
@@ -378,7 +378,7 @@ public sealed class PageFetcherTests
         host.Hosts.State.PolicyPermission = permission;
         var result = await host.Fetcher.FetchAsync(new FetchRequest { Uri = new Uri("https://example.com/a") });
 
-        result.Outcome.Should().Be(FetchOutcome.Restricted);
+        result.OutcomeType.Should().Be(FetchOutcomeType.Restricted);
         host.Transport.Requests.Should().BeEmpty();
     }
 
@@ -388,7 +388,7 @@ public sealed class PageFetcherTests
         var host = new FetchTestHost();
         host.Hosts.State.NextAllowedAt = host.Clock.Now.AddHours(1);
         using var cancellation = new CancellationTokenSource();
-        var fetch = host.Fetcher.FetchAsync(new FetchRequest { Uri = new Uri("https://example.com/a"), RobotsPolicy = RobotsPolicy.Ignore }, cancellation.Token);
+        var fetch = host.Fetcher.FetchAsync(new FetchRequest { Uri = new Uri("https://example.com/a"), RobotsPolicyType = RobotsPolicyType.Ignore }, cancellation.Token);
         cancellation.Cancel();
 
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => fetch);

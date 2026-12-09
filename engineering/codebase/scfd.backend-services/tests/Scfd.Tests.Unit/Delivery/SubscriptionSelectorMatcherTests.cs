@@ -32,7 +32,7 @@ public sealed class SubscriptionSelectorMatcherTests
     {
         var result = Judge(Fashion(), Post("type:event", "domain:style-fashion/high-fashion", "domain:style-fashion"));
 
-        Expect(result, SelectorVerdict.Match, "type:event", "domain:style-fashion");
+        Expect(result, SelectorVerdictType.Match, "type:event", "domain:style-fashion");
     }
 
     [Fact]
@@ -40,7 +40,7 @@ public sealed class SubscriptionSelectorMatcherTests
     {
         var result = Judge(Fashion(), Post("type:event", "domain:style-fashion", "domain:style-fashion/beauty"));
 
-        Expect(result, SelectorVerdict.NoMatch, "except:style-fashion/beauty");
+        Expect(result, SelectorVerdictType.NoMatch, "except:style-fashion/beauty");
     }
 
     [Fact]
@@ -48,7 +48,7 @@ public sealed class SubscriptionSelectorMatcherTests
     {
         var result = Judge(Fashion(), Post("type:event", "domain:style-fashion/beauty", "topic:cosmetics", "topic:skin-care"));
 
-        Expect(result, SelectorVerdict.NoMatch, "except:style-fashion/beauty");
+        Expect(result, SelectorVerdictType.NoMatch, "except:style-fashion/beauty");
     }
 
     [Fact]
@@ -56,7 +56,7 @@ public sealed class SubscriptionSelectorMatcherTests
     {
         var result = Judge(Fashion(), Post("type:event", "domain:style-fashion/beauty", "topic:cosmetics", "topic:fashion-show"));
 
-        Expect(result, SelectorVerdict.Match, "type:event", "topic:fashion-show");
+        Expect(result, SelectorVerdictType.Match, "type:event", "topic:fashion-show");
     }
 
     [Fact]
@@ -64,7 +64,7 @@ public sealed class SubscriptionSelectorMatcherTests
     {
         var result = Judge(Fashion(), Post("type:event", "domain:style-fashion/beauty", "domain:style-fashion/womens-fashion"));
 
-        Expect(result, SelectorVerdict.Match, "type:event", "domain:style-fashion");
+        Expect(result, SelectorVerdictType.Match, "type:event", "domain:style-fashion");
     }
 
     [Theory]
@@ -81,44 +81,44 @@ public sealed class SubscriptionSelectorMatcherTests
         var result = Judge(selector, Post("type:event", "topic:" + topic));
 
         if (matches)
-            Expect(result, SelectorVerdict.Match, "type:event", "topic:" + term);
+            Expect(result, SelectorVerdictType.Match, "type:event", "topic:" + term);
         else
-            Expect(result, SelectorVerdict.NoMatch, "no-subject");
+            Expect(result, SelectorVerdictType.NoMatch, "no-subject");
         SelectorRules.IsTokenMatch(topic, term).Should().Be(matches);
     }
 
     [Fact]
     public void Evaluate_ShouldBePending_WhenUntagged()
     {
-        Expect(Judge(Fashion(), Post()), SelectorVerdict.Pending, "untagged");
+        Expect(Judge(Fashion(), Post()), SelectorVerdictType.Pending, "untagged");
     }
 
     [Fact]
     public void Evaluate_ShouldReadOnlyTheAnswerTiers_ModelAndRule()
     {
-        var mapped = Post(PostKind.Event, [new PostTag { Tag = "type:event", Tier = ExtractionTier.Deterministic }, new PostTag { Tag = "domain:style-fashion", Tier = ExtractionTier.Deterministic }]);
+        var mapped = Post(PostType.Event, [new PostTag { Tag = "type:event", TierLevel = ExtractionTierLevel.Deterministic }, new PostTag { Tag = "domain:style-fashion", TierLevel = ExtractionTierLevel.Deterministic }]);
 
-        Expect(Judge(Fashion(), mapped), SelectorVerdict.Pending, "untagged");
+        Expect(Judge(Fashion(), mapped), SelectorVerdictType.Pending, "untagged");
     }
 
     [Fact]
     public void Evaluate_ShouldReadTheTagsASectionImplies_AsItReadsTheModels()
     {
-        var implied = Post(PostKind.Listing, [
-            new PostTag { Tag = "type:listing", Tier = ExtractionTier.Rules, Version = "section-implied@1" },
-            new PostTag { Tag = "domain:real-estate/apartments", Tier = ExtractionTier.Rules, Version = "section-implied@1" },
-            new PostTag { Tag = "domain:real-estate", Tier = ExtractionTier.Rules, Version = "section-implied@1" }]);
+        var implied = Post(PostType.Listing, [
+            new PostTag { Tag = "type:listing", TierLevel = ExtractionTierLevel.Rules, Version = "section-implied@1" },
+            new PostTag { Tag = "domain:real-estate/apartments", TierLevel = ExtractionTierLevel.Rules, Version = "section-implied@1" },
+            new PostTag { Tag = "domain:real-estate", TierLevel = ExtractionTierLevel.Rules, Version = "section-implied@1" }]);
 
-        Expect(Judge(new SubscriptionSelector { SubjectTypes = [SubjectType.Listing] }, implied), SelectorVerdict.Match, "type:listing");
+        Expect(Judge(new SubscriptionSelector { SubjectTypes = [SubjectType.Listing] }, implied), SelectorVerdictType.Match, "type:listing");
         Expect(Judge(new SubscriptionSelector { SubjectTypes = [SubjectType.Listing], Domains = [new SelectorDomain { Key = "real-estate" }] }, implied),
-            SelectorVerdict.Match, "type:listing", "domain:real-estate");
-        Expect(Judge(Fashion(), implied), SelectorVerdict.NoMatch, "no-type:listing");
+            SelectorVerdictType.Match, "type:listing", "domain:real-estate");
+        Expect(Judge(Fashion(), implied), SelectorVerdictType.NoMatch, "no-type:listing");
     }
 
     [Fact]
     public void Evaluate_ShouldBePending_WhenTheTypeIsUnsure()
     {
-        Expect(Judge(Fashion(), Post("domain:style-fashion/high-fashion")), SelectorVerdict.Pending, "unsure-type");
+        Expect(Judge(Fashion(), Post("domain:style-fashion/high-fashion")), SelectorVerdictType.Pending, "unsure-type");
     }
 
     [Theory]
@@ -126,7 +126,7 @@ public sealed class SubscriptionSelectorMatcherTests
     [InlineData("none")]
     public void Evaluate_ShouldRefuseOtherSubjectTypes(string type)
     {
-        Expect(Judge(Fashion(), Post("type:" + type, "domain:style-fashion")), SelectorVerdict.NoMatch, "no-type:" + type);
+        Expect(Judge(Fashion(), Post("type:" + type, "domain:style-fashion")), SelectorVerdictType.NoMatch, "no-type:" + type);
     }
 
     [Fact]
@@ -134,47 +134,47 @@ public sealed class SubscriptionSelectorMatcherTests
     {
         var selector = Fashion() with { ExcludeDomains = ["sports"], ExcludeTopics = ["marathon"] };
 
-        Expect(Judge(selector, Post("type:event", "domain:style-fashion", "domain:sports/running")), SelectorVerdict.NoMatch, "exclude-domain:sports");
-        Expect(Judge(selector, Post("type:event", "domain:style-fashion", "topic:city-marathon")), SelectorVerdict.NoMatch, "exclude-topic:marathon");
+        Expect(Judge(selector, Post("type:event", "domain:style-fashion", "domain:sports/running")), SelectorVerdictType.NoMatch, "exclude-domain:sports");
+        Expect(Judge(selector, Post("type:event", "domain:style-fashion", "topic:city-marathon")), SelectorVerdictType.NoMatch, "exclude-topic:marathon");
     }
 
     [Fact]
     public void Evaluate_ShouldVetoAnExcludedTimeframe()
     {
-        var selector = Fashion() with { ExcludeTimeframes = [PostTimeframe.Past] };
+        var selector = Fashion() with { ExcludeTimeframes = [PostTimeframeType.Past] };
 
-        Expect(Judge(selector, Post("type:event", "domain:style-fashion", "timeframe:past")), SelectorVerdict.NoMatch, "exclude-timeframe:past");
-        Expect(Judge(selector, Post("type:event", "domain:style-fashion", "timeframe:upcoming")), SelectorVerdict.Match, "type:event", "domain:style-fashion");
-        Expect(Judge(selector, Post("type:event", "domain:style-fashion", "timeframe:unsure")), SelectorVerdict.Match, "type:event", "domain:style-fashion");
+        Expect(Judge(selector, Post("type:event", "domain:style-fashion", "timeframe:past")), SelectorVerdictType.NoMatch, "exclude-timeframe:past");
+        Expect(Judge(selector, Post("type:event", "domain:style-fashion", "timeframe:upcoming")), SelectorVerdictType.Match, "type:event", "domain:style-fashion");
+        Expect(Judge(selector, Post("type:event", "domain:style-fashion", "timeframe:unsure")), SelectorVerdictType.Match, "type:event", "domain:style-fashion");
     }
 
     [Fact]
     public void Evaluate_ShouldIgnoreTheTimeframe_WhenNoTagCarriesIt()
     {
-        var selector = Fashion() with { ExcludeTimeframes = [PostTimeframe.Past, PostTimeframe.Evergreen] };
+        var selector = Fashion() with { ExcludeTimeframes = [PostTimeframeType.Past, PostTimeframeType.Evergreen] };
 
-        Expect(Judge(selector, Post("type:event", "domain:style-fashion")), SelectorVerdict.Match, "type:event", "domain:style-fashion");
+        Expect(Judge(selector, Post("type:event", "domain:style-fashion")), SelectorVerdictType.Match, "type:event", "domain:style-fashion");
     }
 
     [Fact]
     public void Evaluate_ShouldCountAnExcludedTimeframeAsATagClause()
     {
-        var selector = new SubscriptionSelector { ExcludeTimeframes = [PostTimeframe.Past] };
+        var selector = new SubscriptionSelector { ExcludeTimeframes = [PostTimeframeType.Past] };
 
-        Expect(Judge(selector, Post()), SelectorVerdict.Pending, "untagged");
-        Expect(Judge(selector, Post("timeframe:past")), SelectorVerdict.NoMatch, "exclude-timeframe:past");
+        Expect(Judge(selector, Post()), SelectorVerdictType.Pending, "untagged");
+        Expect(Judge(selector, Post("timeframe:past")), SelectorVerdictType.NoMatch, "exclude-timeframe:past");
         var passing = Judge(selector, Post("domain:style-fashion", "timeframe:upcoming"));
-        Expect(passing, SelectorVerdict.Match);
+        Expect(passing, SelectorVerdictType.Match);
     }
 
     [Fact]
     public void Evaluate_ShouldNeedAnEventKind_ForTheEventSchema()
     {
-        var news = Post(PostKind.News, [Small("type:event"), Small("domain:style-fashion")]);
+        var news = Post(PostType.News, [Small("type:event"), Small("domain:style-fashion")]);
 
-        Expect(Judge(Fashion(), news, PostEnvelopeConstants.EventSchema), SelectorVerdict.NoMatch, "no-schema");
-        Expect(Judge(Fashion(), news, schema: null), SelectorVerdict.Match, "type:event", "domain:style-fashion");
-        Expect(Judge(Fashion(), Post(null, [Small("type:event")]), PostEnvelopeConstants.EventSchema), SelectorVerdict.NoMatch, "no-schema");
+        Expect(Judge(Fashion(), news, PostEnvelopeConstants.EventSchema), SelectorVerdictType.NoMatch, "no-schema");
+        Expect(Judge(Fashion(), news, schema: null), SelectorVerdictType.Match, "type:event", "domain:style-fashion");
+        Expect(Judge(Fashion(), Post(null, [Small("type:event")]), PostEnvelopeConstants.EventSchema), SelectorVerdictType.NoMatch, "no-schema");
     }
 
     [Fact]
@@ -187,7 +187,7 @@ public sealed class SubscriptionSelectorMatcherTests
 
         var result = Judge(selector, Post("type:event", "domain:style-fashion"));
 
-        Expect(result, SelectorVerdict.NoMatch, "no-post-source");
+        Expect(result, SelectorVerdictType.NoMatch, "no-post-source");
         result.Context.Should().BeEmpty();
     }
 
@@ -196,7 +196,7 @@ public sealed class SubscriptionSelectorMatcherTests
     {
         var selector = Fashion() with { PostSources = new SelectorPostSources { Include = [new() { PostPublisherId = Guid.NewGuid() }] } };
 
-        Expect(Judge(selector, Post("type:event", "domain:style-fashion")), SelectorVerdict.NoMatch, "no-post-source");
+        Expect(Judge(selector, Post("type:event", "domain:style-fashion")), SelectorVerdictType.NoMatch, "no-post-source");
     }
 
     [Fact]
@@ -210,9 +210,9 @@ public sealed class SubscriptionSelectorMatcherTests
         var inside = Post("type:event", "domain:style-fashion");
         var outside = inside with { Links = [new SelectorLink(LinkId, PostSourceId, PostPublisherId, "https://example.test/news/1")] };
 
-        Expect(Judge(selector, inside, sections: sections), SelectorVerdict.Match, "type:event", "domain:style-fashion");
-        Expect(Judge(selector, outside, sections: sections), SelectorVerdict.NoMatch, "no-post-source");
-        Expect(Judge(selector, inside, sections: NoSections), SelectorVerdict.NoMatch, "no-post-source");
+        Expect(Judge(selector, inside, sections: sections), SelectorVerdictType.Match, "type:event", "domain:style-fashion");
+        Expect(Judge(selector, outside, sections: sections), SelectorVerdictType.NoMatch, "no-post-source");
+        Expect(Judge(selector, inside, sections: NoSections), SelectorVerdictType.NoMatch, "no-post-source");
     }
 
     [Fact]
@@ -240,7 +240,7 @@ public sealed class SubscriptionSelectorMatcherTests
         var result = Judge(selector, Post("type:event", "domain:style-fashion"), sections: sections,
             subscriptionContext: Context(("a", "subscription"), ("b", "subscription"), ("c", "subscription"), ("d", "subscription")));
 
-        Expect(result, SelectorVerdict.Match, "type:event", "domain:style-fashion");
+        Expect(result, SelectorVerdictType.Match, "type:event", "domain:style-fashion");
         result.Context.Should().BeEquivalentTo(new Dictionary<string, string>
         {
             ["a"] = "subscription", ["b"] = "publisher", ["c"] = "source", ["d"] = "section", ["e"] = "second",
@@ -279,7 +279,7 @@ public sealed class SubscriptionSelectorMatcherTests
 
         var result = Judge(selector, Post());
 
-        Expect(result, SelectorVerdict.Match, "postSources");
+        Expect(result, SelectorVerdictType.Match, "postSources");
         result.Context["defaultKind"].Should().Be("exhibition");
     }
 
@@ -287,7 +287,7 @@ public sealed class SubscriptionSelectorMatcherTests
     public void Choose_ShouldAppendPostNew_WhenUnseenAndMatching()
     {
         foreach (DeliveryEventType type in ContentTypes)
-            SubscriptionSelectorMatcher.Choose(type, SelectorVerdict.Match, wasSeen: false, isUnmatched: false, isStateUpdated: false)
+            SubscriptionSelectorMatcher.Choose(type, SelectorVerdictType.Match, wasSeen: false, isUnmatched: false, isStateUpdated: false)
                 .Should().Be(DeliveryEventType.PostNew, "{0} is a content write", type);
     }
 
@@ -299,15 +299,15 @@ public sealed class SubscriptionSelectorMatcherTests
     [InlineData(DeliveryEventType.PostRelisted)]
     public void Choose_ShouldAppendNothing_WhenUnseenAndLifecycle(DeliveryEventType type)
     {
-        foreach (var verdict in Enum.GetValues<SelectorVerdict>())
+        foreach (var verdict in Enum.GetValues<SelectorVerdictType>())
             SubscriptionSelectorMatcher.Choose(type, verdict, wasSeen: false, isUnmatched: false, isStateUpdated: true)
                 .Should().BeNull($"{type} with {verdict}");
     }
 
     [Theory]
-    [InlineData(SelectorVerdict.NoMatch)]
-    [InlineData(SelectorVerdict.Pending)]
-    public void Choose_ShouldAppendNothing_WhenUnseenAndNotMatching(SelectorVerdict verdict)
+    [InlineData(SelectorVerdictType.NoMatch)]
+    [InlineData(SelectorVerdictType.Pending)]
+    public void Choose_ShouldAppendNothing_WhenUnseenAndNotMatching(SelectorVerdictType verdict)
     {
         foreach (DeliveryEventType type in ContentTypes.Concat(LifecycleTypes))
             SubscriptionSelectorMatcher.Choose(type, verdict, wasSeen: false, isUnmatched: false, isStateUpdated: true)
@@ -319,7 +319,7 @@ public sealed class SubscriptionSelectorMatcherTests
     {
         foreach (DeliveryEventType type in ContentTypes.Concat(LifecycleTypes))
             foreach (bool unmatched in new[] { false, true })
-                SubscriptionSelectorMatcher.Choose(type, SelectorVerdict.Match, wasSeen: true, unmatched, isStateUpdated: false)
+                SubscriptionSelectorMatcher.Choose(type, SelectorVerdictType.Match, wasSeen: true, unmatched, isStateUpdated: false)
                     .Should().Be(type, $"{type}, unmatched {unmatched}");
     }
 
@@ -327,16 +327,16 @@ public sealed class SubscriptionSelectorMatcherTests
     public void Choose_ShouldAppendTheWritesOwnType_WhenSeenAndLifecycle()
     {
         foreach (DeliveryEventType type in LifecycleTypes)
-            foreach (var verdict in Enum.GetValues<SelectorVerdict>())
+            foreach (var verdict in Enum.GetValues<SelectorVerdictType>())
                 foreach (bool unmatched in new[] { false, true })
                     SubscriptionSelectorMatcher.Choose(type, verdict, wasSeen: true, unmatched, isStateUpdated: false)
                         .Should().Be(type, $"{type}, {verdict}, unmatched {unmatched}");
     }
 
     [Theory]
-    [InlineData(SelectorVerdict.NoMatch)]
-    [InlineData(SelectorVerdict.Pending)]
-    public void Choose_ShouldAppendNothing_WhenTheNewestContentRecordIsUnmatched(SelectorVerdict verdict)
+    [InlineData(SelectorVerdictType.NoMatch)]
+    [InlineData(SelectorVerdictType.Pending)]
+    public void Choose_ShouldAppendNothing_WhenTheNewestContentRecordIsUnmatched(SelectorVerdictType verdict)
     {
         foreach (DeliveryEventType type in ContentTypes)
             foreach (bool stateChanged in new[] { false, true })
@@ -348,7 +348,7 @@ public sealed class SubscriptionSelectorMatcherTests
     public void Choose_ShouldAppendPostUnmatched_WhenAHeldPostStopsMatching()
     {
         foreach (DeliveryEventType type in ContentTypes)
-            SubscriptionSelectorMatcher.Choose(type, SelectorVerdict.NoMatch, wasSeen: true, isUnmatched: false, isStateUpdated: false)
+            SubscriptionSelectorMatcher.Choose(type, SelectorVerdictType.NoMatch, wasSeen: true, isUnmatched: false, isStateUpdated: false)
                 .Should().Be(DeliveryEventType.PostUnmatched, "{0} fails the selector", type);
     }
 
@@ -357,14 +357,14 @@ public sealed class SubscriptionSelectorMatcherTests
     {
         foreach (DeliveryEventType type in ContentTypes)
         {
-            SubscriptionSelectorMatcher.Choose(type, SelectorVerdict.Pending, wasSeen: true, isUnmatched: false, isStateUpdated: true).Should().Be(type);
-            SubscriptionSelectorMatcher.Choose(type, SelectorVerdict.Pending, wasSeen: true, isUnmatched: false, isStateUpdated: false).Should().BeNull();
+            SubscriptionSelectorMatcher.Choose(type, SelectorVerdictType.Pending, wasSeen: true, isUnmatched: false, isStateUpdated: true).Should().Be(type);
+            SubscriptionSelectorMatcher.Choose(type, SelectorVerdictType.Pending, wasSeen: true, isUnmatched: false, isStateUpdated: false).Should().BeNull();
         }
     }
 
-    private static void Expect(SelectorEvaluation result, SelectorVerdict verdict, params string[] clauses)
+    private static void Expect(SelectorEvaluation result, SelectorVerdictType verdict, params string[] clauses)
     {
-        result.Verdict.Should().Be(verdict);
+        result.VerdictType.Should().Be(verdict);
         result.Clauses.Should().Equal(clauses);
     }
 
@@ -384,19 +384,19 @@ public sealed class SubscriptionSelectorMatcherTests
         Topics = ["textile", "clothing", "fashion-show", "fashion-week", "runway"],
     };
 
-    private static SelectorPostFacts Post(params string[] tags) => Post(PostKind.Event, tags.Select(Small).ToArray());
+    private static SelectorPostFacts Post(params string[] tags) => Post(PostType.Event, tags.Select(Small).ToArray());
 
-    private static SelectorPostFacts Post(PostKind? kind, IReadOnlyList<PostTag> tags) => new()
+    private static SelectorPostFacts Post(PostType? kind, IReadOnlyList<PostTag> tags) => new()
     {
         Envelope = new PostEnvelope
         {
-            Kind = kind, Title = "A post", Tags = tags, Extraction = new ExtractionStamp { NormVersion = "test@1", RulesVersion = "test@1" },
+            Type = kind, Title = "A post", Tags = tags, Extraction = new ExtractionStamp { NormVersion = "test@1", RulesVersion = "test@1" },
         },
         Links = [new SelectorLink(LinkId, PostSourceId, PostPublisherId, "https://example.test/events/1")],
         PrimaryLinkId = LinkId,
     };
 
-    private static PostTag Small(string tag) => new() { Tag = tag, Tier = ExtractionTier.SmallModel };
+    private static PostTag Small(string tag) => new() { Tag = tag, TierLevel = ExtractionTierLevel.SmallModel };
 
     private static Dictionary<string, string> Context(params (string Key, string Value)[] pairs) =>
         pairs.ToDictionary(pair => pair.Key, pair => pair.Value);

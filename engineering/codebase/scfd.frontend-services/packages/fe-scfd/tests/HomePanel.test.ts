@@ -4,7 +4,7 @@ import { computed, ref, shallowRef } from 'vue';
 import type { ConsolePlace, ScfdConsole } from '../src/admin/scfdConsole/ScfdConsole';
 import HomePanel from '../src/admin/scfdConsole/HomePanel.vue';
 import type { PipelineModel, RunModel, PostSourceOverviewModel, SubscriptionModel } from '../src/contracts';
-import { FetchOutcome } from '../src/contracts';
+import { FetchOutcomeType } from '../src/contracts';
 
 let session: ScfdConsole;
 vi.mock('../src/admin/scfdConsole/ScfdConsole', () => ({ useScfdConsole: () => session }));
@@ -22,7 +22,7 @@ function runOf(id: string, status: RunModel['status'], extra: Partial<RunModel> 
   return {
     id,
     pipelineId: 'fashion',
-    kind: 'postPreviewCapture',
+    type: 'postPreviewCapture',
     status,
     queuedAtUtc: '2026-11-28T10:00:00Z',
     finishedAtUtc: '2026-11-28T10:05:00Z',
@@ -42,8 +42,8 @@ const troubled: PostSourceOverviewModel = {
   name: 'Afisha.uz',
   handle: 'afisha.uz',
   family: 'site',
-  state: 'needsAttention',
-  postSourceState: 'active',
+  status: 'needsAttention',
+  postSourceStatus: 'active',
   newPostsDaily: [],
   sections: [],
   lastPostFollowUpCapture: {
@@ -59,7 +59,7 @@ const troubled: PostSourceOverviewModel = {
     minDelayMs: 5000,
     consecutiveFailures: 3,
     pausedUntil: new Date(Date.now() + 3_600_000).toISOString(),
-    pauseReason: FetchOutcome.RateLimited,
+    pauseReasonType: FetchOutcomeType.RateLimited,
   },
 };
 
@@ -181,7 +181,7 @@ describe('Home after a failed read', () => {
   });
 
   it('says every source is fine only after the sources were read', async () => {
-    const { wrapper } = await mountHome({ overviews: [{ ...troubled, state: 'healthy' }] });
+    const { wrapper } = await mountHome({ overviews: [{ ...troubled, status: 'healthy' }] });
     expect(wrapper.text()).toContain('Every source is fine.');
     expect(wrapper.text()).toContain('No collections yet.');
   });
@@ -204,7 +204,7 @@ describe('Home rows', () => {
   it('names a source that cannot be read', async () => {
     const { wrapper } = await mountHome({
       overviews: [
-        { ...troubled, postSourceState: 'retired', health: { hostKey: 'a', minDelayMs: 1, consecutiveFailures: 0 } },
+        { ...troubled, postSourceStatus: 'retired', health: { hostKey: 'a', minDelayMs: 1, consecutiveFailures: 0 } },
       ],
     });
     const row = wrapper.get('[data-attention-source="afisha"]');
@@ -244,8 +244,8 @@ describe('Home rows', () => {
       id: 's1',
       tenantId: 't',
       pipelineId: 'fashion',
-      mode: 'pull' as const,
-      state: 'active' as const,
+      modeType: 'pull' as const,
+      status: 'active' as const,
     };
     const { wrapper } = await mountHome({
       subscriptionState: 'stale',
@@ -263,8 +263,8 @@ describe('Home rows', () => {
         id,
         tenantId: 't',
         pipelineId: 'fashion',
-        mode: 'pull',
-        state,
+        modeType: 'pull',
+        status: state,
         context: {},
         createdAtUtc: '',
       }) as SubscriptionModel;

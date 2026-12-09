@@ -14,29 +14,29 @@ internal static partial class PostExtractionValidation
     private const RegexOptions ListingRegexOptions = RegexOptions.CultureInvariant | RegexOptions.IgnoreCase;
 
     /// <summary>Requires evidence for a basement and retains that form for a converted dwelling with no named housing type.</summary>
-    private static ListingKind? CheckPropertyKind(ExtractListingAnswer answer, ListingSpace? space, ExtractionCorpus corpus,
+    private static ListingType? CheckPropertyType(ExtractListingAnswer answer, ListingSpace? space, ExtractionCorpus corpus,
         List<PostTagsFlag> flags)
     {
-        var kind = answer.PropertyKind;
+        var kind = answer.PropertyType;
 
-        if (kind == ListingKind.Basement && space?.Level is null)
+        if (kind == ListingType.Basement && space?.Level is null)
         {
-            if (answer.Invalid is not null)
+            if (answer.InvalidReasonType is not null)
                 return null;
 
-            Unsure(true, "propertyKind", flags);
-            return ListingKind.Unsure;
+            Unsure(true, "propertyType", flags);
+            return ListingType.Unsure;
         }
-        if (space?.Level is not null && kind is ListingKind.Commercial && space.CommercialKind is null
+        if (space?.Level is not null && kind is ListingType.Commercial && space.CommercialType is null
             && GenericCommercialSpace().IsMatch(ListingTitle(corpus)))
-            return ListingKind.Basement;
+            return ListingType.Basement;
 
-        if (space is { Level: not null, Use: ListingSpaceUse.Residential } && kind is ListingKind.Apartment or ListingKind.House)
+        if (space is { Level: not null, UseType: ListingSpaceUseType.Residential } && kind is ListingType.Apartment or ListingType.House)
         {
             var visible = corpus.Text.AsSpan(0, Math.Min(corpus.Visible, corpus.Text.Length));
 
             if (ConvertedDwelling().IsMatch(visible) && !NamedDwelling().IsMatch(visible))
-                return ListingKind.Basement;
+                return ListingType.Basement;
         }
 
         return kind;
@@ -45,7 +45,7 @@ internal static partial class PostExtractionValidation
     /// <summary>Keeps a level explicitly stated for the offered unit, and the remaining advertised space facts.</summary>
     private static ListingSpace? CheckSpace(ExtractListingAnswer answer, ExtractionCorpus corpus, List<PostTagsFlag> flags)
     {
-        if (answer.Invalid is not null)
+        if (answer.InvalidReasonType is not null)
             return null;
 
         var space = answer.Space ?? new ListingSpace(null, null, null);
@@ -65,7 +65,7 @@ internal static partial class PostExtractionValidation
             }
         }
 
-        if ((space.Level is not null || answer.PropertyKind == ListingKind.Basement || GenericCommercialSpace().IsMatch(title))
+        if ((space.Level is not null || answer.PropertyType == ListingType.Basement || GenericCommercialSpace().IsMatch(title))
             && !AccessoryLevel().IsMatch(title))
         {
             var semi = SemiBasementName().Match(title);
@@ -80,28 +80,28 @@ internal static partial class PostExtractionValidation
         }
         if (space.Level is null && rejectedLevel)
             flags.Add(new("space.level", "the source does not quote the level of the offered space", null));
-        if (space is { Level: not null, Use: null } && ConvertedDwelling().IsMatch(visible))
-            space = space with { Use = ListingSpaceUse.Residential };
-        if (space.Use is null && answer.PropertyKind is ListingKind.Apartment or ListingKind.House)
+        if (space is { Level: not null, UseType: null } && ConvertedDwelling().IsMatch(visible))
+            space = space with { UseType = ListingSpaceUseType.Residential };
+        if (space.UseType is null && answer.PropertyType is ListingType.Apartment or ListingType.House)
         {
             if (OfficeOnly().IsMatch(visible))
-                space = space with { Use = ListingSpaceUse.Commercial, CommercialKind = ListingCommercialKind.Office };
+                space = space with { UseType = ListingSpaceUseType.Commercial, CommercialType = ListingCommercialType.Office };
             else if (NamedDwelling().IsMatch(title) && !AdvertisedCommercialUse().IsMatch(visible))
-                space = space with { Use = ListingSpaceUse.Residential };
+                space = space with { UseType = ListingSpaceUseType.Residential };
         }
-        if (space is { Level: not null, Use: null } && GenericCommercialSpace().IsMatch(title))
-            space = space with { Use = ListingSpaceUse.Commercial };
+        if (space is { Level: not null, UseType: null } && GenericCommercialSpace().IsMatch(title))
+            space = space with { UseType = ListingSpaceUseType.Commercial };
 
-        if (space.Use == ListingSpaceUse.Residential && space.CommercialKind is not null)
+        if (space.UseType == ListingSpaceUseType.Residential && space.CommercialType is not null)
         {
-            flags.Add(new("space.commercialKind", "the commercial subtype conflicts with the advertised use", null));
-            space = space with { CommercialKind = null };
+            flags.Add(new("space.commercialType", "the commercial subtype conflicts with the advertised use", null));
+            space = space with { CommercialType = null };
         }
 
         if (space.Level is null)
             space = space with { LevelEvidence = null };
 
-        return space is { Use: null, Level: null, CommercialKind: null } ? null : space;
+        return space is { UseType: null, Level: null, CommercialType: null } ? null : space;
     }
 
     private static string ListingTitle(ExtractionCorpus corpus)
@@ -121,7 +121,7 @@ internal static partial class PostExtractionValidation
 
         // The sidebar may omit the area basis. When the quote comes from there, look for the same rate in the ad.
         bool captured = corpus.Prices is { } prices && RentalTermEvidence.IsQuoted(evidence, prices, prices.Length);
-        string? requiredQuote = captured || ask.Basis is not null ? null : evidence;
+        string? requiredQuote = captured || ask.BasisType is not null ? null : evidence;
         return RateIn(corpus.Text[..Math.Min(corpus.Visible, corpus.Text.Length)], ask.Amount, requiredQuote)
             ?? RateIn(corpus.Attributes, ask.Amount, requiredQuote);
     }

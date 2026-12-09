@@ -10,7 +10,7 @@ public sealed class FetchRouteOptions
     /// <summary>Gets or sets the exact HTTP(S) origin, including a non-default port when used.</summary>
     public string Origin { get; set; } = string.Empty;
     /// <summary>Gets or sets the route; direct is the default.</summary>
-    public FetchRouteMode Mode { get; set; }
+    public FetchRouteModeType ModeType { get; set; }
     /// <summary>Gets or sets the fixed proxy settings.</summary>
     public ProxyConnectionOptions? Proxy { get; set; }
     /// <summary>Gets or sets the configured profile name for proxy mode.</summary>

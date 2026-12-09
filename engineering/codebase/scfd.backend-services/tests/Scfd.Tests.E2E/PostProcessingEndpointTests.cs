@@ -16,6 +16,7 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Posts;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources.Readers;
 using WoW.Two.Sdk.Beta.Be.Scfd.Registration;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
+using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostSources.Enums;
 using WoW.Two.Sdk.Beta.Be.Scfd.Tenants;
 
 namespace Scfd.Tests.E2E;
@@ -147,8 +148,8 @@ public sealed class PostProcessingEndpointTests(ScfdApiFixture fixture)
         var host = $"processing-{Guid.NewGuid():N}.example";
         var source = (await registry.Declarer().DeclarePostSourceAsync(new PostSourceRegistration
         {
-            Family = PostSourceFamily.Site, PostPublisherId = await registry.Declarer().PublisherIdAsync(host), Handle = host,
-            Posture = PostSourcePosture.OwnFetch,
+            Spec = PostSourceSpecs.FromLegacy(PostSourceFamily.Site, host),
+            PostPublisherId = await registry.Declarer().PublisherIdAsync(host),
         })).ValueOrThrow();
         var pipeline = (await registry.DeclarePipelineAsync(new PipelineDeclaration { PostSourceId = source.Id })).ValueOrThrow();
 
@@ -179,7 +180,7 @@ public sealed class PostProcessingEndpointTests(ScfdApiFixture fixture)
         await using var connection = await OpenDatabaseAsync();
         await using var seed = new NpgsqlCommand("""
             WITH run AS (
-                INSERT INTO scfd.runs(id,pipeline_id,kind,trigger,scheduled_for,queued_at,status)
+                INSERT INTO scfd.runs(id,pipeline_id,type,trigger_type,scheduled_for,queued_at,status)
                 VALUES(@run,@pipeline,'post_content_processing','manual',@queued,@queued,@status)
                 RETURNING id
             )

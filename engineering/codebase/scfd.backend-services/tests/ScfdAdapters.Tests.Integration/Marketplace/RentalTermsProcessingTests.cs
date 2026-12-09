@@ -22,6 +22,7 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Sources.Readers;
 using WoW.Two.Sdk.Beta.Be.Scfd.Registration;
 using WoW.Two.Sdk.Beta.Be.Scfd.Runs;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
+using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostSources.Enums;
 using WoW.Two.Sdk.Beta.Be.Scfd.Steps;
 using WoW.Two.Sdk.Beta.Be.Scfd.Tenants;
 using WoW.Two.Sdk.Beta.Be.ScfdAdapters.Module.Marketplace;
@@ -45,13 +46,14 @@ public sealed class RentalTermsProcessingTests
         var tenant = Value(await registry.RegisterTenantAsync(new TenantRegistration { Slug = "rental-fixture", Name = "Rental fixture" }));
         var source = Value(await registry.Declarer().DeclarePostSourceAsync(new PostSourceRegistration
         {
-            Family = PostSourceFamily.Site, PostPublisherId = await registry.Declarer().PublisherIdAsync("rentals.example"), Handle = "rentals.example",
-            Posture = PostSourcePosture.OwnFetch, IsAiAllowed = true,
+            Spec = PostSourceSpecs.FromLegacy(PostSourceFamily.Site, "rentals.example"),
+            PostPublisherId = await registry.Declarer().PublisherIdAsync("rentals.example"),
+            IsAiAllowed = true,
         }));
         var pipeline = Value(await registry.DeclarePipelineAsync(ProcessPipeline(source.Id, null)));
 
         var stages = scope.ServiceProvider.GetRequiredService<PipelineStages>();
-        var process = (await stages.ListAsync(pipeline, source, CancellationToken.None)).Single(stage => stage.Kind == WorkKind.PostContentProcessing);
+        var process = (await stages.ListAsync(pipeline, source, CancellationToken.None)).Single(stage => stage.Type == WorkType.PostContentProcessing);
 
         process.ProcessorKeys.Should().Equal(Processor, ICaptureProcessor.DefaultKey);
         process.ProcessorLabels.Should().BeEquivalentTo(new Dictionary<string, string>
@@ -84,7 +86,7 @@ public sealed class RentalTermsProcessingTests
         var capture = await SaveAsync(scope.ServiceProvider, host.Clock, apartments.PostSourceId, listing);
 
         var runs = scope.ServiceProvider.GetRequiredService<IRunBroker>();
-        var blocked = await runs.StartAsync(pipeline.Id, WorkKind.PostContentProcessing);
+        var blocked = await runs.StartAsync(pipeline.Id, WorkType.PostContentProcessing);
 
         blocked.Should().BeOfType<Result<RunModel>.Failure>().Which.Error.Message.Should().Contain("disabled for this source");
         host.Chat.Input.Should().BeNull("a source closed to models never reaches the model");
@@ -106,7 +108,7 @@ public sealed class RentalTermsProcessingTests
         PostSourceId = postSourceId, Name = "Fixture rental terms", Scope = new() { Url = url },
         Schedules = [new()
         {
-            Kind = WorkKind.PostContentProcessing, Mode = ScheduleMode.Manual,
+            Type = WorkType.PostContentProcessing, ModeType = ScheduleModeType.Manual,
             Stage = new() { BatchSize = 1, Processor = Processor, Model = Model },
         }],
     };
@@ -120,7 +122,7 @@ public sealed class RentalTermsProcessingTests
             Body = "listing fixture"u8.ToArray(), ContentProjection = "listing fixture",
         }, new PostEnvelope
         {
-            Title = "Apartment", Text = Text, Language = new() { Code = "en" }, Kind = PostKind.Listing,
+            Title = "Apartment", Text = Text, Language = new() { Code = "en" }, Type = PostType.Listing,
             Extraction = new() { NormVersion = "fixture", RulesVersion = "fixture" },
         }));
 
@@ -130,7 +132,7 @@ public sealed class RentalTermsProcessingTests
     private static async Task<RunStatus> RunAsync(IServiceProvider services, Guid pipelineId)
     {
         var runs = services.GetRequiredService<IRunBroker>();
-        var run = Value(await runs.StartAsync(pipelineId, WorkKind.PostContentProcessing));
+        var run = Value(await runs.StartAsync(pipelineId, WorkType.PostContentProcessing));
         var engine = services.GetRequiredService<ScfdEngine>();
         while (await engine.ProcessNextAsync())
         {

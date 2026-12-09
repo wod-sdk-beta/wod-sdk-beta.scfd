@@ -216,7 +216,7 @@ public sealed class UyborCaptureReader : ICaptureReader, IFetchDestinationPolicy
             Structured = [product, JsonSerializer.SerializeToElement(new { reader = "page", source = Key, sourceFields })],
             Media = images.Select((image, index) => new CaptureMedia
             {
-                Url = image, Kind = MediaKind.Image, Position = index,
+                Url = image, Type = MediaType.Image, Position = index,
             }).ToArray(),
         };
     }

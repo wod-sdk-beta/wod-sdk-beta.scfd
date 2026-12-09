@@ -11,11 +11,11 @@ internal sealed record SelectorSubscriptionModel
     /// <summary>Gets the owning tenant.</summary>
     public required Guid TenantId { get; init; }
 
-    /// <summary>Gets the stored subscription kind.</summary>
-    public required string Kind { get; init; }
+    /// <summary>Gets the stored subscription type.</summary>
+    public required string Type { get; init; }
 
-    /// <summary>Gets the stored subscription state.</summary>
-    public required string State { get; init; }
+    /// <summary>Gets the stored subscription status.</summary>
+    public required string Status { get; init; }
 
     /// <summary>Gets the selector subscription's name, or null for a channel.</summary>
     public string? Name { get; init; }

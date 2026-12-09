@@ -1,6 +1,11 @@
 import type { SubjectEventType } from './WireVocabularies';
-import { Cadence, DateCertainty, DatePrecision } from './WireVocabularies';
-import type { OccurrenceStatus, SubjectEventUpdate, SubjectPostUpdate, SubjectStatus } from './WireVocabularies';
+import { CadenceType, DateCertaintyType, DatePrecisionLevel } from './WireVocabularies';
+import type {
+  OccurrenceStatus,
+  SubjectEventUpdateType,
+  SubjectPostUpdateType,
+  SubjectStatus,
+} from './WireVocabularies';
 
 /** Defines the subject types, mirroring `SubjectType`. */
 export const SubjectType = {
@@ -12,8 +17,8 @@ export const SubjectType = {
 
 export type SubjectType = (typeof SubjectType)[keyof typeof SubjectType];
 
-/** Defines what a post does for its subject, mirroring `SubjectRole`. */
-export const SubjectRole = {
+/** Defines what a post does for its subject, mirroring `SubjectRoleType`. */
+export const SubjectRoleType = {
   /** Refers to the announcement role. */
   Announcement: 'announcement',
   /** Refers to the update role. */
@@ -26,7 +31,7 @@ export const SubjectRole = {
   Unsure: 'unsure',
 } as const;
 
-export type SubjectRole = (typeof SubjectRole)[keyof typeof SubjectRole];
+export type SubjectRoleType = (typeof SubjectRoleType)[keyof typeof SubjectRoleType];
 
 /** Mirrors `OccurrencePlaceModel`. */
 export interface OccurrencePlaceModel {
@@ -44,9 +49,9 @@ export interface OccurrenceModel {
   readonly starts: string;
   readonly ends?: string;
   /** `year`, `month`, `day` or finer. */
-  readonly precision: DatePrecision;
+  readonly precisionLevel: DatePrecisionLevel;
   /** `stated` or `estimated`. */
-  readonly certainty: DateCertainty;
+  readonly certaintyType: DateCertaintyType;
   /** The cadence predicted it and no source has announced it yet. */
   readonly isPredicted?: boolean;
   /** `scheduled`, `cancelled`, `postponed`, `held` or `unknown`. */
@@ -71,7 +76,7 @@ export interface SubjectSummaryModel {
   readonly primaryDomain?: string;
   readonly status: SubjectStatus;
   /** `annual`, `semiannual`, `quarterly`, `monthly`, `irregular` or `unknown`. */
-  readonly cadence: Cadence;
+  readonly cadenceType: CadenceType;
   readonly score?: number;
   readonly years: readonly SubjectYearSummaryModel[];
   /** The predicted start of the next occurrence, when available. */
@@ -99,7 +104,7 @@ export interface SubjectTimelineModel {
   readonly aliases: readonly string[];
   readonly primaryDomain?: string;
   readonly status: SubjectStatus;
-  readonly cadence: Cadence;
+  readonly cadenceType: CadenceType;
   readonly cadenceConfidence: number;
   readonly firstSeenAtUtc: string;
   readonly lastSeenAtUtc: string;
@@ -111,8 +116,8 @@ export interface SubjectTimelineModel {
 /** Mirrors `SubjectPostModel`: one post bound to a subject; its title and link, never its text. */
 export interface SubjectPostModel {
   readonly postId: string;
-  readonly role: SubjectRole;
-  readonly updates: readonly SubjectPostUpdate[];
+  readonly roleType: SubjectRoleType;
+  readonly updates: readonly SubjectPostUpdateType[];
   readonly occurrenceId?: string;
   readonly year: number;
   readonly title?: string;
@@ -130,7 +135,7 @@ export interface SubjectCalendarEntryModel {
   readonly subjectType: SubjectType;
   readonly name: string;
   readonly primaryDomain?: string;
-  readonly cadence: Cadence;
+  readonly cadenceType: CadenceType;
   readonly occurrence: OccurrenceModel;
   readonly posts: number;
 }
@@ -146,11 +151,11 @@ export interface SubjectEventModel {
   readonly name: string;
   readonly primaryDomain?: string;
   readonly status: SubjectStatus;
-  readonly cadence: Cadence;
+  readonly cadenceType: CadenceType;
   readonly occurrenceId?: string;
   readonly occurrence?: OccurrenceModel;
   readonly previous?: OccurrenceModel;
-  readonly updates: readonly SubjectEventUpdate[];
+  readonly updates: readonly SubjectEventUpdateType[];
   readonly relatedSubjectId?: string;
   readonly replacesOccurrenceId?: string;
   readonly postId?: string;
@@ -170,7 +175,7 @@ export interface SubjectSearchQuery {
 /** The filters and page of a subject's posts. */
 export interface SubjectPostsQuery {
   readonly year?: number;
-  readonly role?: SubjectRole;
+  readonly role?: SubjectRoleType;
   /** The requested number of posts per page. */
   readonly limit?: number;
   readonly cursor?: string;

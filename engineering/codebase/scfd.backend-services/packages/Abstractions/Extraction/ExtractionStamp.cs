@@ -10,7 +10,7 @@ public sealed record ExtractionStamp
     public required string RulesVersion { get; init; }
 
     /// <summary>Gets the tiers that ran, in order.</summary>
-    public IReadOnlyList<ExtractionTier> TiersRun { get; init; } = [];
+    public IReadOnlyList<ExtractionTierLevel> TiersRun { get; init; } = [];
 
     /// <summary>Gets the model call, when a model tier ran.</summary>
     public AiStamp? Ai { get; init; }

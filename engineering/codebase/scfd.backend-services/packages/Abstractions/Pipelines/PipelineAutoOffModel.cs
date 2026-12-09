@@ -13,5 +13,5 @@ public sealed record PipelineAutoOffModel
     public required int Failures { get; init; }
 
     /// <summary>Gets that run's fetch outcome; null when the run failed without one.</summary>
-    public FetchOutcome? Reason { get; init; }
+    public FetchOutcomeType? ReasonType { get; init; }
 }

@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { mount, type VueWrapper } from '@vue/test-utils';
 import { defineComponent, h, ref } from 'vue';
-import type { PostSourcePostFilters, PostSourcePostSort } from '../src/contracts';
+import type { PostSourcePostFilters, PostSourcePostSortType } from '../src/contracts';
 import PostSourceFilterBar from '../src/admin/scfdConsole/PostSourceFilterBar.vue';
 import PostSourceFilterPills from '../src/admin/scfdConsole/PostSourceFilterPills.vue';
 import type { GlyphName } from '../src/admin/scfdConsole/PostGlyphs';
@@ -39,7 +39,7 @@ describe('PostSourceFilterPills', () => {
   it('keeps the sort track inside its strip at any width: it shrinks to its parent and its pills scroll inside it', () => {
     const search = ref('');
     const filters = ref<PostSourcePostFilters>({});
-    const sort = ref<PostSourcePostSort>('posted');
+    const sort = ref<PostSourcePostSortType>('posted');
     const Host = defineComponent(
       () => () =>
         h(PostSourceFilterBar, {

@@ -41,10 +41,10 @@ public static class PipelineConstants
 
     /// <summary>Gets the shortest interval a schedule of a kind may run at.</summary>
     /// <param name="kind">The schedule's work kind.</param>
-    /// <returns><see cref="MinPostFollowUpCaptureInterval"/> for <see cref="WorkKind.PostFollowUpCapture"/>, else <see cref="MinInterval"/>.</returns>
-    public static TimeSpan MinIntervalFor(WorkKind kind) => kind == WorkKind.PostFollowUpCapture ? MinPostFollowUpCaptureInterval : MinInterval;
+    /// <returns><see cref="MinPostFollowUpCaptureInterval"/> for <see cref="WorkType.PostFollowUpCapture"/>, else <see cref="MinInterval"/>.</returns>
+    public static TimeSpan MinIntervalFor(WorkType kind) => kind == WorkType.PostFollowUpCapture ? MinPostFollowUpCaptureInterval : MinInterval;
 
     /// <summary>Gets the work kinds a schedule row may run.</summary>
-    public static IReadOnlyList<WorkKind> SchedulableKinds { get; } =
-        [WorkKind.Capture, WorkKind.PostPreviewCapture, WorkKind.Refresh, WorkKind.Check, WorkKind.Metrics, WorkKind.PostFollowUpCapture, WorkKind.PostContentProcessing];
+    public static IReadOnlyList<WorkType> SchedulableTypes { get; } =
+        [WorkType.Capture, WorkType.PostPreviewCapture, WorkType.Refresh, WorkType.Check, WorkType.Metrics, WorkType.PostFollowUpCapture, WorkType.PostContentProcessing];
 }

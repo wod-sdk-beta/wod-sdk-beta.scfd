@@ -23,7 +23,7 @@ import {
   type PostSourcePostFilters,
   type PostSourceProcessedPage,
   type PostSourceProcessedPostModel,
-  PostSourcePostSort,
+  PostSourcePostSortType,
 } from '../../contracts';
 import { PostSourceProcessedLimits } from '../../contracts/ProcessedModels';
 import { postCardAspectClass, postGalleryMinColumnWidth } from './PostGalleryStyles';
@@ -69,7 +69,7 @@ const filters = computed({
     if (!sameFilters(value, chosenFilters.value)) chosenFilters.value = withoutEmptyFilters(value);
   },
 });
-const sort = ref<PostSourcePostSort>(PostSourcePostSort.Posted);
+const sort = ref<PostSourcePostSortType>(PostSourcePostSortType.Posted);
 const filtered = computed(() => search.value.trim() !== '' || Object.keys(filters.value).length > 0);
 /** The last page's counts and facets; kept while a reset loads, so the bar never blanks out. */
 const facts = shallowRef<Omit<PostSourceProcessedPage, 'items' | 'nextCursor'>>();
@@ -81,7 +81,7 @@ const loader = useLoadMore<PostSourceProcessedPostModel, string>({
       {
         ...(searchTerm.value ? { search: searchTerm.value } : {}),
         filters: filters.value,
-        sort: sort.value,
+        sortType: sort.value,
         limit,
         ...(cursor ? { cursor } : {}),
       },

@@ -121,10 +121,10 @@ public sealed class PostgresFetchHostRepositoryTests
         await using var provider = services.BuildServiceProvider(validateScopes: true);
         var fetcher = provider.GetRequiredService<IPageFetcher>();
 
-        async Task<FetchOutcome> SendAsync() => (await fetcher.FetchAsync(new FetchRequest
+        async Task<FetchOutcomeType> SendAsync() => (await fetcher.FetchAsync(new FetchRequest
         {
-            Uri = new Uri("https://paced.example/event"), RobotsPolicy = RobotsPolicy.Ignore, Pace = new RequestPace { Gap = gap },
-        })).Outcome;
+            Uri = new Uri("https://paced.example/event"), RobotsPolicyType = RobotsPolicyType.Ignore, Pace = new RequestPace { Gap = gap },
+        })).OutcomeType;
 
         var first = SendAsync();
         await firstStarted.Task.WaitAsync(TimeSpan.FromSeconds(20));
@@ -136,7 +136,7 @@ public sealed class PostgresFetchHostRepositoryTests
 
         clock.Advance(gap);
 
-        (await Task.WhenAll(first, second)).Should().OnlyContain(outcome => outcome == FetchOutcome.Ok);
+        (await Task.WhenAll(first, second)).Should().OnlyContain(outcome => outcome == FetchOutcomeType.Ok);
 
         starts.Should().HaveCount(2);
         (starts[1] - starts[0]).Should().Be(gap, "the second start waits for the first reserved gap");
@@ -159,10 +159,10 @@ public sealed class PostgresFetchHostRepositoryTests
         await using var provider = services.BuildServiceProvider(validateScopes: true);
         var response = await provider.GetRequiredService<IPageFetcher>().FetchAsync(new FetchRequest
         {
-            Uri = new Uri("http://127.0.0.1:1/private"), RobotsPolicy = RobotsPolicy.Ignore,
+            Uri = new Uri("http://127.0.0.1:1/private"), RobotsPolicyType = RobotsPolicyType.Ignore,
         });
 
-        response.Outcome.Should().Be(FetchOutcome.InvalidRedirect);
+        response.OutcomeType.Should().Be(FetchOutcomeType.InvalidRedirect);
     }
 
     /// <summary>A fake clock that tells when a request has started waiting on it for its reserved start.</summary>

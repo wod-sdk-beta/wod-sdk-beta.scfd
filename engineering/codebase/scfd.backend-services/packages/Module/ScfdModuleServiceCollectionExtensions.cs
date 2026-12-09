@@ -7,13 +7,16 @@ using WoW.Two.Sdk.Beta.Be.Data.Abstractions;
 using WoW.Two.Sdk.Beta.Be.Data.EntityFrameworkCore.Audit;
 using WoW.Two.Sdk.Beta.Be.Data.Migrations.Bespoke;
 using WoW.Two.Sdk.Beta.Be.Foundation.Options;
+using WoW.Two.Sdk.Beta.Be.Foundation.Validation;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module.ApiKeys;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module.Engine;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module.Extraction;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module.Persistence;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module.PostPublishers;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module.Registration;
+using WoW.Two.Sdk.Beta.Be.Scfd.Module.Sources.Repositories;
 using WoW.Two.Sdk.Beta.Be.Scfd.Registration;
+using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostSources.Validators;
 using WoW.Two.Sdk.Beta.Be.Scfd.Steps;
 using WoW.Two.Sdk.Beta.Be.Scfd.Tenants;
 using WoW.Two.Sdk.Beta.Be.Identity.ApiKeys;
@@ -37,6 +40,7 @@ public static class ScfdModuleServiceCollectionExtensions
         ArgumentNullException.ThrowIfNull(services);
 
         services.TryAddSingleton(TimeProvider.System);
+        services.AddFluentValidatorsFromAssemblies(typeof(PostSourceSpecValidator).Assembly);
         services.AddKeyedSingleton(ScfdModuleConstants.ServiceKey, (provider, _) =>
             ScfdEnumMappings.CreateDataSource(provider.GetRequiredService<IOptions<ScfdModuleOptions>>().Value.ConnectionString));
         // Keyed by the set's own name, so the migration set opens its connections here, never on the host's database.
@@ -54,6 +58,7 @@ public static class ScfdModuleServiceCollectionExtensions
             migrations.RenamedFrom(ScfdModuleConstants.FormerMigrationSetName);
         });
         services.AddScoped<PostgresPostPublisherRepository>();
+        services.AddScoped<PostgresPostSourceRepository>();
         services.AddScoped<IRegistrationBroker, ModuleRegistrationBroker>();
         services.AddScoped<IPostPublisherDeclarations, ModuleRegistrationBroker>();
         services.AddScoped<IPostSourceDeclarations, ModuleRegistrationBroker>();

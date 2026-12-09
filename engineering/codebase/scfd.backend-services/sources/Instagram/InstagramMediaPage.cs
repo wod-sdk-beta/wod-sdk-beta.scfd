@@ -7,7 +7,7 @@ namespace WoW.Two.Sdk.Beta.Be.ScfdAdapters.Instagram;
 public sealed record InstagramMediaPage
 {
     /// <summary>Gets the platform outcome.</summary>
-    public required FetchOutcome Outcome { get; init; }
+    public required FetchOutcomeType OutcomeType { get; init; }
     /// <summary>Gets the returned media records.</summary>
     public IReadOnlyList<JsonElement> Media { get; init; } = [];
     /// <summary>Gets the opaque cursor for the next media page.</summary>

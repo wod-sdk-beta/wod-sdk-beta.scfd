@@ -38,7 +38,7 @@ onScopeDispose(() => read?.abort());
   >
     <h2 class="text-lg font-semibold">Processing passes</h2>
     <ul class="mt-1 divide-y divide-border">
-      <ProcessingPassRow v-for="pass in props.passes" :key="pass.pass" :pass="pass" />
+      <ProcessingPassRow v-for="pass in props.passes" :key="pass.passType" :pass="pass" />
       <CaptureProcessingRow
         v-for="result in processors"
         :key="result.captureId + ':' + result.processor"

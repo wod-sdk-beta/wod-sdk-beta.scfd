@@ -17,8 +17,8 @@ afterEach(() => {
 const run: RunModel = {
   id: 'run-1',
   pipelineId: 'pipeline-1',
-  kind: 'postFollowUpCapture',
-  trigger: 'manual',
+  type: 'postFollowUpCapture',
+  triggerType: 'manual',
   status: 'partial',
   queuedAtUtc: '2026-11-10T08:10:00Z',
   startedAtUtc: '2026-11-10T08:12:00Z',
@@ -33,7 +33,7 @@ const run: RunModel = {
 };
 
 const followUp: PipelineStageModel = {
-  kind: 'postFollowUpCapture',
+  type: 'postFollowUpCapture',
   isAvailable: true,
   options: { batchSize: 20 },
   pending: 12,
@@ -75,7 +75,7 @@ describe('stage card', () => {
         .text(),
     ).toBe('12 queued');
     const noBacklog: PipelineStageModel = {
-      kind: 'postFollowUpCapture',
+      type: 'postFollowUpCapture',
       isAvailable: true,
       options: { batchSize: 20 },
       runs: [run],
@@ -98,7 +98,7 @@ describe('stage card', () => {
 
   it('shows the model and the processor of a Post Content Processing stage', () => {
     const { wrapper } = show({
-      kind: 'postContentProcessing',
+      type: 'postContentProcessing',
       isAvailable: true,
       options: { batchSize: 10, processor: 'rental-terms@2', model: 'claude-haiku-5-5', promptVersion: 3 },
       runs: [],

@@ -24,7 +24,7 @@ public sealed class PostSourceCatalogDeliveryTests
     public async Task ChannelSubscription_ShouldReceiveNoEventForAnOffPostSource_NeitherFromIngestNorFromBackfill()
     {
         await using var host = await PostHost.StartAsync();
-        var held = PostHost.Value(await host.Delivery.SubscribeAsync(Channel(host, BackfillMode.None)));
+        var held = PostHost.Value(await host.Delivery.SubscribeAsync(Channel(host, BackfillModeType.None)));
         var saved = PostHost.Value(await host.Posts.SaveCaptureAsync(host.PostSourceId, null,
             PostStoreTests.Capture(host, "one", "A fair."), PostStoreTests.Envelope("One", "A fair.")));
 
@@ -33,7 +33,7 @@ public sealed class PostSourceCatalogDeliveryTests
         await CatalogSql.TurnOffAsync(host.ConnectionString, host.PostSourceId);
 
         await IngestAsync(host, saved.Post.Id, DeliveryEventType.PostChanged);
-        var late = PostHost.Value(await host.Delivery.SubscribeAsync(Channel(host, BackfillMode.Live) with { Name = null }));
+        var late = PostHost.Value(await host.Delivery.SubscribeAsync(Channel(host, BackfillModeType.Live) with { Name = null }));
 
         PostHost.Value(await host.Delivery.PullAsync(held.Id)).Data.Should().ContainSingle("the write for an off source's post appends nothing");
         PostHost.Value(await host.Delivery.PullAsync(late.Id)).Data.Should().BeEmpty("a replay writes no event for an off source's post");
@@ -84,14 +84,14 @@ public sealed class PostSourceCatalogDeliveryTests
     {
         await using var host = await PostHost.StartAsync();
         var other = await host.PostSourceAsync("other.uz");
-        var held = PostHost.Value(await host.Delivery.SubscribeAsync(Channel(host, BackfillMode.None)));
+        var held = PostHost.Value(await host.Delivery.SubscribeAsync(Channel(host, BackfillModeType.None)));
         var saved = PostHost.Value(await host.Posts.SaveCaptureAsync(host.PostSourceId, null,
             PostStoreTests.Capture(host, "shared", "A shared fair."), PostStoreTests.Envelope("Shared", "A shared fair.")));
         await host.PullUntilAsync(held.Id, page => page.Data.Count >= 1);
         await CatalogSql.TurnOffAsync(host.ConnectionString, host.PostSourceId);
         await CatalogSql.ExecuteAsync(host.ConnectionString, """
-            INSERT INTO scfd.post_links(id,post_source_id,post_id,external_key,url,url_key,origin_key,role,state_since,first_seen_at,last_updated_at,check_capability)
-            SELECT gen_random_uuid(),@other,post_id,'second-link',url || '/second',url_key,origin_key,role,state_since,first_seen_at,last_updated_at,check_capability
+            INSERT INTO scfd.post_links(id,post_source_id,post_id,external_key,url,url_key,origin_key,role_type,state_since,first_seen_at,last_updated_at,check_capability)
+            SELECT gen_random_uuid(),@other,post_id,'second-link',url || '/second',url_key,origin_key,role_type,state_since,first_seen_at,last_updated_at,check_capability
             FROM scfd.post_links WHERE post_id=@post
             """, ("other", other), ("post", saved.Post.Id));
 
@@ -112,9 +112,9 @@ public sealed class PostSourceCatalogDeliveryTests
         await transaction.CommitAsync();
     }
 
-    private static SubscriptionDeclaration Channel(PostHost host, BackfillMode backfill) => new()
+    private static SubscriptionDeclaration Channel(PostHost host, BackfillModeType backfill) => new()
     {
-        TenantId = host.TenantId, PipelineId = host.PipelineId, Schema = "wow2.event.v1", Backfill = backfill,
+        TenantId = host.TenantId, PipelineId = host.PipelineId, Schema = "wow2.event.v1", BackfillModeType = backfill,
     };
 
     private static SubscriptionDeclaration Selector(PostHost host, string name, SubscriptionSelector selector) => new()
@@ -124,6 +124,6 @@ public sealed class PostSourceCatalogDeliveryTests
 
     private static PostEnvelope Tagged(string title, string text, string[] tags) => PostStoreTests.Envelope(title, text) with
     {
-        Tags = [.. tags.Select(tag => new PostTag { Tag = tag, Tier = ExtractionTier.SmallModel })],
+        Tags = [.. tags.Select(tag => new PostTag { Tag = tag, TierLevel = ExtractionTierLevel.SmallModel })],
     };
 }

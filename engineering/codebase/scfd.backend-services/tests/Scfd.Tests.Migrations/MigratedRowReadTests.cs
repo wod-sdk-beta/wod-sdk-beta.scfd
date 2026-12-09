@@ -42,6 +42,7 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Subjects;
 using WoW.Two.Sdk.Beta.Be.Scfd.Subjects.Enums;
 using WoW.Two.Sdk.Beta.Be.Scfd.Tenants;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostPublishers.Models;
+using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostSources.Enums;
 
 namespace Scfd.Tests.Migrations;
 
@@ -53,8 +54,8 @@ namespace Scfd.Tests.Migrations;
 public sealed class MigratedRowReadTests : IAsyncLifetime
 {
     private const int Before = 66;
-    private static readonly string[] Renames = ["067-flag-and-update-names", "068-subject-type-values", "069-predicate-and-update-keys", "070-stored-predicate-and-update-names", "071-post-update-and-result-names", "072-saved-reading-listing-names", "073-drop-link-reading-ai", "074-reader-evidence-names", "075-opengraph-reader-keys", "076-publisher-description-required", "077-post-publisher-logo", "078-publisher-registration-flag", "079-source-asset-uuid-v7"];
-    private static readonly string[] Reverted = ["079-source-asset-uuid-v7", "078-publisher-registration-flag", "077-post-publisher-logo", "076-publisher-description-required", "075-opengraph-reader-keys", "074-reader-evidence-names", "073-drop-link-reading-ai", "072-saved-reading-listing-names", "071-post-update-and-result-names", "070-stored-predicate-and-update-names", "069-predicate-and-update-keys", "068-subject-type-values", "067-flag-and-update-names"];
+    private static readonly string[] Renames = ["067-flag-and-update-names", "068-subject-type-values", "069-predicate-and-update-keys", "070-stored-predicate-and-update-names", "071-post-update-and-result-names", "072-saved-reading-listing-names", "073-drop-link-reading-ai", "074-reader-evidence-names", "075-opengraph-reader-keys", "076-publisher-description-required", "077-post-publisher-logo", "078-publisher-registration-flag", "079-source-asset-uuid-v7", "080-enum-member-names"];
+    private static readonly string[] Reverted = ["080-enum-member-names", "079-source-asset-uuid-v7", "078-publisher-registration-flag", "077-post-publisher-logo", "076-publisher-description-required", "075-opengraph-reader-keys", "074-reader-evidence-names", "073-drop-link-reading-ai", "072-saved-reading-listing-names", "071-post-update-and-result-names", "070-stored-predicate-and-update-names", "069-predicate-and-update-keys", "068-subject-type-values", "067-flag-and-update-names"];
     private static readonly DateTimeOffset Stamp = new(2026, 2, 3, 4, 5, 6, TimeSpan.Zero);
     private const string StampText = "2026-02-03T04:05:06+00:00";
 
@@ -95,18 +96,19 @@ public sealed class MigratedRowReadTests : IAsyncLifetime
         var tenant = (await registry.RegisterTenantAsync(new TenantRegistration { Slug = "events", Name = "Events" })).ValueOrThrow();
         var source = (await registry.Declarer().DeclarePostSourceAsync(new PostSourceRegistration
         {
-            Family = PostSourceFamily.Site, PostPublisherId = await registry.Declarer().PublisherIdAsync("mstar.uz"), Handle = "mstar.uz", Posture = PostSourcePosture.OwnFetch,
+            Spec = PostSourceSpecs.FromLegacy(PostSourceFamily.Site, "mstar.uz"),
+            PostPublisherId = await registry.Declarer().PublisherIdAsync("mstar.uz"),
         })).ValueOrThrow();
         var pipeline = (await registry.DeclarePipelineAsync(new PipelineDeclaration
         {
             PostSourceId = source.Id, Scope = new PipelineScope { Url = "https://mstar.uz/sitemap.xml" },
-            Schedules = [new ScheduleDeclaration { Kind = WorkKind.PostPreviewCapture, Mode = ScheduleMode.Manual, Stage = new() { BatchSize = 4 } }],
+            Schedules = [new ScheduleDeclaration { Type = WorkType.PostPreviewCapture, ModeType = ScheduleModeType.Manual, Stage = new() { BatchSize = 4 } }],
         })).ValueOrThrow();
         var subscription = (await delivery.SubscribeAsync(new SubscriptionDeclaration
         {
-            TenantId = tenant.Id, PipelineId = pipeline.Id, Schema = PostEnvelopeConstants.Schema, Backfill = BackfillMode.None,
+            TenantId = tenant.Id, PipelineId = pipeline.Id, Schema = PostEnvelopeConstants.Schema, BackfillModeType = BackfillModeType.None,
         })).ValueOrThrow();
-        var run = (await runs.StartAsync(pipeline.Id, WorkKind.PostPreviewCapture)).ValueOrThrow();
+        var run = (await runs.StartAsync(pipeline.Id, WorkType.PostPreviewCapture)).ValueOrThrow();
         var post = (await posts.SaveCaptureAsync(source.Id, null, Capture("show"), Envelope())).ValueOrThrow().Post;
         var subjectId = await SeedSubjectAsync(post.Id);
         var snapshotId = Guid.CreateVersion7();
@@ -245,9 +247,9 @@ public sealed class MigratedRowReadTests : IAsyncLifetime
         var engine = scope.ServiceProvider.GetRequiredService<ScfdEngine>();
         // With the catalog entry on, only the run's migrated cancellation request refuses the claim.
         await ExecuteAsync("UPDATE scfd.catalog_sources SET is_turned_on=true");
-        (await engine.ClaimAsync(ScfdEngine.ClaimPool.Shared, CancellationToken.None)).Should().BeNull("the run's cancellation is requested");
+        (await engine.ClaimAsync(ScfdEngine.ClaimPoolType.Shared, CancellationToken.None)).Should().BeNull("the run's cancellation is requested");
         await ExecuteAsync("UPDATE scfd.runs SET is_cancellation_requested=false");
-        var claim = await engine.ClaimAsync(ScfdEngine.ClaimPool.Shared, CancellationToken.None);
+        var claim = await engine.ClaimAsync(ScfdEngine.ClaimPoolType.Shared, CancellationToken.None);
         var frozen = claim!.Frozen;
         frozen.Pipeline.IsPinned.Should().BeTrue();
         frozen.Pipeline.Scope!.IsRestrictedToPath.Should().BeTrue();
@@ -263,8 +265,8 @@ public sealed class MigratedRowReadTests : IAsyncLifetime
     [Fact]
     public async Task ApplyPending_ShouldRenameWhat070To072Name_ForTheAppsReads_AndRollbackShouldRevertOnlyTheRecordedNames()
     {
-        string[] applied = ["070-stored-predicate-and-update-names", "071-post-update-and-result-names", "072-saved-reading-listing-names", "073-drop-link-reading-ai", "074-reader-evidence-names", "075-opengraph-reader-keys", "076-publisher-description-required", "077-post-publisher-logo", "078-publisher-registration-flag", "079-source-asset-uuid-v7"];
-        string[] reverted = ["079-source-asset-uuid-v7", "078-publisher-registration-flag", "077-post-publisher-logo", "076-publisher-description-required", "075-opengraph-reader-keys", "074-reader-evidence-names", "073-drop-link-reading-ai", "072-saved-reading-listing-names", "071-post-update-and-result-names", "070-stored-predicate-and-update-names"];
+        string[] applied = ["070-stored-predicate-and-update-names", "071-post-update-and-result-names", "072-saved-reading-listing-names", "073-drop-link-reading-ai", "074-reader-evidence-names", "075-opengraph-reader-keys", "076-publisher-description-required", "077-post-publisher-logo", "078-publisher-registration-flag", "079-source-asset-uuid-v7", "080-enum-member-names"];
+        string[] reverted = ["080-enum-member-names", "079-source-asset-uuid-v7", "078-publisher-registration-flag", "077-post-publisher-logo", "076-publisher-description-required", "075-opengraph-reader-keys", "074-reader-evidence-names", "073-drop-link-reading-ai", "072-saved-reading-listing-names", "071-post-update-and-result-names", "070-stored-predicate-and-update-names"];
         var provider = await StartAsync(collection =>
         {
             collection.AddScfdReaders().AddScfdExtraction().AddScfdPosts().AddScfdDelivery().AddScfdPostSources();
@@ -285,31 +287,32 @@ public sealed class MigratedRowReadTests : IAsyncLifetime
 
         var source = (await registry.Declarer().DeclarePostSourceAsync(new PostSourceRegistration
         {
-            Family = PostSourceFamily.Site, PostPublisherId = await registry.Declarer().PublisherIdAsync("mstar.uz"), Handle = "mstar.uz", Posture = PostSourcePosture.OwnFetch,
+            Spec = PostSourceSpecs.FromLegacy(PostSourceFamily.Site, "mstar.uz"),
+            PostPublisherId = await registry.Declarer().PublisherIdAsync("mstar.uz"),
         })).ValueOrThrow();
         var pipeline = (await registry.DeclarePipelineAsync(new PipelineDeclaration
         {
             PostSourceId = source.Id, Scope = new PipelineScope { Url = "https://mstar.uz/sitemap.xml" },
-            Schedules = [new ScheduleDeclaration { Kind = WorkKind.PostPreviewCapture, Mode = ScheduleMode.Manual, Stage = new() { BatchSize = 4 } }],
+            Schedules = [new ScheduleDeclaration { Type = WorkType.PostPreviewCapture, ModeType = ScheduleModeType.Manual, Stage = new() { BatchSize = 4 } }],
         })).ValueOrThrow();
         var tenant = (await registry.RegisterTenantAsync(new TenantRegistration { Slug = "events", Name = "Events" })).ValueOrThrow();
         var subscription = (await delivery.SubscribeAsync(new SubscriptionDeclaration
         {
-            TenantId = tenant.Id, PipelineId = pipeline.Id, Schema = PostEnvelopeConstants.EventSchema, Backfill = BackfillMode.None,
+            TenantId = tenant.Id, PipelineId = pipeline.Id, Schema = PostEnvelopeConstants.EventSchema, BackfillModeType = BackfillModeType.None,
         })).ValueOrThrow();
-        var run = (await runs.StartAsync(pipeline.Id, WorkKind.PostPreviewCapture)).ValueOrThrow();
+        var run = (await runs.StartAsync(pipeline.Id, WorkType.PostPreviewCapture)).ValueOrThrow();
         var post = (await posts.SaveCaptureAsync(source.Id, null, Capture("show"), NamedEnvelope("Fashion week"))).ValueOrThrow().Post;
         await posts.SaveCaptureAsync(source.Id, null, Capture("show", "Fashion week moved"), NamedEnvelope("Fashion week moved"));
         var subjectId = await SeedSubjectAsync(post.Id);
         // The first claim plans the run, which writes the work item and its plan.
-        (await engine.ClaimAsync(ScfdEngine.ClaimPool.Shared, CancellationToken.None)).Should().NotBeNull();
+        (await engine.ClaimAsync(ScfdEngine.ClaimPoolType.Shared, CancellationToken.None)).Should().NotBeNull();
         await ExecuteAsync("""
             UPDATE scfd.work_item SET state='queued',lease_owner=NULL,lease_until=NULL,attempts=0,
                 plan_ref=jsonb_set(plan_ref,'{requirements,shouldQueueAtHostPace}','true');
             DELETE FROM scfd.step_attempts;
             UPDATE scfd.host_state SET next_allowed_at=now() - interval '1 minute';
             UPDATE scfd.runs SET frozen=jsonb_set(frozen,'{adapter,steps,0,requires,shouldQueueAtHostPace}','true');
-            UPDATE scfd.subject_relations SET role='update',updates='{dates,place}';
+            UPDATE scfd.subject_relations SET role_type='update',updates='{dates,place}';
             UPDATE scfd.subject_events SET type='occurrence.updated',payload=payload || '{"updates":["status"]}'
             WHERE type='occurrence.confirmed';
             """);
@@ -397,7 +400,7 @@ public sealed class MigratedRowReadTests : IAsyncLifetime
 
         // Subjects: the bound posts and the change feed.
         (await subjects.ListPostsAsync(subjectId)).ValueOrThrow().Data.Single().Updates.Should()
-            .Equal(SubjectPostUpdate.Dates, SubjectPostUpdate.Place);
+            .Equal(SubjectPostUpdateType.Dates, SubjectPostUpdateType.Place);
         var feed = (await subjects.PullEventsAsync()).ValueOrThrow().Data;
         for (var wait = 0; wait < 300 && feed.All(item => item.Type != SubjectEventType.OccurrenceUpdated); wait++)
         {
@@ -405,7 +408,7 @@ public sealed class MigratedRowReadTests : IAsyncLifetime
             feed = (await subjects.PullEventsAsync()).ValueOrThrow().Data;
         }
 
-        feed.Single(item => item.Type == SubjectEventType.OccurrenceUpdated).Updates.Should().Equal(SubjectEventUpdate.Status);
+        feed.Single(item => item.Type == SubjectEventType.OccurrenceUpdated).Updates.Should().Equal(SubjectEventUpdateType.Status);
 
         // Rows written since the migrations keep their new names through the rollback.
         var second = (await posts.SaveCaptureAsync(source.Id, null, Capture("second", "Design days"), NamedEnvelope("Design days")))
@@ -420,7 +423,7 @@ public sealed class MigratedRowReadTests : IAsyncLifetime
 
         // The claim reads the run's frozen settings and the work item's plan, and writes, so it follows the rollback.
         (await runner.ApplyPendingAsync("test", CancellationToken.None)).ValueOrThrow().Should().Equal(applied);
-        var claim = await engine.ClaimAsync(ScfdEngine.ClaimPool.Shared, CancellationToken.None);
+        var claim = await engine.ClaimAsync(ScfdEngine.ClaimPoolType.Shared, CancellationToken.None);
         claim!.Frozen.Adapter.Steps[0].Requires.ShouldQueueAtHostPace.Should().BeTrue();
         claim.Plan.Requirements.ShouldQueueAtHostPace.Should().BeTrue();
     }
@@ -428,8 +431,8 @@ public sealed class MigratedRowReadTests : IAsyncLifetime
     [Fact]
     public async Task ApplyPending_ShouldRenameTheReaderKeys074Names_ForTheAppsReads_AndRollbackShouldRevertOnlyTheRecordedKeys()
     {
-        string[] applied = ["074-reader-evidence-names", "075-opengraph-reader-keys", "076-publisher-description-required", "077-post-publisher-logo", "078-publisher-registration-flag", "079-source-asset-uuid-v7"];
-        string[] reverted = ["079-source-asset-uuid-v7", "078-publisher-registration-flag", "077-post-publisher-logo", "076-publisher-description-required", "075-opengraph-reader-keys", "074-reader-evidence-names"];
+        string[] applied = ["074-reader-evidence-names", "075-opengraph-reader-keys", "076-publisher-description-required", "077-post-publisher-logo", "078-publisher-registration-flag", "079-source-asset-uuid-v7", "080-enum-member-names"];
+        string[] reverted = ["080-enum-member-names", "079-source-asset-uuid-v7", "078-publisher-registration-flag", "077-post-publisher-logo", "076-publisher-description-required", "075-opengraph-reader-keys", "074-reader-evidence-names"];
         var provider = await StartAsync(collection => collection.AddScfdReaders().AddScfdExtraction().AddScfdPosts().AddScfdDelivery().AddScfdPostSources());
         var runner = provider.GetRequiredService<IMigrationSetRegistry>().GetRunner(ScfdModuleConstants.MigrationSetName);
         using var scope = provider.CreateScope();
@@ -439,21 +442,23 @@ public sealed class MigratedRowReadTests : IAsyncLifetime
 
         var source = (await registry.Declarer().DeclarePostSourceAsync(new PostSourceRegistration
         {
-            Family = PostSourceFamily.Site, PostPublisherId = await registry.Declarer().PublisherIdAsync("mstar.uz"), Handle = "mstar.uz", Posture = PostSourcePosture.OwnFetch,
+            Spec = PostSourceSpecs.FromLegacy(PostSourceFamily.Site, "mstar.uz"),
+            PostPublisherId = await registry.Declarer().PublisherIdAsync("mstar.uz"),
         })).ValueOrThrow();
         var other = (await registry.Declarer().DeclarePostSourceAsync(new PostSourceRegistration
         {
-            Family = PostSourceFamily.Site, PostPublisherId = await registry.Declarer().PublisherIdAsync("other.uz"), Handle = "other.uz", Posture = PostSourcePosture.OwnFetch,
+            Spec = PostSourceSpecs.FromLegacy(PostSourceFamily.Site, "other.uz"),
+            PostPublisherId = await registry.Declarer().PublisherIdAsync("other.uz"),
         })).ValueOrThrow();
         var pipeline = (await registry.DeclarePipelineAsync(new PipelineDeclaration
         {
             PostSourceId = source.Id, Scope = new PipelineScope { Url = "https://mstar.uz/sitemap.xml" },
-            Schedules = [new ScheduleDeclaration { Kind = WorkKind.PostPreviewCapture, Mode = ScheduleMode.Manual, Stage = new() { BatchSize = 4 } }],
+            Schedules = [new ScheduleDeclaration { Type = WorkType.PostPreviewCapture, ModeType = ScheduleModeType.Manual, Stage = new() { BatchSize = 4 } }],
         })).ValueOrThrow();
         var tenant = (await registry.RegisterTenantAsync(new TenantRegistration { Slug = "events", Name = "Events" })).ValueOrThrow();
         var subscription = (await delivery.SubscribeAsync(new SubscriptionDeclaration
         {
-            TenantId = tenant.Id, PipelineId = pipeline.Id, Schema = PostEnvelopeConstants.EventSchema, Backfill = BackfillMode.None,
+            TenantId = tenant.Id, PipelineId = pipeline.Id, Schema = PostEnvelopeConstants.EventSchema, BackfillModeType = BackfillModeType.None,
         })).ValueOrThrow();
         var post = (await posts.SaveCaptureAsync(source.Id, null, Capture("show"), ReaderEnvelope("Fashion week"))).ValueOrThrow().Post;
         await posts.SaveCaptureAsync(source.Id, null, Capture("show", "Fashion week moved"), ReaderEnvelope("Fashion week moved"));
@@ -518,8 +523,8 @@ public sealed class MigratedRowReadTests : IAsyncLifetime
     [Fact]
     public async Task ApplyPending_ShouldRenameTheOpenGraphKeys075Names_ForTheAppsReads_AndRollbackShouldRevertOnlyTheRecordedKeys()
     {
-        string[] applied = ["075-opengraph-reader-keys", "076-publisher-description-required", "077-post-publisher-logo", "078-publisher-registration-flag", "079-source-asset-uuid-v7"];
-        string[] reverted = ["079-source-asset-uuid-v7", "078-publisher-registration-flag", "077-post-publisher-logo", "076-publisher-description-required", "075-opengraph-reader-keys"];
+        string[] applied = ["075-opengraph-reader-keys", "076-publisher-description-required", "077-post-publisher-logo", "078-publisher-registration-flag", "079-source-asset-uuid-v7", "080-enum-member-names"];
+        string[] reverted = ["080-enum-member-names", "079-source-asset-uuid-v7", "078-publisher-registration-flag", "077-post-publisher-logo", "076-publisher-description-required", "075-opengraph-reader-keys"];
         string[] newKeys = ["isReviewRequired", "wasEdited"];
         string[] oldKeys = ["priceNegotiable", "timeConflict", "requiresReview", "edited"];
         var provider = await StartAsync(collection => collection.AddScfdReaders().AddScfdExtraction().AddScfdPosts().AddScfdDelivery().AddScfdPostSources());
@@ -532,23 +537,24 @@ public sealed class MigratedRowReadTests : IAsyncLifetime
 
         var source = (await registry.Declarer().DeclarePostSourceAsync(new PostSourceRegistration
         {
-            Family = PostSourceFamily.Site, PostPublisherId = await registry.Declarer().PublisherIdAsync("mstar.uz"), Handle = "mstar.uz", Posture = PostSourcePosture.OwnFetch,
+            Spec = PostSourceSpecs.FromLegacy(PostSourceFamily.Site, "mstar.uz"),
+            PostPublisherId = await registry.Declarer().PublisherIdAsync("mstar.uz"),
         })).ValueOrThrow();
         var pipeline = (await registry.DeclarePipelineAsync(new PipelineDeclaration
         {
             PostSourceId = source.Id, Scope = new PipelineScope { Url = "https://mstar.uz/sitemap.xml" },
-            Schedules = [new ScheduleDeclaration { Kind = WorkKind.PostPreviewCapture, Mode = ScheduleMode.Manual, Stage = new() { BatchSize = 4 } }],
+            Schedules = [new ScheduleDeclaration { Type = WorkType.PostPreviewCapture, ModeType = ScheduleModeType.Manual, Stage = new() { BatchSize = 4 } }],
         })).ValueOrThrow();
         var tenant = (await registry.RegisterTenantAsync(new TenantRegistration { Slug = "events", Name = "Events" })).ValueOrThrow();
         var subscription = (await delivery.SubscribeAsync(new SubscriptionDeclaration
         {
-            TenantId = tenant.Id, PipelineId = pipeline.Id, Schema = PostEnvelopeConstants.EventSchema, Backfill = BackfillMode.None,
+            TenantId = tenant.Id, PipelineId = pipeline.Id, Schema = PostEnvelopeConstants.EventSchema, BackfillModeType = BackfillModeType.None,
         })).ValueOrThrow();
 
         async Task<Guid> SaveAsync(string key, string node)
         {
             var capture = ReaderCapture(key, node);
-            var envelope = (await extractor.ExtractAsync(capture, new ExtractionRequest { Family = PostSourceFamily.Site, DefaultKind = PostKind.Event })).ValueOrThrow();
+            var envelope = (await extractor.ExtractAsync(capture, new ExtractionRequest { Family = PostSourceFamily.Site, DefaultType = PostType.Event })).ValueOrThrow();
 
             return (await posts.SaveCaptureAsync(source.Id, null, capture, envelope)).ValueOrThrow().Post.Id;
         }
@@ -656,7 +662,7 @@ public sealed class MigratedRowReadTests : IAsyncLifetime
     [Fact]
     public async Task ApplyPending_ShouldFillTheDeclaredDescriptions076Names_ForTheAppsReads_AndRollbackShouldRevertOnlyTheRecordedPublishers()
     {
-        string[] applied = ["076-publisher-description-required", "077-post-publisher-logo", "078-publisher-registration-flag", "079-source-asset-uuid-v7"];
+        string[] applied = ["076-publisher-description-required", "077-post-publisher-logo", "078-publisher-registration-flag", "079-source-asset-uuid-v7", "080-enum-member-names"];
         var provider = await StartAsync(collection => collection.AddScfdPostSources());
         var runner = provider.GetRequiredService<IMigrationSetRegistry>().GetRunner(ScfdModuleConstants.MigrationSetName);
         using var scope = provider.CreateScope();
@@ -733,7 +739,7 @@ public sealed class MigratedRowReadTests : IAsyncLifetime
         var provider = await StartAsync(collection => collection.AddScfdPostSources());
         var runner = provider.GetRequiredService<IMigrationSetRegistry>().GetRunner(ScfdModuleConstants.MigrationSetName);
 
-        (await runner.RollbackAsync(targetOrdinal: 75, CancellationToken.None)).ValueOrThrow().Should().Equal("079-source-asset-uuid-v7", "078-publisher-registration-flag", "077-post-publisher-logo", "076-publisher-description-required");
+        (await runner.RollbackAsync(targetOrdinal: 75, CancellationToken.None)).ValueOrThrow().Should().Equal("080-enum-member-names", "079-source-asset-uuid-v7", "078-publisher-registration-flag", "077-post-publisher-logo", "076-publisher-description-required");
         await ExecuteAsync("""
             INSERT INTO scfd.post_publishers (id, key, name, description, created_at, updated_at, is_declared) VALUES
                 (gen_random_uuid(), 'teplo', 'Teplo Store', NULL, now(), now(), true),
@@ -875,7 +881,7 @@ public sealed class MigratedRowReadTests : IAsyncLifetime
         {
             Id = Guid.CreateVersion7(), SubjectType = SubjectJson.Wire(SubjectType.Event), Name = "Tashkent Fashion Week",
             NameKey = SubjectNames.Key("Tashkent Fashion Week"), PrimaryDomain = "style-fashion", Status = SubjectStatus.Active,
-            Cadence = SubjectJson.Wire(Cadence.Unknown), CadenceConfidence = 0, FirstSeenAt = seen, LastSeenAt = seen,
+            Cadence = SubjectJson.Wire(CadenceType.Unknown), CadenceConfidence = 0, FirstSeenAt = seen, LastSeenAt = seen,
         };
         OccurrenceEntity Occurrence(string label, DateOnly starts) => new()
         {
@@ -894,7 +900,7 @@ public sealed class MigratedRowReadTests : IAsyncLifetime
         await PostgresSubjectRepository.SaveSubjectAsync(connection, transaction, subject, seen, CancellationToken.None);
         await PostgresSubjectRepository.SaveOccurrencesAsync(connection, transaction, rows, changes, seen, CancellationToken.None);
         await using (var relation = new NpgsqlCommand("""
-            INSERT INTO scfd.subject_relations(post_id,subject_id,content_hash,use_case,occurrence_id,role,updates,confidence,created_at,updated_at)
+            INSERT INTO scfd.subject_relations(post_id,subject_id,content_hash,use_case,occurrence_id,role_type,updates,confidence,created_at,updated_at)
             VALUES(@post,@subject,decode(repeat('ab',32),'hex'),'extract-event',@occurrence,'announcement','{}',1,now(),now())
             """, connection, transaction))
         {
@@ -1104,7 +1110,7 @@ public sealed class MigratedRowReadTests : IAsyncLifetime
         Text = title + " opens in Tashkent.",
         Language = new PostLanguage { Code = "ru", IsMixed = true },
         Prices = [new PostPrice { Amount = 100, Currency = "USD", IsNegotiable = true }],
-        Dates = [new PostDate { Role = DateRole.Start, Value = "2026-12-12", Precision = DatePrecision.Day, IsYearInferred = true }],
+        Dates = [new PostDate { RoleType = DateRoleType.Start, Value = "2026-12-12", PrecisionLevel = DatePrecisionLevel.Day, IsYearInferred = true }],
         Extras = new Dictionary<string, JsonElement>
         {
             ["listing"] = JsonSerializer.Deserialize<JsonElement>("""
@@ -1131,7 +1137,7 @@ public sealed class MigratedRowReadTests : IAsyncLifetime
 
     private static PostEnvelope Envelope() => new()
     {
-        Kind = PostKind.Event, Title = "Fashion week", Text = "Fashion week opens in Tashkent.", Language = new PostLanguage { Code = "en" },
+        Type = PostType.Event, Title = "Fashion week", Text = "Fashion week opens in Tashkent.", Language = new PostLanguage { Code = "en" },
         Extraction = new ExtractionStamp { NormVersion = "test@1", RulesVersion = "test@1" },
     };
 

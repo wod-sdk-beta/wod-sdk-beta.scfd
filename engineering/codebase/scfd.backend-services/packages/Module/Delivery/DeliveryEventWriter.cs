@@ -21,7 +21,7 @@ internal static class DeliveryEventWriter
     {
         var subscriptions = new List<(Guid Id, string? FilterKey, bool WasSeen, string? State, bool IsUnmatched, Guid PostSourceId, PipelineScope Scope, string? Received)>();
         await using (var command = connection.Command(transaction, """
-                         SELECT s.id,s.filter_key,previous.id IS NOT NULL,previous.payload->>'state',COALESCE(revision.type='post.unmatched',false),
+                         SELECT s.id,s.filter_key,previous.id IS NOT NULL,previous.payload->>'status',COALESCE(revision.type='post.unmatched',false),
                              p.post_source_id,p.scope::text,CASE WHEN CAST(@changed AS boolean) THEN previous.payload->>'base' END
                          FROM scfd.subscriptions s JOIN scfd.pipelines p ON p.id=s.pipeline_id
                          LEFT JOIN LATERAL (SELECT e.id,e.payload FROM scfd.subscription_event e
@@ -29,7 +29,7 @@ internal static class DeliveryEventWriter
                          LEFT JOIN LATERAL (SELECT e.type FROM scfd.subscription_event e
                              WHERE e.subscription_id=s.id AND e.post_id=@post AND e.type IN ('post.new','post.changed','post.extracted','post.unmatched')
                              ORDER BY e.id DESC LIMIT 1) revision ON true
-                         WHERE s.state='active' AND (
+                         WHERE s.status='active' AND (
                              (CAST(@run AS uuid) IS NOT NULL AND p.id=(SELECT pipeline_id FROM scfd.runs WHERE id=@run))
                              OR (CAST(@run AS uuid) IS NULL AND EXISTS(SELECT 1 FROM scfd.post_links l WHERE
                                  (l.post_id=@post OR l.post_id=CAST(@merged AS uuid)) AND l.post_source_id=p.post_source_id AND l.retired_at IS NULL))
@@ -47,7 +47,7 @@ internal static class DeliveryEventWriter
                 bool withinSection = !subscription.Scope.IsRestrictedToPath
                     || tenant.Links.Any(link => link.PostSourceId == subscription.PostSourceId && subscription.Scope.HasUrl(link.Url));
                 var verdict = withinSection ? filters.IsPassing(subscription.FilterKey, tenant.Base) : false;
-                bool isStateUpdated = subscription.State != post.State.ToString().ToLowerInvariant();
+                bool isStateUpdated = subscription.State != post.Status.ToString().ToLowerInvariant();
 
                 if (verdict == true && !isStateUpdated && !subscription.IsUnmatched && subscription.Received is { } received
                     && filters.ShouldIgnoreTagOnlyUpdate(subscription.FilterKey) && TagOnlyUpdate.Is(received, post.Base))
@@ -85,7 +85,7 @@ internal static class DeliveryEventWriter
         await using (var command = connection.Command(transaction, """
                          SELECT s.id,s.filter_key,p.post_source_id,p.scope::text
                          FROM scfd.subscriptions s JOIN scfd.pipelines p ON p.id=s.pipeline_id
-                         WHERE s.state='active' AND EXISTS(
+                         WHERE s.status='active' AND EXISTS(
                              SELECT 1 FROM scfd.subscription_event e WHERE e.subscription_id=s.id AND e.post_id=@post
                                  AND e.type IN ('post.new','post.changed','post.extracted'))
                          ORDER BY s.created_at,s.id
@@ -122,11 +122,11 @@ internal static class DeliveryEventWriter
         var scope = await PostgresSelectorRepository.ReadScopeAsync(connection, transaction, selectors.Select(selector => selector.Selector), ct);
 
         var facts = PostgresSelectorRepository.Facts(post, scope.PostPublishers);
-        string state = post.State.ToString().ToLowerInvariant();
+        string state = post.Status.ToString().ToLowerInvariant();
         foreach (var selector in selectors)
         {
             var evaluation = SubscriptionSelectorMatcher.Evaluate(selector.Selector, facts, scope.Sections, selector.Schema, selector.Context);
-            if (SubscriptionSelectorMatcher.Choose(type, evaluation.Verdict, selector.WasSeen, selector.IsUnmatched, selector.State != state) is { } delivered)
+            if (SubscriptionSelectorMatcher.Choose(type, evaluation.VerdictType, selector.WasSeen, selector.IsUnmatched, selector.State != state) is { } delivered)
                 await AppendOneAsync(connection, transaction, selector.Id, post, delivered, runId, linkId, "ingest", at, ct,
                     PostgresSelectorRepository.Matched(selector.Version, evaluation), itemSuffix);
         }

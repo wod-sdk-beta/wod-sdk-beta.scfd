@@ -1,4 +1,4 @@
-<Project Sdk="Microsoft.NET.Sdk">
+﻿<Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <Description>Explicitly configured proxy, IP-lease, account-session and CAPTCHA clients for SCFD source readers.</Description>
   </PropertyGroup>
@@ -18,5 +18,4 @@
   <ItemGroup>
     <Using Include="WoW.Two.Sdk.Beta.Be.Scfd.Collection.Fetching" />
   </ItemGroup>
-
 </Project>

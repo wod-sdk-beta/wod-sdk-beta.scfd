@@ -19,7 +19,7 @@ import { useScfdConsole } from './ScfdConsole';
 
 import ConsoleLink from './ConsoleLink.vue';
 import { agoOf, clockOf, dateTimeOf, webUrlOf } from './PostSourceWords';
-import { DiscoveryState } from '../../contracts';
+import { DiscoveryStatus } from '../../contracts';
 
 import { Padding, Radius, Size } from '@wow-two-beta/fe/foundation/styles';
 import { DiscoveryFilter } from './DiscoveryFilter';
@@ -51,11 +51,11 @@ const states = [
   { value: DiscoveryFilter.Gone, label: 'Gone' },
 ] as const;
 /** Each state's pill tone. @internal */
-const StateTones: Readonly<Record<DiscoveryState, InertPillVariant>> = {
-  [DiscoveryState.Pending]: InertPillVariant.Info,
-  [DiscoveryState.Captured]: InertPillVariant.Success,
-  [DiscoveryState.Failed]: InertPillVariant.Danger,
-  [DiscoveryState.Gone]: InertPillVariant.Neutral,
+const StateTones: Readonly<Record<DiscoveryStatus, InertPillVariant>> = {
+  [DiscoveryStatus.Pending]: InertPillVariant.Info,
+  [DiscoveryStatus.Captured]: InertPillVariant.Success,
+  [DiscoveryStatus.Failed]: InertPillVariant.Danger,
+  [DiscoveryStatus.Gone]: InertPillVariant.Neutral,
 };
 
 function filterBy(value: DiscoveryFilter) {
@@ -162,10 +162,10 @@ watch(
             </TableCell>
             <TableCell>
               <div class="flex flex-wrap items-center gap-x-2 gap-y-1">
-                <InertPill :variant="StateTones[item.state]" v-bind="{ 'data-discovery-state': item.state }">
-                  {{ item.state }}
+                <InertPill :variant="StateTones[item.status]" v-bind="{ 'data-discovery-state': item.status }">
+                  {{ item.status }}
                 </InertPill>
-                <span v-if="item.state === DiscoveryState.Pending" class="text-xs text-muted-foreground">
+                <span v-if="item.status === DiscoveryStatus.Pending" class="text-xs text-muted-foreground">
                   next capture {{ clockOf(item.nextDetailAtUtc) }}
                 </span>
               </div>

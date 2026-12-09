@@ -15,7 +15,7 @@ internal sealed class ApiRealEstateSearchBroker(HttpClient http) : IRealEstateSe
         ArgumentNullException.ThrowIfNull(filter);
         ArgumentNullException.ThrowIfNull(query);
 
-        if (!Enum.IsDefined(filter.Type) || query.Kind is not null)
+        if (!Enum.IsDefined(filter.Type) || query.Type is not null)
             return Task.FromResult(Result<PostSearchResult>.Fail(
                 AppErrorFactory.Validation("Choose a valid listing category for the real-estate search.")));
 

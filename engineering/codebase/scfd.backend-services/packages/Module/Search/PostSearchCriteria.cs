@@ -11,7 +11,7 @@ internal sealed record PostSearchCriteria
     [JsonIgnore]
     public string SearchText { get; init; } = string.Empty;
 
-    public PostSearchMode? Mode { get; init; }
+    public PostSearchModeType? ModeType { get; init; }
 
     // Snapshot JSON keeps these keys flat so existing rankings can still be read.
     public IReadOnlyList<Guid> IncludePostSourceIds { get; init; } = [];

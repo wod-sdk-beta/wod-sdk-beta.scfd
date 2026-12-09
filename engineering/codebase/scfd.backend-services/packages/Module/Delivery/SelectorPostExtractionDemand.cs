@@ -59,7 +59,7 @@ public sealed class SelectorPostExtractionDemand(
 
         var pairs = new List<PostExtractionWant>();
         await using (var command = dataSource.CreateCommand(
-                         "SELECT selector::text FROM scfd.subscriptions WHERE kind='selector' AND state='active' ORDER BY created_at,id"))
+                         "SELECT selector::text FROM scfd.subscriptions WHERE type='selector' AND status='active' ORDER BY created_at,id"))
         await using (var reader = await command.ExecuteReaderAsync(ct))
             while (await reader.ReadAsync(ct))
             {

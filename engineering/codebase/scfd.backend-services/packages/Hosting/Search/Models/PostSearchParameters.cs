@@ -16,8 +16,8 @@ public class PostSearchParameters
     /// <inheritdoc cref="PostSearchQuery.SearchText"/>
     public string? SearchText { get; set; }
 
-    /// <inheritdoc cref="PostSearchQuery.Mode"/>
-    public PostSearchMode? Mode { get; set; }
+    /// <inheritdoc cref="PostSearchQuery.ModeType"/>
+    public PostSearchModeType? ModeType { get; set; }
 
     /// <inheritdoc cref="PostSearchSourceFilter.IncludePostSourceIds"/>
     public Guid[] IncludePostSourceIds { get; set; } = [];
@@ -56,7 +56,7 @@ internal static class PostSearchParametersExtensions
         this PostSearchParameters parameters,
         Caller? caller,
         bool hasRepeatedDateFields,
-        PostSearchKind? kind = null,
+        PostSearchType? kind = null,
         RealEstateSearchFilter? realEstate = null)
     {
         var postSourceFilter = new PostSearchSourceFilter
@@ -80,8 +80,8 @@ internal static class PostSearchParametersExtensions
                 ListingType = realEstate?.Type,
                 Caller = caller,
                 HasInitialSearchInputs = PostSearchQueryMapping.HasInitialSearchInputs(parameters.SearchText,
-                    parameters.Mode, kind, parameters.Tag, parameters.DateFilter, parameters.ShouldIncludeAnswer, postSourceFilter)
-                    || realEstate?.Transaction is not null || realEstate?.PropertyUse is not null,
+                    parameters.ModeType, kind, parameters.Tag, parameters.DateFilter, parameters.ShouldIncludeAnswer, postSourceFilter)
+                    || realEstate?.TransactionType is not null || realEstate?.PropertyUseType is not null,
                 HasRepeatedDateFields = hasRepeatedDateFields,
             };
         }
@@ -90,9 +90,9 @@ internal static class PostSearchParametersExtensions
         {
             
             SearchText = parameters.SearchText ?? string.Empty,
-            Mode = parameters.Mode ?? PostSearchMode.Text,
+            ModeType = parameters.ModeType ?? PostSearchModeType.Text,
             PostSourceFilter = postSourceFilter,
-            Kind = kind,
+            Type = kind,
             Tag = parameters.Tag,
             DateFilter = parameters.DateFilter,
             RealEstate = realEstate,

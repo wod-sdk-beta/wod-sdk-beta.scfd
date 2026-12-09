@@ -23,15 +23,15 @@ public static class EventSchemaMapper
     /// a done <c>extract-event</c> answer names, and the mapping stamp that names the versions which produced it.</returns>
     public static JsonElement? Map(PostEnvelope envelope)
     {
-        if (envelope.Kind != PostKind.Event) return null;
+        if (envelope.Type != PostType.Event) return null;
 
         var payload = JsonSerializer.SerializeToNode(new
         {
             schema = PostEnvelopeConstants.EventSchema,
             title = envelope.Title,
             description = envelope.Text,
-            starts = Date(envelope, DateRole.Start),
-            ends = Date(envelope, DateRole.End),
+            starts = Date(envelope, DateRoleType.Start),
+            ends = Date(envelope, DateRoleType.End),
             deadlines = Deadlines(envelope),
             postedAt = envelope.PostedAt,
             organizer = envelope.FieldSources.ContainsKey("organizer") ? envelope.Author : null,
@@ -42,14 +42,14 @@ public static class EventSchemaMapper
             links = envelope.Links,
             media = envelope.Media,
             language = envelope.Language,
-            kind = envelope.EventKind,
+            kind = envelope.FormatType,
             schemaOrg = envelope.Extras.TryGetValue("schemaOrg", out var original) ? (JsonElement?)original : null,
             mapping = new
             {
                 schema = PostEnvelopeConstants.EventSchema,
                 norm = envelope.Extraction.NormVersion,
                 rules = envelope.Extraction.RulesVersion,
-                parser = envelope.FieldSources.TryGetValue("kind", out var kind) ? kind.Rule : null,
+                parser = envelope.FieldSources.TryGetValue("type", out var type) ? type.Rule : null,
             },
         }, Options)!.AsObject();
         if (EnglishTitle(envelope) is { } english)
@@ -66,14 +66,14 @@ public static class EventSchemaMapper
         && tags.TryGetProperty("titleEn", out var title) && title.ValueKind == JsonValueKind.String
         && title.GetString()?.Trim() is { Length: > 0 } english ? english : null;
 
-    /// <summary>Renders the first date of a role as <c>{ value, precision, certainty }</c>; <c>certainty</c> is
+    /// <summary>Renders the first date of a role as <c>{ value, precisionLevel, certaintyType }</c>; <c>certaintyType</c> is
     /// <c>stated</c> for a date the post states and <c>estimated</c> for one the extraction pass estimated.</summary>
-    private static object? Date(PostEnvelope envelope, DateRole role)
+    private static object? Date(PostEnvelope envelope, DateRoleType role)
     {
-        var date = envelope.Dates.FirstOrDefault(value => value.Role == role);
+        var date = envelope.Dates.FirstOrDefault(value => value.RoleType == role);
         return date is null ? null : new
         {
-            value = date.Value, precision = date.Precision.ToString().ToLowerInvariant(), certainty = date.Certainty ?? DateCertainty.Stated,
+            value = date.Value, precisionLevel = date.PrecisionLevel.ToString().ToLowerInvariant(), certaintyType = date.CertaintyType ?? DateCertaintyType.Stated,
         };
     }
 
@@ -81,13 +81,13 @@ public static class EventSchemaMapper
     /// were typed reads them from its reader namespace, which the projection only copies.</summary>
     private static object[] Deadlines(PostEnvelope envelope)
     {
-        var dates = envelope.Dates.Where(value => value.Role == DateRole.Deadline).ToList();
+        var dates = envelope.Dates.Where(value => value.RoleType == DateRoleType.Deadline).ToList();
         if (dates.Count == 0 && envelope.Extras.TryGetValue("schemaOrg", out var node) && ApplicationDeadlines.Read(node) is { } stored)
             dates.Add(stored);
 
         return dates.Select(date => (object)new
         {
-            kind = "application", value = date.Value, precision = date.Precision.ToString().ToLowerInvariant(), raw = date.Raw,
+            kind = "application", value = date.Value, precisionLevel = date.PrecisionLevel.ToString().ToLowerInvariant(), raw = date.Raw,
             status = date.Status ?? CallStatus.Unknown,
         }).ToArray();
     }

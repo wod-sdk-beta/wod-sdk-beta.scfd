@@ -5,6 +5,7 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Steps;
 using WoW.Two.Sdk.Beta.Be.ScfdAdapters.Instagram;
 using WoW.Two.Sdk.Beta.Be.Integrations;
 using WoW.Two.Sdk.Beta.Be.Integrations.Instagram;
+using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostSources.Enums;
 
 namespace ScfdAdapters.Tests.Unit.Instagram;
 
@@ -22,9 +23,9 @@ public sealed class InstagramRegistrationTests
         var result = await scope.ServiceProvider.GetRequiredService<IInstagramMediaBroker>().ReadAsync("approved");
 
         Assert.IsType<InstagramStepBroker>(step);
-        Assert.Equal(FetchOutcome.CapabilityUnavailable, result.Outcome);
-        Assert.Equal(PostSourceReadiness.ConfigurationRequired,
-            ((IPostSourceConfigurationProvider)Assert.Single(provider.GetServices<ISourceAdapter>())).DescribeConfiguration(PostSource()).Readiness);
+        Assert.Equal(FetchOutcomeType.CapabilityUnavailable, result.OutcomeType);
+        Assert.Equal(PostSourceReadinessType.ConfigurationRequired,
+            ((IPostSourceConfigurationProvider)Assert.Single(provider.GetServices<ISourceAdapter>())).DescribeConfiguration(PostSource()).ReadinessType);
         Assert.Equal(TimeSpan.FromSeconds(30), provider.GetRequiredService<InstagramIntegrationOptions>().Timeout);
         Assert.Equal(2_000_000, provider.GetRequiredService<InstagramIntegrationOptions>().MaximumResponseBytes);
         Assert.Equal(0, handler.Calls);
@@ -37,11 +38,11 @@ public sealed class InstagramRegistrationTests
         var services = Services(handler, options => options.BaseAddress = "https://other.example/");
         await using ServiceProvider provider = services.BuildServiceProvider();
 
-        Assert.Equal(PostSourceReadiness.ConfigurationRequired,
-            ((IPostSourceConfigurationProvider)Assert.Single(provider.GetServices<ISourceAdapter>())).DescribeConfiguration(PostSource()).Readiness);
+        Assert.Equal(PostSourceReadinessType.ConfigurationRequired,
+            ((IPostSourceConfigurationProvider)Assert.Single(provider.GetServices<ISourceAdapter>())).DescribeConfiguration(PostSource()).ReadinessType);
         Assert.Equal(new Uri("https://graph.facebook.com/"), provider.GetRequiredService<InstagramIntegrationOptions>().BaseAddress);
-        Assert.Equal(FetchOutcome.CapabilityUnavailable,
-            (await provider.GetRequiredService<IInstagramMediaBroker>().ReadAsync("approved")).Outcome);
+        Assert.Equal(FetchOutcomeType.CapabilityUnavailable,
+            (await provider.GetRequiredService<IInstagramMediaBroker>().ReadAsync("approved")).OutcomeType);
         Assert.Equal(0, handler.Calls);
     }
 
@@ -54,9 +55,9 @@ public sealed class InstagramRegistrationTests
 
         var result = await provider.GetRequiredService<IInstagramMediaBroker>().ReadAsync("approved");
 
-        Assert.Equal(FetchOutcome.CapabilityUnavailable, result.Outcome);
-        Assert.Equal(PostSourceReadiness.ConfigurationRequired,
-            ((IPostSourceConfigurationProvider)Assert.Single(provider.GetServices<ISourceAdapter>())).DescribeConfiguration(PostSource()).Readiness);
+        Assert.Equal(FetchOutcomeType.CapabilityUnavailable, result.OutcomeType);
+        Assert.Equal(PostSourceReadinessType.ConfigurationRequired,
+            ((IPostSourceConfigurationProvider)Assert.Single(provider.GetServices<ISourceAdapter>())).DescribeConfiguration(PostSource()).ReadinessType);
         Assert.Equal(0, handler.Calls);
     }
 
@@ -76,7 +77,7 @@ public sealed class InstagramRegistrationTests
 
         var result = await first.ServiceProvider.GetRequiredService<IInstagramMediaBroker>().ReadAsync("approved");
 
-        Assert.Equal(FetchOutcome.Ok, result.Outcome);
+        Assert.Equal(FetchOutcomeType.Ok, result.OutcomeType);
         Assert.Equal("Bearer synthetic-instagram-token", handler.Authorization);
         Assert.Equal(1, handler.Calls);
         Assert.Equal(0, unrelated.Calls);
@@ -101,9 +102,9 @@ public sealed class InstagramRegistrationTests
         PostPublisherId = Guid.CreateVersion7(),
         Id = Guid.NewGuid(), Family = PostSourceFamily.Instagram, Handle = "www.instagram.com",
         Posture = PostSourcePosture.Official,
-        Permission = PostSourcePermission.Open, IsAiAllowed = false, RobotsPolicy = RobotsPolicy.Obey,
+        Permission = PostSourcePermission.Open, IsAiAllowed = false, RobotsPolicyType = RobotsPolicyType.Obey,
         Authority = 50, RetentionClass = "standard", CapabilityPolicy = new(),
-        State = PostSourceState.Active, StateSinceUtc = DateTimeOffset.UnixEpoch, CreatedAtUtc = DateTimeOffset.UnixEpoch,
+        Status = PostSourceStatus.Active, StateSinceUtc = DateTimeOffset.UnixEpoch, CreatedAtUtc = DateTimeOffset.UnixEpoch,
     };
 
     private sealed class UnrelatedTokenSource : IAccessTokenService

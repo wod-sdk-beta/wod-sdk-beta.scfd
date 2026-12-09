@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 import type { InertPillVariant } from '@wow-two-beta/fe/presentation/display';
-import { OfferType, PropertyKind, type ListingCardSummary } from '../../contracts';
+import { OfferType, PropertyType, type ListingCardSummary } from '../../contracts';
 import PostAgePill from './PostAgePill.vue';
 import { updatedAtOf } from './PostSourceWords';
 import { PostDateKind } from './PostDateKind';
@@ -18,7 +18,7 @@ const props = defineProps<{
 const updatedAt = computed(() => updatedAtOf(props.collectedAt, props.lastUpdatedAt));
 const availableFrom = computed(() => {
   const listing = props.listing;
-  return listing?.propertyKind === PropertyKind.Apartment && listing.transaction === OfferType.Rent
+  return listing?.propertyType === PropertyType.Apartment && listing.transactionType === OfferType.Rent
     ? listing.availableFrom
     : undefined;
 });

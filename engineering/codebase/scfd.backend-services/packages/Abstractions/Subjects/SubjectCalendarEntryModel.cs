@@ -18,7 +18,7 @@ public sealed record SubjectCalendarEntryModel
     public string? PrimaryDomain { get; init; }
 
     /// <summary>Gets how often it runs.</summary>
-    public required Cadence Cadence { get; init; }
+    public required CadenceType CadenceType { get; init; }
 
     /// <summary>Gets the occurrence; <see cref="OccurrenceModel.IsPredicted"/> marks one no source has announced yet.</summary>
     public required OccurrenceModel Occurrence { get; init; }

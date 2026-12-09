@@ -5,11 +5,11 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Extraction;
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Delivery;
 
 /// <summary>Represents a selector's verdict, the matching clauses and context.</summary>
-/// <param name="Verdict">What the selector said.</param>
+/// <param name="VerdictType">What the selector said.</param>
 /// <param name="Clauses">The clauses behind the verdict, in evaluation order.</param>
 /// <param name="Context">The subscription's context merged with the contexts of the include refs that matched the context
 /// link; empty when no link was eligible.</param>
-public sealed record SelectorEvaluation(SelectorVerdict Verdict, IReadOnlyList<string> Clauses, IReadOnlyDictionary<string, string> Context);
+public sealed record SelectorEvaluation(SelectorVerdictType VerdictType, IReadOnlyList<string> Clauses, IReadOnlyDictionary<string, string> Context);
 
 /// <summary>Judges a post revision against a <see cref="SubscriptionSelector"/> and decides what a selector subscription's
 /// log appends; pure, so the module, the fake, the preview and a diff share one answer.</summary>
@@ -30,8 +30,8 @@ public static class SubscriptionSelectorMatcher
     public static SelectorEvaluation Evaluate(SubscriptionSelector selector, SelectorPostFacts post,
         IReadOnlyDictionary<Guid, SelectorSection> sections, string? schema, IReadOnlyDictionary<string, string> subscriptionContext)
     {
-        if (schema == PostEnvelopeConstants.EventSchema && post.Envelope.Kind != PostKind.Event)
-            return Verdict(SelectorVerdict.NoMatch, "no-schema");
+        if (schema == PostEnvelopeConstants.EventSchema && post.Envelope.Type != PostType.Event)
+            return Verdict(SelectorVerdictType.NoMatch, "no-schema");
 
         var include = selector.PostSources.Include;
         var exclude = selector.PostSources.Exclude;
@@ -39,42 +39,42 @@ public static class SubscriptionSelectorMatcher
             && !exclude.Any(reference => IsMatch(reference, link, sections))).ToList();
 
         if (eligible.Count == 0)
-            return Verdict(SelectorVerdict.NoMatch, "no-post-source");
+            return Verdict(SelectorVerdictType.NoMatch, "no-post-source");
 
         var contextLink = eligible.FirstOrDefault(link => link.LinkId == post.PrimaryLinkId) ?? eligible[0];
         var context = MergeContext(subscriptionContext, include.Where(reference => IsMatch(reference, contextLink, sections)).ToList());
 
         if (!SelectorRules.HasTagClause(selector))
-            return new(SelectorVerdict.Match, ["postSources"], context);
+            return new(SelectorVerdictType.Match, ["postSources"], context);
 
         var small = post.Envelope.Tags.Where(SelectorRules.IsAnswerTag).Select(tag => tag.Tag).ToList();
 
         if (small.Count == 0)
-            return new(SelectorVerdict.Pending, ["untagged"], context);
+            return new(SelectorVerdictType.Pending, ["untagged"], context);
 
         string? type = Values(small, TypePrefix).FirstOrDefault();
         if (selector.SubjectTypes.Count > 0)
         {
             if (type is null)
-                return new(SelectorVerdict.Pending, ["unsure-type"], context);
+                return new(SelectorVerdictType.Pending, ["unsure-type"], context);
             if (!IsHolding(selector.SubjectTypes, type))
-                return new(SelectorVerdict.NoMatch, [$"no-type:{type}"], context);
+                return new(SelectorVerdictType.NoMatch, [$"no-type:{type}"], context);
         }
 
         var nodes = SelectorRules.MostSpecific(Values(small, DomainPrefix));
         var topics = Values(small, TopicPrefix).ToList();
 
         if (selector.ExcludeDomains.FirstOrDefault(key => nodes.Any(node => SelectorRules.IsAtOrUnder(node, key))) is { } excludedDomain)
-            return new(SelectorVerdict.NoMatch, [$"exclude-domain:{excludedDomain}"], context);
+            return new(SelectorVerdictType.NoMatch, [$"exclude-domain:{excludedDomain}"], context);
         if (selector.ExcludeTopics.FirstOrDefault(term => topics.Any(topic => SelectorRules.IsTokenMatch(topic, term))) is { } excludedTopic)
-            return new(SelectorVerdict.NoMatch, [$"exclude-topic:{excludedTopic}"], context);
+            return new(SelectorVerdictType.NoMatch, [$"exclude-topic:{excludedTopic}"], context);
         if (Values(small, TimeframePrefix).FirstOrDefault() is { } timeframe && IsHolding(selector.ExcludeTimeframes, timeframe))
-            return new(SelectorVerdict.NoMatch, [$"exclude-timeframe:{timeframe}"], context);
+            return new(SelectorVerdictType.NoMatch, [$"exclude-timeframe:{timeframe}"], context);
 
         string[] typeClause = selector.SubjectTypes.Count > 0 ? [TypePrefix + type] : [];
 
         if (selector.Domains.Count == 0 && selector.Topics.Count == 0)
-            return new(SelectorVerdict.Match, typeClause, context);
+            return new(SelectorVerdictType.Match, typeClause, context);
 
         var hits = new List<string>();
         var blocked = new List<string>();
@@ -90,9 +90,9 @@ public static class SubscriptionSelectorMatcher
         hits.AddRange(selector.Topics.Where(term => topics.Any(topic => SelectorRules.IsTokenMatch(topic, term))).Select(term => TopicPrefix + term));
 
         if (hits.Count > 0)
-            return new(SelectorVerdict.Match, [.. typeClause, .. hits], context);
+            return new(SelectorVerdictType.Match, [.. typeClause, .. hits], context);
 
-        return new(SelectorVerdict.NoMatch, blocked.Count > 0 ? [.. blocked.Distinct(StringComparer.Ordinal)] : ["no-subject"], context);
+        return new(SelectorVerdictType.NoMatch, blocked.Count > 0 ? [.. blocked.Distinct(StringComparer.Ordinal)] : ["no-subject"], context);
     }
 
     /// <summary>Decides which event a selector subscription's log appends for one write, or null for none. Content writes
@@ -102,25 +102,25 @@ public static class SubscriptionSelectorMatcher
     /// <param name="wasSeen">Whether the subscription already holds an event of the post.</param>
     /// <param name="isUnmatched">Whether the subscription's newest content event of the post is <c>post.unmatched</c>.</param>
     /// <param name="isStateUpdated">Whether the post's state differs from the one its last event carried.</param>
-    public static DeliveryEventType? Choose(DeliveryEventType type, SelectorVerdict verdict, bool wasSeen, bool isUnmatched, bool isStateUpdated)
+    public static DeliveryEventType? Choose(DeliveryEventType type, SelectorVerdictType verdict, bool wasSeen, bool isUnmatched, bool isStateUpdated)
     {
         bool content = type is DeliveryEventType.PostNew or DeliveryEventType.PostChanged or DeliveryEventType.PostExtracted;
 
         if (!wasSeen)
-            return content && verdict == SelectorVerdict.Match ? DeliveryEventType.PostNew : null;
-        if (!content || verdict == SelectorVerdict.Match)
+            return content && verdict == SelectorVerdictType.Match ? DeliveryEventType.PostNew : null;
+        if (!content || verdict == SelectorVerdictType.Match)
             return type;
         if (isUnmatched)
             return null;
 
-        return verdict == SelectorVerdict.NoMatch ? DeliveryEventType.PostUnmatched : isStateUpdated ? type : null;
+        return verdict == SelectorVerdictType.NoMatch ? DeliveryEventType.PostUnmatched : isStateUpdated ? type : null;
     }
 
     /// <summary>Tells whether the tag value names one of the selector's values.</summary>
     private static bool IsHolding<TEnum>(IReadOnlyList<TEnum> values, string tag) where TEnum : struct, Enum =>
         values.Any(value => JsonNamingPolicy.CamelCase.ConvertName(value.ToString()) == tag);
 
-    private static SelectorEvaluation Verdict(SelectorVerdict verdict, string clause) =>
+    private static SelectorEvaluation Verdict(SelectorVerdictType verdict, string clause) =>
         new(verdict, [clause], new Dictionary<string, string>());
 
     private static IEnumerable<string> Values(IEnumerable<string> tags, string prefix) =>

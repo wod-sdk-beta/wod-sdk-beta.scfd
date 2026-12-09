@@ -32,10 +32,10 @@ internal sealed record SelectorCandidate(Guid PostId, bool WasSeen, bool IsUnmat
 
 /// <summary>Represents the stored selector verdict.</summary>
 /// <param name="SelectorVersion">The version of the selector that judged the revision.</param>
-/// <param name="Verdict">What the selector said.</param>
+/// <param name="VerdictType">What the selector said.</param>
 /// <param name="Clauses">The clauses behind the verdict.</param>
 /// <param name="Context">The merged context the event's payload renders as its top-level <c>context</c>.</param>
-internal sealed record StoredMatch(int SelectorVersion, SelectorVerdict Verdict, IReadOnlyList<string> Clauses,
+internal sealed record StoredMatch(int SelectorVersion, SelectorVerdictType VerdictType, IReadOnlyList<string> Clauses,
     IReadOnlyDictionary<string, string> Context);
 
 /// <summary>Reads and writes what selector subscriptions need of the store, inside the caller's transaction.</summary>
@@ -48,7 +48,7 @@ internal static class PostgresSelectorRepository
     {
         var selectors = new List<SelectorSubscription>();
         await using var command = connection.Command(transaction, """
-            SELECT s.id,s.selector_version,s.selector::text,s.schema,s.context::text,previous.id IS NOT NULL,previous.payload->>'state',
+            SELECT s.id,s.selector_version,s.selector::text,s.schema,s.context::text,previous.id IS NOT NULL,previous.payload->>'status',
                 COALESCE(revision.type='post.unmatched',false)
             FROM scfd.subscriptions s
             LEFT JOIN LATERAL (SELECT e.id,e.payload FROM scfd.subscription_event e
@@ -56,7 +56,7 @@ internal static class PostgresSelectorRepository
             LEFT JOIN LATERAL (SELECT e.type FROM scfd.subscription_event e
                 WHERE e.subscription_id=s.id AND e.post_id=@post AND e.type IN ('post.new','post.changed','post.extracted','post.unmatched')
                 ORDER BY e.id DESC LIMIT 1) revision ON true
-            WHERE s.kind='selector' AND s.state='active'
+            WHERE s.type='selector' AND s.status='active'
             ORDER BY s.created_at,s.id
             """, ("post", postId));
         await using var reader = await command.ExecuteReaderAsync(ct);
@@ -84,7 +84,7 @@ internal static class PostgresSelectorRepository
                 WHERE e.subscription_id=@subscription AND e.post_id=p.id AND e.type IN ('post.new','post.changed','post.extracted','post.unmatched')
                 ORDER BY e.id DESC LIMIT 1) revision ON true
             WHERE p.merged_into IS NULL AND p.purged_at IS NULL
-              AND (previous.id IS NOT NULL OR (p.state='live' AND p.last_updated_at>=@since))
+              AND (previous.id IS NOT NULL OR (p.status='live' AND p.last_updated_at>=@since))
             ORDER BY p.first_seen_at,p.id LIMIT @limit
             """, ("subscription", subscriptionId), ("since", since.ToUniversalTime()), ("limit", limit));
         await using var reader = await command.ExecuteReaderAsync(ct);
@@ -133,7 +133,7 @@ internal static class PostgresSelectorRepository
     /// <summary>Returns the json an event stores in <c>matched</c>: the selector version, the verdict, the clauses and the
     /// merged context.</summary>
     internal static string Matched(int version, SelectorEvaluation evaluation) =>
-        StoreJson.Write(new StoredMatch(version, evaluation.Verdict, evaluation.Clauses, evaluation.Context));
+        StoreJson.Write(new StoredMatch(version, evaluation.VerdictType, evaluation.Clauses, evaluation.Context));
 
     /// <summary>Returns the problem in a normalized selector, or null when it is valid: the limits and forms of
     /// <see cref="SelectorRules.Validate"/>, then every domain key an active taxonomy node, and every source ref a publisher,

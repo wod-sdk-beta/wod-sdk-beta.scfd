@@ -8,12 +8,12 @@ namespace WoW.Two.Sdk.Beta.Be.Scfd.Sources.Collection;
 /// <summary>Turns a refused or failed read into the kernel's <see cref="AppError"/>, with the fetch outcome as its code.</summary>
 /// <remarks>
 /// <list type="bullet">
-/// <item><see cref="FetchOutcome.Gone"/> is <see cref="AppErrorType.NotFound"/>.</item>
-/// <item><see cref="FetchOutcome.RobotsDisallowed"/>, <see cref="FetchOutcome.Restricted"/> and <see cref="FetchOutcome.NotApproved"/>
+/// <item><see cref="FetchOutcomeType.Gone"/> is <see cref="AppErrorType.NotFound"/>.</item>
+/// <item><see cref="FetchOutcomeType.RobotsDisallowed"/>, <see cref="FetchOutcomeType.Restricted"/> and <see cref="FetchOutcomeType.NotApproved"/>
 /// are <see cref="AppErrorType.Forbidden"/>.</item>
 /// <item>A challenge, waiting room, block, rate limit or login wall is <see cref="AppErrorType.ExternalUnavailable"/>; only
 /// these keep the host's wait.</item>
-/// <item><see cref="FetchOutcome.RenderRequired"/> and <see cref="FetchOutcome.CapabilityUnavailable"/> are
+/// <item><see cref="FetchOutcomeType.RenderRequired"/> and <see cref="FetchOutcomeType.CapabilityUnavailable"/> are
 /// <see cref="AppErrorType.ExternalUnavailable"/> with the code <see cref="RenderRequiredCode"/>.</item>
 /// <item>Every other outcome is <see cref="AppErrorType.ExternalUnavailable"/>; a malformed request is
 /// <see cref="AppErrorType.Validation"/> with the code <see cref="InvalidRequestCode"/>.</item>
@@ -37,29 +37,29 @@ public static class SourceCollectionErrors
     public const string InvalidRequestCode = "invalid_request";
 
     /// <summary>Creates the error a refused or failed read maps to.</summary>
-    /// <param name="outcome">The read's outcome; never <see cref="FetchOutcome.Ok"/>.</param>
+    /// <param name="outcome">The read's outcome; never <see cref="FetchOutcomeType.Ok"/>.</param>
     /// <param name="retryAfter">The host's wait, when it named one.</param>
     /// <param name="message">The read's message; a default names the outcome.</param>
     /// <param name="challenge">The challenge kind, when the host answered one.</param>
     /// <param name="evidence">What the read saw; empty by default.</param>
     /// <returns>The error, with its code and <see cref="SourceFailure"/> in <see cref="AppError.Metadata"/>.</returns>
-    /// <exception cref="ArgumentOutOfRangeException"><paramref name="outcome"/> is <see cref="FetchOutcome.Ok"/> or undefined.</exception>
-    public static AppError FromOutcome(FetchOutcome outcome, TimeSpan? retryAfter = null, string? message = null,
-        ChallengeKind? challenge = null, SourceFailureEvidence? evidence = null)
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="outcome"/> is <see cref="FetchOutcomeType.Ok"/> or undefined.</exception>
+    public static AppError FromOutcome(FetchOutcomeType outcome, TimeSpan? retryAfter = null, string? message = null,
+        ChallengeType? challenge = null, SourceFailureEvidence? evidence = null)
     {
-        if (outcome == FetchOutcome.Ok)
+        if (outcome == FetchOutcomeType.Ok)
             throw new ArgumentOutOfRangeException(nameof(outcome), outcome, "A successful read is not an error.");
 
         var type = outcome switch
         {
-            FetchOutcome.Gone => AppErrorType.NotFound,
-            FetchOutcome.RobotsDisallowed or FetchOutcome.Restricted or FetchOutcome.NotApproved => AppErrorType.Forbidden,
+            FetchOutcomeType.Gone => AppErrorType.NotFound,
+            FetchOutcomeType.RobotsDisallowed or FetchOutcomeType.Restricted or FetchOutcomeType.NotApproved => AppErrorType.Forbidden,
             _ => AppErrorType.ExternalUnavailable,
         };
-        var code = outcome is FetchOutcome.RenderRequired or FetchOutcome.CapabilityUnavailable ? RenderRequiredCode : SnakeCase(outcome.ToString());
+        var code = outcome is FetchOutcomeType.RenderRequired or FetchOutcomeType.CapabilityUnavailable ? RenderRequiredCode : SnakeCase(outcome.ToString());
         var failure = new SourceFailure
         {
-            Outcome = outcome, Challenge = challenge, RetryAfter = IsRefusal(outcome) ? retryAfter : null,
+            OutcomeType = outcome, ChallengeType = challenge, RetryAfter = IsRefusal(outcome) ? retryAfter : null,
             Evidence = evidence ?? new(),
         };
         var metadata = new Dictionary<string, object?> { [CodeKey] = code, [FailureKey] = failure };
@@ -87,15 +87,15 @@ public static class SourceCollectionErrors
     /// <summary>Reads the fetch outcome back.</summary>
     /// <param name="error">An error this class created.</param>
     /// <returns>The outcome; <see langword="null"/> for a validation error or an error it did not create.</returns>
-    public static FetchOutcome? Outcome(AppError error) => Failure(error)?.Outcome;
+    public static FetchOutcomeType? Outcome(AppError error) => Failure(error)?.OutcomeType;
 
     /// <summary>Reads the host's wait back.</summary>
     /// <param name="error">An error this class created.</param>
     /// <returns>The wait; <see langword="null"/> when the host named none.</returns>
     public static TimeSpan? RetryAfter(AppError error) => Failure(error)?.RetryAfter;
 
-    private static bool IsRefusal(FetchOutcome outcome) => outcome is FetchOutcome.Challenge or FetchOutcome.WaitingRoom
-        or FetchOutcome.Blocked or FetchOutcome.RateLimited or FetchOutcome.LoginRequired;
+    private static bool IsRefusal(FetchOutcomeType outcome) => outcome is FetchOutcomeType.Challenge or FetchOutcomeType.WaitingRoom
+        or FetchOutcomeType.Blocked or FetchOutcomeType.RateLimited or FetchOutcomeType.LoginRequired;
 
     private static object? Read(AppError error, string key)
     {

@@ -1,10 +1,14 @@
 using AwesomeAssertions;
 using Microsoft.Extensions.DependencyInjection;
 using WoW.Two.Sdk.Beta.Be.Foundation.Results;
+using WoW.Two.Sdk.Beta.Be.Foundation.Validation;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module.Readers;
 using WoW.Two.Sdk.Beta.Be.Scfd.Pipelines;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
-using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostPublishers;
+using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostPublishers.Constants;
+using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostSources.Enums;
+using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostSources.Models;
+using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostSources.Validators;
 using WoW.Two.Sdk.Beta.Be.Scfd.Steps;
 using WoW.Two.Sdk.Beta.Be.Scfd.Testing.Delivery;
 using WoW.Two.Sdk.Beta.Be.Scfd.Testing.Posts;
@@ -25,6 +29,31 @@ public sealed class OcharoRegistryTests
         OcharoPostSourceRegistry.Current.PostPublishers.Should().OnlyContain(publisher =>
             !string.IsNullOrWhiteSpace(publisher.Description) && publisher.Description == publisher.Description.Trim()
             && publisher.Description.Length <= PostPublisherConstants.MaxDescriptionLength);
+    }
+
+    /// <summary>A channel's source key joins its publisher's key and its own id, which the source validator accepts.</summary>
+    [Fact]
+    public void Every_channel_yields_a_source_key_the_validator_accepts()
+    {
+        IValidator<PostSourceSpec> validator = new FluentValidationAdapter<PostSourceSpec>([new PostSourceSpecValidator()]);
+
+        foreach (var publisher in OcharoPostSourceRegistry.Current.PostPublishers)
+        {
+            foreach (var channel in publisher.Channels)
+            {
+                var spec = new PostSourceSpec
+                {
+                    Key = $"{publisher.Id}_{channel.Id.Replace('-', '_')}",
+                    PostPublisherKey = publisher.Id,
+                    Name = "example.test",
+                    Type = PostSourceType.Web,
+                    Url = new Uri("https://example.test/"),
+                    ReadMethod = PostSourceReadMethod.Page,
+                };
+
+                validator.Validate(spec).Should().BeNull($"channel '{channel.Id}' of '{publisher.Id}' yields a valid source key");
+            }
+        }
     }
 
     [Fact]
@@ -83,7 +112,7 @@ public sealed class OcharoRegistryTests
         route.Profile.Cadence.Should().Be(OcharoPostSourceRegistry.CaptureCadence.Default);
         route.Profile.Cadence.Declare(isEnabled: true).Should().BeEquivalentTo(new ScheduleDeclaration
         {
-            Kind = WorkKind.Capture, Mode = ScheduleMode.Cron, Cron = "0 1,7,13,19 * * *", TimeZone = "Asia/Tashkent", IsEnabled = true,
+            Type = WorkType.Capture, ModeType = ScheduleModeType.Cron, Cron = "0 1,7,13,19 * * *", TimeZone = "Asia/Tashkent", IsEnabled = true,
         });
         route.Profile.Cadence.Declare(isEnabled: false).IsEnabled.Should().BeFalse();
     }
@@ -99,7 +128,7 @@ public sealed class OcharoRegistryTests
             "generic-site", "instagram-business-discovery", "telegram-preview");
         routes.Should().OnlyContain(route => route.Profile.Cadence == OcharoPostSourceRegistry.CaptureCadence.Default);
         var cadence = OcharoPostSourceRegistry.CaptureCadence.Default;
-        (cadence.Mode, cadence.Cron, cadence.Every, cadence.TimeZone).Should().Be((ScheduleMode.Cron, "0 1,7,13,19 * * *", (TimeSpan?)null, "Asia/Tashkent"));
+        (cadence.ModeType, cadence.Cron, cadence.Every, cadence.TimeZone).Should().Be((ScheduleModeType.Cron, "0 1,7,13,19 * * *", (TimeSpan?)null, "Asia/Tashkent"));
     }
 
     [Fact]
@@ -202,8 +231,8 @@ public sealed class OcharoRegistryTests
         var initial = Value(await provisioner.EnsureAsync(postPublisherIds: ["afisha"]));
         var legacy = Value(await registry.DeclarePostSourceAsync(new()
         {
-            Family = PostSourceFamily.Instagram, PostPublisherId = await registry.PublisherIdAsync("www.instagram.com"), Handle = "www.instagram.com",
-            Posture = PostSourcePosture.Official,
+            Spec = PostSourceSpecs.FromLegacy(PostSourceFamily.Instagram, "www.instagram.com"),
+            PostPublisherId = await registry.PublisherIdAsync("www.instagram.com"),
         }));
         var legacyPipeline = Value(await registry.DeclarePipelineAsync(new()
         {
@@ -254,11 +283,11 @@ public sealed class OcharoRegistryTests
         var source = Value(await registry.ListPostSourcesAsync()).Single(item => item.Id == route.PostSourceId);
 
         source.CheckPolicy.Should().Be("none");
-        source.RobotsPolicy.Should().Be(RobotsPolicy.Obey);
+        source.RobotsPolicyType.Should().Be(RobotsPolicyType.Obey);
 
         var pipeline = Value(await registry.ListPipelinesAsync()).Single(item => item.PostSourceId == route.PostSourceId);
         var schedule = pipeline.Schedules.Should().ContainSingle().Subject;
-        schedule.Kind.Should().Be(WorkKind.Capture);
+        schedule.Type.Should().Be(WorkType.Capture);
         schedule.IsEnabled.Should().BeFalse();
     }
 
@@ -396,10 +425,10 @@ public sealed class OcharoRegistryTests
         foreach (var route in wave)
         {
             var pipeline = Value(await registry.GetPipelineAsync(route.PipelineId));
-            var capture = pipeline.Schedules.Single(row => row.Kind == WorkKind.Capture);
-            (capture.Mode, capture.Cron, capture.TimeZone, capture.IsEnabled)
-                .Should().Be((ScheduleMode.Cron, "0 1,7,13,19 * * *", "Asia/Tashkent", true));
-            pipeline.Schedules.Count(row => row.Kind == WorkKind.Check).Should().Be(route.PostSourceKey == "generic-feed" ? 0 : 1);
+            var capture = pipeline.Schedules.Single(row => row.Type == WorkType.Capture);
+            (capture.ModeType, capture.Cron, capture.TimeZone, capture.IsEnabled)
+                .Should().Be((ScheduleModeType.Cron, "0 1,7,13,19 * * *", "Asia/Tashkent", true));
+            pipeline.Schedules.Count(row => row.Type == WorkType.Check).Should().Be(route.PostSourceKey == "generic-feed" ? 0 : 1);
         }
     }
 
@@ -510,7 +539,7 @@ public sealed class OcharoRegistryTests
 
         sources.Select(source => source.Handle).Should().BeEquivalentTo(Wave2.Select(row => "tg:" + row.Username));
         sources.Should().OnlyContain(source => source.Posture == PostSourcePosture.OwnFetch
-            && source.RobotsPolicy == RobotsPolicy.Obey && source.Authority == 80 && source.CheckPolicy == "none");
+            && source.RobotsPolicyType == RobotsPolicyType.Obey && source.Authority == 80 && source.CheckPolicy == "none");
         sources.Select(source => source.Name).Should().BeEquivalentTo(Wave2.Select(row => "@" + row.Username));
         var adapter = new TelegramSourceAdapter();
         sources.Should().OnlyContain(source => adapter.CanServe(source));
@@ -522,8 +551,8 @@ public sealed class OcharoRegistryTests
             pipeline.Limits.MaxPages.Should().Be(3);
             pipeline.Name.Should().StartWith("Telegram · @").And.EndWith(" · Ocharo");
             var capture = pipeline.Schedules.Should().ContainSingle("a preview has no deletion check").Subject;
-            (capture.Kind, capture.Mode, capture.Cron, capture.TimeZone, capture.IsEnabled)
-                .Should().Be((WorkKind.Capture, ScheduleMode.Cron, "0 1,7,13,19 * * *", "Asia/Tashkent", true));
+            (capture.Type, capture.ModeType, capture.Cron, capture.TimeZone, capture.IsEnabled)
+                .Should().Be((WorkType.Capture, ScheduleModeType.Cron, "0 1,7,13,19 * * *", "Asia/Tashkent", true));
             adapter.ValidatePipeline(sources.Single(source => source.Id == route.PostSourceId), pipeline.Scope, pipeline.Limits)
                 .IsSuccess.Should().BeTrue("the saved pipeline passes the reader's own check");
         }
@@ -628,10 +657,10 @@ public sealed class OcharoRegistryTests
             var pipeline = Value(await registry.GetPipelineAsync(route.PipelineId));
 
             pipeline.Scope.Url.Should().Be(route.Seed);
-            var capture = pipeline.Schedules.Single(row => row.Kind == WorkKind.Capture);
-            (capture.Mode, capture.Cron, capture.TimeZone, capture.IsEnabled)
-                .Should().Be((ScheduleMode.Cron, "0 1,7,13,19 * * *", "Asia/Tashkent", true), route.PostPublisherId);
-            pipeline.Schedules.Count(row => row.Kind == WorkKind.Check).Should().Be(route.PostSourceKey == "generic-site" ? 1 : 0, route.PostPublisherId);
+            var capture = pipeline.Schedules.Single(row => row.Type == WorkType.Capture);
+            (capture.ModeType, capture.Cron, capture.TimeZone, capture.IsEnabled)
+                .Should().Be((ScheduleModeType.Cron, "0 1,7,13,19 * * *", "Asia/Tashkent", true), route.PostPublisherId);
+            pipeline.Schedules.Count(row => row.Type == WorkType.Check).Should().Be(route.PostSourceKey == "generic-site" ? 1 : 0, route.PostPublisherId);
         }
         var status = Value(await provisioner.ReadAsync());
 
@@ -673,9 +702,9 @@ public sealed class OcharoRegistryTests
         PostPublisherId = Guid.CreateVersion7(),
         Id = Guid.NewGuid(), Family = family, Handle = handle,
         Posture = PostSourcePosture.OwnFetch,
-        Permission = PostSourcePermission.Open, RobotsPolicy = RobotsPolicy.Obey,
+        Permission = PostSourcePermission.Open, RobotsPolicyType = RobotsPolicyType.Obey,
         Authority = 60, RetentionClass = "standard", CapabilityPolicy = new(),
-        State = PostSourceState.Active, StateSinceUtc = DateTimeOffset.UnixEpoch, CreatedAtUtc = DateTimeOffset.UnixEpoch,
+        Status = PostSourceStatus.Active, StateSinceUtc = DateTimeOffset.UnixEpoch, CreatedAtUtc = DateTimeOffset.UnixEpoch,
     };
 
     private static FakeDeliveryBroker Delivery(FakeRegistrationBroker registry) =>

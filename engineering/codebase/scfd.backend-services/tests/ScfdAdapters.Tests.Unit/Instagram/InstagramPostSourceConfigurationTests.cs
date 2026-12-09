@@ -3,6 +3,7 @@ using AwesomeAssertions;
 using Microsoft.Extensions.Options;
 using WoW.Two.Sdk.Beta.Be.Scfd.Pipelines;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
+using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostSources.Enums;
 using WoW.Two.Sdk.Beta.Be.ScfdAdapters.Instagram;
 
 namespace ScfdAdapters.Tests.Unit.Instagram;
@@ -19,8 +20,8 @@ public sealed class InstagramPostSourceConfigurationTests
 
         var configuration = adapter.DescribeConfiguration(PostSource(host));
 
-        configuration.Readiness.Should().Be(PostSourceReadiness.Ready);
-        adapter.Describe(PostSource(host)).Plans.Keys.Should().BeEquivalentTo(new[] { WorkKind.Capture, WorkKind.Sweep });
+        configuration.ReadinessType.Should().Be(PostSourceReadinessType.Ready);
+        adapter.Describe(PostSource(host)).Plans.Keys.Should().BeEquivalentTo(new[] { WorkType.Capture, WorkType.Sweep });
         ((object)adapter).Should().NotBeAssignableTo<IPostSourceSectionCatalog>();
         JsonSerializer.Serialize(configuration).Should().NotContain(settings.AccessToken).And.NotContain(settings.ProfessionalAccountId);
         adapter.ValidatePipeline(PostSource(host), new() { Url = $"https://{host}/new.publisher/" },
@@ -36,14 +37,14 @@ public sealed class InstagramPostSourceConfigurationTests
         var limits = adapter.DescribeConfiguration(PostSource()).ScopeSchema.GetProperty("limits");
         limits.EnumerateObject().Select(property => property.Name).Should().Equal("maxItems");
         limits.GetProperty("maxItems").GetProperty("title").GetString().Should().Be("Posts per run");
-        adapter.ResolveRunLimits(PostSource(), new(), WorkKind.Capture).MaxItems.Should().Be(100);
-        adapter.ResolveRunLimits(PostSource(), new() { PageSize = 1, MaxPages = 1 }, WorkKind.Capture).MaxItems.Should().Be(1);
-        var resolved = adapter.ResolveRunLimits(PostSource(), new() { MaxItems = 150, PageSize = 1, MaxPages = 1 }, WorkKind.Capture);
+        adapter.ResolveRunLimits(PostSource(), new(), WorkType.Capture).MaxItems.Should().Be(100);
+        adapter.ResolveRunLimits(PostSource(), new() { PageSize = 1, MaxPages = 1 }, WorkType.Capture).MaxItems.Should().Be(1);
+        var resolved = adapter.ResolveRunLimits(PostSource(), new() { MaxItems = 150, PageSize = 1, MaxPages = 1 }, WorkType.Capture);
         resolved.MaxItems.Should().Be(150);
         resolved.PageSize.Should().Be(50);
         resolved.MaxPages.Should().Be(100);
         var processing = new PipelineLimits { MaxItems = 7 };
-        adapter.ResolveRunLimits(PostSource(), processing, WorkKind.PostContentProcessing).Should().Be(processing);
+        adapter.ResolveRunLimits(PostSource(), processing, WorkType.PostContentProcessing).Should().Be(processing);
     }
 
     [Theory]
@@ -60,7 +61,7 @@ public sealed class InstagramPostSourceConfigurationTests
     {
         var adapter = new InstagramSourceAdapter();
 
-        adapter.DescribeConfiguration(PostSource()).Readiness.Should().Be(PostSourceReadiness.ConfigurationRequired);
+        adapter.DescribeConfiguration(PostSource()).ReadinessType.Should().Be(PostSourceReadinessType.ConfigurationRequired);
         adapter.ValidatePipeline(PostSource(), new() { Url = "https://www.instagram.com/publisher/" }, new())
             .IsSuccess.Should().BeTrue();
     }
@@ -145,8 +146,8 @@ public sealed class InstagramPostSourceConfigurationTests
         PostPublisherId = Guid.CreateVersion7(),
         Id = Guid.NewGuid(), Family = PostSourceFamily.Instagram, Handle = handle,
         Posture = PostSourcePosture.Official,
-        Permission = PostSourcePermission.Open, IsAiAllowed = false, RobotsPolicy = RobotsPolicy.Obey,
+        Permission = PostSourcePermission.Open, IsAiAllowed = false, RobotsPolicyType = RobotsPolicyType.Obey,
         Authority = 50, RetentionClass = "standard", CapabilityPolicy = new(),
-        State = PostSourceState.Active, StateSinceUtc = DateTimeOffset.UnixEpoch, CreatedAtUtc = DateTimeOffset.UnixEpoch,
+        Status = PostSourceStatus.Active, StateSinceUtc = DateTimeOffset.UnixEpoch, CreatedAtUtc = DateTimeOffset.UnixEpoch,
     };
 }

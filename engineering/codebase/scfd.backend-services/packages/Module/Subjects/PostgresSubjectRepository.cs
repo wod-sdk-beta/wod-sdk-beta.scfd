@@ -19,12 +19,12 @@ internal sealed record SubjectClaim(Guid PostId, byte[] ContentHash, int Attempt
 internal static class PostgresSubjectRepository
 {
     private const string SubjectColumns = """
-        e.id,e.subject_type,e.name,e.name_key,e.aliases,e.alias_keys,e.primary_domain,e.facts::text,e.status,e.cadence,
+        e.id,e.subject_type,e.name,e.name_key,e.aliases,e.alias_keys,e.primary_domain,e.facts::text,e.status,e.cadence_type,
         e.cadence_confidence,e.first_seen_at,e.last_seen_at,e.merged_into,e.created_at,e.updated_at
         """;
 
     private const string OccurrenceColumns =
-        "o.id,o.subject_id,o.label,o.starts,o.ends,o.precision,o.certainty,o.is_predicted,o.status,o.place::text,o.history::text,"
+        "o.id,o.subject_id,o.label,o.starts,o.ends,o.precision_level,o.certainty_type,o.is_predicted,o.status,o.place::text,o.history::text,"
         + "o.created_at,o.updated_at";
 
     /// <summary>Serializes resolution and operator changes within a container.</summary>
@@ -310,13 +310,13 @@ internal static class PostgresSubjectRepository
     internal static Task SaveSubjectAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, SubjectEntity subject, DateTimeOffset now,
         CancellationToken ct) =>
         connection.ExecuteAsync(transaction, """
-            INSERT INTO scfd.subjects(id,subject_type,name,name_key,aliases,alias_keys,primary_domain,facts,status,cadence,
+            INSERT INTO scfd.subjects(id,subject_type,name,name_key,aliases,alias_keys,primary_domain,facts,status,cadence_type,
                 cadence_confidence,first_seen_at,last_seen_at,merged_into,created_at,updated_at)
             VALUES(@id,@type,@name,@key,@aliases,@aliasKeys,@domain,CAST(@facts AS jsonb),@status,@cadence,@confidence,@first,@last,
                 @merged,@now,@now)
             ON CONFLICT (id) DO UPDATE SET name=EXCLUDED.name,name_key=EXCLUDED.name_key,aliases=EXCLUDED.aliases,
                 alias_keys=EXCLUDED.alias_keys,primary_domain=EXCLUDED.primary_domain,facts=EXCLUDED.facts,status=EXCLUDED.status,
-                cadence=EXCLUDED.cadence,cadence_confidence=EXCLUDED.cadence_confidence,first_seen_at=EXCLUDED.first_seen_at,
+                cadence_type=EXCLUDED.cadence_type,cadence_confidence=EXCLUDED.cadence_confidence,first_seen_at=EXCLUDED.first_seen_at,
                 last_seen_at=EXCLUDED.last_seen_at,merged_into=EXCLUDED.merged_into,updated_at=EXCLUDED.updated_at
             """, ct, ("id", subject.Id), ("type", subject.SubjectType), ("name", subject.Name),
             ("key", subject.NameKey), ("aliases", subject.Aliases.ToArray()), ("aliasKeys", subject.AliasKeys.ToArray()),
@@ -333,12 +333,12 @@ internal static class PostgresSubjectRepository
             await connection.ExecuteAsync(transaction, "DELETE FROM scfd.subject_occurrences WHERE id=@id", ct, ("id", occurrence.Id));
         foreach (var occurrence in occurrences.Where(changes.IsWritten))
             await connection.ExecuteAsync(transaction, """
-                INSERT INTO scfd.subject_occurrences(id,subject_id,label,starts,ends,precision,certainty,is_predicted,status,place,history,
+                INSERT INTO scfd.subject_occurrences(id,subject_id,label,starts,ends,precision_level,certainty_type,is_predicted,status,place,history,
                     created_at,updated_at)
                 VALUES(@id,@subject,@label,@starts,@ends,@precision,@certainty,@predicted,@status,CAST(@place AS jsonb),CAST(@history AS jsonb),
                     @now,@now)
                 ON CONFLICT (id) DO UPDATE SET subject_id=EXCLUDED.subject_id,label=EXCLUDED.label,starts=EXCLUDED.starts,ends=EXCLUDED.ends,
-                    precision=EXCLUDED.precision,certainty=EXCLUDED.certainty,is_predicted=EXCLUDED.is_predicted,status=EXCLUDED.status,
+                    precision_level=EXCLUDED.precision_level,certainty_type=EXCLUDED.certainty_type,is_predicted=EXCLUDED.is_predicted,status=EXCLUDED.status,
                     place=EXCLUDED.place,history=EXCLUDED.history,updated_at=EXCLUDED.updated_at
                 """, ct, ("id", occurrence.Id), ("subject", occurrence.SubjectId), ("label", occurrence.Label), ("starts", occurrence.Starts),
                 ("ends", occurrence.Ends), ("precision", occurrence.Precision), ("certainty", occurrence.Certainty),
@@ -351,11 +351,11 @@ internal static class PostgresSubjectRepository
         Guid? occurrenceId, string role, IReadOnlyList<string> updates, JsonObject? offer, decimal confidence, DateTimeOffset now, CancellationToken ct)
     {
         await connection.ExecuteAsync(transaction, """
-            INSERT INTO scfd.subject_relations(post_id,subject_id,content_hash,use_case,occurrence_id,role,updates,offer,confidence,
+            INSERT INTO scfd.subject_relations(post_id,subject_id,content_hash,use_case,occurrence_id,role_type,updates,offer,confidence,
                 created_at,updated_at)
             VALUES(@post,@subject,@hash,@useCase,@occurrence,@role,@updates,CAST(@offer AS jsonb),@confidence,@now,@now)
             ON CONFLICT (post_id,subject_id) DO UPDATE SET content_hash=EXCLUDED.content_hash,use_case=EXCLUDED.use_case,
-                occurrence_id=EXCLUDED.occurrence_id,role=EXCLUDED.role,updates=EXCLUDED.updates,offer=EXCLUDED.offer,
+                occurrence_id=EXCLUDED.occurrence_id,role_type=EXCLUDED.role_type,updates=EXCLUDED.updates,offer=EXCLUDED.offer,
                 confidence=EXCLUDED.confidence,updated_at=EXCLUDED.updated_at;
             DELETE FROM scfd.subject_relations WHERE post_id=@post AND use_case=@useCase AND subject_id<>@subject;
             UPDATE scfd.subject_flags SET resolved_at=@now WHERE post_id=@post AND use_case=@useCase AND resolved_at IS NULL
@@ -464,7 +464,7 @@ internal static class PostgresSubjectRepository
     {
         var relations = new List<SubjectRelationModel>();
         await using var command = connection.Command(null, """
-            SELECT r.post_id,r.role,r.updates,r.occurrence_id,r.confidence,r.offer::text,r.created_at,
+            SELECT r.post_id,r.role_type,r.updates,r.occurrence_id,r.confidence,r.offer::text,r.created_at,
                 (SELECT COALESCE(s.display_name,s.handle) FROM scfd.post_links l JOIN scfd.post_sources s ON s.id=l.post_source_id
                  WHERE l.post_id=r.post_id ORDER BY l.retired_at IS NULL DESC,l.first_seen_at,l.id LIMIT 1)
             FROM scfd.subject_relations r WHERE r.subject_id=@subject ORDER BY r.created_at,r.post_id
@@ -490,7 +490,7 @@ internal static class PostgresSubjectRepository
         await using var connection = await dataSource.OpenConnectionAsync(ct);
         await using var command = connection.Command(null, """
             SELECT * FROM (
-                SELECT e.id,e.subject_type,e.name,e.primary_domain,e.cadence,e.status,GREATEST(
+                SELECT e.id,e.subject_type,e.name,e.primary_domain,e.cadence_type,e.status,GREATEST(
                     COALESCE((SELECT max(GREATEST(similarity(e.name_key,k),word_similarity(k,e.name_key))) FROM unnest(CAST(@keys AS text[])) k),0),
                     COALESCE((SELECT max(GREATEST(similarity(a,k),word_similarity(k,a))) FROM unnest(e.alias_keys) a,unnest(CAST(@keys AS text[])) k),0),
                     similarity(lower(e.name),lower(@text)),
@@ -533,11 +533,11 @@ internal static class PostgresSubjectRepository
         {
             Types = await CountByAsync(connection, "SELECT subject_type,count(*) FROM scfd.subjects WHERE merged_into IS NULL GROUP BY 1", ct),
             Cadences = await CountByAsync(connection,
-                "SELECT cadence,count(*) FROM scfd.subjects WHERE merged_into IS NULL AND subject_type='event' GROUP BY 1", ct),
+                "SELECT cadence_type,count(*) FROM scfd.subjects WHERE merged_into IS NULL AND subject_type='event' GROUP BY 1", ct),
             Statuses = await CountByAsync(connection, "SELECT status,count(*) FROM scfd.subjects WHERE merged_into IS NULL GROUP BY 1", ct),
             Occurrences = await CountByAsync(connection,
                 "SELECT CASE WHEN is_predicted THEN 'predicted' ELSE status END,count(*) FROM scfd.subject_occurrences GROUP BY 1", ct),
-            Roles = await CountByAsync(connection, "SELECT role,count(*) FROM scfd.subject_relations GROUP BY 1", ct),
+            Roles = await CountByAsync(connection, "SELECT role_type,count(*) FROM scfd.subject_relations GROUP BY 1", ct),
             Flags = flags,
             Merged = (long)(await connection.ScalarAsync(null, "SELECT count(*) FROM scfd.subjects WHERE merged_into IS NOT NULL", ct))!,
             KeptApart = (long)(await connection.ScalarAsync(null, "SELECT count(*) FROM scfd.subject_keep_apart", ct))!,

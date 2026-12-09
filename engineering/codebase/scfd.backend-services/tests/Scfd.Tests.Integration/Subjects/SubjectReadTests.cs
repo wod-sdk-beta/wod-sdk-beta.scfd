@@ -48,7 +48,7 @@ public sealed class SubjectReadTests
 
         year.Data.Select(post => post.PostId).Should().BeEquivalentTo([second, third]);
         year.Data.Select(post => post.PostSource).Should().BeEquivalentTo(["moda.uz", "mstar.uz"], "the year's posts come from both sources");
-        year.Data.Should().OnlyContain(post => post.Year == 2026 && post.Role == SubjectRole.Announcement && post.OccurrenceId != null);
+        year.Data.Should().OnlyContain(post => post.Year == 2026 && post.RoleType == SubjectRoleType.Announcement && post.OccurrenceId != null);
         year.Data.Select(post => post.Link).Should().BeEquivalentTo(["https://moda.uz/nedelya", "https://mstar.uz/tfw-2026"]);
         year.Data.Select(post => post.Title).Should().BeEquivalentTo(["nedelya", "tfw-2026"], "titles only, never the text");
         (await host.Reads().ListPostsAsync(subjectId, 2025)).ValueOrThrow().Data.Select(post => post.PostId).Should().Equal(first);
@@ -56,7 +56,7 @@ public sealed class SubjectReadTests
         var timeline = (await host.Reads().GetAsync(subjectId)).ValueOrThrow();
 
         timeline.Years.Select(item => (item.Year, item.Posts, item.Occurrences.Count)).Should().Equal((2025, 1L, 1), (2026, 2L, 1), (2027, 0L, 1));
-        timeline.Years[2].Occurrences[0].Should().BeEquivalentTo(new { IsPredicted = true, Certainty = DateCertainty.Estimated, Starts = new DateOnly(2027, 10, 19) });
+        timeline.Years[2].Occurrences[0].Should().BeEquivalentTo(new { IsPredicted = true, CertaintyType = DateCertaintyType.Estimated, Starts = new DateOnly(2027, 10, 19) });
         timeline.Years[0].Occurrences[0].Place!.City.Should().Be("Tashkent");
     }
 
@@ -74,8 +74,8 @@ public sealed class SubjectReadTests
         year.Select(entry => (entry.Name, entry.Occurrence.Starts, entry.Occurrence.IsPredicted, entry.Posts))
             .Should().Equal(("Samarkand Craft Fair", new DateOnly(2026, 5, 10), false, 1L), (Tfw, new DateOnly(2026, 10, 19), false, 1L));
         var predicted = next.Should().ContainSingle().Which;
-        (predicted.SubjectId, predicted.Cadence, predicted.Occurrence.IsPredicted, predicted.Occurrence.Starts, predicted.Posts)
-            .Should().Be((created.SubjectId!.Value, Cadence.Annual, true, new DateOnly(2027, 10, 19), 0L));
+        (predicted.SubjectId, predicted.CadenceType, predicted.Occurrence.IsPredicted, predicted.Occurrence.Starts, predicted.Posts)
+            .Should().Be((created.SubjectId!.Value, CadenceType.Annual, true, new DateOnly(2027, 10, 19), 0L));
     }
 
     [Fact]
@@ -101,17 +101,17 @@ public sealed class SubjectReadTests
             [SubjectEventType.OccurrencePredicted, SubjectEventType.OccurrenceRemoved, SubjectEventType.SubjectUpdated], "the postponement moves the prediction");
         all.Data[2].PostId.Should().Be(second);
         all.Data[3].Occurrence!.Starts.Should().Be(new DateOnly(2027, 10, 19));
-        all.Data[4].Updates.Should().Equal(SubjectEventUpdate.Cadence);
-        all.Data[4].Cadence.Should().Be(Cadence.Annual);
+        all.Data[4].Updates.Should().Equal(SubjectEventUpdateType.Cadence);
+        all.Data[4].CadenceType.Should().Be(CadenceType.Annual);
         var confirmed = all.Data[5];
         (confirmed.OccurrenceId, confirmed.Previous!.IsPredicted, confirmed.Occurrence!.IsPredicted, confirmed.Occurrence.Starts)
             .Should().Be((all.Data[3].OccurrenceId, true, false, new DateOnly(2027, 10, 18)));
-        confirmed.Updates.Should().Equal(SubjectEventUpdate.Dates);
+        confirmed.Updates.Should().Equal(SubjectEventUpdateType.Dates);
         all.Data[6].Occurrence!.Starts.Should().Be(new DateOnly(2028, 10, 18));
         var postponed = all.Data[7];
         (postponed.PostId, postponed.OccurrenceId, postponed.Occurrence!.Status, postponed.Previous!.Starts, postponed.Occurrence.Starts)
             .Should().Be((postponer, confirmed.OccurrenceId, OccurrenceStatus.Postponed, new DateOnly(2027, 10, 18), new DateOnly(2027, 11, 15)));
-        postponed.Updates.Should().Equal(SubjectEventUpdate.Dates, SubjectEventUpdate.Status);
+        postponed.Updates.Should().Equal(SubjectEventUpdateType.Dates, SubjectEventUpdateType.Status);
         (await host.ScalarAsync<long>("SELECT count(*) FROM scfd.subject_events WHERE payload::text LIKE '%evidence%' OR payload::text LIKE '%Kirish%'"))
             .Should().Be(0, "events carry no post text");
 
@@ -153,7 +153,7 @@ public sealed class SubjectReadTests
             (SubjectEventType.SubjectUpdated, one), (SubjectEventType.SubjectSplit, one), (SubjectEventType.SubjectSplit, two));
         (changes[0].RelatedSubjectId, changes[0].PostId).Should().Be((one, (Guid?)null));
         changes[1].Occurrence!.Starts.Should().Be(new DateOnly(2026, 10, 19), "the merged subject's run moves to the one that stays");
-        changes[3].Updates.Should().Equal(SubjectEventUpdate.Cadence);
+        changes[3].Updates.Should().Equal(SubjectEventUpdateType.Cadence);
         (changes[4].RelatedSubjectId, changes[5].RelatedSubjectId).Should().Be((two, one));
 
         var olx = await host.PostSourceAsync("www.olx.uz");
@@ -175,7 +175,7 @@ public sealed class SubjectReadTests
 
         listings.Select(change => (change.Type, change.SubjectId, change.Status)).Should().Equal(
             (SubjectEventType.SubjectCreated, listing, SubjectStatus.Active), (SubjectEventType.SubjectUpdated, listing, SubjectStatus.Sold));
-        listings[1].Updates.Should().Equal(SubjectEventUpdate.Status);
+        listings[1].Updates.Should().Equal(SubjectEventUpdateType.Status);
         (await host.Reads().PullEventsAsync(domain: "real-estate")).ValueOrThrow().Data.Should().HaveCount(2);
         (await host.Reads().PullEventsAsync(domain: "style-fashion/womens-fashion")).ValueOrThrow().Data
             .Should().OnlyContain(change => change.SubjectType == SubjectType.Event);

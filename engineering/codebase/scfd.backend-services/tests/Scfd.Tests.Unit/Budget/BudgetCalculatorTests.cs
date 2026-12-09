@@ -12,31 +12,31 @@ public sealed class BudgetCalculatorTests
     private static readonly DateTimeOffset Nov19 = new(2026, 11, 19, 9, 0, 0, TimeSpan.Zero);
 
     [Theory]
-    [InlineData(0, null, null, BudgetState.Off)]
-    [InlineData(999_999_999, null, null, BudgetState.Off)]
-    [InlineData(0, 10_000_000, 8_000_000, BudgetState.Open)]
-    [InlineData(7_999_999, 10_000_000, 8_000_000, BudgetState.Open)]
-    [InlineData(8_000_000, 10_000_000, 8_000_000, BudgetState.Soft)]
-    [InlineData(9_999_999, 10_000_000, 8_000_000, BudgetState.Soft)]
-    [InlineData(10_000_000, 10_000_000, 8_000_000, BudgetState.Hard)]
-    [InlineData(12_000_000, 10_000_000, 8_000_000, BudgetState.Hard)]
-    [InlineData(10_000_000, 10_000_000, 10_000_000, BudgetState.Hard)]
-    public void Classify_ShouldTurnSoftAtTheSoftThreshold_AndHardAtTheLimit(int spent, int? limit, int? soft, BudgetState expected)
+    [InlineData(0, null, null, BudgetStatus.Off)]
+    [InlineData(999_999_999, null, null, BudgetStatus.Off)]
+    [InlineData(0, 10_000_000, 8_000_000, BudgetStatus.Open)]
+    [InlineData(7_999_999, 10_000_000, 8_000_000, BudgetStatus.Open)]
+    [InlineData(8_000_000, 10_000_000, 8_000_000, BudgetStatus.Soft)]
+    [InlineData(9_999_999, 10_000_000, 8_000_000, BudgetStatus.Soft)]
+    [InlineData(10_000_000, 10_000_000, 8_000_000, BudgetStatus.Hard)]
+    [InlineData(12_000_000, 10_000_000, 8_000_000, BudgetStatus.Hard)]
+    [InlineData(10_000_000, 10_000_000, 10_000_000, BudgetStatus.Hard)]
+    public void Classify_ShouldTurnSoftAtTheSoftThreshold_AndHardAtTheLimit(int spent, int? limit, int? soft, BudgetStatus expected)
     {
         BudgetCalculator.Classify(spent, limit, soft).Should().Be(expected);
     }
 
     [Theory]
-    [InlineData(0, BudgetState.Open)]
-    [InlineData(7_999_999, BudgetState.Open)]
-    [InlineData(8_000_000, BudgetState.Soft)]
-    [InlineData(9_999_999, BudgetState.Soft)]
-    [InlineData(10_000_000, BudgetState.Hard)]
-    public void Compose_ShouldDeriveTheThresholdsFromTheLimitAndTheSoftShare(long spent, BudgetState expected)
+    [InlineData(0, BudgetStatus.Open)]
+    [InlineData(7_999_999, BudgetStatus.Open)]
+    [InlineData(8_000_000, BudgetStatus.Soft)]
+    [InlineData(9_999_999, BudgetStatus.Soft)]
+    [InlineData(10_000_000, BudgetStatus.Hard)]
+    public void Compose_ShouldDeriveTheThresholdsFromTheLimitAndTheSoftShare(long spent, BudgetStatus expected)
     {
         var reading = BudgetCalculator.Compose(new ProcessingBudgetOptions { LimitUsd = 10m, SoftShare = 0.8m }, Nov19, Rows(spent));
 
-        reading.State.Should().Be(expected);
+        reading.Status.Should().Be(expected);
         reading.LimitMicroUsd.Should().Be(10_000_000);
         reading.SoftMicroUsd.Should().Be(8_000_000);
         reading.SpentMicroUsd.Should().Be(spent);
@@ -47,7 +47,7 @@ public sealed class BudgetCalculatorTests
     {
         var reading = BudgetCalculator.Compose(new ProcessingBudgetOptions(), Nov19, Rows(5_000_000));
 
-        reading.State.Should().Be(BudgetState.Off);
+        reading.Status.Should().Be(BudgetStatus.Off);
         reading.LimitMicroUsd.Should().BeNull();
         reading.SoftMicroUsd.Should().BeNull();
         reading.SpentMicroUsd.Should().Be(5_000_000);
@@ -145,10 +145,10 @@ public sealed class BudgetCalculatorTests
     {
         string[] routes = ["anthropic/claude-sonnet-5-5", "anthropic/claude-haiku-5-5"];
 
-        Reading(BudgetState.Soft).Routes(routes).Should().Equal("anthropic/claude-haiku-5-5");
-        Reading(BudgetState.Soft).Routes(routes[..1]).Should().Equal(new[] { "anthropic/claude-sonnet-5-5" }, "one route is unchanged");
-        Reading(BudgetState.Open).Routes(routes).Should().Equal(routes);
-        Reading(BudgetState.Off).Routes(routes).Should().Equal(routes);
+        Reading(BudgetStatus.Soft).Routes(routes).Should().Equal("anthropic/claude-haiku-5-5");
+        Reading(BudgetStatus.Soft).Routes(routes[..1]).Should().Equal(new[] { "anthropic/claude-sonnet-5-5" }, "one route is unchanged");
+        Reading(BudgetStatus.Open).Routes(routes).Should().Equal(routes);
+        Reading(BudgetStatus.Off).Routes(routes).Should().Equal(routes);
     }
 
     [Fact]
@@ -174,7 +174,7 @@ public sealed class BudgetCalculatorTests
 
         using var document = JsonDocument.Parse(json);
         var root = document.RootElement;
-        root.GetProperty("state").GetString().Should().Be("soft");
+        root.GetProperty("status").GetString().Should().Be("soft");
         root.GetProperty("limitMicroUsd").GetInt64().Should().Be(10_000_000);
         root.GetProperty("softMicroUsd").GetInt64().Should().Be(5_000_000);
         root.GetProperty("spentMicroUsd").GetInt64().Should().Be(5_000_000);
@@ -200,6 +200,6 @@ public sealed class BudgetCalculatorTests
     private static BudgetUsageModel[] Rows(long cost) =>
         [new BudgetUsageModel { UseCase = "post-tags", Model = "anthropic/claude-haiku-5-5", Attempts = 1, CostMicroUsd = cost }];
 
-    private static BudgetReading Reading(BudgetState state) => BudgetCalculator.Compose(new ProcessingBudgetOptions { LimitUsd = 10m }, Nov19, [])
-        with { State = state };
+    private static BudgetReading Reading(BudgetStatus state) => BudgetCalculator.Compose(new ProcessingBudgetOptions { LimitUsd = 10m }, Nov19, [])
+        with { Status = state };
 }

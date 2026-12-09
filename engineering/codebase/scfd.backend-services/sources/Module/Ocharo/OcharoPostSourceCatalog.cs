@@ -2,6 +2,7 @@ using WoW.Two.Sdk.Beta.Be.Foundation.Errors;
 using WoW.Two.Sdk.Beta.Be.Foundation.Results;
 using WoW.Two.Sdk.Beta.Be.Scfd.Registration;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
+using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostSources.Enums;
 
 namespace WoW.Two.Sdk.Beta.Be.ScfdAdapters.Module.Ocharo;
 
@@ -77,14 +78,27 @@ public sealed class OcharoPostSourceCatalog(IRegistrationBroker registry, Ocharo
 
             entries.Add(new CatalogEntry
             {
-                Key = EntryKey(publisher.Id), Catalog = CatalogKey, Name = publisher.Name, Description = publisher.Coverage, Kind = CatalogKind.Events,
-                Hosts = [.. collectible.Select(route => new CatalogHost(route.Profile.Family, HandleOf(route.Profile.Family, route.Channel.PipelineUrl)))
-                    .Distinct()],
+                Key = EntryKey(publisher.Id), Catalog = CatalogKey, Name = publisher.Name, Description = publisher.Coverage, Type = CatalogType.Events,
+                Hosts = [.. collectible.Select(HostOf).Distinct()],
                 Channels = collectible.Length,
             });
         }
 
         return entries;
+    }
+
+    /// <summary>Names the host a channel's source is stored under: the family its specification maps to, and its
+    /// handle.</summary>
+    private static CatalogHost HostOf(OcharoPostSourceRegistry.CollectionRoute route)
+    {
+        var handle = HandleOf(route.Profile.Family, route.Channel.PipelineUrl);
+        var family = OcharoPostSourceProvisioner.FamilyOf(
+            route.PostPublisher,
+            route.Channel,
+            route.Profile,
+            handle);
+
+        return new CatalogHost(family, handle);
     }
 
     /// <summary>Names the host a channel's source carries: the seed's host, an Instagram account's username, or a Telegram

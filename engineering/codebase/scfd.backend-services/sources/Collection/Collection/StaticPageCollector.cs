@@ -2,7 +2,7 @@ namespace WoW.Two.Sdk.Beta.Be.Scfd.Collection.Collection;
 
 /// <summary>Reads one page with a direct, paced fetch: route check, fetch, availability evidence, the reader, the shell check.</summary>
 /// <remarks>It never runs a script and takes no browser; a page that is only a JavaScript shell ends as
-/// <see cref="FetchOutcome.RenderRequired"/>.</remarks>
+/// <see cref="FetchOutcomeType.RenderRequired"/>.</remarks>
 /// <param name="fetcher">The robots-aware, paced fetcher.</param>
 public sealed class StaticPageCollector(IPageFetcher fetcher)
 {
@@ -25,7 +25,7 @@ public sealed class StaticPageCollector(IPageFetcher fetcher)
 
         var response = await fetcher.FetchAsync(new FetchRequest
         {
-            Uri = request.Url, RobotsPolicy = request.RobotsPolicy, MinDelay = request.MinDelay, Pace = request.Pace,
+            Uri = request.Url, RobotsPolicyType = request.RobotsPolicyType, MinDelay = request.MinDelay, Pace = request.Pace,
             DestinationPolicy = destinations,
             HtmlPrefixPolicy = request.IsListing ? request.Readers.OfType<IFetchHtmlPrefixPolicy>().FirstOrDefault() : null,
         }, cancellationToken);

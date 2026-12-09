@@ -40,7 +40,7 @@ const runway: PostSourceProcessedPostModel = {
   url: 'https://www.afisha.uz/ru/fashion/1',
   revision: 2,
   firstSeenAt: new Date().toISOString(),
-  state: 'live',
+  status: 'live',
   language: 'ru',
   imageUrl: 'https://www.afisha.uz/media/runway.jpg',
   tags: {
@@ -56,7 +56,7 @@ const runway: PostSourceProcessedPostModel = {
     ],
     topics: ['fashion-show', 'runway', 'autumn-collections', 'designers', 'tashkent', 'fashion'],
     about: 'a runway show of autumn collections',
-    timeframe: 'upcoming',
+    timeframeType: 'upcoming',
     titleEn: 'Fashion show: The Fashion Show Line 2026',
     confidence: 0.94,
     flags: [{ field: 'timeframe', reason: 'the post states no date', proposed: 'upcoming' }],
@@ -72,19 +72,19 @@ const runway: PostSourceProcessedPostModel = {
     },
   },
   extraction: {
-    useCase: 'extract-event',
+    useCaseType: 'extract-event',
     status: 'done',
-    role: 'announcement',
+    roleType: 'announcement',
     event: {
       name: 'The Fashion Show Line',
       editionLabel: '2026',
       languages: ['uz', 'en'],
-      occurrences: [{ starts: '2026-11-21', ends: '2026-11-23', precision: 'day', certainty: 'stated' }],
+      occurrences: [{ starts: '2026-11-21', ends: '2026-11-23', precisionLevel: 'day', certaintyType: 'stated' }],
       venue: 'Youth Creativity Palace',
       city: 'Tashkent',
       country: 'UZ',
-      format: 'runway',
-      access: 'ticketed',
+      formatType: 'runway',
+      accessType: 'ticketed',
       prices: [{ amount: 150000, currency: 'UZS', label: 'entry' }],
     },
     flags: [{ field: 'occurrences[0].ends', reason: 'the post states no end', proposed: '2026-11-23' }],
@@ -104,14 +104,14 @@ const runway: PostSourceProcessedPostModel = {
 const runwayDetails: PostSourceProcessedPostDetailsModel = {
   post: runway,
   evidence: [
-    { field: 'occurrences[0]', certainty: 'stated', quotes: ['The show runs on 21–23 November'] },
+    { field: 'occurrences[0]', certaintyType: 'stated', quotes: ['The show runs on 21–23 November'] },
     { field: 'prices[0]', quotes: ["Tickets from 150 000 so'm"] },
     { field: 'registration.deadline', value: '2026-11-10', quotes: ['Register by 10 November'] },
-    { field: 'languages', certainty: 'stated', quotes: ['The show is in Uzbek and English'] },
+    { field: 'languages', certaintyType: 'stated', quotes: ['The show is in Uzbek and English'] },
   ],
   passes: [
-    { pass: 'post-tags', status: 'done', inferenceId: RunId, answer: runway.tags.answer },
-    { pass: 'extract-event', status: 'done', answer: runway.extraction!.answer },
+    { passType: 'post-tags', status: 'done', inferenceId: RunId, answer: runway.tags.answer },
+    { passType: 'extract-event', status: 'done', answer: runway.extraction!.answer },
   ],
 };
 
@@ -122,7 +122,7 @@ const bare: PostSourceProcessedPostDetailsModel = {
     title: 'A guide to the season’s fabrics',
     revision: 1,
     firstSeenAt: new Date().toISOString(),
-    state: 'live',
+    status: 'live',
     tags: {
       status: 'done',
       isCurrent: true,
@@ -135,7 +135,11 @@ const bare: PostSourceProcessedPostDetailsModel = {
   },
   evidence: [],
   passes: [
-    { pass: 'post-tags', status: 'done', answer: { provider: 'openai', model: 'gpt-5-mini', answeredAt: Answered } },
+    {
+      passType: 'post-tags',
+      status: 'done',
+      answer: { provider: 'openai', model: 'gpt-5-mini', answeredAt: Answered },
+    },
   ],
 };
 
@@ -221,7 +225,7 @@ describe('processed post page', () => {
       ...runwayDetails,
       post: {
         ...runway,
-        state: 'gone',
+        status: 'gone',
         postedAt: new Date(Date.now() - 16 * 60 * 60_000).toISOString(),
         language: 'und',
         tags: { ...runway.tags, titleEn: runway.title.toUpperCase() },
@@ -292,8 +296,8 @@ describe('processed post page', () => {
       'name',
       'occurrences[0]',
       'place',
-      'format',
-      'access',
+      'formatType',
+      'accessType',
       'prices[0]',
       'registration.deadline',
       'languages',
@@ -423,15 +427,15 @@ describe('processed post page', () => {
         extraction: {
           ...runway.extraction!,
           status: 'failed',
-          error: 'answerInvalid',
+          errorType: 'answerInvalid',
           event: undefined,
-          role: undefined,
+          roleType: undefined,
         },
       },
       evidence: [],
       passes: [
         runwayDetails.passes[0]!,
-        { pass: 'extract-event', status: 'failed', error: 'answerInvalid', answer: runway.extraction!.answer },
+        { passType: 'extract-event', status: 'failed', errorType: 'answerInvalid', answer: runway.extraction!.answer },
       ],
     } as PostSourceProcessedPostDetailsModel;
     const { wrapper } = open(failedExtraction);
@@ -445,7 +449,7 @@ describe('processed post page', () => {
 
     const tagsFailed = open({
       ...bare,
-      post: { ...bare.post, tags: { ...bare.post.tags, status: 'failed', error: 'providerUnavailable' } },
+      post: { ...bare.post, tags: { ...bare.post.tags, status: 'failed', errorType: 'providerUnavailable' } },
     });
     await flushPromises();
     expect(tagsFailed.wrapper.get('[aria-label="Tags"] [role="status"]').text()).toBe(

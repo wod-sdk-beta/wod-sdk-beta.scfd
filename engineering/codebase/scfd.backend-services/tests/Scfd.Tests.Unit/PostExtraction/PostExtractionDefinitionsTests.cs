@@ -18,15 +18,15 @@ public sealed class PostExtractionDefinitionsTests
         var schema = Parse(PostExtractionDefinitions.EventSchema);
 
         schema["additionalProperties"]!.GetValue<bool>().Should().BeFalse();
-        Names(schema["required"]).Should().BeEquivalentTo("name", "editionLabel", "occurrences", "place", "organizer", "format", "access",
+        Names(schema["required"]).Should().BeEquivalentTo("name", "editionLabel", "occurrences", "place", "organizer", "formatType", "accessType",
             "prices", "registration", "participation", "status", "relation", "fashion", "flags");
         var occurrence = schema["properties"]!["occurrences"]!["items"]!;
-        Names(occurrence["required"]).Should().BeEquivalentTo("starts", "ends", "precision", "certainty", "evidence");
-        Names(occurrence["properties"]!["certainty"]!["enum"]).Should().Equal("stated", "estimated");
+        Names(occurrence["required"]).Should().BeEquivalentTo("starts", "ends", "precisionLevel", "certaintyType", "evidence");
+        Names(occurrence["properties"]!["certaintyType"]!["enum"]).Should().Equal("stated", "estimated");
         Names(schema["properties"]!["name"]!["required"]).Should().BeEquivalentTo("en", "original");
         Names(schema["properties"]!["place"]!["required"]).Should().BeEquivalentTo("venue", "city", "country");
         Names(schema["properties"]!["languages"]!["items"]!["required"]).Should().BeEquivalentTo("code", "evidence");
-        Names(schema["properties"]!["fieldEvidence"]!["required"]).Should().BeEquivalentTo("name", "place", "format", "access", "status");
+        Names(schema["properties"]!["fieldEvidence"]!["required"]).Should().BeEquivalentTo("name", "place", "formatType", "accessType", "status");
     }
 
     [Fact]
@@ -45,7 +45,7 @@ public sealed class PostExtractionDefinitionsTests
         schema["properties"]!.AsObject().Remove("languages");
         PostExtractionBroker.IsCompatible(useCase with { OutputSchema = schema.ToJsonString() }).Should().BeTrue();
 
-        schema["properties"]!.AsObject().Remove("format");
+        schema["properties"]!.AsObject().Remove("formatType");
         PostExtractionBroker.IsCompatible(useCase with { OutputSchema = schema.ToJsonString() }).Should().BeFalse();
     }
 
@@ -54,13 +54,13 @@ public sealed class PostExtractionDefinitionsTests
     {
         var properties = Parse(PostExtractionDefinitions.EventSchema)["properties"]!;
 
-        Names(properties["format"]!["enum"]).Should().Equal("expo", "trade-fair", "runway", "festival", "competition", "conference",
+        Names(properties["formatType"]!["enum"]).Should().Equal("expo", "trade-fair", "runway", "festival", "competition", "conference",
             "market", "exhibition", "workshop", "concert", "other", "unsure");
-        Names(properties["access"]!["enum"]).Should().Equal("free", "ticketed", "application", "unknown");
+        Names(properties["accessType"]!["enum"]).Should().Equal("free", "ticketed", "application", "unknown");
         Names(properties["status"]!["enum"]).Should().Equal("scheduled", "cancelled", "postponed", "held", "unsure");
         Names(properties["participation"]!["items"]!["enum"]).Should().Equal("exhibitor", "visitor", "contestant", "speaker", "unsure");
         var relation = properties["relation"]!["properties"]!;
-        Names(relation["role"]!["enum"]).Should().Equal("announcement", "update", "report", "mention", "unsure");
+        Names(relation["roleType"]!["enum"]).Should().Equal("announcement", "update", "report", "mention", "unsure");
         Names(relation["changes"]!["items"]!["enum"]).Should().Equal("dates", "place", "price", "program", "registration", "deadline",
             "results", "status", "unsure");
         Names(relation["status"]!["enum"]).Should().Contain(["cancelled", "postponed", "sold-out", "withdrawn"]);
@@ -77,35 +77,35 @@ public sealed class PostExtractionDefinitionsTests
         var properties = schema["properties"]!;
 
         schema["additionalProperties"]!.GetValue<bool>().Should().BeFalse();
-        Names(schema["required"]).Should().BeEquivalentTo("title", "categoryPath", "propertyKind", "invalid", "offerType", "price", "item",
-            "furnished", "apartmentAmenities", "nearbyAmenities", "location", "landmarks", "author", "noAgents", "relation", "rentalTerms",
+        Names(schema["required"]).Should().BeEquivalentTo("title", "categoryPath", "propertyType", "invalidReasonType", "offerType", "price", "item",
+            "furnishedType", "apartmentAmenities", "nearbyAmenities", "location", "landmarks", "author", "noAgents", "relation", "rentalTerms",
             "acceptedTenants", "excludedTenants", "urgent", "flags");
         Names(properties["offerType"]!["enum"]).Should().Equal("rent", "sale", "rent-or-sale", "exchange", "rent-to-own", "unsure");
-        Names(properties["propertyKind"]!["enum"]).Should().Equal("apartment", "house", "room", "bed-space", "commercial", "land", "basement", "unsure", null);
-        Names(properties["invalid"]!["enum"]).Should().Equal("not-a-property", "multi-listing", null);
-        Names(properties["furnished"]!["enum"]).Should().Equal("yes", "partly", "no", "unknown", "unsure");
-        Names(properties["author"]!["required"]).Should().Equal("kind");
-        Names(properties["author"]!["properties"]!["kind"]!["enum"]).Should().Equal("owner", "agent", "agency", "developer", "management-company",
+        Names(properties["propertyType"]!["enum"]).Should().Equal("apartment", "house", "room", "bed-space", "commercial", "land", "basement", "unsure", null);
+        Names(properties["invalidReasonType"]!["enum"]).Should().Equal("not-a-property", "multi-listing", null);
+        Names(properties["furnishedType"]!["enum"]).Should().Equal("yes", "partly", "no", "unknown", "unsure");
+        Names(properties["author"]!["required"]).Should().Equal("type");
+        Names(properties["author"]!["properties"]!["type"]!["enum"]).Should().Equal("owner", "agent", "agency", "developer", "management-company",
             "unknown", "unsure");
-        Names(properties["price"]!["required"]).Should().BeEquivalentTo("amount", "currency", "period", "negotiable", "evidence");
-        Names(properties["price"]!["properties"]!["currency"]!["enum"]).Should().Equal("usd", "uzs", "unsure");
-        Names(properties["price"]!["properties"]!["period"]!["enum"]).Should().Equal("hour", "night", "day", "week", "month", "year", "unsure", null);
-        Names(properties["price"]!["properties"]!["basis"]!["enum"]).Should().Equal("per-square-meter", null);
+        Names(properties["price"]!["required"]).Should().BeEquivalentTo("amount", "currencyType", "periodType", "negotiable", "evidence");
+        Names(properties["price"]!["properties"]!["currencyType"]!["enum"]).Should().Equal("usd", "uzs", "unsure");
+        Names(properties["price"]!["properties"]!["periodType"]!["enum"]).Should().Equal("hour", "night", "day", "week", "month", "year", "unsure", null);
+        Names(properties["price"]!["properties"]!["basisType"]!["enum"]).Should().Equal("per-square-meter", null);
         var space = properties["space"]!;
         space["type"]!.GetValue<string>().Should().Be("object");
-        Names(space["required"]).Should().BeEquivalentTo("use", "level", "commercialKind");
+        Names(space["required"]).Should().BeEquivalentTo("useType", "level", "commercialType");
         space["properties"]!["levelEvidence"]!["type"]!.GetValue<string>().Should().Be("string");
         Names(space["properties"]!["level"]!["enum"]).Should().Equal("basement", "semi-basement", null);
-        Names(space["properties"]!["use"]!["enum"]).Should().Equal("residential", "commercial", "mixed", null);
+        Names(space["properties"]!["useType"]!["enum"]).Should().Equal("residential", "commercial", "mixed", null);
         Names(properties["location"]!["required"]).Should().BeEquivalentTo("district", "city", "address");
 
         var item = properties["item"]!;
-        Names(item["required"]).Should().BeEquivalentTo("propertyType", "buildingType", "yearBuilt", "rooms", "layout", "areaM2", "floor", "floors",
-            "ceilingM", "bathrooms", "renovation", "building");
+        Names(item["required"]).Should().BeEquivalentTo("propertyType", "buildingType", "yearBuilt", "rooms", "layoutType", "areaM2", "floor", "floors",
+            "ceilingM", "bathrooms", "renovationLevel", "building");
         Names(item["properties"]!["areaM2"]!["required"]).Should().BeEquivalentTo("total", "living", "kitchen");
         Names(item["properties"]!["bathrooms"]!["required"]).Should().BeEquivalentTo("count", "type");
         Names(item["properties"]!["propertyType"]!["enum"]).Should().Equal("new-build", "secondary", "unsure", null);
-        Names(item["properties"]!["renovation"]!["enum"]).Should().Equal("shell", "rough-finish", "needs-renovation", "with-renovation", "euro",
+        Names(item["properties"]!["renovationLevel"]!["enum"]).Should().Equal("shell", "rough-finish", "needs-renovation", "with-renovation", "euro",
             "designer", "unsure", null);
         item["properties"]!.AsObject().Select(property => property.Key).Should().NotContain(["brand", "model", "year"]);
 
@@ -129,9 +129,9 @@ public sealed class PostExtractionDefinitionsTests
             Names(node["properties"]!["claims"]!["items"]!["required"]).Should().BeEquivalentTo("evidence", "value");
         }
         var commission = terms["properties"]!["commission"]!["properties"]!["claims"]!["items"]!["properties"]!["value"]!;
-        Names(commission["required"]).Should().BeEquivalentTo("amount", "currency", "percent", "rentMultiple");
-        Names(commission["properties"]!["currency"]!["enum"]).Should().Equal("usd", "uzs", "unsure", null);
-        var stay = terms["properties"]!["minimumStay"]!["properties"]!["claims"]!["items"]!["properties"]!["value"]!["properties"]!["unit"]!;
+        Names(commission["required"]).Should().BeEquivalentTo("amount", "currencyType", "percent", "rentMultiple");
+        Names(commission["properties"]!["currencyType"]!["enum"]).Should().Equal("usd", "uzs", "unsure", null);
+        var stay = terms["properties"]!["minimumStay"]!["properties"]!["claims"]!["items"]!["properties"]!["value"]!["properties"]!["unitType"]!;
         Names(stay["enum"]).Should().Equal("hour", "night", "day", "week", "month", "year", "unsure");
     }
 
@@ -176,8 +176,8 @@ public sealed class PostExtractionDefinitionsTests
         PostExtractionBroker.IsCompatible(useCase).Should().BeTrue();
 
         properties.Remove("space");
-        properties["price"]!["properties"]!.AsObject().Remove("basis");
-        var kinds = properties["propertyKind"]!["enum"]!.AsArray();
+        properties["price"]!["properties"]!.AsObject().Remove("basisType");
+        var kinds = properties["propertyType"]!["enum"]!.AsArray();
         kinds.Remove(kinds.Single(kind => kind?.GetValue<string>() == "basement"));
         PostExtractionBroker.IsCompatible(useCase with { OutputSchema = schema.ToJsonString() }).Should().BeTrue();
 
@@ -192,17 +192,17 @@ public sealed class PostExtractionDefinitionsTests
 
         parsed.Should().NotBeNull();
         parsed.Flags.Should().BeEmpty();
-        parsed.PropertyKind.Should().Be(ListingKind.Apartment);
+        parsed.PropertyType.Should().Be(ListingType.Apartment);
         parsed.OfferType.Should().Be(ListingOfferType.RentOrSale);
-        parsed.Price!.Currency.Should().Be(ListingCurrency.Usd);
+        parsed.Price!.CurrencyType.Should().Be(ListingCurrencyType.Usd);
         parsed.Item.AreaM2.Should().Be(new ListingAreas(54.5m, 30m, 9m));
-        parsed.Item.Renovation.Should().Be(ListingRenovationLevel.NeedsRenovation);
-        parsed.Author.Kind.Should().Be(ListingAuthorKind.ManagementCompany);
-        parsed.ApartmentAmenities.Should().Equal(ListingApartmentAmenity.AirConditioner, ListingApartmentAmenity.WashingMachine);
+        parsed.Item.RenovationLevel.Should().Be(ListingRenovationLevel.NeedsRenovation);
+        parsed.Author.Type.Should().Be(ListingAuthorType.ManagementCompany);
+        parsed.ApartmentAmenities.Should().Equal(ListingApartmentAmenityType.AirConditioner, ListingApartmentAmenityType.WashingMachine);
         parsed.Landmarks.Should().ContainSingle().Which.Type.Should().Be(ListingLandmarkType.MetroStation);
         parsed.RentalTerms!.Commission.Status.Should().Be(RentalTermStatus.Present);
         parsed.RentalTerms.Commission.Claims.Single().Value!.Percent.Should().Be(50m);
-        parsed.RentalTerms.AdvanceRent.Claims.Single().Value!.Duration!.Unit.Should().Be(ListingDurationUnit.Month);
+        parsed.RentalTerms.AdvanceRent.Claims.Single().Value!.Duration!.UnitType.Should().Be(ListingDurationUnitType.Month);
         JsonSerializer.Deserialize<ExtractListingAnswer>(FullListing, EvidenceWire.Options).Should().NotBeNull("the strict read takes it as written");
     }
 
@@ -244,7 +244,7 @@ public sealed class PostExtractionDefinitionsTests
     {
         var payload = Parse(FullListing);
         payload["rentalTerms"]!["minimumStay"] = JsonNode.Parse($$$"""
-            {"status":"present","claims":[{"evidence":"от 6 месяцев","value":{"count":{{{count}}},"unit":"month"}}]}
+            {"status":"present","claims":[{"evidence":"от 6 месяцев","value":{"count":{{{count}}},"unitType":"month"}}]}
             """);
 
         var parsed = PostExtractionDefinitions.Parse<ExtractListingAnswer>(payload.ToJsonString());
@@ -268,20 +268,20 @@ public sealed class PostExtractionDefinitionsTests
     private static readonly string[] ContactWords = ["phone", "contact", "email", "mail", "telegram", "whatsapp", "viber", "handle", "registered", "realtorname", "authorname"];
 
     private const string FullListing = """
-        {"title":"2-room flat","categoryPath":["Real estate","Rent"],"propertyKind":"apartment","invalid":null,"offerType":"rent-or-sale",
-         "price":{"amount":500,"currency":"usd","period":"month","negotiable":true,"evidence":"Narxi 500 USD"},
-         "item":{"propertyType":"secondary","buildingType":"brick","yearBuilt":1998,"rooms":2,"layout":"adjacent-separate",
+        {"title":"2-room flat","categoryPath":["Real estate","Rent"],"propertyType":"apartment","invalidReasonType":null,"offerType":"rent-or-sale",
+         "price":{"amount":500,"currencyType":"usd","periodType":"month","negotiable":true,"evidence":"Narxi 500 USD"},
+         "item":{"propertyType":"secondary","buildingType":"brick","yearBuilt":1998,"rooms":2,"layoutType":"adjacent-separate",
                  "areaM2":{"total":54.5,"living":30,"kitchen":9},"floor":3,"floors":9,"ceilingM":2.7,"bathrooms":{"count":1,"type":"separate"},
-                 "renovation":"needs-renovation","building":"Skyline Tower"},
-         "furnished":"partly","apartmentAmenities":["air-conditioner","washing-machine"],"nearbyAmenities":["school","metro"],
+                 "renovationLevel":"needs-renovation","building":"Skyline Tower"},
+         "furnishedType":"partly","apartmentAmenities":["air-conditioner","washing-machine"],"nearbyAmenities":["school","metro"],
          "location":{"district":"Chilanzar","city":"Tashkent","address":null},
          "landmarks":[{"type":"metro-station","name":"Oybek","evidence":"Oybek metro yonida"}],
-         "author":{"kind":"management-company"},"noAgents":true,"relation":{"role":"announcement","changes":[],"status":null},
-         "rentalTerms":{"deposit":{"status":"present","claims":[{"evidence":"Depozit: 500 USD","value":{"amount":500,"currency":"usd","rentMultiple":null}}]},
-                        "advanceRent":{"status":"present","claims":[{"evidence":"1 oy oldindan","value":{"amount":null,"currency":null,"rentMultiple":null,"duration":{"count":1,"unit":"month"}}}]},
-                        "utilities":{"status":"absent","claims":[{"evidence":"kommunal alohida","value":{"billing":"separate"}}]},
+         "author":{"type":"management-company"},"noAgents":true,"relation":{"roleType":"announcement","changes":[],"status":null},
+         "rentalTerms":{"deposit":{"status":"present","claims":[{"evidence":"Depozit: 500 USD","value":{"amount":500,"currencyType":"usd","rentMultiple":null}}]},
+                        "advanceRent":{"status":"present","claims":[{"evidence":"1 oy oldindan","value":{"amount":null,"currencyType":null,"rentMultiple":null,"duration":{"count":1,"unitType":"month"}}}]},
+                        "utilities":{"status":"absent","claims":[{"evidence":"kommunal alohida","value":{"billingType":"separate"}}]},
                         "minimumStay":{"status":"unknown","claims":[]},
-                        "commission":{"status":"present","claims":[{"evidence":"Komissiya 50%","value":{"amount":null,"currency":null,"percent":50,"rentMultiple":null}}]}},
+                        "commission":{"status":"present","claims":[{"evidence":"Komissiya 50%","value":{"amount":null,"currencyType":null,"percent":50,"rentMultiple":null}}]}},
          "acceptedTenants":["family","students"],"excludedTenants":["animals","smoking"],"urgent":false,"flags":[]}
         """;
 

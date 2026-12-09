@@ -39,13 +39,13 @@ public sealed class PipelinesVerbTests(ITestOutputHelper log)
         run.Exit.Should().Be(0, run.Error);
         var line = LastLine(run.Output);
         line.GetProperty("pipelineId").GetGuid().Should().Be(pipelineId);
-        line.GetProperty("kind").GetString().Should().Be("capture");
+        line.GetProperty("type").GetString().Should().Be("capture");
         line.GetProperty("status").GetString().Should().Be("queued");
 
         var stored = (await RunsAsync(host.Services, pipelineId)).Should().ContainSingle().Subject;
 
         stored.Id.Should().Be(line.GetProperty("runId").GetGuid());
-        (stored.Kind, stored.Status).Should().Be((WorkKind.Capture, RunStatus.Queued));
+        (stored.Type, stored.Status).Should().Be((WorkType.Capture, RunStatus.Queued));
     }
 
     [Fact]
@@ -68,8 +68,8 @@ public sealed class PipelinesVerbTests(ITestOutputHelper log)
             refused.Output.Should().BeEmpty();
         }
         other.Exit.Should().Be(0, "another kind is not blocked by the queued capture run");
-        LastLine(other.Output).GetProperty("kind").GetString().Should().Be("refresh");
-        (await RunsAsync(host.Services, pipelineId)).Select(item => item.Kind).Should().BeEquivalentTo([WorkKind.Capture, WorkKind.Refresh]);
+        LastLine(other.Output).GetProperty("type").GetString().Should().Be("refresh");
+        (await RunsAsync(host.Services, pipelineId)).Select(item => item.Type).Should().BeEquivalentTo([WorkType.Capture, WorkType.Refresh]);
     }
 
     [Fact]
@@ -104,7 +104,7 @@ public sealed class PipelinesVerbTests(ITestOutputHelper log)
         first.Exit.Should().Be(0, first.Error);
         var line = LastLine(first.Output);
         line.GetProperty("pipelineId").GetGuid().Should().Be(pipelineId);
-        line.GetProperty("kind").GetString().Should().Be("post_preview_capture");
+        line.GetProperty("type").GetString().Should().Be("post_preview_capture");
         line.GetProperty("status").GetString().Should().Be("queued");
         second.Exit.Should().Be(1);
         second.Error.Should().Contain("pipelines run:").And.Contain("already has a post_preview_capture run").And.Contain("queued");
@@ -113,8 +113,8 @@ public sealed class PipelinesVerbTests(ITestOutputHelper log)
 
         var stored = await RunsAsync(host.Services, pipelineId);
 
-        stored.Select(item => item.Kind).Should().BeEquivalentTo([WorkKind.PostPreviewCapture, WorkKind.Capture]);
-        stored.Single(item => item.Kind == WorkKind.PostPreviewCapture).Id.Should().Be(line.GetProperty("runId").GetGuid());
+        stored.Select(item => item.Type).Should().BeEquivalentTo([WorkType.PostPreviewCapture, WorkType.Capture]);
+        stored.Single(item => item.Type == WorkType.PostPreviewCapture).Id.Should().Be(line.GetProperty("runId").GetGuid());
     }
 
     [Fact]
@@ -131,11 +131,11 @@ public sealed class PipelinesVerbTests(ITestOutputHelper log)
         var again = await Run(host.Services, "run", "--pipeline", pipelineId.ToString("D"), "--kind", "post_follow_up_capture");
 
         first.Exit.Should().Be(0, first.Error);
-        LastLine(first.Output).GetProperty("kind").GetString().Should().Be("post_follow_up_capture");
+        LastLine(first.Output).GetProperty("type").GetString().Should().Be("post_follow_up_capture");
 
         var stored = (await RunsAsync(host.Services, pipelineId)).Should().Contain(item => item.Id.ToString("D") == runId).Subject;
 
-        stored.Kind.Should().Be(WorkKind.PostFollowUpCapture);
+        stored.Type.Should().Be(WorkType.PostFollowUpCapture);
         second.Exit.Should().Be(1);
         second.Error.Should().Contain("pipelines run:").And.Contain("already has a post_follow_up_capture run").And.Contain("running");
         second.Output.Should().BeEmpty();
@@ -162,7 +162,7 @@ public sealed class PipelinesVerbTests(ITestOutputHelper log)
         await Ocharo(host.Services, "setup", "--publisher", "afisha");
         var afisha = (await OcharoPostSourcesAsync(host.Services)).Single(source => source.Handle == "www.afisha.uz");
 
-        var byLabel = await Run(host.Services, "pace", "--source", "Site/WWW.Afisha.uz", "--ms", "15000");
+        var byLabel = await Run(host.Services, "pace", "--source", "Page/WWW.Afisha.uz", "--ms", "15000");
         var byId = await Run(host.Services, "pace", "--source", afisha.Id.ToString("D"), "--ms", "1000");
 
         byLabel.Exit.Should().Be(0, byLabel.Error);
@@ -174,7 +174,7 @@ public sealed class PipelinesVerbTests(ITestOutputHelper log)
         LastLine(byId.Output).GetProperty("minDelayMs").GetInt32().Should().Be(1000);
         (await PaceAsync(host.Services, afisha)).Should().Be(1000);
 
-        (await Run(host.Services, "pace", "--source", "site/www.afisha.uz", "--ms", "15000")).Exit.Should().Be(0);
+        (await Run(host.Services, "pace", "--source", "page/www.afisha.uz", "--ms", "15000")).Exit.Should().Be(0);
         (await PaceAsync(host.Services, afisha)).Should().Be(15000);
     }
 
@@ -188,7 +188,7 @@ public sealed class PipelinesVerbTests(ITestOutputHelper log)
         var afisha = (await OcharoPostSourcesAsync(host.Services)).Single(source => source.Handle == "www.afisha.uz");
         var before = await PaceAsync(host.Services, afisha);
 
-        var run = await Run(host.Services, "pace", "--source", "site/www.afisha.uz", "--ms", ms);
+        var run = await Run(host.Services, "pace", "--source", "page/www.afisha.uz", "--ms", ms);
 
         run.Exit.Should().Be(1);
         run.Error.Should().Contain("pipelines pace:").And.Contain("1000");
@@ -221,24 +221,24 @@ public sealed class PipelinesVerbTests(ITestOutputHelper log)
         run.Exit.Should().Be(0, run.Error);
 
         var after = await ReadAsync(host.Services, pipelineId);
-        var capture = after.Schedules.Single(schedule => schedule.Kind == WorkKind.Capture);
-        (capture.Mode, capture.Every, capture.Cron, capture.IsEnabled).Should().Be((ScheduleMode.Interval, (TimeSpan?)TimeSpan.FromMinutes(15), (string?)null, true));
-        capture.TimeZone.Should().Be(before.Schedules.Single(schedule => schedule.Kind == WorkKind.Capture).TimeZone);
-        after.Schedules.Where(schedule => schedule.Kind != WorkKind.Capture).Should()
-            .BeEquivalentTo(before.Schedules.Where(schedule => schedule.Kind != WorkKind.Capture), "the other schedules, stages included, stay as stored");
+        var capture = after.Schedules.Single(schedule => schedule.Type == WorkType.Capture);
+        (capture.ModeType, capture.Every, capture.Cron, capture.IsEnabled).Should().Be((ScheduleModeType.Interval, (TimeSpan?)TimeSpan.FromMinutes(15), (string?)null, true));
+        capture.TimeZone.Should().Be(before.Schedules.Single(schedule => schedule.Type == WorkType.Capture).TimeZone);
+        after.Schedules.Where(schedule => schedule.Type != WorkType.Capture).Should()
+            .BeEquivalentTo(before.Schedules.Where(schedule => schedule.Type != WorkType.Capture), "the other schedules, stages included, stay as stored");
         after.Name.Should().Be("Afisha for the verb test").And.Be(before.Name);
         after.Scope.Should().BeEquivalentTo(before.Scope);
         after.Limits.Should().BeEquivalentTo(before.Limits);
         after.Limits.MaxPages.Should().Be(7);
         after.Steps.Should().BeEquivalentTo(before.Steps);
-        after.State.Should().Be(before.State);
-        after.Schedules.Single(schedule => schedule.Kind == WorkKind.PostFollowUpCapture).Stage!.BatchSize.Should().Be(17);
+        after.Status.Should().Be(before.Status);
+        after.Schedules.Single(schedule => schedule.Type == WorkType.PostFollowUpCapture).Stage!.BatchSize.Should().Be(17);
 
         var line = LastLine(run.Output);
         line.GetProperty("pipelineId").GetGuid().Should().Be(pipelineId);
-        var printed = line.GetProperty("schedules").EnumerateArray().ToDictionary(item => item.GetProperty("kind").GetString()!);
-        printed.Keys.Should().BeEquivalentTo(after.Schedules.Select(schedule => System.Text.Json.JsonNamingPolicy.SnakeCaseLower.ConvertName(schedule.Kind.ToString())));
-        printed["capture"].GetProperty("mode").GetString().Should().Be("interval");
+        var printed = line.GetProperty("schedules").EnumerateArray().ToDictionary(item => item.GetProperty("type").GetString()!);
+        printed.Keys.Should().BeEquivalentTo(after.Schedules.Select(schedule => System.Text.Json.JsonNamingPolicy.SnakeCaseLower.ConvertName(schedule.Type.ToString())));
+        printed["capture"].GetProperty("modeType").GetString().Should().Be("interval");
         printed["capture"].GetProperty("every").GetString().Should().Be("15m");
         printed["capture"].GetProperty("cron").ValueKind.Should().Be(JsonValueKind.Null);
         printed["capture"].GetProperty("isEnabled").GetBoolean().Should().BeTrue();
@@ -259,14 +259,14 @@ public sealed class PipelinesVerbTests(ITestOutputHelper log)
         added.Exit.Should().Be(0, added.Error);
 
         var after = await ReadAsync(host.Services, pipelineId);
-        var check = after.Schedules.Single(schedule => schedule.Kind == WorkKind.Check);
-        (check.Mode, check.Every, check.IsEnabled).Should().Be((ScheduleMode.Interval, (TimeSpan?)TimeSpan.FromMinutes(150), false));
-        var refresh = after.Schedules.Single(schedule => schedule.Kind == WorkKind.Refresh);
-        (refresh.Mode, refresh.Every, refresh.IsEnabled).Should().Be((ScheduleMode.Interval, (TimeSpan?)TimeSpan.FromHours(1), true));
-        after.Schedules.Single(schedule => schedule.Kind == WorkKind.Capture).Should()
-            .BeEquivalentTo(before.Schedules.Single(schedule => schedule.Kind == WorkKind.Capture));
+        var check = after.Schedules.Single(schedule => schedule.Type == WorkType.Check);
+        (check.ModeType, check.Every, check.IsEnabled).Should().Be((ScheduleModeType.Interval, (TimeSpan?)TimeSpan.FromMinutes(150), false));
+        var refresh = after.Schedules.Single(schedule => schedule.Type == WorkType.Refresh);
+        (refresh.ModeType, refresh.Every, refresh.IsEnabled).Should().Be((ScheduleModeType.Interval, (TimeSpan?)TimeSpan.FromHours(1), true));
+        after.Schedules.Single(schedule => schedule.Type == WorkType.Capture).Should()
+            .BeEquivalentTo(before.Schedules.Single(schedule => schedule.Type == WorkType.Capture));
         after.Schedules.Should().HaveCount(before.Schedules.Count + 1);
-        var printed = LastLine(added.Output).GetProperty("schedules").EnumerateArray().Single(item => item.GetProperty("kind").GetString() == "check");
+        var printed = LastLine(added.Output).GetProperty("schedules").EnumerateArray().Single(item => item.GetProperty("type").GetString() == "check");
         printed.GetProperty("every").GetString().Should().Be("2h30m");
         printed.GetProperty("isEnabled").GetBoolean().Should().BeFalse("the line reads the saved pipeline");
     }
@@ -287,21 +287,21 @@ public sealed class PipelinesVerbTests(ITestOutputHelper log)
         postPreviewCapture.Error.Should().Contain("post_preview_capture of pipeline").And.Contain("runs every 1h");
 
         var after = await ReadAsync(host.Services, pipelineId);
-        var saved = after.Schedules.Single(schedule => schedule.Kind == WorkKind.PostPreviewCapture);
-        (saved.Mode, saved.Every, saved.Cron, saved.IsEnabled).Should().Be((ScheduleMode.Interval, (TimeSpan?)TimeSpan.FromHours(1), (string?)null, true));
+        var saved = after.Schedules.Single(schedule => schedule.Type == WorkType.PostPreviewCapture);
+        (saved.ModeType, saved.Every, saved.Cron, saved.IsEnabled).Should().Be((ScheduleModeType.Interval, (TimeSpan?)TimeSpan.FromHours(1), (string?)null, true));
         saved.Stage.Should().NotBeNull("a stage row carries its settings");
-        var tuned = after.Schedules.Single(schedule => schedule.Kind == WorkKind.PostFollowUpCapture);
-        (tuned.Mode, tuned.Every, tuned.IsEnabled).Should().Be((ScheduleMode.Interval, (TimeSpan?)TimeSpan.FromMinutes(20), true));
+        var tuned = after.Schedules.Single(schedule => schedule.Type == WorkType.PostFollowUpCapture);
+        (tuned.ModeType, tuned.Every, tuned.IsEnabled).Should().Be((ScheduleModeType.Interval, (TimeSpan?)TimeSpan.FromMinutes(20), true));
         tuned.Stage!.BatchSize.Should().Be(17, "the stored stage settings stay");
-        after.Schedules.Where(schedule => schedule.Kind is not (WorkKind.PostPreviewCapture or WorkKind.PostFollowUpCapture)).Should()
-            .BeEquivalentTo(before.Schedules.Where(schedule => schedule.Kind is not (WorkKind.PostPreviewCapture or WorkKind.PostFollowUpCapture)),
+        after.Schedules.Where(schedule => schedule.Type is not (WorkType.PostPreviewCapture or WorkType.PostFollowUpCapture)).Should()
+            .BeEquivalentTo(before.Schedules.Where(schedule => schedule.Type is not (WorkType.PostPreviewCapture or WorkType.PostFollowUpCapture)),
                 "the other rows stay as stored");
         after.Name.Should().Be(before.Name);
         after.Scope.Should().BeEquivalentTo(before.Scope);
         after.Limits.Should().BeEquivalentTo(before.Limits);
-        after.State.Should().Be(before.State);
-        var printed = LastLine(postFollowUpCapture.Output).GetProperty("schedules").EnumerateArray().ToDictionary(item => item.GetProperty("kind").GetString()!);
-        printed.Keys.Should().BeEquivalentTo(after.Schedules.Select(schedule => System.Text.Json.JsonNamingPolicy.SnakeCaseLower.ConvertName(schedule.Kind.ToString())));
+        after.Status.Should().Be(before.Status);
+        var printed = LastLine(postFollowUpCapture.Output).GetProperty("schedules").EnumerateArray().ToDictionary(item => item.GetProperty("type").GetString()!);
+        printed.Keys.Should().BeEquivalentTo(after.Schedules.Select(schedule => System.Text.Json.JsonNamingPolicy.SnakeCaseLower.ConvertName(schedule.Type.ToString())));
         printed["post_preview_capture"].GetProperty("every").GetString().Should().Be("1h");
         printed["post_follow_up_capture"].GetProperty("every").GetString().Should().Be("20m");
         printed["post_follow_up_capture"].GetProperty("isEnabled").GetBoolean().Should().BeTrue();
@@ -321,10 +321,10 @@ public sealed class PipelinesVerbTests(ITestOutputHelper log)
         off.Error.Should().Contain("post_follow_up_capture of pipeline").And.Contain("runs every 45m, off");
 
         var after = await ReadAsync(host.Services, pipelineId);
-        var postFollowUpCapture = after.Schedules.Single(schedule => schedule.Kind == WorkKind.PostFollowUpCapture);
-        (postFollowUpCapture.Mode, postFollowUpCapture.Every, postFollowUpCapture.IsEnabled).Should().Be((ScheduleMode.Interval, (TimeSpan?)TimeSpan.FromMinutes(45), false));
-        after.Schedules.Single(schedule => schedule.Kind == WorkKind.PostPreviewCapture).IsEnabled.Should().BeTrue();
-        var printed = LastLine(off.Output).GetProperty("schedules").EnumerateArray().Single(item => item.GetProperty("kind").GetString() == "post_follow_up_capture");
+        var postFollowUpCapture = after.Schedules.Single(schedule => schedule.Type == WorkType.PostFollowUpCapture);
+        (postFollowUpCapture.ModeType, postFollowUpCapture.Every, postFollowUpCapture.IsEnabled).Should().Be((ScheduleModeType.Interval, (TimeSpan?)TimeSpan.FromMinutes(45), false));
+        after.Schedules.Single(schedule => schedule.Type == WorkType.PostPreviewCapture).IsEnabled.Should().BeTrue();
+        var printed = LastLine(off.Output).GetProperty("schedules").EnumerateArray().Single(item => item.GetProperty("type").GetString() == "post_follow_up_capture");
         printed.GetProperty("isEnabled").GetBoolean().Should().BeFalse("the line reads the saved pipeline");
     }
 
@@ -337,7 +337,7 @@ public sealed class PipelinesVerbTests(ITestOutputHelper log)
         var pipelineId = await PipelineAsync(host.Services, "--schedules");
         var before = await ReadAsync(host.Services, pipelineId);
 
-        before.Schedules.Single(schedule => schedule.Kind == WorkKind.Capture).IsEnabled.Should().BeTrue();
+        before.Schedules.Single(schedule => schedule.Type == WorkType.Capture).IsEnabled.Should().BeTrue();
 
         var run = await Run(host.Services, "schedule", "--pipeline", pipelineId.ToString("D"), "--kind", kind, "--every", "1h");
 
@@ -362,18 +362,18 @@ public sealed class PipelinesVerbTests(ITestOutputHelper log)
 
         foreach (var step in new[] { capture, postPreviewCapture, postFollowUpCapture, show })
             step.Exit.Should().Be(0, step.Error);
-        var rows = LastLine(show.Output).GetProperty("schedules").EnumerateArray().ToDictionary(item => item.GetProperty("kind").GetString()!);
+        var rows = LastLine(show.Output).GetProperty("schedules").EnumerateArray().ToDictionary(item => item.GetProperty("type").GetString()!);
         rows["capture"].GetProperty("isEnabled").GetBoolean().Should().BeFalse();
         foreach (var (kind, every) in new[] { ("post_preview_capture", "1h"), ("post_follow_up_capture", "30m") })
         {
-            rows[kind].GetProperty("mode").GetString().Should().Be("interval");
+            rows[kind].GetProperty("modeType").GetString().Should().Be("interval");
             rows[kind].GetProperty("every").GetString().Should().Be(every);
             rows[kind].GetProperty("isEnabled").GetBoolean().Should().BeTrue();
             rows[kind].TryGetProperty("nextDueAtUtc", out _).Should().BeTrue("show lists the next due time of a stage row too");
         }
         var stored = await ReadAsync(host.Services, pipelineId);
 
-        stored.Schedules.Where(schedule => schedule.Kind is WorkKind.PostPreviewCapture or WorkKind.PostFollowUpCapture).Should().OnlyContain(schedule => schedule.IsEnabled);
+        stored.Schedules.Where(schedule => schedule.Type is WorkType.PostPreviewCapture or WorkType.PostFollowUpCapture).Should().OnlyContain(schedule => schedule.IsEnabled);
     }
 
     [Theory]
@@ -411,26 +411,26 @@ public sealed class PipelinesVerbTests(ITestOutputHelper log)
         postPreviewCapture.Error.Should().Contain("runs every 5m").And.Contain("walk full, gap host pace");
 
         var stored = (await ReadAsync(host.Services, pipelineId)).Schedules;
-        var saved = stored.Single(schedule => schedule.Kind == WorkKind.PostFollowUpCapture);
+        var saved = stored.Single(schedule => schedule.Type == WorkType.PostFollowUpCapture);
         (saved.Every, saved.IsEnabled).Should().Be((TimeSpan.FromSeconds(15), true));
         (saved.Stage!.BatchSize, saved.Stage.GapMs, saved.Stage.Parallel).Should().Be((50, 250, 4));
-        stored.Single(schedule => schedule.Kind == WorkKind.PostPreviewCapture).Stage!.Walk.Should().Be(DiscoveryWalk.Full);
-        var rows = LastLine(postPreviewCapture.Output).GetProperty("schedules").EnumerateArray().ToDictionary(item => item.GetProperty("kind").GetString()!);
+        stored.Single(schedule => schedule.Type == WorkType.PostPreviewCapture).Stage!.WalkType.Should().Be(DiscoveryWalkType.Full);
+        var rows = LastLine(postPreviewCapture.Output).GetProperty("schedules").EnumerateArray().ToDictionary(item => item.GetProperty("type").GetString()!);
         var postFollowUpCaptureStage = rows["post_follow_up_capture"].GetProperty("stage");
         postFollowUpCaptureStage.GetProperty("batch").GetInt32().Should().Be(50);
         postFollowUpCaptureStage.GetProperty("gapMs").GetInt32().Should().Be(250);
         postFollowUpCaptureStage.GetProperty("parallel").GetInt32().Should().Be(4);
-        postFollowUpCaptureStage.GetProperty("walk").GetString().Should().Be("resume");
+        postFollowUpCaptureStage.GetProperty("walkType").GetString().Should().Be("resume");
         postFollowUpCaptureStage.GetProperty("isDisabled").GetBoolean().Should().BeFalse();
-        rows["post_preview_capture"].GetProperty("stage").GetProperty("walk").GetString().Should().Be("full");
+        rows["post_preview_capture"].GetProperty("stage").GetProperty("walkType").GetString().Should().Be("full");
         rows["post_preview_capture"].GetProperty("stage").GetProperty("gapMs").GetString().Should().Be("host");
         rows["post_preview_capture"].GetProperty("stage").GetProperty("parallel").GetInt32().Should().Be(1);
         rows["post_preview_capture"].GetProperty("every").GetString().Should().Be("5m");
 
         var show = await Run(host.Services, "show", "--pipeline", id);
-        var shown = LastLine(show.Output).GetProperty("schedules").EnumerateArray().ToDictionary(item => item.GetProperty("kind").GetString()!);
+        var shown = LastLine(show.Output).GetProperty("schedules").EnumerateArray().ToDictionary(item => item.GetProperty("type").GetString()!);
         shown["post_follow_up_capture"].GetProperty("stage").GetProperty("parallel").GetInt32().Should().Be(4);
-        shown["post_preview_capture"].GetProperty("stage").GetProperty("walk").GetString().Should().Be("full");
+        shown["post_preview_capture"].GetProperty("stage").GetProperty("walkType").GetString().Should().Be("full");
     }
 
     [Fact]
@@ -445,7 +445,7 @@ public sealed class PipelinesVerbTests(ITestOutputHelper log)
 
         later.Exit.Should().Be(0, later.Error);
 
-        var kept = (await ReadAsync(host.Services, pipelineId)).Schedules.Single(schedule => schedule.Kind == WorkKind.PostFollowUpCapture);
+        var kept = (await ReadAsync(host.Services, pipelineId)).Schedules.Single(schedule => schedule.Type == WorkType.PostFollowUpCapture);
 
         (kept.Every, kept.Stage!.BatchSize, kept.Stage.GapMs, kept.Stage.Parallel).Should().Be((TimeSpan.FromMinutes(2), 30, 500, 3));
 
@@ -454,10 +454,10 @@ public sealed class PipelinesVerbTests(ITestOutputHelper log)
         cleared.Exit.Should().Be(0, cleared.Error);
         cleared.Error.Should().Contain("gap host pace");
 
-        var after = (await ReadAsync(host.Services, pipelineId)).Schedules.Single(schedule => schedule.Kind == WorkKind.PostFollowUpCapture);
+        var after = (await ReadAsync(host.Services, pipelineId)).Schedules.Single(schedule => schedule.Type == WorkType.PostFollowUpCapture);
 
         (after.Stage!.BatchSize, after.Stage.GapMs, after.Stage.Parallel).Should().Be((30, null, 3));
-        LastLine(cleared.Output).GetProperty("schedules").EnumerateArray().Single(item => item.GetProperty("kind").GetString() == "post_follow_up_capture")
+        LastLine(cleared.Output).GetProperty("schedules").EnumerateArray().Single(item => item.GetProperty("type").GetString() == "post_follow_up_capture")
             .GetProperty("stage").GetProperty("gapMs").GetString().Should().Be("host");
     }
 
@@ -520,14 +520,14 @@ public sealed class PipelinesVerbTests(ITestOutputHelper log)
         string id = pipelineId.ToString("D");
         await Run(host.Services, "run", "--pipeline", id, "--kind", "refresh");
         await Run(host.Services, "run", "--pipeline", id, "--kind", "capture");
-        await SqlAsync(host.Services, "UPDATE scfd.runs SET requests=7,bytes=1500 WHERE pipeline_id=@id AND kind='capture'", ("id", pipelineId));
-        await SqlAsync(host.Services, "UPDATE scfd.runs SET requests=3,bytes=2500000000 WHERE pipeline_id=@id AND kind='refresh'", ("id", pipelineId));
+        await SqlAsync(host.Services, "UPDATE scfd.runs SET requests=7,bytes=1500 WHERE pipeline_id=@id AND type='capture'", ("id", pipelineId));
+        await SqlAsync(host.Services, "UPDATE scfd.runs SET requests=3,bytes=2500000000 WHERE pipeline_id=@id AND type='refresh'", ("id", pipelineId));
         await SqlAsync(host.Services,
             """
-            INSERT INTO scfd.runs (id,pipeline_id,kind,trigger,scheduled_for,status,requests,bytes,queued_at,started_at,finished_at)
+            INSERT INTO scfd.runs (id,pipeline_id,type,trigger_type,scheduled_for,status,requests,bytes,queued_at,started_at,finished_at)
             SELECT gen_random_uuid(),pipeline_id,'check','manual',now()-interval '30 hours','completed',100,999999,
                 now()-interval '30 hours',now()-interval '30 hours',now()-interval '29 hours'
-            FROM scfd.runs WHERE pipeline_id=@id AND kind='capture'
+            FROM scfd.runs WHERE pipeline_id=@id AND type='capture'
             """, ("id", pipelineId));
         var before = DateTime.UtcNow;
 
@@ -548,7 +548,7 @@ public sealed class PipelinesVerbTests(ITestOutputHelper log)
         last.GetProperty("runs").GetInt64().Should().Be(2);
         last.GetProperty("requests").GetInt64().Should().Be(10);
         last.GetProperty("bytes").GetInt64().Should().Be(2_500_001_500L);
-        var kinds = last.GetProperty("byKind").EnumerateArray().ToDictionary(item => item.GetProperty("kind").GetString()!);
+        var kinds = last.GetProperty("byType").EnumerateArray().ToDictionary(item => item.GetProperty("type").GetString()!);
         kinds.Keys.Should().BeEquivalentTo(["capture", "refresh"]);
         kinds["capture"].GetProperty("runs").GetInt64().Should().Be(1);
         kinds["capture"].GetProperty("requests").GetInt64().Should().Be(7);
@@ -576,19 +576,19 @@ public sealed class PipelinesVerbTests(ITestOutputHelper log)
         var line = LastLine(show.Output);
         line.GetProperty("pipelineId").GetGuid().Should().Be(pipelineId);
         line.GetProperty("name").GetString().Should().Be(before.Name);
-        line.GetProperty("state").GetString().Should().Be("active");
+        line.GetProperty("status").GetString().Should().Be("active");
         line.GetProperty("limits").GetProperty("maxPages").GetInt32().Should().Be(7);
         line.GetProperty("limits").GetProperty("maxItems").GetInt32().Should().Be(before.Limits.MaxItems!.Value);
-        line.GetProperty("schedules").EnumerateArray().Select(item => item.GetProperty("kind").GetString())
-            .Should().BeEquivalentTo(before.Schedules.Select(schedule => System.Text.Json.JsonNamingPolicy.SnakeCaseLower.ConvertName(schedule.Kind.ToString())));
+        line.GetProperty("schedules").EnumerateArray().Select(item => item.GetProperty("type").GetString())
+            .Should().BeEquivalentTo(before.Schedules.Select(schedule => System.Text.Json.JsonNamingPolicy.SnakeCaseLower.ConvertName(schedule.Type.ToString())));
         var runs = line.GetProperty("runs").EnumerateArray().ToArray();
-        runs.Select(item => item.GetProperty("kind").GetString()).Should().Equal("capture", "refresh");
+        runs.Select(item => item.GetProperty("type").GetString()).Should().Equal("capture", "refresh");
         runs.Select(item => item.GetProperty("status").GetString()).Should().Equal("queued", "completed");
-        runs[1].GetProperty("completionReason").GetString().Should().Be("no_items", "a refresh of an empty frontier ends at once");
+        runs[1].GetProperty("completionReasonType").GetString().Should().Be("no_items", "a refresh of an empty frontier ends at once");
         runs[1].GetProperty("finishedAtUtc").ValueKind.Should().Be(JsonValueKind.String);
-        runs[0].GetProperty("completionReason").ValueKind.Should().Be(JsonValueKind.Null);
-        runs[0].EnumerateObject().Select(property => property.Name).Should().Equal("runId", "kind", "status", "fetchOutcome",
-            "completionReason", "requests", "bytes", "captured", "newPosts", "failed", "startedAtUtc", "finishedAtUtc");
+        runs[0].GetProperty("completionReasonType").ValueKind.Should().Be(JsonValueKind.Null);
+        runs[0].EnumerateObject().Select(property => property.Name).Should().Equal("runId", "type", "status", "fetchOutcomeType",
+            "completionReasonType", "requests", "bytes", "captured", "newPosts", "failed", "startedAtUtc", "finishedAtUtc");
         show.Output.Should().NotContain("http", "no scope URL or address is printed");
         LastLine(newest.Output).GetProperty("runs").GetArrayLength().Should().Be(1);
         LastLine(none.Output).GetProperty("runs").GetArrayLength().Should().Be(0);
@@ -644,7 +644,7 @@ public sealed class PipelinesVerbTests(ITestOutputHelper log)
         (cleared.GetProperty("after").GetInt32(), cleared.GetProperty("isFromDefault").GetBoolean()).Should().Be((10, true));
         fallback.Error.Should().Contain("turns its collecting schedules off after 10 failed runs in a row (host default); 0 so far");
         (await ScalarAsync<int?>(host.Services, "SELECT auto_off_after FROM scfd.pipelines WHERE id=@id", ("id", pipelineId))).Should().BeNull();
-        (await ReadAsync(host.Services, pipelineId)).Schedules.Should().OnlyContain(schedule => schedule.IsEnabled || schedule.Kind != WorkKind.Capture,
+        (await ReadAsync(host.Services, pipelineId)).Schedules.Should().OnlyContain(schedule => schedule.IsEnabled || schedule.Type != WorkType.Capture,
             "setting the count never turns a row off");
     }
 
@@ -677,7 +677,7 @@ public sealed class PipelinesVerbTests(ITestOutputHelper log)
 
         show.Exit.Should().Be(0, show.Error);
         var line = LastLine(show.Output);
-        line.EnumerateObject().Select(property => property.Name).Should().Equal("pipelineId", "name", "state", "pauseReason", "limits",
+        line.EnumerateObject().Select(property => property.Name).Should().Equal("pipelineId", "name", "status", "pauseReasonType", "limits",
             "schedules", "autoOff", "last24h", "runs");
         var autoOff = line.GetProperty("autoOff");
         (autoOff.GetProperty("after").GetInt32(), autoOff.GetProperty("isFromDefault").GetBoolean(), autoOff.GetProperty("failures").GetInt32())
@@ -704,8 +704,8 @@ public sealed class PipelinesVerbTests(ITestOutputHelper log)
 
         var shown = LastLine((await Run(host.Services, "show", "--pipeline", id)).Output).GetProperty("autoOff");
         var off = shown.GetProperty("off");
-        off.EnumerateObject().Select(property => property.Name).Should().Equal("atUtc", "runId", "failures", "reason");
-        (off.GetProperty("runId").GetGuid(), off.GetProperty("failures").GetInt32(), off.GetProperty("reason").GetString())
+        off.EnumerateObject().Select(property => property.Name).Should().Equal("atUtc", "runId", "failures", "reasonType");
+        (off.GetProperty("runId").GetGuid(), off.GetProperty("failures").GetInt32(), off.GetProperty("reasonType").GetString())
             .Should().Be((runId, 10, "blocked"));
         off.GetProperty("atUtc").ValueKind.Should().Be(JsonValueKind.String);
         shown.GetProperty("failures").GetInt32().Should().Be(1);
@@ -761,7 +761,7 @@ public sealed class PipelinesVerbTests(ITestOutputHelper log)
 
         cancel.Exit.Should().Be(0, cancel.Error);
         var line = LastLine(cancel.Output);
-        line.EnumerateObject().Select(property => property.Name).Should().Equal("runId", "pipelineId", "kind", "status", "previousStatus");
+        line.EnumerateObject().Select(property => property.Name).Should().Equal("runId", "pipelineId", "type", "status", "previousStatus");
         (line.GetProperty("status").GetString(), line.GetProperty("previousStatus").GetString(), line.GetProperty("pipelineId").GetGuid())
             .Should().Be(("cancelled", "queued", pipelineId));
         (await RunsAsync(host.Services, pipelineId)).Single().Status.Should().Be(RunStatus.Cancelled);
@@ -784,16 +784,16 @@ public sealed class PipelinesVerbTests(ITestOutputHelper log)
 
         pause.Exit.Should().Be(0, pause.Error);
         var paused = LastLine(pause.Output);
-        (paused.GetProperty("state").GetString(), paused.GetProperty("pauseReason").GetString()).Should().Be(("paused", "operator"));
-        (await ReadAsync(host.Services, pipelineId)).State.Should().Be(PipelineState.Paused);
+        (paused.GetProperty("status").GetString(), paused.GetProperty("pauseReasonType").GetString()).Should().Be(("paused", "operator"));
+        (await ReadAsync(host.Services, pipelineId)).Status.Should().Be(PipelineStatus.Paused);
 
         var resume = await Run(host.Services, "resume", "--pipeline", id);
 
         resume.Exit.Should().Be(0, resume.Error);
         var resumed = LastLine(resume.Output);
-        resumed.GetProperty("state").GetString().Should().Be("active");
-        resumed.GetProperty("pauseReason").ValueKind.Should().Be(JsonValueKind.Null);
-        (await ReadAsync(host.Services, pipelineId)).State.Should().Be(PipelineState.Active);
+        resumed.GetProperty("status").GetString().Should().Be("active");
+        resumed.GetProperty("pauseReasonType").ValueKind.Should().Be(JsonValueKind.Null);
+        (await ReadAsync(host.Services, pipelineId)).Status.Should().Be(PipelineStatus.Active);
 
         var unknown = await Run(host.Services, "pause", "--pipeline", Guid.NewGuid().ToString("D"));
 
@@ -821,9 +821,9 @@ public sealed class PipelinesVerbTests(ITestOutputHelper log)
         var runs = LastLine(all.Output).GetProperty("runs").EnumerateArray().ToArray();
         runs.Select(run => run.GetProperty("runId").GetGuid()).Should().Equal([check, capture], "oldest first, and the finished refresh is not listed");
         runs.Should().NotContain(run => run.GetProperty("runId").GetGuid() == finished);
-        runs[0].EnumerateObject().Select(property => property.Name).Should().Equal("runId", "pipelineId", "kind", "status", "trigger",
+        runs[0].EnumerateObject().Select(property => property.Name).Should().Equal("runId", "pipelineId", "type", "status", "triggerType",
             "queuedAtUtc", "startedAtUtc", "age");
-        (runs[0].GetProperty("kind").GetString(), runs[0].GetProperty("status").GetString(), runs[0].GetProperty("trigger").GetString())
+        (runs[0].GetProperty("type").GetString(), runs[0].GetProperty("status").GetString(), runs[0].GetProperty("triggerType").GetString())
             .Should().Be(("check", "running", "manual"));
         runs[0].GetProperty("age").GetString().Should().StartWith("2h");
         all.Error.Should().Contain("2 active run(s)");
@@ -843,18 +843,18 @@ public sealed class PipelinesVerbTests(ITestOutputHelper log)
         var lane = LastLine(open.Output).GetProperty("hosts").EnumerateArray()
             .Single(item => item.GetProperty("host").GetString() == "www.afisha.uz");
         lane.EnumerateObject().Select(property => property.Name).Should().Equal("host", "lane", "isPaused", "pausedUntilUtc",
-            "consecutiveFailures", "lastChallengeKind", "hostPausedUntilUtc", "retryAfterUntilUtc", "pauseReason", "queued", "running");
+            "consecutiveFailures", "lastChallengeType", "hostPausedUntilUtc", "retryAfterUntilUtc", "pauseReasonType", "queued", "running");
         lane.GetProperty("isPaused").GetBoolean().Should().BeFalse();
         lane.GetProperty("queued").GetInt32().Should().BeGreaterThan(0, "the queued capture run waits on the lane");
 
         await SqlAsync(host.Services,
-            "UPDATE scfd.host_lane SET paused_until=now()+interval '2 hours',consecutive_failures=3,last_challenge_kind='WaitingRoom' WHERE host_key='www.afisha.uz'");
+            "UPDATE scfd.host_lane SET paused_until=now()+interval '2 hours',consecutive_failures=3,last_challenge_type='WaitingRoom' WHERE host_key='www.afisha.uz'");
         var paused = await Run(host.Services, "hosts");
 
         paused.Exit.Should().Be(0, paused.Error);
         var row = LastLine(paused.Output).GetProperty("hosts").EnumerateArray()
             .First(item => item.GetProperty("host").GetString() == "www.afisha.uz");
-        (row.GetProperty("isPaused").GetBoolean(), row.GetProperty("consecutiveFailures").GetInt32(), row.GetProperty("lastChallengeKind").GetString())
+        (row.GetProperty("isPaused").GetBoolean(), row.GetProperty("consecutiveFailures").GetInt32(), row.GetProperty("lastChallengeType").GetString())
             .Should().Be((true, 3, "WaitingRoom"));
         row.GetProperty("pausedUntilUtc").ValueKind.Should().Be(JsonValueKind.String);
         paused.Error.Should().Contain("www.afisha.uz/").And.Contain("paused until").And.Contain("3 failure(s) in a row, last challenge WaitingRoom");
@@ -870,7 +870,7 @@ public sealed class PipelinesVerbTests(ITestOutputHelper log)
         // one queued item is copied into the process lane those items use, under the copied run: the claim judges the run's kind.
         (await SqlAsync(host.Services, """
             INSERT INTO scfd.runs
-            SELECT (jsonb_populate_record(r, jsonb_build_object('id', @processing::uuid, 'kind', 'post_content_processing'))).*
+            SELECT (jsonb_populate_record(r, jsonb_build_object('id', @processing::uuid, 'type', 'post_content_processing'))).*
             FROM scfd.runs r WHERE r.id=(SELECT run_id FROM scfd.work_item WHERE host_key='www.afisha.uz' AND state='queued' LIMIT 1);
             INSERT INTO scfd.host_lane(host_key,lane) VALUES('www.afisha.uz','process') ON CONFLICT DO NOTHING;
             INSERT INTO scfd.work_item(id,run_id,pipeline_id,host_key,step,lane,target,due_at,not_before,created_at)
@@ -884,10 +884,10 @@ public sealed class PipelinesVerbTests(ITestOutputHelper log)
 
         paused.Exit.Should().Be(0, paused.Error);
         var (row, process) = AfishaLanes(paused.Output);
-        (row.GetProperty("isPaused").GetBoolean(), row.GetProperty("pauseReason").GetString()).Should().Be((true, "challenge"));
+        (row.GetProperty("isPaused").GetBoolean(), row.GetProperty("pauseReasonType").GetString()).Should().Be((true, "challenge"));
         row.GetProperty("hostPausedUntilUtc").ValueKind.Should().Be(JsonValueKind.String);
         row.GetProperty("pausedUntilUtc").ValueKind.Should().Be(JsonValueKind.Null, "the lane itself is not paused");
-        (process.GetProperty("isPaused").GetBoolean(), process.GetProperty("pauseReason").GetString())
+        (process.GetProperty("isPaused").GetBoolean(), process.GetProperty("pauseReasonType").GetString())
             .Should().Be((false, "challenge"), "the claim skips the host's pause for Post Content Processing, and the row still shows it");
         process.GetProperty("hostPausedUntilUtc").ValueKind.Should().Be(JsonValueKind.String);
         paused.Error.Should().Contain("www.afisha.uz paused until").And.Contain("by the host's pause (challenge), every lane but process");
@@ -960,7 +960,7 @@ public sealed class PipelinesVerbTests(ITestOutputHelper log)
             INSERT INTO scfd.host_lane(host_key,lane) VALUES('www.afisha.uz','process') ON CONFLICT DO NOTHING;
             UPDATE scfd.work_item SET lane='process',state='done',finished_at=now(),lease_owner=NULL,lease_until=NULL WHERE host_key='www.afisha.uz';
             INSERT INTO scfd.runs
-            SELECT (jsonb_populate_record(r, jsonb_build_object('id', @processing::uuid, 'kind', 'post_content_processing'))).*
+            SELECT (jsonb_populate_record(r, jsonb_build_object('id', @processing::uuid, 'type', 'post_content_processing'))).*
             FROM scfd.runs r WHERE r.id=(SELECT run_id FROM scfd.work_item WHERE host_key='www.afisha.uz' LIMIT 1);
             INSERT INTO scfd.work_item(id,run_id,pipeline_id,host_key,step,lane,target,due_at,not_before,created_at)
             SELECT gen_random_uuid(),@processing,pipeline_id,host_key,'process','process',target,now(),now(),now()
@@ -975,7 +975,7 @@ public sealed class PipelinesVerbTests(ITestOutputHelper log)
         paused.Exit.Should().Be(0, paused.Error);
         var row = LastLine(paused.Output).GetProperty("hosts").EnumerateArray()
             .Single(item => item.GetProperty("host").GetString() == "www.afisha.uz" && item.GetProperty("lane").GetString() == "process");
-        (row.GetProperty("isPaused").GetBoolean(), row.GetProperty("pauseReason").GetString()).Should().Be((false, "challenge"),
+        (row.GetProperty("isPaused").GetBoolean(), row.GetProperty("pauseReasonType").GetString()).Should().Be((false, "challenge"),
             "the claim takes the queued Post Content Processing item past the host's pause, and finished items are never claimed");
         paused.Error.Should().NotContain("by the host's pause (challenge)");
     }
@@ -987,7 +987,7 @@ public sealed class PipelinesVerbTests(ITestOutputHelper log)
         var pipelineId = await PipelineAsync(host.Services);
         await Run(host.Services, "run", "--pipeline", pipelineId.ToString("D"));
         await SqlAsync(host.Services, """
-            UPDATE scfd.host_lane SET paused_until=now()+interval '2 hours',consecutive_failures=3,last_challenge_kind='WaitingRoom' WHERE host_key='www.afisha.uz';
+            UPDATE scfd.host_lane SET paused_until=now()+interval '2 hours',consecutive_failures=3,last_challenge_type='WaitingRoom' WHERE host_key='www.afisha.uz';
             UPDATE scfd.host_state SET paused_until=now()+interval '2 hours',pause_reason='Challenge',retry_after_until=now()+interval '10 minutes'
             WHERE host_key='www.afisha.uz'
             """);
@@ -1004,11 +1004,11 @@ public sealed class PipelinesVerbTests(ITestOutputHelper log)
         var lane = before.GetProperty("lanes").EnumerateArray().First();
         var name = lane.GetProperty("lane").GetString();
         lane.GetProperty("pausedUntilUtc").ValueKind.Should().Be(JsonValueKind.String);
-        (lane.GetProperty("consecutiveFailures").GetInt32(), lane.GetProperty("lastChallengeKind").GetString()).Should().Be((3, "WaitingRoom"));
-        (before.GetProperty("hostPausedUntilUtc").ValueKind, before.GetProperty("retryAfterUntilUtc").ValueKind, before.GetProperty("pauseReason").GetString())
+        (lane.GetProperty("consecutiveFailures").GetInt32(), lane.GetProperty("lastChallengeType").GetString()).Should().Be((3, "WaitingRoom"));
+        (before.GetProperty("hostPausedUntilUtc").ValueKind, before.GetProperty("retryAfterUntilUtc").ValueKind, before.GetProperty("pauseReasonType").GetString())
             .Should().Be((JsonValueKind.String, JsonValueKind.String, "challenge"));
         line.GetProperty("cleared").EnumerateArray().Select(item => item.GetString()).Should()
-            .Contain([$"{name}.pausedUntilUtc", $"{name}.consecutiveFailures", "hostPausedUntilUtc", "retryAfterUntilUtc", "pauseReason"]);
+            .Contain([$"{name}.pausedUntilUtc", $"{name}.consecutiveFailures", "hostPausedUntilUtc", "retryAfterUntilUtc", "pauseReasonType"]);
         lifted.Error.Should().Contain($"www.afisha.uz/{name}: cleared the lane's pause until")
             .And.Contain("and 3 failure(s) in a row (last challenge WaitingRoom, kept)")
             .And.Contain("www.afisha.uz: cleared the host's pause until")
@@ -1082,7 +1082,7 @@ public sealed class PipelinesVerbTests(ITestOutputHelper log)
         (line.GetProperty("lane").GetString(), line.GetProperty("wasPaused").GetBoolean()).Should().Be((lane, true));
         line.GetProperty("before").GetProperty("lanes").EnumerateArray().Select(item => item.GetProperty("lane").GetString()).Should().Equal(lane);
         line.GetProperty("cleared").EnumerateArray().Select(item => item.GetString()).Should()
-            .Equal($"{lane}.pausedUntilUtc", $"{lane}.consecutiveFailures", "hostPausedUntilUtc", "pauseReason");
+            .Equal($"{lane}.pausedUntilUtc", $"{lane}.consecutiveFailures", "hostPausedUntilUtc", "pauseReasonType");
         one.Error.Should().Contain($"www.afisha.uz: pause lifted on lane {lane} and the host");
         var rows = LastLine((await Run(host.Services, "hosts")).Output).GetProperty("hosts").EnumerateArray()
             .Where(item => item.GetProperty("host").GetString() == "www.afisha.uz").ToDictionary(item => item.GetProperty("lane").GetString()!);
@@ -1109,10 +1109,10 @@ public sealed class PipelinesVerbTests(ITestOutputHelper log)
 
         cron.Exit.Should().Be(0, cron.Error);
         cron.Error.Should().Contain("check of pipeline").And.Contain("runs on cron '0 1,7,13,19 * * *' in Asia/Tashkent");
-        var printed = LastLine(cron.Output).GetProperty("schedules").EnumerateArray().Single(item => item.GetProperty("kind").GetString() == "check");
-        printed.EnumerateObject().Select(property => property.Name).Should().Equal("kind", "mode", "every", "cron", "timeZone", "isEnabled",
+        var printed = LastLine(cron.Output).GetProperty("schedules").EnumerateArray().Single(item => item.GetProperty("type").GetString() == "check");
+        printed.EnumerateObject().Select(property => property.Name).Should().Equal("type", "modeType", "every", "cron", "timeZone", "isEnabled",
             "nextDueAtUtc", "stage");
-        (printed.GetProperty("mode").GetString(), printed.GetProperty("cron").GetString(), printed.GetProperty("timeZone").GetString())
+        (printed.GetProperty("modeType").GetString(), printed.GetProperty("cron").GetString(), printed.GetProperty("timeZone").GetString())
             .Should().Be(("cron", "0 1,7,13,19 * * *", "Asia/Tashkent"));
         printed.GetProperty("every").ValueKind.Should().Be(JsonValueKind.Null);
 
@@ -1120,24 +1120,24 @@ public sealed class PipelinesVerbTests(ITestOutputHelper log)
 
         off.Exit.Should().Be(0, off.Error);
         off.Error.Should().Contain("runs on cron '0 1,7,13,19 * * *' in Asia/Tashkent, off");
-        var stored = (await ReadAsync(host.Services, pipelineId)).Schedules.Single(schedule => schedule.Kind == WorkKind.Check);
-        (stored.Mode, stored.Cron, stored.TimeZone, stored.Every, stored.IsEnabled)
-            .Should().Be((ScheduleMode.Cron, "0 1,7,13,19 * * *", "Asia/Tashkent", (TimeSpan?)null, false), "--off alone keeps the cron and its zone");
+        var stored = (await ReadAsync(host.Services, pipelineId)).Schedules.Single(schedule => schedule.Type == WorkType.Check);
+        (stored.ModeType, stored.Cron, stored.TimeZone, stored.Every, stored.IsEnabled)
+            .Should().Be((ScheduleModeType.Cron, "0 1,7,13,19 * * *", "Asia/Tashkent", (TimeSpan?)null, false), "--off alone keeps the cron and its zone");
 
         var on = await Run(host.Services, "schedule", "--pipeline", id, "--kind", "check", "--on");
 
         on.Exit.Should().Be(0, on.Error);
         var after = await ReadAsync(host.Services, pipelineId);
-        var check = after.Schedules.Single(schedule => schedule.Kind == WorkKind.Check);
-        (check.Mode, check.Cron, check.TimeZone, check.IsEnabled).Should().Be((ScheduleMode.Cron, "0 1,7,13,19 * * *", "Asia/Tashkent", true));
+        var check = after.Schedules.Single(schedule => schedule.Type == WorkType.Check);
+        (check.ModeType, check.Cron, check.TimeZone, check.IsEnabled).Should().Be((ScheduleModeType.Cron, "0 1,7,13,19 * * *", "Asia/Tashkent", true));
         check.NextDueAtUtc.Should().BeNull("a cadence change clears the slot until the scheduler's next tick");
-        after.Schedules.Where(schedule => schedule.Kind != WorkKind.Check).Should()
-            .BeEquivalentTo(before.Schedules.Where(schedule => schedule.Kind != WorkKind.Check), "the other rows stay as stored");
+        after.Schedules.Where(schedule => schedule.Type != WorkType.Check).Should()
+            .BeEquivalentTo(before.Schedules.Where(schedule => schedule.Type != WorkType.Check), "the other rows stay as stored");
 
         var tick = DateTimeOffset.UtcNow;
         await using (var scope = host.Services.CreateAsyncScope())
             await scope.ServiceProvider.GetRequiredService<ScfdEngine>().QueueDueAsync();
-        var ticked = (await ReadAsync(host.Services, pipelineId)).Schedules.Single(schedule => schedule.Kind == WorkKind.Check);
+        var ticked = (await ReadAsync(host.Services, pipelineId)).Schedules.Single(schedule => schedule.Type == WorkType.Check);
 
         ticked.NextDueAtUtc.Should().NotBeNull("the scheduler's tick sets the cleared slot from the cron and its zone");
         ticked.NextDueAtUtc!.Value.Should().BeOnOrAfter(tick.AddSeconds(-1));
@@ -1156,12 +1156,12 @@ public sealed class PipelinesVerbTests(ITestOutputHelper log)
 
         off.Exit.Should().Be(0, off.Error);
         off.Error.Should().Contain("runs every 2h30m, off");
-        var check = (await ReadAsync(host.Services, pipelineId)).Schedules.Single(schedule => schedule.Kind == WorkKind.Check);
-        (check.Mode, check.Every, check.IsEnabled).Should().Be((ScheduleMode.Interval, (TimeSpan?)TimeSpan.FromMinutes(150), false));
+        var check = (await ReadAsync(host.Services, pipelineId)).Schedules.Single(schedule => schedule.Type == WorkType.Check);
+        (check.ModeType, check.Every, check.IsEnabled).Should().Be((ScheduleModeType.Interval, (TimeSpan?)TimeSpan.FromMinutes(150), false));
         missing.Exit.Should().Be(1);
         missing.Error.Should().Contain("pipelines schedule:").And.Contain("has no refresh schedule").And.Contain("--every or --cron");
         missing.Output.Should().BeEmpty();
-        (await ReadAsync(host.Services, pipelineId)).Schedules.Should().NotContain(schedule => schedule.Kind == WorkKind.Refresh);
+        (await ReadAsync(host.Services, pipelineId)).Schedules.Should().NotContain(schedule => schedule.Type == WorkType.Refresh);
     }
 
     [Fact]
@@ -1171,7 +1171,7 @@ public sealed class PipelinesVerbTests(ITestOutputHelper log)
         var pipelineId = await PipelineAsync(host.Services, "--schedules");
         string id = pipelineId.ToString("D");
         await Run(host.Services, "schedule", "--pipeline", id, "--kind", "capture", "--off");
-        string zone = (await ReadAsync(host.Services, pipelineId)).Schedules.Single(schedule => schedule.Kind == WorkKind.Capture).TimeZone;
+        string zone = (await ReadAsync(host.Services, pipelineId)).Schedules.Single(schedule => schedule.Type == WorkType.Capture).TimeZone;
 
         var capture = await Run(host.Services, "schedule", "--pipeline", id, "--kind", "capture", "--cron", "0 */6 * * *", "--off");
         var stage = await Run(host.Services, "schedule", "--pipeline", id, "--kind", "post_preview_capture", "--cron", "30 2 * * *", "--tz", "UTC");
@@ -1179,11 +1179,11 @@ public sealed class PipelinesVerbTests(ITestOutputHelper log)
         capture.Exit.Should().Be(0, capture.Error);
         stage.Exit.Should().Be(0, stage.Error);
         var after = await ReadAsync(host.Services, pipelineId);
-        var row = after.Schedules.Single(schedule => schedule.Kind == WorkKind.Capture);
-        (row.Mode, row.Cron, row.IsEnabled).Should().Be((ScheduleMode.Cron, "0 */6 * * *", false));
+        var row = after.Schedules.Single(schedule => schedule.Type == WorkType.Capture);
+        (row.ModeType, row.Cron, row.IsEnabled).Should().Be((ScheduleModeType.Cron, "0 */6 * * *", false));
         row.TimeZone.Should().Be(zone, "a cron with no --tz reads in the row's stored zone");
-        var preview = after.Schedules.Single(schedule => schedule.Kind == WorkKind.PostPreviewCapture);
-        (preview.Mode, preview.Cron, preview.TimeZone, preview.IsEnabled).Should().Be((ScheduleMode.Cron, "30 2 * * *", "UTC", true));
+        var preview = after.Schedules.Single(schedule => schedule.Type == WorkType.PostPreviewCapture);
+        (preview.ModeType, preview.Cron, preview.TimeZone, preview.IsEnabled).Should().Be((ScheduleModeType.Cron, "30 2 * * *", "UTC", true));
         preview.Stage.Should().NotBeNull("a stage row keeps its settings");
     }
 
@@ -1240,11 +1240,11 @@ public sealed class PipelinesVerbTests(ITestOutputHelper log)
     [InlineData("run --pipeline 5b1f3a52-6f5e-4c3e-9c0f-0d6e4a1f7a11 --pipeline 5b1f3a52-6f5e-4c3e-9c0f-0d6e4a1f7a11")]
     [InlineData("run --pipeline 5b1f3a52-6f5e-4c3e-9c0f-0d6e4a1f7a11 --ms 5000")]
     [InlineData("pace")]
-    [InlineData("pace --source site/www.afisha.uz")]
+    [InlineData("pace --source page/www.afisha.uz")]
     [InlineData("pace --ms 15000")]
-    [InlineData("pace --source site/www.afisha.uz --ms fast")]
-    [InlineData("pace --source site/www.afisha.uz --ms -5")]
-    [InlineData("pace --source site/www.afisha.uz --ms 15000 --kind capture")]
+    [InlineData("pace --source page/www.afisha.uz --ms fast")]
+    [InlineData("pace --source page/www.afisha.uz --ms -5")]
+    [InlineData("pace --source page/www.afisha.uz --ms 15000 --kind capture")]
     [InlineData("schedule --pipeline 5b1f3a52-6f5e-4c3e-9c0f-0d6e4a1f7a11 --every 1h")]
     [InlineData("schedule --pipeline 5b1f3a52-6f5e-4c3e-9c0f-0d6e4a1f7a11 --kind capture")]
     [InlineData("schedule --pipeline 5b1f3a52-6f5e-4c3e-9c0f-0d6e4a1f7a11 --kind capture --every soon")]
@@ -1364,11 +1364,11 @@ public sealed class PipelinesVerbTests(ITestOutputHelper log)
             [
                 .. original.Schedules.Select(schedule => new ScheduleDeclaration
                 {
-                    Kind = schedule.Kind, Mode = schedule.Mode, Every = schedule.Every, MaxEvery = schedule.MaxEvery, Cron = schedule.Cron,
+                    Type = schedule.Type, ModeType = schedule.ModeType, Every = schedule.Every, MaxEvery = schedule.MaxEvery, Cron = schedule.Cron,
                     TimeZone = schedule.TimeZone, Window = schedule.Window, IsEnabled = schedule.IsEnabled,
                     Stage = schedule.Stage,
                 }),
-                new() { Kind = WorkKind.PostFollowUpCapture, Mode = ScheduleMode.Interval, Every = TimeSpan.FromMinutes(30), IsEnabled = false, Stage = new() { BatchSize = 17 } },
+                new() { Type = WorkType.PostFollowUpCapture, ModeType = ScheduleModeType.Interval, Every = TimeSpan.FromMinutes(30), IsEnabled = false, Stage = new() { BatchSize = 17 } },
             ],
             Limits = new() { MaxPages = 7 },
         }));

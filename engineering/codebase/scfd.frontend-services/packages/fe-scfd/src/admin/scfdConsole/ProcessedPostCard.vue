@@ -11,7 +11,7 @@ import {
   type PostSourceProcessedPostModel,
   SubjectType,
   ExtractionStatus,
-  ExtractionUseCase,
+  ExtractionUseCaseType,
 } from '../../contracts';
 import { eventKindIconOf } from './EventKindIcons';
 import PillIcon from './PillIcon.vue';
@@ -35,19 +35,19 @@ const props = defineProps<{
 
 const tags = computed(() => props.post.tags);
 const extraction = computed(() => props.post.extraction);
-const formatIcon = computed(() => eventKindIconOf(extraction.value?.event?.format));
+const formatIcon = computed(() => eventKindIconOf(extraction.value?.event?.formatType));
 const flags = computed(() => unsureFlags(tags.value, extraction.value));
 const flagNames = computed(() => flags.value.map((flag) => flag.field).join(', '));
 const listing = computed<ListingCardSummary | undefined>(() => {
   const value = extraction.value?.status === ExtractionStatus.Done ? extraction.value.listing : undefined;
-  if (!value && tags.value.subjectType !== SubjectType.Listing && props.post.kind !== SubjectType.Listing)
+  if (!value && tags.value.subjectType !== SubjectType.Listing && props.post.type !== SubjectType.Listing)
     return undefined;
   return {
-    propertyKind: value?.propertyKind,
+    propertyType: value?.propertyType,
     space: value?.space,
-    transaction: value?.offerType,
+    transactionType: value?.offerType,
     price: value?.price,
-    period: value?.price?.label,
+    periodType: value?.price?.label,
     rooms: value?.rooms,
     totalAreaM2: value?.areaM2,
     floor: value?.floor,
@@ -60,7 +60,7 @@ const listing = computed<ListingCardSummary | undefined>(() => {
 /** Whether the extraction has a role, a failed status or unsure flags to note above the summary. */
 const hasNotes = computed(() => {
   const value = extraction.value;
-  return !!value && (!!value.role || value.status !== ExtractionStatus.Done || flags.value.length > 0);
+  return !!value && (!!value.roleType || value.status !== ExtractionStatus.Done || flags.value.length > 0);
 });
 const summary = computed(() => {
   const value = extraction.value;
@@ -72,7 +72,7 @@ const place = computed(
   () => ({ kind: PlaceKind.Source, id: props.source.postSourceId, processed: props.post.postId }) as const,
 );
 const extractionLabel = computed(() =>
-  extraction.value?.useCase === ExtractionUseCase.ExtractListing ? 'Listing extraction' : 'Event extraction',
+  extraction.value?.useCaseType === ExtractionUseCaseType.ExtractListing ? 'Listing extraction' : 'Event extraction',
 );
 
 /** The glyph in front of each summary line; the dates and the place draw their own icons. */
@@ -93,7 +93,7 @@ const WrappingLines: readonly LineKey[] = [LineKey.Dates, LineKey.Languages];
     <ProcessedPostHeader :source="props.source" :post="props.post" :to="place" :listing="listing">
       <template v-if="listing" #listingStatus>
         <li v-if="extraction && extraction.status !== ExtractionStatus.Done" class="flex">
-          <Tooltip :content="extraction.error ?? extraction.status" :open-delay="150">
+          <Tooltip :content="extraction.errorType ?? extraction.status" :open-delay="150">
             <InertPill :variant="InertPillVariant.Tint" :size="Size.Md" class="shrink-0" v-bind="{ tabindex: 0 }">
               {{ extraction.status }}
             </InertPill>
@@ -123,12 +123,12 @@ const WrappingLines: readonly LineKey[] = [LineKey.Dates, LineKey.Languages];
         v-if="hasNotes"
         class="flex flex-wrap items-center gap-x-1.5 gap-y-1 text-xs font-semibold text-muted-foreground"
       >
-        <span v-if="extraction.role">{{ extraction.role }}</span>
+        <span v-if="extraction.roleType">{{ extraction.roleType }}</span>
         <template v-if="extraction.status !== ExtractionStatus.Done">
           <InertPill :variant="InertPillVariant.Warning" :size="Size.Md" is-outlined class="shrink-0">
             {{ extraction.status.toLowerCase() }}
           </InertPill>
-          <span v-if="extraction.error" class="font-normal">{{ extraction.error }}</span>
+          <span v-if="extraction.errorType" class="font-normal">{{ extraction.errorType }}</span>
         </template>
         <Tooltip v-if="flags.length" :open-delay="150" :placement="ExtendedPlacement.TopEnd">
           <InertPill

@@ -34,10 +34,10 @@ import {
   RegistrationRouteConstants,
   CatalogPostSourceState,
   CatalogPostSourceKind,
-  WorkKind,
+  WorkType,
   StageMode,
   AttentionSeverity,
-  PostSourceReadiness,
+  PostSourceReadinessType,
 } from '../contracts';
 import { createSubjectsClient, type SubjectsClient } from './CreateSubjectsClient';
 import {
@@ -49,7 +49,7 @@ import {
 import type { ScheduleModel } from '../contracts/PipelineModel';
 import type { PostSourceImagePolicy, PostSourceImagePreset } from '../contracts/PostSourceImagePolicy';
 import {
-  type DiscoveryState,
+  type DiscoveryStatus,
   type PipelineDiscoveryModel,
   type PipelineStageModel,
   type RunAttemptModel,
@@ -111,7 +111,7 @@ export interface PipelineStagesClient {
     pipelineId: string,
     offset: number,
     limit: number,
-    state?: DiscoveryState,
+    status?: DiscoveryStatus,
     signal?: AbortSignal,
   ): Promise<Result<readonly PipelineDiscoveryModel[], ApiFailure>>;
   run(runId: string, signal?: AbortSignal): Promise<Result<RunModel, ApiFailure>>;
@@ -150,7 +150,7 @@ export interface ScfdClient extends RegistryClient {
   ): Promise<Result<PipelineModel, ApiFailure>>;
   setPipelinePaused(id: string, paused: boolean, signal?: AbortSignal): Promise<Result<PipelineModel, ApiFailure>>;
   updatePipeline(id: string, body: PipelineUpdate, signal?: AbortSignal): Promise<Result<PipelineModel, ApiFailure>>;
-  startRun(pipelineId: string, kind?: WorkKind, signal?: AbortSignal): Promise<Result<RunModel, ApiFailure>>;
+  startRun(pipelineId: string, kind?: WorkType, signal?: AbortSignal): Promise<Result<RunModel, ApiFailure>>;
   cancelRun(id: string, signal?: AbortSignal): Promise<Result<RunModel, ApiFailure>>;
   listRuns(pipelineId: string, signal?: AbortSignal): Promise<Result<readonly RunModel[], ApiFailure>>;
   /**
@@ -198,7 +198,7 @@ export interface ScfdClient extends RegistryClient {
     isTurnedOn: boolean,
     signal?: AbortSignal,
   ): Promise<Result<CatalogPostSourceModel, ApiFailure>>;
-  /** Updates a source. When both model processing fields are supplied, `modelProcessing` governs and `isAiAllowed` must agree. */
+  /** Updates a source. When both model processing fields are supplied, `modelProcessingModeType` governs and `isAiAllowed` must agree. */
   updatePostSource(
     postSourceId: string,
     body: PostSourceUpdate,
@@ -314,7 +314,7 @@ function postSourceOverviews(value: unknown): Result<readonly PostSourceOverview
         typeof row === 'object' &&
         typeof row.postSourceId === 'string' &&
         typeof row.name === 'string' &&
-        typeof row.state === 'string' &&
+        typeof row.status === 'string' &&
         Array.isArray(row.newPostsDaily) &&
         Array.isArray(row.sections) &&
         row.health !== null &&
@@ -334,8 +334,8 @@ function isCatalogEntry(value: unknown): value is CatalogPostSourceModel {
     typeof row === 'object' &&
     typeof row.key === 'string' &&
     typeof row.name === 'string' &&
-    (Object.values(CatalogPostSourceState) as readonly unknown[]).includes(row.state) &&
-    (Object.values(CatalogPostSourceKind) as readonly unknown[]).includes(row.kind) &&
+    (Object.values(CatalogPostSourceState) as readonly unknown[]).includes(row.status) &&
+    (Object.values(CatalogPostSourceKind) as readonly unknown[]).includes(row.type) &&
     typeof row.channels === 'number' &&
     Array.isArray(row.hosts) &&
     Array.isArray(row.postSources)
@@ -362,13 +362,13 @@ function postSourceCapabilities(value: unknown): Result<PostSourceCapabilitiesMo
     return ResultExtensions.fail(ApiFailureFactory.create('protocol'));
   const row = value as Partial<PostSourceCapabilitiesModel>;
   const configuration = row.configuration;
-  const kinds: readonly unknown[] = Object.values(WorkKind);
+  const kinds: readonly unknown[] = Object.values(WorkType);
   return typeof row.postSourceId === 'string' &&
-    Array.isArray(row.workKinds) &&
-    row.workKinds.every((kind) => kinds.includes(kind)) &&
+    Array.isArray(row.workTypes) &&
+    row.workTypes.every((kind) => kinds.includes(kind)) &&
     configuration &&
     typeof configuration.displayName === 'string' &&
-    (Object.values(PostSourceReadiness) as unknown[]).includes(configuration.readiness) &&
+    (Object.values(PostSourceReadinessType) as unknown[]).includes(configuration.readinessType) &&
     configuration.scopeSchema &&
     typeof configuration.scopeSchema === 'object' &&
     !Array.isArray(configuration.scopeSchema)
@@ -510,8 +510,8 @@ function postSourceSummary(value: unknown): Result<PostSourceSummaryModel, ApiFa
         section.stages.every(
           (stage) =>
             isObject(stage) &&
-            stageKinds.includes(stage.kind) &&
-            (stage.mode === StageMode.Scheduled || stage.mode === StageMode.OnDemand) &&
+            stageKinds.includes(stage.type) &&
+            (stage.modeType === StageMode.Scheduled || stage.modeType === StageMode.OnDemand) &&
             typeof stage.isOverdue === 'boolean' &&
             (stage.lastRun === undefined || isObject(stage.lastRun)) &&
             (stage.activeRun === undefined || isObject(stage.activeRun)),
@@ -521,8 +521,8 @@ function postSourceSummary(value: unknown): Result<PostSourceSummaryModel, ApiFa
     summary.attention.every(
       (row) =>
         isObject(row) &&
-        typeof row.kind === 'string' &&
-        (row.severity === AttentionSeverity.Warning || row.severity === AttentionSeverity.Danger),
+        typeof row.type === 'string' &&
+        (row.severityLevel === AttentionSeverity.Warning || row.severityLevel === AttentionSeverity.Danger),
     ) &&
     Array.isArray(summary.days) &&
     summary.days.every((day) => isObject(day) && typeof day.day === 'string');
@@ -579,9 +579,9 @@ export function createScfdClient(options: RegistryClientOptions = {}): ScfdClien
               ? ResultExtensions.ok(value)
               : ResultExtensions.fail(ApiFailureFactory.create('protocol')),
         }),
-      discoveries: (id, offset, limit, state, signal) =>
+      discoveries: (id, offset, limit, status, signal) =>
         api.get(ScfdRoute.pipelinesDiscoveries(id), {
-          query: { offset: String(offset), limit: String(limit), ...(state === undefined ? {} : { state }) },
+          query: { offset: String(offset), limit: String(limit), ...(status === undefined ? {} : { status }) },
           ...signalOf(signal),
           decode: list<PipelineDiscoveryModel>,
         }),
@@ -624,9 +624,9 @@ export function createScfdClient(options: RegistryClientOptions = {}): ScfdClien
         ...signalOf(signal),
         decode: objectWhere<PipelineModel>(hasPipelineShape),
       }),
-    startRun: (pipelineId, kind = WorkKind.Capture, signal) =>
+    startRun: (pipelineId, kind = WorkType.Capture, signal) =>
       api.post(RegistrationRouteConstants.runs, {
-        body: { pipelineId, kind },
+        body: { pipelineId, type: kind },
         ...signalOf(signal),
         decode: objectWhere<RunModel>(hasRunShape),
       }),

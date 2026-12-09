@@ -10,6 +10,6 @@ public interface IProcessingBudget
     /// <see cref="ProcessingBudgetOptions.RefreshInterval"/>.</summary>
     /// <param name="cancellationToken">The token that cancels the call.</param>
     /// <returns>The reading; never a failure. A log that cannot be read keeps the last good reading, or with none fails
-    /// closed at <see cref="BudgetState.Hard"/> (<see cref="BudgetReading.HasReadFailed"/>).</returns>
+    /// closed at <see cref="BudgetStatus.Hard"/> (<see cref="BudgetReading.HasReadFailed"/>).</returns>
     Task<BudgetReading> ReadAsync(CancellationToken cancellationToken = default);
 }

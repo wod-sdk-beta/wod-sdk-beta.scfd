@@ -9,8 +9,8 @@ import {
   RunStatus,
   PostSourceFamily,
   AttentionKind,
-  FetchOutcome,
-  RunReason,
+  FetchOutcomeType,
+  RunReasonType,
 } from '../../contracts';
 
 import {
@@ -461,10 +461,10 @@ function codeWords(code: string) {
 }
 
 /** Why a run stopped, in words: `5-page limit`. */
-export function reasonWords(reason?: RunReason, maxPages?: number) {
+export function reasonWords(reason?: RunReasonType, maxPages?: number) {
   if (!reason) return undefined;
-  if (reason === RunReason.PageLimit) return maxPages ? `${maxPages}-page limit` : 'page limit';
-  if (reason === RunReason.Exhausted) return undefined;
+  if (reason === RunReasonType.PageLimit) return maxPages ? `${maxPages}-page limit` : 'page limit';
+  if (reason === RunReasonType.Exhausted) return undefined;
   return codeWords(reason);
 }
 
@@ -513,7 +513,7 @@ export function lastPostFollowUpCaptureNote(collection?: PostSourcePostFollowUpC
   )
     return '';
   const status = statusWords(collection.status);
-  const reason = collection.reason ? codeWords(collection.reason) : '';
+  const reason = collection.reasonType ? codeWords(collection.reasonType) : '';
   return [status, reason.toLowerCase() === status.toLowerCase() ? '' : reason].filter(Boolean).join(' · ');
 }
 
@@ -541,16 +541,16 @@ export const ReadMethodWords: Record<ReadMethod, string> = {
 };
 
 /** The label a failure's kind reads as, beside its own sentence. @internal */
-const OutcomeWords: Readonly<Partial<Record<FetchOutcome, string>>> = {
-  [FetchOutcome.FetchTimeout]: 'timed out',
-  [FetchOutcome.Challenge]: 'bot check',
-  [FetchOutcome.Blocked]: 'blocked',
-  [FetchOutcome.RateLimited]: 'rate limited',
-  [FetchOutcome.HttpError]: 'site error',
+const OutcomeWords: Readonly<Partial<Record<FetchOutcomeType, string>>> = {
+  [FetchOutcomeType.FetchTimeout]: 'timed out',
+  [FetchOutcomeType.Challenge]: 'bot check',
+  [FetchOutcomeType.Blocked]: 'blocked',
+  [FetchOutcomeType.RateLimited]: 'rate limited',
+  [FetchOutcomeType.HttpError]: 'site error',
 };
 
 /** A failure's kind as a short label: `fetchTimeout` gives `timed out`. */
-export function outcomeWords(outcome: FetchOutcome) {
+export function outcomeWords(outcome: FetchOutcomeType) {
   return OutcomeWords[outcome] ?? codeWords(outcome);
 }
 
@@ -563,10 +563,10 @@ function sentence(text: string) {
 }
 
 /** A run's problem split in two: the failure's kind as a small label, and its message as its own sentence. */
-export function runProblem(run: Pick<RunModel, 'fetchOutcome' | 'message' | 'status'>) {
-  if (!run.fetchOutcome && !run.message) return undefined;
+export function runProblem(run: Pick<RunModel, 'fetchOutcomeType' | 'message' | 'status'>) {
+  if (!run.fetchOutcomeType && !run.message) return undefined;
   return {
-    label: run.fetchOutcome ? outcomeWords(run.fetchOutcome) : statusWords(run.status),
+    label: run.fetchOutcomeType ? outcomeWords(run.fetchOutcomeType) : statusWords(run.status),
     sentence: run.message ? sentence(run.message) : '',
   };
 }
@@ -575,7 +575,7 @@ export function runProblem(run: Pick<RunModel, 'fetchOutcome' | 'message' | 'sta
 const FieldWords: Readonly<Record<string, string>> = {
   title: 'the title',
   text: 'the text',
-  kind: 'the kind',
+  type: 'the kind',
   author: 'the author',
   prices: 'the offers',
   postedAt: 'the posted date',
@@ -703,7 +703,7 @@ export function dueInWords(value?: string, now = new Date()) {
  */
 export function distinctReasonWords(
   status: PostSourcePostFollowUpCaptureStatus | RunModel['status'],
-  reason?: RunReason,
+  reason?: RunReasonType,
 ) {
   const words = reasonWords(reason);
   return words && words.toLowerCase() !== statusWords(status).toLowerCase() ? words : undefined;
@@ -728,9 +728,9 @@ export function attentionFact(row: PostSourceAttentionModel, names: AttentionNam
   const stage = names.stage ?? 'A stage';
   const why = (reason?: string) => (reason ? ` · ${reason}` : '');
   const count = row.count ?? 1;
-  switch (row.kind) {
+  switch (row.type) {
     case AttentionKind.StageFailed:
-      return `${stage} failed${why(row.reason && outcomeWords(row.reason))}`;
+      return `${stage} failed${why(row.reasonType && outcomeWords(row.reasonType))}`;
     case AttentionKind.Backlog: {
       const failed = names.failed ?? 0;
       return `${names.stage ?? 'Post FollowUp Capture'} backlog · ${names.pending ?? row.count ?? 0} queued${failed > 0 ? ` · ${failed} failed` : ''}`;
@@ -738,13 +738,13 @@ export function attentionFact(row: PostSourceAttentionModel, names: AttentionNam
     case AttentionKind.ConsecutiveFailures:
       return `${plural(count, 'failure')} in a row`;
     case AttentionKind.HostPaused:
-      return `Reading is paused${why(row.reason && outcomeWords(row.reason))}`;
+      return `Reading is paused${why(row.reasonType && outcomeWords(row.reasonType))}`;
     case AttentionKind.Refusal:
-      return `The site refused a read${why(row.reason && outcomeWords(row.reason))}`;
+      return `The site refused a read${why(row.reasonType && outcomeWords(row.reasonType))}`;
     case AttentionKind.RunsNeedAttention:
       return `${plural(count, 'run')} ${count === 1 ? 'needs' : 'need'} attention`;
     default:
-      return codeWords(String(row.kind));
+      return codeWords(String(row.type));
   }
 }
 

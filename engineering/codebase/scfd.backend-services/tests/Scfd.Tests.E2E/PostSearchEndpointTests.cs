@@ -29,6 +29,7 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Tenants;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostPublishers.Models;
 using WoW.Two.Sdk.Beta.Be.Testing;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module.Registration;
+using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostSources.Enums;
 using RealEstateProgram = Scfd.RealEstate.Api.Program;
 
 namespace Scfd.Tests.E2E;
@@ -49,13 +50,13 @@ public sealed class PostSearchEndpointTests(ScfdApiFixture fixture)
         var work = await RegisterAsync(services);
 
         var apartment = await SaveAsync(services, work, "Central apartment balcony", "Apartment near the park.",
-            listing: Listing(ListingPropertyKind.Apartment, ListingTransaction.Rent));
+            listing: Listing(ListingPropertyType.Apartment, ListingTransactionType.Rent));
         var commercialApartment = await SaveAsync(services, work with { Url = work.Url + "-shop" },
             "Street-level apartment for a shop", "This apartment is for sale for commercial use.",
-            listing: Listing(ListingPropertyKind.Apartment, ListingTransaction.Sale));
+            listing: Listing(ListingPropertyType.Apartment, ListingTransactionType.Sale));
         var house = await SaveAsync(services, work with { Url = work.Url + "-house" },
             "Detached house and garden", "House for monthly rent.",
-            listing: Listing(ListingPropertyKind.House, ListingTransaction.Rent));
+            listing: Listing(ListingPropertyType.House, ListingTransactionType.Rent));
         await SaveAsync(services, work with { Url = work.Url + "-event" },
             "Apartment architecture opening", "An event about apartment design.");
         await using (var db = new NpgsqlConnection(database))
@@ -65,7 +66,7 @@ public sealed class PostSearchEndpointTests(ScfdApiFixture fixture)
                 INSERT INTO scfd.post_extractions (post_id, content_hash, use_case, revision, role,
                     status, answer, created_at, updated_at)
                 SELECT p.id, {{{PostTagsContent.SqlHash("p.base")}}}, 'extract-listing', p.revision,
-                    'announcement', 'done', '{"propertyKind":"apartment","offerType":"sale","space":{"use":"commercial"}}', now(), now()
+                    'announcement', 'done', '{"propertyType":"apartment","offerType":"sale","space":{"useType":"commercial"}}', now(), now()
                 FROM scfd.posts p WHERE p.id = @post
                 """, db);
             record.Parameters.AddWithValue("post", commercialApartment.Post.Id);
@@ -111,13 +112,13 @@ public sealed class PostSearchEndpointTests(ScfdApiFixture fixture)
             .StatusCode.Should().Be(HttpStatusCode.NotFound);
         Hits(await DataAsync(await reader.GetAsync(houses))).Should().Equal(house.Post.Id);
         Hits(await DataAsync(await reader.GetAsync(commercial))).Should().Equal(commercialApartment.Post.Id);
-        (await reader.GetAsync(apartments + "&mode=vector&searchText=apartment")).StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await reader.GetAsync(apartments + "&modeType=vector&searchText=apartment")).StatusCode.Should().Be(HttpStatusCode.BadRequest);
 
-        var filtered = await DataAsync(await reader.GetAsync(apartments + "&transaction=rent&propertyUse=residential"));
+        var filtered = await DataAsync(await reader.GetAsync(apartments + "&transactionType=rent&propertyUseType=residential"));
         Hits(filtered).Should().Equal(apartment.Post.Id);
         filtered.GetProperty("hits")[0].GetProperty("listing").GetProperty("nativeFacts")
             .GetProperty("unit").GetProperty("rooms").GetInt32().Should().Be(2);
-        Hits(await DataAsync(await reader.GetAsync(apartments + "&transaction=sale&propertyUse=commercial")))
+        Hits(await DataAsync(await reader.GetAsync(apartments + "&transactionType=sale&propertyUseType=commercial")))
             .Should().Equal(commercialApartment.Post.Id);
 
         var first = await DataAsync(await reader.GetAsync(apartments + "&pageSize=1"));
@@ -126,13 +127,13 @@ public sealed class PostSearchEndpointTests(ScfdApiFixture fixture)
             .Should().Be(searchId);
         var next = $"&searchId={searchId}&pageToken=1";
         (await reader.GetAsync(houses + next)).StatusCode.Should().Be(HttpStatusCode.BadRequest);
-        (await reader.GetAsync(apartments + next + "&transaction=rent")).StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await reader.GetAsync(apartments + next + "&transactionType=rent")).StatusCode.Should().Be(HttpStatusCode.BadRequest);
         var second = await DataAsync(await reader.GetAsync(apartments + next));
         Hits(first).Concat(Hits(second)).Should().BeEquivalentTo([apartment.Post.Id, commercialApartment.Post.Id]);
 
         (await operatorClient.PostAsync("/api/listings/index", null)).StatusCode.Should().Be(HttpStatusCode.NotFound);
 
-        var ai = await DataAsync(await reader.GetAsync(apartments + "&mode=ai&searchText=apartment"));
+        var ai = await DataAsync(await reader.GetAsync(apartments + "&modeType=ai&searchText=apartment"));
         Hits(ai).Should().BeEquivalentTo([apartment.Post.Id, commercialApartment.Post.Id]);
         ai.GetProperty("method").GetProperty("candidateModes").EnumerateArray().Select(mode => mode.GetString())
             .Should().Equal("text");
@@ -192,7 +193,7 @@ public sealed class PostSearchEndpointTests(ScfdApiFixture fixture)
         reader.DefaultRequestHeaders.Add("X-Api-Key", key);
 
         string apartments = "/api/apartments/search?";
-        var rentals = await DataAsync(await reader.GetAsync(apartments + "&transaction=rent&propertyUse=residential"));
+        var rentals = await DataAsync(await reader.GetAsync(apartments + "&transactionType=rent&propertyUseType=residential"));
 
         Hits(rentals).Should().Equal(postId);
         var hit = rentals.GetProperty("hits")[0];
@@ -202,7 +203,7 @@ public sealed class PostSearchEndpointTests(ScfdApiFixture fixture)
         facts.GetProperty("unit").GetProperty("totalAreaM2").GetDecimal().Should().Be(61);
         facts.GetProperty("offers")[0].GetProperty("price").GetProperty("amount").GetDecimal().Should().Be(450);
         facts.GetProperty("place").GetProperty("district").GetString().Should().Be("Mirobod");
-        Hits(await DataAsync(await reader.GetAsync(apartments + "&transaction=sale"))).Should().BeEmpty();
+        Hits(await DataAsync(await reader.GetAsync(apartments + "&transactionType=sale"))).Should().BeEmpty();
     }
 
     [Fact]
@@ -221,37 +222,37 @@ public sealed class PostSearchEndpointTests(ScfdApiFixture fixture)
             (await SaveAsync(services, work with { Url = $"{work.Url}-{name}" }, $"Fixture {name}", $"The {name} post.",
                 published: start.AddHours(++hour), listing: listing)).Post.Id;
 
-        var rent = await SaveNextAsync("rent", Listing(ListingPropertyKind.Apartment, ListingTransaction.Rent));
-        var commercialSale = await SaveNextAsync("commercial-sale", Listing(ListingPropertyKind.Apartment, ListingTransaction.Sale));
-        var rentOrSale = await SaveNextAsync("rent-or-sale", Listing(ListingPropertyKind.Apartment, ListingTransaction.Sale) with
+        var rent = await SaveNextAsync("rent", Listing(ListingPropertyType.Apartment, ListingTransactionType.Rent));
+        var commercialSale = await SaveNextAsync("commercial-sale", Listing(ListingPropertyType.Apartment, ListingTransactionType.Sale));
+        var rentOrSale = await SaveNextAsync("rent-or-sale", Listing(ListingPropertyType.Apartment, ListingTransactionType.Sale) with
         {
-            Offers = [new(Transaction: ListingTransaction.Sale), new(Transaction: ListingTransaction.Rent)],
+            Offers = [new(TransactionType: ListingTransactionType.Sale), new(TransactionType: ListingTransactionType.Rent)],
         });
-        var house = await SaveNextAsync("house", Listing(ListingPropertyKind.House, ListingTransaction.Rent));
+        var house = await SaveNextAsync("house", Listing(ListingPropertyType.House, ListingTransactionType.Rent));
         var answered = await SaveNextAsync("answered");
         var tagged = await SaveNextAsync("tagged");
         var staleTag = await SaveNextAsync("stale-tag");
         var untagged = await SaveNextAsync("untagged");
-        var invalid = await SaveNextAsync("invalid", Listing(ListingPropertyKind.Apartment, ListingTransaction.Rent));
+        var invalid = await SaveNextAsync("invalid", Listing(ListingPropertyType.Apartment, ListingTransactionType.Rent));
         var staleAnswer = await SaveNextAsync("stale-answer");
         var office = await SaveNextAsync("office");
         var birBir = await SaveNextAsync("birbir");
-        var duplicate = await SaveNextAsync("duplicate", Listing(ListingPropertyKind.Apartment, ListingTransaction.Sale));
+        var duplicate = await SaveNextAsync("duplicate", Listing(ListingPropertyType.Apartment, ListingTransactionType.Sale));
 
         // Native and BirBir facts outrank an answer; an answer or tag keyed to older content does not apply; the duplicate
         // shares the rental's publisher, so a browse keeps whichever of the two it matches, the newer one when both.
         var answers = new Dictionary<Guid, string>
         {
-            [rent] = """{"propertyKind":"house","offerType":"sale"}""",
-            [commercialSale] = """{"propertyKind":"apartment","offerType":"sale","space":{"use":"commercial"}}""",
-            [answered] = """{"propertyKind":"apartment","offerType":"rent-or-sale"}""",
-            [tagged] = """{"propertyKind":"apartment","offerType":"rent"}""",
-            [staleTag] = """{"propertyKind":"apartment","offerType":"rent"}""",
-            [untagged] = """{"propertyKind":"apartment","offerType":"rent"}""",
-            [invalid] = """{"propertyKind":"apartment","offerType":"rent","invalid":"not-a-listing"}""",
-            [staleAnswer] = """{"propertyKind":"apartment","offerType":"rent"}""",
-            [office] = """{"propertyKind":"commercial","offerType":"rent","space":{"commercialKind":"office"}}""",
-            [birBir] = """{"propertyKind":"room","offerType":"sale"}""",
+            [rent] = """{"propertyType":"house","offerType":"sale"}""",
+            [commercialSale] = """{"propertyType":"apartment","offerType":"sale","space":{"useType":"commercial"}}""",
+            [answered] = """{"propertyType":"apartment","offerType":"rent-or-sale"}""",
+            [tagged] = """{"propertyType":"apartment","offerType":"rent"}""",
+            [staleTag] = """{"propertyType":"apartment","offerType":"rent"}""",
+            [untagged] = """{"propertyType":"apartment","offerType":"rent"}""",
+            [invalid] = """{"propertyType":"apartment","offerType":"rent","invalidReasonType":"not-a-listing"}""",
+            [staleAnswer] = """{"propertyType":"apartment","offerType":"rent"}""",
+            [office] = """{"propertyType":"commercial","offerType":"rent","space":{"commercialType":"office"}}""",
+            [birBir] = """{"propertyType":"room","offerType":"sale"}""",
         };
         await using (var db = new NpgsqlConnection(database))
         {
@@ -261,7 +262,7 @@ public sealed class PostSearchEndpointTests(ScfdApiFixture fixture)
                 UPDATE scfd.posts SET kind = 'listing' WHERE id = ANY(@listingKind);
                 UPDATE scfd.posts SET base = base || jsonb_build_object('extras', coalesce(base->'extras', '{}') || jsonb_build_object(
                     'source', jsonb_build_object('schema', 'birbir.ad.v1',
-                        'fields', jsonb_build_object('propertyType', 'apartment', 'transaction', 'rent'))))
+                        'fields', jsonb_build_object('propertyType', 'apartment', 'transactionType', 'rent'))))
                 WHERE id = @birBir;
                 UPDATE scfd.posts SET base = jsonb_set(base, '{tags}',
                     base->'tags' || jsonb_build_array(jsonb_set(base->'tags'->0, '{tag}', '"deal:fast"')))
@@ -271,7 +272,7 @@ public sealed class PostSearchEndpointTests(ScfdApiFixture fixture)
                 SELECT p.id, CASE WHEN p.id = @staleAnswer THEN sha256('older content'::bytea) ELSE {{hash}} END,
                     'extract-listing', p.revision, 'announcement', 'done', a.answer::jsonb, now(), now()
                 FROM scfd.posts p JOIN unnest(@answered, @answers) AS a(post, answer) ON a.post = p.id;
-                INSERT INTO scfd.post_tags (post_id, content_hash, revision, subject_type, timeframe, status, created_at)
+                INSERT INTO scfd.post_tags (post_id, content_hash, revision, subject_type, timeframe_type, status, created_at)
                 SELECT p.id, CASE WHEN p.id = @staleTag THEN sha256('older content'::bytea) ELSE {{hash}} END,
                     p.revision, 'listing', 'evergreen', 'done', now()
                 FROM scfd.posts p WHERE p.id = ANY(@tagged);
@@ -330,10 +331,10 @@ public sealed class PostSearchEndpointTests(ScfdApiFixture fixture)
 
         string inContainer = "?";
         await BrowseAsync($"apartments/search{inContainer}", duplicate, birBir, tagged, answered, rentOrSale, commercialSale);
-        await BrowseAsync($"apartments/search{inContainer}&transaction=rent", birBir, tagged, answered, rentOrSale, rent);
-        await BrowseAsync($"apartments/search{inContainer}&transaction=sale", duplicate, answered, rentOrSale, commercialSale);
-        await BrowseAsync($"apartments/search{inContainer}&propertyUse=residential", duplicate, birBir, tagged, answered, rentOrSale);
-        await BrowseAsync($"apartments/search{inContainer}&propertyUse=commercial", commercialSale);
+        await BrowseAsync($"apartments/search{inContainer}&transactionType=rent", birBir, tagged, answered, rentOrSale, rent);
+        await BrowseAsync($"apartments/search{inContainer}&transactionType=sale", duplicate, answered, rentOrSale, commercialSale);
+        await BrowseAsync($"apartments/search{inContainer}&propertyUseType=residential", duplicate, birBir, tagged, answered, rentOrSale);
+        await BrowseAsync($"apartments/search{inContainer}&propertyUseType=commercial", commercialSale);
         await BrowseAsync($"apartments/search{inContainer}&tag=deal:fast", birBir, rentOrSale);
         await BrowseAsync($"houses/search{inContainer}", house);
         await BrowseAsync($"offices/search{inContainer}", office);
@@ -341,11 +342,11 @@ public sealed class PostSearchEndpointTests(ScfdApiFixture fixture)
         var commercial = await BrowseAsync($"commercial/search{inContainer}", office, commercialSale);
 
         var facts = commercial.GetProperty("hits").EnumerateArray().Select(hit => hit.GetProperty("listing")).Select(listing =>
-            $"{listing.GetProperty("type").GetString()}|{listing.GetProperty("propertyUse").GetString()}|"
+            $"{listing.GetProperty("type").GetString()}|{listing.GetProperty("propertyUseType").GetString()}|"
             + string.Join(',', listing.GetProperty("transactions").EnumerateArray().Select(item => item.GetString())));
         facts.Should().Equal("office|commercial|rent", "apartment|commercial|sale");
 
-        var first = await DataAsync(await reader.GetAsync($"/api/apartments/search{inContainer}&transaction=rent&pageSize=2"));
+        var first = await DataAsync(await reader.GetAsync($"/api/apartments/search{inContainer}&transactionType=rent&pageSize=2"));
         string saved = $"apartments/search{inContainer}&searchId={first.GetProperty("searchId").GetGuid()}&pageToken=";
         var second = await DataAsync(await reader.GetAsync($"/api/{saved}1"));
         var last = await DataAsync(await reader.GetAsync($"/api/{saved}2"));
@@ -359,11 +360,11 @@ public sealed class PostSearchEndpointTests(ScfdApiFixture fixture)
         last.GetProperty("hasMore").GetBoolean().Should().BeFalse();
     }
 
-    private static ListingProjection Listing(ListingPropertyKind kind, ListingTransaction transaction) => new()
+    private static ListingProjection Listing(ListingPropertyType kind, ListingTransactionType transaction) => new()
     {
         Property = new(kind),
         Unit = new(Rooms: 2),
-        Offers = [new(Transaction: transaction)],
+        Offers = [new(TransactionType: transaction)],
         Mapping = new("test-listing", null, "test@1"),
     };
 
@@ -401,7 +402,7 @@ public sealed class PostSearchEndpointTests(ScfdApiFixture fixture)
         (await SearchAsync(reader, request with { PageToken = -1 })).StatusCode.Should().Be(HttpStatusCode.BadRequest);
         (await SearchAsync(reader, request with { PageToken = 1 })).StatusCode.Should().Be(HttpStatusCode.BadRequest);
 
-        var data = await DataAsync(await SearchAsync(reader, request with { Kind = PostSearchKind.Event, Tag = "topic:textile" },
+        var data = await DataAsync(await SearchAsync(reader, request with { Type = PostSearchType.Event, Tag = "topic:textile" },
             omitPageSize: true, omitPageToken: true));
         var hits = data.GetProperty("hits");
         hits.GetArrayLength().Should().Be(1);
@@ -412,7 +413,7 @@ public sealed class PostSearchEndpointTests(ScfdApiFixture fixture)
         hit.GetProperty("closeness").GetDouble().Should().BeInRange(0.5, 1.0);
         data.GetProperty("pageSize").GetInt32().Should().Be(5);
         data.GetProperty("pageToken").GetInt32().Should().Be(0);
-        data.GetProperty("method").GetProperty("mode").GetString().Should().Be("text");
+        data.GetProperty("method").GetProperty("modeType").GetString().Should().Be("text");
 
         var savedPage = new PostSearchQuery
         {
@@ -421,7 +422,7 @@ public sealed class PostSearchEndpointTests(ScfdApiFixture fixture)
             PageSize = data.GetProperty("pageSize").GetInt32(),
         };
 
-        (await SearchAsync(reader, savedPage with { Mode = PostSearchMode.Text })).StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await SearchAsync(reader, savedPage with { ModeType = PostSearchModeType.Text })).StatusCode.Should().Be(HttpStatusCode.BadRequest);
         var replay = await DataAsync(await SearchAsync(reader, savedPage, omitPageSize: true, omitPageToken: true));
 
         replay.GetProperty("pageSize").GetInt32().Should().Be(5);
@@ -437,7 +438,7 @@ public sealed class PostSearchEndpointTests(ScfdApiFixture fixture)
             .StatusCode.Should().Be(HttpStatusCode.BadRequest);
         (await reader.GetAsync($"/api/_test/post-search?searchText=exhibition&pageToken=null"))
             .StatusCode.Should().Be(HttpStatusCode.BadRequest);
-        (await reader.GetAsync($"/api/_test/post-search?searchText=exhibition&kind=unrecognized"))
+        (await reader.GetAsync($"/api/_test/post-search?searchText=exhibition&type=unrecognized"))
             .StatusCode.Should().Be(HttpStatusCode.BadRequest);
 
         await SaveAsync(services, work, "Керамическая мастерская", "Мастера покажут гончарный круг.");
@@ -513,19 +514,19 @@ public sealed class PostSearchEndpointTests(ScfdApiFixture fixture)
         var start = new DateTimeOffset(2026, 10, 1, 0, 0, 0, TimeSpan.Zero);
         var saturday = new DateOnly(2026, 10, 17);
         var single = await SaveAsync(services, source, "Studio bazaar", "Silversmiths present new work in the gallery.",
-            published: start.AddDays(1), dates: [new() { Role = DateRole.Start, Value = "2026-10-17", Precision = DatePrecision.Day }]);
+            published: start.AddDays(1), dates: [new() { RoleType = DateRoleType.Start, Value = "2026-10-17", PrecisionLevel = DatePrecisionLevel.Day }]);
         host.Clock.Advance(TimeSpan.FromDays(1));
         var ongoing = await SaveAsync(services, source with { Url = source.Url + "/ongoing" }, "Studio bazaar week", "Meet seven visiting artists.",
             published: start, dates:
             [
-                new() { Role = DateRole.Start, Value = "2026-10-13", Precision = DatePrecision.Day },
-                new() { Role = DateRole.End, Value = "2026-10-19", Precision = DatePrecision.Day },
+                new() { RoleType = DateRoleType.Start, Value = "2026-10-13", PrecisionLevel = DatePrecisionLevel.Day },
+                new() { RoleType = DateRoleType.End, Value = "2026-10-19", PrecisionLevel = DatePrecisionLevel.Day },
             ]);
         host.Clock.Advance(TimeSpan.FromDays(1));
         var monthwide = await SaveAsync(services, source with { Url = source.Url + "/november" }, "November studio bazaar", "Tickets are available from the curator.",
-            published: start.AddDays(2), dates: [new() { Role = DateRole.Start, Value = "2026-11", Precision = DatePrecision.Month }]);
+            published: start.AddDays(2), dates: [new() { RoleType = DateRoleType.Start, Value = "2026-11", PrecisionLevel = DatePrecisionLevel.Month }]);
         var fallback = await SaveAsync(services, source with { Url = source.Url + "/extracted" }, "Studio bazaar ceramic edition", "Shows on 23 September and 18–20 October.",
-            dates: [new() { Role = DateRole.Start, Value = "--09-23", Precision = DatePrecision.Day }]);
+            dates: [new() { RoleType = DateRoleType.Start, Value = "--09-23", PrecisionLevel = DatePrecisionLevel.Day }]);
         var request = Request(source, "studio bazaar");
 
         var post = await DataAsync(await SearchAsync(admin, request with
@@ -533,7 +534,7 @@ public sealed class PostSearchEndpointTests(ScfdApiFixture fixture)
             DateFilter = new(PostSearchDateType.PostDate, DateOnly.FromDateTime(start.DateTime), DateOnly.FromDateTime(start.AddDays(1).DateTime)),
         }));
 
-        post.GetProperty("method").GetProperty("sortBy").GetString().Should().Be("postDate");
+        post.GetProperty("method").GetProperty("sortType").GetString().Should().Be("postDate");
         Hits(post).Should().Equal(single.Post.Id, ongoing.Post.Id);
 
         var postFollowUpCapture = await DataAsync(await SearchAsync(admin, request with
@@ -542,7 +543,7 @@ public sealed class PostSearchEndpointTests(ScfdApiFixture fixture)
                 DateOnly.FromDateTime(ongoing.Post.FirstSeenAtUtc.UtcDateTime)),
         }));
 
-        postFollowUpCapture.GetProperty("method").GetProperty("sortBy").GetString().Should().Be("collectedDate");
+        postFollowUpCapture.GetProperty("method").GetProperty("sortType").GetString().Should().Be("collectedDate");
         Hits(postFollowUpCapture).Should().Equal(ongoing.Post.Id, single.Post.Id);
 
         var eventPage = await SearchAsync(admin, request with { DateFilter = new(PostSearchDateType.EventDate, saturday, saturday), PageSize = 1 });
@@ -551,7 +552,7 @@ public sealed class PostSearchEndpointTests(ScfdApiFixture fixture)
 
         var events = await DataAsync(eventPage);
 
-        events.GetProperty("method").GetProperty("sortBy").GetString().Should().Be("eventDate");
+        events.GetProperty("method").GetProperty("sortType").GetString().Should().Be("eventDate");
         Hits(events).Should().Equal(ongoing.Post.Id);
         var next = new PostSearchQuery
         {
@@ -585,8 +586,8 @@ public sealed class PostSearchEndpointTests(ScfdApiFixture fixture)
                 answer, created_at, updated_at)
             SELECT p.id, sha256(convert_to(coalesce(p.base->>'title', '') || chr(31) || coalesce(p.base->>'text', ''), 'UTF8')),
                 'extract-event', p.revision, 'announcement', 'done',
-                '{"occurrences":[{"starts":"2026-09-23","certainty":"stated"},
-                {"starts":"2026-10-18","ends":"2026-10-20","certainty":"stated"}]}'::jsonb, now(), now()
+                '{"occurrences":[{"starts":"2026-09-23","certaintyType":"stated"},
+                {"starts":"2026-10-18","ends":"2026-10-20","certaintyType":"stated"}]}'::jsonb, now(), now()
             FROM scfd.posts p WHERE p.id = @id
             """, db);
         extraction.Parameters.AddWithValue("id", fallback.Post.Id);
@@ -616,7 +617,7 @@ public sealed class PostSearchEndpointTests(ScfdApiFixture fixture)
         var work = await RegisterAsync(services);
         await SaveAsync(services, work, "Watercolor workshop", "Learn to paint landscapes.");
         (await services.GetRequiredService<IRegistrationBroker>().UpdatePostSourceAsync(work.PostSourceId,
-            new PostSourceUpdate { ModelProcessing = ModelProcessingMode.Off })).ValueOrThrow();
+            new PostSourceUpdate { ModelProcessingModeType = ModelProcessingModeType.Off })).ValueOrThrow();
         using var admin = fixture.CreateClient(ScfdApiFixture.OperatorKey);
         var request = Request(work, "watercolor") with { PostSourceFilter = new() { IncludePostSourceIds = [work.PostSourceId] } };
 
@@ -641,7 +642,7 @@ public sealed class PostSearchEndpointTests(ScfdApiFixture fixture)
         var work = await RegisterAsync(services);
         await SaveAsync(services, work, "Ceramics workshop", "The ceramics workshop takes place on 14 December.");
         await PostSearchPrompt.EnsureAsync(services.GetRequiredService<IPromptsBroker>(), PostTagsConstants.DefaultModel, CancellationToken.None);
-        var request = Request(work, "When is the ceramics workshop?") with { Mode = PostSearchMode.Ai, ShouldIncludeAnswer = true };
+        var request = Request(work, "When is the ceramics workshop?") with { ModeType = PostSearchModeType.Ai, ShouldIncludeAnswer = true };
 
         var ranked = ScriptedAiModelCaller.Answer("""{"scores":[{"id":1,"score":95}]}""");
         caller.Enqueue(ranked, ScriptedAiModelCaller.Answer("""{"claims":[{"text":"The workshop is on 14 December.","citations":[1]}]}"""));
@@ -656,7 +657,7 @@ public sealed class PostSearchEndpointTests(ScfdApiFixture fixture)
         caller.Requests[^1].User.Should().StartWith("Question:");
 
         (await services.GetRequiredService<IRegistrationBroker>().UpdatePostSourceAsync(work.PostSourceId,
-            new PostSourceUpdate { ModelProcessing = ModelProcessingMode.Off })).ValueOrThrow();
+            new PostSourceUpdate { ModelProcessingModeType = ModelProcessingModeType.Off })).ValueOrThrow();
         var insufficient = (await DataAsync(await SearchAsync(admin, request))).GetProperty("answer");
 
         insufficient.GetProperty("claims").GetArrayLength().Should().Be(0);
@@ -681,7 +682,7 @@ public sealed class PostSearchEndpointTests(ScfdApiFixture fixture)
         var source = await RegisterAsync(services);
         await SaveAsync(services, source, "Ceramics workshop", "Learn to work with clay.");
         await PostSearchPrompt.EnsureAsync(services.GetRequiredService<IPromptsBroker>(), PostTagsConstants.DefaultModel, CancellationToken.None);
-        var request = Request(source, "ceramics workshop") with { Mode = PostSearchMode.Ai };
+        var request = Request(source, "ceramics workshop") with { ModeType = PostSearchModeType.Ai };
 
         var first = await DataAsync(await SearchAsync(admin, request));
         var firstId = first.GetProperty("searchId").GetGuid();
@@ -750,7 +751,7 @@ public sealed class PostSearchEndpointTests(ScfdApiFixture fixture)
 
             var request = Request(source, "catalog result") with
             {
-                Mode = PostSearchMode.Ai, PageSize = 500,
+                ModeType = PostSearchModeType.Ai, PageSize = 500,
                 DateFilter = sortByDate ? new(PostSearchDateType.PostDate, End: DateOnly.FromDateTime(DateTime.UtcNow.AddDays(1))) : null,
             };
             var found = await DataAsync(await SearchAsync(admin, request));
@@ -764,7 +765,7 @@ public sealed class PostSearchEndpointTests(ScfdApiFixture fixture)
             found.GetProperty("hasMore").GetBoolean().Should().BeTrue();
             method = found.GetProperty("method");
             method.GetProperty("ranking").GetString().Should().Be("aiRelevance");
-            method.GetProperty("sortBy").GetString().Should().Be(sortByDate ? "postDate" : "relevance");
+            method.GetProperty("sortType").GetString().Should().Be(sortByDate ? "postDate" : "relevance");
             method.GetProperty("rankingBatches").GetInt32().Should().Be(17);
             method.GetProperty("models")[0].GetProperty("stage").GetString().Should().Be("rerank");
             caller.Requests.Should().HaveCount(17);
@@ -924,8 +925,9 @@ public sealed class PostSearchEndpointTests(ScfdApiFixture fixture)
         var host = $"search-{Guid.NewGuid():N}.example";
         var source = (await registry.Declarer().DeclarePostSourceAsync(new PostSourceRegistration
         {
-            Family = PostSourceFamily.Site, PostPublisherId = await registry.Declarer().PublisherIdAsync(host), Handle = host, Authority = authority,
-            Posture = PostSourcePosture.OwnFetch,
+            Spec = PostSourceSpecs.FromLegacy(PostSourceFamily.Site, host),
+            PostPublisherId = await registry.Declarer().PublisherIdAsync(host),
+            Authority = authority,
         })).ValueOrThrow();
 
         return new(tenantId, source.Id, $"https://{host}/events/post");
@@ -943,10 +945,10 @@ public sealed class PostSearchEndpointTests(ScfdApiFixture fixture)
         };
         var envelope = new PostEnvelope
         {
-            Kind = listing is null ? PostKind.Event : PostKind.Listing, Title = title, Text = text, Dates = dates ?? [],
+            Type = listing is null ? PostType.Event : PostType.Listing, Title = title, Text = text, Dates = dates ?? [],
             Extras = listing is null ? new Dictionary<string, JsonElement>() :
                 new Dictionary<string, JsonElement> { ["listing"] = listing.ToJson() },
-            Tags = [new PostTag { Tag = "topic:textile", Tier = ExtractionTier.Rules }],
+            Tags = [new PostTag { Tag = "topic:textile", TierLevel = ExtractionTierLevel.Rules }],
             Extraction = new ExtractionStamp { NormVersion = "test@1", RulesVersion = "test@1" },
         };
 

@@ -28,7 +28,7 @@ const discoveryOf = (id: string, fields: Partial<PipelineDiscoveryModel> = {}): 
   url: `https://example.test/${id}`,
   lastSeenAtUtc: '2026-11-29T10:15:00Z',
   catalogUrl: 'https://example.test/catalog?page=2',
-  state: 'captured',
+  status: 'captured',
   nextDetailAtUtc: '2026-11-30T12:00:00Z',
   ...fields,
 });
@@ -100,10 +100,10 @@ describe('discoveries', () => {
 
   it('shows the state as a toned lowercase pill, with the next capture of a pending post', async () => {
     const { wrapper } = await show([
-      discoveryOf('wait', { state: 'pending' }),
-      discoveryOf('done', { state: 'captured' }),
-      discoveryOf('bad', { state: 'failed' }),
-      discoveryOf('gone', { state: 'gone' }),
+      discoveryOf('wait', { status: 'pending' }),
+      discoveryOf('done', { status: 'captured' }),
+      discoveryOf('bad', { status: 'failed' }),
+      discoveryOf('gone', { status: 'gone' }),
     ]);
     const pill = (id: string) => rowOf(wrapper, id).get('[data-discovery-state]');
     expect(pill('wait').attributes('data-variant')).toBe('info');

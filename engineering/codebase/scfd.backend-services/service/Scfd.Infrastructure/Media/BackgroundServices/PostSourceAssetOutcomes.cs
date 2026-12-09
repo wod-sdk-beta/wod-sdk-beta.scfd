@@ -27,7 +27,7 @@ internal static class PostSourceAssetOutcomes
     /// <summary>The Files upload failed.</summary>
     public const string FilesDeclined = "files_declined";
 
-    /// <summary>The fetch did not return <see cref="FetchOutcome.Ok"/>: <c>fetch_</c> and the outcome's name in lower snake case
+    /// <summary>The fetch did not return <see cref="FetchOutcomeType.Ok"/>: <c>fetch_</c> and the outcome's name in lower snake case
     /// (<c>fetch_gone</c>, <c>fetch_robots_disallowed</c>, <c>fetch_rate_limited</c>).</summary>
-    public static string Fetch(FetchOutcome outcome) => "fetch_" + CaseMapper.ToSnakeCase(outcome.ToString());
+    public static string Fetch(FetchOutcomeType outcome) => "fetch_" + CaseMapper.ToSnakeCase(outcome.ToString());
 }

@@ -8,7 +8,7 @@ public sealed record PostModel
     /// <summary>Gets the post identifier.</summary>
     public required Guid Id { get; init; }
     /// <summary>Gets the rolled-up existence state.</summary>
-    public required PostState State { get; init; }
+    public required PostStatus Status { get; init; }
     /// <summary>Gets the monotonic post revision.</summary>
     public required int Revision { get; init; }
     /// <summary>Gets the resolved base fields.</summary>

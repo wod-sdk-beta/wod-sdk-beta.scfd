@@ -10,5 +10,5 @@ internal sealed record HostStateModel
     public required DateTimeOffset? RetryAfterUntil { get; init; }
 
     /// <summary>Gets the stored reason of the pause, or null when none is recorded.</summary>
-    public required string? Reason { get; init; }
+    public required string? ReasonType { get; init; }
 }

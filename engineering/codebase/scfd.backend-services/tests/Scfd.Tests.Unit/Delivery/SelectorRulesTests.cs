@@ -31,7 +31,7 @@ public sealed class SelectorRulesTests
         { "topic with a leading hyphen", new() { Topics = ["-runway"] }, "Topic" },
         { "topic over 40 characters", new() { Topics = [new string('a', 41)] }, "Topic" },
         { "bad excluded topic", new() { ExcludeTopics = ["city/marathon"] }, "Topic" },
-        { "unknown timeframe", new() { ExcludeTimeframes = [(PostTimeframe)99] }, "Timeframe" },
+        { "unknown timeframe", new() { ExcludeTimeframes = [(PostTimeframeType)99] }, "Timeframe" },
         { "ref without an id", new() { PostSources = new() { Include = [new()] } }, "exactly one" },
         { "ref with two ids", new() { PostSources = new() { Include = [new() { PostPublisherId = PostPublisherId, PostSourceId = PostSourceId }] } }, "exactly one" },
         { "ref with three ids", new() { PostSources = new() { Exclude = [new() { PostPublisherId = PostPublisherId, PostSourceId = PostSourceId, PipelineId = Guid.NewGuid() }] } }, "exactly one" },
@@ -41,7 +41,7 @@ public sealed class SelectorRulesTests
         { "topics over the limit", new() { Topics = Enumerable.Range(0, SelectorRules.MaxTopics + 1).Select(index => "topic-" + index).ToArray() }, "at most 100 topics" },
         { "excluded topics over the limit", new() { ExcludeTopics = Enumerable.Range(0, SelectorRules.MaxTopics + 1).Select(index => "topic-" + index).ToArray() }, "excludes at most 100 topics" },
         { "excluded domains over the limit", new() { ExcludeDomains = Enumerable.Range(0, SelectorRules.MaxExcludeDomains + 1).Select(index => "domain-" + index).ToArray() }, "excludes at most 50 domains" },
-        { "excluded timeframes over the limit", new() { ExcludeTimeframes = [PostTimeframe.Upcoming, PostTimeframe.Ongoing, PostTimeframe.Past, PostTimeframe.Evergreen, PostTimeframe.Unsure, PostTimeframe.Upcoming] }, "excludes at most 5 timeframes" },
+        { "excluded timeframes over the limit", new() { ExcludeTimeframes = [PostTimeframeType.Upcoming, PostTimeframeType.Ongoing, PostTimeframeType.Past, PostTimeframeType.Evergreen, PostTimeframeType.Unsure, PostTimeframeType.Upcoming] }, "excludes at most 5 timeframes" },
         { "includes over the limit", new() { PostSources = new() { Include = Refs(SelectorRules.MaxRefs + 1) } }, "include list" },
         { "excludes over the limit", new() { PostSources = new() { Exclude = Refs(SelectorRules.MaxRefs + 1) } }, "exclude list" },
         { "context pairs over the limit", new() { PostSources = new() { Include = [new() { PostSourceId = PostSourceId, Context = Pairs(SelectorRules.MaxRefContext + 1) }] } }, "at most 32 pairs" },
@@ -75,7 +75,7 @@ public sealed class SelectorRulesTests
             Topics = Enumerable.Range(0, SelectorRules.MaxTopics).Select(index => "topic-" + index).ToArray(),
             ExcludeDomains = Enumerable.Range(0, SelectorRules.MaxExcludeDomains).Select(index => "excluded/domain-" + index).ToArray(),
             ExcludeTopics = [new string('a', SelectorRules.MaxTopicLength)],
-            ExcludeTimeframes = [.. Enum.GetValues<PostTimeframe>()],
+            ExcludeTimeframes = [.. Enum.GetValues<PostTimeframeType>()],
             PostSources = new SelectorPostSources
             {
                 Include = [.. Refs(SelectorRules.MaxRefs - 1), new() { PostSourceId = PostSourceId, Context = Pairs(SelectorRules.MaxRefContext) }],
@@ -87,12 +87,12 @@ public sealed class SelectorRulesTests
     }
 
     [Theory]
-    [InlineData(PostTimeframe.Upcoming)]
-    [InlineData(PostTimeframe.Ongoing)]
-    [InlineData(PostTimeframe.Past)]
-    [InlineData(PostTimeframe.Evergreen)]
-    [InlineData(PostTimeframe.Unsure)]
-    public void Validate_ShouldAcceptEachTimeframe(PostTimeframe timeframe)
+    [InlineData(PostTimeframeType.Upcoming)]
+    [InlineData(PostTimeframeType.Ongoing)]
+    [InlineData(PostTimeframeType.Past)]
+    [InlineData(PostTimeframeType.Evergreen)]
+    [InlineData(PostTimeframeType.Unsure)]
+    public void Validate_ShouldAcceptEachTimeframe(PostTimeframeType timeframe)
     {
         SelectorRules.Validate(new SubscriptionSelector { ExcludeTimeframes = [timeframe] }).Should().BeNull();
     }
@@ -109,7 +109,7 @@ public sealed class SelectorRulesTests
                 new SelectorDomain { Key = "business-and-finance/industries/apparel-industry" },
             ],
             Topics = ["textile", "textiles", "ikat", "fashion-show", "fashion-week", "runway"],
-            ExcludeTimeframes = [PostTimeframe.Past],
+            ExcludeTimeframes = [PostTimeframeType.Past],
             PostSources = new SelectorPostSources { Include = [new() { PostPublisherId = PostPublisherId, Context = new Dictionary<string, string> { ["defaultKind"] = "trade-fair" } }] },
         };
 
@@ -131,7 +131,7 @@ public sealed class SelectorRulesTests
             Topics = [" Textile ", "textile", "Runway", "ikat"],
             ExcludeDomains = [" Sports ", "sports"],
             ExcludeTopics = ["Marathon", " marathon"],
-            ExcludeTimeframes = [PostTimeframe.Past, PostTimeframe.Past, PostTimeframe.Upcoming, PostTimeframe.Past],
+            ExcludeTimeframes = [PostTimeframeType.Past, PostTimeframeType.Past, PostTimeframeType.Upcoming, PostTimeframeType.Past],
             PostSources = new SelectorPostSources
             {
                 Include =
@@ -153,7 +153,7 @@ public sealed class SelectorRulesTests
         normalized.Topics.Should().Equal("textile", "runway", "ikat");
         normalized.ExcludeDomains.Should().Equal("sports");
         normalized.ExcludeTopics.Should().Equal("marathon");
-        normalized.ExcludeTimeframes.Should().Equal(PostTimeframe.Past, PostTimeframe.Upcoming);
+        normalized.ExcludeTimeframes.Should().Equal(PostTimeframeType.Past, PostTimeframeType.Upcoming);
         normalized.PostSources.Include.Should().HaveCount(2);
         normalized.PostSources.Include[0].Context.Should().BeEquivalentTo(Pairs(2));
         normalized.PostSources.Include[1].Context.Should().BeEquivalentTo(Pairs(3));
@@ -187,7 +187,7 @@ public sealed class SelectorRulesTests
         SelectorRules.Pairs(new SubscriptionSelector { Domains = domains }).Should().Equal(
             ("event", "style-fashion"), ("event", "sports"), ("listing", "style-fashion"), ("listing", "sports"));
         SelectorRules.Pairs(new SubscriptionSelector { SubjectTypes = [SubjectType.Listing], Domains = domains }).Should().Equal(("listing", "style-fashion"), ("listing", "sports"));
-        SelectorRules.Pairs(new SubscriptionSelector { SubjectTypes = [SubjectType.Event], Topics = ["textile"], ExcludeDomains = ["sports"], ExcludeTopics = ["marathon"], ExcludeTimeframes = [PostTimeframe.Past] })
+        SelectorRules.Pairs(new SubscriptionSelector { SubjectTypes = [SubjectType.Event], Topics = ["textile"], ExcludeDomains = ["sports"], ExcludeTopics = ["marathon"], ExcludeTimeframes = [PostTimeframeType.Past] })
             .Should().BeEmpty();
     }
 
@@ -243,7 +243,7 @@ public sealed class SelectorRulesTests
         SelectorRules.HasTagClause(new SubscriptionSelector { Topics = ["runway"] }).Should().BeTrue();
         SelectorRules.HasTagClause(new SubscriptionSelector { ExcludeDomains = ["sports"] }).Should().BeTrue();
         SelectorRules.HasTagClause(new SubscriptionSelector { ExcludeTopics = ["marathon"] }).Should().BeTrue();
-        SelectorRules.HasTagClause(new SubscriptionSelector { ExcludeTimeframes = [PostTimeframe.Past] }).Should().BeTrue();
+        SelectorRules.HasTagClause(new SubscriptionSelector { ExcludeTimeframes = [PostTimeframeType.Past] }).Should().BeTrue();
     }
 
     [Fact]
@@ -256,7 +256,7 @@ public sealed class SelectorRulesTests
             Topics = ["textile", "ikat"],
             ExcludeDomains = ["sports"],
             ExcludeTopics = ["marathon"],
-            ExcludeTimeframes = [PostTimeframe.Past, PostTimeframe.Evergreen],
+            ExcludeTimeframes = [PostTimeframeType.Past, PostTimeframeType.Evergreen],
             PostSources = new SelectorPostSources
             {
                 Include = [new() { PostPublisherId = PostPublisherId, Context = new Dictionary<string, string> { ["defaultKind"] = "trade-fair" } }],
@@ -275,7 +275,7 @@ public sealed class SelectorRulesTests
         wire["postSources"]!["include"]![0]!.AsObject().ContainsKey("postSourceId").Should().BeFalse("nulls are omitted");
         var back = JsonSerializer.Deserialize<SubscriptionSelector>(json, JsonOptionsConstants.Default)!;
         back.Should().BeEquivalentTo(selector);
-        back.ExcludeTimeframes.Should().Equal(PostTimeframe.Past, PostTimeframe.Evergreen);
+        back.ExcludeTimeframes.Should().Equal(PostTimeframeType.Past, PostTimeframeType.Evergreen);
         SelectorRules.Validate(back).Should().BeNull();
     }
 
@@ -294,7 +294,7 @@ public sealed class SelectorRulesTests
             }
             """, JsonOptionsConstants.Default)!;
 
-        selector.ExcludeTimeframes.Should().Equal(PostTimeframe.Past);
+        selector.ExcludeTimeframes.Should().Equal(PostTimeframeType.Past);
         selector.Domains.Should().ContainSingle().Which.Except.Should().Equal("style-fashion/beauty");
         selector.PostSources.Include[0].PostPublisherId.Should().Be(PostPublisherId);
         selector.PostSources.Exclude[0].PostSourceId.Should().Be(PostSourceId);
@@ -311,7 +311,7 @@ public sealed class SelectorRulesTests
     [InlineData("""{ "excludeTimeframes": ["PAST"] }""")]
     public void Selector_ShouldReadAName_InAnyCaseAndSpacing(string json)
     {
-        JsonSerializer.Deserialize<SubscriptionSelector>(json, JsonOptionsConstants.Default)!.ExcludeTimeframes.Should().Equal(PostTimeframe.Past);
+        JsonSerializer.Deserialize<SubscriptionSelector>(json, JsonOptionsConstants.Default)!.ExcludeTimeframes.Should().Equal(PostTimeframeType.Past);
     }
 
     [Theory]
@@ -333,12 +333,12 @@ public sealed class SelectorRulesTests
     [Fact]
     public void Contract_ShouldRoundTripTheTypesAroundTheSelector()
     {
-        var selector = new SubscriptionSelector { SubjectTypes = [SubjectType.Event], ExcludeTimeframes = [PostTimeframe.Past] };
+        var selector = new SubscriptionSelector { SubjectTypes = [SubjectType.Event], ExcludeTimeframes = [PostTimeframeType.Past] };
         var declaration = new SubscriptionDeclaration
         {
             TenantId = Guid.NewGuid(), Name = "ocharo-events", Selector = selector, Schema = "wow2.event.v1",
         };
-        var match = new SubscriptionMatch { SelectorVersion = 2, Verdict = SelectorVerdict.NoMatch, Clauses = ["exclude-timeframe:past"] };
+        var match = new SubscriptionMatch { SelectorVersion = 2, VerdictType = SelectorVerdictType.NoMatch, Clauses = ["exclude-timeframe:past"] };
         var update = new SelectorUpdate { Selector = selector, WindowSinceUtc = new DateTimeOffset(2026, 11, 1, 0, 0, 0, TimeSpan.Zero), UpdatedBy = "operator" };
 
         var declarationJson = JsonSerializer.Serialize(declaration, JsonOptionsConstants.Default);
@@ -346,7 +346,7 @@ public sealed class SelectorRulesTests
 
         JsonNode.Parse(declarationJson)!.AsObject().ContainsKey("pipelineId").Should().BeFalse("a selector declaration carries no pipeline");
         JsonNode.Parse(declarationJson)!["selector"]!["excludeTimeframes"]![0]!.GetValue<string>().Should().Be("past");
-        JsonNode.Parse(matchJson)!["verdict"]!.GetValue<string>().Should().Be("noMatch");
+        JsonNode.Parse(matchJson)!["verdictType"]!.GetValue<string>().Should().Be("noMatch");
         JsonSerializer.Deserialize<SubscriptionDeclaration>(declarationJson, JsonOptionsConstants.Default).Should().BeEquivalentTo(declaration);
         JsonSerializer.Deserialize<SubscriptionMatch>(matchJson, JsonOptionsConstants.Default).Should().BeEquivalentTo(match);
         JsonSerializer.Deserialize<SelectorUpdate>(JsonSerializer.Serialize(update, JsonOptionsConstants.Default), JsonOptionsConstants.Default).Should().BeEquivalentTo(update);

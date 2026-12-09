@@ -13,7 +13,7 @@ public sealed record TenantModel
     public required string Name { get; init; }
 
     /// <summary>Gets whether the tenant may use the service.</summary>
-    public required TenantState State { get; init; }
+    public required TenantStatus Status { get; init; }
 
     /// <summary>Gets whether the tenant may run on platform-owned provider credentials.</summary>
     public required bool IsPlatformCredentialsAllowed { get; init; }

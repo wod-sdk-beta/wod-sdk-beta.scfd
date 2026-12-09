@@ -81,11 +81,11 @@ internal sealed class PostSourceAssetWorker(
         TimeSpan? imageDelay = rule is not null && !string.Equals(origin.IdnHost, asset.Host, StringComparison.OrdinalIgnoreCase) ? rule.MinDelay : null;
         var result = asset.IsFavicon
             ? await FaviconAsync(origin, policy, deadline.Token)
-            : await ReadAsync(origin, policy, deadline.Token, asset.IsInstagram ? RobotsPolicy.Ignore : RobotsPolicy.Obey, imageDelay);
+            : await ReadAsync(origin, policy, deadline.Token, asset.IsInstagram ? RobotsPolicyType.Ignore : RobotsPolicyType.Obey, imageDelay);
         var document = result.Document;
         var format = PostSourceImageFormat.From(document?.ContentType);
         // The first check that fails names the attempt's outcome, in the order the checks run.
-        string? refusal = result.Outcome != FetchOutcome.Ok ? PostSourceAssetOutcomes.Fetch(result.Outcome)
+        string? refusal = result.OutcomeType != FetchOutcomeType.Ok ? PostSourceAssetOutcomes.Fetch(result.OutcomeType)
             : document is null ? PostSourceAssetOutcomes.Empty
             : !policy.IsAllowed(document.FinalUrl) ? PostSourceAssetOutcomes.RedirectedOffPolicy
             : format is null ? PostSourceAssetOutcomes.UnsupportedType
@@ -95,7 +95,7 @@ internal sealed class PostSourceAssetWorker(
 
         if (refusal is not null || document is null || format is null)
         {
-            var wait = result.Outcome is FetchOutcome.Ok or FetchOutcome.Gone or FetchOutcome.RobotsDisallowed
+            var wait = result.OutcomeType is FetchOutcomeType.Ok or FetchOutcomeType.Gone or FetchOutcomeType.RobotsDisallowed
                 ? options.RefusedWait : result.RetryAfter ?? options.FetchRetryWait;
             await repository.FinishAsync(asset.Id, null, wait, refusal ?? PostSourceAssetOutcomes.Empty, null, ct);
             return;
@@ -124,7 +124,7 @@ internal sealed class PostSourceAssetWorker(
     {
         var page = await ReadAsync(home, policy, ct);
 
-        if (page.Outcome is not (FetchOutcome.Ok or FetchOutcome.Gone))
+        if (page.OutcomeType is not (FetchOutcomeType.Ok or FetchOutcomeType.Gone))
             return page;
 
         var candidates = new List<Uri>();
@@ -147,12 +147,12 @@ internal sealed class PostSourceAssetWorker(
         {
             var result = await ReadAsync(candidate, policy, ct);
 
-            if ((result.Outcome == FetchOutcome.Ok && PostSourceImageFormat.From(result.Document?.ContentType) is not null)
-                || result.Outcome is not (FetchOutcome.Ok or FetchOutcome.Gone))
+            if ((result.OutcomeType == FetchOutcomeType.Ok && PostSourceImageFormat.From(result.Document?.ContentType) is not null)
+                || result.OutcomeType is not (FetchOutcomeType.Ok or FetchOutcomeType.Gone))
                 return result;
         }
 
-        return new FetchResponse { Outcome = FetchOutcome.Gone };
+        return new FetchResponse { OutcomeType = FetchOutcomeType.Gone };
     }
 
     /// <summary>Official Instagram media URLs deliver signed API artifacts, not website documents to crawl.
@@ -160,10 +160,10 @@ internal sealed class PostSourceAssetWorker(
     /// response guards remain active. Web images, including those from a declared image domain, and favicons retain the
     /// default robots checks.</summary>
     private Task<FetchResponse> ReadAsync(Uri url, PostSourceAssetDestination policy, CancellationToken ct,
-        RobotsPolicy robotsPolicy = RobotsPolicy.Obey, TimeSpan? minDelay = null) =>
+        RobotsPolicyType robotsPolicy = RobotsPolicyType.Obey, TimeSpan? minDelay = null) =>
         fetcher.FetchAsync(new FetchRequest
         {
-            Uri = url, DestinationPolicy = policy, ShouldCacheResponse = false, RobotsPolicy = robotsPolicy, MinDelay = minDelay,
+            Uri = url, DestinationPolicy = policy, ShouldCacheResponse = false, RobotsPolicyType = robotsPolicy, MinDelay = minDelay,
         }, ct);
 }
 

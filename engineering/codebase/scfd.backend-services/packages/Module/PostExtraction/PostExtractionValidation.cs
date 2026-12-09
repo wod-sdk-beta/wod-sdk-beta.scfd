@@ -53,20 +53,20 @@ internal static partial class PostExtractionValidation
                 break;
             if (Evidence(occurrence.Evidence, corpus, "occurrences", flags) is not { } evidence)
                 continue;
-            if (!IsDate(occurrence.Starts, occurrence.Precision))
+            if (!IsDate(occurrence.Starts, occurrence.PrecisionLevel))
             {
                 flags.Add(new("occurrences", BadDate, Clip(occurrence.Starts, 40)));
                 continue;
             }
 
             string? ends = occurrence.Ends;
-            if (ends is not null && (!IsDate(ends, occurrence.Precision) || string.CompareOrdinal(ends, occurrence.Starts) < 0))
+            if (ends is not null && (!IsDate(ends, occurrence.PrecisionLevel) || string.CompareOrdinal(ends, occurrence.Starts) < 0))
             {
                 flags.Add(new("occurrences", BadDate, Clip(ends, 40)));
                 ends = null;
             }
 
-            if (occurrence.Certainty == DateCertainty.Stated && !IsDateQuoted(evidence, occurrence.Starts, ends, occurrence.Precision, corpus))
+            if (occurrence.CertaintyType == DateCertaintyType.Stated && !IsDateQuoted(evidence, occurrence.Starts, ends, occurrence.PrecisionLevel, corpus))
             {
                 flags.Add(new("occurrences", DateNotQuoted, Clip(occurrence.Starts, 40)));
                 continue;
@@ -90,8 +90,8 @@ internal static partial class PostExtractionValidation
             Date(registration.Deadline, corpus, "registration.deadline", flags), Link(registration.Link, flags));
 
         var participation = (answer.Participation ?? []).Distinct().ToList();
-        Unsure(participation.Contains(EventParticipation.Unsure), "participation", flags);
-        Unsure(answer.Format == EventFormat.Unsure, "format", flags);
+        Unsure(participation.Contains(EventParticipationType.Unsure), "participation", flags);
+        Unsure(answer.FormatType == EventFormatType.Unsure, "formatType", flags);
         Unsure(answer.Status == EventStatus.Unsure, "status", flags);
 
         FashionDetails? fashion = null;
@@ -99,10 +99,10 @@ internal static partial class PostExtractionValidation
         {
             var segments = (details.Segments ?? []).Distinct().ToList();
             var exhibitors = (details.ExhibitorProfile ?? []).Distinct().ToList();
-            Unsure(segments.Contains(FashionSegment.Unsure), "fashion.segments", flags);
-            Unsure(exhibitors.Contains(FashionExhibitor.Unsure), "fashion.exhibitorProfile", flags);
-            Unsure(details.Audience == FashionAudience.Unsure, "fashion.audience", flags);
-            fashion = new(segments, Slugs(details.GarmentCategories, "fashion.garmentCategories", flags), exhibitors, details.Audience);
+            Unsure(segments.Contains(FashionSegmentType.Unsure), "fashion.segments", flags);
+            Unsure(exhibitors.Contains(FashionExhibitorType.Unsure), "fashion.exhibitorProfile", flags);
+            Unsure(details.AudienceType == FashionAudienceType.Unsure, "fashion.audienceType", flags);
+            fashion = new(segments, Slugs(details.GarmentCategories, "fashion.garmentCategories", flags), exhibitors, details.AudienceType);
         }
 
         var place = answer.Place ?? new EventPlace(null, null, null);
@@ -119,8 +119,8 @@ internal static partial class PostExtractionValidation
             name.En.Length > 0 || name.Original is not null ? KeepQuote(quotes.Name, "name") : null,
             normalizedPlace is { Venue: not null } or { City: not null } or { Country: not null }
                 ? KeepQuote(quotes.Place, "place") : null,
-            answer.Format == EventFormat.Unsure ? null : KeepQuote(quotes.Format, "format"),
-            answer.Access == EventAccess.Unknown ? null : KeepQuote(quotes.Access, "access"),
+            answer.FormatType == EventFormatType.Unsure ? null : KeepQuote(quotes.FormatType, "formatType"),
+            answer.AccessType == EventAccessType.Unknown ? null : KeepQuote(quotes.AccessType, "accessType"),
             answer.Status == EventStatus.Unsure ? null : KeepQuote(quotes.Status, "status"));
         var validated = answer with
         {
@@ -135,11 +135,11 @@ internal static partial class PostExtractionValidation
             Relation = relation,
             Fashion = fashion,
             Languages = languages.Count > 0 ? languages : null,
-            FieldEvidence = fieldEvidence is { Name: null, Place: null, Format: null, Access: null, Status: null }
+            FieldEvidence = fieldEvidence is { Name: null, Place: null, FormatType: null, AccessType: null, Status: null }
                 ? null : fieldEvidence,
             Flags = [.. flags.Take(MaxFlags)],
         };
-        return new(JsonSerializer.SerializeToElement(validated, EvidenceWire.Options), Name(relation.Role), validated.Flags);
+        return new(JsonSerializer.SerializeToElement(validated, EvidenceWire.Options), Name(relation.RoleType), validated.Flags);
     }
 
     private static List<EventLanguage> ValidateEventLanguages(IReadOnlyList<EventLanguage>? claims, ExtractionCorpus corpus,
@@ -190,10 +190,10 @@ internal static partial class PostExtractionValidation
     internal static ValidatedExtraction ValidateListing(ExtractListingAnswer answer, ExtractionCorpus corpus, ExtractionTags tags)
     {
         var flags = ModelFlags(answer.Flags);
-        Unsure(answer.PropertyKind == ListingKind.Unsure, "propertyKind", flags);
+        Unsure(answer.PropertyType == ListingType.Unsure, "propertyType", flags);
         Unsure(answer.OfferType == ListingOfferType.Unsure, "offerType", flags);
-        Unsure(answer.Furnished == ListingFurnished.Unsure, "furnished", flags);
-        Unsure(answer.Author?.Kind == ListingAuthorKind.Unsure, "author", flags);
+        Unsure(answer.FurnishedType == ListingFurnishedType.Unsure, "furnishedType", flags);
+        Unsure(answer.Author?.Type == ListingAuthorType.Unsure, "author", flags);
 
         var price = ListingPrice(answer, corpus, flags);
 
@@ -207,12 +207,12 @@ internal static partial class PostExtractionValidation
             flags.Add(new("item.floor", "the numbered floor conflicts with the advertised level", item.Floor.Value.ToString(CultureInfo.InvariantCulture)));
             item = item with { Floor = null };
         }
-        var propertyKind = CheckPropertyKind(answer, space, corpus, flags);
+        var propertyType = CheckPropertyType(answer, space, corpus, flags);
 
-        var apartment = Picks(answer.ApartmentAmenities, ListingApartmentAmenity.Unsure, "apartmentAmenities", flags);
-        var nearby = Picks(answer.NearbyAmenities, ListingNearbyAmenity.Unsure, "nearbyAmenities", flags);
-        var accepted = Picks(answer.AcceptedTenants, ListingTenant.Unsure, "acceptedTenants", flags);
-        var excluded = Picks(answer.ExcludedTenants, ListingTenant.Unsure, "excludedTenants", flags);
+        var apartment = Picks(answer.ApartmentAmenities, ListingApartmentAmenityType.Unsure, "apartmentAmenities", flags);
+        var nearby = Picks(answer.NearbyAmenities, ListingNearbyAmenityType.Unsure, "nearbyAmenities", flags);
+        var accepted = Picks(answer.AcceptedTenants, ListingTenantType.Unsure, "acceptedTenants", flags);
+        var excluded = Picks(answer.ExcludedTenants, ListingTenantType.Unsure, "excludedTenants", flags);
 
         var landmarks = new List<ListingLandmark>();
         foreach (var landmark in answer.Landmarks ?? [])
@@ -244,7 +244,7 @@ internal static partial class PostExtractionValidation
         {
             Title = Text(answer.Title, 200, "title", flags) ?? "",
             CategoryPath = category,
-            PropertyKind = propertyKind,
+            PropertyType = propertyType,
             Price = price,
             Item = item,
             Space = space,
@@ -253,27 +253,27 @@ internal static partial class PostExtractionValidation
             Location = new(Text(location.District, 80, "location", flags), Text(location.City, 80, "location", flags),
                 Text(location.Address, 160, "location", flags)),
             Landmarks = landmarks,
-            Author = new(answer.Author?.Kind ?? ListingAuthorKind.Unknown),
+            Author = new(answer.Author?.Type ?? ListingAuthorType.Unknown),
             Relation = relation,
             RentalTerms = terms,
             AcceptedTenants = accepted,
             ExcludedTenants = excluded,
             Flags = [.. flags.Take(MaxFlags)],
         };
-        return new(JsonSerializer.SerializeToElement(validated, EvidenceWire.Options), Name(relation.Role), validated.Flags);
+        return new(JsonSerializer.SerializeToElement(validated, EvidenceWire.Options), Name(relation.RoleType), validated.Flags);
     }
 
     /// <summary>Checks the asking price of a valid listing and uses the captured quote when it supports the same amount and currency.</summary>
     private static ListingAsk? ListingPrice(ExtractListingAnswer answer, ExtractionCorpus corpus, List<PostTagsFlag> flags)
     {
-        if (answer.Invalid is not null || answer.Price is not { } ask)
+        if (answer.InvalidReasonType is not null || answer.Price is not { } ask)
             return null;
 
         int priorFlagCount = flags.Count;
         string? evidence = Price(ask.Amount, ask.Evidence, corpus, "price", flags);
         if (evidence is null && corpus.ListedPrice is { } listed
-            && listed.Amount == ask.Amount && ask.Currency != ListingCurrency.Unsure
-            && string.Equals(listed.Currency?.Trim(), ask.Currency.ToString(), StringComparison.OrdinalIgnoreCase)
+            && listed.Amount == ask.Amount && ask.CurrencyType != ListingCurrencyType.Unsure
+            && string.Equals(listed.Currency?.Trim(), ask.CurrencyType.ToString(), StringComparison.OrdinalIgnoreCase)
             && corpus.Prices is { } listedEvidence && RentalTermEvidence.HasStatedAmount(listedEvidence, ask.Amount))
         {
             evidence = listedEvidence;
@@ -285,15 +285,15 @@ internal static partial class PostExtractionValidation
 
         string? rate = PriceRateEvidence(ask, evidence, corpus);
 
-        if (ask.Basis is not null && rate is null)
+        if (ask.BasisType is not null && rate is null)
         {
-            flags.Add(new("price.basis", "the quote does not state a rate per square metre", null));
+            flags.Add(new("price.basisType", "the quote does not state a rate per square metre", null));
             return null;
         }
 
-        Unsure(ask.Currency == ListingCurrency.Unsure, "price.currency", flags);
-        Unsure(ask.Period == ListingAskPeriod.Unsure, "price.period", flags);
-        return ask with { Evidence = rate ?? evidence, Basis = rate is null ? null : ListingPriceBasis.PerSquareMeter };
+        Unsure(ask.CurrencyType == ListingCurrencyType.Unsure, "price.currencyType", flags);
+        Unsure(ask.PeriodType == ListingAskPeriodType.Unsure, "price.periodType", flags);
+        return ask with { Evidence = rate ?? evidence, BasisType = rate is null ? null : ListingPriceBasisType.PerSquareMeter };
     }
 
     /// <summary>Clamps the offered thing's numbers to what a listing can hold, drops an area above the total, flags a floor above the
@@ -321,14 +321,14 @@ internal static partial class PostExtractionValidation
         if (floor > floors)
             flags.Add(new("item.floor", "the floor is above the building's floors", floor.Value.ToString(CultureInfo.InvariantCulture)));
         var bathrooms = item.Bathrooms ?? new ListingBathrooms(null, null);
-        Unsure(item.PropertyType == ListingMarket.Unsure, "item.propertyType", flags);
+        Unsure(item.PropertyType == ListingMarketType.Unsure, "item.propertyType", flags);
         Unsure(item.BuildingType == ListingBuildingType.Unsure, "item.buildingType", flags);
-        Unsure(item.Layout == ListingRoomLayout.Unsure, "item.layout", flags);
+        Unsure(item.LayoutType == ListingRoomLayoutType.Unsure, "item.layoutType", flags);
         Unsure(bathrooms.Type == ListingBathroomType.Unsure, "item.bathrooms.type", flags);
-        Unsure(item.Renovation == ListingRenovationLevel.Unsure, "item.renovation", flags);
-        return new(item.PropertyType, item.BuildingType, Range(item.YearBuilt, 1800, 2100), Range(item.Rooms, 0, 100), item.Layout,
+        Unsure(item.RenovationLevel == ListingRenovationLevel.Unsure, "item.renovationLevel", flags);
+        return new(item.PropertyType, item.BuildingType, Range(item.YearBuilt, 1800, 2100), Range(item.Rooms, 0, 100), item.LayoutType,
             new ListingAreas(total, living, kitchen), floor, floors, item.CeilingM is > 0 and <= 20 ? item.CeilingM : null,
-            new ListingBathrooms(Range(bathrooms.Count, 0, 20), bathrooms.Type), item.Renovation, Text(item.Building, 80, "item", flags));
+            new ListingBathrooms(Range(bathrooms.Count, 0, 20), bathrooms.Type), item.RenovationLevel, Text(item.Building, 80, "item", flags));
     }
 
     /// <summary>Removes duplicates from a pick list and flags an <c>unsure</c> one.</summary>
@@ -342,28 +342,28 @@ internal static partial class PostExtractionValidation
     /// <summary>Flags a kept rental claim that holds an <c>unsure</c> currency, unit or billing.</summary>
     private static void UnsureClaims(ListingRentalTerms terms, List<PostTagsFlag> flags)
     {
-        Unsure(terms.Deposit.Claims.Any(claim => claim.Value?.Currency == ListingCurrency.Unsure), "rentalTerms.deposit", flags);
-        Unsure(terms.AdvanceRent.Claims.Any(claim => claim.Value?.Currency == ListingCurrency.Unsure
-            || claim.Value?.Duration?.Unit == ListingDurationUnit.Unsure), "rentalTerms.advanceRent", flags);
-        Unsure(terms.Utilities.Claims.Any(claim => claim.Value?.Billing == ListingUtilitiesBilling.Unsure), "rentalTerms.utilities", flags);
-        Unsure(terms.MinimumStay.Claims.Any(claim => claim.Value?.Unit == ListingDurationUnit.Unsure), "rentalTerms.minimumStay", flags);
-        Unsure(terms.Commission.Claims.Any(claim => claim.Value?.Currency == ListingCurrency.Unsure), "rentalTerms.commission", flags);
+        Unsure(terms.Deposit.Claims.Any(claim => claim.Value?.CurrencyType == ListingCurrencyType.Unsure), "rentalTerms.deposit", flags);
+        Unsure(terms.AdvanceRent.Claims.Any(claim => claim.Value?.CurrencyType == ListingCurrencyType.Unsure
+            || claim.Value?.Duration?.UnitType == ListingDurationUnitType.Unsure), "rentalTerms.advanceRent", flags);
+        Unsure(terms.Utilities.Claims.Any(claim => claim.Value?.BillingType == ListingUtilitiesBillingType.Unsure), "rentalTerms.utilities", flags);
+        Unsure(terms.MinimumStay.Claims.Any(claim => claim.Value?.UnitType == ListingDurationUnitType.Unsure), "rentalTerms.minimumStay", flags);
+        Unsure(terms.Commission.Claims.Any(claim => claim.Value?.CurrencyType == ListingCurrencyType.Unsure), "rentalTerms.commission", flags);
     }
 
     private static decimal? Area(decimal? value) => value is > 0 and <= 1_000_000 ? value : null;
 
     /// <summary>Whether <paramref name="value"/> is an ISO date at <paramref name="precision"/>: <c>yyyy</c>, <c>yyyy-MM</c>,
     /// <c>yyyy-MM-dd</c>, or <c>yyyy-MM-ddTHH:mm</c> (seconds optional) for a time.</summary>
-    internal static bool IsDate(string? value, DatePrecision precision)
+    internal static bool IsDate(string? value, DatePrecisionLevel precision)
     {
         if (string.IsNullOrWhiteSpace(value))
             return false;
 
         string[] formats = precision switch
         {
-            DatePrecision.Year => ["yyyy"],
-            DatePrecision.Month => ["yyyy-MM"],
-            DatePrecision.Day => ["yyyy-MM-dd"],
+            DatePrecisionLevel.Year => ["yyyy"],
+            DatePrecisionLevel.Month => ["yyyy-MM"],
+            DatePrecisionLevel.Day => ["yyyy-MM-dd"],
             _ => ["yyyy-MM-dd'T'HH:mm", "yyyy-MM-dd'T'HH:mm:ss"],
         };
         return DateTime.TryParseExact(value, formats, CultureInfo.InvariantCulture, DateTimeStyles.None, out var parsed)
@@ -422,7 +422,7 @@ internal static partial class PostExtractionValidation
 
     /// <summary>Whether a stated date is backed: its quote states the date or its end, or the source's own <c>dates</c> hold
     /// the value (the prompt may tell the model to quote the title for a date found only there).</summary>
-    private static bool IsDateQuoted(string quote, string value, string? end, DatePrecision precision, ExtractionCorpus corpus) =>
+    private static bool IsDateQuoted(string quote, string value, string? end, DatePrecisionLevel precision, ExtractionCorpus corpus) =>
         RentalTermEvidence.HasStatedDate(quote, value, precision)
         || (end is not null && RentalTermEvidence.HasStatedDate(quote, end, precision))
         || (corpus.Dates is { } dates && (RentalTermEvidence.IsQuoted(value, dates, dates.Length)
@@ -445,12 +445,12 @@ internal static partial class PostExtractionValidation
     {
         if (date is null || Evidence(date.Evidence, corpus, field, flags) is not { } evidence)
             return null;
-        if (!IsDate(date.Value, date.Precision))
+        if (!IsDate(date.Value, date.PrecisionLevel))
         {
             flags.Add(new(field, BadDate, Clip(date.Value, 40)));
             return null;
         }
-        if (!IsDateQuoted(evidence, date.Value, null, date.Precision, corpus))
+        if (!IsDateQuoted(evidence, date.Value, null, date.PrecisionLevel, corpus))
         {
             flags.Add(new(field, DateNotQuoted, Clip(date.Value, 40)));
             return null;
@@ -472,18 +472,18 @@ internal static partial class PostExtractionValidation
 
     private static SubjectRelation Relation(SubjectRelation? relation, List<PostTagsFlag> flags)
     {
-        relation ??= new(SubjectRole.Unsure, [], null);
-        Unsure(relation.Role == SubjectRole.Unsure, "relation.role", flags);
+        relation ??= new(SubjectRoleType.Unsure, [], null);
+        Unsure(relation.RoleType == SubjectRoleType.Unsure, "relation.roleType", flags);
 
-        if (relation.Role != SubjectRole.Update)
+        if (relation.RoleType != SubjectRoleType.Update)
             return relation with { Updates = [], Status = null };
 
         var updates = (relation.Updates ?? []).Distinct().ToList();
-        if (relation.Status is not null && !updates.Contains(SubjectPostUpdate.Status))
-            updates.Add(SubjectPostUpdate.Status);
-        if (updates.Contains(SubjectPostUpdate.Status) && relation.Status is null)
+        if (relation.Status is not null && !updates.Contains(SubjectPostUpdateType.Status))
+            updates.Add(SubjectPostUpdateType.Status);
+        if (updates.Contains(SubjectPostUpdateType.Status) && relation.Status is null)
             flags.Add(new("relation.status", "a status change without its status", null));
-        Unsure(updates.Contains(SubjectPostUpdate.Unsure), "relation.changes", flags);
+        Unsure(updates.Contains(SubjectPostUpdateType.Unsure), "relation.changes", flags);
         return relation with { Updates = updates };
     }
 
@@ -529,7 +529,7 @@ internal static partial class PostExtractionValidation
 
     private static bool IsUnder(string? node, string key) => node is not null && PostExtractionDemand.IsAtOrUnder(node, key);
 
-    private static string Name(SubjectRole role) => role.ToString().ToLowerInvariant();
+    private static string Name(SubjectRoleType role) => role.ToString().ToLowerInvariant();
 
     private static string? Clip(string? value, int max) =>
         string.IsNullOrEmpty(value) ? value : value.Length <= max ? value : value[..(char.IsHighSurrogate(value[max - 1]) ? max - 1 : max)];

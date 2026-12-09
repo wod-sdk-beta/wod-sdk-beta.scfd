@@ -9,7 +9,7 @@ public abstract class StaticSourceCollectionBroker(StaticPageCollector collector
     private readonly StaticPageCollector collector = collector ?? throw new ArgumentNullException(nameof(collector));
 
     /// <inheritdoc />
-    public sealed override SourceCollectionMode Mode => SourceCollectionMode.Static;
+    public sealed override SourceCollectionModeType ModeType => SourceCollectionModeType.Static;
 
     private protected sealed override Task<CollectedPage> CollectAsync(PageCollectionRequest request, CancellationToken cancellationToken) =>
         collector.CollectAsync(request, cancellationToken);

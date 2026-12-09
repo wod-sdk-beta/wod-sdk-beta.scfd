@@ -21,16 +21,16 @@ public sealed record PipelineModel
     public string? Name { get; init; }
 
     /// <summary>Gets the pipeline's lifecycle state.</summary>
-    public required PipelineState State { get; init; }
+    public required PipelineStatus Status { get; init; }
 
-    /// <summary>Gets why the pipeline is paused; null unless <see cref="State"/> is <see cref="PipelineState.Paused"/>.</summary>
-    public PipelinePauseReason? PauseReason { get; init; }
+    /// <summary>Gets why the pipeline is paused; null unless <see cref="Status"/> is <see cref="PipelineStatus.Paused"/>.</summary>
+    public PipelinePauseReasonType? PauseReasonType { get; init; }
 
     /// <summary>Gets whether the pipeline keeps running with no subscriber.</summary>
     public required bool IsPinned { get; init; }
 
     /// <summary>Gets the AI switch.</summary>
-    public required AiMode Ai { get; init; }
+    public required AiModeType AiModeType { get; init; }
 
     /// <summary>Gets the per-run limits.</summary>
     public required PipelineLimits Limits { get; init; }

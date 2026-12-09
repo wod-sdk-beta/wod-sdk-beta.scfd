@@ -108,7 +108,7 @@ public sealed record PreviewPost
     public string? TitleEn { get; init; }
 
     /// <summary>Gets the verdict.</summary>
-    public required SelectorVerdict Verdict { get; init; }
+    public required SelectorVerdictType VerdictType { get; init; }
 
     /// <summary>Gets the clauses behind the verdict, or for a near miss the relaxation that admits it.</summary>
     public IReadOnlyList<string> Clauses { get; init; } = [];

@@ -129,9 +129,9 @@ public static class PostSearchPrompt
             hit.Title,
             Excerpt = compact ? PostTagsContent.Cut(hit.Excerpt, 750) : hit.Excerpt,
             Summary = compact ? hit.Summary : null,
-            Kind = hit.Kind.ToString().ToLowerInvariant(),
+            Kind = hit.Type.ToString().ToLowerInvariant(),
             hit.PublishedAtUtc,
-            Dates = hit.Dates.Select(date => new { Role = date.Role.ToString(), date.Value, date.End, YearInferred = date.IsYearInferred }),
+            Dates = hit.Dates.Select(date => new { Role = date.RoleType.ToString(), date.Value, date.End, YearInferred = date.IsYearInferred }),
             hit.Places,
         }), PromptJson);
 

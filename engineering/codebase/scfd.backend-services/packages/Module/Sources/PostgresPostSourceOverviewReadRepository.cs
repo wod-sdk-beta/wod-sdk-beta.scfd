@@ -76,21 +76,21 @@ internal static partial class PostgresPostSourceOverviewReadRepository
             ("ids", ids), ("exact", exact.HasValue), ("post_id", exact ?? Guid.Empty), ("search", search), ("media", media), ("listing", listing));
 
     private static string PostSourcePostsSql(string start, string filter) => $$"""
-            SELECT p.id,p.base->>'title',p.kind,p.state,p.revision,p.first_seen_at,p.last_updated_at,fc.pipeline_id,
+            SELECT p.id,p.base->>'title',p.kind,p.status,p.revision,p.first_seen_at,p.last_updated_at,fc.pipeline_id,
                 CASE WHEN @media THEN (SELECT d->>'value' FROM jsonb_array_elements(CASE WHEN jsonb_typeof(p.base->'dates')='array'
-                    THEN p.base->'dates' ELSE '[]'::jsonb END) d WHERE d->>'role'='start' LIMIT 1) END,
+                    THEN p.base->'dates' ELSE '[]'::jsonb END) d WHERE d->>'roleType'='start' LIMIT 1) END,
                 fl.url,
                 CASE WHEN @media THEN COALESCE(
                     (SELECT d->>'value' FROM jsonb_array_elements(CASE WHEN jsonb_typeof(p.base->'dates')='array'
-                        THEN p.base->'dates' ELSE '[]'::jsonb END) d WHERE d->>'role'='end' LIMIT 1),
+                        THEN p.base->'dates' ELSE '[]'::jsonb END) d WHERE d->>'roleType'='end' LIMIT 1),
                     (SELECT d->>'end' FROM jsonb_array_elements(CASE WHEN jsonb_typeof(p.base->'dates')='array'
-                        THEN p.base->'dates' ELSE '[]'::jsonb END) d WHERE d->>'role'='start' LIMIT 1)) END,
+                        THEN p.base->'dates' ELSE '[]'::jsonb END) d WHERE d->>'roleType'='start' LIMIT 1)) END,
                 p.base->'postedAt'->>'value',
                 CASE WHEN @media THEN (SELECT ARRAY(SELECT CASE WHEN a.file_id IS NULL THEN m.value->>'url'
                         ELSE @asset_prefix || a.id::text END FROM jsonb_array_elements(CASE WHEN jsonb_typeof(p.base->'media')='array'
                         THEN p.base->'media' ELSE '[]'::jsonb END) WITH ORDINALITY m(value,position)
                     LEFT JOIN scfd.source_assets a ON a.post_source_id=@source AND a.kind='image' AND a.origin_url=m.value->>'url'
-                    WHERE m.value->>'kind'='image' AND m.value->>'url' IS NOT NULL
+                    WHERE m.value->>'type'='image' AND m.value->>'url' IS NOT NULL
                     ORDER BY m.position LIMIT CASE WHEN p.kind='listing' THEN NULL ELSE @images END)) ELSE ARRAY[]::text[] END,
                 coalesce(nullif(fl.locale, ''), nullif(p.base->'language'->>'code', 'und')),
                 CASE WHEN @listing AND p.kind='listing' THEN COALESCE(reading.fields,p.base)::text END,
@@ -106,20 +106,20 @@ internal static partial class PostgresPostSourceOverviewReadRepository
                            SELECT 1 FROM jsonb_array_elements(
                                CASE WHEN jsonb_typeof(reading.contacts)='array' THEN reading.contacts
                                     WHEN jsonb_typeof(p.base->'contacts')='array' THEN p.base->'contacts'
-                                    ELSE '[]'::jsonb END) contact WHERE contact->>'kind'='phone'))
+                                    ELSE '[]'::jsonb END) contact WHERE contact->>'type'='phone'))
                     UNION ALL
                     SELECT 'photo_copy_failed'
                     WHERE EXISTS (
                         SELECT 1 FROM jsonb_array_elements(CASE WHEN jsonb_typeof(p.base->'media')='array'
                             THEN p.base->'media' ELSE '[]'::jsonb END) m
                         JOIN scfd.source_assets a ON a.post_source_id=@source AND a.kind='image' AND a.origin_url=m->>'url'
-                        WHERE m->>'kind'='image' AND a.file_id IS NULL AND a.outcome IS NOT NULL)
+                        WHERE m->>'type'='image' AND a.file_id IS NULL AND a.outcome IS NOT NULL)
                 ) ELSE ARRAY[]::text[] END,
                 CASE WHEN @media THEN jsonb_path_query_first(p.base,
-                    '$.location.mentions[*] ? (@.kind == "venue").text') #>> '{}' END,
+                    '$.location.mentions[*] ? (@.type == "venue").text') #>> '{}' END,
                 CASE WHEN @media THEN jsonb_path_query_first(p.base,
-                    '$.location.mentions[*] ? (@.kind == "city").text') #>> '{}' END,
-                CASE WHEN p.state='gone' THEN (SELECT max(g.gone_at) FROM scfd.post_links g
+                    '$.location.mentions[*] ? (@.type == "city").text') #>> '{}' END,
+                CASE WHEN p.status='gone' THEN (SELECT max(g.gone_at) FROM scfd.post_links g
                     WHERE g.post_id=p.id AND g.post_source_id=@source) END,
                 (@search='' OR strpos(lower(COALESCE(NULLIF(btrim(p.base->>'title'), ''),fl.url)),lower(@search))>0
                     OR strpos(lower(COALESCE(p.base->>'text','')),lower(@search))>0),
@@ -163,13 +163,13 @@ internal static partial class PostgresPostSourceOverviewReadRepository
         return icons;
     }
 
-    private const string RunColumns = "r.id,r.pipeline_id,r.kind,r.status,COALESCE(r.finished_at,r.queued_at),r.completion_reason,coalesce(r.new_posts,r.captured),r.discovered,r.trigger";
+    private const string RunColumns = "r.id,r.pipeline_id,r.type,r.status,COALESCE(r.finished_at,r.queued_at),r.completion_reason_type,coalesce(r.new_posts,r.captured),r.discovered,r.trigger_type";
 
     private static RunReadProjection ReadRun(NpgsqlDataReader reader, int offset) => new(
-        reader.GetGuid(offset), reader.GetGuid(offset + 1), SnakeCaseEnum<WorkKind>.Parse(reader.GetString(offset + 2)),
+        reader.GetGuid(offset), reader.GetGuid(offset + 1), SnakeCaseEnum<WorkType>.Parse(reader.GetString(offset + 2)),
         SnakeCaseEnum<RunStatus>.Parse(reader.GetString(offset + 3)), reader.GetFieldValue<DateTimeOffset>(offset + 4),
-        reader.IsDBNull(offset + 5) ? null : SnakeCaseEnum<RunReason>.Parse(reader.GetString(offset + 5)), reader.GetInt32(offset + 6), reader.GetInt32(offset + 7),
-        SnakeCaseEnum<RunTrigger>.Parse(reader.GetString(offset + 8)));
+        reader.IsDBNull(offset + 5) ? null : SnakeCaseEnum<RunReasonType>.Parse(reader.GetString(offset + 5)), reader.GetInt32(offset + 6), reader.GetInt32(offset + 7),
+        SnakeCaseEnum<RunTriggerType>.Parse(reader.GetString(offset + 8)));
 
     /// <summary>Reads each pipeline's newest run of any kind.</summary>
     internal static async Task<Dictionary<Guid, PostSourceSectionRunModel>> LastRunsAsync(NpgsqlConnection connection, CancellationToken ct)
@@ -183,7 +183,7 @@ internal static partial class PostgresPostSourceOverviewReadRepository
             var run = ReadRun(reader, 0);
             runs[run.PipelineId] = new PostSourceSectionRunModel
             {
-                RunId = run.Id, Kind = run.Kind, Trigger = run.Trigger, At = run.At, Status = run.Status, Reason = run.Reason,
+                RunId = run.Id, Type = run.Type, TriggerType = run.TriggerType, At = run.At, Status = run.Status, ReasonType = run.ReasonType,
                 NewPosts = run.Captured, Found = run.Discovered,
             };
         }
@@ -193,24 +193,24 @@ internal static partial class PostgresPostSourceOverviewReadRepository
 
     /// <summary>Reads each source's newest run of <paramref name="kinds"/> across its pipelines; with <paramref name="successful"/>,
     /// the newest completed or partial one (<see cref="PostSourceCollectionSelection.IsSuccessful"/>).</summary>
-    internal static async Task<Dictionary<Guid, PostSourcePostFollowUpCaptureModel>> LastPostFollowUpCapturesAsync(NpgsqlConnection connection, IEnumerable<WorkKind> kinds, bool successful, CancellationToken ct)
+    internal static async Task<Dictionary<Guid, PostSourcePostFollowUpCaptureModel>> LastPostFollowUpCapturesAsync(NpgsqlConnection connection, IEnumerable<WorkType> kinds, bool successful, CancellationToken ct)
     {
         var collects = new Dictionary<Guid, PostSourcePostFollowUpCaptureModel>();
         await using var command = connection.Command(null, $"""
             SELECT DISTINCT ON (p.post_source_id) p.post_source_id,{RunColumns}
             FROM scfd.runs r JOIN scfd.pipelines p ON p.id=r.pipeline_id
-            WHERE r.kind=ANY(@kinds)
+            WHERE r.type=ANY(@kinds)
               AND (NOT @successful OR r.status IN ('completed','partial'))
             ORDER BY p.post_source_id,r.queued_at DESC,r.id DESC
-            """, ("kinds", kinds.Select(SnakeCaseEnum<WorkKind>.ToText).ToArray()), ("successful", successful));
+            """, ("kinds", kinds.Select(SnakeCaseEnum<WorkType>.ToText).ToArray()), ("successful", successful));
         await using var reader = await command.ExecuteReaderAsync(ct);
         while (await reader.ReadAsync(ct))
         {
             var run = ReadRun(reader, 1);
             collects[reader.GetGuid(0)] = new PostSourcePostFollowUpCaptureModel
             {
-                RunId = run.Id, PipelineId = run.PipelineId, Kind = run.Kind, Trigger = run.Trigger, At = run.At, Status = run.Status,
-                Reason = run.Reason, NewPosts = run.Captured, Found = run.Discovered,
+                RunId = run.Id, PipelineId = run.PipelineId, Type = run.Type, TriggerType = run.TriggerType, At = run.At, Status = run.Status,
+                ReasonType = run.ReasonType, NewPosts = run.Captured, Found = run.Discovered,
             };
         }
 
@@ -301,7 +301,7 @@ internal static partial class PostgresPostSourceOverviewReadRepository
     {
         await using var command = connection.Command(null, """
             SELECT pipeline_id,count(*)::int FROM scfd.subscriptions
-            WHERE state='active' AND pipeline_id IS NOT NULL GROUP BY pipeline_id
+            WHERE status='active' AND pipeline_id IS NOT NULL GROUP BY pipeline_id
             """);
 
         return await CountsAsync(command, ct);
@@ -324,22 +324,22 @@ internal static partial class PostgresPostSourceOverviewReadRepository
     private static readonly string ActiveSql = Literals(PostSourceSummaryRules.Active);
 
     /// <summary>Holds the stages' work kinds as the store names them.</summary>
-    private static readonly string[] StageKindsText = [.. PipelineStageKinds.All.Select(SnakeCaseEnum<WorkKind>.ToText)];
+    private static readonly string[] StageKindsText = [.. PipelineStageKinds.All.Select(SnakeCaseEnum<WorkType>.ToText)];
 
     /// <summary>Reads each section stage's newest finished run and its active run: one indexed lookup per pipeline, stage and
     /// state, in one query; the overview asks it once for every listed source's pipelines.</summary>
-    internal static async Task<Dictionary<(Guid Pipeline, WorkKind Stage, bool IsActive), PostSourcePostFollowUpCaptureModel>> StageRunsAsync(
+    internal static async Task<Dictionary<(Guid Pipeline, WorkType Stage, bool IsActive), PostSourcePostFollowUpCaptureModel>> StageRunsAsync(
         NpgsqlConnection connection, Guid[] pipelines, CancellationToken ct)
     {
-        var runs = new Dictionary<(Guid, WorkKind, bool), PostSourcePostFollowUpCaptureModel>();
+        var runs = new Dictionary<(Guid, WorkType, bool), PostSourcePostFollowUpCaptureModel>();
         await using var command = connection.Command(null, $"""
             SELECT r.active,{RunColumns}
-            FROM unnest(@pipelines) p(id) CROSS JOIN unnest(@kinds) k(kind)
+            FROM unnest(@pipelines) p(id) CROSS JOIN unnest(@kinds) k(type)
             CROSS JOIN LATERAL (
-                (SELECT false AS active,x.* FROM scfd.runs x WHERE x.pipeline_id=p.id AND x.kind=k.kind AND x.status IN ({FinishedSql})
+                (SELECT false AS active,x.* FROM scfd.runs x WHERE x.pipeline_id=p.id AND x.type=k.type AND x.status IN ({FinishedSql})
                  ORDER BY x.queued_at DESC,x.id DESC LIMIT 1)
                 UNION ALL
-                (SELECT true,x.* FROM scfd.runs x WHERE x.pipeline_id=p.id AND x.kind=k.kind AND x.status IN ({ActiveSql})
+                (SELECT true,x.* FROM scfd.runs x WHERE x.pipeline_id=p.id AND x.type=k.type AND x.status IN ({ActiveSql})
                  ORDER BY x.queued_at DESC,x.id DESC LIMIT 1)
             ) r
             """, ("pipelines", pipelines), ("kinds", StageKindsText));
@@ -347,7 +347,7 @@ internal static partial class PostgresPostSourceOverviewReadRepository
         while (await reader.ReadAsync(ct))
         {
             var run = ReadRun(reader, 1);
-            if (PipelineStageKinds.StageOf(run.Kind) is { } stage)
+            if (PipelineStageKinds.StageOf(run.Type) is { } stage)
                 runs[(run.PipelineId, stage, reader.GetBoolean(0))] = PostFollowUpCaptureOf(run);
         }
 
@@ -362,7 +362,7 @@ internal static partial class PostgresPostSourceOverviewReadRepository
         var counts = new Dictionary<Guid, (long, long, int)>();
         await using var command = connection.Command(null, $"""
             SELECT p.id,backlog.pending,backlog.failed,
-                (SELECT count(*)::int FROM scfd.subscriptions sub WHERE sub.pipeline_id=p.id AND sub.state='active')
+                (SELECT count(*)::int FROM scfd.subscriptions sub WHERE sub.pipeline_id=p.id AND sub.status='active')
             FROM unnest(@pipelines) p(id) CROSS JOIN LATERAL {PipelineStages.PostFollowUpCaptureBacklog("p.id")} backlog
             """, ("pipelines", pipelines));
         await using var reader = await command.ExecuteReaderAsync(ct);
@@ -383,11 +383,11 @@ internal static partial class PostgresPostSourceOverviewReadRepository
                   WHERE pipeline_id=ANY(@pipelines) AND finished_at>=@since AND {RunSqlConstants.NeedsAttention}) a
             LEFT JOIN LATERAL (
                 SELECT x.* FROM scfd.runs x
-                WHERE x.pipeline_id=ANY(@pipelines) AND x.kind=ANY(@details) AND x.status IN ('completed','partial')
+                WHERE x.pipeline_id=ANY(@pipelines) AND x.type=ANY(@details) AND x.status IN ('completed','partial')
                 ORDER BY x.queued_at DESC,x.id DESC LIMIT 1
             ) r ON true
             """, ("pipelines", pipelines), ("since", now.AddDays(-PostSourceSummaryRules.AttentionDays)),
-            ("details", PostSourceCollectionSelection.DetailsKinds.Select(SnakeCaseEnum<WorkKind>.ToText).ToArray()));
+            ("details", PostSourceCollectionSelection.DetailsTypes.Select(SnakeCaseEnum<WorkType>.ToText).ToArray()));
         await using var reader = await command.ExecuteReaderAsync(ct);
         await reader.ReadAsync(ct);
 
@@ -402,11 +402,11 @@ internal static partial class PostgresPostSourceOverviewReadRepository
     {
         var first = PostSourceSummaryRules.FirstDay(now);
         var from = new DateTimeOffset(first.ToDateTime(TimeOnly.MinValue), TimeSpan.Zero);
-        var days = new SortedDictionary<DateOnly, (Dictionary<WorkKind, int> Runs, int Failed, int NewPosts)>();
+        var days = new SortedDictionary<DateOnly, (Dictionary<WorkType, int> Runs, int Failed, int NewPosts)>();
         await using var command = connection.Command(null, $"""
-            SELECT CAST(r.finished_at AT TIME ZONE 'UTC' AS date),r.kind,count(*)::int,(count(*) FILTER (WHERE r.status='failed'))::int,0
+            SELECT CAST(r.finished_at AT TIME ZONE 'UTC' AS date),r.type,count(*)::int,(count(*) FILTER (WHERE r.status='failed'))::int,0
             FROM scfd.runs r
-            WHERE r.pipeline_id=ANY(@pipelines) AND r.finished_at>=@from AND r.finished_at<@to AND r.kind=ANY(@kinds)
+            WHERE r.pipeline_id=ANY(@pipelines) AND r.finished_at>=@from AND r.finished_at<@to AND r.type=ANY(@kinds)
               AND r.status IN ({FinishedSql})
             GROUP BY 1,2
             UNION ALL
@@ -419,8 +419,8 @@ internal static partial class PostgresPostSourceOverviewReadRepository
         while (await reader.ReadAsync(ct))
         {
             var day = reader.GetFieldValue<DateOnly>(0);
-            var (runs, failed, newPosts) = days.TryGetValue(day, out var found) ? found : (new Dictionary<WorkKind, int>(), 0, 0);
-            if (!reader.IsDBNull(1) && PipelineStageKinds.StageOf(SnakeCaseEnum<WorkKind>.Parse(reader.GetString(1))) is { } stage)
+            var (runs, failed, newPosts) = days.TryGetValue(day, out var found) ? found : (new Dictionary<WorkType, int>(), 0, 0);
+            if (!reader.IsDBNull(1) && PipelineStageKinds.StageOf(SnakeCaseEnum<WorkType>.Parse(reader.GetString(1))) is { } stage)
                 runs[stage] = runs.GetValueOrDefault(stage) + reader.GetInt32(2);
             days[day] = (runs, failed + reader.GetInt32(3), newPosts + reader.GetInt32(4));
         }
@@ -436,8 +436,8 @@ internal static partial class PostgresPostSourceOverviewReadRepository
 
     private static PostSourcePostFollowUpCaptureModel PostFollowUpCaptureOf(RunReadProjection run) => new()
     {
-        RunId = run.Id, PipelineId = run.PipelineId, Kind = run.Kind, Trigger = run.Trigger, At = run.At, Status = run.Status,
-        Reason = run.Reason, NewPosts = run.Captured, Found = run.Discovered,
+        RunId = run.Id, PipelineId = run.PipelineId, Type = run.Type, TriggerType = run.TriggerType, At = run.At, Status = run.Status,
+        ReasonType = run.ReasonType, NewPosts = run.Captured, Found = run.Discovered,
     };
 
     private static string Literals(IEnumerable<RunStatus> statuses) =>
@@ -448,9 +448,9 @@ internal static partial class PostgresPostSourceOverviewReadRepository
     /// current title and text, else the newest done one. The content hash is only worked out for a post with more than one
     /// done answer, the one case where it decides.</summary>
     internal static readonly string ProcessedScanSql = $"""
-        SELECT p.id,p.revision,p.first_seen_at,COALESCE(NULLIF(btrim(p.base->>'title'),''),fl.url),fl.url,p.kind,p.state,
+        SELECT p.id,p.revision,p.first_seen_at,COALESCE(NULLIF(btrim(p.base->>'title'),''),fl.url),fl.url,p.kind,p.status,
             p.base->'postedAt'->>'value',coalesce(nullif(fl.locale,''),nullif(p.base->'language'->>'code','und')),fc.pipeline_id,
-            CASE WHEN p.state='gone' THEN (SELECT max(g.gone_at) FROM scfd.post_links g
+            CASE WHEN p.status='gone' THEN (SELECT max(g.gone_at) FROM scfd.post_links g
                 WHERE g.post_id=p.id AND g.post_source_id=@source) END,
             t.subject_type,
             (@search='' OR strpos(lower(COALESCE(NULLIF(btrim(p.base->>'title'),''),fl.url)),lower(@search))>0
@@ -482,14 +482,14 @@ internal static partial class PostgresPostSourceOverviewReadRepository
         WITH candidates AS (
             SELECT p.id,p.revision,p.first_seen_at,COALESCE(NULLIF(btrim(p.base->>'title'),''),fl.url) AS title,fl.url,
                 {PostTagsContent.SqlHash("p.base")} AS hash,
-                p.kind,p.state,p.base->'postedAt'->>'value' AS posted_at,
+                p.kind,p.status,p.base->'postedAt'->>'value' AS posted_at,
                 coalesce(nullif(fl.locale,''),nullif(p.base->'language'->>'code','und')) AS language,fc.pipeline_id,
                 (SELECT CASE WHEN a.file_id IS NULL THEN m.value->>'url' ELSE @asset_prefix || a.id::text END
                  FROM jsonb_array_elements(CASE WHEN jsonb_typeof(p.base->'media')='array' THEN p.base->'media' ELSE '[]'::jsonb END)
                      WITH ORDINALITY m(value,position)
                  LEFT JOIN scfd.source_assets a ON a.post_source_id=@source AND a.kind='image' AND a.origin_url=m.value->>'url'
-                 WHERE m.value->>'kind'='image' AND m.value->>'url' IS NOT NULL ORDER BY m.position LIMIT 1) AS image_url,
-                CASE WHEN p.state='gone' THEN (SELECT max(g.gone_at) FROM scfd.post_links g
+                 WHERE m.value->>'type'='image' AND m.value->>'url' IS NOT NULL ORDER BY m.position LIMIT 1) AS image_url,
+                CASE WHEN p.status='gone' THEN (SELECT max(g.gone_at) FROM scfd.post_links g
                     WHERE g.post_id=p.id AND g.post_source_id=@source) END AS gone_at
             FROM scfd.posts p
             JOIN LATERAL (
@@ -511,7 +511,7 @@ internal static partial class PostgresPostSourceOverviewReadRepository
                         'isPrimary',COALESCE((d->>'primary')::boolean,false))
                     ORDER BY COALESCE((d->>'primary')::boolean,false) DESC,x.ord),'[]'::jsonb)
                  FROM jsonb_array_elements(t.domains) WITH ORDINALITY x(d,ord))::text AS t_domains,
-                t.topics,t.about,t.timeframe,t.title_en,t.confidence,t.flags::text AS t_flags,t.model AS t_model,
+                t.topics,t.about,t.timeframe_type,t.title_en,t.confidence,t.flags::text AS t_flags,t.model AS t_model,
                 t.prompt_version AS t_prompt,t.inference_id AS t_inference,t.created_at AS t_at,t.revision AS t_revision,
                 t.prompt_hash AS t_prompt_hash,
                 e.use_case,e.status AS e_status,e.error AS e_error,e.role,e.answer::text AS e_answer,e.flags::text AS e_flags,
@@ -529,9 +529,9 @@ internal static partial class PostgresPostSourceOverviewReadRepository
             ) e ON true
         )
         SELECT id,revision,first_seen_at,title,url,t_status,t_error,t_current,subject_type,t_domains,
-            topics,about,timeframe,title_en,confidence,t_flags,t_model,t_prompt,t_inference,t_at,t_revision,
+            topics,about,timeframe_type,title_en,confidence,t_flags,t_model,t_prompt,t_inference,t_at,t_revision,
             use_case,e_status,e_error,role,e_answer,e_flags,e_model,e_prompt,e_inference,e_at,e_revision,
-            kind,state,posted_at,language,pipeline_id,image_url,gone_at,t_prompt_hash
+            kind,status,posted_at,language,pipeline_id,image_url,gone_at,t_prompt_hash
         FROM processed ORDER BY first_seen_at DESC,id DESC
         """;
 
@@ -581,7 +581,7 @@ internal static partial class PostgresPostSourceOverviewReadRepository
             FROM scfd.host_state h
             LEFT JOIN LATERAL (
                 SELECT max(paused_until) AS paused_until,max(consecutive_failures) AS failures,
-                    (array_agg(last_challenge_kind ORDER BY paused_until DESC NULLS LAST))[1] AS reason
+                    (array_agg(last_challenge_type ORDER BY paused_until DESC NULLS LAST))[1] AS reason
                 FROM scfd.host_lane WHERE host_key=h.host_key
             ) l ON true
             WHERE h.host_key=ANY(@hosts)
@@ -609,18 +609,18 @@ internal static partial class PostgresPostSourceOverviewReadRepository
     {
         var refusals = new Dictionary<Guid, PostSourceRefusalModel>();
         await using var command = connection.Command(null, """
-            SELECT DISTINCT ON (p.post_source_id) p.post_source_id,COALESCE(r.finished_at,r.queued_at),r.fetch_outcome,r.message
+            SELECT DISTINCT ON (p.post_source_id) p.post_source_id,COALESCE(r.finished_at,r.queued_at),r.fetch_outcome_type,r.message
             FROM scfd.runs r JOIN scfd.pipelines p ON p.id=r.pipeline_id
-            WHERE p.post_source_id=ANY(@sources) AND r.fetch_outcome=ANY(@outcomes)
+            WHERE p.post_source_id=ANY(@sources) AND r.fetch_outcome_type=ANY(@outcomes)
             ORDER BY p.post_source_id,r.queued_at DESC,r.id DESC
             """, ("sources", sources.ToArray()),
-            ("outcomes", PostSourceOverviewRules.Refusals.Select(SnakeCaseEnum<FetchOutcome>.ToText).ToArray()));
+            ("outcomes", PostSourceOverviewRules.Refusals.Select(SnakeCaseEnum<FetchOutcomeType>.ToText).ToArray()));
         await using var reader = await command.ExecuteReaderAsync(ct);
         while (await reader.ReadAsync(ct))
             refusals[reader.GetGuid(0)] = new PostSourceRefusalModel
             {
                 At = reader.GetFieldValue<DateTimeOffset>(1),
-                Outcome = SnakeCaseEnum<FetchOutcome>.Parse(reader.GetString(2)),
+                OutcomeType = SnakeCaseEnum<FetchOutcomeType>.Parse(reader.GetString(2)),
                 Message = reader.IsDBNull(3) ? null : reader.GetString(3),
             };
 

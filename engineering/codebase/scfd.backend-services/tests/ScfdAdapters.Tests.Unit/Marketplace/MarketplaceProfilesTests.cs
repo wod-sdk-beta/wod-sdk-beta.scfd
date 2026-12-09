@@ -1,7 +1,12 @@
 using AwesomeAssertions;
+using WoW.Two.Sdk.Beta.Be.Foundation.Validation;
 using WoW.Two.Sdk.Beta.Be.Scfd.Extraction;
 using WoW.Two.Sdk.Beta.Be.Scfd.Pipelines;
-using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostPublishers;
+using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostPublishers.Constants;
+using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
+using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostSources.Enums;
+using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostSources.Models;
+using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostSources.Validators;
 using WoW.Two.Sdk.Beta.Be.ScfdAdapters.BirBir;
 using WoW.Two.Sdk.Beta.Be.ScfdAdapters.Joymee;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources.Olx;
@@ -24,6 +29,28 @@ public sealed class MarketplaceProfilesTests
 
         sites.Should().OnlyContain(site => !string.IsNullOrWhiteSpace(site.Description) && site.Description == site.Description.Trim()
             && site.Description.Length <= PostPublisherConstants.MaxDescriptionLength);
+    }
+
+    /// <summary>A marketplace source is keyed by its site's publisher key and <c>_website</c>, which the source validator accepts.</summary>
+    [Fact]
+    public void Sites_ShouldYieldWebsiteSourceKeysTheValidatorAccepts()
+    {
+        IValidator<PostSourceSpec> validator = new FluentValidationAdapter<PostSourceSpec>([new PostSourceSpecValidator()]);
+
+        foreach (MarketplaceSite site in MarketplaceProfiles.All.SelectMany(profile => profile.Searches).Select(search => search.Site).Distinct())
+        {
+            var spec = MarketplaceProvisioner.SpecOf(site);
+
+            validator.Validate(spec).Should().BeNull($"site '{site.Key}' yields a valid source specification");
+            PostSourceFamily expectedFamily = site.IsImportOnly ? PostSourceFamily.Manual
+                : site == MarketplaceSite.Joymee || site == MarketplaceSite.Uybor ? PostSourceFamily.Api
+                : PostSourceFamily.Page;
+
+            PostSourceSpecLegacy.FamilyOf(spec, MarketplaceProvisioner.PermissionOf(site))
+                .Should().Be(expectedFamily, $"site '{site.Key}' stores the family its read method maps to");
+            MarketplaceProvisioner.FamilyOf(site).Should().Be(expectedFamily, $"site '{site.Key}' keeps its stored family");
+            PostSourceSpecLegacy.HandleOf(spec).Should().Be(site.Handle, $"site '{site.Key}' keeps its stored handle");
+        }
     }
 
     [Fact]
@@ -88,14 +115,14 @@ public sealed class MarketplaceProfilesTests
     }
 
     [Theory]
-    [InlineData(PostKind.Listing, true)]
-    [InlineData(PostKind.Event, false)]
-    [InlineData(PostKind.Other, false)]
-    public void ListingFilter_ShouldPassListingsOnly(PostKind kind, bool expected)
+    [InlineData(PostType.Listing, true)]
+    [InlineData(PostType.Event, false)]
+    [InlineData(PostType.Other, false)]
+    public void ListingFilter_ShouldPassListingsOnly(PostType kind, bool expected)
     {
         var envelope = new PostEnvelope
         {
-            Kind = kind, Title = "2-room flat", Extraction = new() { NormVersion = "test@1", RulesVersion = "test@1" },
+            Type = kind, Title = "2-room flat", Extraction = new() { NormVersion = "test@1", RulesVersion = "test@1" },
         };
 
         new MarketplaceListingFilter().IsMatch(envelope).Should().Be(expected);

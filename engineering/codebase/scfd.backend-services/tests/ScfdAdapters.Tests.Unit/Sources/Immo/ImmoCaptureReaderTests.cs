@@ -80,11 +80,11 @@ public sealed class ImmoCaptureReaderTests
         envelope.GetProperty("schema").GetString().Should().Be("immo.ad.v1");
         envelope.GetProperty("parserVersion").GetString().Should().Be("immo-nuxt@1");
         var fields = envelope.GetProperty("fields");
-        fields.GetProperty("kind").GetString().Should().Be("apartment");
+        fields.GetProperty("type").GetString().Should().Be("apartment");
         fields.GetProperty("externalId").GetString().Should().Be("100");
         fields.GetProperty("url").GetString().Should().Be(url);
         fields.GetProperty("slug").GetString().Should().Be("67-m2-3-komn-kvartira-5-10-1");
-        fields.GetProperty("locale").GetString().Should().Be("ru");
+        fields.GetProperty("localeType").GetString().Should().Be("ru");
         fields.GetProperty("title").GetString().Should().Be("67 м², 3-комн. квартира, 5/10");
         fields.GetProperty("titleUz").GetString().Should().Be("67 m², 3-xonali kvartira, 5/10");
         fields.GetProperty("description").GetString().Should().Be("Synthetic description.\nЕвроремонт");
@@ -93,7 +93,7 @@ public sealed class ImmoCaptureReaderTests
         fields.GetProperty("pricePerSquareMetre").GetDecimal().Should().Be(1925m);
         fields.GetProperty("minPrice").ValueKind.Should().Be(JsonValueKind.Null);
         fields.GetProperty("currencyLabel").GetString().Should().Be("y.e.");
-        fields.GetProperty("currency").GetString().Should().Be("USD");
+        fields.GetProperty("currencyType").GetString().Should().Be("USD");
         fields.GetProperty("isPriceFrom").GetBoolean().Should().BeFalse();
         fields.GetProperty("hasMortgage").GetBoolean().Should().BeTrue();
         fields.GetProperty("availability").GetString().Should().Be("in_stock");
@@ -197,7 +197,7 @@ public sealed class ImmoCaptureReaderTests
         offer.GetProperty("offerCount").GetInt32().Should().Be(2);
 
         var fields = capture.Structured[1].GetProperty("sourceFields").GetProperty("fields");
-        fields.GetProperty("kind").GetString().Should().Be("complex");
+        fields.GetProperty("type").GetString().Should().Be("complex");
         fields.GetProperty("externalId").GetString().Should().Be("109");
         fields.GetProperty("slug").GetString().Should().Be("oz-makon");
         fields.GetProperty("title").GetString().Should().Be("O'z Makon");
@@ -208,7 +208,7 @@ public sealed class ImmoCaptureReaderTests
         fields.GetProperty("maxPrice").GetDecimal().Should().Be(111000m);
         fields.GetProperty("minPricePerSquareMetre").GetDecimal().Should().Be(1648m);
         fields.GetProperty("maxPricePerSquareMetre").GetDecimal().Should().Be(2586m);
-        fields.GetProperty("currency").GetString().Should().Be("USD");
+        fields.GetProperty("currencyType").GetString().Should().Be("USD");
         fields.GetProperty("handoverText").GetString().Should().Be("Строится до 3 кв. 2027 г.");
         fields.GetProperty("handoverDate").GetString().Should().Be("2027-07-01");
         fields.GetProperty("className").GetString().Should().Be("Бизнес");
@@ -321,7 +321,7 @@ public sealed class ImmoCaptureReaderTests
         var fields = properties.GetProperty("fields");
         var names = fields.GetProperty("properties").EnumerateObject().Select(property => property.Name).ToArray();
         fields.GetProperty("required").EnumerateArray().Select(name => name.GetString()).Should().BeEquivalentTo(names);
-        names.Should().Contain(["kind", "priceAmount", "minPrice", "layouts", "offers", "promotions", "imageUrls", "attributes"]);
+        names.Should().Contain(["type", "priceAmount", "minPrice", "layouts", "offers", "promotions", "imageUrls", "attributes"]);
         fields.GetProperty("properties").GetProperty("imageUrls").GetProperty("maxItems").GetInt32().Should().Be(30);
         fields.GetProperty("properties").GetProperty("priceAmount").GetProperty("exclusiveMinimum").GetInt32().Should().Be(0);
     }

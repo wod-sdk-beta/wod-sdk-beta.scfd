@@ -75,7 +75,7 @@ const runway: PostSourceProcessedPostModel = {
   url: 'https://www.afisha.uz/ru/fashion/1',
   revision: 2,
   firstSeenAt: new Date().toISOString(),
-  state: 'live',
+  status: 'live',
   language: 'ru',
   imageUrl: 'https://www.afisha.uz/media/runway.jpg',
   tags: {
@@ -88,7 +88,7 @@ const runway: PostSourceProcessedPostModel = {
     ],
     topics: ['fashion-show'],
     about: 'a runway show of autumn collections',
-    timeframe: 'upcoming',
+    timeframeType: 'upcoming',
     titleEn: 'Fashion show: The Fashion Show Line 2026',
     confidence: 0.94,
     flags: [{ field: 'timeframe', reason: 'unsure', proposed: 'upcoming' }],
@@ -104,18 +104,18 @@ const runway: PostSourceProcessedPostModel = {
     },
   },
   extraction: {
-    useCase: 'extract-event',
+    useCaseType: 'extract-event',
     status: 'done',
-    role: 'announcement',
+    roleType: 'announcement',
     event: {
       name: 'The Fashion Show Line',
       editionLabel: '2026',
-      occurrences: [{ starts: '2026-11-21', ends: '2026-11-23', precision: 'day', certainty: 'stated' }],
+      occurrences: [{ starts: '2026-11-21', ends: '2026-11-23', precisionLevel: 'day', certaintyType: 'stated' }],
       venue: 'Youth Creativity Palace',
       city: 'Tashkent',
       country: 'UZ',
-      format: 'runway',
-      access: 'ticketed',
+      formatType: 'runway',
+      accessType: 'ticketed',
       prices: [{ amount: 150000, currency: 'UZS', label: 'entry' }],
     },
     flags: [{ field: 'occurrences[0].ends', reason: 'the post states no end', proposed: '2026-11-23' }],
@@ -136,7 +136,7 @@ const essay: PostSourceProcessedPostModel = {
   title: 'A guide to the season’s fabrics',
   revision: 1,
   firstSeenAt: new Date().toISOString(),
-  state: 'live',
+  status: 'live',
   tags: {
     status: 'done',
     isCurrent: true,
@@ -153,7 +153,7 @@ const showroom: PostSourceProcessedPostModel = {
   title: 'Autumn collections at a showroom',
   revision: 1,
   firstSeenAt: new Date().toISOString(),
-  state: 'live',
+  status: 'live',
   language: 'uz',
   tags: {
     status: 'done',
@@ -177,9 +177,9 @@ const showroom: PostSourceProcessedPostModel = {
     },
   },
   extraction: {
-    useCase: 'extract-event',
+    useCaseType: 'extract-event',
     status: 'failed',
-    error: 'answerInvalid',
+    errorType: 'answerInvalid',
     flags: [],
     answer: { provider: 'openai', model: 'gpt-5-mini', promptVersion: 3, answeredAt: '2026-11-19T10:00:00Z' },
   },
@@ -189,10 +189,10 @@ const mystery: PostSourceProcessedPostModel = {
   title: 'A note',
   revision: 1,
   firstSeenAt: new Date().toISOString(),
-  state: 'gone',
+  status: 'gone',
   tags: {
     status: 'failed',
-    error: 'providerUnavailable',
+    errorType: 'providerUnavailable',
     isCurrent: true,
     domains: [],
     topics: [],
@@ -207,7 +207,7 @@ const flat: PostSourceProcessedPostModel = {
   url: 'https://olx.example/flat',
   revision: 1,
   firstSeenAt: new Date().toISOString(),
-  state: 'live',
+  status: 'live',
   tags: {
     status: 'done',
     isCurrent: true,
@@ -218,12 +218,12 @@ const flat: PostSourceProcessedPostModel = {
     answer: { provider: 'openai', model: 'gpt-5-mini', promptVersion: 4, answeredAt: '2026-11-19T09:00:00Z' },
   },
   extraction: {
-    useCase: 'extract-listing',
+    useCaseType: 'extract-listing',
     status: 'done',
-    role: 'mention',
+    roleType: 'mention',
     listing: {
       offerType: 'rent',
-      propertyKind: 'apartment',
+      propertyType: 'apartment',
       price: { amount: 500, currency: 'USD', label: 'month' },
       rooms: 2,
       areaM2: 54,
@@ -250,7 +250,7 @@ const facets: PostSourceProcessedPage['facets'] = [
   },
 ];
 /** The tab's first read with nothing chosen: no search, no filter, the default sort. */
-const firstRead = { filters: {}, sort: 'posted', limit: 30 };
+const firstRead = { filters: {}, sortType: 'posted', limit: 30 };
 /** Chooses filters as the shared bar does when a pill or a dropdown changes. */
 function choose(wrapper: ReturnType<typeof mount>, filters: Record<string, readonly string[]>) {
   wrapper.getComponent({ name: 'PostSourceFilterBar' }).vm.$emit('update:filters', filters);
@@ -314,12 +314,12 @@ describe('processed words', () => {
         ...runway.extraction!,
         flags: [
           ...runway.extraction!.flags,
-          { field: 'format', reason: 'value outside the list', proposed: 'gala' },
+          { field: 'formatType', reason: 'value outside the list', proposed: 'gala' },
           { field: 'organizer', reason: 'unknown field' },
         ],
       },
       [
-        { field: 'occurrences[0]', certainty: 'stated', quotes: ['Show on 21–23 November'] },
+        { field: 'occurrences[0]', certaintyType: 'stated', quotes: ['Show on 21–23 November'] },
         { field: 'prices[0]', quotes: ["Tickets 150 000 so'm"] },
         { field: 'registration.deadline', value: '2026-11-10', quotes: ['register by 10 November'] },
       ],
@@ -329,8 +329,8 @@ describe('processed words', () => {
       ['name', 'Name', 'The Fashion Show Line · 2026'],
       ['occurrences[0]', 'Dates', '21–23 Nov'],
       ['place', 'Place', 'Youth Creativity Palace, Tashkent, UZ'],
-      ['format', 'Format', 'runway'],
-      ['access', 'Access', 'ticketed'],
+      ['formatType', 'Format', 'runway'],
+      ['accessType', 'Access', 'ticketed'],
       ['prices[0]', 'Price', '150,000 UZS entry'],
       ['registration.deadline', 'Registration deadline', '2026-11-10'],
     ]);
@@ -349,8 +349,8 @@ describe('processed words', () => {
   it('builds a listing’s rows with its rental terms from the evidence, and no rows for an unfinished pass', () => {
     const { rows } = extractionRows(flat.extraction!, [
       { field: 'price', quotes: ['500 USD per month'] },
-      { field: 'rentalTerms.deposit', value: '500 USD', certainty: 'present', quotes: ['deposit 500 USD'] },
-      { field: 'rentalTerms.utilities', certainty: 'absent', quotes: ['no utilities mentioned'] },
+      { field: 'rentalTerms.deposit', value: '500 USD', certaintyType: 'present', quotes: ['deposit 500 USD'] },
+      { field: 'rentalTerms.utilities', certaintyType: 'absent', quotes: ['no utilities mentioned'] },
     ]);
     expect(rows.map((row) => [row.label, row.value])).toEqual([
       ['Offer', 'rent'],
@@ -474,7 +474,7 @@ describe('processed tab', () => {
 
     await wrapper.get('[data-filter-summary-clear]').trigger('click');
     await flushPromises();
-    expect(query.mock.calls.at(-1)?.[1]).toMatchObject({ filters: {}, sort: 'posted' });
+    expect(query.mock.calls.at(-1)?.[1]).toMatchObject({ filters: {}, sortType: 'posted' });
     expect(countOf(wrapper)).toBe('8 of 8');
   });
 
@@ -561,7 +561,12 @@ describe('processed tab', () => {
       more: () => ResultExtensions.ok({ items: [essay], matched: 2, total: 2, facets }),
     });
     await flushPromises();
-    const asked = { search: 'runway', filters: { type: ['event'], language: ['ru'] }, sort: 'collected', limit: 30 };
+    const asked = {
+      search: 'runway',
+      filters: { type: ['event'], language: ['ru'] },
+      sortType: 'collected',
+      limit: 30,
+    };
     choose(wrapper, asked.filters);
     await wrapper.get('[data-filter-option="collected"]').trigger('click');
     await wrapper.get('input[aria-label="Search processed posts"]').setValue('runway');
@@ -686,9 +691,9 @@ describe('processed card', () => {
     ['festival', 'festival-bunting'],
     ['conference', 'conference-lectern'],
     ['other', 'other-event'],
-  ])('shows the custom icon for the %s event format', (format, glyph) => {
+  ])('shows the custom icon for the %s event format', (formatType, glyph) => {
     const extraction = runway.extraction!;
-    const wrapper = card({ ...runway, extraction: { ...extraction, event: { ...extraction.event!, format } } });
+    const wrapper = card({ ...runway, extraction: { ...extraction, event: { ...extraction.event!, formatType } } });
 
     expect(wrapper.get(`[data-line="terms"] svg.lucide-${glyph}`).attributes('aria-hidden')).toBe('true');
   });
@@ -736,7 +741,7 @@ describe('processed card', () => {
     const extracted = card({
       ...listing,
       extraction: {
-        useCase: 'extract-listing',
+        useCaseType: 'extract-listing',
         status: 'done',
         flags: [],
         listing: { offerType: 'rent', price: { amount: 500, currency: 'USD', label: 'month' }, rooms: 2 },
@@ -815,7 +820,7 @@ describe('processed card', () => {
     await vi.waitFor(() => {
       expect(document.body.textContent).toContain('Open the original');
     });
-    const suspect = card({ ...runway, state: 'suspect' });
+    const suspect = card({ ...runway, status: 'suspect' });
     await suspect.get('header a[target="_blank"]').trigger('focus');
     await vi.waitFor(() => {
       expect(document.body.textContent).toContain('could not confirm it is still there');
@@ -828,7 +833,7 @@ describe('processed card', () => {
           .exists(),
       ).toBe(false);
     expect(
-      card({ ...runway, state: 'gone' })
+      card({ ...runway, status: 'gone' })
         .find('header a[target="_blank"]')
         .exists(),
     ).toBe(false);
@@ -875,13 +880,13 @@ describe('processed card', () => {
     const bare = card({
       ...runway,
       tags: { ...runway.tags, flags: [] },
-      extraction: { ...runway.extraction!, role: undefined, event: undefined, flags: [] },
+      extraction: { ...runway.extraction!, roleType: undefined, event: undefined, flags: [] },
     });
     expect(bare.find('[aria-label="Event extraction"]').exists()).toBe(false);
   });
 
   it('tints a listing cover’s pills by where they sit: tint on the photo, frost on the blurred panel', () => {
-    const header = card({ ...flat, imageUrl: 'https://olx.example/flat.jpg', state: 'gone' }).get('header');
+    const header = card({ ...flat, imageUrl: 'https://olx.example/flat.jpg', status: 'gone' }).get('header');
     const offer = header.get('ul[aria-label="Processed post badges"] [data-listing-offer]');
     expect(offer.attributes('data-variant')).toBe(InertPillVariant.Tint);
     const facts = header.get('[data-listing-preview]').findAll('[data-variant]:not(svg)');
@@ -911,7 +916,7 @@ describe('processed card', () => {
   });
 
   it('draws every pill on a processed card at the SDK md size, with no height, padding or text size of its own', () => {
-    const listing = card({ ...flat, imageUrl: 'https://olx.example/flat.jpg', state: 'gone' });
+    const listing = card({ ...flat, imageUrl: 'https://olx.example/flat.jpg', status: 'gone' });
     for (const wrapper of [card(runway), card(essay), card(mystery), card(showroom), listing]) {
       const pills = wrapper.findAll('[data-pill-label], [data-provider-pill]').map((label) => label.element);
       const boxes = wrapper.findAll('[data-variant]:not(svg)').map((pill) => pill.element);
@@ -1101,7 +1106,7 @@ describe('processed card', () => {
         ...runway.extraction!,
         event: {
           ...runway.extraction!.event!,
-          occurrences: [{ starts: '2026-03-05', ends: '2027-06-10', precision: 'day', certainty: 'stated' }],
+          occurrences: [{ starts: '2026-03-05', ends: '2027-06-10', precisionLevel: 'day', certaintyType: 'stated' }],
         },
       },
     } satisfies PostSourceProcessedPostModel;
@@ -1144,19 +1149,19 @@ describe('processed post kind icons', () => {
     const extraction = runway.extraction!;
     const wrapper = await panel({
       ...runway,
-      extraction: { ...extraction, event: { ...extraction.event!, format: 'market' } },
+      extraction: { ...extraction, event: { ...extraction.event!, formatType: 'market' } },
     });
 
-    expect(wrapper.find('[data-field="format"] svg.lucide-market-stall').exists()).toBe(true);
+    expect(wrapper.find('[data-field="formatType"] svg.lucide-market-stall').exists()).toBe(true);
   });
 
   it('leaves an unrecognized event format without an event glyph', async () => {
     const extraction = runway.extraction!;
     const event = await panel({
       ...runway,
-      extraction: { ...extraction, event: { ...extraction.event!, format: 'workshop' } },
+      extraction: { ...extraction, event: { ...extraction.event!, formatType: 'workshop' } },
     });
-    expect(event.get('[data-field="format"]').find('svg').exists()).toBe(false);
+    expect(event.get('[data-field="formatType"]').find('svg').exists()).toBe(false);
   });
 });
 
@@ -1176,7 +1181,7 @@ describe('processed and subject routes', () => {
       return Response.json({ data });
     });
     const api = createScfdClient({ fetch });
-    const query = { filters: { type: ['event'] }, sort: 'collected', limit: 30, cursor: 'c1' } as const;
+    const query = { filters: { type: ['event'] }, sortType: 'collected', limit: 30, cursor: 'c1' } as const;
     const page = await api.queryPostSourceProcessed!('s', query);
     expect(page.ok && page.value.items[0]?.postId).toBe('runway');
     expect(page.ok && [page.value.matched, page.value.total, page.value.facets]).toEqual([1, 4, []]);

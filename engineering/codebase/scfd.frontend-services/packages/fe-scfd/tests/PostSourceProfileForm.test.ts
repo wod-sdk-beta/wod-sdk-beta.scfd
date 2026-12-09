@@ -10,7 +10,7 @@ import PostSourcePipelinesTab from '../src/admin/scfdConsole/PostSourcePipelines
 import PostSourceHeader from '../src/admin/scfdConsole/PostSourceHeader.vue';
 import PostSourceProfileForm from '../src/admin/scfdConsole/PostSourceProfileForm.vue';
 import { profileLimitValue, postSourceProfileSchema } from '../src/admin/scfdConsole/PostSourceProfileSchema';
-import type { ModelProcessingMode, PipelineModel, PostSourceOverviewModel } from '../src/contracts';
+import type { ModelProcessingModeType, PipelineModel, PostSourceOverviewModel } from '../src/contracts';
 import { createScfdClient } from '../src/kit';
 
 const wrappers: ReturnType<typeof mount>[] = [];
@@ -50,8 +50,8 @@ const source: PostSourceOverviewModel = {
   name: 'Instagram',
   family: 'instagram',
   handle: 'www.instagram.com',
-  state: 'idle',
-  postSourceState: 'active',
+  status: 'idle',
+  postSourceStatus: 'active',
   newPostsDaily: [],
   sections: [],
   health: { hostKey: 'www.instagram.com', minDelayMs: 5000, consecutiveFailures: 0 },
@@ -61,15 +61,15 @@ const existing: PipelineModel = {
   postSourceId: source.postSourceId,
   scopeKey: 'saved-profile-key',
   name: 'Saved publisher',
-  state: 'active',
+  status: 'active',
   isPinned: true,
-  ai: 'off',
+  aiModeType: 'off',
   scope: { url: 'https://www.instagram.com/example/', isRestrictedToPath: false, parameters: {} },
   limits: { maxPages: 4, pageSize: 25 },
   steps: {},
   createdAtUtc: '2026-11-17T00:00:00Z',
   schedules: [
-    { id: 'schedule-1', kind: 'capture', mode: 'interval', every: 'PT12H', timeZone: 'UTC', isEnabled: false },
+    { id: 'schedule-1', type: 'capture', modeType: 'interval', every: 'PT12H', timeZone: 'UTC', isEnabled: false },
   ],
 };
 
@@ -87,12 +87,12 @@ function mountProfiles(
   } = {},
 ) {
   let pipelines = [...initial];
-  let modelProcessing: ModelProcessingMode = 'auto';
+  let modelProcessing: ModelProcessingModeType = 'auto';
   let capabilitiesUnavailable = options.capabilitiesUnavailable;
   const shownPostSource = {
     ...source,
     ...options.publisher,
-    ...(options.postSourcePaused ? { postSourceState: 'paused' as const } : {}),
+    ...(options.postSourcePaused ? { postSourceStatus: 'paused' as const } : {}),
     ...(options.permissionDenied ? { permission: 'denied' as const } : {}),
     sections: initial
       .filter((pipeline) => pipeline.postSourceId === source.postSourceId)
@@ -101,13 +101,13 @@ function mountProfiles(
         name: pipeline.name ?? source.name,
         url: pipeline.scope.url,
         isCollecting: false,
-        isPaused: pipeline.state === 'paused',
+        isPaused: pipeline.status === 'paused',
         posts: 0,
         subscribers: 0,
       })),
   };
   const fixedUrl = options.publisher ? `https://www.instagram.com/${options.publisher.handle}/` : undefined;
-  const runs: { id: string; pipelineId: string; kind: string; status: string; queuedAtUtc: string }[] = [];
+  const runs: { id: string; pipelineId: string; type: string; status: string; queuedAtUtc: string }[] = [];
   const writes: { path: string; method: string; body: Record<string, unknown> }[] = [];
   const fetch = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
     const path = new URL(String(input), 'https://scfd.example.test').pathname;
@@ -125,14 +125,14 @@ function mountProfiles(
         return Response.json({ data: pipelines[0] });
       }
       if (method === 'POST' && path === '/api/pipelines/profile-1/pause') {
-        pipelines = [{ ...existing, state: body.paused ? 'paused' : 'active' }];
+        pipelines = [{ ...existing, status: body.paused ? 'paused' : 'active' }];
         return Response.json({ data: pipelines[0] });
       }
       if (method === 'POST' && path === '/api/runs') {
         const run = {
           id: 'run-1',
           pipelineId: String(body.pipelineId),
-          kind: String(body.kind),
+          type: String(body.type),
           status: 'queued',
           queuedAtUtc: '2026-11-17T00:00:00Z',
         };
@@ -140,8 +140,8 @@ function mountProfiles(
         return Response.json({ data: run });
       }
       if (method === 'PUT' && path === '/api/post-sources/source-ig') {
-        modelProcessing = body.modelProcessing as ModelProcessingMode;
-        return Response.json({ data: { id: source.postSourceId, modelProcessing } });
+        modelProcessing = body.modelProcessingModeType as ModelProcessingModeType;
+        return Response.json({ data: { id: source.postSourceId, modelProcessingModeType: modelProcessing } });
       }
       throw new Error(`Unexpected write: ${method} ${path}`);
     }
@@ -152,10 +152,10 @@ function mountProfiles(
           postSourceId: source.postSourceId,
           adapterKey: 'instagram',
           canScopeByPath: true,
-          workKinds: ['capture'],
+          workTypes: ['capture'],
           configuration: {
             displayName: 'Instagram',
-            readiness: options.ready === false ? 'configurationRequired' : 'ready',
+            readinessType: options.ready === false ? 'configurationRequired' : 'ready',
             scopeSchema: fixedUrl
               ? { ...postsSchema, properties: { url: { ...schema.properties.url, const: fixedUrl } } }
               : schema,
@@ -168,11 +168,11 @@ function mountProfiles(
         ? [
             {
               id: source.postSourceId,
-              state: 'active',
+              status: 'active',
               family: 'instagram',
               handle: shownPostSource.handle,
               name: shownPostSource.name,
-              modelProcessing,
+              modelProcessingModeType: modelProcessing,
             },
           ]
         : path === '/api/post-sources/overview'
@@ -237,7 +237,7 @@ describe('stored source profiles', () => {
           scope: { url: existing.scope.url, isRestrictedToPath: false, parameters: {} },
           limits: { pageSize: 25, maxPages: 4 },
           isPinned: true,
-          ai: 'off',
+          aiModeType: 'off',
           schedules: [],
         },
       },
@@ -275,7 +275,7 @@ describe('stored source profiles', () => {
         body: {
           name: existing.name,
           scope: existing.scope,
-          schedules: [{ kind: 'capture', mode: 'interval', every: 'PT12H', timeZone: 'UTC', isEnabled: false }],
+          schedules: [{ type: 'capture', modeType: 'interval', every: 'PT12H', timeZone: 'UTC', isEnabled: false }],
           limits: { pageSize: 10, maxPages: 2 },
         },
       },
@@ -297,7 +297,7 @@ describe('stored source profiles', () => {
   });
 
   it('enables a saved profile without creating a schedule', async () => {
-    const { wrapper, writes } = mountProfiles([{ ...existing, state: 'paused', schedules: [] }]);
+    const { wrapper, writes } = mountProfiles([{ ...existing, status: 'paused', schedules: [] }]);
     await flushPromises();
     await wrapper.get('[aria-label="Enable Saved publisher"]').trigger('click');
     await flushPromises();
@@ -310,7 +310,7 @@ describe('stored source profiles', () => {
     const capture = wrapper.get('[aria-label="Capture Saved publisher now"]');
     await capture.trigger('click');
     await flushPromises();
-    expect(writes).toEqual([{ path: '/api/runs', method: 'POST', body: { pipelineId: existing.id, kind: 'capture' } }]);
+    expect(writes).toEqual([{ path: '/api/runs', method: 'POST', body: { pipelineId: existing.id, type: 'capture' } }]);
     expect((capture.element as HTMLButtonElement).disabled).toBe(true);
   });
 
@@ -323,7 +323,7 @@ describe('stored source profiles', () => {
     { pipelinePaused: true },
   ])('blocks a capture when its gate is closed: %j', async (options) => {
     const { wrapper, writes } = mountProfiles(
-      [{ ...existing, state: 'pipelinePaused' in options ? 'paused' : 'active', schedules: [] }],
+      [{ ...existing, status: 'pipelinePaused' in options ? 'paused' : 'active', schedules: [] }],
       options,
     );
     await flushPromises();
@@ -384,7 +384,7 @@ describe('stored source profiles', () => {
     expect(writes[1]).toEqual({
       path: '/api/runs',
       method: 'POST',
-      body: { pipelineId: pipeline.id, kind: 'capture' },
+      body: { pipelineId: pipeline.id, type: 'capture' },
     });
   });
 
@@ -414,7 +414,7 @@ describe('stored source profiles', () => {
     picker.vm.$emit('update:modelValue', 'manual');
     await flushPromises();
     expect(writes).toEqual([
-      { path: '/api/post-sources/source-ig', method: 'PUT', body: { modelProcessing: 'manual' } },
+      { path: '/api/post-sources/source-ig', method: 'PUT', body: { modelProcessingModeType: 'manual' } },
     ]);
   });
 

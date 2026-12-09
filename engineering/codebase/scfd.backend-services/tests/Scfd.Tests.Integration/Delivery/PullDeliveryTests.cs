@@ -24,11 +24,11 @@ public sealed class PullDeliveryTests
         host.Clock.Advance(TimeSpan.FromHours(1));
         var article = capture with { CapturedAtUtc = host.Clock.GetUtcNow(), ContentProjection = "A report on last year's fair." };
         PostHost.Value(await host.Posts.SaveCaptureAsync(host.PostSourceId, null, article,
-            PostStoreTests.Envelope("Fair report", article.ContentProjection) with { Kind = PostKind.News }));
+            PostStoreTests.Envelope("Fair report", article.ContentProjection) with { Type = PostType.News }));
         host.Clock.Advance(TimeSpan.FromHours(1));
         var corrected = article with { CapturedAtUtc = host.Clock.GetUtcNow(), ContentProjection = "A corrected report on last year's fair." };
         PostHost.Value(await host.Posts.SaveCaptureAsync(host.PostSourceId, null, corrected,
-            PostStoreTests.Envelope("Fair report", corrected.ContentProjection) with { Kind = PostKind.News }));
+            PostStoreTests.Envelope("Fair report", corrected.ContentProjection) with { Type = PostType.News }));
 
         var page = await host.PullUntilAsync(subscription.Id, page => page.Data.Count >= 2);
 
@@ -43,7 +43,7 @@ public sealed class PullDeliveryTests
     public async Task Pull_ShouldWaitAtSnapshotHorizon_WhenAnEarlierTransactionCommitsLate()
     {
         await using var host = await PostHost.StartAsync();
-        var subscription = PostHost.Value(await host.Delivery.SubscribeAsync(Declaration(host) with { Backfill = BackfillMode.None }));
+        var subscription = PostHost.Value(await host.Delivery.SubscribeAsync(Declaration(host) with { BackfillModeType = BackfillModeType.None }));
         await using var earlier = new NpgsqlConnection(host.ConnectionString);
         await using var later = new NpgsqlConnection(host.ConnectionString);
         await earlier.OpenAsync(); await later.OpenAsync();
@@ -69,7 +69,7 @@ public sealed class PullDeliveryTests
     public async Task Pull_ShouldOrderTransactionIdsNumerically_WhenTheirDigitCountsDiffer()
     {
         await using var host = await PostHost.StartAsync();
-        var subscription = PostHost.Value(await host.Delivery.SubscribeAsync(Declaration(host) with { Backfill = BackfillMode.None }));
+        var subscription = PostHost.Value(await host.Delivery.SubscribeAsync(Declaration(host) with { BackfillModeType = BackfillModeType.None }));
         await using var connection = new NpgsqlConnection(host.ConnectionString);
         await connection.OpenAsync();
         foreach (var (transactionId, revision) in new[] { ("9", 1), ("10", 2) })
@@ -142,8 +142,8 @@ public sealed class PullDeliveryTests
         };
         var envelope = PostStoreTests.Envelope("Fashion week", capture.ContentProjection) with
         {
-            Kind = PostKind.Event, Text = null,
-            Dates = [new() { Role = DateRole.Start, Value = "2026-11-17", Precision = DatePrecision.Day }],
+            Type = PostType.Event, Text = null,
+            Dates = [new() { RoleType = DateRoleType.Start, Value = "2026-11-17", PrecisionLevel = DatePrecisionLevel.Day }],
         };
         var saved = PostHost.Value(await host.Posts.SaveCaptureAsync(host.PostSourceId, null, capture, envelope));
 
@@ -168,12 +168,12 @@ public sealed class PullDeliveryTests
         await using var host = await PostHost.StartAsync();
         var subscription = PostHost.Value(await host.Delivery.SubscribeAsync(Declaration(host) with { Schema = PostEnvelopeConstants.EventSchema }));
         var capture = PostStoreTests.Capture(host, "event-with-images", "Fashion week, 17 November");
-        var copied = new PostMedia { Kind = MediaKind.Image, Url = "https://mstar.uz/media/poster.jpg" };
-        var waiting = new PostMedia { Kind = MediaKind.Image, Url = "https://mstar.uz/media/second.jpg" };
-        var video = new PostMedia { Kind = MediaKind.Video, Url = "https://mstar.uz/media/clip.mp4" };
+        var copied = new PostMedia { Type = MediaType.Image, Url = "https://mstar.uz/media/poster.jpg" };
+        var waiting = new PostMedia { Type = MediaType.Image, Url = "https://mstar.uz/media/second.jpg" };
+        var video = new PostMedia { Type = MediaType.Video, Url = "https://mstar.uz/media/clip.mp4" };
         var envelope = PostStoreTests.Envelope("Fashion week", capture.ContentProjection) with
         {
-            Kind = PostKind.Event, Text = null, Media = [copied, waiting, video],
+            Type = PostType.Event, Text = null, Media = [copied, waiting, video],
         };
         PostHost.Value(await host.Posts.SaveCaptureAsync(host.PostSourceId, null, capture, envelope));
         var file = Guid.NewGuid();
@@ -196,10 +196,10 @@ public sealed class PullDeliveryTests
         await using var host = await PostHost.StartAsync();
         var subscription = PostHost.Value(await host.Delivery.SubscribeAsync(Declaration(host) with { Schema = PostEnvelopeConstants.EventSchema }));
         var capture = PostStoreTests.Capture(host, "event-without-copy", "Fashion week, 17 November");
-        var poster = new PostMedia { Kind = MediaKind.Image, Url = "https://mstar.uz/media/poster.jpg" };
+        var poster = new PostMedia { Type = MediaType.Image, Url = "https://mstar.uz/media/poster.jpg" };
         var envelope = PostStoreTests.Envelope("Fashion week", capture.ContentProjection) with
         {
-            Kind = PostKind.Event, Text = null, Media = [poster],
+            Type = PostType.Event, Text = null, Media = [poster],
         };
         PostHost.Value(await host.Posts.SaveCaptureAsync(host.PostSourceId, null, capture, envelope));
         var other = await host.PostSourceAsync("other.example");

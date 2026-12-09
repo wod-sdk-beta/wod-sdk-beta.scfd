@@ -15,13 +15,13 @@ namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Tagging;
 
 /// <summary>Represents a post as the pass reads it: the post, the strictest model-processing mode of the sources supplying
 /// its title and text, and the section hint for <c>sourceCategory</c>.</summary>
-internal sealed record PostTagsSubject(PostModel Post, bool IsCurrent, ModelProcessingMode Mode, string? Section, string? SectionUrl = null, Guid? PostSourceId = null)
+internal sealed record PostTagsSubject(PostModel Post, bool IsCurrent, ModelProcessingModeType ModeType, string? Section, string? SectionUrl = null, Guid? PostSourceId = null)
 {
     /// <summary>Gets whether work nobody named may send the post to a model: every source is <c>auto</c>.</summary>
-    internal bool IsAutomatic => Mode == ModelProcessingMode.Auto;
+    internal bool IsAutomatic => ModeType == ModelProcessingModeType.Auto;
 
     /// <summary>Gets whether an operator who names the post may send it to a model: no source is <c>off</c>.</summary>
-    internal bool IsExplicit => Mode != ModelProcessingMode.Off;
+    internal bool IsExplicit => ModeType != ModelProcessingModeType.Off;
 
     /// <summary>Gets whether a queued row may run: an automatic one needs <c>auto</c>, an explicit one any mode but <c>off</c>.</summary>
     internal bool IsAllowed(bool explicitRow) => explicitRow ? IsExplicit : IsAutomatic;
@@ -40,24 +40,24 @@ internal static class PostgresPostTagsRepository
         EXISTS(SELECT 1 FROM scfd.post_links l WHERE l.post_id=p.id AND l.id::text IN (p.field_prov->>'title',p.field_prov->>'text'))
         AND NOT EXISTS(SELECT 1 FROM scfd.post_links l JOIN scfd.post_sources s ON s.id=l.post_source_id
             WHERE l.post_id=p.id AND l.id::text IN (p.field_prov->>'title',p.field_prov->>'text')
-              AND (s.model_processing<>'auto' OR {CatalogGate.PostSourceOff}))
+              AND (s.model_processing_mode_type<>'auto' OR {CatalogGate.PostSourceOff}))
         """;
 
     /// <summary>The strictest mode, over post alias <c>p</c>, of the sources supplying the title and text: <c>off</c> when
     /// none supplies them or any is off (its mode, or the instance's catalog), <c>manual</c> when any is manual, else <c>auto</c>.</summary>
     internal const string ModeSql = $"""
-        (SELECT CASE WHEN count(*)=0 OR bool_or(s.model_processing='off' OR {CatalogGate.PostSourceOff}) THEN 'off'
-                     WHEN bool_or(s.model_processing='manual') THEN 'manual' ELSE 'auto' END
+        (SELECT CASE WHEN count(*)=0 OR bool_or(s.model_processing_mode_type='off' OR {CatalogGate.PostSourceOff}) THEN 'off'
+                     WHEN bool_or(s.model_processing_mode_type='manual') THEN 'manual' ELSE 'auto' END
          FROM scfd.post_links l JOIN scfd.post_sources s ON s.id=l.post_source_id
          WHERE l.post_id=p.id AND l.id::text IN (p.field_prov->>'title',p.field_prov->>'text'))
         """;
 
     /// <summary>Reads a mode <see cref="ModeSql"/> returns.</summary>
-    internal static ModelProcessingMode ParseMode(string mode) => mode switch
+    internal static ModelProcessingModeType ParseMode(string mode) => mode switch
     {
-        "auto" => ModelProcessingMode.Auto,
-        "manual" => ModelProcessingMode.Manual,
-        _ => ModelProcessingMode.Off,
+        "auto" => ModelProcessingModeType.Auto,
+        "manual" => ModelProcessingModeType.Manual,
+        _ => ModelProcessingModeType.Off,
     };
 
     /// <summary>Reads the active taxonomy as <c>key — label</c> lines in key order, so the rendered system prompt stays
@@ -84,7 +84,7 @@ internal static class PostgresPostTagsRepository
     {
         await using var connection = await dataSource.OpenConnectionAsync(ct);
         bool current;
-        ModelProcessingMode mode;
+        ModelProcessingModeType mode;
         string? section, sectionUrl;
         Guid? postSourceId;
         await using (var command = connection.Command(null, $"""
@@ -230,12 +230,12 @@ internal static class PostgresPostTagsRepository
 
         return connection.ExecuteAsync(transaction, """
             INSERT INTO scfd.post_tags(post_id,content_hash,revision,prompt_version,prompt_hash,inference_id,model,
-                subject_type,domains,topics,about,timeframe,items,language,confidence,title_en,flags,status,error,created_at)
+                subject_type,domains,topics,about,timeframe_type,items,language,confidence,title_en,flags,status,error,created_at)
             VALUES(@post,@hash,@revision,@promptVersion,@promptHash,@inference,@model,@subject,CAST(@domains AS jsonb),@topics,
                 @about,@timeframe,@items,@language,@confidence,@titleEn,CAST(@flags AS jsonb),@status,@error,@now)
             ON CONFLICT (post_id,content_hash) DO UPDATE SET revision=EXCLUDED.revision,prompt_version=EXCLUDED.prompt_version,
                 prompt_hash=EXCLUDED.prompt_hash,inference_id=EXCLUDED.inference_id,model=EXCLUDED.model,subject_type=EXCLUDED.subject_type,
-                domains=EXCLUDED.domains,topics=EXCLUDED.topics,about=EXCLUDED.about,timeframe=EXCLUDED.timeframe,items=EXCLUDED.items,
+                domains=EXCLUDED.domains,topics=EXCLUDED.topics,about=EXCLUDED.about,timeframe_type=EXCLUDED.timeframe_type,items=EXCLUDED.items,
                 language=EXCLUDED.language,confidence=EXCLUDED.confidence,title_en=EXCLUDED.title_en,flags=EXCLUDED.flags,
                 status=EXCLUDED.status,error=EXCLUDED.error,created_at=EXCLUDED.created_at
             WHERE scfd.post_tags.status<>'done' OR EXCLUDED.status='done'
@@ -269,7 +269,7 @@ internal static class PostgresPostTagsRepository
     {
         await using var command = connection.Command(transaction, """
             SELECT t.subject_type,t.domains::text,t.topics,t.title_en,t.confidence,t.prompt_version,t.model,
-                e.post_id IS NOT NULL,e.answer->>'format',(e.answer->'occurrences'->0)::text,t.timeframe,t.prompt_hash,
+                e.post_id IS NOT NULL,e.answer->>'formatType',(e.answer->'occurrences'->0)::text,t.timeframe_type,t.prompt_hash,
                 COALESCE(e.content_hash=@hash AND e.role IN ('announcement','update','report')
                     AND (NULLIF(btrim(e.answer->'name'->>'en'),'') IS NOT NULL
                         OR NULLIF(btrim(e.answer->'name'->>'original'),'') IS NOT NULL),false)
@@ -298,7 +298,7 @@ internal static class PostgresPostTagsRepository
     internal static async Task<string?> ReadExtractionInputsAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid postId,
         byte[] contentHash, CancellationToken ct) =>
         await connection.ScalarAsync(transaction, """
-            SELECT jsonb_build_array(subject_type,domains,about,timeframe,title_en)::text FROM scfd.post_tags
+            SELECT jsonb_build_array(subject_type,domains,about,timeframe_type,title_en)::text FROM scfd.post_tags
             WHERE post_id=@post AND content_hash=@hash AND status='done'
             """, ct, ("post", postId), ("hash", contentHash)) as string;
 
@@ -313,12 +313,12 @@ internal static class PostgresPostTagsRepository
     internal static Task<int> UpsertImpliedAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid postId, byte[] contentHash,
         int bump, string subjectType, StoredPostTags stored, DateTimeOffset now, CancellationToken ct) =>
         connection.ExecuteAsync(transaction, """
-            INSERT INTO scfd.post_tags(post_id,content_hash,revision,prompt_hash,subject_type,domains,topics,timeframe,flags,status,created_at)
+            INSERT INTO scfd.post_tags(post_id,content_hash,revision,prompt_hash,subject_type,domains,topics,timeframe_type,flags,status,created_at)
             SELECT p.id,@hash,p.revision+@bump,@rule,@subject,CAST(@domains AS jsonb),ARRAY[]::text[],@timeframe,'[]'::jsonb,'done',@now
             FROM scfd.posts p WHERE p.id=@post
             ON CONFLICT (post_id,content_hash) DO UPDATE SET revision=EXCLUDED.revision,prompt_version=NULL,prompt_hash=EXCLUDED.prompt_hash,
                 inference_id=NULL,model=NULL,subject_type=EXCLUDED.subject_type,domains=EXCLUDED.domains,topics=EXCLUDED.topics,about=NULL,
-                timeframe=EXCLUDED.timeframe,items=NULL,language=NULL,confidence=NULL,title_en=NULL,flags=EXCLUDED.flags,status='done',
+                timeframe_type=EXCLUDED.timeframe_type,items=NULL,language=NULL,confidence=NULL,title_en=NULL,flags=EXCLUDED.flags,status='done',
                 error=NULL,created_at=EXCLUDED.created_at
             WHERE scfd.post_tags.status<>'done'
             """, ct, ("post", postId), ("hash", contentHash), ("bump", bump),

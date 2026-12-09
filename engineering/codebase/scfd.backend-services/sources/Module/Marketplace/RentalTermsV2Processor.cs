@@ -14,6 +14,7 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Module.Engine;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module.PostExtraction;
 using WoW.Two.Sdk.Beta.Be.Scfd.Pipelines;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
+using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostSources.Enums;
 using WoW.Two.Sdk.Beta.Be.Scfd.Steps;
 using WoW.Two.Sdk.Beta.Be.Scfd.Steps.Enums;
 
@@ -36,7 +37,7 @@ internal sealed class RentalTermsV2Processor(IServiceProvider services, IOptions
 
     /// <inheritdoc />
     public bool CanServe(PostSourceModel source) =>
-        source.Family == PostSourceFamily.Site && source.Handle is "www.olx.uz" or "olx.uz";
+        PostSourceSpecLegacy.IsWeb(source.Family) && source.Handle is "www.olx.uz" or "olx.uz";
 
     /// <inheritdoc />
     public IReadOnlyList<string> OperationKeys => ["resolve-model", "resolve-prompt", "call-model", "validate-result"];
@@ -63,7 +64,7 @@ internal sealed class RentalTermsV2Processor(IServiceProvider services, IOptions
             result => result is null ? new() : new(StepOperationStatus.Failed, Message: result.Message));
 
         if (error is not null)
-            return Failure(FetchOutcome.CapabilityUnavailable, error.Message);
+            return Failure(FetchOutcomeType.CapabilityUnavailable, error.Message);
 
         if (string.IsNullOrWhiteSpace(input.Text))
             return await input.Trace.RunOperationAsync("call-model",
@@ -84,19 +85,19 @@ internal sealed class RentalTermsV2Processor(IServiceProvider services, IOptions
             hash => hash is null ? new(StepOperationStatus.Failed, Message: PromptUnavailableMessage) : new());
 
         if (promptHash is null)
-            return Failure(FetchOutcome.CapabilityUnavailable, PromptUnavailableMessage);
+            return Failure(FetchOutcomeType.CapabilityUnavailable, PromptUnavailableMessage);
 
         // The spend guard (Scfd:Processing:Budget), when the host composes it: at its limit the model is not called, and
         // the stage reports its unavailable outcome so a later run retries once the window resets.
         var spend = services.GetService<IProcessingBudget>() is { } guard ? await guard.ReadAsync(cancellationToken) : null;
 
-        if (spend is { State: BudgetState.Hard })
+        if (spend is { Status: BudgetStatus.Hard })
         {
             string exhausted = $"{ProcessingBudgetConstants.ExhaustedReason}: {spend.RefusalMessage()}";
             await input.Trace.RunOperationAsync("call-model", () => Task.FromResult(0),
                 _ => new(StepOperationStatus.Failed, Input: 0, Output: 0, Message: exhausted));
 
-            return Failure(FetchOutcome.CapabilityUnavailable, exhausted);
+            return Failure(FetchOutcomeType.CapabilityUnavailable, exhausted);
         }
 
         bool truncated = input.Text.Length > MaxInputLength;
@@ -115,7 +116,7 @@ internal sealed class RentalTermsV2Processor(IServiceProvider services, IOptions
         }, cancellationToken), DescribeCall);
 
         if (response is not Result<AiRunModel>.Success { Value: var run })
-            return Failure(FetchOutcome.CapabilityUnavailable, "The pinned rental-terms prompt or model is unavailable.", canRetry: false);
+            return Failure(FetchOutcomeType.CapabilityUnavailable, "The pinned rental-terms prompt or model is unavailable.", canRetry: false);
         if (run.Outcome != AiOutcome.Succeeded)
             return Failure(FailedOutcome(run), CallFailure(run), run, canRetry: false);
 
@@ -128,7 +129,7 @@ internal sealed class RentalTermsV2Processor(IServiceProvider services, IOptions
 
         return validated.Item1 is { } answer
             ? Complete(input, answer, truncated, run)
-            : Failure(FetchOutcome.UnexpectedContent, validated.Item2!, run, canRetry: false);
+            : Failure(FetchOutcomeType.UnexpectedContent, validated.Item2!, run, canRetry: false);
     }
 
     private AppError? ValidateInput(CaptureProcessInput input)
@@ -204,8 +205,8 @@ internal sealed class RentalTermsV2Processor(IServiceProvider services, IOptions
         if (!input.Extras.TryGetValue("listing", out var raw) || ListingProjection.Read(raw) is not { } listing)
             return false;
 
-        return listing.Offers.Any(offer => offer.Transaction is not null)
-            && listing.Offers.All(offer => offer.Transaction != ListingTransaction.Rent);
+        return listing.Offers.Any(offer => offer.TransactionType is not null)
+            && listing.Offers.All(offer => offer.TransactionType != ListingTransactionType.Rent);
     }
 
     private static bool IsPinned(AiRunModel run, string route, int version, string promptHash) =>
@@ -234,23 +235,23 @@ internal sealed class RentalTermsV2Processor(IServiceProvider services, IOptions
         },
     };
 
-    private static FetchOutcome FailedOutcome(AiRunModel run) => run.Outcome switch
+    private static FetchOutcomeType FailedOutcome(AiRunModel run) => run.Outcome switch
     {
-        AiOutcome.SchemaInvalid => FetchOutcome.UnexpectedContent,
+        AiOutcome.SchemaInvalid => FetchOutcomeType.UnexpectedContent,
         _ => run.Attempts.LastOrDefault()?.ErrorKind switch
         {
-            AiErrorKind.NotConfigured or AiErrorKind.Unauthorized => FetchOutcome.CapabilityUnavailable,
-            AiErrorKind.Timeout => FetchOutcome.FetchTimeout,
-            _ => FetchOutcome.ProviderFailed,
+            AiErrorKind.NotConfigured or AiErrorKind.Unauthorized => FetchOutcomeType.CapabilityUnavailable,
+            AiErrorKind.Timeout => FetchOutcomeType.FetchTimeout,
+            _ => FetchOutcomeType.ProviderFailed,
         },
     };
 
-    private static CaptureProcessResult Failure(FetchOutcome outcome, string message, AiRunModel? run = null, bool canRetry = true)
+    private static CaptureProcessResult Failure(FetchOutcomeType outcome, string message, AiRunModel? run = null, bool canRetry = true)
     {
         if (run?.Attempts.LastOrDefault()?.Id is { } inferenceId && inferenceId != Guid.Empty)
             message += $" AI inference {inferenceId:D}.";
 
-        return new(new StepResult { Outcome = outcome, Message = message, ResourceUsage = ResourceUsage(run) }, CanRetry: canRetry);
+        return new(new StepResult { OutcomeType = outcome, Message = message, ResourceUsage = ResourceUsage(run) }, CanRetry: canRetry);
     }
 
     private CaptureProcessResult Complete(CaptureProcessInput input, RentalTermsAnswer answer, bool truncated, AiRunModel? run)
@@ -278,7 +279,7 @@ internal sealed class RentalTermsV2Processor(IServiceProvider services, IOptions
                 attempt.Outcome, attempt.ErrorKind,
             }).ToArray() ?? [],
         };
-        return new(new StepResult { Outcome = FetchOutcome.Ok, ResourceUsage = ResourceUsage(run) },
+        return new(new StepResult { OutcomeType = FetchOutcomeType.Ok, ResourceUsage = ResourceUsage(run) },
             JsonSerializer.SerializeToElement(payload, RentalTermsDefinition.Wire));
     }
 
@@ -293,7 +294,7 @@ internal sealed class RentalTermsV2Processor(IServiceProvider services, IOptions
         var payload = JsonNode.Parse(stored.GetRawText())!.AsObject();
         payload["isFromCache"] = true;
 
-        return new(new StepResult { Outcome = FetchOutcome.Ok, ResourceUsage = ResourceUsage(null) }, JsonSerializer.SerializeToElement(payload));
+        return new(new StepResult { OutcomeType = FetchOutcomeType.Ok, ResourceUsage = ResourceUsage(null) }, JsonSerializer.SerializeToElement(payload));
     }
 
     private static FetchResourceUsage ResourceUsage(AiRunModel? run) => new()

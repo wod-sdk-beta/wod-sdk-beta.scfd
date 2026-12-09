@@ -34,9 +34,9 @@ internal sealed class MarketplaceRequestHandler(MarketplaceProvisioner provision
         if (request.ShouldIssueKey && request.ShouldRotateKey)
             return AppResult<MarketplaceSetup>.Fail(AppErrorFactory.Validation("Ask for issueKey or rotateKey, not both."));
 
-        var keys = request.ShouldRotateKey ? MarketplaceKeyAction.Rotate : request.ShouldIssueKey ? MarketplaceKeyAction.Issue : MarketplaceKeyAction.None;
+        var keys = request.ShouldRotateKey ? MarketplaceKeyActionType.Rotate : request.ShouldIssueKey ? MarketplaceKeyActionType.Issue : MarketplaceKeyActionType.None;
 
-        return (await provisioner.EnsureAsync(found, request.ShouldEnableSchedules, keys, request.IsAiAllowed, request.ModelProcessing, cancellationToken)).ToAppResult();
+        return (await provisioner.EnsureAsync(found, request.ShouldEnableSchedules, keys, request.IsAiAllowed, request.ModelProcessingModeType, cancellationToken)).ToAppResult();
     }
 
     /// <inheritdoc />

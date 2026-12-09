@@ -1,9 +1,11 @@
 using System.Text.RegularExpressions;
 using WoW.Two.Sdk.Beta.Be.Foundation.Results;
 using WoW.Two.Sdk.Beta.Be.Scfd.Collection.Collection;
-using WoW.Two.Sdk.Beta.Be.Scfd.Sources.Categories;
+using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostSourceCategories;
+using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostSourceCategories.Enums;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources.Collection;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources.Fetching;
+using WoW.Two.Sdk.Beta.Be.Scfd.Sources.Olx.Constants;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources.Readers;
 using Capture = WoW.Two.Sdk.Beta.Be.Scfd.Sources.Readers.Capture;
 
@@ -32,7 +34,7 @@ public sealed partial class OlxSourceCollectionBroker : StaticSourceCollectionBr
     }
 
     /// <inheritdoc />
-    public override string SourceKey => "olx-uz";
+    public override string SourceKey => OlxConstants.SourceKey;
 
     /// <inheritdoc />
     protected override IReadOnlyList<ICaptureReader> Readers { get; }
@@ -64,7 +66,7 @@ public sealed partial class OlxSourceCollectionBroker : StaticSourceCollectionBr
         }
 
         var category = request.Category!; // the base passes exactly one of Category or Url
-        if (category.Layer != CategoryLayer.External)
+        if (category.LayerType != CategoryLayerType.External)
             return Invalid("OLX has no internal categories yet.");
         if (!OlxCategoryTrees.External.TryFind(category.Key, out var node))
             return Invalid($"OLX has no category {category.Key}.");

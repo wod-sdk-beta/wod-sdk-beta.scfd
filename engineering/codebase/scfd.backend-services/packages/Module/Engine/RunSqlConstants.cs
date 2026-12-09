@@ -7,12 +7,12 @@ namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Engine;
 internal static class RunSqlConstants
 {
     /// <summary>The columns <see cref="RunMapper"/> reads, in its order.</summary>
-    internal const string Columns = "id, pipeline_id, kind, status, queued_at, started_at, "
-        + "finished_at, discovered, captured, unchanged, failed, pages, requests, bytes, fetch_outcome, completion_reason, message, new_posts, "
-        + "trigger";
+    internal const string Columns = "id, pipeline_id, type, status, queued_at, started_at, "
+        + "finished_at, discovered, captured, unchanged, failed, pages, requests, bytes, fetch_outcome_type, completion_reason_type, message, new_posts, "
+        + "trigger_type";
 
     /// <summary>Holds <see cref="RunAttention.IsMatch"/> over a <c>scfd.runs</c> row, unqualified: failed, interrupted, or
     /// partial for a reason other than the page or item limit. A <c>RunBrokerConformance</c> case ties the two.</summary>
     internal static readonly string NeedsAttention = "(status IN ('failed','interrupted') OR (status = 'partial' AND "
-        + $"coalesce(completion_reason,'') NOT IN ('{SnakeCaseEnum<RunReason>.ToText(RunReason.PageLimit)}','{SnakeCaseEnum<RunReason>.ToText(RunReason.ItemLimit)}')))";
+        + $"coalesce(completion_reason_type,'') NOT IN ('{SnakeCaseEnum<RunReasonType>.ToText(RunReasonType.PageLimit)}','{SnakeCaseEnum<RunReasonType>.ToText(RunReasonType.ItemLimit)}')))";
 }

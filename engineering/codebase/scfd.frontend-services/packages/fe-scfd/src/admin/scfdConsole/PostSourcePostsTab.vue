@@ -32,9 +32,9 @@ import { Tooltip } from '@wow-two-beta/fe/presentation/overlays';
 import {
   type PostSourceOverviewModel,
   type PostSourcePostModel,
-  PostState,
+  PostStatus,
   SubjectType,
-  EventTiming,
+  EventTimingType,
   PostSourcePostFilterKey,
 } from '../../contracts';
 
@@ -141,7 +141,7 @@ const statedLabels = computed(() => {
   return labelsStatedBy({
     section: shown.section ?? [],
     language: uniformLanguage.value ? [uniformLanguage.value] : (shown.language ?? []),
-    state: shown.availability?.length === 1 && shown.availability[0] === PostState.Gone ? ['removed'] : [],
+    state: shown.availability?.length === 1 && shown.availability[0] === PostStatus.Gone ? ['removed'] : [],
   });
 });
 
@@ -155,22 +155,22 @@ function startOf(post: PostSourcePostModel) {
   return [eventDatesOf(post.startsAt, post.endsAt), eventStatusOf(post)].filter(Boolean).join(' · ') || undefined;
 }
 function eventStatusOf(post: PostSourcePostModel) {
-  if (!post.eventTiming) return timingOf(post.startsAt, post.endsAt);
-  if (post.eventTiming === EventTiming.EndUnknown) return 'end unknown';
-  return post.eventTiming === EventTiming.Ongoing || post.eventTiming === EventTiming.Finished
-    ? post.eventTiming
+  if (!post.eventTimingType) return timingOf(post.startsAt, post.endsAt);
+  if (post.eventTimingType === EventTimingType.EndUnknown) return 'end unknown';
+  return post.eventTimingType === EventTimingType.Ongoing || post.eventTimingType === EventTimingType.Finished
+    ? post.eventTimingType
     : undefined;
 }
 /** Why a post has no working link out: it is gone from its source, or it never had a link. */
 function unavailableWords(post: PostSourcePostModel) {
-  return post.state === PostState.Gone ? 'Removed from the source' : 'No link to the original';
+  return post.status === PostStatus.Gone ? 'Removed from the source' : 'No link to the original';
 }
 /** Whether a card draws label pills at its top start, over the photo; the photo dots then sit below them. */
 function hasTopPills(post: PostSourcePostModel) {
-  return !!post.listing || post.state === PostState.Gone || !!post.publisherCategory?.trim() || !!post.language;
+  return !!post.listing || post.status === PostStatus.Gone || !!post.publisherCategory?.trim() || !!post.language;
 }
 function isListingCard(post: PostSourcePostModel) {
-  return post.kind === SubjectType.Listing || !!post.listing;
+  return post.type === SubjectType.Listing || !!post.listing;
 }
 /** Which image each card's carousel shows, by post. */
 const imageIndexes = ref<Record<string, number>>({});
@@ -308,15 +308,15 @@ function sectionOf(post: PostSourcePostModel) {
                   </MetaInlineItem>
                 </template>
                 <InertPill v-if="post.duplicate" :variant="InertPillVariant.Outline" class="mt-1">duplicate</InertPill>
-                <InertPill v-if="post.state === PostState.Gone" :variant="InertPillVariant.Outline" class="mt-1">
+                <InertPill v-if="post.status === PostStatus.Gone" :variant="InertPillVariant.Outline" class="mt-1">
                   <template #leading><PillIcon :name="Glyph.Deleted" /></template>
                   removed
                 </InertPill>
               </span>
               <span role="cell">
                 <InertPill :variant="InertPillVariant.Outline">
-                  <template #leading><PillIcon :name="kindGlyphOf(post.kind)" /></template>
-                  {{ post.kind.toLowerCase() }}
+                  <template #leading><PillIcon :name="kindGlyphOf(post.type)" /></template>
+                  {{ post.type.toLowerCase() }}
                 </InertPill>
               </span>
               <span role="cell" class="truncate @max-[46rem]/filters:hidden">{{ sectionOf(post) }}</span>
@@ -368,7 +368,7 @@ function sectionOf(post: PostSourcePostModel) {
             v-bind="loader.itemAttrs(index)"
             class="min-w-0"
           >
-            <MediaCard class="group/post-card" :is-dimmed="post.state === PostState.Gone" panel-height="100%">
+            <MediaCard class="group/post-card" :is-dimmed="post.status === PostStatus.Gone" panel-height="100%">
               <CardLink as-child>
                 <ConsoleLink
                   :to="placeOf(post)"
@@ -409,10 +409,10 @@ function sectionOf(post: PostSourcePostModel) {
                   {{ ListingCategoryWord }}
                 </InertPill>
                 <PostPills
-                  v-if="!post.listing || post.state === PostState.Gone"
+                  v-if="!post.listing || post.status === PostStatus.Gone"
                   :publisher-category="post.publisherCategory"
                   :language="post.language"
-                  :removed="post.state === PostState.Gone"
+                  :removed="post.status === PostStatus.Gone"
                   :hidden="statedLabels"
                   class="max-w-44"
                   :tone="InertPillVariant.Tint"
@@ -483,9 +483,9 @@ function sectionOf(post: PostSourcePostModel) {
               </template>
               <template #topEnd>
                 <OpenOriginalButton
-                  :href="post.state === PostState.Gone ? undefined : webUrlOf(post.url)"
+                  :href="post.status === PostStatus.Gone ? undefined : webUrlOf(post.url)"
                   :label="`Open the original of ${post.title ?? 'this post'}`"
-                  :suspect="post.state === PostState.Suspect"
+                  :suspect="post.status === PostStatus.Suspect"
                   :unavailable="unavailableWords(post)"
                   class="relative"
                 />

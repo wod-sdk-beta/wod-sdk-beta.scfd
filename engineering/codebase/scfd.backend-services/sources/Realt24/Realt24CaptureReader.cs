@@ -82,7 +82,7 @@ public sealed class Realt24CaptureReader : ICaptureReader, IFetchDestinationPoli
     {
         JsonElement pageProps = Property(Property(next, "props"), "pageProps");
         JsonElement seoPage = Property(pageProps, "seoPage");
-        string transaction = TransactionKey(catalog.Transaction);
+        string transaction = TransactionKey(catalog.TransactionType);
 
         if (Scalar(Property(seoPage, "searchRequest"), "categoryType") != transaction
             || Scalar(Property(seoPage, "address"), "routeKey") != CityRouteKey)
@@ -117,7 +117,7 @@ public sealed class Realt24CaptureReader : ICaptureReader, IFetchDestinationPoli
             return Invalid("The Realt24 catalog page lists no ads.");
 
         if (Property(meta, "hasNext").ValueKind == JsonValueKind.True)
-            discovered.Add(new() { Url = CatalogUrl(catalog.Transaction, catalog.Page + 1), IsListing = true });
+            discovered.Add(new() { Url = CatalogUrl(catalog.TransactionType, catalog.Page + 1), IsListing = true });
 
         return Result<CaptureReadResult>.Ok(new() { Discovered = discovered });
     }
@@ -132,10 +132,10 @@ public sealed class Realt24CaptureReader : ICaptureReader, IFetchDestinationPoli
         string? city = parts.FirstOrDefault();
         string? root = BreadcrumbRoot(QueryData(queries, "/seo-pages/breadcrumbs"));
         bool inTashkent = root is not null ? root is "toshkent" or "tashkent" : city is not null && TashkentNames.Contains(city);
-        Realt24Transaction? transaction = Scalar(Property(ad, "categoryType"), "key") switch
+        Realt24TransactionType? transaction = Scalar(Property(ad, "categoryType"), "key") switch
         {
-            "rent" => Realt24Transaction.Rent,
-            "sale" => Realt24Transaction.Sale,
+            "rent" => Realt24TransactionType.Rent,
+            "sale" => Realt24TransactionType.Sale,
             _ => null,
         };
         string? subCategory = Scalar(Property(ad, "subCategory"), "key");
@@ -146,22 +146,22 @@ public sealed class Realt24CaptureReader : ICaptureReader, IFetchDestinationPoli
         if (transaction is null || subCategory is null || !ApartmentSubCategories.Contains(subCategory) || !inTashkent)
             return Invalid("The Realt24 ad is not a Tashkent apartment for rent or sale.");
 
-        Realt24Currency? currency = Scalar(ad, "currency")?.ToLowerInvariant() switch
+        Realt24CurrencyType? currency = Scalar(ad, "currency")?.ToLowerInvariant() switch
         {
-            "usd" => Realt24Currency.Usd,
-            "uzs" => Realt24Currency.Uzs,
-            "eur" => Realt24Currency.Eur,
-            "rub" => Realt24Currency.Rub,
+            "usd" => Realt24CurrencyType.Usd,
+            "uzs" => Realt24CurrencyType.Uzs,
+            "eur" => Realt24CurrencyType.Eur,
+            "rub" => Realt24CurrencyType.Rub,
             _ => null,
         };
         Realt24Prices? prices = Prices(Property(ad, "price"));
         Realt24Prices? pricesPerUnit = Prices(Property(ad, "priceByUnit"));
         decimal? amount = currency switch
         {
-            Realt24Currency.Usd => prices?.Usd,
-            Realt24Currency.Uzs => prices?.Uzs,
-            Realt24Currency.Eur => prices?.Eur,
-            Realt24Currency.Rub => prices?.Rub,
+            Realt24CurrencyType.Usd => prices?.Usd,
+            Realt24CurrencyType.Uzs => prices?.Uzs,
+            Realt24CurrencyType.Eur => prices?.Eur,
+            Realt24CurrencyType.Rub => prices?.Rub,
             _ => null,
         };
         Dictionary<string, (string Label, string Value)> characteristics = Characteristics(QueryData(queries, $"/properties/{id}/attributes"));
@@ -179,17 +179,17 @@ public sealed class Realt24CaptureReader : ICaptureReader, IFetchDestinationPoli
         {
             ExternalId = id,
             Url = url,
-            Locale = Scalar(next, "locale") switch { "uz" => Realt24Locale.Uz, "ru" => Realt24Locale.Ru, _ => null },
+            LocaleType = Scalar(next, "locale") switch { "uz" => Realt24LocaleType.Uz, "ru" => Realt24LocaleType.Ru, _ => null },
             Title = title,
             SecondaryTitle = Text(ad, "secondaryName", Realt24SourceFields.TitleLimit),
             Description = Text(ad, "description", Realt24SourceFields.DescriptionLimit),
             Status = Text(ad, "statusKey", Realt24SourceFields.LabelLimit),
-            Transaction = transaction.Value,
+            TransactionType = transaction.Value,
             CategoryKey = Text(Property(ad, "category"), "key", Realt24SourceFields.LabelLimit),
             SubCategoryKey = subCategory,
             SubCategoryName = Text(Property(ad, "subCategory"), "name", Realt24SourceFields.LabelLimit),
             PriceAmount = amount,
-            Currency = currency,
+            CurrencyType = currency,
             Prices = prices,
             PricesPerUnit = pricesPerUnit,
             PriceUnit = Text(ad, "unit", Realt24SourceFields.LabelLimit) is { } unit && unit != "empty" ? unit : null,
@@ -240,7 +240,7 @@ public sealed class Realt24CaptureReader : ICaptureReader, IFetchDestinationPoli
                 ["@type"] = "Offer",
                 ["price"] = amount,
                 ["priceCurrency"] = currency is null ? null : CurrencyCode(currency.Value),
-                ["businessFunction"] = transaction == Realt24Transaction.Rent
+                ["businessFunction"] = transaction == Realt24TransactionType.Rent
                     ? "http://purl.org/goodrelations/v1#LeaseOut" : "http://purl.org/goodrelations/v1#Sell",
             },
             ["location"] = new Dictionary<string, object?>
@@ -273,13 +273,13 @@ public sealed class Realt24CaptureReader : ICaptureReader, IFetchDestinationPoli
             ContentType = document.ContentType,
             Body = document.Body,
             PublishedAtUtc = published,
-            Locale = fields.Locale switch { Realt24Locale.Uz => "uz-Latn", Realt24Locale.Ru => "ru", _ => null },
+            Locale = fields.LocaleType switch { Realt24LocaleType.Uz => "uz-Latn", Realt24LocaleType.Ru => "ru", _ => null },
             // The view count is a metric, so it stays out of the projection whose hash marks a changed post.
             ContentProjection = (fields with { ViewCount = null }).ToEnvelope(ParserVersion).GetRawText(),
             Structured = [product, JsonSerializer.SerializeToElement(new { reader = "page", source = Key, sourceFields })],
             Media = images.Select((image, index) => new CaptureMedia
             {
-                Url = image, Kind = MediaKind.Image, Position = index,
+                Url = image, Type = MediaType.Image, Position = index,
             }).ToArray(),
         };
         return Result<CaptureReadResult>.Ok(new() { Captures = [capture] });
@@ -414,19 +414,19 @@ public sealed class Realt24CaptureReader : ICaptureReader, IFetchDestinationPoli
         return arguments;
     }
 
-    private static string TransactionKey(Realt24Transaction transaction)
+    private static string TransactionKey(Realt24TransactionType transaction)
     {
-        return transaction == Realt24Transaction.Rent ? "rent" : "sale";
+        return transaction == Realt24TransactionType.Rent ? "rent" : "sale";
     }
 
-    private static string CurrencyCode(Realt24Currency currency)
+    private static string CurrencyCode(Realt24CurrencyType currency)
     {
         return currency.ToString().ToUpperInvariant();
     }
 
-    private static string CatalogUrl(Realt24Transaction transaction, int page)
+    private static string CatalogUrl(Realt24TransactionType transaction, int page)
     {
-        string first = transaction == Realt24Transaction.Rent ? Realt24SourceAdapter.RentCatalog : Realt24SourceAdapter.SaleCatalog;
+        string first = transaction == Realt24TransactionType.Rent ? Realt24SourceAdapter.RentCatalog : Realt24SourceAdapter.SaleCatalog;
         return page > 1 ? first + "?page=" + page.ToString(CultureInfo.InvariantCulture) : first;
     }
 
@@ -447,10 +447,10 @@ public sealed class Realt24CaptureReader : ICaptureReader, IFetchDestinationPoli
             return null;
 
         string path = url.AbsolutePath.EndsWith('/') ? url.AbsolutePath : url.AbsolutePath + "/";
-        Realt24Transaction? transaction = path switch
+        Realt24TransactionType? transaction = path switch
         {
-            Realt24SourceAdapter.RentPath => Realt24Transaction.Rent,
-            Realt24SourceAdapter.SalePath => Realt24Transaction.Sale,
+            Realt24SourceAdapter.RentPath => Realt24TransactionType.Rent,
+            Realt24SourceAdapter.SalePath => Realt24TransactionType.Sale,
             _ => null,
         };
 
@@ -562,5 +562,5 @@ public sealed class Realt24CaptureReader : ICaptureReader, IFetchDestinationPoli
         return Result<CaptureReadResult>.Fail(AppErrorFactory.Validation(message));
     }
 
-    private readonly record struct CatalogRef(Realt24Transaction Transaction, int Page);
+    private readonly record struct CatalogRef(Realt24TransactionType TransactionType, int Page);
 }

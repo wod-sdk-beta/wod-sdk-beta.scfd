@@ -29,7 +29,7 @@ internal sealed partial class ModulePostBroker
             var match = await FindContentMatchAsync(connection, transaction, member, ct);
             if (match is { } confirmed)
                 await PostgresPostDuplicateRepository.InsertAsync(connection, transaction, member, confirmed.LinkId,
-                    confirmed.Score == 1f ? PostDuplicateMatch.Exact : PostDuplicateMatch.Similar, confirmed.Score, now, ct);
+                    confirmed.Score == 1f ? PostDuplicateMatchType.Exact : PostDuplicateMatchType.Similar, confirmed.Score, now, ct);
         }
     }
 
@@ -97,7 +97,7 @@ internal sealed partial class ModulePostBroker
 
     private static bool IsSameMedia(PostMedia first, PostMedia second)
     {
-        if (first.Kind != second.Kind)
+        if (first.Type != second.Type)
             return false;
         if (!string.IsNullOrWhiteSpace(first.Hash) && !string.IsNullOrWhiteSpace(second.Hash))
             return string.Equals(first.Hash, second.Hash, StringComparison.OrdinalIgnoreCase);

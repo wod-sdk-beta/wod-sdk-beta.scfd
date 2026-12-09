@@ -5,6 +5,7 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Posts;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
 using WoW.Two.Sdk.Beta.Be.Scfd.Posts.Enums;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources.Enums;
+using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostSources.Enums;
 
 namespace Scfd.Tests.Unit.Sources;
 
@@ -19,18 +20,18 @@ public sealed class PostSourcePostQuerySelectionTests
         PostPublisherId = Guid.CreateVersion7(),
         Id = Guid.NewGuid(), Family = PostSourceFamily.Site, Handle = "example.uz",
         Posture = default, Permission = default,
-        IsAiAllowed = true, RobotsPolicy = RobotsPolicy.Obey,
-        Authority = 50, RetentionClass = "default", CapabilityPolicy = new(), State = default,
+        IsAiAllowed = true, RobotsPolicyType = RobotsPolicyType.Obey,
+        Authority = 50, RetentionClass = "default", CapabilityPolicy = new(), Status = default,
         StateSinceUtc = DateTimeOffset.UnixEpoch, CreatedAtUtc = DateTimeOffset.UnixEpoch,
     };
 
     // Collected oldest first: a, b, c, d. Posted order: d (falls back to its Post FollowUp Capture), c, a, b. Gone: c, then b before it.
     private static readonly PostSourcePostModel[] Posts =
     [
-        Post("a", PostKind.Event, "ru", hours: 1, posted: "2026-11-20"),
-        Post("b", PostKind.News, "uz", hours: 2, posted: "2026-11-10", goneAt: Now.AddHours(-3)),
-        Post("c", PostKind.Event, "uz", hours: 3, posted: "2026-11-25", goneAt: Now.AddHours(-1)),
-        Post("d", PostKind.Listing, null, hours: 4),
+        Post("a", PostType.Event, "ru", hours: 1, posted: "2026-11-20"),
+        Post("b", PostType.News, "uz", hours: 2, posted: "2026-11-10", goneAt: Now.AddHours(-3)),
+        Post("c", PostType.Event, "uz", hours: 3, posted: "2026-11-25", goneAt: Now.AddHours(-1)),
+        Post("d", PostType.Listing, null, hours: 4),
     ];
 
     [Fact]
@@ -59,13 +60,13 @@ public sealed class PostSourcePostQuerySelectionTests
 
     [Theory]
     [InlineData(null, new[] { "d", "c", "a", "b" })]
-    [InlineData(PostSourcePostSort.Posted, new[] { "d", "c", "a", "b" })]
-    [InlineData(PostSourcePostSort.Collected, new[] { "d", "c", "b", "a" })]
-    [InlineData(PostSourcePostSort.Deleted, new[] { "c", "b", "d", "a" })]
-    public void Query_ShouldOrderNewestFirst(PostSourcePostSort? sort, string[] titles)
+    [InlineData(PostSourcePostSortType.Posted, new[] { "d", "c", "a", "b" })]
+    [InlineData(PostSourcePostSortType.Collected, new[] { "d", "c", "b", "a" })]
+    [InlineData(PostSourcePostSortType.Deleted, new[] { "c", "b", "d", "a" })]
+    public void Query_ShouldOrderNewestFirst(PostSourcePostSortType? sort, string[] titles)
     {
-        var first = Run(new() { Sort = sort, Limit = 3 });
-        var next = Run(new() { Sort = sort, Limit = 3, Cursor = first.NextCursor });
+        var first = Run(new() { SortType = sort, Limit = 3 });
+        var next = Run(new() { SortType = sort, Limit = 3, Cursor = first.NextCursor });
 
         Titles(first).Concat(Titles(next)).Should().Equal(titles);
         next.NextCursor.Should().BeNull();
@@ -78,9 +79,9 @@ public sealed class PostSourcePostQuerySelectionTests
 
         Titles(Run(new() { Limit = 1, Cursor = first.NextCursor, Filters = Filters(("type", ["news", "event", "news"])) })).Should().Equal("a");
         Start(new() { Limit = 1, Cursor = first.NextCursor, Filters = Filters(("type", ["event"])) }).Should().BeOfType<Result<PostSourcePostQuerySelection>.Failure>();
-        Start(new() { Limit = 1, Cursor = first.NextCursor, Sort = PostSourcePostSort.Collected, Filters = Filters(("type", ["event", "news"])) })
+        Start(new() { Limit = 1, Cursor = first.NextCursor, SortType = PostSourcePostSortType.Collected, Filters = Filters(("type", ["event", "news"])) })
             .Should().BeOfType<Result<PostSourcePostQuerySelection>.Failure>();
-        Start(new() { Sort = (PostSourcePostSort)99 }).Should().BeOfType<Result<PostSourcePostQuerySelection>.Failure>();
+        Start(new() { SortType = (PostSourcePostSortType)99 }).Should().BeOfType<Result<PostSourcePostQuerySelection>.Failure>();
     }
 
     [Fact]
@@ -120,18 +121,18 @@ public sealed class PostSourcePostQuerySelectionTests
     private static IEnumerable<(string, int)> Counts(IReadOnlyList<PostSourcePostFacet> facets, string key) =>
         facets.Single(facet => facet.Key == key).Options.Select(option => (option.Value, option.Count));
 
-    private static PostSourcePostModel Post(string title, PostKind kind, string? language, int hours, string? posted = null, DateTimeOffset? goneAt = null) => new()
+    private static PostSourcePostModel Post(string title, PostType kind, string? language, int hours, string? posted = null, DateTimeOffset? goneAt = null) => new()
     {
-        PostId = Guid.NewGuid(), Title = title, Kind = kind, Language = language, Revision = 1, PostedAt = posted,
-        State = goneAt is null ? PostState.Live : PostState.Gone, GoneAt = goneAt,
+        PostId = Guid.NewGuid(), Title = title, Type = kind, Language = language, Revision = 1, PostedAt = posted,
+        Status = goneAt is null ? PostStatus.Live : PostStatus.Gone, GoneAt = goneAt,
         FirstSeenAt = new DateTimeOffset(2026, 11, 15, 0, 0, 0, TimeSpan.Zero).AddHours(hours * 24 * 3),
         LastUpdatedAt = Now.AddDays(-1),
     };
 
     private static PostSourceProcessedPostModel Processed(PostSourcePostModel post, string type) => new()
     {
-        PostId = post.PostId, Title = post.Title, Revision = 1, FirstSeenAt = post.FirstSeenAt, State = post.State,
-        Kind = post.Kind, PostedAt = post.PostedAt, Language = post.Language, GoneAt = post.GoneAt,
+        PostId = post.PostId, Title = post.Title, Revision = 1, FirstSeenAt = post.FirstSeenAt, Status = post.Status,
+        Type = post.Type, PostedAt = post.PostedAt, Language = post.Language, GoneAt = post.GoneAt,
         Tags = new() { Status = ExtractionStatus.Done, SubjectType = Enum.Parse<PostSubjectType>(type, ignoreCase: true), Answer = new() { AnsweredAt = Now } },
     };
 }

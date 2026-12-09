@@ -12,7 +12,7 @@ public sealed class PostSourceMediaHostsTests
     [Fact]
     public void Descriptor_ShouldDeclareNoMediaHosts_UnlessTheAdapterDoes()
     {
-        new AdapterDescriptor { Steps = [], Plans = new Dictionary<WorkKind, IReadOnlyList<string>>() }.Media.Should().BeNull();
+        new AdapterDescriptor { Steps = [], Plans = new Dictionary<WorkType, IReadOnlyList<string>>() }.Media.Should().BeNull();
     }
 
     [Fact]

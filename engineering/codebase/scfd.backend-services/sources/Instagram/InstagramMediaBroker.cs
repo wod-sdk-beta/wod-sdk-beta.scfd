@@ -32,7 +32,7 @@ public sealed class InstagramMediaBroker(IInstagramClient client, IOptions<Insta
             !InstagramConfiguration.IsValid(options)
                 ? new InstagramMediaPage
                 {
-                    Outcome = FetchOutcome.CapabilityUnavailable,
+                    OutcomeType = FetchOutcomeType.CapabilityUnavailable,
                     Message = "Configure the Scfd:Instagram endpoint, token, account ID, API version and request budget.",
                 }
                 : null),
@@ -42,7 +42,7 @@ public sealed class InstagramMediaBroker(IInstagramClient client, IOptions<Insta
         if (rejected is not null)
             return rejected;
         if (InstagramPublishers.Normalize([username]).Count != 1 || pageSize is < 1 or > 50)
-            return new() { Outcome = FetchOutcome.NotApproved, Message = "The saved Instagram pipeline needs a valid publisher and a page size from 1 to 50." };
+            return new() { OutcomeType = FetchOutcomeType.NotApproved, Message = "The saved Instagram pipeline needs a valid publisher and a page size from 1 to 50." };
 
         var (response, appUsage) = await Trace("fetch", () => InstagramQuotaHandler.MeasureAsync(() => client.GetBusinessDiscoveryMediaAsync(new()
         {
@@ -59,39 +59,39 @@ public sealed class InstagramMediaBroker(IInstagramClient client, IOptions<Insta
         return await Trace("map-response", () => Task.FromResult(response.Match(
             success => FromDiagnostics(success.Diagnostics) with
             {
-                Outcome = FetchOutcome.Ok, Media = success.Media, After = success.After,
+                OutcomeType = FetchOutcomeType.Ok, Media = success.Media, After = success.After,
                 RetryAfter = appUsage >= QuotaPausePercent && success.Diagnostics.RetryAfter.GetValueOrDefault() < QuotaPause
                     ? QuotaPause : success.Diagnostics.RetryAfter,
             },
             failure => FromDiagnostics(failure.Diagnostics) with
             {
-                Outcome = Map(failure.Kind), Message = failure.Message,
+                OutcomeType = Map(failure.Kind), Message = failure.Message,
                 RetryAfter = failure.Kind == InstagramFailureKind.RateLimited && failure.Diagnostics.RetryAfter.GetValueOrDefault() <= TimeSpan.Zero
                     ? RateLimitPause : failure.Diagnostics.RetryAfter,
             })),
-            result => new(result.Outcome == FetchOutcome.Ok ? StepOperationStatus.Completed : StepOperationStatus.Failed,
-                Input: 1, Output: result.Media.Count, Message: result.Outcome.ToString()));
+            result => new(result.OutcomeType == FetchOutcomeType.Ok ? StepOperationStatus.Completed : StepOperationStatus.Failed,
+                Input: 1, Output: result.Media.Count, Message: result.OutcomeType.ToString()));
     }
 
     private static InstagramMediaPage FromDiagnostics(InstagramRequestDiagnostics diagnostics) => new()
     {
-        Outcome = FetchOutcome.Ok, RequestUrl = diagnostics.RequestUrl, HttpStatus = diagnostics.HttpStatus,
+        OutcomeType = FetchOutcomeType.Ok, RequestUrl = diagnostics.RequestUrl, HttpStatus = diagnostics.HttpStatus,
         ResourceUsage = new() { Requests = diagnostics.Requests, Bytes = diagnostics.Bytes }, RetryAfter = diagnostics.RetryAfter,
     };
 
-    private static FetchOutcome Map(InstagramFailureKind kind) => kind switch
+    private static FetchOutcomeType Map(InstagramFailureKind kind) => kind switch
     {
-        InstagramFailureKind.CredentialsMissing => FetchOutcome.CapabilityUnavailable,
-        InstagramFailureKind.LoginRequired => FetchOutcome.LoginRequired,
-        InstagramFailureKind.Restricted => FetchOutcome.Restricted,
-        InstagramFailureKind.RateLimited => FetchOutcome.RateLimited,
-        InstagramFailureKind.InvalidRedirect => FetchOutcome.InvalidRedirect,
-        InstagramFailureKind.ResponseTooLarge => FetchOutcome.ResponseTooLarge,
-        InstagramFailureKind.InvalidRequest or InstagramFailureKind.UnexpectedContent => FetchOutcome.UnexpectedContent,
-        InstagramFailureKind.HttpError => FetchOutcome.HttpError,
-        InstagramFailureKind.ProviderFailed => FetchOutcome.ProviderFailed,
-        InstagramFailureKind.NetworkError => FetchOutcome.NetworkError,
-        InstagramFailureKind.Timeout => FetchOutcome.FetchTimeout,
-        _ => FetchOutcome.ProviderFailed,
+        InstagramFailureKind.CredentialsMissing => FetchOutcomeType.CapabilityUnavailable,
+        InstagramFailureKind.LoginRequired => FetchOutcomeType.LoginRequired,
+        InstagramFailureKind.Restricted => FetchOutcomeType.Restricted,
+        InstagramFailureKind.RateLimited => FetchOutcomeType.RateLimited,
+        InstagramFailureKind.InvalidRedirect => FetchOutcomeType.InvalidRedirect,
+        InstagramFailureKind.ResponseTooLarge => FetchOutcomeType.ResponseTooLarge,
+        InstagramFailureKind.InvalidRequest or InstagramFailureKind.UnexpectedContent => FetchOutcomeType.UnexpectedContent,
+        InstagramFailureKind.HttpError => FetchOutcomeType.HttpError,
+        InstagramFailureKind.ProviderFailed => FetchOutcomeType.ProviderFailed,
+        InstagramFailureKind.NetworkError => FetchOutcomeType.NetworkError,
+        InstagramFailureKind.Timeout => FetchOutcomeType.FetchTimeout,
+        _ => FetchOutcomeType.ProviderFailed,
     };
 }

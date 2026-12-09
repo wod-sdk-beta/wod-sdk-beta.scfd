@@ -24,6 +24,7 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Posts;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources.Readers;
 using WoW.Two.Sdk.Beta.Be.Scfd.Registration;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
+using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostSources.Enums;
 
 namespace ScfdSources.Tests.E2E;
 
@@ -269,7 +270,7 @@ public sealed class PostExtractionVerbTests
         caller.Enqueue(ScriptedAiModelCaller.Answer(JsonSerializer.Serialize(new
         {
             subjectType = "event", domains = new[] { new { node = "style-fashion", primary = true } }, topics = new[] { "fashion-week" },
-            about = "a fashion week", timeframe = "upcoming", items = 1, language = "uz", confidence = 0.9,
+            about = "a fashion week", timeframeType = "upcoming", items = 1, language = "uz", confidence = 0.9,
             titleEn = "Tashkent Fashion Week", flags = Array.Empty<object>(),
         })));
         await using (var scope = host.Services.CreateAsyncScope())
@@ -330,18 +331,18 @@ public sealed class PostExtractionVerbTests
         editionLabel = (string?)null,
         occurrences = new[]
         {
-            new { starts = "2026-12-12", ends = (string?)"2026-12-14", precision = "day", certainty = "stated", evidence = "12-14 dekabr" },
-            new { starts = "2027-01-20", ends = (string?)null, precision = "day", certainty = "stated", evidence = "20 yanvar" },
+            new { starts = "2026-12-12", ends = (string?)"2026-12-14", precisionLevel = "day", certaintyType = "stated", evidence = "12-14 dekabr" },
+            new { starts = "2027-01-20", ends = (string?)null, precisionLevel = "day", certaintyType = "stated", evidence = "20 yanvar" },
         },
         place = new { venue = (string?)null, city = "Tashkent", country = "Uzbekistan" },
         organizer = (string?)null,
-        format = "runway",
-        access = "ticketed",
+        formatType = "runway",
+        accessType = "ticketed",
         prices = new[] { new { amount = 50_000m, currency = "UZS", label = "entry", evidence = "Kirish 50 000 so'm" } },
         registration = new { opens = (object?)null, deadline = (object?)null, link = (string?)null },
         participation = new[] { "visitor" },
         status = "scheduled",
-        relation = new { role = "announcement", changes = Array.Empty<string>(), status = (string?)null },
+        relation = new { roleType = "announcement", changes = Array.Empty<string>(), status = (string?)null },
         fashion = (object?)null,
         flags = Array.Empty<object>(),
     });
@@ -352,8 +353,8 @@ public sealed class PostExtractionVerbTests
         var registry = scope.ServiceProvider.GetRequiredService<IRegistrationBroker>();
         var source = (await registry.Declarer().DeclarePostSourceAsync(new PostSourceRegistration
         {
-            Family = PostSourceFamily.Site, PostPublisherId = await registry.Declarer().PublisherIdAsync("fashion.example"), Handle = "fashion.example",
-            Posture = PostSourcePosture.OwnFetch,
+            Spec = PostSourceSpecs.FromLegacy(PostSourceFamily.Site, "fashion.example"),
+            PostPublisherId = await registry.Declarer().PublisherIdAsync("fashion.example"),
         })).ValueOrThrow();
         var capture = new Capture
         {
@@ -363,7 +364,7 @@ public sealed class PostExtractionVerbTests
         };
         var envelope = new PostEnvelope
         {
-            Kind = PostKind.Event, Title = PostTitle, Text = PostText, Language = new PostLanguage { Code = "uz" },
+            Type = PostType.Event, Title = PostTitle, Text = PostText, Language = new PostLanguage { Code = "uz" },
             Extraction = new ExtractionStamp { NormVersion = "test@1", RulesVersion = "test@1" },
         };
 

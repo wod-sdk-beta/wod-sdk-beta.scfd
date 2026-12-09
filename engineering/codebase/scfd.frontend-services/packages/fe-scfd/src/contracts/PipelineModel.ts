@@ -1,12 +1,18 @@
-import type { AiMode, PipelinePauseReason, PipelineState, ScheduleMode, WorkKind } from './RegistrationEnums';
+import type {
+  AiModeType,
+  PipelinePauseReasonType,
+  PipelineStatus,
+  ScheduleModeType,
+  WorkType,
+} from './RegistrationEnums';
 import type { PipelineStageOptions } from './PipelineStagesModel';
-import type { FetchOutcome } from './WireVocabularies';
+import type { FetchOutcomeType } from './WireVocabularies';
 
 /** Represents a pipeline's schedule. */
 export interface ScheduleModel {
   readonly id: string;
-  readonly kind: WorkKind;
-  readonly mode: ScheduleMode;
+  readonly type: WorkType;
+  readonly modeType: ScheduleModeType;
   readonly every?: string;
   readonly maxEvery?: string;
   readonly cron?: string;
@@ -43,7 +49,7 @@ export interface PipelineAutoOffModel {
   /** The failed runs in a row it took. */
   readonly failures: number;
   /** That run's fetch outcome (`blocked`, `challenge`, `rateLimited`, `networkError`, ...) when it had one. */
-  readonly reason?: FetchOutcome;
+  readonly reasonType?: FetchOutcomeType;
 }
 
 /** Mirrors `PipelineModel`: a standing collection of a source, identified by source and scope key. */
@@ -58,10 +64,10 @@ export interface PipelineModel {
     readonly parameters: Readonly<Record<string, string>>;
   };
   readonly name?: string;
-  readonly state: PipelineState;
-  readonly pauseReason?: PipelinePauseReason;
+  readonly status: PipelineStatus;
+  readonly pauseReasonType?: PipelinePauseReasonType;
   readonly isPinned: boolean;
-  readonly ai: AiMode;
+  readonly aiModeType: AiModeType;
   readonly limits: PipelineLimits;
   readonly steps: Readonly<Record<string, Readonly<Record<string, unknown>>>>;
   readonly schedules: readonly ScheduleModel[];

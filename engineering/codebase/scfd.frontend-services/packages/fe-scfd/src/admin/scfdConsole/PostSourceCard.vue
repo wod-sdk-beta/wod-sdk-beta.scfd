@@ -40,7 +40,7 @@ const props = defineProps<{ source: PostSourceOverviewModel; trendMax?: number }
       </Tooltip>
       <InertPill
         :variant="
-          props.source.state === PostSourceOverviewState.NeedsAttention
+          props.source.status === PostSourceOverviewState.NeedsAttention
             ? InertPillVariant.Warning
             : InertPillVariant.Neutral
         "

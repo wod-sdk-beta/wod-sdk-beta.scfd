@@ -4,7 +4,7 @@ namespace WoW.Two.Sdk.Beta.Be.ScfdAdapters.Integrations.Captcha;
 public sealed record CaptchaTask
 {
     /// <summary>Gets the supported task kind.</summary>
-    public required CaptchaKind Kind { get; init; }
+    public required CaptchaType Type { get; init; }
     /// <summary>Gets the source page URL.</summary>
     public required Uri WebsiteUrl { get; init; }
     /// <summary>Gets the widget's public site key.</summary>
@@ -21,6 +21,6 @@ public sealed record CaptchaTask
     /// <summary>Returns the task kind without page URLs or opaque challenge data.</summary>
     public override string ToString()
     {
-        return $"CAPTCHA {Kind}";
+        return $"CAPTCHA {Type}";
     }
 }

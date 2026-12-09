@@ -9,21 +9,21 @@ namespace Scfd.Collection.Tests.Unit.Collection;
 public sealed class SourceCollectionErrorsTests
 {
     [Theory]
-    [InlineData(FetchOutcome.Gone, AppErrorType.NotFound, "gone")]
-    [InlineData(FetchOutcome.RobotsDisallowed, AppErrorType.Forbidden, "robots_disallowed")]
-    [InlineData(FetchOutcome.Restricted, AppErrorType.Forbidden, "restricted")]
-    [InlineData(FetchOutcome.NotApproved, AppErrorType.Forbidden, "not_approved")]
-    [InlineData(FetchOutcome.Challenge, AppErrorType.ExternalUnavailable, "challenge")]
-    [InlineData(FetchOutcome.WaitingRoom, AppErrorType.ExternalUnavailable, "waiting_room")]
-    [InlineData(FetchOutcome.Blocked, AppErrorType.ExternalUnavailable, "blocked")]
-    [InlineData(FetchOutcome.RateLimited, AppErrorType.ExternalUnavailable, "rate_limited")]
-    [InlineData(FetchOutcome.LoginRequired, AppErrorType.ExternalUnavailable, "login_required")]
-    [InlineData(FetchOutcome.RenderRequired, AppErrorType.ExternalUnavailable, "render_required")]
-    [InlineData(FetchOutcome.CapabilityUnavailable, AppErrorType.ExternalUnavailable, "render_required")]
-    [InlineData(FetchOutcome.Unrecognized, AppErrorType.ExternalUnavailable, "unrecognized")]
-    [InlineData(FetchOutcome.DecodeError, AppErrorType.ExternalUnavailable, "decode_error")]
-    [InlineData(FetchOutcome.FetchTimeout, AppErrorType.ExternalUnavailable, "fetch_timeout")]
-    public void FromOutcome_ShouldMapTheOutcomeTable(FetchOutcome outcome, AppErrorType type, string code)
+    [InlineData(FetchOutcomeType.Gone, AppErrorType.NotFound, "gone")]
+    [InlineData(FetchOutcomeType.RobotsDisallowed, AppErrorType.Forbidden, "robots_disallowed")]
+    [InlineData(FetchOutcomeType.Restricted, AppErrorType.Forbidden, "restricted")]
+    [InlineData(FetchOutcomeType.NotApproved, AppErrorType.Forbidden, "not_approved")]
+    [InlineData(FetchOutcomeType.Challenge, AppErrorType.ExternalUnavailable, "challenge")]
+    [InlineData(FetchOutcomeType.WaitingRoom, AppErrorType.ExternalUnavailable, "waiting_room")]
+    [InlineData(FetchOutcomeType.Blocked, AppErrorType.ExternalUnavailable, "blocked")]
+    [InlineData(FetchOutcomeType.RateLimited, AppErrorType.ExternalUnavailable, "rate_limited")]
+    [InlineData(FetchOutcomeType.LoginRequired, AppErrorType.ExternalUnavailable, "login_required")]
+    [InlineData(FetchOutcomeType.RenderRequired, AppErrorType.ExternalUnavailable, "render_required")]
+    [InlineData(FetchOutcomeType.CapabilityUnavailable, AppErrorType.ExternalUnavailable, "render_required")]
+    [InlineData(FetchOutcomeType.Unrecognized, AppErrorType.ExternalUnavailable, "unrecognized")]
+    [InlineData(FetchOutcomeType.DecodeError, AppErrorType.ExternalUnavailable, "decode_error")]
+    [InlineData(FetchOutcomeType.FetchTimeout, AppErrorType.ExternalUnavailable, "fetch_timeout")]
+    public void FromOutcome_ShouldMapTheOutcomeTable(FetchOutcomeType outcome, AppErrorType type, string code)
     {
         var error = SourceCollectionErrors.FromOutcome(outcome, TimeSpan.FromMinutes(1));
 
@@ -33,10 +33,10 @@ public sealed class SourceCollectionErrorsTests
     }
 
     [Theory]
-    [InlineData(FetchOutcome.RateLimited, true)]
-    [InlineData(FetchOutcome.Challenge, true)]
-    [InlineData(FetchOutcome.HttpError, false)]
-    public void FromOutcome_ShouldCarryTheWaitOfARefusalOnly(FetchOutcome outcome, bool carried)
+    [InlineData(FetchOutcomeType.RateLimited, true)]
+    [InlineData(FetchOutcomeType.Challenge, true)]
+    [InlineData(FetchOutcomeType.HttpError, false)]
+    public void FromOutcome_ShouldCarryTheWaitOfARefusalOnly(FetchOutcomeType outcome, bool carried)
     {
         var wait = SourceCollectionErrors.RetryAfter(SourceCollectionErrors.FromOutcome(outcome, TimeSpan.FromMinutes(3)));
 
@@ -46,7 +46,7 @@ public sealed class SourceCollectionErrorsTests
     [Fact]
     public void FromOutcome_ShouldRejectOk()
     {
-        FluentActions.Invoking(() => SourceCollectionErrors.FromOutcome(FetchOutcome.Ok)).Should().Throw<ArgumentOutOfRangeException>();
+        FluentActions.Invoking(() => SourceCollectionErrors.FromOutcome(FetchOutcomeType.Ok)).Should().Throw<ArgumentOutOfRangeException>();
     }
 
     [Fact]
@@ -54,12 +54,12 @@ public sealed class SourceCollectionErrorsTests
     {
         var evidence = new SourceFailureEvidence { HttpStatus = 403, FinalUrl = TestRegistry.Ad("1"), Message = "Stopped." };
 
-        var error = SourceCollectionErrors.FromOutcome(FetchOutcome.Challenge, challenge: ChallengeKind.CaptchaTurnstile, evidence: evidence);
+        var error = SourceCollectionErrors.FromOutcome(FetchOutcomeType.Challenge, challenge: ChallengeType.CaptchaTurnstile, evidence: evidence);
 
         error.Metadata!.Keys.Should().BeEquivalentTo(SourceCollectionErrors.CodeKey, SourceCollectionErrors.FailureKey);
         SourceCollectionErrors.Failure(error).Should().Be(new SourceFailure
         {
-            Outcome = FetchOutcome.Challenge, Challenge = ChallengeKind.CaptchaTurnstile, Evidence = evidence,
+            OutcomeType = FetchOutcomeType.Challenge, ChallengeType = ChallengeType.CaptchaTurnstile, Evidence = evidence,
         });
     }
 

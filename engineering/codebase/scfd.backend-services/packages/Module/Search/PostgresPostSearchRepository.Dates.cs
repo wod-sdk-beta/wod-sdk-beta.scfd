@@ -23,13 +23,13 @@ internal sealed partial class PostgresPostSearchRepository
         ) matching_event ON matching_event.starts IS NOT NULL
         """;
 
-    private static string DateJoin(PostSearchSort sort) => sort == PostSearchSort.EventDate ? WithEventDate : "";
+    private static string DateJoin(PostSearchSortType sort) => sort == PostSearchSortType.EventDate ? WithEventDate : "";
 
-    private static string DateFilter(PostSearchSort sort) => sort switch
+    private static string DateFilter(PostSearchSortType sort) => sort switch
     {
-        PostSearchSort.PostDate => TimestampFilter("p.published_at"),
-        PostSearchSort.CollectedDate => TimestampFilter("p.first_seen_at"),
-        PostSearchSort.EventDate => "AND (p.kind = 'event' OR t.subject_type = 'event')",
+        PostSearchSortType.PostDate => TimestampFilter("p.published_at"),
+        PostSearchSortType.CollectedDate => TimestampFilter("p.first_seen_at"),
+        PostSearchSortType.EventDate => "AND (p.kind = 'event' OR t.subject_type = 'event')",
         _ => "",
     };
 
@@ -39,18 +39,18 @@ internal sealed partial class PostgresPostSearchRepository
         AND (@dateEnd IS NULL OR {timestamp} < ((@dateEnd + 1)::timestamp AT TIME ZONE 'UTC'))
         """;
 
-    private static string SortDate(PostSearchSort sort) => sort switch
+    private static string SortDate(PostSearchSortType sort) => sort switch
     {
-        PostSearchSort.PostDate => "p.published_at",
-        PostSearchSort.CollectedDate => "p.first_seen_at",
-        PostSearchSort.EventDate => "(matching_event.starts::timestamp AT TIME ZONE 'UTC')",
+        PostSearchSortType.PostDate => "p.published_at",
+        PostSearchSortType.CollectedDate => "p.first_seen_at",
+        PostSearchSortType.EventDate => "(matching_event.starts::timestamp AT TIME ZONE 'UTC')",
         _ => "NULL::timestamptz",
     };
 
-    private static string DateOrder(PostSearchSort sort) => sort switch
+    private static string DateOrder(PostSearchSortType sort) => sort switch
     {
-        PostSearchSort.PostDate or PostSearchSort.CollectedDate => "sort_date DESC NULLS LAST, ",
-        PostSearchSort.EventDate => "sort_date ASC NULLS LAST, ",
+        PostSearchSortType.PostDate or PostSearchSortType.CollectedDate => "sort_date DESC NULLS LAST, ",
+        PostSearchSortType.EventDate => "sort_date ASC NULLS LAST, ",
         _ => "",
     };
 

@@ -13,7 +13,7 @@ import {
   ModalTrigger,
   ModalSize,
 } from '@wow-two-beta/fe/presentation/overlays';
-import { type ScheduleModel, DiscoveryWalk, PipelineStageKind, ScheduleMode } from '../../contracts';
+import { type ScheduleModel, DiscoveryWalkType, PipelineStageKind, ScheduleModeType } from '../../contracts';
 import type { PipelineStageModel, PipelineStageOptions } from '../../contracts/PipelineStagesModel';
 import ChoicePicker from './ChoicePicker.vue';
 import { failureText } from './FailureText';
@@ -53,10 +53,10 @@ const open = ref(false);
 const busy = ref(false);
 const error = ref('');
 const inputClass = 'w-full min-w-0 rounded-md border border-border bg-background px-3 py-2 text-sm';
-const name = computed(() => WorkLabels[props.stage.kind]);
+const name = computed(() => WorkLabels[props.stage.type]);
 /** A Post FollowUp Capture stage runs as often as every 15 seconds, so its interval is set in seconds; every other kind sets minutes. */
-const inSeconds = computed(() => props.stage.kind === PipelineStageKind.PostFollowUpCapture);
-const everyMinimum = computed(() => minimumInterval(props.stage.kind) / (inSeconds.value ? 1 : 60));
+const inSeconds = computed(() => props.stage.type === PipelineStageKind.PostFollowUpCapture);
+const everyMinimum = computed(() => minimumInterval(props.stage.type) / (inSeconds.value ? 1 : 60));
 /** The gap and the parallel fetches pace a host every tenant shares, so only an operator edits them; a tenant's save keeps them. */
 const canSetPacing = computed(() => session.canOperate.value);
 const Walks = (['resume', 'full', 'new'] as const).map((value) => ({ value, label: walkWords(value) }));
@@ -82,15 +82,15 @@ const timeZoneChoices = computed(() =>
     .map((zone) => ({ value: zone, label: zone })),
 );
 const scheduleChoices = computed(() => {
-  const choices: { value: ScheduleModel['mode'] | 'saved'; label: string }[] = [
+  const choices: { value: ScheduleModel['modeType'] | 'saved'; label: string }[] = [
     { value: 'manual', label: 'On demand' },
-    { value: ScheduleMode.Interval, label: 'Fixed interval' },
-    { value: ScheduleMode.Cron, label: 'Calendar' },
+    { value: ScheduleModeType.Interval, label: 'Fixed interval' },
+    { value: ScheduleModeType.Cron, label: 'Calendar' },
   ];
   const schedule = props.stage.schedule;
-  if (schedule?.mode === ScheduleMode.Adaptive)
-    choices.push({ value: ScheduleMode.Adaptive, label: 'Adaptive interval' });
-  if (schedule?.mode === ScheduleMode.Cron && !readCalendar(schedule.cron)) {
+  if (schedule?.modeType === ScheduleModeType.Adaptive)
+    choices.push({ value: ScheduleModeType.Adaptive, label: 'Adaptive interval' });
+  if (schedule?.modeType === ScheduleModeType.Cron && !readCalendar(schedule.cron)) {
     choices.push({ value: 'saved', label: 'Saved calendar' });
   }
   return choices;
@@ -100,10 +100,13 @@ function fieldsOf(stage: PipelineStageModel) {
   const schedule = stage.schedule;
   const calendar = readCalendar(schedule?.cron);
   return {
-    mode: schedule?.mode === ScheduleMode.Cron && !calendar ? SavedMode : (schedule?.mode ?? ScheduleMode.Interval),
+    mode:
+      schedule?.modeType === ScheduleModeType.Cron && !calendar
+        ? SavedMode
+        : (schedule?.modeType ?? ScheduleModeType.Interval),
     enabled: schedule?.isEnabled ?? false,
-    every: intervalCount(intervalMinutes(schedule?.every) ?? 60, stage.kind),
-    maxEvery: intervalCount(intervalMinutes(schedule?.maxEvery) ?? 120, stage.kind),
+    every: intervalCount(intervalMinutes(schedule?.every) ?? 60, stage.type),
+    maxEvery: intervalCount(intervalMinutes(schedule?.maxEvery) ?? 120, stage.type),
     calendar: calendar ?? defaultCalendar(),
     startsOn: stage.options.startsOn ?? '',
     timeZone: schedule?.timeZone ?? DefaultTimeZone,
@@ -112,14 +115,14 @@ function fieldsOf(stage: PipelineStageModel) {
     processor: stage.options.processor ?? (stage.processorKeys?.length ? SavedReading : ''),
     model: stage.options.model ?? '',
     promptVersion: stage.options.promptVersion ?? '',
-    walk: stage.options.walk ?? DiscoveryWalk.Resume,
+    walk: stage.options.walkType ?? DiscoveryWalkType.Resume,
     gapMs: stage.options.gapMs ?? ('' as number | ''),
     parallel: stage.options.parallel ?? 1,
   };
 }
 
 /** A count of the kind's interval unit: seconds for Post FollowUp Capture, minutes for every other kind. */
-function intervalCount(minutes: number, kind: PipelineStageModel['kind']) {
+function intervalCount(minutes: number, kind: PipelineStageModel['type']) {
   return kind === PipelineStageKind.PostFollowUpCapture ? Math.round(minutes * SecondsPerMinute) : Math.ceil(minutes);
 }
 const draft = ref(fieldsOf(props.stage));
@@ -130,24 +133,24 @@ const processorChoices = computed(() =>
   })),
 );
 const showsModel = computed(
-  () => props.stage.kind === PipelineStageKind.PostContentProcessing && draft.value.processor !== SavedReading,
+  () => props.stage.type === PipelineStageKind.PostContentProcessing && draft.value.processor !== SavedReading,
 );
 const usesSharedModel = computed(
-  () => props.stage.kind === PipelineStageKind.PostContentProcessing && draft.value.processor === SharedRentalTerms,
+  () => props.stage.type === PipelineStageKind.PostContentProcessing && draft.value.processor === SharedRentalTerms,
 );
 const selectedModel = computed(() => (showsModel.value ? draft.value.model.trim() : ''));
 const batchSize = computed(() => {
   const current = props.stage.options.batchSize;
   if (
-    props.stage.kind !== PipelineStageKind.PostContentProcessing ||
+    props.stage.type !== PipelineStageKind.PostContentProcessing ||
     selectedModel.value === (props.stage.options.model ?? '').trim()
   )
     return current;
   return Math.min(current, postBatchLimit(PipelineStageKind.PostContentProcessing, selectedModel.value));
 });
-const hasCalendar = computed(() => draft.value.mode === ScheduleMode.Cron || draft.value.mode === SavedMode);
+const hasCalendar = computed(() => draft.value.mode === ScheduleModeType.Cron || draft.value.mode === SavedMode);
 const needsTimeZone = computed(
-  () => hasCalendar.value || (draft.value.mode !== ScheduleMode.Manual && !!props.stage.schedule?.window),
+  () => hasCalendar.value || (draft.value.mode !== ScheduleModeType.Manual && !!props.stage.schedule?.window),
 );
 watch(open, (visible) => {
   if (visible) {
@@ -161,7 +164,7 @@ function changeOpen(value: boolean) {
 }
 
 function intervalValue(count: number, previous?: string) {
-  const kind = props.stage.kind;
+  const kind = props.stage.type;
   return previous && intervalCount(intervalMinutes(previous) ?? 0, kind) === count
     ? previous
     : `PT${count}${inSeconds.value ? 'S' : 'M'}`;
@@ -179,7 +182,7 @@ function pacingOf(fields: ReturnType<typeof fieldsOf>): Pick<PipelineStageOption
   const gap = fields.gapMs === '' ? undefined : Number(fields.gapMs);
   if (gap !== undefined && (!Number.isInteger(gap) || gap < 0 || gap > MaxGapMs))
     return `Enter a whole gap from 0 to ${MaxGapMs} ms, or leave it empty for the host pace.`;
-  const parallel = props.stage.kind === PipelineStageKind.PostFollowUpCapture ? Number(fields.parallel) : undefined;
+  const parallel = props.stage.type === PipelineStageKind.PostFollowUpCapture ? Number(fields.parallel) : undefined;
   if (parallel !== undefined && (!Number.isInteger(parallel) || parallel < 1 || parallel > MaxParallel))
     return `Enter a whole number of parallel fetches from 1 to ${MaxParallel}.`;
   return {
@@ -193,10 +196,14 @@ async function save() {
   if (!api || busy.value) return;
   const fields = draft.value;
   const previous = props.stage.schedule;
-  const mode = fields.mode === SavedMode ? ScheduleMode.Cron : fields.mode;
+  const mode = fields.mode === SavedMode ? ScheduleModeType.Cron : fields.mode;
   const cron =
-    fields.mode === SavedMode ? previous?.cron : mode === ScheduleMode.Cron ? calendarCron(fields.calendar) : undefined;
-  if (mode === ScheduleMode.Cron && !cron) {
+    fields.mode === SavedMode
+      ? previous?.cron
+      : mode === ScheduleModeType.Cron
+        ? calendarCron(fields.calendar)
+        : undefined;
+  if (mode === ScheduleModeType.Cron && !cron) {
     error.value = 'Choose the calendar days and a time.';
     return;
   }
@@ -218,17 +225,17 @@ async function save() {
       ? props.stage.options.publishedSinceUtc
       : `${fields.publishedSince}T00:00:00Z`
     : undefined;
-  const pacing = props.stage.kind === PipelineStageKind.PostContentProcessing ? {} : pacingOf(fields);
+  const pacing = props.stage.type === PipelineStageKind.PostContentProcessing ? {} : pacingOf(fields);
   if (typeof pacing === 'string') {
     error.value = pacing;
     return;
   }
   const stage: PipelineStageOptions = {
     batchSize: batchSize.value,
-    ...(props.stage.kind === PipelineStageKind.PostPreviewCapture ? { walk: fields.walk } : {}),
+    ...(props.stage.type === PipelineStageKind.PostPreviewCapture ? { walkType: fields.walk } : {}),
     ...pacing,
-    ...(mode === ScheduleMode.Cron && fields.startsOn ? { startsOn: fields.startsOn } : {}),
-    ...(props.stage.kind === PipelineStageKind.PostContentProcessing
+    ...(mode === ScheduleModeType.Cron && fields.startsOn ? { startsOn: fields.startsOn } : {}),
+    ...(props.stage.type === PipelineStageKind.PostContentProcessing
       ? {
           ...(fields.titleContains.trim() ? { titleContains: fields.titleContains.trim() } : {}),
           ...(publishedSinceUtc ? { publishedSinceUtc } : {}),
@@ -239,14 +246,14 @@ async function save() {
       : {}),
   };
   const setting: Omit<ScheduleModel, 'id' | 'nextDueAtUtc'> = {
-    kind: props.stage.kind,
-    mode,
-    isEnabled: fields.enabled && mode !== ScheduleMode.Manual,
+    type: props.stage.type,
+    modeType: mode,
+    isEnabled: fields.enabled && mode !== ScheduleModeType.Manual,
     timeZone: needsTimeZone.value ? fields.timeZone.trim() : (previous?.timeZone ?? DefaultTimeZone),
-    ...(mode === ScheduleMode.Interval || mode === ScheduleMode.Adaptive
+    ...(mode === ScheduleModeType.Interval || mode === ScheduleModeType.Adaptive
       ? { every: intervalValue(fields.every, previous?.every) }
       : {}),
-    ...(mode === ScheduleMode.Adaptive ? { maxEvery: intervalValue(fields.maxEvery, previous?.maxEvery) } : {}),
+    ...(mode === ScheduleModeType.Adaptive ? { maxEvery: intervalValue(fields.maxEvery, previous?.maxEvery) } : {}),
     ...(cron ? { cron } : {}),
     ...(previous?.window ? { window: previous.window } : {}),
     stage,
@@ -294,18 +301,18 @@ async function save() {
               <ChoicePicker v-model="draft.mode" :choices="scheduleChoices" label="Schedule" :is-disabled="busy" />
             </div>
             <label
-              v-if="draft.mode === ScheduleMode.Interval || draft.mode === ScheduleMode.Adaptive"
+              v-if="draft.mode === ScheduleModeType.Interval || draft.mode === ScheduleModeType.Adaptive"
               class="grid gap-1.5 text-sm"
             >
               Every ({{ inSeconds ? 'seconds' : 'minutes' }})
               <input v-model.number="draft.every" type="number" :min="everyMinimum" required :class="inputClass" />
             </label>
-            <label v-if="draft.mode === ScheduleMode.Adaptive" class="grid gap-1.5 text-sm">
+            <label v-if="draft.mode === ScheduleModeType.Adaptive" class="grid gap-1.5 text-sm">
               Maximum interval ({{ inSeconds ? 'seconds' : 'minutes' }})
               <input v-model.number="draft.maxEvery" type="number" :min="draft.every" required :class="inputClass" />
             </label>
           </div>
-          <template v-if="draft.mode === ScheduleMode.Cron">
+          <template v-if="draft.mode === ScheduleModeType.Cron">
             <div class="grid gap-3 sm:grid-cols-2">
               <div class="grid min-w-0 gap-1.5 text-sm">
                 <span>Repeat</span>
@@ -342,7 +349,7 @@ async function save() {
               />
             </div>
           </template>
-          <template v-if="draft.mode !== ScheduleMode.Manual">
+          <template v-if="draft.mode !== ScheduleModeType.Manual">
             <div v-if="needsTimeZone" class="grid gap-3 sm:grid-cols-2">
               <label v-if="hasCalendar" class="grid gap-1.5 text-sm">
                 Start date (optional)
@@ -366,12 +373,12 @@ async function save() {
             </label>
           </template>
           <fieldset
-            v-if="stage.kind !== PipelineStageKind.PostContentProcessing"
+            v-if="stage.type !== PipelineStageKind.PostContentProcessing"
             class="grid min-w-0 gap-3 border-t border-border pt-3 sm:grid-cols-2"
           >
             <legend class="px-1 text-sm font-medium">Requests</legend>
             <div
-              v-if="stage.kind === PipelineStageKind.PostPreviewCapture"
+              v-if="stage.type === PipelineStageKind.PostPreviewCapture"
               class="grid min-w-0 gap-1.5 text-sm sm:col-span-2"
             >
               <span>Walk</span>
@@ -390,7 +397,7 @@ async function save() {
                 :class="inputClass"
               />
             </label>
-            <label v-if="stage.kind === PipelineStageKind.PostFollowUpCapture" class="grid gap-1.5 text-sm">
+            <label v-if="stage.type === PipelineStageKind.PostFollowUpCapture" class="grid gap-1.5 text-sm">
               Parallel fetches
               <input
                 v-model.number="draft.parallel"
@@ -411,7 +418,7 @@ async function save() {
             </p>
           </fieldset>
           <fieldset
-            v-if="stage.kind === PipelineStageKind.PostContentProcessing"
+            v-if="stage.type === PipelineStageKind.PostContentProcessing"
             class="grid min-w-0 gap-3 border-t border-border pt-3 sm:grid-cols-2"
           >
             <legend class="px-1 text-sm font-medium">Processing</legend>

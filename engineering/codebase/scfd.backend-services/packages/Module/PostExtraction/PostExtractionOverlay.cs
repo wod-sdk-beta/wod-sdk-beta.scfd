@@ -8,7 +8,7 @@ internal sealed record StoredEventExtraction(string? Format, EventOccurrence? Fi
 {
     /// <summary>Reads the stored columns, or returns null when no answer exists.</summary>
     /// <param name="exists">Whether a done answer exists.</param>
-    /// <param name="format">The answer's <c>format</c>.</param>
+    /// <param name="format">The answer's <c>formatType</c>.</param>
     /// <param name="first">The answer's first occurrence as JSON, or null.</param>
     /// <param name="isIdentifyingCurrentEvent">Whether the current answer names an event the post announces, updates or reports on.</param>
     internal static StoredEventExtraction? Read(bool exists, string? format, string? first, bool isIdentifyingCurrentEvent = false)
@@ -40,35 +40,35 @@ internal sealed record StoredEventExtraction(string? Format, EventOccurrence? Fi
 internal static class PostExtractionOverlay
 {
     /// <summary>Applies the event kind, and the post kind and date evidence where the source reading leaves them open.</summary>
-    /// <remarks><see cref="PostEnvelope.EventKind"/> is the answer's <c>format</c> as stored; an absent, empty or
+    /// <remarks><see cref="PostEnvelope.FormatType"/> is the answer's <c>formatType</c> as stored; an absent, empty or
     /// <c>unsure</c> format names none. It needs no occurrence.</remarks>
     internal static PostEnvelope Apply(PostEnvelope resolved, StoredEventExtraction? stored)
     {
-        if (EventKind(stored?.Format) is { } kind)
-            resolved = resolved with { EventKind = kind };
+        if (FormatTypeOf(stored?.Format) is { } kind)
+            resolved = resolved with { FormatType = kind };
 
         if (stored?.First is not { Starts.Length: > 0 } occurrence)
             return resolved;
 
-        if (resolved.Kind is null && stored.IsIdentifyingCurrentEvent)
-            resolved = resolved with { Kind = PostKind.Event };
+        if (resolved.Type is null && stored.IsIdentifyingCurrentEvent)
+            resolved = resolved with { Type = PostType.Event };
 
-        if (resolved.Dates.Any(date => date.Role == DateRole.Start))
+        if (resolved.Dates.Any(date => date.RoleType == DateRoleType.Start))
             return resolved;
 
         var dates = resolved.Dates.ToList();
-        dates.Add(Estimate(DateRole.Start, occurrence.Starts, occurrence));
-        if (occurrence.Ends is { Length: > 0 } ends && !resolved.Dates.Any(date => date.Role == DateRole.End))
-            dates.Add(Estimate(DateRole.End, ends, occurrence));
+        dates.Add(Estimate(DateRoleType.Start, occurrence.Starts, occurrence));
+        if (occurrence.Ends is { Length: > 0 } ends && !resolved.Dates.Any(date => date.RoleType == DateRoleType.End))
+            dates.Add(Estimate(DateRoleType.End, ends, occurrence));
 
         return resolved with { Dates = dates };
     }
 
-    /// <summary>Returns the event kind a stored <c>format</c> names, or null for none, an empty one or <c>unsure</c>.</summary>
-    internal static string? EventKind(string? format) => format is { Length: > 0 } and not "unsure" ? format : null;
+    /// <summary>Returns the event kind a stored <c>formatType</c> names, or null for none, an empty one or <c>unsure</c>.</summary>
+    internal static string? FormatTypeOf(string? format) => format is { Length: > 0 } and not "unsure" ? format : null;
 
-    private static PostDate Estimate(DateRole role, string value, EventOccurrence occurrence) => new()
+    private static PostDate Estimate(DateRoleType role, string value, EventOccurrence occurrence) => new()
     {
-        Role = role, Value = value, Precision = occurrence.Precision, Raw = occurrence.Evidence, Certainty = DateCertainty.Estimated,
+        RoleType = role, Value = value, PrecisionLevel = occurrence.PrecisionLevel, Raw = occurrence.Evidence, CertaintyType = DateCertaintyType.Estimated,
     };
 }

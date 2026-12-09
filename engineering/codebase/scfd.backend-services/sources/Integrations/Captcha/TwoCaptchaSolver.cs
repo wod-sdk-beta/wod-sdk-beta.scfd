@@ -24,7 +24,7 @@ public sealed class TwoCaptchaSolver(
 
         if (unavailable is not null)
             return unavailable;
-        if (task is null || !Enum.IsDefined(task.Kind) || !IntegrationValidation.IsWeb(task.WebsiteUrl)
+        if (task is null || !Enum.IsDefined(task.Type) || !IntegrationValidation.IsWeb(task.WebsiteUrl)
             || task.WebsiteUrl.Scheme != "https" || string.IsNullOrWhiteSpace(task.SiteKey) || task.SiteKey.Length > 1024
             || !options.AllowedOrigins.Any(value => IntegrationValidation.TryOrigin(value, out Uri origin, true)
                 && IntegrationValidation.IsSameOrigin(origin, task.WebsiteUrl)))
@@ -32,11 +32,11 @@ public sealed class TwoCaptchaSolver(
 
         var payload = new Dictionary<string, object?>
         {
-            ["type"] = task.Kind == CaptchaKind.RecaptchaV2 ? "RecaptchaV2TaskProxyless" : "TurnstileTaskProxyless",
+            ["type"] = task.Type == CaptchaType.RecaptchaV2 ? "RecaptchaV2TaskProxyless" : "TurnstileTaskProxyless",
             ["websiteURL"] = task.WebsiteUrl.GetComponents(UriComponents.SchemeAndServer | UriComponents.Path, UriFormat.UriEscaped),
             ["websiteKey"] = task.SiteKey,
         };
-        if (task.Kind == CaptchaKind.RecaptchaV2)
+        if (task.Type == CaptchaType.RecaptchaV2)
             payload["isInvisible"] = task.IsInvisible;
         else
         {

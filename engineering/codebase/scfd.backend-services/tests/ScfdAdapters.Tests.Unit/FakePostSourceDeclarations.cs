@@ -29,7 +29,7 @@ internal sealed class FakePostSourceDeclarations(FakeRegistrationBroker registry
     {
         declaration = Rewrite?.Invoke(declaration) ?? declaration;
 
-        var (handle, handleError) = RegistrationRules.NormalizeHandle(declaration.Family, declaration.Handle);
+        var (handle, handleError) = RegistrationRules.NormalizeHandle(PostSourceSpecLegacy.FamilyOf(declaration.Spec, declaration.Permission), PostSourceSpecLegacy.HandleOf(declaration.Spec));
         var error = handleError ?? RegistrationRules.ValidateDeclaredPostSource(declaration, handle!);
 
         if (error is not null)

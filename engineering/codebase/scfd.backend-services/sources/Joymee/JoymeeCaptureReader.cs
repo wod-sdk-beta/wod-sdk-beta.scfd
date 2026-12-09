@@ -165,7 +165,7 @@ public sealed class JoymeeCaptureReader : ICaptureReader, IFetchDestinationPolic
             HttpStatus = document.StatusCode, ContentType = document.ContentType, Body = document.Body,
             ContentProjection = JsonSerializer.Serialize(new { externalKey, product, metadata }),
             Structured = [product, metadata],
-            Media = images.Select(image => new CaptureMedia { Url = image, Kind = MediaKind.Image }).ToArray(),
+            Media = images.Select(image => new CaptureMedia { Url = image, Type = MediaType.Image }).ToArray(),
         };
         return Result<CaptureReadResult>.Ok(new() { Captures = [capture], IsComplete = false });
     }

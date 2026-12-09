@@ -17,8 +17,8 @@ afterEach(() => {
 const run: RunModel = {
   id: 'run-1',
   pipelineId: 'pipeline-1',
-  kind: 'postFollowUpCapture',
-  trigger: 'schedule',
+  type: 'postFollowUpCapture',
+  triggerType: 'schedule',
   status: 'completed',
   queuedAtUtc: '2026-11-10T08:10:00Z',
   startedAtUtc: '2026-11-10T08:12:00Z',
@@ -61,7 +61,7 @@ describe('run facts', () => {
 
   it('reads the queue time until the run starts, and no duration while it runs', () => {
     const wrapper = show({
-      run: { ...run, status: 'queued', startedAtUtc: undefined, finishedAtUtc: undefined, trigger: undefined },
+      run: { ...run, status: 'queued', startedAtUtc: undefined, finishedAtUtc: undefined, triggerType: undefined },
     });
     expect(fact(wrapper, 'ran').get('dt').text()).toBe('Queued');
     expect(fact(wrapper, 'ran').get('time').attributes('datetime')).toBe(run.queuedAtUtc);

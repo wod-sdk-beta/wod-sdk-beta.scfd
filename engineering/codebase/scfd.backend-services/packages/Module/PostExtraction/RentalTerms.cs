@@ -29,13 +29,13 @@ internal static class EvidenceWire
 internal enum RentalTermStatus { Unknown, Absent, Present, Conflict }
 
 /// <summary>Refers to the unit of a rental duration.</summary>
-internal enum RentalDurationUnit { Night, Day, Week, Month, Year }
+internal enum RentalDurationUnitType { Night, Day, Week, Month, Year }
 
 /// <summary>Refers to how utilities are billed.</summary>
-internal enum RentalUtilitiesBilling { Included, Separate, Partial }
+internal enum RentalUtilitiesBillingType { Included, Separate, Partial }
 
 /// <summary>Represents a duration such as a minimum stay.</summary>
-internal sealed record RentalDuration(decimal Count, RentalDurationUnit Unit);
+internal sealed record RentalDuration(decimal Count, RentalDurationUnitType UnitType);
 
 /// <summary>Represents a deposit: an amount, or a multiple of the rent.</summary>
 internal sealed record RentalDeposit(decimal? Amount, string? Currency, decimal? RentMultiple);
@@ -44,7 +44,7 @@ internal sealed record RentalDeposit(decimal? Amount, string? Currency, decimal?
 internal sealed record RentalAdvance(decimal? Amount, string? Currency, decimal? RentMultiple, RentalDuration? Duration);
 
 /// <summary>Represents how utilities are billed.</summary>
-internal sealed record RentalUtilities(RentalUtilitiesBilling Billing);
+internal sealed record RentalUtilities(RentalUtilitiesBillingType BillingType);
 
 /// <summary>Represents one claim about a term: the verbatim quote and the value it states, none for an explicit absence.</summary>
 internal sealed record RentalClaim<T>(string Evidence, T? Value) where T : class;

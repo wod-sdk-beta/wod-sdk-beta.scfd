@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 import { Card } from '@wow-two-beta/fe/presentation/display';
-import { type ModelProcessingMode, type PostSourceOverviewModel, PostSourceFamily } from '../../contracts';
+import { type ModelProcessingModeType, type PostSourceOverviewModel, PostSourceFamily } from '../../contracts';
 import ChoicePicker from './ChoicePicker.vue';
 import ConsoleLink from './ConsoleLink.vue';
 import { inStageOrder } from './PipelineActivity';
@@ -24,7 +24,7 @@ const profileSchema = computed(() =>
 const usesPublisherProfile = computed(() => isInstagram.value || !!profileSchema.value?.fixedUrl);
 const { mode, canManage, canUpdate, setMode } = usePostSourceModelProcessing(() => props.source.postSourceId);
 const processLabel = computed(() => ModelProcessingChoices.find((choice) => choice.value === mode.value)?.label);
-const processNotes: Readonly<Record<ModelProcessingMode, string>> = {
+const processNotes: Readonly<Record<ModelProcessingModeType, string>> = {
   auto: 'New posts are queued for tagging automatically.',
   manual: 'Posts are processed when an operator requests it.',
   off: 'Model processing is off for this source.',
@@ -97,7 +97,7 @@ const orderedStages = computed(() => inStageOrder(stages.value));
       <section v-else class="grid min-w-0 gap-4 @4xl:grid-cols-3" aria-label="Section pipelines">
         <PipelineStageCard
           v-for="stage in orderedStages"
-          :key="`${pipelineId}:${stage.kind}`"
+          :key="`${pipelineId}:${stage.type}`"
           :stage="stage"
           :pipeline-id="pipelineId"
           @updated="refresh()"

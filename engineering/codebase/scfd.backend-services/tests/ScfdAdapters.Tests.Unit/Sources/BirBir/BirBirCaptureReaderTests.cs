@@ -19,7 +19,7 @@ public sealed class BirBirCaptureReaderTests
         var capture = result.Should().BeOfType<Result<CaptureReadResult>.Success>().Subject.Value.Captures.Single();
         var fields = capture.Structured[1].GetProperty("sourceFields").GetProperty("fields");
 
-        fields.GetProperty("locale").GetString().Should().Be("uz");
+        fields.GetProperty("localeType").GetString().Should().Be("uz");
         fields.GetProperty("priceText").GetString().Should().Be("3250000.25 UZS");
         fields.GetProperty("priceAmount").GetDecimal().Should().Be(3250000.25m);
         fields.GetProperty("areaSquareMetres").GetDecimal().Should().Be(45.5m);

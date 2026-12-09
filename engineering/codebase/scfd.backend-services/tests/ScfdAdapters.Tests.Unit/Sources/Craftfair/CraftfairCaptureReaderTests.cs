@@ -102,7 +102,7 @@ public sealed class CraftfairCaptureReaderTests
         var reader = new CraftfairCaptureReader();
         FetchedDocument own = Document(Page(), Key);
 
-        (await reader.ReadAvailabilityAsync(own, Key))!.Signal.Should().Be(LinkSignal.Present);
+        (await reader.ReadAvailabilityAsync(own, Key))!.SignalType.Should().Be(LinkSignalType.Present);
         (await reader.ReadAvailabilityAsync(own with { FinalUrl = new Uri("https://craftfair.uz/events?lang=en") }, Key)).Should().BeNull();
         (await reader.ReadAvailabilityAsync(own with { FinalUrl = new Uri("https://craftfair.uz/events/other-fair") }, Key)).Should().BeNull();
         (await reader.ReadAvailabilityAsync(Document("<html><body><h1>Page not found</h1></body></html>", Key), Key)).Should().BeNull();
@@ -120,7 +120,7 @@ public sealed class CraftfairCaptureReaderTests
 
         LinkObservation? direct = await reader.ReadAvailabilityAsync(missing, Key);
 
-        direct!.Signal.Should().Be(LinkSignal.StrongNegative);
+        direct!.SignalType.Should().Be(LinkSignalType.StrongNegative);
         direct.Reason.Should().Be("direct_" + status);
         (await reader.ReadAvailabilityAsync(missing with { FinalUrl = new Uri("https://craftfair.uz/events/other") }, Key)).Should().BeNull();
     }
@@ -138,10 +138,10 @@ public sealed class CraftfairCaptureReaderTests
         reader.CanCheck(missing).Should().BeTrue();
         LinkObservation? gone = await reader.ReadAvailabilityAsync(missing, key);
 
-        gone!.Signal.Should().Be(LinkSignal.StrongNegative);
+        gone!.SignalType.Should().Be(LinkSignalType.StrongNegative);
         gone.ExternalKey.Should().Be(key);
         gone.Reason.Should().Be("direct_404");
-        (await reader.ReadAvailabilityAsync(Document(Page(), Article), key))!.Signal.Should().Be(LinkSignal.Present);
+        (await reader.ReadAvailabilityAsync(Document(Page(), Article), key))!.SignalType.Should().Be(LinkSignalType.Present);
     }
 
     [Fact]

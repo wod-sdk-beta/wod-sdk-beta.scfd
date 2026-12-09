@@ -10,6 +10,7 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Posts;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources.Readers;
 using WoW.Two.Sdk.Beta.Be.Scfd.Registration;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
+using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostSources.Enums;
 using WoW.Two.Sdk.Beta.Be.Scfd.Steps;
 using WoW.Two.Sdk.Beta.Be.Scfd.Tenants;
 using WoW.Two.Sdk.Beta.Be.Scfd.Testing.Registration;
@@ -92,7 +93,7 @@ public abstract class PostDeliveryBrokerConformance
         foreach (var (second, title, tagged) in new[] { (1, "Fair report", false), (2, "Fair report, corrected", false), (3, "Fashion fair, new dates", true) })
             Value(await Posts.SaveCaptureAsync(context.PostSource, null,
                 capture with { ContentProjection = title, CapturedAtUtc = capture.CapturedAtUtc.AddSeconds(second) },
-                Envelope(title) with { Kind = tagged ? PostKind.Event : PostKind.News, SourceTags = tagged ? ["fashion"] : [] }));
+                Envelope(title) with { Type = tagged ? PostType.Event : PostType.News, SourceTags = tagged ? ["fashion"] : [] }));
 
         var page = await PollAsync(subscription.Id, page => page.Data.Count >= 3);
 
@@ -139,10 +140,10 @@ public abstract class PostDeliveryBrokerConformance
         var context = await ContextAsync();
         var capture = Capture("removed");
         Value(await Posts.SaveCaptureAsync(context.PostSource, null, capture, Envelope("Removed")));
-        var missing = new LinkObservation { ExternalKey = capture.ExternalKey, Signal = LinkSignal.StrongNegative, Reason = "direct_404", HttpStatus = 404 };
-        Value(await Posts.ObserveLinkAsync(context.PostSource, missing)).State.Should().Be(PostState.Suspect);
-        Value(await Posts.ObserveLinkAsync(context.PostSource, missing)).State.Should().Be(PostState.Gone);
-        Value(await Posts.SaveCaptureAsync(context.PostSource, null, capture, Envelope("Removed"))).Post.State.Should().Be(PostState.Gone);
+        var missing = new LinkObservation { ExternalKey = capture.ExternalKey, SignalType = LinkSignalType.StrongNegative, Reason = "direct_404", HttpStatus = 404 };
+        Value(await Posts.ObserveLinkAsync(context.PostSource, missing)).Status.Should().Be(PostStatus.Suspect);
+        Value(await Posts.ObserveLinkAsync(context.PostSource, missing)).Status.Should().Be(PostStatus.Gone);
+        Value(await Posts.SaveCaptureAsync(context.PostSource, null, capture, Envelope("Removed"))).Post.Status.Should().Be(PostStatus.Gone);
     }
 
     /// <summary>A gone post comes back when a capture newer than its gone state arrives: the post is live again with its
@@ -155,27 +156,27 @@ public abstract class PostDeliveryBrokerConformance
         var subscription = Value(await Delivery.SubscribeAsync(Declaration(context)));
         var capture = Capture("relisted");
         var saved = Value(await Posts.SaveCaptureAsync(context.PostSource, null, capture, Envelope("Relisted")));
-        var missing = new LinkObservation { ExternalKey = capture.ExternalKey, Signal = LinkSignal.StrongNegative, Reason = "direct_404", HttpStatus = 404 };
+        var missing = new LinkObservation { ExternalKey = capture.ExternalKey, SignalType = LinkSignalType.StrongNegative, Reason = "direct_404", HttpStatus = 404 };
 
-        Value(await Posts.ObserveLinkAsync(context.PostSource, missing)).State.Should().Be(PostState.Suspect);
-        Value(await Posts.ObserveLinkAsync(context.PostSource, missing)).State.Should().Be(PostState.Gone);
+        Value(await Posts.ObserveLinkAsync(context.PostSource, missing)).Status.Should().Be(PostStatus.Suspect);
+        Value(await Posts.ObserveLinkAsync(context.PostSource, missing)).Status.Should().Be(PostStatus.Gone);
 
         var stale = Value(await Posts.SaveCaptureAsync(context.PostSource, null, capture with { ContentProjection = "Stale copy" }, Envelope("Stale copy")));
 
-        stale.IsUpdated.Should().BeFalse(); stale.Post.State.Should().Be(PostState.Gone);
+        stale.IsUpdated.Should().BeFalse(); stale.Post.Status.Should().Be(PostStatus.Gone);
 
         var newer = capture with { CapturedAtUtc = Clock.GetUtcNow().ToUniversalTime().AddMinutes(1) };
         var relisted = Value(await Posts.SaveCaptureAsync(context.PostSource, null, newer, Envelope("Relisted")));
 
         relisted.Post.Id.Should().Be(saved.Post.Id); relisted.IsUpdated.Should().BeFalse();
-        relisted.Post.State.Should().Be(PostState.Live);
-        relisted.Post.Links.Should().ContainSingle().Which.State.Should().Be(LinkState.Relisted);
-        Value(await Posts.GetPostAsync(saved.Post.Id)).State.Should().Be(PostState.Live);
+        relisted.Post.Status.Should().Be(PostStatus.Live);
+        relisted.Post.Links.Should().ContainSingle().Which.Status.Should().Be(LinkStatus.Relisted);
+        Value(await Posts.GetPostAsync(saved.Post.Id)).Status.Should().Be(PostStatus.Live);
 
         var page = await PollAsync(subscription.Id, page => page.Data.Count >= 4);
 
         page.Data.Select(item => item.Type).Should().Equal(DeliveryEventType.PostNew, DeliveryEventType.LinkState, DeliveryEventType.LinkState, DeliveryEventType.PostChanged);
-        page.Data.Select(item => item.Data!.Value.GetProperty("state").GetString()).Should().Equal("live", "suspect", "gone", "live");
+        page.Data.Select(item => item.Data!.Value.GetProperty("status").GetString()).Should().Equal("live", "suspect", "gone", "live");
         page.Data.Should().OnlyContain(item => item.PostId == saved.Post.Id);
     }
 
@@ -226,13 +227,13 @@ public abstract class PostDeliveryBrokerConformance
         var tenant = Value(await Registry.RegisterTenantAsync(new TenantRegistration { Slug = "posts-" + unique, Name = "Posts conformance" }));
         var source = Value(await Declarer.DeclarePostSourceAsync(new PostSourceRegistration
         {
-            Family = PostSourceFamily.Site, PostPublisherId = await Declarer.PublisherIdAsync(unique + ".example"), Handle = unique + ".example",
-            Posture = PostSourcePosture.OwnFetch,
+            Spec = PostSourceSpecs.FromLegacy(PostSourceFamily.Site, unique + ".example"),
+            PostPublisherId = await Declarer.PublisherIdAsync(unique + ".example"),
         }));
         var pipeline = Value(await Registry.DeclarePipelineAsync(new PipelineDeclaration
         {
             PostSourceId = source.Id,
-            Schedules = [new ScheduleDeclaration { Kind = WorkKind.Capture, Mode = ScheduleMode.Interval, Every = TimeSpan.FromHours(1) }],
+            Schedules = [new ScheduleDeclaration { Type = WorkType.Capture, ModeType = ScheduleModeType.Interval, Every = TimeSpan.FromHours(1) }],
         }));
 
         return new Context(tenant.Id, source.Id, pipeline.Id);
@@ -258,7 +259,7 @@ public abstract class PostDeliveryBrokerConformance
         ExternalKey = key, Url = $"https://fixture.example/{run}/{key}", RequestUrl = $"https://fixture.example/{run}/{key}", FinalUrl = $"https://fixture.example/{run}/{key}",
         CapturedAtUtc = Clock.GetUtcNow().ToUniversalTime(), Body = Encoding.UTF8.GetBytes(key), ContentProjection = key, ContentType = "text/html", HttpStatus = 200,
     };
-    private static PostEnvelope Envelope(string title) => new() { Title = title, Text = title, Kind = PostKind.Event,
+    private static PostEnvelope Envelope(string title) => new() { Title = title, Text = title, Type = PostType.Event,
         Extraction = new ExtractionStamp { NormVersion = "test@1", RulesVersion = "test@1" } };
     private static SubscriptionDeclaration Declaration(Context context) => new()
     {

@@ -77,8 +77,8 @@ internal static partial class PostgresPostSourceOverviewReadRepository
         FirstSeenAt = reader.GetFieldValue<DateTimeOffset>(2),
         Title = reader.GetString(3),
         Url = reader.GetString(4),
-        Kind = StoredKind(reader.GetString(5)),
-        State = Enum.Parse<PostState>(reader.GetString(6), true),
+        Type = StoredKind(reader.GetString(5)),
+        Status = Enum.Parse<PostStatus>(reader.GetString(6), true),
         PostedAt = reader.IsDBNull(7) ? null : reader.GetString(7),
         Language = reader.IsDBNull(8) ? null : reader.GetString(8),
         PipelineId = reader.IsDBNull(9) ? null : reader.GetGuid(9),
@@ -102,13 +102,13 @@ internal static partial class PostgresPostSourceOverviewReadRepository
         var tags = new ProcessedTagsModel
         {
             Status = Stored<ExtractionStatus>(reader.GetString(5)),
-            Error = StoredOrNone<AiFailureReason>(Text(6)),
+            ErrorType = StoredOrNone<AiFailureReasonType>(Text(6)),
             IsCurrent = reader.GetBoolean(7),
             SubjectType = StoredOrNone<PostSubjectType>(Text(8)),
             Domains = JsonSerializer.Deserialize<ProcessedDomainModel[]>(reader.GetString(9), JsonOptionsConstants.Default) ?? [],
             Topics = reader.GetFieldValue<string[]>(10),
             About = Text(11),
-            Timeframe = StoredOrNone<PostTimeframe>(Text(12)),
+            TimeframeType = StoredOrNone<PostTimeframeType>(Text(12)),
             TitleEn = Text(13),
             Confidence = reader.IsDBNull(14) ? null : reader.GetDecimal(14),
             Flags = Flags(reader.GetString(15)),
@@ -120,10 +120,10 @@ internal static partial class PostgresPostSourceOverviewReadRepository
             var answer = Text(25);
             extraction = new ProcessedExtractionModel
             {
-                UseCase = Stored<ExtractionUseCase>(useCase),
+                UseCaseType = Stored<ExtractionUseCaseType>(useCase),
                 Status = Stored<ExtractionStatus>(reader.GetString(22)),
-                Error = StoredOrNone<AiFailureReason>(Text(23)),
-                Role = StoredOrNone<SubjectRole>(Text(24)),
+                ErrorType = StoredOrNone<AiFailureReasonType>(Text(23)),
+                RoleType = StoredOrNone<SubjectRoleType>(Text(24)),
                 Event = answer is not null && useCase == "extract-event" ? EventSummary(answer) : null,
                 Listing = answer is not null && useCase == "extract-listing" ? ListingSummary(answer) : null,
                 Flags = Flags(reader.GetString(26)),
@@ -137,8 +137,8 @@ internal static partial class PostgresPostSourceOverviewReadRepository
             FirstSeenAt = reader.GetFieldValue<DateTimeOffset>(2),
             Title = reader.GetString(3),
             Url = reader.GetString(4),
-            Kind = StoredKind(reader.GetString(32)),
-            State = Enum.Parse<PostState>(reader.GetString(33), true),
+            Type = StoredKind(reader.GetString(32)),
+            Status = Enum.Parse<PostStatus>(reader.GetString(33), true),
             PostedAt = Text(34),
             Language = Text(35),
             PipelineId = Id(36),
@@ -193,12 +193,12 @@ internal static partial class PostgresPostSourceOverviewReadRepository
             OriginalName = Str(name, "original"),
             EditionLabel = Str(answer, "editionLabel"),
             Occurrences = [.. Items(answer, "occurrences").Select(run =>
-                new ProcessedOccurrenceModel(Str(run, "starts"), Str(run, "ends"), Str(run, "precision"), Str(run, "certainty")))],
+                new ProcessedOccurrenceModel(Str(run, "starts"), Str(run, "ends"), Str(run, "precisionLevel"), Str(run, "certaintyType")))],
             Venue = Str(place, "venue"),
             City = Str(place, "city"),
             Country = Str(place, "country"),
-            Format = Str(answer, "format"),
-            Access = Str(answer, "access"),
+            FormatType = Str(answer, "formatType"),
+            AccessType = Str(answer, "accessType"),
             Prices = [.. Items(answer, "prices").Select(price => new ProcessedPriceModel(Dec(price, "amount"), Str(price, "currency"), Str(price, "label")))],
             Status = Str(answer, "status"),
             Languages = [.. Items(answer, "languages").Select(language => Str(language, "code")).OfType<string>()],
@@ -216,13 +216,13 @@ internal static partial class PostgresPostSourceOverviewReadRepository
         return new ProcessedListingSummary
         {
             OfferType = Str(answer, "offerType"),
-            PropertyKind = Str(answer, "propertyKind"),
+            PropertyType = Str(answer, "propertyType"),
             Space = space.ValueKind == JsonValueKind.Object
-                ? new ProcessedListingSpace(Str(space, "use"), Str(space, "level"), Str(space, "commercialKind")) : null,
+                ? new ProcessedListingSpace(Str(space, "useType"), Str(space, "level"), Str(space, "commercialType")) : null,
             Price = price.ValueKind == JsonValueKind.Object
-                ? new ProcessedPriceModel(Dec(price, "amount"), Currency(Str(price, "currency")), Period(Str(price, "period")))
+                ? new ProcessedPriceModel(Dec(price, "amount"), Currency(Str(price, "currencyType")), Period(Str(price, "periodType")))
                 {
-                    Basis = Str(price, "basis"),
+                    BasisType = Str(price, "basisType"),
                 }
                 : null,
             Rooms = Dec(item, "rooms") is { } rooms ? (int)rooms : null,

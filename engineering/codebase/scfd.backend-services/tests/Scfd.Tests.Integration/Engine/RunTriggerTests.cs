@@ -20,7 +20,7 @@ public sealed class RunTriggerTests
     {
         await using var host = await EngineHost.StartAsync(services => services.AddScfdPostSources());
         var registration = await host.RegisterAsync(schedules:
-            [new() { Kind = WorkKind.Capture, Mode = ScheduleMode.Interval, Every = TimeSpan.FromHours(1) }]);
+            [new() { Type = WorkType.Capture, ModeType = ScheduleModeType.Interval, Every = TimeSpan.FromHours(1) }]);
         using var scope = host.Services.CreateScope();
         var runs = scope.ServiceProvider.GetRequiredService<IRunBroker>();
         var engine = scope.ServiceProvider.GetRequiredService<ScfdEngine>();
@@ -30,9 +30,9 @@ public sealed class RunTriggerTests
         var scheduled = EngineHost.Data(await runs.ListAsync(registration.PipelineId)).Should().ContainSingle().Subject;
         var first = EngineHost.Data(await overview.ListOverviewAsync()).Single();
 
-        scheduled.Trigger.Should().Be(RunTrigger.Schedule);
-        first.LastPostFollowUpCapture.Should().Match<PostSourcePostFollowUpCaptureModel>(last => last.RunId == scheduled.Id && last.Trigger == RunTrigger.Schedule);
-        first.Sections.Single().LastRun!.Trigger.Should().Be(RunTrigger.Schedule);
+        scheduled.TriggerType.Should().Be(RunTriggerType.Schedule);
+        first.LastPostFollowUpCapture.Should().Match<PostSourcePostFollowUpCaptureModel>(last => last.RunId == scheduled.Id && last.TriggerType == RunTriggerType.Schedule);
+        first.Sections.Single().LastRun!.TriggerType.Should().Be(RunTriggerType.Schedule);
 
         // The scheduler's slot holds the current second; a Post FollowUp Capture now a second later takes a slot of its own.
         EngineHost.Data(await runs.CancelAsync(scheduled.Id));
@@ -41,11 +41,11 @@ public sealed class RunTriggerTests
         var second = EngineHost.Data(await overview.ListOverviewAsync()).Single();
 
         manual.Id.Should().NotBe(scheduled.Id);
-        manual.Trigger.Should().Be(RunTrigger.Manual);
-        EngineHost.Data(await runs.GetAsync(manual.Id)).Trigger.Should().Be(RunTrigger.Manual);
-        EngineHost.Data(await runs.GetAsync(scheduled.Id)).Trigger.Should().Be(RunTrigger.Schedule);
-        second.LastPostFollowUpCapture.Should().Match<PostSourcePostFollowUpCaptureModel>(last => last.RunId == manual.Id && last.Trigger == RunTrigger.Manual);
-        second.Sections.Single().LastRun!.Trigger.Should().Be(RunTrigger.Manual);
+        manual.TriggerType.Should().Be(RunTriggerType.Manual);
+        EngineHost.Data(await runs.GetAsync(manual.Id)).TriggerType.Should().Be(RunTriggerType.Manual);
+        EngineHost.Data(await runs.GetAsync(scheduled.Id)).TriggerType.Should().Be(RunTriggerType.Schedule);
+        second.LastPostFollowUpCapture.Should().Match<PostSourcePostFollowUpCaptureModel>(last => last.RunId == manual.Id && last.TriggerType == RunTriggerType.Manual);
+        second.Sections.Single().LastRun!.TriggerType.Should().Be(RunTriggerType.Manual);
     }
 
     [Fact]
@@ -53,7 +53,7 @@ public sealed class RunTriggerTests
     {
         await using var host = await EngineHost.StartAsync();
         var registration = await host.RegisterAsync(schedules:
-            [new() { Kind = WorkKind.Capture, Mode = ScheduleMode.Interval, Every = TimeSpan.FromHours(1) }]);
+            [new() { Type = WorkType.Capture, ModeType = ScheduleModeType.Interval, Every = TimeSpan.FromHours(1) }]);
         Fixtures(host, count: 2);
         using var scope = host.Services.CreateScope();
         var registry = scope.ServiceProvider.GetRequiredService<IRegistrationBroker>();
@@ -69,12 +69,12 @@ public sealed class RunTriggerTests
         (await host.ProcessAsync()).Should().BeTrue(); // The sitemap starts the run and queues its two details.
         var waiting = EngineHost.Data(await runs.StartAsync(other.Id));
 
-        EngineHost.Data(await registry.UpdatePostSourceAsync(pipeline.PostSourceId, new() { IsPaused = true })).State.Should().Be(PostSourceState.Paused);
+        EngineHost.Data(await registry.UpdatePostSourceAsync(pipeline.PostSourceId, new() { IsPaused = true })).Status.Should().Be(PostSourceStatus.Paused);
 
         (await host.DrainAsync()).Should().Be(2, "the started run finishes the details it queued");
         var finished = EngineHost.Data(await runs.GetAsync(scheduled.Id));
         finished.Status.Should().Be(RunStatus.Completed);
-        finished.Trigger.Should().Be(RunTrigger.Schedule);
+        finished.TriggerType.Should().Be(RunTriggerType.Schedule);
         finished.Captured.Should().Be(2);
         (await host.ScalarAsync<long>("SELECT count(*) FROM scfd.work_item WHERE run_id=@id AND state<>'done'",
             ("id", scheduled.Id))).Should().Be(0);
@@ -91,7 +91,7 @@ public sealed class RunTriggerTests
         var stopped = EngineHost.Data(await runs.CancelAsync(waiting.Id));
 
         stopped.Status.Should().Be(RunStatus.Cancelled);
-        stopped.Trigger.Should().Be(RunTrigger.Manual);
+        stopped.TriggerType.Should().Be(RunTriggerType.Manual);
     }
 
     [Theory]
@@ -101,7 +101,7 @@ public sealed class RunTriggerTests
     {
         await using var host = await EngineHost.StartAsync();
         var registration = await host.RegisterAsync(schedules:
-            [new() { Kind = WorkKind.Capture, Mode = ScheduleMode.Interval, Every = TimeSpan.FromHours(1) }]);
+            [new() { Type = WorkType.Capture, ModeType = ScheduleModeType.Interval, Every = TimeSpan.FromHours(1) }]);
         Fixtures(host, count: 2);
         using var scope = host.Services.CreateScope();
         var registry = scope.ServiceProvider.GetRequiredService<IRegistrationBroker>();
@@ -130,7 +130,7 @@ public sealed class RunTriggerTests
     {
         await using var host = await EngineHost.StartAsync();
         var registration = await host.RegisterAsync(schedules:
-            [new() { Kind = WorkKind.Capture, Mode = ScheduleMode.Interval, Every = TimeSpan.FromHours(1) }]);
+            [new() { Type = WorkType.Capture, ModeType = ScheduleModeType.Interval, Every = TimeSpan.FromHours(1) }]);
         Fixtures(host, count: 2);
         using var scope = host.Services.CreateScope();
         var registry = scope.ServiceProvider.GetRequiredService<IRegistrationBroker>();
@@ -142,7 +142,7 @@ public sealed class RunTriggerTests
         (await host.ProcessAsync()).Should().BeTrue();
         // A rate-limited capture waits out the provider's cooldown as a paused run, its item queued again behind the cooldown.
         await host.ExecuteAsync("""
-            UPDATE scfd.runs SET status='paused',fetch_outcome='rate_limited' WHERE id=@run;
+            UPDATE scfd.runs SET status='paused',fetch_outcome_type='rate_limited' WHERE id=@run;
             UPDATE scfd.work_item SET outcome='rate_limited',not_before=@until
               WHERE id=(SELECT id FROM scfd.work_item WHERE run_id=@run AND state='queued' ORDER BY id LIMIT 1)
             """, ("run", scheduled.Id), ("until", host.Clock.GetUtcNow().AddMinutes(5)));
@@ -161,7 +161,7 @@ public sealed class RunTriggerTests
     {
         await using var host = await EngineHost.StartAsync();
         var registration = await host.RegisterAsync(schedules:
-            [new() { Kind = WorkKind.Capture, Mode = ScheduleMode.Interval, Every = TimeSpan.FromHours(1) }]);
+            [new() { Type = WorkType.Capture, ModeType = ScheduleModeType.Interval, Every = TimeSpan.FromHours(1) }]);
         Fixtures(host, count: 2);
         using var scope = host.Services.CreateScope();
         var registry = scope.ServiceProvider.GetRequiredService<IRegistrationBroker>();
@@ -173,7 +173,7 @@ public sealed class RunTriggerTests
         (await host.ProcessAsync()).Should().BeTrue();
         // A rate limit's Retry-After holds the whole host; the queued item keeps no cooldown of its own.
         await host.ExecuteAsync("""
-            UPDATE scfd.runs SET status='paused',fetch_outcome='rate_limited' WHERE id=@run;
+            UPDATE scfd.runs SET status='paused',fetch_outcome_type='rate_limited' WHERE id=@run;
             UPDATE scfd.work_item SET outcome='rate_limited'
               WHERE id=(SELECT id FROM scfd.work_item WHERE run_id=@run AND state='queued' ORDER BY id LIMIT 1);
             UPDATE scfd.host_state SET retry_after_until=@until WHERE host_key='mstar.uz'

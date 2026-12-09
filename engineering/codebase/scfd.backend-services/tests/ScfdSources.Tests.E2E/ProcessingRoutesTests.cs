@@ -22,6 +22,7 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Posts;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources.Readers;
 using WoW.Two.Sdk.Beta.Be.Scfd.Registration;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
+using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostSources.Enums;
 
 namespace ScfdSources.Tests.E2E;
 
@@ -185,8 +186,9 @@ public sealed class ProcessingRoutesTests
         var registry = scope.ServiceProvider.GetRequiredService<IRegistrationBroker>();
         var source = (await registry.Declarer().DeclarePostSourceAsync(new PostSourceRegistration
         {
-            Family = PostSourceFamily.Site, PostPublisherId = await registry.Declarer().PublisherIdAsync("fashion.example"), Handle = "fashion.example",
-            Posture = PostSourcePosture.OwnFetch, ModelProcessing = ModelProcessingMode.Manual,
+            Spec = PostSourceSpecs.FromLegacy(PostSourceFamily.Site, "fashion.example"),
+            PostPublisherId = await registry.Declarer().PublisherIdAsync("fashion.example"),
+            ModelProcessingModeType = ModelProcessingModeType.Manual,
         })).ValueOrThrow();
         const string text = "Moda haftaligi dekabrda bo'ladi.";
         var capture = new Capture
@@ -197,12 +199,12 @@ public sealed class ProcessingRoutesTests
         };
         var envelope = new PostEnvelope
         {
-            Kind = PostKind.Event, Title = "Toshkent moda haftaligi", Text = text, Language = new PostLanguage { Code = "uz" },
+            Type = PostType.Event, Title = "Toshkent moda haftaligi", Text = text, Language = new PostLanguage { Code = "uz" },
             Extraction = new ExtractionStamp { NormVersion = "test@1", RulesVersion = "test@1" },
         };
         var saved = (await scope.ServiceProvider.GetRequiredService<IPostBroker>()
             .SaveCaptureAsync(source.Id, null, capture, envelope)).ValueOrThrow();
-        (await registry.UpdatePostSourceAsync(source.Id, new PostSourceUpdate { ModelProcessing = ModelProcessingMode.Auto })).ValueOrThrow();
+        (await registry.UpdatePostSourceAsync(source.Id, new PostSourceUpdate { ModelProcessingModeType = ModelProcessingModeType.Auto })).ValueOrThrow();
 
         return saved.Post.Id;
     }

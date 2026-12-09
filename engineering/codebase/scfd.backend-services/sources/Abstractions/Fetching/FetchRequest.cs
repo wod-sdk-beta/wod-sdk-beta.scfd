@@ -9,7 +9,7 @@ public sealed record FetchRequest
     public required Uri Uri { get; init; }
 
     /// <summary>Gets whether the source obeys the host's robots policy.</summary>
-    public RobotsPolicy RobotsPolicy { get; init; } = RobotsPolicy.Obey;
+    public RobotsPolicyType RobotsPolicyType { get; init; } = RobotsPolicyType.Obey;
 
     /// <summary>Gets the source's minimum gap between requests.</summary>
     public TimeSpan? MinDelay { get; init; }

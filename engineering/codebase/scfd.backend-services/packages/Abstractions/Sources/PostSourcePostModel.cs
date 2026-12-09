@@ -13,11 +13,11 @@ public sealed record PostSourcePostModel
     /// <summary>Gets the resolved title, else the source link's URL.</summary>
     public required string Title { get; init; }
 
-    /// <summary>Gets what the post is; <see cref="PostKind.Other"/> when extraction named no kind.</summary>
-    public required PostKind Kind { get; init; }
+    /// <summary>Gets what the post is; <see cref="PostType.Other"/> when extraction named no kind.</summary>
+    public required PostType Type { get; init; }
 
     /// <summary>Gets the post's rolled-up existence state.</summary>
-    public required PostState State { get; init; }
+    public required PostStatus Status { get; init; }
 
     /// <summary>Gets the post's revision.</summary>
     public required int Revision { get; init; }
@@ -68,7 +68,7 @@ public sealed record PostSourcePostModel
     public string? PublisherCategory { get; init; }
 
     /// <summary>Gets the source adapter's timing at the query's reference time.</summary>
-    public EventTiming? EventTiming { get; init; }
+    public EventTimingType? EventTimingType { get; init; }
 
     /// <summary>Gets the venue explicitly named in the captured post, when available.</summary>
     public string? Venue { get; init; }
@@ -78,16 +78,16 @@ public sealed record PostSourcePostModel
 }
 
 /// <summary>Represents the housing facts of a source's listing.</summary>
-/// <param name="PropertyKind">The kind of property offered.</param>
+/// <param name="PropertyType">The kind of property offered.</param>
 /// <param name="Rooms">The stated number of rooms.</param>
 /// <param name="TotalAreaM2">The total area in square metres.</param>
 /// <param name="Floor">The signed unit level.</param>
 /// <param name="BuildingFloors">The number of floors in the building.</param>
 /// <param name="City">The published city.</param>
 /// <param name="District">The published district.</param>
-/// <param name="Transaction">The transaction kind.</param>
-/// <param name="Period">The price period.</param>
+/// <param name="TransactionType">The transaction kind.</param>
+/// <param name="PeriodType">The price period.</param>
 /// <param name="Price">The published asking price.</param>
-public sealed record PostSourceListingSummary(ListingPropertyKind? PropertyKind, short? Rooms, decimal? TotalAreaM2,
-    short? Floor, short? BuildingFloors, string? City, string? District, ListingTransaction? Transaction,
-    ListingPeriod? Period, ListingMoney? Price);
+public sealed record PostSourceListingSummary(ListingPropertyType? PropertyType, short? Rooms, decimal? TotalAreaM2,
+    short? Floor, short? BuildingFloors, string? City, string? District, ListingTransactionType? TransactionType,
+    ListingPeriodType? PeriodType, ListingMoney? Price);

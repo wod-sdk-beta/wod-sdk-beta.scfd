@@ -8,5 +8,5 @@ public sealed record StartRunRequest
     /// <summary>Gets the pipeline identifier.</summary>
     public required Guid PipelineId { get; init; }
     /// <summary>Gets the requested work.</summary>
-    public WorkKind Kind { get; init; } = WorkKind.Capture;
+    public WorkType Type { get; init; } = WorkType.Capture;
 }

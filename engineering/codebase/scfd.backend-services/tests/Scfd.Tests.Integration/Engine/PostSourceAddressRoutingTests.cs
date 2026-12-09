@@ -19,6 +19,7 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Pipelines;
 using WoW.Two.Sdk.Beta.Be.Scfd.Registration;
 using WoW.Two.Sdk.Beta.Be.Scfd.Runs;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
+using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostSources.Enums;
 using WoW.Two.Sdk.Beta.Be.Scfd.Steps;
 using static Scfd.Tests.Integration.Engine.EngineHost;
 
@@ -166,8 +167,8 @@ public sealed class PostSourceAddressRoutingTests
         {
             var source = Data(await Registry.Declarer().DeclarePostSourceAsync(new()
             {
-                Family = PostSourceFamily.Instagram, PostPublisherId = await Registry.Declarer().PublisherIdAsync(handle), Handle = handle,
-                Posture = PostSourcePosture.Official,
+                Spec = PostSourceSpecs.FromLegacy(PostSourceFamily.Instagram, handle),
+                PostPublisherId = await Registry.Declarer().PublisherIdAsync(handle),
             }));
 
             if (Adapter.IsPassive)
@@ -219,8 +220,8 @@ public sealed class PostSourceAddressRoutingTests
         public AdapterDescriptor Describe(PostSourceModel source) => new()
         {
             SourceUrl = $"https://{Host}/{source.Handle}/", HostKey = Host,
-            Steps = [new() { Key = StepKey, Role = StepRole.Enumerate, Requires = new() { MinDelay = MinimumDelay } }],
-            Plans = new Dictionary<WorkKind, IReadOnlyList<string>> { [WorkKind.Capture] = [StepKey] },
+            Steps = [new() { Key = StepKey, RoleType = StepRoleType.Enumerate, Requires = new() { MinDelay = MinimumDelay } }],
+            Plans = new Dictionary<WorkType, IReadOnlyList<string>> { [WorkType.Capture] = [StepKey] },
         };
         public IReadOnlyList<PostSourceSectionDefinition> Sections(PostSourceModel source) => IsPassive
             ? [new("Profile", Describe(source).SourceUrl!, "en") { IsRestrictedToPath = false }] : [];
@@ -228,17 +229,17 @@ public sealed class PostSourceAddressRoutingTests
         {
             await using var lease = await context.AcquireRequestAsync(cancellationToken);
 
-            if (lease.Outcome != FetchOutcome.Ok)
-                return new() { Outcome = lease.Outcome, RetryAfter = lease.RetryAfter };
+            if (lease.OutcomeType != FetchOutcomeType.Ok)
+                return new() { OutcomeType = lease.OutcomeType, RetryAfter = lease.RetryAfter };
 
             Calls.Add((context.PostSource.Handle, item.Target, context.Plan.HostKey));
             RequestTimes.Add(context.Clock.GetUtcNow());
             AllowedDestinations.Add(context.IsDestinationAllowed(new Uri(item.Target)));
-            await lease.CompleteAsync(FetchOutcome.Ok, cancellationToken);
+            await lease.CompleteAsync(FetchOutcomeType.Ok, cancellationToken);
 
             return new StepResult
             {
-                Outcome = FetchOutcome.Ok, ResourceUsage = new() { Requests = 1 },
+                OutcomeType = FetchOutcomeType.Ok, ResourceUsage = new() { Requests = 1 },
                 Next = CanContinue && item.Target.EndsWith('/')
                     ? [new() { StepKey = StepKey, Target = item.Target + "page2" },
                        new() { StepKey = StepKey, Target = "https://evil.example/teplofest/page2" },

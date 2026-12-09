@@ -14,7 +14,7 @@ describe('apartment listing views', () => {
       totalAreaM2: 58,
       district: 'Chilonzor tumani',
       city: 'Toshkent shahri',
-      transaction: 'rent',
+      transactionType: 'rent',
       price: { amount: 400, currency: 'USD' },
     };
     const card = mount(ListingCardFacts, { props: { variant: 'frost', listing, onImage: true } });
@@ -42,10 +42,10 @@ describe('apartment listing views', () => {
       props: {
         listing: {
           schema: 'wow2.listing.v1',
-          property: { kind: 'apartment' },
+          property: { type: 'apartment' },
           unit: { rooms: 2, floor: 4, buildingFloors: 9 },
           unknownValues: [
-            { path: '/property/renovation', sourcePath: '/fields/detail/repair', raw: '4', reason: 'providerCode' },
+            { path: '/property/renovationType', sourcePath: '/fields/detail/repair', raw: '4', reason: 'providerCode' },
           ],
         },
         description: 'Two rooms near the metro.',
@@ -77,7 +77,7 @@ describe('apartment listing views', () => {
 
   it('puts the currency glyph in the pill’s leading slot before the exact amount, and says Negotiable with no glyph for a price with no number', () => {
     const priceOf = (price: { amount?: number; currency?: string; raw?: string }, period?: string) =>
-      mount(ListingCardFacts, { props: { variant: 'outline', listing: { price, period } } }).get(
+      mount(ListingCardFacts, { props: { variant: 'outline', listing: { price, periodType: period } } }).get(
         '[data-listing-price]',
       );
     for (const [currency, glyph] of [
@@ -125,7 +125,7 @@ describe('apartment listing views', () => {
     const listing = {
       district: 'Chilonzor tumani',
       city: 'Toshkent shahri',
-      transaction: 'sale',
+      transactionType: 'sale',
       price: { amount: 400, currency: 'USD' },
     };
     const row = mount(ListingCardFacts, { props: { variant: 'outline', listing } });

@@ -58,16 +58,16 @@ public sealed class OcharoRelevanceFilterTests
         {
             Tags =
             [
-                new PostTag { Tag = "type:event", Score = 0.9, Tier = ExtractionTier.Rules },
-                new PostTag { Tag = "domain:style-fashion", Score = 0.9, Tier = ExtractionTier.Rules },
+                new PostTag { Tag = "type:event", Score = 0.9, TierLevel = ExtractionTierLevel.Rules },
+                new PostTag { Tag = "domain:style-fashion", Score = 0.9, TierLevel = ExtractionTierLevel.Rules },
             ],
         }).Should().BeFalse("only the model tier's tags count");
         filter.IsMatch(Envelope(RulesNoTitle) with
         {
             Tags =
             [
-                new PostTag { Tag = "type:event", Score = 0.9, Tier = ExtractionTier.SmallModel },
-                new PostTag { Tag = "domain:style-fashion", Score = 0.3, Tier = ExtractionTier.SmallModel },
+                new PostTag { Tag = "type:event", Score = 0.9, TierLevel = ExtractionTierLevel.SmallModel },
+                new PostTag { Tag = "domain:style-fashion", Score = 0.3, TierLevel = ExtractionTierLevel.SmallModel },
             ],
         }).Should().BeFalse("both tags must reach the minimum");
     }
@@ -85,13 +85,13 @@ public sealed class OcharoRelevanceFilterTests
 
     private static PostEnvelope Envelope(string title) => new()
     {
-        Kind = PostKind.Event, Title = title, Text = title + " in Tashkent.",
+        Type = PostType.Event, Title = title, Text = title + " in Tashkent.",
         Extraction = new ExtractionStamp { NormVersion = "test@1", RulesVersion = "test@1" },
     };
 
     /// <summary>Adds the tags the post-tags overlay writes for an answer: <c>type:{subjectType}</c> unless it is unsure, then
     /// the node and each ancestor, every tag scored with the answer's confidence; a rule's tags take tier
-    /// <see cref="ExtractionTier.Rules"/> and no score.</summary>
+    /// <see cref="ExtractionTierLevel.Rules"/> and no score.</summary>
     private static PostEnvelope Overlaid(PostEnvelope envelope, string subjectType, string? node, double? confidence, bool rule = false)
     {
         var keys = new List<string>();
@@ -100,10 +100,10 @@ public sealed class OcharoRelevanceFilterTests
         for (var current = node; !string.IsNullOrEmpty(current); current = current.LastIndexOf('/') is var cut and > 0 ? current[..cut] : null)
             keys.Add("domain:" + current);
 
-        var tier = rule ? ExtractionTier.Rules : ExtractionTier.SmallModel;
+        var tier = rule ? ExtractionTierLevel.Rules : ExtractionTierLevel.SmallModel;
         return envelope with
         {
-            Tags = [.. keys.Select(key => new PostTag { Tag = key, Score = rule ? null : confidence, Tier = tier, Version = rule ? "section-implied@1" : "post-tags@1" })],
+            Tags = [.. keys.Select(key => new PostTag { Tag = key, Score = rule ? null : confidence, TierLevel = tier, Version = rule ? "section-implied@1" : "post-tags@1" })],
         };
     }
 }

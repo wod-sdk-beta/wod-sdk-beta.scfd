@@ -3,7 +3,7 @@ import { computed, ref, watch } from 'vue';
 import { Button, ButtonVariant } from '@wow-two-beta/fe/presentation/actions';
 import { InertPill, Card } from '@wow-two-beta/fe/presentation/display';
 import { TextInput } from '@wow-two-beta/fe/presentation/forms';
-import { type SubscriptionModel, SubscriptionMode, SubscriptionState } from '../../contracts';
+import { type SubscriptionModel, SubscriptionMode, SubscriptionStatus } from '../../contracts';
 import ChoicePicker from './ChoicePicker.vue';
 import ConsoleLink from './ConsoleLink.vue';
 import { useScfdConsole } from './ScfdConsole';
@@ -38,7 +38,7 @@ const selectedSection = computed(() =>
 );
 const visibleSubscriptions = computed(() =>
   props.section
-    ? subscriptions.value.filter((row) => row.pipelineId === props.section && row.state === SubscriptionState.Active)
+    ? subscriptions.value.filter((row) => row.pipelineId === props.section && row.status === SubscriptionStatus.Active)
     : subscriptions.value,
 );
 const visibleTenants = computed(() => {
@@ -137,7 +137,7 @@ function create() {
               </p>
             </div>
             <InertPill>
-              {{ tenant.state }}
+              {{ tenant.status }}
             </InertPill>
           </li>
         </ul>
@@ -194,12 +194,13 @@ function create() {
               </p>
               <p class="mt-1 text-xs text-muted-foreground">
                 {{ subscriberName(subscription.tenantId) }} ·
-                {{ subscription.mode === SubscriptionMode.Pull ? 'pulls its posts' : subscription.mode }} · since
+                {{ subscription.modeType === SubscriptionMode.Pull ? 'pulls its posts' : subscription.modeType }} ·
+                since
                 {{ dateOf(subscription.createdAtUtc) }}
               </p>
             </div>
             <InertPill>
-              {{ subscription.state }}
+              {{ subscription.status }}
             </InertPill>
           </li>
         </ul>

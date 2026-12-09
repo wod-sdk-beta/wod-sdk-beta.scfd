@@ -25,7 +25,7 @@ public sealed class ProcessingBudgetTests
 
         var reading = await host.Budget.ReadAsync();
 
-        reading.State.Should().Be(BudgetState.Open);
+        reading.Status.Should().Be(BudgetStatus.Open);
         reading.SpentMicroUsd.Should().Be(4_500_000);
         reading.ReadAtUtc.Should().Be(Start);
         reading.Rows.Select(row => (row.UseCase, row.Model, row.Attempts, row.CostMicroUsd)).Should().Equal(
@@ -52,7 +52,7 @@ public sealed class ProcessingBudgetTests
         var next = await host.Budget.ReadAsync();
 
         next.SpentMicroUsd.Should().Be(9_000_000);
-        next.State.Should().Be(BudgetState.Soft);
+        next.Status.Should().Be(BudgetStatus.Soft);
         log.Queries.Should().HaveCount(2);
     }
 
@@ -73,13 +73,13 @@ public sealed class ProcessingBudgetTests
     {
         var log = new FakeLog(Totals("post-tags", "anthropic", "claude-haiku-5-5", 9, 12_000_000));
         using var host = Build(log, options => options.LimitUsd = 10m);
-        (await host.Budget.ReadAsync()).State.Should().Be(BudgetState.Hard);
+        (await host.Budget.ReadAsync()).Status.Should().Be(BudgetStatus.Hard);
 
         host.Clock.SetUtcNow(new DateTimeOffset(2026, 12, 1, 0, 0, 5, TimeSpan.Zero));
         log.Totals = [];
         var december = await host.Budget.ReadAsync();
 
-        december.State.Should().Be(BudgetState.Open);
+        december.Status.Should().Be(BudgetStatus.Open);
         december.WindowStartUtc.Should().Be(new DateTimeOffset(2026, 12, 1, 0, 0, 0, TimeSpan.Zero));
         log.Queries[^1].FromUtc.Should().Be(new DateTimeOffset(2026, 12, 1, 0, 0, 0, TimeSpan.Zero));
     }
@@ -101,7 +101,7 @@ public sealed class ProcessingBudgetTests
         using var future = Build(later, options => { options.LimitUsd = 10m; options.SinceUtc = Start.AddDays(5); });
         var notYet = await future.Budget.ReadAsync();
 
-        notYet.State.Should().Be(BudgetState.Open);
+        notYet.Status.Should().Be(BudgetStatus.Open);
         notYet.SpentMicroUsd.Should().Be(0);
         later.Queries.Should().BeEmpty("the log accepts no period that ends before it starts");
     }
@@ -114,7 +114,7 @@ public sealed class ProcessingBudgetTests
 
         var reading = await host.Budget.ReadAsync();
 
-        reading.State.Should().Be(BudgetState.Off);
+        reading.Status.Should().Be(BudgetStatus.Off);
         reading.LimitMicroUsd.Should().BeNull();
         reading.SpentMicroUsd.Should().Be(700);
     }
@@ -126,7 +126,7 @@ public sealed class ProcessingBudgetTests
 
         var reading = await host.Budget.ReadAsync();
 
-        reading.State.Should().Be(BudgetState.Off);
+        reading.Status.Should().Be(BudgetStatus.Off);
         reading.SpentMicroUsd.Should().Be(0);
     }
 
@@ -138,7 +138,7 @@ public sealed class ProcessingBudgetTests
 
         var reading = await host.Budget.ReadAsync();
 
-        reading.State.Should().Be(BudgetState.Off, "with shared AI off nothing calls a model, so nothing needs guarding");
+        reading.Status.Should().Be(BudgetStatus.Off, "with shared AI off nothing calls a model, so nothing needs guarding");
         log.Queries.Should().BeEmpty();
     }
 
@@ -151,7 +151,7 @@ public sealed class ProcessingBudgetTests
         using var host = Build(log, options => options.LimitUsd = 10m);
         var good = await host.Budget.ReadAsync();
 
-        good.State.Should().Be(BudgetState.Soft);
+        good.Status.Should().Be(BudgetStatus.Soft);
 
         log.Break(throws);
         host.Clock.Advance(TimeSpan.FromMinutes(2));
@@ -166,7 +166,7 @@ public sealed class ProcessingBudgetTests
         log.Mend();
         log.Totals = [Totals("post-tags", "anthropic", "claude-haiku-5-5", 4, 10_500_000)];
         host.Clock.Advance(TimeSpan.FromMinutes(2));
-        (await host.Budget.ReadAsync()).State.Should().Be(BudgetState.Hard);
+        (await host.Budget.ReadAsync()).Status.Should().Be(BudgetStatus.Hard);
     }
 
     [Theory]
@@ -180,7 +180,7 @@ public sealed class ProcessingBudgetTests
 
         var reading = await host.Budget.ReadAsync();
 
-        reading.State.Should().Be(BudgetState.Hard);
+        reading.Status.Should().Be(BudgetStatus.Hard);
         reading.HasReadFailed.Should().BeTrue();
         reading.RefusalMessage().Should().Contain("could not be read");
 
@@ -188,7 +188,7 @@ public sealed class ProcessingBudgetTests
         host.Clock.Advance(TimeSpan.FromMinutes(1));
         var recovered = await host.Budget.ReadAsync();
 
-        recovered.State.Should().Be(BudgetState.Open);
+        recovered.Status.Should().Be(BudgetStatus.Open);
         recovered.HasReadFailed.Should().BeFalse();
     }
 
@@ -201,7 +201,7 @@ public sealed class ProcessingBudgetTests
 
         var reading = await host.Budget.ReadAsync();
 
-        reading.State.Should().Be(BudgetState.Off);
+        reading.Status.Should().Be(BudgetStatus.Off);
         reading.HasReadFailed.Should().BeFalse();
     }
 

@@ -24,8 +24,8 @@ public sealed record PostSourcePostQuery
     /// <summary>Gets the continuation token returned for the same source, search, filters and order.</summary>
     public string? Cursor { get; init; }
 
-    /// <summary>Gets the order (<see cref="PostSourcePostSort"/>), newest first; none means <see cref="PostSourcePostSort.Posted"/>.</summary>
-    public PostSourcePostSort? Sort { get; init; }
+    /// <summary>Gets the order (<see cref="PostSourcePostSortType"/>), newest first; none means <see cref="PostSourcePostSortType.Posted"/>.</summary>
+    public PostSourcePostSortType? SortType { get; init; }
 
     /// <summary>Gets an optional exact post ID for reading that post's source-specific summary.</summary>
     public Guid? PostId { get; init; }

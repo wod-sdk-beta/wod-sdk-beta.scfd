@@ -28,6 +28,7 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Module.Tagging;
 using WoW.Two.Sdk.Beta.Be.Scfd.Posts;
 using WoW.Two.Sdk.Beta.Be.Scfd.Registration;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
+using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostSources.Enums;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources.Readers;
 
 namespace ScfdSources.Tests.E2E;
@@ -209,7 +210,7 @@ public sealed class InferenceLogReadTests
         caller.Enqueue(ScriptedAiModelCaller.Answer(JsonSerializer.Serialize(new
         {
             subjectType = "event", domains = new[] { new { node = "style-fashion", primary = true } }, topics = new[] { "fashion-week" },
-            about = "a fashion week", timeframe = "upcoming", items = 1, language = "uz", confidence = 0.9,
+            about = "a fashion week", timeframeType = "upcoming", items = 1, language = "uz", confidence = 0.9,
             titleEn = "Tashkent Fashion Week", flags = Array.Empty<object>(),
         }), inputTokens: 10_000, outputTokens: 2_000, latencyMs: LatencyMs));
 
@@ -227,8 +228,8 @@ public sealed class InferenceLogReadTests
         var registry = scope.ServiceProvider.GetRequiredService<IRegistrationBroker>();
         var source = (await registry.Declarer().DeclarePostSourceAsync(new PostSourceRegistration
         {
-            Family = PostSourceFamily.Site, PostPublisherId = await registry.Declarer().PublisherIdAsync("fashion.example"), Handle = "fashion.example",
-            Posture = PostSourcePosture.OwnFetch,
+            Spec = PostSourceSpecs.FromLegacy(PostSourceFamily.Site, "fashion.example"),
+            PostPublisherId = await registry.Declarer().PublisherIdAsync("fashion.example"),
         })).ValueOrThrow();
         var capture = new Capture
         {
@@ -238,7 +239,7 @@ public sealed class InferenceLogReadTests
         };
         var envelope = new PostEnvelope
         {
-            Kind = PostKind.Event, Title = "Toshkent moda haftaligi", Text = PostText, Language = new PostLanguage { Code = "uz" },
+            Type = PostType.Event, Title = "Toshkent moda haftaligi", Text = PostText, Language = new PostLanguage { Code = "uz" },
             Extraction = new ExtractionStamp { NormVersion = "test@1", RulesVersion = "test@1" },
         };
         var saved = (await scope.ServiceProvider.GetRequiredService<IPostBroker>()

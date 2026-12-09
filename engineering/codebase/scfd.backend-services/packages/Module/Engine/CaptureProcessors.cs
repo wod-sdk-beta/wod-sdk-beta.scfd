@@ -33,17 +33,17 @@ internal static class CaptureProcessors
     /// <param name="source">The source as it stands now.</param>
     /// <param name="options">The stage settings.</param>
     /// <param name="automatic">Whether nobody started the work by hand: a schedule queued it, or a schedule is being
-    /// enabled. A model processor then needs <see cref="ModelProcessingMode.Auto"/>; a run started by hand needs only a
-    /// mode other than <see cref="ModelProcessingMode.Off"/>.</param>
+    /// enabled. A model processor then needs <see cref="ModelProcessingModeType.Auto"/>; a run started by hand needs only a
+    /// mode other than <see cref="ModelProcessingModeType.Off"/>.</param>
     internal static AppError? Preflight(ICaptureProcessor? processor, PostSourceModel source, PipelineStageOptions options, bool automatic = false) =>
         PostSourceError(processor, source, automatic) ?? processor!.ValidateConfiguration(options);
 
     private static AppError? PostSourceError(ICaptureProcessor? processor, PostSourceModel source, bool automatic) =>
         processor is null ? AppErrorFactory.Conflict("The capture processor is unavailable.")
         : !processor.CanServe(source) ? AppErrorFactory.Validation("This processor does not support the selected source.")
-        : processor.IsAiRequired && source.ModelProcessing == ModelProcessingMode.Off
+        : processor.IsAiRequired && source.ModelProcessingModeType == ModelProcessingModeType.Off
             ? AppErrorFactory.Forbidden("Model processing is disabled for this source.")
-        : processor.IsAiRequired && automatic && source.ModelProcessing != ModelProcessingMode.Auto
+        : processor.IsAiRequired && automatic && source.ModelProcessingModeType != ModelProcessingModeType.Auto
             ? AppErrorFactory.Forbidden("Model processing is manual for this source: start the Post Content Processing stage by hand.")
         : null;
 

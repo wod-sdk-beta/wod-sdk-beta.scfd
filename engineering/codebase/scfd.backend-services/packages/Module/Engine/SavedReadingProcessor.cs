@@ -22,6 +22,6 @@ internal sealed class SavedReadingProcessor : ICaptureProcessor
             schema = Key, title = input.Title, listing,
             hasDescription = !string.IsNullOrWhiteSpace(input.Text),
         }, JsonOptionsConstants.Default);
-        return Task.FromResult(new CaptureProcessResult(new StepResult { Outcome = FetchOutcome.Ok }, output));
+        return Task.FromResult(new CaptureProcessResult(new StepResult { OutcomeType = FetchOutcomeType.Ok }, output));
     }
 }

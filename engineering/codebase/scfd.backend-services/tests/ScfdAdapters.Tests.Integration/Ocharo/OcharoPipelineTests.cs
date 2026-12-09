@@ -64,8 +64,8 @@ public sealed class OcharoPipelineTests
         var storePipeline = Value(await registry.GetPipelineAsync(store.PipelineId));
 
         festPipeline.Schedules.Concat(storePipeline.Schedules).Should().OnlyContain(schedule => !schedule.IsEnabled);
-        festPipeline.Schedules.Should().ContainSingle().Which.Should().Match<ScheduleModel>(schedule => schedule.Kind == WorkKind.Capture
-            && schedule.Mode == ScheduleMode.Cron && schedule.Cron == "0 1,7,13,19 * * *" && schedule.TimeZone == "Asia/Tashkent");
+        festPipeline.Schedules.Should().ContainSingle().Which.Should().Match<ScheduleModel>(schedule => schedule.Type == WorkType.Capture
+            && schedule.ModeType == ScheduleModeType.Cron && schedule.Cron == "0 1,7,13,19 * * *" && schedule.TimeZone == "Asia/Tashkent");
         (await registry.UpdatePipelineAsync(fest.PipelineId, new()
         {
             Scope = storePipeline.Scope, Schedules = [],
@@ -156,7 +156,7 @@ public sealed class OcharoPipelineTests
         public Task<InstagramMediaPage> ReadAsync(string username, int pageSize = 25, string? after = null, CancellationToken cancellationToken = default) =>
             Task.FromResult(new InstagramMediaPage
             {
-                Outcome = FetchOutcome.Ok, ResourceUsage = new() { Requests = 1, Bytes = 200 },
+                OutcomeType = FetchOutcomeType.Ok, ResourceUsage = new() { Requests = 1, Bytes = 200 },
                 Media = [JsonSerializer.SerializeToElement(new
                 {
                     id = "17890000000000001", caption = "Open call for designers: Fashion Week Tashkent. Applications open.",
@@ -183,7 +183,7 @@ public sealed class OcharoPipelineTests
             };
             return Task.FromResult(new FetchResponse
             {
-                Outcome = FetchOutcome.Ok, ResourceUsage = new() { Requests = 1, Bytes = Encoding.UTF8.GetByteCount(body) },
+                OutcomeType = FetchOutcomeType.Ok, ResourceUsage = new() { Requests = 1, Bytes = Encoding.UTF8.GetByteCount(body) },
                 Document = new FetchedDocument
                 {
                     RequestUrl = request.Uri, FinalUrl = request.Uri, ContentType = "text/html", StatusCode = 200,

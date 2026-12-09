@@ -22,7 +22,7 @@ public abstract class SourceCollectionBroker : ISourceCollectionBroker
     public abstract string SourceKey { get; }
 
     /// <inheritdoc />
-    public abstract SourceCollectionMode Mode { get; }
+    public abstract SourceCollectionModeType ModeType { get; }
 
     /// <summary>Gets the registry's readers, in precedence order.</summary>
     protected abstract IReadOnlyList<ICaptureReader> Readers { get; }
@@ -60,8 +60,8 @@ public abstract class SourceCollectionBroker : ISourceCollectionBroker
         {
             Url = page, Readers = Readers, IsListing = true, MinDelay = MinDelay,
         }, cancellationToken);
-        if (collected.Outcome != FetchOutcome.Ok)
-            return Result<SourceCollectionPage>.Fail(ReadError(collected, collected.Outcome, collected.Message));
+        if (collected.OutcomeType != FetchOutcomeType.Ok)
+            return Result<SourceCollectionPage>.Fail(ReadError(collected, collected.OutcomeType, collected.Message));
 
         var read = collected.Read ?? new CaptureReadResult();
         var items = read.Discovered.Where(item => !item.IsListing && IsOnHost(item.Url))
@@ -97,13 +97,13 @@ public abstract class SourceCollectionBroker : ISourceCollectionBroker
         {
             Url = url, Readers = Readers, ExternalKey = request.Id ?? ExternalKeyForUrl(url), MinDelay = MinDelay,
         }, cancellationToken);
-        if (collected.Outcome != FetchOutcome.Ok)
-            return Result<SourceCollectionItem>.Fail(ReadError(collected, collected.Outcome, collected.Message));
+        if (collected.OutcomeType != FetchOutcomeType.Ok)
+            return Result<SourceCollectionItem>.Fail(ReadError(collected, collected.OutcomeType, collected.Message));
 
         var captures = collected.Read?.Captures ?? [];
-        var capture = captures.FirstOrDefault(candidate => candidate.Role == LinkRole.Primary) ?? captures.FirstOrDefault();
+        var capture = captures.FirstOrDefault(candidate => candidate.RoleType == LinkRoleType.Primary) ?? captures.FirstOrDefault();
         return capture is null
-            ? Result<SourceCollectionItem>.Fail(ReadError(collected, FetchOutcome.Unrecognized, "The page holds no ad the reader recognized."))
+            ? Result<SourceCollectionItem>.Fail(ReadError(collected, FetchOutcomeType.Unrecognized, "The page holds no ad the reader recognized."))
             : Result<SourceCollectionItem>.Ok(Describe(capture, collected.ResourceUsage));
     }
 
@@ -137,7 +137,7 @@ public abstract class SourceCollectionBroker : ISourceCollectionBroker
     /// <param name="url">The ad's URL, on a registry host.</param>
     /// <returns>The ad id; <see langword="null"/> when the URL holds none, and the read is then keyed by the URL.</returns>
     /// <remarks><see cref="GetByIdAsync"/> asks only for a request by URL; a request by id is keyed by that id. A reader that
-    /// checks availability by ad id ends a missing ad without one as <see cref="FetchOutcome.Unrecognized"/>.</remarks>
+    /// checks availability by ad id ends a missing ad without one as <see cref="FetchOutcomeType.Unrecognized"/>.</remarks>
     protected virtual string? ExternalKeyForUrl(Uri url) => null;
 
     /// <summary>Gets the next page of the route being walked; by default the first listing URL the reader found that is not the
@@ -182,8 +182,8 @@ public abstract class SourceCollectionBroker : ISourceCollectionBroker
 
     private static Result<T> Invalid<T>(string message) where T : notnull => Result<T>.Fail(SourceCollectionErrors.InvalidRequest(message));
 
-    private static AppError ReadError(CollectedPage collected, FetchOutcome outcome, string? message) =>
-        SourceCollectionErrors.FromOutcome(outcome, collected.RetryAfter, message, collected.Challenge, new SourceFailureEvidence
+    private static AppError ReadError(CollectedPage collected, FetchOutcomeType outcome, string? message) =>
+        SourceCollectionErrors.FromOutcome(outcome, collected.RetryAfter, message, collected.ChallengeType, new SourceFailureEvidence
         {
             HttpStatus = collected.Document?.StatusCode, FinalUrl = collected.Document?.FinalUrl, Message = message,
         });

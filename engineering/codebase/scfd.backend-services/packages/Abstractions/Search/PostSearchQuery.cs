@@ -11,13 +11,13 @@ public sealed record PostSearchQuery : IIndexedPagination
     public string? SearchText { get; init; }
 
     /// <summary>Gets the ranking mode for a new search.</summary>
-    public PostSearchMode? Mode { get; init; }
+    public PostSearchModeType? ModeType { get; init; }
 
     /// <summary>Gets the source and post publisher restrictions.</summary>
     public PostSearchSourceFilter PostSourceFilter { get; init; } = new();
 
     /// <summary>Gets the optional post kind or tagged type, such as <c>event</c> or <c>listing</c>.</summary>
-    public PostSearchKind? Kind { get; init; }
+    public PostSearchType? Type { get; init; }
 
     /// <summary>Gets the optional exact tag key, such as <c>domain:style-fashion</c>.</summary>
     public string? Tag { get; init; }

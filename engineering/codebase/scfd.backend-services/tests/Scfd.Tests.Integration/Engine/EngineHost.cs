@@ -20,6 +20,7 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Pipelines;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources.Readers;
 using WoW.Two.Sdk.Beta.Be.Scfd.Registration;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
+using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostSources.Enums;
 using WoW.Two.Sdk.Beta.Be.Scfd.Steps;
 using WoW.Two.Sdk.Beta.Be.Scfd.Tenants;
 
@@ -88,8 +89,8 @@ internal sealed class EngineHost : IAsyncDisposable
                 && string.Equals(existing.Handle, host, StringComparison.OrdinalIgnoreCase))
             ?? Data(await registry.Declarer().DeclarePostSourceAsync(new()
             {
-                Family = family, PostPublisherId = await registry.Declarer().PublisherIdAsync(host), Handle = host,
-                Posture = PostSourcePosture.OwnFetch,
+                Spec = PostSourceSpecs.FromLegacy(family, host),
+                PostPublisherId = await registry.Declarer().PublisherIdAsync(host),
             }));
         var pipeline = Data(await registry.DeclarePipelineAsync(new()
         {
@@ -99,7 +100,7 @@ internal sealed class EngineHost : IAsyncDisposable
         var subscription = Data(await scope.ServiceProvider.GetRequiredService<IDeliveryBroker>().SubscribeAsync(new()
         {
             TenantId = tenant.Id, PipelineId = pipeline.Id,
-            Schema = "wow2.event.v1", Backfill = BackfillMode.None,
+            Schema = "wow2.event.v1", BackfillModeType = BackfillModeType.None,
         }));
 
         return (tenant.Id, pipeline.Id, subscription.Id);
@@ -161,7 +162,7 @@ internal sealed class EngineHost : IAsyncDisposable
 
         internal FetchResponse Response(string url, string body, string contentType = "text/html", int status = 200) => new()
         {
-            Outcome = status is 404 or 410 ? FetchOutcome.Gone : FetchOutcome.Ok,
+            OutcomeType = status is 404 or 410 ? FetchOutcomeType.Gone : FetchOutcomeType.Ok,
             ResourceUsage = new() { Requests = 1, Bytes = Encoding.UTF8.GetByteCount(body) },
             Document = new FetchedDocument
             {

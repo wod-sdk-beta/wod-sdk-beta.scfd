@@ -6,13 +6,13 @@ namespace WoW.Two.Sdk.Beta.Be.Scfd.Steps;
 public sealed record StepSignal
 {
     /// <summary>Gets what the host answered.</summary>
-    public required FetchOutcome Outcome { get; init; }
+    public required FetchOutcomeType OutcomeType { get; init; }
 
     /// <summary>Gets the HTTP status.</summary>
     public int? HttpStatus { get; init; }
 
-    /// <summary>Gets the challenge's kind, for <see cref="FetchOutcome.Challenge"/>.</summary>
-    public ChallengeKind? Challenge { get; init; }
+    /// <summary>Gets the challenge's kind, for <see cref="FetchOutcomeType.Challenge"/>.</summary>
+    public ChallengeType? ChallengeType { get; init; }
 
     /// <summary>Gets the bytes read.</summary>
     public long Bytes { get; init; }

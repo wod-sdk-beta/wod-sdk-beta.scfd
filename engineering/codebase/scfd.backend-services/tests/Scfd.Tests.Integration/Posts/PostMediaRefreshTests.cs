@@ -96,5 +96,5 @@ public sealed class PostMediaRefreshTests
     }
 
     private static PostMedia[] Media(string signature) =>
-        [new() { Kind = MediaKind.Image, Url = "https://images.cdninstagram.com/image.jpg?signature=" + signature }];
+        [new() { Type = MediaType.Image, Url = "https://images.cdninstagram.com/image.jpg?signature=" + signature }];
 }

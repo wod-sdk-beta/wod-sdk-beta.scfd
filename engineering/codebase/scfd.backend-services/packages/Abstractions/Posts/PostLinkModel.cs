@@ -21,9 +21,9 @@ public sealed record PostLinkModel
     /// <summary>Gets the confirmed content match to another external URL, when one exists.</summary>
     public PostDuplicateModel? Duplicate { get; init; }
     /// <summary>Gets the link's existence state.</summary>
-    public required LinkState State { get; init; }
+    public required LinkStatus Status { get; init; }
     /// <summary>Gets how the source presents the post.</summary>
-    public required LinkRole Role { get; init; }
+    public required LinkRoleType RoleType { get; init; }
     /// <summary>Gets the latest immutable capture identifier.</summary>
     public Guid? CaptureId { get; init; }
     /// <summary>Gets the capture's partition timestamp.</summary>
@@ -36,15 +36,15 @@ public sealed record PostLinkModel
     /// <summary>Gets when a cadence-based check becomes eligible, without promising a scheduled execution.</summary>
     public DateTimeOffset? NextCheckEligibleAtUtc { get; init; }
     /// <summary>Gets the latest recorded availability outcome, or null if none exists.</summary>
-    [JsonConverter(typeof(PascalCaseEnumConverter<LinkSignal>))]
-    public LinkSignal? LastCheckOutcome { get; init; }
+    [JsonConverter(typeof(PascalCaseEnumConverter<LinkSignalType>))]
+    public LinkSignalType? LastCheckOutcomeType { get; init; }
     /// <summary>Gets the HTTP status behind the latest recorded availability observation.</summary>
     public int? LastCheckHttpStatus { get; init; }
     /// <summary>Gets the run identifier that produced the latest observation, when recorded.</summary>
     public Guid? LastCheckRunId { get; init; }
     /// <summary>Gets the originating run kind, so capture evidence is distinguishable from a dedicated check.</summary>
-    [JsonConverter(typeof(SnakeCaseEnumConverter<WorkKind>))]
-    public WorkKind? LastCheckRunKind { get; init; }
+    [JsonConverter(typeof(SnakeCaseEnumConverter<WorkType>))]
+    public WorkType? LastCheckRunType { get; init; }
     /// <summary>Gets the count of recorded availability observations, excluding inconclusive fetch failures.</summary>
     public int CheckCount { get; init; }
     /// <summary>Gets this link's latest native source field envelope, independently of the merged post's mapped fields.</summary>

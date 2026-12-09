@@ -44,7 +44,7 @@ internal sealed partial class ModulePostBroker
 
     private static async Task<Guid?> FindDuplicateAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Capture capture, PostEnvelope envelope, byte[] contentHash, CancellationToken ct)
     {
-        if (capture.Role is LinkRole.Part or LinkRole.Reply) return null;
+        if (capture.RoleType is LinkRoleType.Part or LinkRoleType.Reply) return null;
 
         var normalized = NormalizeText(envelope);
         var candidates = await PostgresPostRepository.ReadDuplicateCandidatesAsync(connection, transaction, UrlKey(capture),

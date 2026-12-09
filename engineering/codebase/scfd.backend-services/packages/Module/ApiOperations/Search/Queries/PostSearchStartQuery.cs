@@ -15,7 +15,7 @@ internal sealed record PostSearchStartQuery : IQuery<AppResult<PostSearchResult>
     public required string SearchText { get; init; }
 
     /// <summary>Gets the ranking mode.</summary>
-    public required PostSearchMode Mode { get; init; }
+    public required PostSearchModeType ModeType { get; init; }
 
     /// <summary>Gets the requested page index and effective size.</summary>
     public required IndexedPaginationModel Pagination { get; init; }
@@ -26,8 +26,8 @@ internal sealed record PostSearchStartQuery : IQuery<AppResult<PostSearchResult>
     /// <inheritdoc cref="PostSearchQuery.PostSourceFilter"/>
     public required PostSearchSourceFilter PostSourceFilter { get; init; }
 
-    /// <inheritdoc cref="PostSearchQuery.Kind"/>
-    public PostSearchKind? Kind { get; init; }
+    /// <inheritdoc cref="PostSearchQuery.Type"/>
+    public PostSearchType? Type { get; init; }
 
     /// <inheritdoc cref="PostSearchQuery.Tag"/>
     public string? Tag { get; init; }

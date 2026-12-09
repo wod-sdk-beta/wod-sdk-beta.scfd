@@ -1,4 +1,5 @@
 using WoW.Two.Sdk.Beta.Be.Scfd.Pipelines;
+using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostSources.Enums;
 using WoW.Two.Sdk.Beta.Be.ScfdAdapters.BirBir;
 using WoW.Two.Sdk.Beta.Be.ScfdAdapters.SalomUy;
 
@@ -58,16 +59,19 @@ public sealed record MarketplaceSearch(string Key, string Name, string Url, Mark
 /// <param name="Description">The publisher's description.</param>
 /// <param name="CheckPolicy">How known ads are re-checked.</param>
 /// <param name="IsImportOnly">Whether listings arrive from an operator or an authorized feed.</param>
+/// <param name="ReadMethod">How the site's own reader reads it.</param>
 public sealed record MarketplaceSite(string Key, string Handle, string Name, string PostPublisher, string Description,
     string CheckPolicy = "web-direct",
-    bool IsImportOnly = false)
+    bool IsImportOnly = false,
+    PostSourceReadMethod ReadMethod = PostSourceReadMethod.Page)
 {
     /// <summary>Gets OLX Uzbekistan, shown in the console as OLX.</summary>
     public static MarketplaceSite Olx { get; } = new("olx_uz", "www.olx.uz", "OLX", "OLX",
         "OLX Uzbekistan, a classifieds marketplace whose public category and search listings the source reads.");
     /// <summary>Gets Joymee's public listing API.</summary>
     public static MarketplaceSite Joymee { get; } = new("joymee_uz", "api.joymee.uz", "Joymee", "Joymee",
-        "Joymee, a marketplace whose public listing API the source reads.", "none");
+        "Joymee, a marketplace whose public listing API the source reads.", "none",
+        ReadMethod: PostSourceReadMethod.Api);
     /// <summary>Gets Realting's public Tashkent sale and long-term rental catalogs.</summary>
     public static MarketplaceSite Realting { get; } = new("realting_uz", "realting.uz", "Realting", "Realting",
         "Realting, a real estate site with public Tashkent sale and long-term rental catalogs.", "none");
@@ -88,7 +92,8 @@ public sealed record MarketplaceSite(string Key, string Handle, string Name, str
         "HATA, a real estate site with a public Tashkent long-term apartment rental catalog.", "none");
     /// <summary>Gets Uybor's public Tashkent apartment rent and sale listing API.</summary>
     public static MarketplaceSite Uybor { get; } = new("uybor_uz", "api.uybor.uz", "Uybor", "Uybor",
-        "Uybor, a real estate site whose public Tashkent apartment rent and sale listing API the source reads.", "none");
+        "Uybor, a real estate site whose public Tashkent apartment rent and sale listing API the source reads.", "none",
+        ReadMethod: PostSourceReadMethod.Api);
     /// <summary>Gets the restricted BirBir import source.</summary>
     public static MarketplaceSite BirBir { get; } = new("birbir_uz", BirBirSourceAdapter.Host, "BirBir", "BirBir",
         "BirBir, a classifieds marketplace whose listings arrive by restricted import and by direct collection.", "none", IsImportOnly: true);

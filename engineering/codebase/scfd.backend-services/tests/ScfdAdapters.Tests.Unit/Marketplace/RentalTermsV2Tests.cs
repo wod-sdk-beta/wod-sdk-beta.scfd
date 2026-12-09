@@ -8,6 +8,7 @@ using WoW.Two.Sdk.Beta.Be.Foundation.Results;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module.Budget;
 using WoW.Two.Sdk.Beta.Be.Scfd.Pipelines;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
+using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostSources.Enums;
 using WoW.Two.Sdk.Beta.Be.Scfd.Steps;
 using WoW.Two.Sdk.Beta.Be.ScfdAdapters.Module.Marketplace;
 
@@ -34,15 +35,15 @@ public sealed class RentalTermsV2Tests
         const string description = "Депозит: 500 USD. Kamida 3 tun. Олдиндан тўлов 2 ой. Коммунальные включены.";
         var model = new ScriptedRunner(Answer(
             deposit: Term("present", Claim("Депозит: 500 USD", Money(500m, "USD"))),
-            minimumStay: Term("present", Claim("Kamida 3 tun", new { count = 3, unit = "night" })),
+            minimumStay: Term("present", Claim("Kamida 3 tun", new { count = 3, unitType = "night" })),
             advanceRent: Term("present", Claim("Олдиндан тўлов 2 ой",
-                new { amount = (decimal?)null, currency = (string?)null, rentMultiple = (decimal?)null, duration = new { count = 2, unit = "month" } })),
-            utilities: Term("present", Claim("Коммунальные включены", new { billing = "included" }))));
+                new { amount = (decimal?)null, currency = (string?)null, rentMultiple = (decimal?)null, duration = new { count = 2, unitType = "month" } })),
+            utilities: Term("present", Claim("Коммунальные включены", new { billingType = "included" }))));
         var input = Input(description);
         var prompts = new ScriptedPrompts();
         var result = await Process(model, input, prompts);
 
-        result.StepResult.Outcome.Should().Be(FetchOutcome.Ok);
+        result.StepResult.OutcomeType.Should().Be(FetchOutcomeType.Ok);
         result.StepResult.ResourceUsage.EstimatedUsd.Should().Be(0.000123m);
         var output = result.Output!.Value;
         output.GetProperty("schema").GetString().Should().Be("rental-terms@2");
@@ -50,9 +51,9 @@ public sealed class RentalTermsV2Tests
         output.GetProperty("fields").EnumerateArray().Select(field => field.GetProperty("key").GetString()).Should()
             .Equal("deposit", "minimumStay", "advanceRent", "utilities");
         Value(output, "deposit").GetProperty("amount").GetDecimal().Should().Be(500m);
-        Value(output, "minimumStay").GetProperty("unit").GetString().Should().Be("night");
-        Value(output, "advanceRent").GetProperty("duration").GetProperty("unit").GetString().Should().Be("month");
-        Value(output, "utilities").GetProperty("billing").GetString().Should().Be("included");
+        Value(output, "minimumStay").GetProperty("unitType").GetString().Should().Be("night");
+        Value(output, "advanceRent").GetProperty("duration").GetProperty("unitType").GetString().Should().Be("month");
+        Value(output, "utilities").GetProperty("billingType").GetString().Should().Be("included");
         var inference = output.GetProperty("inferences")[0];
         inference.GetProperty("promptHash").GetString().Should().Be("prompt-hash");
         inference.GetProperty("outputTokens").GetInt64().Should().Be(21);
@@ -92,7 +93,7 @@ public sealed class RentalTermsV2Tests
         var model = new ScriptedRunner(Answer(deposit: Term("present", Claim(evidence, Money(amount, currency)))));
         var result = await Process(model, Input(description));
 
-        result.StepResult.Outcome.Should().Be(FetchOutcome.UnexpectedContent);
+        result.StepResult.OutcomeType.Should().Be(FetchOutcomeType.UnexpectedContent);
         result.Output.Should().BeNull();
         result.CanRetry.Should().BeFalse();
         result.StepResult.ResourceUsage.EstimatedUsd.Should().Be(0.000123m);
@@ -108,7 +109,7 @@ public sealed class RentalTermsV2Tests
         var result = await Process(model, Input(prefix + "00 USD."));
 
         model.Requests.Should().ContainSingle().Which.Variables["description"].Should().Be(prefix);
-        result.StepResult.Outcome.Should().Be(FetchOutcome.UnexpectedContent);
+        result.StepResult.OutcomeType.Should().Be(FetchOutcomeType.UnexpectedContent);
         result.Output.Should().BeNull();
         result.CanRetry.Should().BeFalse();
     }
@@ -122,7 +123,7 @@ public sealed class RentalTermsV2Tests
         var result = await Process(model, Input(description));
 
         model.Requests.Should().ContainSingle().Which.Variables["description"].Should().Be(description[..DescriptionLimit]);
-        result.StepResult.Outcome.Should().Be(FetchOutcome.Ok);
+        result.StepResult.OutcomeType.Should().Be(FetchOutcomeType.Ok);
         var output = result.Output!.Value;
         output.GetProperty("isInputTruncated").GetBoolean().Should().BeTrue();
         Value(output, "deposit").GetProperty("amount").GetDecimal().Should().Be(1500);
@@ -137,7 +138,7 @@ public sealed class RentalTermsV2Tests
         var result = await Process(model, Input(prefix + "\n" + quote + "."));
 
         model.Requests.Should().ContainSingle().Which.Variables["description"].Should().Be(prefix);
-        result.StepResult.Outcome.Should().Be(FetchOutcome.UnexpectedContent);
+        result.StepResult.OutcomeType.Should().Be(FetchOutcomeType.UnexpectedContent);
         result.Output.Should().BeNull();
     }
 
@@ -149,7 +150,7 @@ public sealed class RentalTermsV2Tests
         var model = new ScriptedRunner(Answer(deposit: Term("present", Claim(quote, Money(amount, "UZS")))));
         var result = await Process(model, Input(quote + "."));
 
-        result.StepResult.Outcome.Should().Be(FetchOutcome.Ok);
+        result.StepResult.OutcomeType.Should().Be(FetchOutcomeType.Ok);
         Value(result.Output!.Value, "deposit").GetProperty("amount").GetDecimal().Should().Be(amount);
     }
 
@@ -162,7 +163,7 @@ public sealed class RentalTermsV2Tests
             var model = new ScriptedRunner(Answer(deposit: Term("present", Claim(text, Money(amount, "USD")))));
             var result = await Process(model, Input(text));
 
-            result.StepResult.Outcome.Should().Be(FetchOutcome.UnexpectedContent);
+            result.StepResult.OutcomeType.Should().Be(FetchOutcomeType.UnexpectedContent);
         }
     }
 
@@ -179,7 +180,7 @@ public sealed class RentalTermsV2Tests
             Claim(evidence, new { amount = (decimal?)null, currency = (string?)null, rentMultiple = (decimal?)null }))));
         var result = await Process(model, Input(description));
 
-        result.StepResult.Outcome.Should().Be(valid ? FetchOutcome.Ok : FetchOutcome.UnexpectedContent);
+        result.StepResult.OutcomeType.Should().Be(valid ? FetchOutcomeType.Ok : FetchOutcomeType.UnexpectedContent);
         if (valid)
         {
             Field(result.Output!.Value, "deposit").GetProperty("status").GetString().Should().Be("present");
@@ -197,7 +198,7 @@ public sealed class RentalTermsV2Tests
             new { amount = (decimal?)null, currency = (string?)null, rentMultiple = (decimal?)null, duration = (object?)null }))));
         var result = await Process(model, Input(text));
 
-        result.StepResult.Outcome.Should().Be(FetchOutcome.Ok);
+        result.StepResult.OutcomeType.Should().Be(FetchOutcomeType.Ok);
         Value(result.Output!.Value, "advanceRent").GetProperty("duration").ValueKind.Should().Be(JsonValueKind.Null);
     }
 
@@ -208,11 +209,11 @@ public sealed class RentalTermsV2Tests
     public async Task Process_ShouldRecognizeExplicitMinimumForms(string description, int count, string unit, string? evidence)
     {
         var model = new ScriptedRunner(Answer(minimumStay: Term("present",
-            Claim(evidence ?? description, new { count, unit }))));
+            Claim(evidence ?? description, new { count, unitType = unit }))));
         var result = await Process(model, Input(description));
 
-        result.StepResult.Outcome.Should().Be(FetchOutcome.Ok);
-        Value(result.Output!.Value, "minimumStay").GetProperty("unit").GetString().Should().Be(unit);
+        result.StepResult.OutcomeType.Should().Be(FetchOutcomeType.Ok);
+        Value(result.Output!.Value, "minimumStay").GetProperty("unitType").GetString().Should().Be(unit);
     }
 
     [Fact]
@@ -220,10 +221,10 @@ public sealed class RentalTermsV2Tests
     {
         const string text = "Минимум 3-5 ночей.";
         var model = new ScriptedRunner(Answer(
-            minimumStay: Term("present", Claim("Минимум 3-5 ночей", new { count = 5, unit = "night" }))));
+            minimumStay: Term("present", Claim("Минимум 3-5 ночей", new { count = 5, unitType = "night" }))));
         var result = await Process(model, Input(text));
 
-        result.StepResult.Outcome.Should().Be(FetchOutcome.UnexpectedContent);
+        result.StepResult.OutcomeType.Should().Be(FetchOutcomeType.UnexpectedContent);
         result.Output.Should().BeNull();
     }
 
@@ -234,7 +235,7 @@ public sealed class RentalTermsV2Tests
         var model = new ScriptedRunner(Answer(utilities: Term("absent", Claim("без коммунальных платежей", null))));
         var result = await Process(model, Input(text));
 
-        result.StepResult.Outcome.Should().Be(FetchOutcome.UnexpectedContent);
+        result.StepResult.OutcomeType.Should().Be(FetchOutcomeType.UnexpectedContent);
         result.Output.Should().BeNull();
     }
 
@@ -245,10 +246,10 @@ public sealed class RentalTermsV2Tests
     [InlineData("Utilities included in the monthly rent", "Utilities included", true)]
     public async Task Process_ShouldCheckWhereUtilitiesAreIncludedEvenWhenTheQuoteIsClipped(string description, string evidence, bool valid)
     {
-        var model = new ScriptedRunner(Answer(utilities: Term("present", Claim(evidence, new { billing = "included" }))));
+        var model = new ScriptedRunner(Answer(utilities: Term("present", Claim(evidence, new { billingType = "included" }))));
         var result = await Process(model, Input(description));
 
-        result.StepResult.Outcome.Should().Be(valid ? FetchOutcome.Ok : FetchOutcome.UnexpectedContent);
+        result.StepResult.OutcomeType.Should().Be(valid ? FetchOutcomeType.Ok : FetchOutcomeType.UnexpectedContent);
     }
 
     [Fact]
@@ -256,11 +257,11 @@ public sealed class RentalTermsV2Tests
     {
         const string quote = "Utilities included";
         string prefix = new string('x', DescriptionLimit - quote.Length - 1) + "\n" + quote;
-        var model = new ScriptedRunner(Answer(utilities: Term("present", Claim(quote, new { billing = "included" }))));
+        var model = new ScriptedRunner(Answer(utilities: Term("present", Claim(quote, new { billingType = "included" }))));
         var result = await Process(model, Input(prefix + " in the deposit."));
 
         model.Requests.Should().ContainSingle().Which.Variables["description"].Should().Be(prefix);
-        result.StepResult.Outcome.Should().Be(FetchOutcome.UnexpectedContent);
+        result.StepResult.OutcomeType.Should().Be(FetchOutcomeType.UnexpectedContent);
         result.Output.Should().BeNull();
     }
 
@@ -271,10 +272,10 @@ public sealed class RentalTermsV2Tests
         var model = new ScriptedRunner(Answer(
             deposit: Term("conflict", Claim("Depozit yo'q", null),
                 Claim("Депозит в размере месячной аренды", new { amount = (decimal?)null, currency = (string?)null, rentMultiple = 1m })),
-            utilities: Term("present", Claim("Коммунальные отдельно", new { billing = "separate" }))));
+            utilities: Term("present", Claim("Коммунальные отдельно", new { billingType = "separate" }))));
         var result = await Process(model, Input(description));
 
-        result.StepResult.Outcome.Should().Be(FetchOutcome.Ok);
+        result.StepResult.OutcomeType.Should().Be(FetchOutcomeType.Ok);
         var output = result.Output!.Value;
         var deposit = Field(output, "deposit");
         deposit.GetProperty("status").GetString().Should().Be("conflict");
@@ -290,9 +291,9 @@ public sealed class RentalTermsV2Tests
         var waived = await Process(new ScriptedRunner(Answer(deposit: Term("absent", Claim("Залог не нужен", null)))), Input(text));
         var invalid = await Process(new ScriptedRunner("{}"), Input(text));
 
-        waived.StepResult.Outcome.Should().Be(FetchOutcome.Ok);
+        waived.StepResult.OutcomeType.Should().Be(FetchOutcomeType.Ok);
         Field(waived.Output!.Value, "deposit").GetProperty("status").GetString().Should().Be("absent");
-        invalid.StepResult.Outcome.Should().Be(FetchOutcome.UnexpectedContent);
+        invalid.StepResult.OutcomeType.Should().Be(FetchOutcomeType.UnexpectedContent);
         invalid.Output.Should().BeNull();
     }
 
@@ -303,7 +304,7 @@ public sealed class RentalTermsV2Tests
         var model = new ScriptedRunner(Answer(deposit: Term("absent", Claim("Depozit olinmaydi", null))));
         var result = await Process(model, Input(text));
 
-        result.StepResult.Outcome.Should().Be(FetchOutcome.Ok);
+        result.StepResult.OutcomeType.Should().Be(FetchOutcomeType.Ok);
         Field(result.Output!.Value, "deposit").GetProperty("status").GetString().Should().Be("absent");
     }
 
@@ -313,14 +314,14 @@ public sealed class RentalTermsV2Tests
         var unused = new ScriptedRunner(Answer());
         var blank = await Process(unused, Input(" "));
 
-        blank.StepResult.Outcome.Should().Be(FetchOutcome.Ok);
+        blank.StepResult.OutcomeType.Should().Be(FetchOutcomeType.Ok);
         unused.Requests.Should().BeEmpty();
         blank.Output!.Value.GetProperty("inferences").GetArrayLength().Should().Be(0);
         Field(blank.Output.Value, "deposit").GetProperty("status").GetString().Should().Be("unknown");
 
         var unpinned = await Process(new ScriptedRunner(Answer(), promptVersion: PromptVersion + 1), Input("Toshkent."));
 
-        unpinned.StepResult.Outcome.Should().Be(FetchOutcome.UnexpectedContent);
+        unpinned.StepResult.OutcomeType.Should().Be(FetchOutcomeType.UnexpectedContent);
         unpinned.Output.Should().BeNull();
     }
 
@@ -330,7 +331,7 @@ public sealed class RentalTermsV2Tests
         var model = new ScriptedRunner(Answer());
         var result = await Process(model, Input("Toshkent."), new ScriptedPrompts(PromptVersion - 1));
 
-        result.StepResult.Outcome.Should().Be(FetchOutcome.CapabilityUnavailable);
+        result.StepResult.OutcomeType.Should().Be(FetchOutcomeType.CapabilityUnavailable);
         result.Output.Should().BeNull();
         result.CanRetry.Should().BeTrue();
         model.Requests.Should().BeEmpty();
@@ -365,7 +366,7 @@ public sealed class RentalTermsV2Tests
         var model = new ScriptedRunner(Answer());
         var result = await Process(model, Input("Toshkent."), new ScriptedPrompts(keepOutputs: true));
 
-        result.StepResult.Outcome.Should().Be(FetchOutcome.CapabilityUnavailable);
+        result.StepResult.OutcomeType.Should().Be(FetchOutcomeType.CapabilityUnavailable);
         model.Requests.Should().BeEmpty();
     }
 
@@ -375,10 +376,10 @@ public sealed class RentalTermsV2Tests
         var model = new ScriptedRunner(Answer());
         var trace = new RecordingTrace();
 
-        var result = await Process(model, Input("Депозит: 500 USD.", trace), budget: new FixedBudget(BudgetState.Hard));
+        var result = await Process(model, Input("Депозит: 500 USD.", trace), budget: new FixedBudget(BudgetStatus.Hard));
 
         model.Requests.Should().BeEmpty();
-        result.StepResult.Outcome.Should().Be(FetchOutcome.CapabilityUnavailable);
+        result.StepResult.OutcomeType.Should().Be(FetchOutcomeType.CapabilityUnavailable);
         result.Output.Should().BeNull();
         result.CanRetry.Should().BeTrue("the next window allows it");
         result.StepResult.Message.Should().StartWith("budgetExhausted: The AI spend limit for this window is reached (")
@@ -387,16 +388,16 @@ public sealed class RentalTermsV2Tests
     }
 
     [Theory]
-    [InlineData(BudgetState.Off)]
-    [InlineData(BudgetState.Open)]
-    [InlineData(BudgetState.Soft)]
-    public async Task Process_ShouldCallThePinnedRoute_UnlessTheSpendGuardIsHard(BudgetState state)
+    [InlineData(BudgetStatus.Off)]
+    [InlineData(BudgetStatus.Open)]
+    [InlineData(BudgetStatus.Soft)]
+    public async Task Process_ShouldCallThePinnedRoute_UnlessTheSpendGuardIsHard(BudgetStatus state)
     {
         var model = new ScriptedRunner(Answer());
 
         var result = await Process(model, Input("Toshkent."), budget: new FixedBudget(state));
 
-        result.StepResult.Outcome.Should().Be(FetchOutcome.Ok);
+        result.StepResult.OutcomeType.Should().Be(FetchOutcomeType.Ok);
         model.Requests.Should().ContainSingle().Which.Models.Should().Equal(new[] { Route }, "a stage pins one route, which a soft guard keeps");
     }
 
@@ -405,9 +406,9 @@ public sealed class RentalTermsV2Tests
     {
         var model = new ScriptedRunner(Answer());
 
-        var result = await Process(model, Input(" "), budget: new FixedBudget(BudgetState.Hard));
+        var result = await Process(model, Input(" "), budget: new FixedBudget(BudgetStatus.Hard));
 
-        result.StepResult.Outcome.Should().Be(FetchOutcome.Ok, "an empty description needs no model call");
+        result.StepResult.OutcomeType.Should().Be(FetchOutcomeType.Ok, "an empty description needs no model call");
         model.Requests.Should().BeEmpty();
     }
 
@@ -444,9 +445,9 @@ public sealed class RentalTermsV2Tests
             PostPublisherId = Guid.CreateVersion7(),
             Id = Guid.NewGuid(), Family = PostSourceFamily.Site, Handle = "www.olx.uz",
             Posture = PostSourcePosture.OwnFetch,
-            Permission = PostSourcePermission.Open, IsAiAllowed = true, RobotsPolicy = RobotsPolicy.Obey,
+            Permission = PostSourcePermission.Open, IsAiAllowed = true, RobotsPolicyType = RobotsPolicyType.Obey,
             Authority = 50, RetentionClass = "standard", CapabilityPolicy = new(),
-            State = PostSourceState.Active, StateSinceUtc = DateTimeOffset.UnixEpoch, CreatedAtUtc = DateTimeOffset.UnixEpoch,
+            Status = PostSourceStatus.Active, StateSinceUtc = DateTimeOffset.UnixEpoch, CreatedAtUtc = DateTimeOffset.UnixEpoch,
         };
         return new(source, Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), null, text, null,
             new Dictionary<string, JsonElement>(), Route, trace ?? new DirectTrace(), PromptVersion);
@@ -482,11 +483,11 @@ public sealed class RentalTermsV2Tests
         }
     }
 
-    private sealed class FixedBudget(BudgetState state) : IProcessingBudget
+    private sealed class FixedBudget(BudgetStatus state) : IProcessingBudget
     {
         public Task<BudgetReading> ReadAsync(CancellationToken cancellationToken = default) => Task.FromResult(new BudgetReading
         {
-            State = state, WindowStartUtc = DateTimeOffset.UnixEpoch, SpentMicroUsd = 10_000_000, LimitMicroUsd = 10_000_000,
+            Status = state, WindowStartUtc = DateTimeOffset.UnixEpoch, SpentMicroUsd = 10_000_000, LimitMicroUsd = 10_000_000,
             SoftMicroUsd = 8_000_000, ReadAtUtc = DateTimeOffset.UnixEpoch,
         });
     }

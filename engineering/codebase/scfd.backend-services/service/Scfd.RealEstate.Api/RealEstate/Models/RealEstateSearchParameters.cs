@@ -8,8 +8,8 @@ namespace Scfd.RealEstate.Api.RealEstate.Models;
 public sealed class RealEstateSearchParameters : PostSearchParameters
 {
     /// <summary>Gets or sets the requested transaction.</summary>
-    public ListingTransaction? Transaction { get; set; }
+    public ListingTransactionType? TransactionType { get; set; }
 
     /// <summary>Gets or sets the requested advertised use.</summary>
-    public ListingUse? PropertyUse { get; set; }
+    public ListingUseType? PropertyUseType { get; set; }
 }

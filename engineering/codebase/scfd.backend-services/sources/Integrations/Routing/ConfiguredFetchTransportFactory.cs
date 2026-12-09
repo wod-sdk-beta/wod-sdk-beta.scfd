@@ -58,7 +58,7 @@ public sealed class ConfiguredFetchTransportFactory(
         {
             routes.Add(new FetchRouteOptions
             {
-                Key = "olx-ip-server", Mode = FetchRouteMode.Proxy, Proxy = inlineOlx, ProxyProfile = settings.OlxProxyProfile,
+                Key = "olx-ip-server", ModeType = FetchRouteModeType.Proxy, Proxy = inlineOlx, ProxyProfile = settings.OlxProxyProfile,
             });
         }
 
@@ -69,25 +69,25 @@ public sealed class ConfiguredFetchTransportFactory(
 
         FetchRouteOptions route = routes[0];
 
-        if (string.IsNullOrWhiteSpace(route.Key) || route.Key.Length > 80 || !Enum.IsDefined(route.Mode)
+        if (string.IsNullOrWhiteSpace(route.Key) || route.Key.Length > 80 || !Enum.IsDefined(route.ModeType)
             || route.Key.Any(character => !char.IsAsciiLetterOrDigit(character) && character is not ('-' or '_' or '.')))
             throw new FetchTransportUnavailableException("The source integration route is invalid.");
 
         OutboundProxyProfileOptions? profile = null;
 
         if (!string.IsNullOrWhiteSpace(route.ProxyProfile)
-            && (route.Mode != FetchRouteMode.Proxy || route.Proxy is not null || route.IpLease is not null
+            && (route.ModeType != FetchRouteModeType.Proxy || route.Proxy is not null || route.IpLease is not null
                 || settings.ProxyProfiles is not { } profiles || !profiles.TryGetValue(route.ProxyProfile, out profile)))
             throw new FetchTransportUnavailableException("The source proxy profile is unknown or conflicts with inline settings.");
 
-        if (route.Mode == FetchRouteMode.IpLease)
+        if (route.ModeType == FetchRouteModeType.IpLease)
             profile = new OutboundProxyProfileOptions { Broker = route.IpLease };
 
         AccountSessionLease? account = null;
         OutboundProxyLease? allocated = null;
         HttpClient? client = null;
         bool sharedClient = false;
-        bool stopEarly = allowPrefix && (route.Mode == FetchRouteMode.Direct || proxies.CanStopBodyEarly);
+        bool stopEarly = allowPrefix && (route.ModeType == FetchRouteModeType.Direct || proxies.CanStopBodyEarly);
         // Keep the two connection pools distinct. The lease retains the route key for robots and pacing.
         string poolKey = stopEarly ? route.Key + "/prefix" : route.Key;
 
@@ -125,7 +125,7 @@ public sealed class ConfiguredFetchTransportFactory(
                     client = proxies.CreateClient(allocated, stopEarly);
                 }
             }
-            else if (route.Mode == FetchRouteMode.Direct)
+            else if (route.ModeType == FetchRouteModeType.Direct)
             {
                 client = clients.CreateClient(stopEarly ? SourceFetchClientNames.DirectPrefix : SourceFetchClientNames.Direct);
             }
@@ -140,8 +140,8 @@ public sealed class ConfiguredFetchTransportFactory(
             }
             CookieContainer? jar = account?.Cookies ?? runCookies;
             // A fixed exit with no session and no caller jar answers robots the same way to every lease of the route.
-            bool robotsByRoute = route.Mode != FetchRouteMode.Direct && account is null && jar is null;
-            return new IntegrationFetchLease(client, destination, jar, route.Mode != FetchRouteMode.Direct || account is not null,
+            bool robotsByRoute = route.ModeType != FetchRouteModeType.Direct && account is null && jar is null;
+            return new IntegrationFetchLease(client, destination, jar, route.ModeType != FetchRouteModeType.Direct || account is not null,
                 route.Key, account, allocated, clock, ownsClient: !sharedClient, isRobotsCachedByRoute: robotsByRoute, canStopBodyEarly: stopEarly);
         }
         catch (Exception error)

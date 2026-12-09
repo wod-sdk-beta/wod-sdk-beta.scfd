@@ -60,7 +60,7 @@ public sealed class SubjectPredictionTests
         (await PredictedAsync(host, subjectId)).Should().BeEmpty("the event is two runs overdue");
         (await host.ScalarAsync<string>("SELECT string_agg(type, ',' ORDER BY id) FROM scfd.subject_events WHERE subject_id=@subject AND post_id IS NULL",
             ("subject", subjectId))).Should().Be("occurrence.predicted,occurrence.removed");
-        (await host.ScalarAsync<string>("SELECT cadence FROM scfd.subjects WHERE id=@subject", ("subject", subjectId))).Should().Be("annual");
+        (await host.ScalarAsync<string>("SELECT cadence_type FROM scfd.subjects WHERE id=@subject", ("subject", subjectId))).Should().Be("annual");
     }
 
     private static Task<string> PredictedAsync(TagsHost host, Guid subjectId) => host.ScalarAsync<string>("""

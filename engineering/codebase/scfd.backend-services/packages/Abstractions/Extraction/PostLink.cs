@@ -7,7 +7,7 @@ public sealed record PostLink
     public required string Url { get; init; }
 
     /// <summary>Gets what the link leads to.</summary>
-    public required PostLinkKind Kind { get; init; }
+    public required PostLinkType Type { get; init; }
 
     /// <summary>Gets the link's text.</summary>
     public string? Text { get; init; }

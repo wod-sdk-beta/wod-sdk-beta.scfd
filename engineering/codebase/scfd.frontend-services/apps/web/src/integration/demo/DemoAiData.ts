@@ -1,9 +1,9 @@
 import {
   CallErrorKind,
   CallOutcome,
-  PostState,
-  type PostKind,
-  type Cadence,
+  PostStatus,
+  type PostType,
+  type CadenceType,
   type SubjectCalendarEntryModel,
   type SubjectPostModel,
   type SubjectSummaryModel,
@@ -20,12 +20,12 @@ import {
   type PostSourceProcessedPostDetailsModel,
   type PostSourceProcessedPostModel,
   ExtractionStatus,
-  AiFailureReason,
-  ExtractionUseCase,
-  PostTimeframe,
+  AiFailureReasonType,
+  ExtractionUseCaseType,
+  PostTimeframeType,
   ProcessedSubjectType,
-  ProcessingPass,
-  SubjectRole,
+  ProcessingPassType,
+  SubjectRoleType,
 } from '@wow-two-beta/fe-scfd/contracts';
 
 /** The demo page size when a query names none (items). @internal */
@@ -60,8 +60,8 @@ const NonWordCharacters = /\W/g;
 export interface DemoPost {
   readonly postId: string;
   readonly title?: string;
-  readonly kind: PostKind;
-  readonly state?: PostState;
+  readonly type: PostType;
+  readonly status?: PostStatus;
   readonly revision: number;
   readonly firstSeenAt: string;
   readonly postedAt?: string;
@@ -125,25 +125,25 @@ function readingOf(post: DemoPost): Pick<PostSourceProcessedPostModel, 'tags' | 
           domains: [{ key: 'style-fashion/womens-fashion', label: "Women's Fashion", isPrimary: true }, fashion],
           topics: ['fashion-show', 'runway', 'autumn-collections'],
           about: 'a runway show of Tashkent designers’ autumn collections',
-          timeframe: PostTimeframe.Upcoming,
+          timeframeType: PostTimeframeType.Upcoming,
           titleEn: 'Fashion show: The Fashion Show Line 2026',
           confidence: 0.94,
           answer: answer(Haiku, 310, 1840, 2, at, [1240, 186]),
         }),
         extraction: {
-          useCase: ExtractionUseCase.ExtractEvent,
+          useCaseType: ExtractionUseCaseType.ExtractEvent,
           status: ExtractionStatus.Done,
-          role: SubjectRole.Announcement,
+          roleType: SubjectRoleType.Announcement,
           event: {
             name: 'The Fashion Show Line',
             originalName: 'The Fashion Show Line',
             editionLabel: '2026',
-            occurrences: [{ starts: '2026-11-21T12:00', precision: 'minute', certainty: 'stated' }],
+            occurrences: [{ starts: '2026-11-21T12:00', precisionLevel: 'minute', certaintyType: 'stated' }],
             venue: 'Youth Creativity Palace',
             city: 'Tashkent',
             country: 'UZ',
-            format: 'runway',
-            access: 'ticketed',
+            formatType: 'runway',
+            accessType: 'ticketed',
             prices: [{ amount: 150000, currency: 'UZS', label: 'entry' }],
             status: 'scheduled',
           },
@@ -158,21 +158,21 @@ function readingOf(post: DemoPost): Pick<PostSourceProcessedPostModel, 'tags' | 
           domains: [{ key: 'style-fashion/designer-clothing', label: 'Designer Clothing', isPrimary: true }, fashion],
           topics: ['showroom', 'autumn-collections'],
           about: 'a showroom presents autumn collections',
-          timeframe: PostTimeframe.Upcoming,
+          timeframeType: PostTimeframeType.Upcoming,
           confidence: 0.71,
           flags: [{ field: 'timeframe', reason: 'the post states no date', proposed: 'upcoming' }],
           answer: answer(Mini, 540, 3120, 2, at, [1190, 224]),
         }),
         extraction: {
-          useCase: ExtractionUseCase.ExtractEvent,
+          useCaseType: ExtractionUseCaseType.ExtractEvent,
           status: ExtractionStatus.Done,
-          role: SubjectRole.Mention,
+          roleType: SubjectRoleType.Mention,
           event: {
             name: 'Autumn collections showroom',
-            occurrences: [{ starts: day(10).slice(0, 7), precision: 'month', certainty: 'estimated' }],
+            occurrences: [{ starts: day(10).slice(0, 7), precisionLevel: 'month', certaintyType: 'estimated' }],
             city: 'Tashkent',
-            format: 'exhibition',
-            access: 'free',
+            formatType: 'exhibition',
+            accessType: 'free',
             prices: [],
             status: 'scheduled',
           },
@@ -191,7 +191,7 @@ function readingOf(post: DemoPost): Pick<PostSourceProcessedPostModel, 'tags' | 
             post.title === DemoPostTitle.FiveDesigners
               ? 'profiles of local fashion designers'
               : 'a guide to seasonal fabrics',
-          timeframe: PostTimeframe.Evergreen,
+          timeframeType: PostTimeframeType.Evergreen,
           confidence: 0.88,
           answer: answer(Haiku, 270, 1290, 2, at, [1020, 142]),
         }),
@@ -203,7 +203,7 @@ function readingOf(post: DemoPost): Pick<PostSourceProcessedPostModel, 'tags' | 
           domains: [{ key: 'hobbies-interests/arts-and-crafts', label: 'Arts and Crafts', isPrimary: true }],
           topics: ['ceramics', 'rishtan', 'retrospective'],
           about: 'a retrospective of Rishtan ceramics',
-          timeframe: PostTimeframe.Ongoing,
+          timeframeType: PostTimeframeType.Ongoing,
           titleEn: 'Ceramics of Rishtan: a retrospective',
           confidence: 0.9,
           answer: answer(Flash, 180, 1380, 2, at, [1110, 171]),
@@ -216,7 +216,7 @@ function readingOf(post: DemoPost): Pick<PostSourceProcessedPostModel, 'tags' | 
           domains: [],
           topics: ['exhibition'],
           about: 'an exhibition across two years',
-          timeframe: PostTimeframe.Unsure,
+          timeframeType: PostTimeframeType.Unsure,
           confidence: 0.42,
           flags: [
             { field: 'subjectType', reason: 'unsure', proposed: 'event' },
@@ -229,7 +229,7 @@ function readingOf(post: DemoPost): Pick<PostSourceProcessedPostModel, 'tags' | 
       return {
         tags: tags({
           status: ExtractionStatus.Failed,
-          error: AiFailureReason.RateLimited,
+          errorType: AiFailureReasonType.RateLimited,
           answer: answer(Haiku, 0, 30000, 2, at),
         }),
       };
@@ -241,7 +241,7 @@ function readingOf(post: DemoPost): Pick<PostSourceProcessedPostModel, 'tags' | 
           domains: [{ key: 'fine-art/photography', label: 'Photography', isPrimary: true }],
           topics: ['museum', 'photography'],
           about: 'a guide to museum exhibitions',
-          timeframe: PostTimeframe.Ongoing,
+          timeframeType: PostTimeframeType.Ongoing,
           confidence: 0.83,
           answer: answer(Haiku, 250, 1180, 2, at, [960, 131]),
         }),
@@ -268,8 +268,8 @@ function processedPostsOf(posts: readonly DemoPost[]): PostSourceProcessedPostMo
             url: post.url,
             revision: post.revision,
             firstSeenAt: post.firstSeenAt,
-            kind: post.kind,
-            state: post.state ?? PostState.Live,
+            type: post.type,
+            status: post.status ?? PostStatus.Live,
             ...(post.postedAt ? { postedAt: post.postedAt } : {}),
             ...(post.language ? { language: post.language } : {}),
             ...(post.pipelineId ? { pipelineId: post.pipelineId } : {}),
@@ -312,7 +312,7 @@ function evidenceOf(post: PostSourceProcessedPostModel): ProcessedEvidenceModel[
       return [
         {
           field: 'occurrences[0]',
-          certainty: 'stated',
+          certaintyType: 'stated',
           quotes: ['Показ состоится 21 ноября в 12:00 во Дворце творчества молодёжи'],
         },
         { field: 'prices[0]', quotes: ['Билеты на показ — от 150 000 сум'] },
@@ -326,7 +326,7 @@ function evidenceOf(post: PostSourceProcessedPostModel): ProcessedEvidenceModel[
       return [
         {
           field: 'occurrences[0]',
-          certainty: 'estimated',
+          certaintyType: 'estimated',
           quotes: ['the autumn collections go on show in a few weeks'],
         },
       ];
@@ -393,9 +393,9 @@ export function demoProcessedPost(
   const extractionId = runIdOf(post.postId, 2);
   const passes: ProcessedPassModel[] = [
     {
-      pass: ProcessingPass.PostTags,
+      passType: ProcessingPassType.PostTags,
       status: post.tags.status,
-      ...(post.tags.error ? { error: post.tags.error } : {}),
+      ...(post.tags.errorType ? { error: post.tags.errorType } : {}),
       inferenceId: tagsId,
       answer: post.tags.answer,
       // The tags pass hit a rate limit once, so the page shows a previous attempt beside the final one.
@@ -404,9 +404,9 @@ export function demoProcessedPost(
     ...(post.extraction
       ? [
           {
-            pass: post.extraction.useCase,
+            passType: post.extraction.useCaseType,
             status: post.extraction.status,
-            ...(post.extraction.error ? { error: post.extraction.error } : {}),
+            ...(post.extraction.errorType ? { error: post.extraction.errorType } : {}),
             inferenceId: extractionId,
             answer: post.extraction.answer,
             attempts: attemptsOf(post.extraction.answer, extractionId),
@@ -424,7 +424,7 @@ interface DemoSubject {
   readonly name: string;
   readonly aliases: readonly string[];
   readonly primaryDomain: string;
-  readonly cadence: Cadence;
+  readonly cadence: CadenceType;
   readonly cadenceConfidence: number;
   readonly occurrences: readonly OccurrenceModel[];
   readonly posts: readonly SubjectPostModel[];
@@ -444,14 +444,14 @@ export function demoSubjects(afishaId: string, posts: readonly DemoPost[], fixed
     id: fixed(n),
     label: starts.slice(0, YearLength),
     starts,
-    precision: 'day',
-    certainty: 'stated',
+    precisionLevel: 'day',
+    certaintyType: 'stated',
     status,
     ...more,
   });
   const post = (
     n: number,
-    role: SubjectPostModel['role'],
+    role: SubjectPostModel['roleType'],
     year: number,
     title: string,
     postSourceId: string,
@@ -460,7 +460,7 @@ export function demoSubjects(afishaId: string, posts: readonly DemoPost[], fixed
     more: Partial<SubjectPostModel> = {},
   ): SubjectPostModel => ({
     postId: fixed(n),
-    role,
+    roleType: role,
     updates: [],
     year,
     title,
@@ -502,7 +502,7 @@ export function demoSubjects(afishaId: string, posts: readonly DemoPost[], fixed
           ends: day(4),
           place: { venue: 'Youth Creativity Palace', city: 'Tashkent', country: 'UZ' },
         }),
-        occurrence(914, day(2, 1), 'scheduled', { certainty: 'estimated', isPredicted: true }),
+        occurrence(914, day(2, 1), 'scheduled', { certaintyType: 'estimated', isPredicted: true }),
       ],
       posts: [
         ...(show
@@ -562,7 +562,7 @@ export function demoSubjects(afishaId: string, posts: readonly DemoPost[], fixed
           place: { venue: 'Uzexpocentre', city: 'Tashkent', country: 'UZ' },
         }),
         occurrence(931, day(-310, -1), 'held', { place: { venue: 'Uzexpocentre', city: 'Tashkent', country: 'UZ' } }),
-        occurrence(932, day(55), 'scheduled', { certainty: 'estimated', isPredicted: true }),
+        occurrence(932, day(55), 'scheduled', { certaintyType: 'estimated', isPredicted: true }),
       ],
       posts: [
         post(
@@ -667,7 +667,7 @@ export function demoSubjects(afishaId: string, posts: readonly DemoPost[], fixed
       aliases: subject.aliases,
       primaryDomain: subject.primaryDomain,
       status: 'active',
-      cadence: subject.cadence,
+      cadenceType: subject.cadence,
       ...(score !== undefined ? { score } : {}),
       years: years.map((value) => ({
         year: value,
@@ -715,7 +715,7 @@ export function demoSubjects(afishaId: string, posts: readonly DemoPost[], fixed
         aliases: subject.aliases,
         primaryDomain: subject.primaryDomain,
         status: 'active',
-        cadence: subject.cadence,
+        cadenceType: subject.cadence,
         cadenceConfidence: subject.cadenceConfidence,
         firstSeenAtUtc: subject.posts.map((row) => row.boundAtUtc).sort()[0] ?? head.lastSeenAtUtc,
         lastSeenAtUtc: head.lastSeenAtUtc,
@@ -757,7 +757,7 @@ export function demoSubjects(afishaId: string, posts: readonly DemoPost[], fixed
               subjectType: subject.subjectType,
               name: subject.name,
               primaryDomain: subject.primaryDomain,
-              cadence: subject.cadence,
+              cadenceType: subject.cadence,
               occurrence: row,
               posts: subject.posts.filter((item) => item.occurrenceId === row.id).length,
             })),

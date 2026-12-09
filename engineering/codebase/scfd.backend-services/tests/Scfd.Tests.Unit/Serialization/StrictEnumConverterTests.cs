@@ -44,12 +44,12 @@ public sealed class StrictEnumConverterTests
     }
 
     [Theory]
-    [InlineData("""{"property":{"kind":"apartment,house"}}""", true)]
-    [InlineData("""{"offers":[{"transaction":"sale"},{"Period":"month,year"}]}""", true)]
-    [InlineData("""{"property":{"kind":1}}""", true)]
-    [InlineData("""{"offers":[{"transaction":"sale"},{"Period":0}]}""", true)]
+    [InlineData("""{"property":{"type":"apartment,house"}}""", true)]
+    [InlineData("""{"offers":[{"transactionType":"sale"},{"PeriodType":"month,year"}]}""", true)]
+    [InlineData("""{"property":{"type":1}}""", true)]
+    [InlineData("""{"offers":[{"transactionType":"sale"},{"PeriodType":0}]}""", true)]
     [InlineData("""{"qualityFlags":["one,two"],"offers":[{"price":{"amount":1}}]}""", false)]
-    [InlineData("""{"property":{"kind":"apartment"},"unit":{"rooms":2},"place":{"latitude":41.3}}""", false)]
+    [InlineData("""{"property":{"type":"apartment"},"unit":{"rooms":2},"place":{"latitude":41.3}}""", false)]
     public void HasCombinedOrNumericEnumValue_ShouldLookOnlyAtEnumFields(string json, bool refused) =>
         ListingProjection.HasCombinedOrNumericEnumValue(JsonSerializer.Deserialize<JsonElement>(json)).Should().Be(refused);
 

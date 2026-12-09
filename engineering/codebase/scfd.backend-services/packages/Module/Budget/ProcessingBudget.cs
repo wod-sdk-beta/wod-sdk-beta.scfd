@@ -11,7 +11,7 @@ namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Budget;
 /// the workers' polling reads memory, not the database.</summary>
 /// <remarks>
 ///   - the log is read in a scope of its own (<see cref="IInferencesBroker"/> is scoped) and never throws into a worker
-///   - a failed read keeps the last good reading; with none, a host with a limit fails closed at <see cref="BudgetState.Hard"/>
+///   - a failed read keeps the last good reading; with none, a host with a limit fails closed at <see cref="BudgetStatus.Hard"/>
 ///   - one refresh runs at a time: callers that arrive meanwhile wait for it and take its reading
 /// </remarks>
 internal sealed class ProcessingBudget(
@@ -23,7 +23,7 @@ internal sealed class ProcessingBudget(
     private readonly SemaphoreSlim refresh = new(1, 1);
     private volatile Held? held;
     private BudgetReading? lastGood;
-    private BudgetState? logged;
+    private BudgetStatus? logged;
 
     /// <inheritdoc />
     public async Task<BudgetReading> ReadAsync(CancellationToken cancellationToken = default)
@@ -59,7 +59,7 @@ internal sealed class ProcessingBudget(
         // Without the runner (shared AI off) nothing calls a model, so the guard stays off though the host reads the log.
         if (scope.ServiceProvider.GetService<IAiRunner>() is null
             || scope.ServiceProvider.GetService<IInferencesBroker>() is not { } inferences)
-            return BudgetCalculator.Compose(settings, now, []) with { State = BudgetState.Off, ProjectedMicroUsd = null };
+            return BudgetCalculator.Compose(settings, now, []) with { Status = BudgetStatus.Off, ProjectedMicroUsd = null };
 
         var to = now.AddSeconds(1);
         var start = BudgetCalculator.Window(settings, now).Start;
@@ -101,21 +101,21 @@ internal sealed class ProcessingBudget(
         }
 
         logger.LogWarning("The AI spend guard could not read the inference log ({Why}) and has no earlier reading; it holds model calls back", why);
-        return BudgetCalculator.Compose(settings, now, []) with { State = BudgetState.Hard, HasReadFailed = true };
+        return BudgetCalculator.Compose(settings, now, []) with { Status = BudgetStatus.Hard, HasReadFailed = true };
     }
 
     /// <summary>Logs each change of state, once: a worker polls every few seconds and must not repeat it.</summary>
     private void Log(BudgetReading reading)
     {
         var before = logged;
-        logged = reading.State;
+        logged = reading.Status;
 
-        if (reading.HasReadFailed || before == reading.State || before is null && reading.State is BudgetState.Off or BudgetState.Open)
+        if (reading.HasReadFailed || before == reading.Status || before is null && reading.Status is BudgetStatus.Off or BudgetStatus.Open)
             return;
 
-        var level = reading.State is BudgetState.Soft or BudgetState.Hard ? LogLevel.Warning : LogLevel.Information;
+        var level = reading.Status is BudgetStatus.Soft or BudgetStatus.Hard ? LogLevel.Warning : LogLevel.Information;
         logger.Log(level, "The AI spend guard is {State}: {SpentUsd} of {LimitUsd} USD spent since {Start:u}",
-            reading.State, reading.SpentUsd, reading.LimitUsd, reading.WindowStartUtc);
+            reading.Status, reading.SpentUsd, reading.LimitUsd, reading.WindowStartUtc);
     }
 
     private sealed record Held(BudgetReading Reading, DateTimeOffset ExpiresAtUtc);

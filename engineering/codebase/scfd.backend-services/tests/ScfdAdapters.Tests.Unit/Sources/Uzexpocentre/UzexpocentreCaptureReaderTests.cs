@@ -4,6 +4,7 @@ using AwesomeAssertions;
 using WoW.Two.Sdk.Beta.Be.Foundation.Results;
 using WoW.Two.Sdk.Beta.Be.Scfd.Pipelines;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
+using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostSources.Enums;
 using WoW.Two.Sdk.Beta.Be.Scfd.Steps;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources.Readers;
 using WoW.Two.Sdk.Beta.Be.ScfdAdapters.Uzexpocentre;
@@ -220,13 +221,13 @@ public sealed class UzexpocentreCaptureReaderTests
             PostPublisherId = Guid.CreateVersion7(),
             Id = Guid.NewGuid(), Family = PostSourceFamily.Site, Handle = "www.uzexpocentre.uz",
             Posture = PostSourcePosture.OwnFetch,
-            Permission = PostSourcePermission.Open, RobotsPolicy = RobotsPolicy.Obey,
+            Permission = PostSourcePermission.Open, RobotsPolicyType = RobotsPolicyType.Obey,
             Authority = 80, RetentionClass = "standard", CapabilityPolicy = new(),
-            State = PostSourceState.Active, StateSinceUtc = DateTimeOffset.UnixEpoch, CreatedAtUtc = DateTimeOffset.UnixEpoch,
+            Status = PostSourceStatus.Active, StateSinceUtc = DateTimeOffset.UnixEpoch, CreatedAtUtc = DateTimeOffset.UnixEpoch,
         });
 
         descriptor.Steps.Select(step => step.Key).Should().Equal("enumerate");
-        descriptor.Plans.Keys.Should().BeEquivalentTo(new[] { WorkKind.Capture, WorkKind.PostPreviewCapture, WorkKind.Sweep });
+        descriptor.Plans.Keys.Should().BeEquivalentTo(new[] { WorkType.Capture, WorkType.PostPreviewCapture, WorkType.Sweep });
     }
 
     private static async Task<CaptureReadResult> Read(string html)

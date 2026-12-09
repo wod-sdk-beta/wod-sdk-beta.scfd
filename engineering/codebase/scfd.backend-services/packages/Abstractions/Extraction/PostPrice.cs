@@ -29,5 +29,5 @@ public sealed record PostPrice
     public string? Raw { get; init; }
 
     /// <summary>Gets what the price is.</summary>
-    public PriceRole Role { get; init; } = PriceRole.Listed;
+    public PriceRoleType RoleType { get; init; } = PriceRoleType.Listed;
 }

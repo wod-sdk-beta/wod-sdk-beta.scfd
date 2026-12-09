@@ -1,4 +1,4 @@
-import type { WorkKind } from './RegistrationEnums';
+import type { WorkType } from './RegistrationEnums';
 import type { PostSourcePostFilterDefinition } from './PostSourcePostQuery';
 
 /**
@@ -7,7 +7,7 @@ import type { PostSourcePostFilterDefinition } from './PostSourcePostQuery';
 export const PostSourceScopeSchemaId = 'scfd.scope.v1';
 
 /** Defines how ready a source's adapter is on this instance. */
-export const PostSourceReadiness = {
+export const PostSourceReadinessType = {
   /** Refers to an adapter that is configured and can read. */
   Ready: 'ready',
   /** Refers to an adapter that still needs its configuration. */
@@ -16,17 +16,17 @@ export const PostSourceReadiness = {
   Unavailable: 'unavailable',
 } as const;
 
-export type PostSourceReadiness = (typeof PostSourceReadiness)[keyof typeof PostSourceReadiness];
+export type PostSourceReadinessType = (typeof PostSourceReadinessType)[keyof typeof PostSourceReadinessType];
 
 /** Safe, runtime-local adapter discovery; readiness never promises remote access. */
 export interface PostSourceCapabilitiesModel {
   readonly postSourceId: string;
   readonly adapterKey?: string;
   readonly canScopeByPath?: boolean;
-  readonly workKinds: readonly WorkKind[];
+  readonly workTypes: readonly WorkType[];
   readonly configuration: {
     readonly displayName: string;
-    readonly readiness: PostSourceReadiness;
+    readonly readinessType: PostSourceReadinessType;
     readonly message?: string;
     readonly scopeSchema: Readonly<Record<string, unknown>>;
     readonly sourceFieldsSchema?: Readonly<Record<string, unknown>>;

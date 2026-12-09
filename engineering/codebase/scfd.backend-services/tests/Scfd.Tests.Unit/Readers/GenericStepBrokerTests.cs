@@ -10,6 +10,7 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Sources.Rendering;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module.Readers;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources.Readers;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
+using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostSources.Enums;
 using WoW.Two.Sdk.Beta.Be.Scfd.Steps;
 
 namespace Scfd.Tests.Unit.Readers;
@@ -21,14 +22,14 @@ public sealed class GenericStepBrokerTests
     public async Task Check_ShouldDeferSuccessfulHttpResponsesToThePostSourceReader()
     {
         var document = CaptureReaderTests.Document("<h1>Unavailable</h1>");
-        var fetcher = new Fetcher(new() { Outcome = FetchOutcome.Ok, Document = document });
-        var evidence = new LinkObservation { ExternalKey = "stable-id", Signal = LinkSignal.StrongNegative, Reason = "soft_404", HttpStatus = 200 };
+        var fetcher = new Fetcher(new() { OutcomeType = FetchOutcomeType.Ok, Document = document });
+        var evidence = new LinkObservation { ExternalKey = "stable-id", SignalType = LinkSignalType.StrongNegative, Reason = "soft_404", HttpStatus = 200 };
 
         StepResult result = await new GenericStepBroker("fixture", "check", fetcher, [new AvailabilityReader(evidence)])
             .ExecuteAsync(Item(), new Context());
 
-        result.Outcome.Should().Be(FetchOutcome.Ok);
-        result.Links.Should().ContainSingle().Which.Signal.Should().Be(LinkSignal.StrongNegative);
+        result.OutcomeType.Should().Be(FetchOutcomeType.Ok);
+        result.Links.Should().ContainSingle().Which.SignalType.Should().Be(LinkSignalType.StrongNegative);
         result.Links[0].Reason.Should().Be("soft_404");
         fetcher.Calls.Should().Be(1);
     }
@@ -36,39 +37,39 @@ public sealed class GenericStepBrokerTests
     [Fact]
     public async Task Check_ShouldKeepAnUnrecognizedPostSourceResponseInconclusive()
     {
-        var fetcher = new Fetcher(new() { Outcome = FetchOutcome.Ok, Document = CaptureReaderTests.Document("<h1>Unknown</h1>") });
+        var fetcher = new Fetcher(new() { OutcomeType = FetchOutcomeType.Ok, Document = CaptureReaderTests.Document("<h1>Unknown</h1>") });
 
         StepResult result = await new GenericStepBroker("fixture", "check", fetcher, [new AvailabilityReader(null)])
             .ExecuteAsync(Item(), new Context());
 
-        result.Outcome.Should().Be(FetchOutcome.Unrecognized);
+        result.OutcomeType.Should().Be(FetchOutcomeType.Unrecognized);
         result.Links.Should().BeEmpty();
     }
 
     [Fact]
     public async Task Check_ShouldNotAttributeAnUnrelatedMissingResponseToTheKnownLink()
     {
-        var fetcher = new Fetcher(new() { Outcome = FetchOutcome.Gone, Document = CaptureReaderTests.Document("") with { StatusCode = 404 } });
+        var fetcher = new Fetcher(new() { OutcomeType = FetchOutcomeType.Gone, Document = CaptureReaderTests.Document("") with { StatusCode = 404 } });
 
         StepResult result = await new GenericStepBroker("fixture", "check", fetcher, [new AvailabilityReader(null)])
             .ExecuteAsync(Item(), new Context());
 
-        result.Outcome.Should().Be(FetchOutcome.Unrecognized);
+        result.OutcomeType.Should().Be(FetchOutcomeType.Unrecognized);
         result.Links.Should().BeEmpty();
     }
 
     [Theory]
-    [InlineData(FetchOutcome.Challenge)]
-    [InlineData(FetchOutcome.Blocked)]
-    [InlineData(FetchOutcome.RateLimited)]
-    [InlineData(FetchOutcome.RobotsDisallowed)]
-    public async Task Check_ShouldKeepRefusalOutcomesAndNeverEmitDeletion(FetchOutcome outcome)
+    [InlineData(FetchOutcomeType.Challenge)]
+    [InlineData(FetchOutcomeType.Blocked)]
+    [InlineData(FetchOutcomeType.RateLimited)]
+    [InlineData(FetchOutcomeType.RobotsDisallowed)]
+    public async Task Check_ShouldKeepRefusalOutcomesAndNeverEmitDeletion(FetchOutcomeType outcome)
     {
-        var fetcher = new Fetcher(new() { Outcome = outcome, RetryAfter = TimeSpan.FromMinutes(3) });
+        var fetcher = new Fetcher(new() { OutcomeType = outcome, RetryAfter = TimeSpan.FromMinutes(3) });
         var context = new Context();
         var result = await new GenericStepBroker("generic-page", "check", fetcher, []).ExecuteAsync(Item(), context);
 
-        result.Outcome.Should().Be(outcome);
+        result.OutcomeType.Should().Be(outcome);
         result.Links.Should().BeEmpty();
         result.RetryAfter.Should().Be(TimeSpan.FromMinutes(3));
         context.Signals.Should().ContainSingle();
@@ -81,12 +82,12 @@ public sealed class GenericStepBrokerTests
     public async Task Check_ShouldEmitStrongEvidenceOnlyForDirectMissingResponses(int status)
     {
         var document = CaptureReaderTests.Document(string.Empty) with { StatusCode = status };
-        var fetcher = new Fetcher(new() { Outcome = FetchOutcome.Gone, Document = document });
+        var fetcher = new Fetcher(new() { OutcomeType = FetchOutcomeType.Gone, Document = document });
         var result = await new GenericStepBroker("generic-page", "check", fetcher, []).ExecuteAsync(Item(), new Context());
 
         result.Links.Should().ContainSingle();
         result.Links[0].ExternalKey.Should().Be("stable-id");
-        result.Links[0].Signal.Should().Be(LinkSignal.StrongNegative);
+        result.Links[0].SignalType.Should().Be(LinkSignalType.StrongNegative);
         result.Links[0].Reason.Should().Be($"direct_{status}");
     }
 
@@ -95,7 +96,7 @@ public sealed class GenericStepBrokerTests
     {
         var fetcher = new Fetcher(new()
         {
-            Outcome = FetchOutcome.Ok,
+            OutcomeType = FetchOutcomeType.Ok,
             Document = CaptureReaderTests.Document("<urlset><url><loc>https://example.com/a</loc></url><url><loc>https://other.example/b</loc></url></urlset>", contentType: "application/xml"),
         });
         var result = await new GenericStepBroker("generic-site", "enumerate", fetcher, [new SitemapCaptureReader()])
@@ -111,7 +112,7 @@ public sealed class GenericStepBrokerTests
     {
         var fetcher = new Fetcher(new()
         {
-            Outcome = FetchOutcome.Ok, IsNotModified = true,
+            OutcomeType = FetchOutcomeType.Ok, IsNotModified = true,
             Document = CaptureReaderTests.Document("<h1>Recovered</h1><p>Body</p>") with { StatusCode = 304 },
         });
         var result = await new GenericStepBroker("generic-page", "detail", fetcher, [new PageCaptureReader()]).ExecuteAsync(Item(), new Context());
@@ -125,7 +126,7 @@ public sealed class GenericStepBrokerTests
     {
         var fetcher = new Fetcher(new()
         {
-            Outcome = FetchOutcome.Ok, IsNotModified = true, ResourceUsage = new() { Requests = 2, Bytes = 17 },
+            OutcomeType = FetchOutcomeType.Ok, IsNotModified = true, ResourceUsage = new() { Requests = 2, Bytes = 17 },
             Document = CaptureReaderTests.Document("<h1>Cached content is longer than the new bytes</h1>") with { StatusCode = 304 },
         });
         var context = new Context();
@@ -141,11 +142,11 @@ public sealed class GenericStepBrokerTests
     {
         var fetcher = new Fetcher(new()
         {
-            Outcome = FetchOutcome.Ok, Document = CaptureReaderTests.Document("<div id='app'></div><script src='/app.js'></script>"),
+            OutcomeType = FetchOutcomeType.Ok, Document = CaptureReaderTests.Document("<div id='app'></div><script src='/app.js'></script>"),
         });
         var result = await new GenericStepBroker("generic-page", "detail", fetcher, [new PageCaptureReader()]).ExecuteAsync(Item(), new Context());
 
-        result.Outcome.Should().Be(FetchOutcome.RenderRequired);
+        result.OutcomeType.Should().Be(FetchOutcomeType.RenderRequired);
         result.Captures.Should().BeEmpty();
     }
 
@@ -157,11 +158,11 @@ public sealed class GenericStepBrokerTests
     [InlineData("https://example.com/page?lang=ru")]
     public async Task Check_ShouldReportARedirectAwayFromTheLinkAsUnrecognized_WhenNoReaderChecksAvailability(string landed)
     {
-        var fetcher = new Fetcher(new() { Outcome = FetchOutcome.Ok, Document = CaptureReaderTests.Document("<h1>Events</h1>") with { FinalUrl = new Uri(landed) } });
+        var fetcher = new Fetcher(new() { OutcomeType = FetchOutcomeType.Ok, Document = CaptureReaderTests.Document("<h1>Events</h1>") with { FinalUrl = new Uri(landed) } });
 
         StepResult result = await new GenericStepBroker("generic-page", "check", fetcher, [new PageCaptureReader()]).ExecuteAsync(Item(), new Context());
 
-        result.Outcome.Should().Be(FetchOutcome.Unrecognized);
+        result.OutcomeType.Should().Be(FetchOutcomeType.Unrecognized);
         result.Links.Should().BeEmpty();
         result.Message.Should().Be("The known link redirected to another page; its availability is unknown.");
     }
@@ -174,47 +175,47 @@ public sealed class GenericStepBrokerTests
     [InlineData("https://example.com/page#tickets")]
     public async Task Check_ShouldKeepTheLinkPresent_WhenTheLandingPageIsTheTarget(string landed)
     {
-        var fetcher = new Fetcher(new() { Outcome = FetchOutcome.Ok, Document = CaptureReaderTests.Document("<h1>Show</h1>") with { FinalUrl = new Uri(landed) } });
+        var fetcher = new Fetcher(new() { OutcomeType = FetchOutcomeType.Ok, Document = CaptureReaderTests.Document("<h1>Show</h1>") with { FinalUrl = new Uri(landed) } });
 
         StepResult result = await new GenericStepBroker("generic-page", "check", fetcher, [new PageCaptureReader()]).ExecuteAsync(Item(), new Context());
 
-        result.Outcome.Should().Be(FetchOutcome.Ok);
-        result.Links.Should().ContainSingle().Which.Signal.Should().Be(LinkSignal.Present);
+        result.OutcomeType.Should().Be(FetchOutcomeType.Ok);
+        result.Links.Should().ContainSingle().Which.SignalType.Should().Be(LinkSignalType.Present);
     }
 
     [Fact]
     public async Task Check_ShouldReportARedirectedNotModifiedAnswerAsUnrecognized()
     {
         var document = CaptureReaderTests.Document(string.Empty, "https://example.com/") with { RequestUrl = new Uri("https://example.com/page"), StatusCode = 304 };
-        var fetcher = new Fetcher(new() { Outcome = FetchOutcome.Ok, IsNotModified = true, Document = document });
+        var fetcher = new Fetcher(new() { OutcomeType = FetchOutcomeType.Ok, IsNotModified = true, Document = document });
 
         StepResult result = await new GenericStepBroker("generic-page", "check", fetcher, []).ExecuteAsync(Item(), new Context());
 
-        result.Outcome.Should().Be(FetchOutcome.Unrecognized);
+        result.OutcomeType.Should().Be(FetchOutcomeType.Unrecognized);
         result.Links.Should().BeEmpty();
     }
 
     [Fact]
     public async Task Check_ShouldKeepANotModifiedLinkPresent_WhenItAnsweredForTheTarget()
     {
-        var fetcher = new Fetcher(new() { Outcome = FetchOutcome.Ok, IsNotModified = true, Document = CaptureReaderTests.Document(string.Empty) with { StatusCode = 304 } });
+        var fetcher = new Fetcher(new() { OutcomeType = FetchOutcomeType.Ok, IsNotModified = true, Document = CaptureReaderTests.Document(string.Empty) with { StatusCode = 304 } });
 
         StepResult result = await new GenericStepBroker("generic-page", "check", fetcher, []).ExecuteAsync(Item(), new Context());
 
-        result.Outcome.Should().Be(FetchOutcome.Ok);
+        result.OutcomeType.Should().Be(FetchOutcomeType.Ok);
         result.Links.Should().ContainSingle().Which.HttpStatus.Should().Be(304);
     }
 
     [Fact]
     public async Task Detail_ShouldCarryTheReadersFailureMessage_IntoTheResultAndTheTrace()
     {
-        var fetcher = new Fetcher(new() { Outcome = FetchOutcome.Ok, Document = CaptureReaderTests.Document("<h1>Teaser</h1>") });
+        var fetcher = new Fetcher(new() { OutcomeType = FetchOutcomeType.Ok, Document = CaptureReaderTests.Document("<h1>Teaser</h1>") });
         var context = new Context();
 
         StepResult result = await new GenericStepBroker("fixture", "detail", fetcher, [new RefusingReader("Fixture says the page is a teaser.", null)])
             .ExecuteAsync(Item(stepKey: "detail"), context);
 
-        result.Outcome.Should().Be(FetchOutcome.UnexpectedContent);
+        result.OutcomeType.Should().Be(FetchOutcomeType.UnexpectedContent);
         result.Message.Should().Be(Prefix + "Fixture says the page is a teaser.");
         context.Operations.Should().ContainSingle(operation => operation.Key == "parse-response")
             .Which.Result!.Message.Should().Be(Prefix + "Fixture says the page is a teaser.");
@@ -223,7 +224,7 @@ public sealed class GenericStepBrokerTests
     [Fact]
     public async Task Detail_ShouldFlattenAndShortenALongReaderMessage()
     {
-        var fetcher = new Fetcher(new() { Outcome = FetchOutcome.Ok, Document = CaptureReaderTests.Document("<h1>Teaser</h1>") });
+        var fetcher = new Fetcher(new() { OutcomeType = FetchOutcomeType.Ok, Document = CaptureReaderTests.Document("<h1>Teaser</h1>") });
         var reader = new RefusingReader("Line one.\nLine\ttwo " + new string('x', 400), null);
 
         StepResult result = await new GenericStepBroker("fixture", "detail", fetcher, [reader]).ExecuteAsync(Item(stepKey: "detail"), new Context());
@@ -234,30 +235,30 @@ public sealed class GenericStepBrokerTests
     [Fact]
     public async Task Detail_ShouldMarkTheItemGone_WhenTheReaderRefusesAPageThePostSourceMarksRemoved()
     {
-        var evidence = new LinkObservation { ExternalKey = "stable-id", Signal = LinkSignal.StrongNegative, Reason = "soft_404", HttpStatus = 200 };
-        var fetcher = new Fetcher(new() { Outcome = FetchOutcome.Ok, Document = CaptureReaderTests.Document("<h1>Removed</h1>") });
+        var evidence = new LinkObservation { ExternalKey = "stable-id", SignalType = LinkSignalType.StrongNegative, Reason = "soft_404", HttpStatus = 200 };
+        var fetcher = new Fetcher(new() { OutcomeType = FetchOutcomeType.Ok, Document = CaptureReaderTests.Document("<h1>Removed</h1>") });
 
         StepResult result = await new GenericStepBroker("fixture", "detail", fetcher, [new RefusingReader("The item is unavailable.", evidence)])
             .ExecuteAsync(Item(stepKey: "detail"), new Context());
 
-        result.Outcome.Should().Be(FetchOutcome.Gone);
+        result.OutcomeType.Should().Be(FetchOutcomeType.Gone);
         result.Links.Should().ContainSingle().Which.Should().BeSameAs(evidence);
         result.Captures.Should().BeEmpty();
     }
 
     [Theory]
     [InlineData(null)]
-    [InlineData(LinkSignal.Present)]
-    [InlineData(LinkSignal.WeakNegative)]
-    public async Task Detail_ShouldKeepTheParseFailure_WhenAvailabilityIsInconclusive(LinkSignal? signal)
+    [InlineData(LinkSignalType.Present)]
+    [InlineData(LinkSignalType.WeakNegative)]
+    public async Task Detail_ShouldKeepTheParseFailure_WhenAvailabilityIsInconclusive(LinkSignalType? signal)
     {
-        LinkObservation? evidence = signal is { } value ? new() { ExternalKey = "stable-id", Signal = value, Reason = "fixture", HttpStatus = 200 } : null;
-        var fetcher = new Fetcher(new() { Outcome = FetchOutcome.Ok, Document = CaptureReaderTests.Document("<h1>Teaser</h1>") });
+        LinkObservation? evidence = signal is { } value ? new() { ExternalKey = "stable-id", SignalType = value, Reason = "fixture", HttpStatus = 200 } : null;
+        var fetcher = new Fetcher(new() { OutcomeType = FetchOutcomeType.Ok, Document = CaptureReaderTests.Document("<h1>Teaser</h1>") });
 
         StepResult result = await new GenericStepBroker("fixture", "detail", fetcher, [new RefusingReader("Teaser only.", evidence)])
             .ExecuteAsync(Item(stepKey: "detail"), new Context());
 
-        result.Outcome.Should().Be(FetchOutcome.UnexpectedContent);
+        result.OutcomeType.Should().Be(FetchOutcomeType.UnexpectedContent);
         result.Message.Should().Be(Prefix + "Teaser only.");
         result.Links.Should().BeEmpty();
     }
@@ -265,13 +266,13 @@ public sealed class GenericStepBrokerTests
     [Fact]
     public async Task Enumerate_ShouldKeepAReaderRefusalAsAParseFailure()
     {
-        var evidence = new LinkObservation { ExternalKey = "stable-id", Signal = LinkSignal.StrongNegative, Reason = "soft_404", HttpStatus = 200 };
-        var fetcher = new Fetcher(new() { Outcome = FetchOutcome.Ok, Document = CaptureReaderTests.Document("<h1>Catalog</h1>") });
+        var evidence = new LinkObservation { ExternalKey = "stable-id", SignalType = LinkSignalType.StrongNegative, Reason = "soft_404", HttpStatus = 200 };
+        var fetcher = new Fetcher(new() { OutcomeType = FetchOutcomeType.Ok, Document = CaptureReaderTests.Document("<h1>Catalog</h1>") });
 
         StepResult result = await new GenericStepBroker("fixture", "enumerate", fetcher, [new RefusingReader("Catalog markup drifted.", evidence)])
             .ExecuteAsync(Item(stepKey: "enumerate"), new Context());
 
-        result.Outcome.Should().Be(FetchOutcome.UnexpectedContent);
+        result.OutcomeType.Should().Be(FetchOutcomeType.UnexpectedContent);
         result.Links.Should().BeEmpty();
     }
 
@@ -279,11 +280,11 @@ public sealed class GenericStepBrokerTests
     public async Task Detail_ShouldMarkARemovedOlxAdGone()
     {
         const string ad = "https://www.olx.uz/d/oz/obyavlenie/desk-IDAb12.html";
-        var fetcher = new Fetcher(new() { Outcome = FetchOutcome.Ok, Document = CaptureReaderTests.Document("<html><body><h1>Объявление неактивно</h1></body></html>", ad) });
+        var fetcher = new Fetcher(new() { OutcomeType = FetchOutcomeType.Ok, Document = CaptureReaderTests.Document("<html><body><h1>Объявление неактивно</h1></body></html>", ad) });
 
-        StepResult result = await new GenericStepBroker("olx-uz", "detail", fetcher, [new OlxCaptureReader()]).ExecuteAsync(Item(ad, "Ab12", "detail"), new Context());
+        StepResult result = await new GenericStepBroker("olx_uz_website", "detail", fetcher, [new OlxCaptureReader()]).ExecuteAsync(Item(ad, "Ab12", "detail"), new Context());
 
-        result.Outcome.Should().Be(FetchOutcome.Gone);
+        result.OutcomeType.Should().Be(FetchOutcomeType.Gone);
         result.Links.Should().ContainSingle().Which.Reason.Should().Be("soft_404");
         result.Captures.Should().BeEmpty();
     }
@@ -295,14 +296,14 @@ public sealed class GenericStepBrokerTests
     {
         var fetcher = new Fetcher(new()
         {
-            Outcome = FetchOutcome.Ok, IsNotModified = true,
+            OutcomeType = FetchOutcomeType.Ok, IsNotModified = true,
             Document = CaptureReaderTests.Document("<h1>Unchanged</h1><p>Body</p>") with { StatusCode = 304 },
         });
         var context = new Context();
 
         StepResult result = await new GenericStepBroker("fixture", step, fetcher, [new OkOnlyReader()]).ExecuteAsync(Item(stepKey: step), context);
 
-        result.Outcome.Should().Be(FetchOutcome.Ok);
+        result.OutcomeType.Should().Be(FetchOutcomeType.Ok);
         result.Captures.Should().NotBeEmpty();
         context.Signals.Single().HttpStatus.Should().Be(304);
     }
@@ -332,7 +333,7 @@ public sealed class GenericStepBrokerTests
               ]
             }
             """, endpoint, contentType);
-        var fetcher = new Fetcher(new() { Outcome = FetchOutcome.Ok, Document = document });
+        var fetcher = new Fetcher(new() { OutcomeType = FetchOutcomeType.Ok, Document = document });
         using var provider = new ServiceCollection().AddSingleton<IPageFetcher>(fetcher).AddScfdReaders().BuildServiceProvider();
         using var scope = provider.CreateScope();
         var broker = scope.ServiceProvider.GetServices<IStepBroker>()
@@ -340,7 +341,7 @@ public sealed class GenericStepBrokerTests
 
         var result = await broker.ExecuteAsync(Item(endpoint, stepKey: "detail"), new Context(PostSourceFamily.Feed));
 
-        result.Outcome.Should().Be(FetchOutcome.Ok);
+        result.OutcomeType.Should().Be(FetchOutcomeType.Ok);
         result.IsEnumerationComplete.Should().BeFalse();
         var capture = result.Captures.Should().ContainSingle().Which;
         capture.ExternalKey.Should().Be("17");
@@ -358,15 +359,15 @@ public sealed class GenericStepBrokerTests
     {
         var fetcher = new Fetcher(new()
         {
-            Outcome = FetchOutcome.Ok, IsNotModified = true,
+            OutcomeType = FetchOutcomeType.Ok, IsNotModified = true,
             Document = CaptureReaderTests.Document("<h1>Show</h1>") with { StatusCode = 304 },
         });
         var context = new Context();
 
         StepResult result = await new GenericStepBroker("fixture", "check", fetcher, [new OkOnlyAvailabilityReader()]).ExecuteAsync(Item(), context);
 
-        result.Outcome.Should().Be(FetchOutcome.Ok);
-        result.Links.Should().ContainSingle().Which.Signal.Should().Be(LinkSignal.Present);
+        result.OutcomeType.Should().Be(FetchOutcomeType.Ok);
+        result.Links.Should().ContainSingle().Which.SignalType.Should().Be(LinkSignalType.Present);
         context.Signals.Single().HttpStatus.Should().Be(304);
     }
 
@@ -375,12 +376,12 @@ public sealed class GenericStepBrokerTests
     {
         const string ad = "https://www.olx.uz/d/oz/obyavlenie/desk-IDAb12.html";
         var document = CaptureReaderTests.Document("<html><body><h1>Объявление неактивно</h1></body></html>", ad) with { StatusCode = 304 };
-        var fetcher = new Fetcher(new() { Outcome = FetchOutcome.Ok, IsNotModified = true, Document = document });
+        var fetcher = new Fetcher(new() { OutcomeType = FetchOutcomeType.Ok, IsNotModified = true, Document = document });
 
-        StepResult result = await new GenericStepBroker("olx-uz", "check", fetcher, [new OlxCaptureReader()]).ExecuteAsync(Item(ad, "Ab12"), new Context());
+        StepResult result = await new GenericStepBroker("olx_uz_website", "check", fetcher, [new OlxCaptureReader()]).ExecuteAsync(Item(ad, "Ab12"), new Context());
 
-        result.Outcome.Should().Be(FetchOutcome.Ok);
-        result.Links.Should().ContainSingle().Which.Signal.Should().Be(LinkSignal.StrongNegative);
+        result.OutcomeType.Should().Be(FetchOutcomeType.Ok);
+        result.Links.Should().ContainSingle().Which.SignalType.Should().Be(LinkSignalType.StrongNegative);
     }
 
     private sealed class AvailabilityReader(LinkObservation? observation) : ICaptureReader, ILinkAvailabilityReader
@@ -423,7 +424,7 @@ public sealed class GenericStepBrokerTests
             => throw new InvalidOperationException("An availability check must not create a capture.");
         public Task<LinkObservation?> ReadAvailabilityAsync(FetchedDocument document, string externalKey, CancellationToken cancellationToken = default)
             => Task.FromResult<LinkObservation?>(document.StatusCode == 200
-                ? new LinkObservation { ExternalKey = externalKey, Signal = LinkSignal.Present, Reason = "seen_again", HttpStatus = 200 } : null);
+                ? new LinkObservation { ExternalKey = externalKey, SignalType = LinkSignalType.Present, Reason = "seen_again", HttpStatus = 200 } : null);
     }
 
     private static StepItem Item(string target = "https://example.com/page", string externalKey = "stable-id", string stepKey = "check") => new()
@@ -459,8 +460,8 @@ public sealed class GenericStepBrokerTests
             PostPublisherId = Guid.CreateVersion7(),
             Id = Guid.NewGuid(), Family = family, Handle = "example.com",
             Posture = default, Permission = default,
-            IsAiAllowed = false, RobotsPolicy = RobotsPolicy.Obey,
-            Authority = 50, RetentionClass = "default", CapabilityPolicy = new(), State = default,
+            IsAiAllowed = false, RobotsPolicyType = RobotsPolicyType.Obey,
+            Authority = 50, RetentionClass = "default", CapabilityPolicy = new(), Status = default,
             StateSinceUtc = DateTimeOffset.UnixEpoch, CreatedAtUtc = DateTimeOffset.UnixEpoch,
         };
         public HttpClient Http => throw new InvalidOperationException("The broker must use its policy-aware fetcher.");

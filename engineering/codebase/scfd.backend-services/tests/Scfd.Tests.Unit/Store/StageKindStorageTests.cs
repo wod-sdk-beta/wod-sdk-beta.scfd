@@ -9,14 +9,14 @@ namespace Scfd.Tests.Unit.Store;
 public sealed class StageKindStorageTests
 {
     [Theory]
-    [InlineData(WorkKind.PostPreviewCapture, "post_preview_capture")]
-    [InlineData(WorkKind.PostFollowUpCapture, "post_follow_up_capture")]
-    [InlineData(WorkKind.PostContentProcessing, "post_content_processing")]
-    public void ToText_ShouldNameEachStageInSnakeCase_AndParseItBack(WorkKind kind, string text)
+    [InlineData(WorkType.PostPreviewCapture, "post_preview_capture")]
+    [InlineData(WorkType.PostFollowUpCapture, "post_follow_up_capture")]
+    [InlineData(WorkType.PostContentProcessing, "post_content_processing")]
+    public void ToText_ShouldNameEachStageInSnakeCase_AndParseItBack(WorkType kind, string text)
     {
-        SnakeCaseEnum<WorkKind>.ToText(kind).Should().Be(text);
-        SnakeCaseEnum<WorkKind>.Parse(text).Should().Be(kind);
-        SnakeCaseEnum<WorkKind>.TryParse(text.ToUpperInvariant(), out var parsed).Should().BeTrue();
+        SnakeCaseEnum<WorkType>.ToText(kind).Should().Be(text);
+        SnakeCaseEnum<WorkType>.Parse(text).Should().Be(kind);
+        SnakeCaseEnum<WorkType>.TryParse(text.ToUpperInvariant(), out var parsed).Should().BeTrue();
         parsed.Should().Be(kind);
     }
 
@@ -25,17 +25,17 @@ public sealed class StageKindStorageTests
     [InlineData("harvest")]
     [InlineData("process")]
     public void TryParse_ShouldRefuseTheOldStageNames(string old) =>
-        SnakeCaseEnum<WorkKind>.TryParse(old, out _).Should().BeFalse();
+        SnakeCaseEnum<WorkType>.TryParse(old, out _).Should().BeFalse();
 
     [Fact]
     public void Write_ShouldKeyAStageKindAndPlanInTheCamelCaseTokens035Writes()
     {
-        var plans = new Dictionary<WorkKind, IReadOnlyList<string>>
+        var plans = new Dictionary<WorkType, IReadOnlyList<string>>
         {
-            [WorkKind.PostPreviewCapture] = ["list"], [WorkKind.PostFollowUpCapture] = ["detail"], [WorkKind.PostContentProcessing] = ["process"],
+            [WorkType.PostPreviewCapture] = ["list"], [WorkType.PostFollowUpCapture] = ["detail"], [WorkType.PostContentProcessing] = ["process"],
         };
 
-        var json = StoreJson.Write(new { kind = WorkKind.PostFollowUpCapture, plans });
+        var json = StoreJson.Write(new { kind = WorkType.PostFollowUpCapture, plans });
 
         json.Should().Contain("\"kind\":\"postFollowUpCapture\"").And.Contain("\"postPreviewCapture\":[").And.Contain("\"postFollowUpCapture\":[")
             .And.Contain("\"postContentProcessing\":[");

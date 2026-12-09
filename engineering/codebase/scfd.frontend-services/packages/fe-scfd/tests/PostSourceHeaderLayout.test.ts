@@ -24,8 +24,8 @@ const source = {
   family: 'site',
   handle: 'www.afisha.uz',
   postPublisherId: 'group-1',
-  state: 'healthy',
-  postSourceState: 'active',
+  status: 'healthy',
+  postSourceStatus: 'active',
   sections: [],
   newPostsDaily: [],
 } as unknown as PostSourceOverviewModel;
@@ -269,7 +269,7 @@ describe('source header layout', () => {
     expect(state.classes()).toEqual(expect.arrayContaining(['truncate', 'text-muted-foreground']));
     expect(state.classes().filter((name) => name.includes('hidden'))).toEqual([]);
 
-    const attention = mountHeader({ shown: { state: 'needsAttention' } }).wrapper.get('[data-source-state]');
+    const attention = mountHeader({ shown: { status: 'needsAttention' } }).wrapper.get('[data-source-state]');
     expect(attention.text()).toBe('Website · Needs attention');
     expect(attention.classes()).toContain('text-warning-soft-foreground');
   });
@@ -383,7 +383,7 @@ describe('source header controls', () => {
     await reading().trigger('click');
     expect(session.setPostSourcePaused).toHaveBeenLastCalledWith('source-1', true, { quiet: true });
 
-    await wrapper.setProps({ source: { ...source, postSourceState: 'paused' } as PostSourceOverviewModel });
+    await wrapper.setProps({ source: { ...source, postSourceStatus: 'paused' } as PostSourceOverviewModel });
     expect(reading().attributes('aria-checked')).toBe('false');
     expect(reading().classes()).toContain('text-muted-foreground');
     expect(knobIcons()).toEqual(['lucide-plug-icon', 'lucide-fast-forward-icon']);
@@ -399,7 +399,7 @@ describe('source header controls', () => {
   });
 
   it('disables the reading switch with its reason on a host without source enablement', async () => {
-    const { wrapper, session } = mountHeader({ shown: { postSourceState: undefined } });
+    const { wrapper, session } = mountHeader({ shown: { postSourceStatus: undefined } });
     const reading = strip(wrapper).get('[role="switch"]');
     expect(reading.attributes('disabled')).toBeDefined();
     expect(reading.attributes('data-state')).toBe('disabled');
@@ -413,7 +413,7 @@ describe('source header controls', () => {
 
   it('runs a collection from the run control', async () => {
     const { wrapper, session } = mountHeader({
-      pipelines: [{ id: 'pipeline-1', postSourceId: 'source-1', state: 'active', schedules: [] }],
+      pipelines: [{ id: 'pipeline-1', postSourceId: 'source-1', status: 'active', schedules: [] }],
       shown: { sections: [{ isPaused: false, isCollecting: true }] } as unknown as Partial<PostSourceOverviewModel>,
     });
     const collect = strip(wrapper).get('button[aria-label="Collect now"]');
@@ -453,7 +453,7 @@ describe('source header controls', () => {
       ['on', true],
       ['run now', true],
     ]);
-    await wrapper.setProps({ source: { ...source, postSourceState: 'paused' } as PostSourceOverviewModel });
+    await wrapper.setProps({ source: { ...source, postSourceStatus: 'paused' } as PostSourceOverviewModel });
     expect(words()).toEqual([
       ['off', true],
       ['off', true],
@@ -480,14 +480,14 @@ describe('source header reading health', () => {
     const refusedAt = new Date(now - 20 * 60_000).toISOString();
     const { wrapper } = mountHeader({
       shown: {
-        state: 'needsAttention',
+        status: 'needsAttention',
         health: {
           hostKey: 'www.afisha.uz',
           minDelayMs: 5000,
           pausedUntil,
-          pauseReason: 'rateLimited',
+          pauseReasonType: 'rateLimited',
           consecutiveFailures: 3,
-          lastRefusal: { at: refusedAt, outcome: 'challenge' },
+          lastRefusal: { at: refusedAt, outcomeType: 'challenge' },
         },
       },
     });
@@ -517,9 +517,9 @@ describe('source header reading health', () => {
           hostKey: 'www.afisha.uz',
           minDelayMs: 5000,
           pausedUntil: new Date(now - 60_000).toISOString(),
-          pauseReason: 'rateLimited',
+          pauseReasonType: 'rateLimited',
           consecutiveFailures: 0,
-          lastRefusal: { at: new Date(now - 60 * 60_000).toISOString(), outcome: 'blocked' },
+          lastRefusal: { at: new Date(now - 60 * 60_000).toISOString(), outcomeType: 'blocked' },
         },
       },
     });

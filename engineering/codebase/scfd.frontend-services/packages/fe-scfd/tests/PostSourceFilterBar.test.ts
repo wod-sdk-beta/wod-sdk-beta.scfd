@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { mount, type VueWrapper } from '@vue/test-utils';
 import { defineComponent, h, nextTick, ref } from 'vue';
 import { Tag } from '@wow-two-beta/fe/presentation/display';
-import type { PostSourcePostFacet, PostSourcePostFilters, PostSourcePostSort } from '../src/contracts';
+import type { PostSourcePostFacet, PostSourcePostFilters, PostSourcePostSortType } from '../src/contracts';
 import PostSourceFilterBar from '../src/admin/scfdConsole/PostSourceFilterBar.vue';
 
 const facets: PostSourcePostFacet[] = [
@@ -30,10 +30,10 @@ afterEach(() => {
   window.history.replaceState(null, '', '/');
 });
 
-function render(initial: { search?: string; filters?: PostSourcePostFilters; sort?: PostSourcePostSort } = {}) {
+function render(initial: { search?: string; filters?: PostSourcePostFilters; sort?: PostSourcePostSortType } = {}) {
   const search = ref(initial.search ?? '');
   const filters = ref<PostSourcePostFilters>(initial.filters ?? {});
-  const sort = ref<PostSourcePostSort>(initial.sort ?? 'posted');
+  const sort = ref<PostSourcePostSortType>(initial.sort ?? 'posted');
   const Host = defineComponent(
     () => () =>
       h(PostSourceFilterBar, {
@@ -45,7 +45,7 @@ function render(initial: { search?: string; filters?: PostSourcePostFilters; sor
         filters: filters.value,
         'onUpdate:filters': (value: PostSourcePostFilters) => (filters.value = value),
         sort: sort.value,
-        'onUpdate:sort': (value: PostSourcePostSort) => (sort.value = value),
+        'onUpdate:sort': (value: PostSourcePostSortType) => (sort.value = value),
       }),
   );
   const wrapper = mount(Host, { attachTo: document.body });

@@ -1,6 +1,7 @@
 using AwesomeAssertions;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module.PostExtraction;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
+using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostSources.Enums;
 
 namespace Scfd.Tests.Unit.PostExtraction;
 
@@ -16,8 +17,8 @@ public sealed class PostSectionsTests
         PostPublisherId = Guid.CreateVersion7(),
         Id = Guid.NewGuid(), Family = PostSourceFamily.Site, Handle = "olx.uz",
         Posture = default, Permission = default,
-        IsAiAllowed = true, RobotsPolicy = RobotsPolicy.Obey,
-        Authority = 50, RetentionClass = "default", CapabilityPolicy = new(), State = default,
+        IsAiAllowed = true, RobotsPolicyType = RobotsPolicyType.Obey,
+        Authority = 50, RetentionClass = "default", CapabilityPolicy = new(), Status = default,
         StateSinceUtc = DateTimeOffset.UnixEpoch, CreatedAtUtc = DateTimeOffset.UnixEpoch,
     };
 

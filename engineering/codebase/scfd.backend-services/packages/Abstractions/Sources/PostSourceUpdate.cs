@@ -17,15 +17,15 @@ public sealed record PostSourceUpdate
     public bool? IsAiAllowed { get; init; }
 
     /// <summary>Gets the requested model access mode.</summary>
-    public ModelProcessingMode? ModelProcessing { get; init; }
+    public ModelProcessingModeType? ModelProcessingModeType { get; init; }
 
     /// <summary>Resolves the requested model access from the mode and its boolean alias.</summary>
     /// <returns>The requested mode, if supplied, and whether the two settings disagree.</returns>
-    public (ModelProcessingMode? Mode, bool HasConflict) ResolveModelProcessing() => (ModelProcessing, IsAiAllowed) switch
+    public (ModelProcessingModeType? Mode, bool HasConflict) ResolveModelProcessing() => (ModelProcessingModeType, IsAiAllowed) switch
     {
-        ({ } mode, { } allowed) => (mode, allowed != (mode != ModelProcessingMode.Off)),
+        ({ } mode, { } allowed) => (mode, allowed != (mode != global::WoW.Two.Sdk.Beta.Be.Scfd.Sources.ModelProcessingModeType.Off)),
         ({ } mode, null) => (mode, false),
-        (null, { } allowed) => (allowed ? ModelProcessingMode.Auto : ModelProcessingMode.Off, false),
+        (null, { } allowed) => (allowed ? global::WoW.Two.Sdk.Beta.Be.Scfd.Sources.ModelProcessingModeType.Auto : global::WoW.Two.Sdk.Beta.Be.Scfd.Sources.ModelProcessingModeType.Off, false),
         _ => (null, false),
     };
 }

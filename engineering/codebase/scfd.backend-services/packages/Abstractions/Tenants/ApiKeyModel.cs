@@ -18,10 +18,10 @@ public sealed record ApiKeyModel
     public required string Prefix { get; init; }
 
     /// <summary>Gets the scopes the key grants.</summary>
-    public required IReadOnlyList<ApiKeyScope> Scopes { get; init; }
+    public required IReadOnlyList<ApiKeyScopeType> Scopes { get; init; }
 
     /// <summary>Gets whether the key still authenticates.</summary>
-    public required ApiKeyState State { get; init; }
+    public required ApiKeyStatus Status { get; init; }
 
     /// <summary>Gets when the key was issued (UTC).</summary>
     public required DateTimeOffset CreatedAtUtc { get; init; }

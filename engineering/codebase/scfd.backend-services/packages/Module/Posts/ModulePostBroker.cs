@@ -40,7 +40,7 @@ internal sealed partial class ModulePostBroker(
     {
         if (capture is null || envelope?.Extraction is null || capture.ContentProjection is null)
             return Invalid<CaptureSaveResult>("A capture and an envelope with its extraction stamp are required.");
-        if (string.IsNullOrWhiteSpace(capture.ExternalKey) || !IsWebUrl(capture.Url) || !IsWebUrl(capture.RequestUrl) || !IsWebUrl(capture.FinalUrl) || !Enum.IsDefined(capture.Role))
+        if (string.IsNullOrWhiteSpace(capture.ExternalKey) || !IsWebUrl(capture.Url) || !IsWebUrl(capture.RequestUrl) || !IsWebUrl(capture.FinalUrl) || !Enum.IsDefined(capture.RoleType))
             return Invalid<CaptureSaveResult>("A capture requires a source-local key and absolute HTTP(S) URLs.");
         if (capture.CapturedAtUtc.Offset != TimeSpan.Zero)
             return Invalid<CaptureSaveResult>("CapturedAtUtc must use UTC.");
@@ -76,11 +76,11 @@ internal sealed partial class ModulePostBroker(
             var linkId = Guid.CreateVersion7(now);
             await PostgresLinkRepository.InsertAsync(connection, transaction, linkId, postSourceId, postId.Value, capture, UrlKey(capture), now, cancellationToken);
             await PostgresLinkRepository.InsertScheduleAsync(connection, transaction, linkId, capture.CapturedAtUtc, cancellationToken);
-            link = new CapturedLinkModel { Id = linkId, PostId = postId.Value, State = LinkState.Live, StateSinceUtc = now };
+            link = new CapturedLinkModel { Id = linkId, PostId = postId.Value, Status = LinkStatus.Live, StateSinceUtc = now };
         }
 
         if ((link.CapturedAtUtc is { } latest && capture.CapturedAtUtc < latest)
-            || (link.State is LinkState.Suspect or LinkState.Gone && capture.CapturedAtUtc <= link.StateSinceUtc))
+            || (link.Status is LinkStatus.Suspect or LinkStatus.Gone && capture.CapturedAtUtc <= link.StateSinceUtc))
         {
             var newer = (await PostgresPostRepository.ReadPostAsync(listingMaps, connection, transaction, link.PostId, cancellationToken))!;
             await transaction.CommitAsync(cancellationToken);
@@ -89,7 +89,7 @@ internal sealed partial class ModulePostBroker(
         }
 
         var changed = link.Hash is null || !link.Hash.AsSpan().SequenceEqual(contentHash);
-        var restored = link.State is not LinkState.Live and not LinkState.Relisted && capture.CapturedAtUtc > link.StateSinceUtc;
+        var restored = link.Status is not LinkStatus.Live and not LinkStatus.Relisted && capture.CapturedAtUtc > link.StateSinceUtc;
         Guid? captureId = null;
         if (changed)
         {
@@ -103,7 +103,7 @@ internal sealed partial class ModulePostBroker(
 
         await PostgresLinkRepository.TouchScheduleAsync(connection, transaction, link.Id, capture.CapturedAtUtc, cancellationToken);
         if (restored)
-            await PostgresLinkRepository.SetStateAsync(connection, transaction, link.Id, link.State, LinkState.Relisted, "seen_again", runId, now, cancellationToken);
+            await PostgresLinkRepository.SetStateAsync(connection, transaction, link.Id, link.Status, LinkStatus.Relisted, "seen_again", runId, now, cancellationToken);
 
         if (changed || restored || newLink)
         {
@@ -135,7 +135,7 @@ internal sealed partial class ModulePostBroker(
     private static bool IsWebUrl(string value) => Uri.TryCreate(value, UriKind.Absolute, out var uri) && uri.Scheme is "http" or "https" && string.IsNullOrEmpty(uri.UserInfo);
     private static string NormalizeUrl(string value) => new UriBuilder(value) { Fragment = string.Empty }.Uri.AbsoluteUri;
     private static byte[] UrlKey(Capture capture) => MD5.HashData(Encoding.UTF8.GetBytes(NormalizeUrl(capture.Url)));
-    private static string Kind(PostEnvelope value) => value.Kind?.ToString().ToLowerInvariant() ?? "unknown";
+    private static string Kind(PostEnvelope value) => value.Type?.ToString().ToLowerInvariant() ?? "unknown";
     private static Result<T> Invalid<T>(string message) where T : notnull => Result<T>.Fail(AppErrorFactory.Validation(message));
     private static Result<T> Missing<T>(string message) where T : notnull => Result<T>.Fail(AppErrorFactory.NotFound(message));
     private static Result<T> Conflict<T>(string message) where T : notnull => Result<T>.Fail(AppErrorFactory.Conflict(message));

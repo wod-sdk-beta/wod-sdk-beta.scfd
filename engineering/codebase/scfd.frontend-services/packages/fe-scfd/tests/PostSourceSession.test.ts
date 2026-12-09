@@ -17,18 +17,18 @@ async function fixture(legacy = false) {
     if (fail.has(path)) return Response.json({ title: 'Temporarily unavailable' }, { status: 503 });
     if (method === 'PUT' && path === '/api/post-sources/source') {
       state = JSON.parse(String(init?.body)).isPaused ? 'paused' : 'active';
-      return Response.json({ data: { id: 'source', state } });
+      return Response.json({ data: { id: 'source', status: state } });
     }
     if (method === 'POST' && path === '/api/runs')
       return Response.json({ data: { id: 'new-run', status: 'queued', queuedAtUtc: '2026-11-17T00:00:00Z' } });
-    const source = { id: 'source', state, permission: 'open', family: 'site', handle: 'example.test' };
+    const source = { id: 'source', status: state, permission: 'open', family: 'site', handle: 'example.test' };
     const data =
       path === '/api/post-sources'
         ? [source]
         : path === '/api/pipelines'
           ? [
-              { id: 'pipeline', postSourceId: 'source', state: 'active', scope: {}, schedules: [] },
-              { id: 'paused', postSourceId: 'source', state: 'paused', scope: {}, schedules: [] },
+              { id: 'pipeline', postSourceId: 'source', status: 'active', scope: {}, schedules: [] },
+              { id: 'paused', postSourceId: 'source', status: 'paused', scope: {}, schedules: [] },
             ]
           : path === '/api/post-sources/overview'
             ? [
@@ -37,8 +37,8 @@ async function fixture(legacy = false) {
                   name: 'Example',
                   family: 'site',
                   handle: 'example.test',
-                  ...(legacy ? {} : { postSourceState: state }),
-                  state: 'healthy',
+                  ...(legacy ? {} : { postSourceStatus: state }),
+                  status: 'healthy',
                   newPostsDaily: [],
                   health: {},
                   sections: [
@@ -46,7 +46,7 @@ async function fixture(legacy = false) {
                       pipelineId: 'pipeline',
                       isCollecting: false,
                       isPaused: false,
-                      postFollowUpCaptureKind: 'postPreviewCapture',
+                      postFollowUpCaptureType: 'postPreviewCapture',
                     },
                     { pipelineId: 'paused', isCollecting: false, isPaused: true },
                   ],
@@ -55,8 +55,8 @@ async function fixture(legacy = false) {
             : path.endsWith('/capabilities')
               ? {
                   postSourceId: 'source',
-                  workKinds: ['postPreviewCapture'],
-                  configuration: { displayName: 'Example', readiness: 'ready', scopeSchema: {} },
+                  workTypes: ['postPreviewCapture'],
+                  configuration: { displayName: 'Example', readinessType: 'ready', scopeSchema: {} },
                 }
               : path === '/api/runs'
                 ? [{ id: 'run', pipelineId: 'pipeline', status: 'completed', queuedAtUtc: '2026-11-17T00:00:00Z' }]
@@ -105,7 +105,7 @@ describe('source session recovery and master control', () => {
     fail.add('/api/post-sources/source/capabilities');
     await session.retryCapabilities('source');
     expect(session.capabilityErrors.value['source']).toBeTruthy();
-    expect(session.capabilities.value['source']?.configuration.readiness).toBe('ready');
+    expect(session.capabilities.value['source']?.configuration.readinessType).toBe('ready');
     fail.clear();
     await session.retryCapabilities('source');
     expect(session.capabilityErrors.value['source']).toBe('');
@@ -114,10 +114,10 @@ describe('source session recovery and master control', () => {
   it('changes the source gate in one write without altering individually paused sections', async () => {
     const { session, fetch } = await fixture();
     expect(await session.setPostSourcePaused('source', true)).toBe(true);
-    expect(session.postSourceOf('source')?.state).toBe('paused');
+    expect(session.postSourceOf('source')?.status).toBe('paused');
     expect(await session.collectNow('source')).toBe(false);
     expect(await session.setPostSourcePaused('source', false)).toBe(true);
-    expect(session.pipelineOf('paused')?.state).toBe('paused');
+    expect(session.pipelineOf('paused')?.status).toBe('paused');
     const writes = fetch.mock.calls.filter(([, init]) => init?.method === 'PUT' || init?.method === 'POST');
     expect(writes.map(([url]) => new URL(String(url), 'https://example.test').pathname)).toEqual([
       '/api/post-sources/source',
@@ -132,7 +132,7 @@ describe('source session recovery and master control', () => {
     expect(writes).toHaveLength(1);
     expect(JSON.parse(String(writes[0]![1]?.body))).toMatchObject({
       pipelineId: 'pipeline',
-      kind: 'postPreviewCapture',
+      type: 'postPreviewCapture',
     });
   });
 
@@ -141,7 +141,7 @@ describe('source session recovery and master control', () => {
     fail.add('/api/post-sources/overview');
     expect(await session.setPostSourcePaused('source', true)).toBe(true);
     expect(session.overviewState.value).toBe('stale');
-    expect(session.overviewOf('source')?.postSourceState).toBe('paused');
+    expect(session.overviewOf('source')?.postSourceStatus).toBe('paused');
     expect(session.overviewOf('source')?.permission).toBe('open');
     expect(session.overviewOf('source')?.sections).toHaveLength(2);
   });

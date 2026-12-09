@@ -74,7 +74,7 @@ internal static class PostgresEventMatchRepository
                   ON p.id=b.post_id
                 WHERE b.subject_id=q.id AND b.post_id<>@post
                   AND p.merged_into IS NULL AND p.purged_at IS NULL
-                ORDER BY (b.role='announcement') DESC,b.created_at DESC,b.post_id LIMIT 1)
+                ORDER BY (b.role_type='announcement') DESC,b.created_at DESC,b.post_id LIMIT 1)
             FROM ranked q WHERE q.name_score>=.45 OR (q.exact_dates AND (q.same_venue OR q.same_organizer)) OR q.same_registration
             ORDER BY COALESCE(q.same_registration,false) DESC,(q.name_score>=.9) DESC,
                 COALESCE((q.exact_dates AND (q.same_venue OR q.same_organizer)),false) DESC,

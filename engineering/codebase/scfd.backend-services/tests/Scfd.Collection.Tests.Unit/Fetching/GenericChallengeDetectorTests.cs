@@ -10,18 +10,18 @@ namespace Scfd.Collection.Tests.Unit.Fetching;
 public sealed class GenericChallengeDetectorTests
 {
     [Theory]
-    [InlineData(403, "<html>Access denied</html>", FetchOutcome.Blocked, null)]
-    [InlineData(200, "<html>Just a moment... /cdn-cgi/challenge-platform/</html>", FetchOutcome.Challenge, ChallengeKind.JsInterstitial)]
-    [InlineData(200, "<html>Verify you are human <div class='g-recaptcha'></div></html>", FetchOutcome.Challenge, ChallengeKind.CaptchaRecaptcha)]
-    [InlineData(200, "<html>You are now in line</html>", FetchOutcome.WaitingRoom, ChallengeKind.WaitingRoom)]
-    [InlineData(200, "<html>Sign in to continue</html>", FetchOutcome.LoginRequired, ChallengeKind.LoginWall)]
-    [InlineData(429, "<html>captcha</html>", FetchOutcome.RateLimited, null)]
-    public void Detect_ShouldClassifyRefusals(int status, string body, FetchOutcome outcome, ChallengeKind? kind)
+    [InlineData(403, "<html>Access denied</html>", FetchOutcomeType.Blocked, null)]
+    [InlineData(200, "<html>Just a moment... /cdn-cgi/challenge-platform/</html>", FetchOutcomeType.Challenge, ChallengeType.JsInterstitial)]
+    [InlineData(200, "<html>Verify you are human <div class='g-recaptcha'></div></html>", FetchOutcomeType.Challenge, ChallengeType.CaptchaRecaptcha)]
+    [InlineData(200, "<html>You are now in line</html>", FetchOutcomeType.WaitingRoom, ChallengeType.WaitingRoom)]
+    [InlineData(200, "<html>Sign in to continue</html>", FetchOutcomeType.LoginRequired, ChallengeType.LoginWall)]
+    [InlineData(429, "<html>captcha</html>", FetchOutcomeType.RateLimited, null)]
+    public void Detect_ShouldClassifyRefusals(int status, string body, FetchOutcomeType outcome, ChallengeType? kind)
     {
         var clock = new FetchTestHost.TestClock();
         var verdict = new GenericChallengeDetector(clock).Detect(Probe(status, body));
-        verdict!.Outcome.Should().Be(outcome);
-        verdict.Kind.Should().Be(kind);
+        verdict!.OutcomeType.Should().Be(outcome);
+        verdict.Type.Should().Be(kind);
     }
 
     [Fact]
@@ -39,7 +39,7 @@ public sealed class GenericChallengeDetectorTests
         {
             Headers = [new("Retry-After", clock.Now.AddMinutes(10).ToString("r"))]
         });
-        verdict!.Outcome.Should().Be(FetchOutcome.RateLimited);
+        verdict!.OutcomeType.Should().Be(FetchOutcomeType.RateLimited);
         verdict.RetryAfter.Should().Be(TimeSpan.FromMinutes(10));
     }
 

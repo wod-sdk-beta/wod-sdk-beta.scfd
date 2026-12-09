@@ -6,7 +6,7 @@ import PipelineStageSettings from '../src/admin/scfdConsole/PipelineStageSetting
 import ChoicePicker from '../src/admin/scfdConsole/ChoicePicker.vue';
 import PostSourceSettingsTab from '../src/admin/scfdConsole/PostSourceSettingsTab.vue';
 import type {
-  ModelProcessingMode,
+  ModelProcessingModeType,
   PipelineStageModel,
   PipelineStageOptions,
   PostSourceOverviewModel,
@@ -18,7 +18,7 @@ vi.mock('../src/admin/scfdConsole/ScfdConsole', () => ({ useScfdConsole: () => s
 
 const wrappers: VueWrapper[] = [];
 const isAiAllowed = ref<boolean>();
-const modelProcessing = ref<ModelProcessingMode>();
+const modelProcessing = ref<ModelProcessingModeType>();
 const hasPostSourceScope = ref(true);
 const saveStage = vi.fn(async () => ({ ok: true, value: true }));
 const source: PostSourceOverviewModel = {
@@ -26,8 +26,8 @@ const source: PostSourceOverviewModel = {
   name: 'OLX Uzbekistan',
   handle: 'www.olx.uz',
   family: 'site',
-  state: 'healthy',
-  postSourceState: 'active',
+  status: 'healthy',
+  postSourceStatus: 'active',
   newPostsDaily: [],
   sections: [],
   health: { hostKey: 'www.olx.uz', minDelayMs: 5000, consecutiveFailures: 0 },
@@ -49,10 +49,15 @@ beforeEach(() => {
     pipelines: ref([]),
     sectionsOf: () => [],
     canCapture: () => false,
-    postSourceOf: () => ({ isAiAllowed: isAiAllowed.value, modelProcessing: modelProcessing.value, state: 'active' }),
+    postSourceOf: () => ({
+      isAiAllowed: isAiAllowed.value,
+      modelProcessingModeType: modelProcessing.value,
+      status: 'active',
+    }),
     updatePostSource: vi.fn(async (_postSourceId: string, update: PostSourceUpdate) => {
-      modelProcessing.value = update.modelProcessing;
-      isAiAllowed.value = update.modelProcessing === undefined ? undefined : update.modelProcessing !== 'off';
+      modelProcessing.value = update.modelProcessingModeType;
+      isAiAllowed.value =
+        update.modelProcessingModeType === undefined ? undefined : update.modelProcessingModeType !== 'off';
       return true;
     }),
   } as unknown as ScfdConsole;
@@ -63,7 +68,7 @@ async function openProcessSettings(
   processorLabels: Readonly<Record<string, string>> = { 'rental-terms@2': 'Extract OLX rental terms' },
 ) {
   const stage: PipelineStageModel = {
-    kind: 'postContentProcessing',
+    type: 'postContentProcessing',
     isAvailable: true,
     options,
     runs: [],
@@ -182,13 +187,13 @@ describe('source model processing settings', () => {
 
     picker(settings).vm.$emit('update:modelValue', 'manual');
     await flushPromises();
-    expect(session.updatePostSource).toHaveBeenNthCalledWith(1, 'olx', { modelProcessing: 'manual' });
+    expect(session.updatePostSource).toHaveBeenNthCalledWith(1, 'olx', { modelProcessingModeType: 'manual' });
     expect(shown(settings).modelValue).toBe('manual');
     expect(settings.text()).toContain('operator runs that name its posts or list this source');
 
     picker(settings).vm.$emit('update:modelValue', 'auto');
     await flushPromises();
-    expect(session.updatePostSource).toHaveBeenNthCalledWith(2, 'olx', { modelProcessing: 'auto' });
+    expect(session.updatePostSource).toHaveBeenNthCalledWith(2, 'olx', { modelProcessingModeType: 'auto' });
     expect(shown(settings).modelValue).toBe('auto');
   });
 

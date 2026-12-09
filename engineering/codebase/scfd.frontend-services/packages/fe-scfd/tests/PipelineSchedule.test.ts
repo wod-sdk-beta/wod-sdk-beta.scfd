@@ -14,7 +14,7 @@ import {
   walkWords,
 } from '../src/admin/scfdConsole/PipelineSchedule';
 import { clockOf } from '../src/admin/scfdConsole/PostSourceWords';
-import { FetchOutcome } from '../src/contracts';
+import { FetchOutcomeType } from '../src/contracts';
 
 describe('pipeline calendar schedules', () => {
   it('keeps the selected weekdays and local run time through a round trip', () => {
@@ -31,8 +31,8 @@ describe('pipeline calendar schedules', () => {
     expect(
       scheduleWords({
         id: 'schedule',
-        kind: 'postPreviewCapture',
-        mode: 'cron',
+        type: 'postPreviewCapture',
+        modeType: 'cron',
         cron: calendarCron(calendar)!,
         timeZone: 'Asia/Tashkent',
         isEnabled: false,
@@ -44,7 +44,7 @@ describe('pipeline calendar schedules', () => {
 });
 
 describe('a pipeline turned off after failed runs', () => {
-  const autoOff = { atUtc: '2026-11-18T09:30:00Z', runId: 'run', failures: 10, reason: FetchOutcome.Blocked };
+  const autoOff = { atUtc: '2026-11-18T09:30:00Z', runId: 'run', failures: 10, reasonType: FetchOutcomeType.Blocked };
 
   it('says how many failed runs it took and what the last one ended on', () => {
     expect(autoOffWords(autoOff)).toEqual({
@@ -54,7 +54,7 @@ describe('a pipeline turned off after failed runs', () => {
   });
 
   it('reads a single failure in the singular and an outcome with its underscores as words', () => {
-    const words = autoOffWords({ ...autoOff, failures: 1, reason: FetchOutcome.RateLimited });
+    const words = autoOffWords({ ...autoOff, failures: 1, reasonType: FetchOutcomeType.RateLimited });
     expect(words.words).toBe('Turned off after 1 failed run');
     expect(words.detail).toMatch(/^Last run ended rate limited · /);
   });
@@ -64,10 +64,16 @@ describe('a stage tuned for fast, small requests', () => {
   const row = { id: 'schedule', timeZone: 'Asia/Tashkent', isEnabled: true, stage: { batchSize: 50 } } as const;
 
   it('reads a sub-minute interval in seconds and the others as before', () => {
-    expect(scheduleWords({ ...row, kind: 'postFollowUpCapture', mode: 'interval', every: 'PT15S' })).toBe('Every 15 s');
-    expect(scheduleWords({ ...row, kind: 'postFollowUpCapture', mode: 'interval', every: 'PT45S' })).toBe('Every 45 s');
-    expect(scheduleWords({ ...row, kind: 'postPreviewCapture', mode: 'interval', every: 'PT5M' })).toBe('Every 5 min');
-    expect(scheduleWords({ ...row, kind: 'postPreviewCapture', mode: 'interval', every: 'PT6H' })).toBe(
+    expect(scheduleWords({ ...row, type: 'postFollowUpCapture', modeType: 'interval', every: 'PT15S' })).toBe(
+      'Every 15 s',
+    );
+    expect(scheduleWords({ ...row, type: 'postFollowUpCapture', modeType: 'interval', every: 'PT45S' })).toBe(
+      'Every 45 s',
+    );
+    expect(scheduleWords({ ...row, type: 'postPreviewCapture', modeType: 'interval', every: 'PT5M' })).toBe(
+      'Every 5 min',
+    );
+    expect(scheduleWords({ ...row, type: 'postPreviewCapture', modeType: 'interval', every: 'PT6H' })).toBe(
       'Every 6 hours',
     );
   });

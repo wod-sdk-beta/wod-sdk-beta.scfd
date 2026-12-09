@@ -10,7 +10,7 @@ public sealed record PostTag
     public double? Score { get; init; }
 
     /// <summary>Gets the tier that set the tag.</summary>
-    public required ExtractionTier Tier { get; init; }
+    public required ExtractionTierLevel TierLevel { get; init; }
 
     /// <summary>Gets the version of the rule or model that set it.</summary>
     public string? Version { get; init; }

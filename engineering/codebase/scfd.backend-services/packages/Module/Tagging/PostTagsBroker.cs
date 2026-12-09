@@ -40,7 +40,7 @@ internal sealed class PostTagsBroker(
     {
         if (services.GetService<IAiRunner>() is null)
             return Result<PostTagsRunModel>.Fail(AppErrorFactory.Conflict("The shared AI runner is not composed in this host."));
-        if (await budget.ReadAsync(cancellationToken) is { State: BudgetState.Hard } exhausted)
+        if (await budget.ReadAsync(cancellationToken) is { Status: BudgetStatus.Hard } exhausted)
             return Result<PostTagsRunModel>.Fail(AppErrorFactory.Conflict(exhausted.RefusalMessage()));
 
         var subject = await PostgresPostTagsRepository.ReadSubjectAsync(dataSource, listingMaps, postId, cancellationToken);
@@ -113,7 +113,7 @@ internal sealed class PostTagsBroker(
     public async Task<int> ProcessDueAsync(CancellationToken cancellationToken = default)
     {
         // At the spend limit nothing is claimed: the rows stay queued with their leases untouched until the window resets.
-        if (await budget.ReadAsync(cancellationToken) is { State: BudgetState.Hard })
+        if (await budget.ReadAsync(cancellationToken) is { Status: BudgetStatus.Hard })
             return 0;
 
         var settings = options.Value;
@@ -182,22 +182,22 @@ internal sealed class PostTagsBroker(
     private async Task<CallResult> CallAsync(PostTagsSubject subject, CancellationToken ct)
     {
         if (services.GetService<IAiRunner>() is not { } runner || services.GetService<IPromptsBroker>() is not { } prompts)
-            return CallResult.Unavailable(AiFailureReason.AiUnavailable);
+            return CallResult.Unavailable(AiFailureReasonType.AiUnavailable);
 
         var settings = options.Value;
 
         if (settings.Models.Length == 0)
-            return CallResult.Unavailable(AiFailureReason.NoModel);
+            return CallResult.Unavailable(AiFailureReasonType.NoModel);
 
         // The guard may have turned hard since the batch was claimed; a soft one keeps only the last route.
         var spend = await budget.ReadAsync(ct);
 
-        if (spend.State == BudgetState.Hard)
-            return CallResult.Unavailable(AiFailureReason.BudgetExhausted);
+        if (spend.Status == BudgetStatus.Hard)
+            return CallResult.Unavailable(AiFailureReasonType.BudgetExhausted);
         if (await prompts.GetUseCaseAsync(PostTagsConstants.UseCase, ct) is not Result<UseCaseModel>.Success { Value: var useCase })
-            return CallResult.Unavailable(AiFailureReason.UseCaseMissing);
+            return CallResult.Unavailable(AiFailureReasonType.UseCaseMissing);
         if (!IsCompatible(useCase))
-            return CallResult.Unavailable(AiFailureReason.UseCaseIncompatible);
+            return CallResult.Unavailable(AiFailureReasonType.UseCaseIncompatible);
 
         taxonomy ??= await PostgresPostTagsRepository.ReadTaxonomyAsync(dataSource, ct);
         var post = subject.Post;
@@ -214,17 +214,17 @@ internal sealed class PostTagsBroker(
         }, ct);
 
         if (response is not Result<AiRunModel>.Success { Value: var run })
-            return CallResult.Unavailable(AiFailureReason.PromptUnavailable);
+            return CallResult.Unavailable(AiFailureReasonType.PromptUnavailable);
         if (run.Outcome != AiOutcome.Succeeded)
         {
             var reason = AiFailureReasons.Of(run);
-            return new(reason is AiFailureReason.NotConfigured or AiFailureReason.Unauthorized ? ExtractionStatus.Unavailable : ExtractionStatus.Failed,
+            return new(reason is AiFailureReasonType.NotConfigured or AiFailureReasonType.Unauthorized ? ExtractionStatus.Unavailable : ExtractionStatus.Failed,
                 AiFailureReasons.Text(reason), run, null);
         }
 
         return PostTagsDefinition.Parse(run.Output) is { } answer
             ? new(ExtractionStatus.Done, null, run, PostTagsValidation.Validate(answer, taxonomy.Value.Keys))
-            : new(ExtractionStatus.Failed, AiFailureReasons.Text(AiFailureReason.AnswerInvalid), run, null);
+            : new(ExtractionStatus.Failed, AiFailureReasons.Text(AiFailureReasonType.AnswerInvalid), run, null);
     }
 
     /// <summary>Whether the registered use case keeps versions and outputs and answers with the code's schema.</summary>
@@ -248,6 +248,6 @@ internal sealed class PostTagsBroker(
 
     private sealed record CallResult(ExtractionStatus Status, string? Reason, AiRunModel? Run, ValidatedPostTags? Tags)
     {
-        internal static CallResult Unavailable(AiFailureReason reason) => new(ExtractionStatus.Unavailable, AiFailureReasons.Text(reason), null, null);
+        internal static CallResult Unavailable(AiFailureReasonType reason) => new(ExtractionStatus.Unavailable, AiFailureReasons.Text(reason), null, null);
     }
 }

@@ -19,7 +19,7 @@ public sealed class ChallengeDetectorCompositionTests
 
         ChallengeVerdict? verdict = provider.GetRequiredService<IChallengeDetector>().Detect(Probe(200, Denied));
 
-        verdict!.Outcome.Should().Be(FetchOutcome.Challenge);
+        verdict!.OutcomeType.Should().Be(FetchOutcomeType.Challenge);
         verdict.DetectorKey.Should().Be("test-host");
         new GenericChallengeDetector(TimeProvider.System).Detect(Probe(200, Denied)).Should().BeNull();
     }
@@ -31,7 +31,7 @@ public sealed class ChallengeDetectorCompositionTests
 
         ChallengeVerdict? verdict = provider.GetRequiredService<IChallengeDetector>().Detect(Probe(429, Denied));
 
-        verdict!.Outcome.Should().Be(FetchOutcome.RateLimited);
+        verdict!.OutcomeType.Should().Be(FetchOutcomeType.RateLimited);
         verdict.DetectorKey.Should().Be("generic");
     }
 
@@ -88,11 +88,11 @@ public sealed class ChallengeDetectorCompositionTests
         var host = new FetchTestHost { Challenges = provider.GetRequiredService<IChallengeDetector>() };
         host.Transport.Responses.Enqueue(FetchTestHost.Response(body: Denied));
 
-        FetchResponse response = await host.Fetcher.FetchAsync(new FetchRequest { Uri = new Uri("https://example.com/ad/1"), RobotsPolicy = RobotsPolicy.Ignore });
+        FetchResponse response = await host.Fetcher.FetchAsync(new FetchRequest { Uri = new Uri("https://example.com/ad/1"), RobotsPolicyType = RobotsPolicyType.Ignore });
 
-        response.Outcome.Should().Be(FetchOutcome.Challenge);
-        response.Challenge.Should().Be(ChallengeKind.CaptchaOther);
-        host.Hosts.State.PauseReason.Should().Be(nameof(FetchOutcome.Challenge));
+        response.OutcomeType.Should().Be(FetchOutcomeType.Challenge);
+        response.ChallengeType.Should().Be(ChallengeType.CaptchaOther);
+        host.Hosts.State.PauseReason.Should().Be(nameof(FetchOutcomeType.Challenge));
         host.Hosts.State.PausedUntil.Should().BeAfter(host.Clock.Now);
     }
 
@@ -115,7 +115,7 @@ public sealed class ChallengeDetectorCompositionTests
 
         public ChallengeVerdict? Detect(ChallengeProbe probe) =>
             probe.FinalUri.IdnHost == "example.com" && probe.Body.Contains("<title>Access denied</title>", StringComparison.Ordinal)
-                ? new() { Outcome = FetchOutcome.Challenge, Kind = ChallengeKind.CaptchaOther, DetectorKey = Key, Evidence = "test_title" }
+                ? new() { OutcomeType = FetchOutcomeType.Challenge, Type = ChallengeType.CaptchaOther, DetectorKey = Key, Evidence = "test_title" }
                 : null;
     }
 

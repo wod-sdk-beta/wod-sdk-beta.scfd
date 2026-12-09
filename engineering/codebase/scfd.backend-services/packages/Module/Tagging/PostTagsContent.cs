@@ -66,10 +66,10 @@ internal static class PostTagsContent
     /// estimated stays out, so no prompt reads a model's own estimate as the post's.</summary>
     internal static string Dates(IReadOnlyList<PostDate> dates)
     {
-        var stated = dates.Where(date => date.Certainty != DateCertainty.Estimated).Take(MaxDates).ToArray();
+        var stated = dates.Where(date => date.CertaintyType != DateCertaintyType.Estimated).Take(MaxDates).ToArray();
         return stated.Length == 0 ? "none"
             : string.Join("; ", stated.Select(date =>
-                $"{date.Role.ToString().ToLowerInvariant()}: {date.Value}{(date.End is { Length: > 0 } end ? " – " + end : "")}"));
+                $"{date.RoleType.ToString().ToLowerInvariant()}: {date.Value}{(date.End is { Length: > 0 } end ? " – " + end : "")}"));
     }
 
     /// <summary>Renders where the post is about from its location mentions.</summary>

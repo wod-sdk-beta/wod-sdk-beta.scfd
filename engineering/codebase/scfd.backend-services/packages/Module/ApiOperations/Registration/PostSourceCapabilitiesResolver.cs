@@ -16,7 +16,7 @@ public sealed class PostSourceCapabilitiesResolver(IEnumerable<ISourceAdapter> a
             : new()
             {
                 DisplayName = adapter?.Key ?? "No installed adapter",
-                Readiness = adapter is null ? PostSourceReadiness.Unavailable : PostSourceReadiness.Ready,
+                ReadinessType = adapter is null ? PostSourceReadinessType.Unavailable : PostSourceReadinessType.Ready,
                 Message = adapter is null ? "This runtime has no adapter for this source family." : "Remote access is checked during execution.",
                 ScopeSchema = PostSourceScopeSchemas.WebUrl("Use a URL on the registered source host, including its filters.", false),
             };
@@ -24,7 +24,7 @@ public sealed class PostSourceCapabilitiesResolver(IEnumerable<ISourceAdapter> a
         {
             PostSourceId = source.Id,
             AdapterKey = adapter?.Key,
-            WorkKinds = adapter?.Describe(source).Plans.Where(plan => plan.Value.Count > 0).Select(plan => plan.Key).Order().ToArray() ?? [],
+            WorkTypes = adapter?.Describe(source).Plans.Where(plan => plan.Value.Count > 0).Select(plan => plan.Key).Order().ToArray() ?? [],
             Configuration = configuration,
         };
     }

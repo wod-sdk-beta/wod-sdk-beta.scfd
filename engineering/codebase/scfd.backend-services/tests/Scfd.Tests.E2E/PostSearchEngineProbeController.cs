@@ -30,7 +30,7 @@ public sealed class PostSearchEngineProbeController(ISender sender, CallerResolv
             Request.Query["dateFilter.type"].Count > 1 ||
             Request.Query["dateFilter.start"].Count > 1 ||
             Request.Query["dateFilter.end"].Count > 1,
-            kind: parameters.Kind);
+            kind: parameters.Type);
 
         var result = await sender.SendAsync(query, ct);
 
@@ -43,6 +43,6 @@ public sealed class PostSearchEngineProbeController(ISender sender, CallerResolv
     public sealed class ProbeSearchParameters : PostSearchParameters
     {
         /// <summary>Gets or sets a generic post kind.</summary>
-        public PostSearchKind? Kind { get; set; }
+        public PostSearchType? Type { get; set; }
     }
 }

@@ -4,6 +4,7 @@ using WoW.Two.Sdk.Beta.Be.Foundation.Results;
 using WoW.Two.Sdk.Beta.Be.Scfd.Pipelines;
 using WoW.Two.Sdk.Beta.Be.Scfd.Registration;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
+using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostSources.Enums;
 using WoW.Two.Sdk.Beta.Be.Scfd.Steps;
 
 namespace WoW.Two.Sdk.Beta.Be.ScfdAdapters.Instagram;
@@ -20,7 +21,7 @@ public sealed class InstagramSourceAdapter(IOptions<InstagramOptions>? options =
         return new()
         {
             DisplayName = "Instagram professional publishers",
-            Readiness = configured ? PostSourceReadiness.Ready : PostSourceReadiness.ConfigurationRequired,
+            ReadinessType = configured ? PostSourceReadinessType.Ready : PostSourceReadinessType.ConfigurationRequired,
             Message = configured ? "Local API configuration is present; publisher access is checked during execution."
                 : "Configure the Meta token, professional account ID, API version and a request budget from 1 to 720 per hour.",
             ScopeSchema = JsonSerializer.SerializeToElement(new
@@ -57,8 +58,8 @@ public sealed class InstagramSourceAdapter(IOptions<InstagramOptions>? options =
     }
 
     /// <inheritdoc />
-    public PipelineLimits ResolveRunLimits(PostSourceModel source, PipelineLimits limits, WorkKind kind) =>
-        kind is WorkKind.Capture or WorkKind.Sweep ? limits with
+    public PipelineLimits ResolveRunLimits(PostSourceModel source, PipelineLimits limits, WorkType kind) =>
+        kind is WorkType.Capture or WorkType.Sweep ? limits with
         {
             MaxItems = InstagramCollectionLimits.PostsPerRun(limits),
             PageSize = InstagramCollectionLimits.RequestSize, MaxPages = InstagramCollectionLimits.MaximumPages,
@@ -80,12 +81,12 @@ public sealed class InstagramSourceAdapter(IOptions<InstagramOptions>? options =
         HostKey = InstagramPublishers.IsLegacyDomain(source.Handle) ? null : "www.instagram.com",
         Steps = [new()
         {
-            Key = "enumerate", Role = StepRole.Enumerate,
+            Key = "enumerate", RoleType = StepRoleType.Enumerate,
             Requires = new() { ShouldQueueAtHostPace = true },
         }],
-        Plans = new Dictionary<WorkKind, IReadOnlyList<string>>
+        Plans = new Dictionary<WorkType, IReadOnlyList<string>>
         {
-            [WorkKind.Capture] = ["enumerate"], [WorkKind.Sweep] = ["enumerate"],
+            [WorkType.Capture] = ["enumerate"], [WorkType.Sweep] = ["enumerate"],
         },
     };
 }

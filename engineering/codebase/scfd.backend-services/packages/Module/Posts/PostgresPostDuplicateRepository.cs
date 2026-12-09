@@ -29,12 +29,12 @@ internal static class PostgresPostDuplicateRepository
 
     /// <summary>Records the link as a copy of the reference link.</summary>
     internal static Task<int> InsertAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid linkId, Guid referenceLinkId,
-        PostDuplicateMatch match, float score, DateTimeOffset now, CancellationToken ct) =>
+        PostDuplicateMatchType match, float score, DateTimeOffset now, CancellationToken ct) =>
         connection.ExecuteAsync(transaction, """
             INSERT INTO scfd.post_duplicates (link_id,reference_link_id,match,similarity,matched_at)
             VALUES (@link,@reference,@match,@score,@now)
             """, ct, ("link", linkId), ("reference", referenceLinkId),
-            ("match", SnakeCaseEnum<PostDuplicateMatch>.ToText(match)), ("score", score), ("now", now));
+            ("match", SnakeCaseEnum<PostDuplicateMatchType>.ToText(match)), ("score", score), ("now", now));
 
     /// <summary>Reads the link's reading (its fields) when the link is live and primary, alternate or a copy.</summary>
     internal static async Task<string?> ReadReadingAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid linkId, CancellationToken ct)
@@ -42,7 +42,7 @@ internal static class PostgresPostDuplicateRepository
         await using var read = connection.Command(transaction, """
             SELECT r.fields::text
             FROM scfd.post_links l JOIN scfd.link_readings r ON r.link_id=l.id
-            WHERE l.id=@link AND l.role IN ('primary','alternate','copy') AND l.retired_at IS NULL
+            WHERE l.id=@link AND l.role_type IN ('primary','alternate','copy') AND l.retired_at IS NULL
             """, ("link", linkId));
 
         return await read.ExecuteScalarAsync(ct) as string;
@@ -64,11 +64,11 @@ internal static class PostgresPostDuplicateRepository
             ), candidate_ids AS (
                 SELECT l.id FROM incoming a JOIN scfd.post_links l
                   ON l.latest_content_hash=a.latest_content_hash
-                WHERE l.retired_at IS NULL AND l.role IN ('primary','alternate','copy')
+                WHERE l.retired_at IS NULL AND l.role_type IN ('primary','alternate','copy')
                 UNION
                 SELECT l.id FROM text_matches t JOIN scfd.post_links l
                   ON l.post_id=t.post_id
-                WHERE t.score>=@floor AND l.retired_at IS NULL AND l.role IN ('primary','alternate','copy')
+                WHERE t.score>=@floor AND l.retired_at IS NULL AND l.role_type IN ('primary','alternate','copy')
             )
             SELECT l.id,r.fields::text,l.latest_content_hash=a.latest_content_hash
             FROM incoming a CROSS JOIN candidate_ids c
@@ -143,5 +143,5 @@ internal static class PostgresPostDuplicateRepository
     /// <summary>Reads the duplicate reference at <paramref name="start"/> (its link, post, url, match and similarity), or null when the link has none.</summary>
     internal static PostDuplicateModel? ReadDuplicate(NpgsqlDataReader reader, int start) => reader.IsDBNull(start) ? null
         : new(reader.GetGuid(start), reader.GetGuid(start + 1), reader.GetString(start + 2),
-            SnakeCaseEnum<PostDuplicateMatch>.Parse(reader.GetString(start + 3)), reader.GetFloat(start + 4));
+            SnakeCaseEnum<PostDuplicateMatchType>.Parse(reader.GetString(start + 3)), reader.GetFloat(start + 4));
 }

@@ -29,7 +29,7 @@ const { rows, toggle } = usePostSourceSectionRows(() => props.source.postSourceI
 const canManage = computed(() => session.canOperate.value && session.can('pipelines:manage'));
 const canCapture = computed(() => session.canCapture(props.source.postSourceId));
 const pauseReason = computed(() =>
-  postSourcePauseReason(props.source.postSourceState ?? session.postSourceOf(props.source.postSourceId)?.state),
+  postSourcePauseReason(props.source.postSourceStatus ?? session.postSourceOf(props.source.postSourceId)?.status),
 );
 const metadata = computed(() => session.capabilities.value[props.source.postSourceId]);
 const capabilityError = computed(() => session.capabilityErrors.value[props.source.postSourceId]);

@@ -78,7 +78,7 @@ internal sealed class PostSourceHost(ServiceProvider services, AsyncServiceScope
 
     internal static PostEnvelope Envelope(string title, string text) => new()
     {
-        Kind = PostKind.Event, Title = title, Text = text, Language = new PostLanguage { Code = "ru" },
+        Type = PostType.Event, Title = title, Text = text, Language = new PostLanguage { Code = "ru" },
         Extraction = new ExtractionStamp { NormVersion = "test@1", RulesVersion = "test@1" },
     };
 

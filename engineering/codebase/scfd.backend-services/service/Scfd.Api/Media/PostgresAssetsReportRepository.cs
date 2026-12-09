@@ -12,7 +12,7 @@ internal static class PostgresAssetsReportRepository
 {
     private const string PostSourcesSql = """
         SELECT s.id,s.handle,s.family::text FROM scfd.post_sources s
-        WHERE s.state='active' AND (cardinality(@ids)=0 OR s.id=ANY(@ids))
+        WHERE s.status='active' AND (cardinality(@ids)=0 OR s.id=ANY(@ids))
             AND (EXISTS (SELECT 1 FROM scfd.source_assets a WHERE a.post_source_id=s.id)
                 OR EXISTS (SELECT 1 FROM scfd.post_links l WHERE l.post_source_id=s.id))
         ORDER BY s.family::text,s.handle,s.id
@@ -48,12 +48,12 @@ internal static class PostgresAssetsReportRepository
             SELECT l.post_source_id,p.id AS post_id,
                 CASE WHEN jsonb_typeof(p.base->'contacts')='array' THEN p.base->'contacts' ELSE '[]'::jsonb END AS contacts
             FROM scfd.post_links l JOIN scfd.posts p ON p.id=l.post_id
-            WHERE l.post_source_id=ANY(@sources) AND l.retired_at IS NULL AND p.merged_into IS NULL AND p.state<>'gone'
+            WHERE l.post_source_id=ANY(@sources) AND l.retired_at IS NULL AND p.merged_into IS NULL AND p.status<>'gone'
         ), flags AS (
             SELECT v.post_source_id,v.post_id,
                 jsonb_array_length(v.contacts)>0 AS any_contact,
-                EXISTS (SELECT 1 FROM jsonb_array_elements(v.contacts) c WHERE c->>'kind'='phone') AS phone,
-                EXISTS (SELECT 1 FROM jsonb_array_elements(v.contacts) c WHERE c->>'kind'='email') AS email
+                EXISTS (SELECT 1 FROM jsonb_array_elements(v.contacts) c WHERE c->>'type'='phone') AS phone,
+                EXISTS (SELECT 1 FROM jsonb_array_elements(v.contacts) c WHERE c->>'type'='email') AS email
             FROM live v
         )
         SELECT f.post_source_id,count(DISTINCT f.post_id),

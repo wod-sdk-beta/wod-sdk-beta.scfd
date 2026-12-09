@@ -1,5 +1,6 @@
 using AwesomeAssertions;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
+using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostSources.Enums;
 using WoW.Two.Sdk.Beta.Be.ScfdAdapters.Afisha;
 using WoW.Two.Sdk.Beta.Be.ScfdAdapters.Olx;
 
@@ -30,8 +31,8 @@ public sealed class OlxMediaHostsTests
         PostPublisherId = Guid.CreateVersion7(),
         Id = Guid.NewGuid(), Family = PostSourceFamily.Site, Handle = handle,
         Posture = PostSourcePosture.OwnFetch,
-        Permission = PostSourcePermission.Open, RobotsPolicy = RobotsPolicy.Obey,
+        Permission = PostSourcePermission.Open, RobotsPolicyType = RobotsPolicyType.Obey,
         Authority = 50, RetentionClass = "standard", CapabilityPolicy = new(),
-        State = PostSourceState.Active, StateSinceUtc = DateTimeOffset.UnixEpoch, CreatedAtUtc = DateTimeOffset.UnixEpoch,
+        Status = PostSourceStatus.Active, StateSinceUtc = DateTimeOffset.UnixEpoch, CreatedAtUtc = DateTimeOffset.UnixEpoch,
     };
 }

@@ -6,7 +6,7 @@ namespace WoW.Two.Sdk.Beta.Be.Scfd.Extraction;
 public sealed record PostMedia
 {
     /// <summary>Gets the kind of media.</summary>
-    public required MediaKind Kind { get; init; }
+    public required MediaType Type { get; init; }
 
     /// <summary>Gets the source URL.</summary>
     public required string Url { get; init; }

@@ -72,13 +72,13 @@ public sealed class ScfdEngine(
         var candidates = new List<(Guid Id, Guid PipelineId, DateTimeOffset? Due, string Kind)>();
         await using (NpgsqlCommand query = connection.Command(transaction,
             $"""
-            SELECT s.id,s.pipeline_id,s.next_due_at,s.kind FROM scfd.schedules s
+            SELECT s.id,s.pipeline_id,s.next_due_at,s.type FROM scfd.schedules s
             JOIN scfd.pipelines p ON p.id=s.pipeline_id JOIN scfd.post_sources src ON src.id=p.post_source_id
-            WHERE s.is_enabled AND s.mode<>'manual' AND p.state='active' AND src.state='active'
+            WHERE s.is_enabled AND s.mode_type<>'manual' AND p.status='active' AND src.status='active'
               AND s.stage_options->>'isDisabled' IS DISTINCT FROM 'true'
-              AND (s.kind<>'capture' OR NOT EXISTS (
+              AND (s.type<>'capture' OR NOT EXISTS (
                   SELECT 1 FROM scfd.schedules staged WHERE staged.pipeline_id=s.pipeline_id
-                    AND staged.kind IN ('post_preview_capture','post_follow_up_capture') AND staged.is_enabled AND staged.mode<>'manual'
+                    AND staged.type IN ('post_preview_capture','post_follow_up_capture') AND staged.is_enabled AND staged.mode_type<>'manual'
                     AND staged.stage_options->>'isDisabled' IS DISTINCT FROM 'true'))
               AND src.permission IN ('open','granted') AND NOT {CatalogGate.Off("src")} AND (s.next_due_at IS NULL OR s.next_due_at<=@now)
             ORDER BY s.next_due_at NULLS FIRST,s.id LIMIT 100
@@ -142,7 +142,7 @@ public sealed class ScfdEngine(
         }
         catch (Exception error) when (error is ArgumentException or Cronos.CronFormatException or TimeZoneNotFoundException)
         {
-            logger.LogWarning(error, "Disabling invalid {ScheduleKind} schedule {ScheduleId}", KindName(schedule.Kind), id);
+            logger.LogWarning(error, "Disabling invalid {ScheduleKind} schedule {ScheduleId}", KindName(schedule.Type), id);
             await connection.ExecuteAsync(transaction,
                 "UPDATE scfd.schedules SET is_enabled=false WHERE id=@id", cancellationToken, ("id", id));
             return false;
@@ -154,7 +154,7 @@ public sealed class ScfdEngine(
         {
             // A slot that finds its pipeline's run still active queues nothing: the slot passes, the stamp stays.
             Result<Guid> result = await RunPlanner.QueueAsync(connection, transaction, pipeline, source, [.. adapters], services,
-                schedule.Kind, now, id, due, cancellationToken, outcome);
+                schedule.Type, now, id, due, cancellationToken, outcome);
             inserted = result is Result<Guid>.Success;
         }
         await connection.ExecuteAsync(transaction,
@@ -170,22 +170,22 @@ public sealed class ScfdEngine(
     /// <summary>Names a schedule kind in log text: a stage by its full name, any other kind by its stored name.</summary>
     private static string KindName(string kind)
     {
-        foreach (WorkKind value in Enum.GetValues<WorkKind>())
+        foreach (WorkType value in Enum.GetValues<WorkType>())
         {
-            if (SnakeCaseEnum<WorkKind>.ToText(value) == kind)
+            if (SnakeCaseEnum<WorkType>.ToText(value) == kind)
                 return RegistrationRules.ScheduleKindName(value);
         }
 
         return kind;
     }
 
-    private static string KindName(WorkKind kind) => RegistrationRules.ScheduleKindName(kind);
+    private static string KindName(WorkType kind) => RegistrationRules.ScheduleKindName(kind);
 
     /// <summary>Executes one due item, or returns false when no host lane can currently work. It claims from the shared pool, then
     /// from the parallel pool, and runs the claim here; the worker claims each pool itself and runs the claims as tasks.</summary>
     public async Task<bool> ProcessNextAsync(CancellationToken cancellationToken = default)
     {
-        WorkClaim? claim = await ClaimAsync(ClaimPool.Shared, cancellationToken) ?? await ClaimAsync(ClaimPool.Parallel, cancellationToken);
+        WorkClaim? claim = await ClaimAsync(ClaimPoolType.Shared, cancellationToken) ?? await ClaimAsync(ClaimPoolType.Parallel, cancellationToken);
 
         if (claim is null)
             return false;
@@ -202,7 +202,7 @@ public sealed class ScfdEngine(
         lifetime.CancelAfter(options.Value.LeaseDuration - TimeSpan.FromSeconds(5));
         var trace = new StepTrace(database, claim.Item, claim.Owner, clock, logger, cancellationToken);
 
-        if (claim.Frozen.Kind == WorkKind.PostContentProcessing)
+        if (claim.Frozen.Type == WorkType.PostContentProcessing)
         {
             await ProcessSavedCaptureAsync(claim, trace, lifetime.Token, cancellationToken);
             return;
@@ -223,28 +223,28 @@ public sealed class ScfdEngine(
         {
             IStepBroker? broker = brokers.LastOrDefault(candidate => candidate.AdapterKey == claim.Frozen.AdapterKey
                 && candidate.StepKey == claim.Item.StepKey);
-            resumableCapture = (claim.Frozen.Kind is WorkKind.Capture or WorkKind.Sweep) && claim.Frozen.Stage?.Parallel is not > 1
+            resumableCapture = (claim.Frozen.Type is WorkType.Capture or WorkType.Sweep) && claim.Frozen.Stage?.Parallel is not > 1
                 && broker?.ShouldResumeAfterRateLimit is true;
-            if (claim.Plan.Requirements.Render == RenderNeed.Required && context.Browser is null)
-                result = new StepResult { Outcome = FetchOutcome.CapabilityUnavailable, Message = "No browser renderer is registered." };
+            if (claim.Plan.Requirements.RenderNeedType == RenderNeedType.Required && context.Browser is null)
+                result = new StepResult { OutcomeType = FetchOutcomeType.CapabilityUnavailable, Message = "No browser renderer is registered." };
             else if (broker is null)
-                result = new StepResult { Outcome = FetchOutcome.CapabilityUnavailable, Message = "No broker is registered for the frozen step." };
+                result = new StepResult { OutcomeType = FetchOutcomeType.CapabilityUnavailable, Message = "No broker is registered for the frozen step." };
             else if (broker.OperationKeys.Count > 0)
                 result = await broker.ExecuteAsync(claim.Item, context, lifetime.Token);
             else
                 result = await trace.RunAsync(claim.Item.StepKey, () => broker.ExecuteAsync(claim.Item, context, lifetime.Token),
-                    value => new(value.Outcome is FetchOutcome.Ok or FetchOutcome.Gone
+                    value => new(value.OutcomeType is FetchOutcomeType.Ok or FetchOutcomeType.Gone
                             ? StepOperationStatus.Completed : StepOperationStatus.Failed,
-                        Input: 1, Output: value.Captures.Count, Message: value.Outcome.ToString()));
-            if (result.Outcome == FetchOutcome.RenderRequired && context.Browser is null)
-                result = result with { Outcome = FetchOutcome.CapabilityUnavailable, Message = "This page needs the unbound browser renderer." };
-            StepSignal? refusal = context.Signals.LastOrDefault(signal => IsRefusal(signal.Outcome));
+                        Input: 1, Output: value.Captures.Count, Message: value.OutcomeType.ToString()));
+            if (result.OutcomeType == FetchOutcomeType.RenderRequired && context.Browser is null)
+                result = result with { OutcomeType = FetchOutcomeType.CapabilityUnavailable, Message = "This page needs the unbound browser renderer." };
+            StepSignal? refusal = context.Signals.LastOrDefault(signal => IsRefusal(signal.OutcomeType));
             if (refusal is not null)
-                result = result with { Outcome = refusal.Outcome, Challenge = refusal.Challenge, RetryAfter = refusal.RetryAfter, Captures = [], Next = [], Links = [] };
+                result = result with { OutcomeType = refusal.OutcomeType, ChallengeType = refusal.ChallengeType, RetryAfter = refusal.RetryAfter, Captures = [], Next = [], Links = [] };
 
-            if (result.Outcome == FetchOutcome.Ok && result.Captures.Count > 0)
+            if (result.OutcomeType == FetchOutcomeType.Ok && result.Captures.Count > 0)
             {
-                var captures = claim.Frozen.Kind == WorkKind.PostPreviewCapture ? result.Captures
+                var captures = claim.Frozen.Type == WorkType.PostPreviewCapture ? result.Captures
                     : result.Captures.Take(claim.Frozen.Pipeline.Limits.MaxItems ?? options.Value.MaxItems).ToArray();
                 await trace.RunAsync("normalize-capture", async () =>
                 {
@@ -253,7 +253,7 @@ public sealed class ScfdEngine(
                         Result<PostEnvelope> extraction = await extractor.ExtractAsync(capture, new ExtractionRequest
                         {
                             Family = claim.Frozen.PostSource.Family,
-                            Ai = AiMode.Off,
+                            AiModeType = AiModeType.Off,
                             IsAiAllowed = false,
                             IsAiWithinBudget = false,
                         }, lifetime.Token);
@@ -266,8 +266,8 @@ public sealed class ScfdEngine(
                     return readings.Count;
                 }, count => new(Input: captures.Count, Output: count));
             }
-            if (claim.Frozen.Kind == WorkKind.PostFollowUpCapture && result.Outcome == FetchOutcome.Ok && readings.Count == 0)
-                result = result with { Outcome = FetchOutcome.UnexpectedContent, Message = "The listing did not yield a capture." };
+            if (claim.Frozen.Type == WorkType.PostFollowUpCapture && result.OutcomeType == FetchOutcomeType.Ok && readings.Count == 0)
+                result = result with { OutcomeType = FetchOutcomeType.UnexpectedContent, Message = "The listing did not yield a capture." };
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
@@ -275,15 +275,15 @@ public sealed class ScfdEngine(
         }
         catch (OperationCanceledException)
         {
-            result = new StepResult { Outcome = FetchOutcome.FetchTimeout, Message = "The step exceeded its claim time budget." };
+            result = new StepResult { OutcomeType = FetchOutcomeType.FetchTimeout, Message = "The step exceeded its claim time budget." };
         }
         catch (Exception error)
         {
             logger.LogError(error, "SCFD step {Step} failed in run {RunId}", claim.Item.StepKey, claim.Item.RunId);
-            result = new StepResult { Outcome = FetchOutcome.UnexpectedContent, Message = "The step could not read its content. See the host log." };
+            result = new StepResult { OutcomeType = FetchOutcomeType.UnexpectedContent, Message = "The step could not read its content. See the host log." };
         }
 
-        int? httpStatus = result.Outcome is FetchOutcome.NetworkError or FetchOutcome.FetchTimeout
+        int? httpStatus = result.OutcomeType is FetchOutcomeType.NetworkError or FetchOutcomeType.FetchTimeout
             ? null : context.Signals.LastOrDefault()?.HttpStatus;
         bool failed = await CompleteTracedAsync(claim, result, readings, null, httpStatus, trace, cancellationToken,
             resumableCapture: resumableCapture);
@@ -307,7 +307,7 @@ public sealed class ScfdEngine(
         }
         catch (OperationCanceledException)
         {
-            processed = new(new StepResult { Outcome = FetchOutcome.FetchTimeout, Message = "Processing exceeded the claim time budget." },
+            processed = new(new StepResult { OutcomeType = FetchOutcomeType.FetchTimeout, Message = "Processing exceeded the claim time budget." },
                 CanRetry: CaptureProcessors.Resolve(services, claim.Frozen.Stage)?.IsAiRequired is not true);
         }
         catch (Exception error)
@@ -317,7 +317,7 @@ public sealed class ScfdEngine(
             // The stored message names the exception's type only: its text may quote the post.
             processed = new(new StepResult
                 {
-                    Outcome = FetchOutcome.UnexpectedContent,
+                    OutcomeType = FetchOutcomeType.UnexpectedContent,
                     Message = $"The processing result could not be read ({error.GetType().Name}).",
                 },
                 CanRetry: CaptureProcessors.Resolve(services, claim.Frozen.Stage)?.IsAiRequired is not true);
@@ -331,11 +331,11 @@ public sealed class ScfdEngine(
         IReadOnlyList<(Capture Capture, PostEnvelope Envelope)> readings, JsonElement? processingOutput, int? httpStatus,
         StepTrace trace, CancellationToken ct, bool retryProcessing = true, bool resumableCapture = false)
     {
-        string? operation = result.Outcome is FetchOutcome.Ok or FetchOutcome.Gone ? claim.Frozen.Kind switch
+        string? operation = result.OutcomeType is FetchOutcomeType.Ok or FetchOutcomeType.Gone ? claim.Frozen.Type switch
         {
-            WorkKind.PostPreviewCapture => "save-discoveries",
-            WorkKind.PostFollowUpCapture => "save-capture",
-            WorkKind.PostContentProcessing => processingOutput is not null ? "save-result" : null,
+            WorkType.PostPreviewCapture => "save-discoveries",
+            WorkType.PostFollowUpCapture => "save-capture",
+            WorkType.PostContentProcessing => processingOutput is not null ? "save-result" : null,
             _ => readings.Count > 0 ? "save-capture" : null,
         } : null;
         int? index = operation is null ? null : await trace.BeginAsync(operation);
@@ -355,8 +355,8 @@ public sealed class ScfdEngine(
                 trace.End(refusedOperation, new(StepOperationStatus.Failed, Message: refusal.Message));
             StepResult refused = result with
             {
-                Outcome = FetchOutcome.UnexpectedContent, Message = refusal.Message, Challenge = null, Captures = [], Next = [],
-                Links = [], IsEnumerationComplete = false, CompletionReason = null, RetryAfter = null,
+                OutcomeType = FetchOutcomeType.UnexpectedContent, Message = refusal.Message, ChallengeType = null, Captures = [], Next = [],
+                Links = [], IsEnumerationComplete = false, CompletionReasonType = null, RetryAfter = null,
             };
 
             return await CompleteAsync(claim, refused, [], null, httpStatus, trace, null, ct, retryProcessing, resumableCapture);
@@ -376,7 +376,7 @@ public sealed class ScfdEngine(
     /// operator-paused source holds its runs that have not started, while a run that already started finishes its work. An item
     /// already claimed <see cref="MaxAttemptsPerItem"/> times, gated rate-limit resumes aside, or one whose frozen run or plan
     /// no longer reads, is failed in the claim's own transaction instead, and the next due item is claimed.</remarks>
-    internal async Task<WorkClaim?> ClaimAsync(ClaimPool pool, CancellationToken ct)
+    internal async Task<WorkClaim?> ClaimAsync(ClaimPoolType pool, CancellationToken ct)
     {
         // An item failed here is no longer claimable, so each pass reaches the item behind it.
         for (int failed = 0; failed < MaxFailedClaimsPerCall; failed++)
@@ -390,10 +390,10 @@ public sealed class ScfdEngine(
     }
 
     /// <summary>Claims the first due item of a pool, or fails it when it cannot run; tells which happened.</summary>
-    private async Task<(WorkClaim? Claim, bool HasFailedOne)> TryClaimAsync(ClaimPool pool, CancellationToken ct)
+    private async Task<(WorkClaim? Claim, bool HasFailedOne)> TryClaimAsync(ClaimPoolType pool, CancellationToken ct)
     {
         DateTimeOffset now = clock.GetUtcNow();
-        string poolRule = pool == ClaimPool.Shared
+        string poolRule = pool == ClaimPoolType.Shared
             ? """
               AND COALESCE((r.frozen->'stage'->>'parallel')::int,1)<=1
               AND NOT EXISTS(SELECT 1 FROM scfd.work_item busy JOIN scfd.runs busy_run ON busy_run.id=busy.run_id
@@ -419,13 +419,13 @@ public sealed class ScfdEngine(
             JOIN scfd.host_state hs ON hs.host_key=w.host_key
             WHERE (w.state='queued' OR (w.state='running' AND w.lease_until<=@now))
               AND w.due_at<=@now AND w.not_before<=@now
-              AND (r.status IN ('queued','running') OR (r.status='paused' AND r.kind IN ('capture','sweep')
-                AND r.fetch_outcome='rate_limited' AND w.state='queued' AND w.outcome='rate_limited'))
-              AND NOT r.is_cancellation_requested AND p.state='active' AND s.permission IN ('open','granted')
-              AND (s.state='active' OR (s.state='paused' AND r.status IN ('running','paused')))
+              AND (r.status IN ('queued','running') OR (r.status='paused' AND r.type IN ('capture','sweep')
+                AND r.fetch_outcome_type='rate_limited' AND w.state='queued' AND w.outcome='rate_limited'))
+              AND NOT r.is_cancellation_requested AND p.status='active' AND s.permission IN ('open','granted')
+              AND (s.status='active' OR (s.status='paused' AND r.status IN ('running','paused')))
               AND NOT {CatalogGate.PostSourceOff}
               AND (h.paused_until IS NULL OR h.paused_until<=@now)
-              AND (r.kind='post_content_processing' OR COALESCE(GREATEST(hs.paused_until,hs.retry_after_until),@now)<=@now)
+              AND (r.type='post_content_processing' OR COALESCE(GREATEST(hs.paused_until,hs.retry_after_until),@now)<=@now)
               AND (w.plan_ref->'requirements'->>'shouldQueueAtHostPace' IS DISTINCT FROM 'true' OR hs.next_allowed_at<=@now)
               {poolRule}
             ORDER BY w.priority DESC,w.due_at,w.id LIMIT 1 FOR UPDATE OF r,w,h SKIP LOCKED
@@ -485,7 +485,7 @@ public sealed class ScfdEngine(
             UPDATE scfd.work_item SET state='running',attempts=attempts+1,lease_owner=@owner,lease_until=@until,
               outcome=NULL,last_error=NULL WHERE id=@id;
             UPDATE scfd.runs SET status='running',started_at=coalesce(started_at,@now),stage=@step,
-              fetch_outcome=CASE WHEN status='paused' THEN NULL ELSE fetch_outcome END,
+              fetch_outcome_type=CASE WHEN status='paused' THEN NULL ELSE fetch_outcome_type END,
               message=CASE WHEN status='paused' THEN NULL ELSE message END WHERE id=@run;
             UPDATE scfd.step_attempts SET finished_at=@now,outcome='interrupted',message='Worker lease expired.'
               WHERE work_item_id=@id AND finished_at IS NULL;
@@ -535,14 +535,14 @@ public sealed class ScfdEngine(
             """, ct, ("id", itemId), ("run", runId), ("now", now), ("message", message));
         await using NpgsqlCommand finish = connection.Command(transaction,
             $"""
-            UPDATE scfd.runs r SET status=CASE WHEN completion_reason IS NOT NULL THEN 'partial'
+            UPDATE scfd.runs r SET status=CASE WHEN completion_reason_type IS NOT NULL THEN 'partial'
                 WHEN failed=0 THEN 'completed' WHEN captured+unchanged>0 THEN 'partial' ELSE 'failed' END,
-              completion_reason=coalesce(completion_reason,CASE WHEN failed=0 THEN @exhausted ELSE @detailFailures END),
+              completion_reason_type=coalesce(completion_reason_type,CASE WHEN failed=0 THEN @exhausted ELSE @detailFailures END),
               started_at=coalesce(started_at,@now),finished_at=@now
             WHERE r.id=@run AND NOT EXISTS(SELECT 1 FROM scfd.work_item WHERE run_id=@run AND state IN ('queued','running'))
             RETURNING {PipelineAutoOff.Verdict}
-            """, ("run", runId), ("now", now), ("exhausted", SnakeCaseEnum<RunReason>.ToText(RunReason.Exhausted)),
-            ("detailFailures", SnakeCaseEnum<RunReason>.ToText(RunReason.DetailFailures)));
+            """, ("run", runId), ("now", now), ("exhausted", SnakeCaseEnum<RunReasonType>.ToText(RunReasonType.Exhausted)),
+            ("detailFailures", SnakeCaseEnum<RunReasonType>.ToText(RunReasonType.DetailFailures)));
 
         return await finish.ExecuteScalarAsync(ct) as string;
     }
@@ -582,19 +582,19 @@ public sealed class ScfdEngine(
                 return false;
         }
 
-        RunReason? limit = await LimitAsync(connection, transaction, claim, now, ct, resumableCapture);
+        RunReasonType? limit = await LimitAsync(connection, transaction, claim, now, ct, resumableCapture);
         bool withinLimits = limit is null;
         int captured = 0;
         int created = 0;
         int unchanged = 0;
         Guid? detailLink = null;
         var savedKeys = new HashSet<string>(StringComparer.Ordinal);
-        if (limit is null && result.Outcome == FetchOutcome.Ok)
+        if (limit is null && result.OutcomeType == FetchOutcomeType.Ok)
         {
             await using NpgsqlCommand count = connection.Command(transaction,
                 "SELECT captured+unchanged FROM scfd.runs WHERE id=@run", ("run", claim.Item.RunId));
             int used = (int)(await count.ExecuteScalarAsync(ct))!;
-            int remaining = claim.Frozen.Kind == WorkKind.PostPreviewCapture ? readings.Count
+            int remaining = claim.Frozen.Type == WorkType.PostPreviewCapture ? readings.Count
                 : Math.Max(0, (claim.Frozen.Pipeline.Limits.MaxItems ?? options.Value.MaxItems) - used);
             foreach ((Capture capture, PostEnvelope envelope) in readings.Take(remaining))
             {
@@ -615,17 +615,17 @@ public sealed class ScfdEngine(
                 savedKeys.Add(capture.ExternalKey);
             }
             if (readings.Count > remaining || result.Captures.Count > readings.Count)
-                limit = RunReason.ItemLimit;
+                limit = RunReasonType.ItemLimit;
         }
-        if (result.Outcome is FetchOutcome.Ok or FetchOutcome.Unrecognized
-            && result.CompletionReason is RunReason.ItemLimit or RunReason.PageLimit)
-            limit ??= result.CompletionReason;
-        if (result.Outcome is FetchOutcome.Ok or FetchOutcome.Gone)
+        if (result.OutcomeType is FetchOutcomeType.Ok or FetchOutcomeType.Unrecognized
+            && result.CompletionReasonType is RunReasonType.ItemLimit or RunReasonType.PageLimit)
+            limit ??= result.CompletionReasonType;
+        if (result.OutcomeType is FetchOutcomeType.Ok or FetchOutcomeType.Gone)
             foreach (LinkObservation observation in result.Links)
             {
                 if (result.Captures.Count > 0 && !savedKeys.Contains(observation.ExternalKey))
                     continue;
-                if (result.Outcome == FetchOutcome.Gone && (claim.Item.Payload is null || claim.Frozen.Kind == WorkKind.PostFollowUpCapture))
+                if (result.OutcomeType == FetchOutcomeType.Gone && (claim.Item.Payload is null || claim.Frozen.Type == WorkType.PostFollowUpCapture))
                     continue;
 
                 Result<PostModel> observed = await posts.ObserveLinkAsync(claim.Item.PostSourceId,
@@ -637,28 +637,28 @@ public sealed class ScfdEngine(
 
         int discovered = 0;
         int savedResults = 0;
-        if (claim.Frozen.Kind == WorkKind.PostFollowUpCapture && limit is null)
-            await PostgresDiscoveryRepository.CompleteDetailAsync(connection, transaction, claim.Item, result.Outcome, detailLink,
+        if (claim.Frozen.Type == WorkType.PostFollowUpCapture && limit is null)
+            await PostgresDiscoveryRepository.CompleteDetailAsync(connection, transaction, claim.Item, result.OutcomeType, detailLink,
                 now, result.RetryAfter is { } detailWait ? now + detailWait : null, ct);
 
-        if (claim.Frozen.Kind == WorkKind.PostContentProcessing)
+        if (claim.Frozen.Type == WorkType.PostContentProcessing)
         {
             savedResults = await PostgresProcessingRepository.CompleteAsync(connection, transaction, claim.Frozen, claim.Item,
                 processingOutput, now, ct, retryProcessing);
             if (processingOutput is not null && savedResults > 0)
                 captured++;
         }
-        else if (claim.Frozen.Kind == WorkKind.PostPreviewCapture && limit is null && result.Outcome is FetchOutcome.Ok or FetchOutcome.Gone)
+        else if (claim.Frozen.Type == WorkType.PostPreviewCapture && limit is null && result.OutcomeType is FetchOutcomeType.Ok or FetchOutcomeType.Gone)
         {
             var (found, isPageLimit) = await PostgresDiscoveryRepository.CompleteCatalogAsync(connection, transaction, claim.Frozen,
                 claim.Item, result.Next, now, ct);
             discovered = found;
             if (isPageLimit)
                 await connection.ExecuteAsync(transaction,
-                    "UPDATE scfd.runs SET completion_reason=COALESCE(completion_reason,@reason),is_enumeration_complete=false WHERE id=@id",
-                    ct, ("id", claim.Item.RunId), ("reason", SnakeCaseEnum<RunReason>.ToText(RunReason.PageLimit)));
+                    "UPDATE scfd.runs SET completion_reason_type=COALESCE(completion_reason_type,@reason),is_enumeration_complete=false WHERE id=@id",
+                    ct, ("id", claim.Item.RunId), ("reason", SnakeCaseEnum<RunReasonType>.ToText(RunReasonType.PageLimit)));
         }
-        else if (limit is null && result.Outcome == FetchOutcome.Ok && claim.Frozen.Kind != WorkKind.PostFollowUpCapture)
+        else if (limit is null && result.OutcomeType == FetchOutcomeType.Ok && claim.Frozen.Type != WorkType.PostFollowUpCapture)
         {
             int max = (claim.Frozen.Pipeline.Limits.MaxItems ?? options.Value.MaxItems)
                 + (claim.Frozen.Pipeline.Limits.MaxPages ?? 100);
@@ -673,15 +673,15 @@ public sealed class ScfdEngine(
                 if (existing >= max)
                 {
                     await connection.ExecuteAsync(transaction,
-                        "UPDATE scfd.runs SET completion_reason=@reason,is_enumeration_complete=false WHERE id=@id", ct,
-                        ("id", claim.Item.RunId), ("reason", SnakeCaseEnum<RunReason>.ToText(RunReason.ItemLimit)));
+                        "UPDATE scfd.runs SET completion_reason_type=@reason,is_enumeration_complete=false WHERE id=@id", ct,
+                        ("id", claim.Item.RunId), ("reason", SnakeCaseEnum<RunReasonType>.ToText(RunReasonType.ItemLimit)));
                     break;
                 }
 
-                RunPlanner.EnqueueResult queued = await RunPlanner.EnqueueAsync(connection, transaction, claim.Frozen,
+                RunPlanner.EnqueueResultType queued = await RunPlanner.EnqueueAsync(connection, transaction, claim.Frozen,
                     claim.Item.RunId, target, now, ct);
-                isPageLimit |= queued == RunPlanner.EnqueueResult.PageLimit;
-                if (queued == RunPlanner.EnqueueResult.Enqueued)
+                isPageLimit |= queued == RunPlanner.EnqueueResultType.PageLimit;
+                if (queued == RunPlanner.EnqueueResultType.Enqueued)
                 {
                     existing++;
                     discovered++;
@@ -689,35 +689,35 @@ public sealed class ScfdEngine(
             }
             if (isPageLimit)
                 await connection.ExecuteAsync(transaction,
-                    "UPDATE scfd.runs SET completion_reason=coalesce(completion_reason,@reason),is_enumeration_complete=false WHERE id=@id",
-                    ct, ("id", claim.Item.RunId), ("reason", SnakeCaseEnum<RunReason>.ToText(RunReason.PageLimit)));
+                    "UPDATE scfd.runs SET completion_reason_type=coalesce(completion_reason_type,@reason),is_enumeration_complete=false WHERE id=@id",
+                    ct, ("id", claim.Item.RunId), ("reason", SnakeCaseEnum<RunReasonType>.ToText(RunReasonType.PageLimit)));
         }
 
-        bool ok = result.Outcome is FetchOutcome.Ok or FetchOutcome.Gone;
-        bool refused = IsRefusal(result.Outcome);
+        bool ok = result.OutcomeType is FetchOutcomeType.Ok or FetchOutcomeType.Gone;
+        bool refused = IsRefusal(result.OutcomeType);
         if (resumableCapture)
             now = clock.GetUtcNow();
-        bool rateLimitedCapture = resumableCapture && result.Outcome == FetchOutcome.RateLimited;
+        bool rateLimitedCapture = resumableCapture && result.OutcomeType == FetchOutcomeType.RateLimited;
         bool gatedByExistingCooldown = rateLimitedCapture && result.ResourceUsage.Requests == 0 && result.RetryAfter is not null;
         if (refused && !gatedByExistingCooldown)
             await BackoffAsync(connection, transaction, claim, result, now, ct);
-        else if (ok && claim.Frozen.Kind != WorkKind.PostContentProcessing)
+        else if (ok && claim.Frozen.Type != WorkType.PostContentProcessing)
             await ClearBackoffAsync(connection, transaction, claim, now, ct);
         DateTimeOffset? resumeAt = rateLimitedCapture && limit is null
             ? await RateLimitedCaptureResumeAtAsync(connection, transaction, claim, result.RetryAfter, gatedByExistingCooldown, now, ct)
             : null;
         bool deferred = resumeAt is not null;
-        bool stopForHost = refused && !deferred || result.Outcome == FetchOutcome.NetworkError;
+        bool stopForHost = refused && !deferred || result.OutcomeType == FetchOutcomeType.NetworkError;
         if (storeOperation is int index)
         {
-            var measurement = claim.Frozen.Kind switch
+            var measurement = claim.Frozen.Type switch
             {
-                WorkKind.PostPreviewCapture => new StepOperationResult(Input: result.Next.Count, Output: discovered),
-                WorkKind.PostContentProcessing => new StepOperationResult(Input: 1, Output: savedResults),
+                WorkType.PostPreviewCapture => new StepOperationResult(Input: result.Next.Count, Output: discovered),
+                WorkType.PostContentProcessing => new StepOperationResult(Input: 1, Output: savedResults),
                 _ => new StepOperationResult(Input: readings.Count, Output: captured + unchanged,
-                    Message: result.Outcome is FetchOutcome.Gone ? "Marked the detail as gone." : null),
+                    Message: result.OutcomeType is FetchOutcomeType.Gone ? "Marked the detail as gone." : null),
             };
-            trace.End(index, withinLimits || claim.Frozen.Kind == WorkKind.PostContentProcessing
+            trace.End(index, withinLimits || claim.Frozen.Type == WorkType.PostContentProcessing
                 ? measurement : new(StepOperationStatus.Skipped, Message: "The run reached its limit before saving."));
         }
         await connection.ExecuteAsync(transaction,
@@ -735,14 +735,14 @@ public sealed class ScfdEngine(
             UPDATE scfd.runs SET pages=pages+CASE WHEN @deferred THEN 0 ELSE 1 END,
               captured=captured+@captured,new_posts=new_posts+@created,unchanged=unchanged+@unchanged,
               discovered=discovered+@discovered,failed=failed+@failed,requests=requests+@requests,bytes=bytes+@bytes,
-              cost_usd_est=cost_usd_est+@cost,is_enumeration_complete=(is_enumeration_complete OR @complete) AND completion_reason IS NULL,
-              fetch_outcome=CASE WHEN @ok THEN fetch_outcome ELSE @outcome END,message=@message WHERE id=@run
+              cost_usd_est=cost_usd_est+@cost,is_enumeration_complete=(is_enumeration_complete OR @complete) AND completion_reason_type IS NULL,
+              fetch_outcome_type=CASE WHEN @ok THEN fetch_outcome_type ELSE @outcome END,message=@message WHERE id=@run
             """, ct, ("id", claim.Item.WorkItemId), ("run", claim.Item.RunId), ("now", now),
             ("state", deferred ? "queued" : ok ? "done" : refused ? "blocked" : "failed"),
-            ("outcome", SnakeCaseEnum<FetchOutcome>.ToText(result.Outcome)), ("deferred", deferred), ("resume", resumeAt),
+            ("outcome", SnakeCaseEnum<FetchOutcomeType>.ToText(result.OutcomeType)), ("deferred", deferred), ("resume", resumeAt),
             ("message", result.Message), ("captured", captured), ("created", created), ("unchanged", unchanged), ("discovered", discovered),
             ("retry", result.RetryAfter is { } retry ? now + retry : null), ("http", httpStatus is { } status ? (short)status : null),
-            ("host", claim.Item.HostKey), ("lane", claim.Item.Lane), ("network", claim.Frozen.Kind != WorkKind.PostContentProcessing),
+            ("host", claim.Item.HostKey), ("lane", claim.Item.Lane), ("network", claim.Frozen.Type != WorkType.PostContentProcessing),
             ("attempt", claim.Item.Attempt+1), ("operations", trace.Snapshot()),
             ("failed", ok || deferred ? 0 : 1), ("requests", checked((int)Math.Min(result.ResourceUsage.Requests, int.MaxValue))),
             ("bytes", result.ResourceUsage.Bytes), ("cost", result.ResourceUsage.EstimatedUsd), ("complete", result.IsEnumerationComplete && limit is null), ("ok", ok));
@@ -778,10 +778,10 @@ public sealed class ScfdEngine(
                 """, ct, ("run", claim.Item.RunId), ("now", now), ("message", result.Message ?? "Run limit reached."));
             await using NpgsqlCommand finish = connection.Command(transaction,
                 $"""
-                UPDATE scfd.runs r SET status='partial',finished_at=@now,completion_reason=@reason,
+                UPDATE scfd.runs r SET status='partial',finished_at=@now,completion_reason_type=@reason,
                   is_enumeration_complete=false WHERE r.id=@run RETURNING {PipelineAutoOff.Verdict}
                 """, ("run", claim.Item.RunId), ("now", now),
-                ("reason", SnakeCaseEnum<RunReason>.ToText(limit ?? RunReason.SourceOutcome)));
+                ("reason", SnakeCaseEnum<RunReasonType>.ToText(limit ?? RunReasonType.SourceOutcome)));
             verdict = await finish.ExecuteScalarAsync(ct) as string;
         }
         else if (deferred)
@@ -796,13 +796,13 @@ public sealed class ScfdEngine(
         {
             await using NpgsqlCommand finish = connection.Command(transaction,
                 $"""
-                UPDATE scfd.runs r SET status=CASE WHEN completion_reason IS NOT NULL THEN 'partial'
+                UPDATE scfd.runs r SET status=CASE WHEN completion_reason_type IS NOT NULL THEN 'partial'
                     WHEN failed=0 THEN 'completed' WHEN captured+unchanged>0 THEN 'partial' ELSE 'failed' END,
-                  completion_reason=coalesce(completion_reason,CASE WHEN failed=0 THEN @exhausted ELSE @detailFailures END),finished_at=@now
+                  completion_reason_type=coalesce(completion_reason_type,CASE WHEN failed=0 THEN @exhausted ELSE @detailFailures END),finished_at=@now
                 WHERE r.id=@run AND NOT EXISTS(SELECT 1 FROM scfd.work_item WHERE run_id=@run AND state IN ('queued','running'))
                 RETURNING {PipelineAutoOff.Verdict}
-                """, ("run", claim.Item.RunId), ("now", now), ("exhausted", SnakeCaseEnum<RunReason>.ToText(RunReason.Exhausted)),
-                ("detailFailures", SnakeCaseEnum<RunReason>.ToText(RunReason.DetailFailures)));
+                """, ("run", claim.Item.RunId), ("now", now), ("exhausted", SnakeCaseEnum<RunReasonType>.ToText(RunReasonType.Exhausted)),
+                ("detailFailures", SnakeCaseEnum<RunReasonType>.ToText(RunReasonType.DetailFailures)));
             verdict = await finish.ExecuteScalarAsync(ct) as string;
         }
         await transaction.CommitAsync(ct);
@@ -810,7 +810,7 @@ public sealed class ScfdEngine(
         return verdict == "failed";
     }
 
-    private async Task<RunReason?> LimitAsync(
+    private async Task<RunReasonType?> LimitAsync(
         NpgsqlConnection connection,
         NpgsqlTransaction transaction,
         WorkClaim claim,
@@ -832,15 +832,15 @@ public sealed class ScfdEngine(
         await reader.ReadAsync(ct);
         PipelineLimits limits = claim.Frozen.Pipeline.Limits;
 
-        if (claim.Frozen.Kind is not (WorkKind.PostPreviewCapture or WorkKind.PostContentProcessing)
+        if (claim.Frozen.Type is not (WorkType.PostPreviewCapture or WorkType.PostContentProcessing)
             && reader.GetInt32(0) >= (limits.MaxItems ?? options.Value.MaxItems))
-            return RunReason.ItemLimit;
+            return RunReasonType.ItemLimit;
         if (reader.GetInt32(1) >= (limits.MaxRequests ?? options.Value.MaxRequests))
-            return RunReason.RequestLimit;
+            return RunReasonType.RequestLimit;
         if (reader.GetInt64(2) >= (limits.MaxBytes ?? options.Value.MaxBytes))
-            return RunReason.ByteLimit;
+            return RunReasonType.ByteLimit;
         if (reader.GetFieldValue<TimeSpan>(3) >= (limits.MaxDuration ?? options.Value.MaxDuration))
-            return RunReason.TimeLimit;
+            return RunReasonType.TimeLimit;
 
         return null;
     }
@@ -875,13 +875,13 @@ public sealed class ScfdEngine(
     {
         await connection.ExecuteAsync(transaction,
             """
-            UPDATE scfd.host_lane SET consecutive_failures=consecutive_failures+1,last_challenge_kind=@challenge,
+            UPDATE scfd.host_lane SET consecutive_failures=consecutive_failures+1,last_challenge_type=@challenge,
               paused_until=greatest(coalesce(paused_until,@now),@now+greatest(@retry,
                 @backoff*power(2::double precision,least(consecutive_failures,6)))),updated_at=@now
             WHERE host_key=@host AND lane=@lane
             """, ct, ("host", claim.Item.HostKey), ("lane", claim.Item.Lane), ("now", now),
             ("retry", result.RetryAfter ?? TimeSpan.Zero), ("backoff", options.Value.RefusalBackoff),
-            ("challenge", result.Challenge?.ToString()));
+            ("challenge", result.ChallengeType?.ToString()));
     }
 
     /// <summary>Ends a lane's refusal streak once a network step on it succeeds, so the next refusal backs off from the first step.</summary>
@@ -894,8 +894,8 @@ public sealed class ScfdEngine(
     {
         return connection.ExecuteAsync(transaction,
             """
-            UPDATE scfd.host_lane SET consecutive_failures=0,last_challenge_kind=NULL,updated_at=@now
-            WHERE host_key=@host AND lane=@lane AND (consecutive_failures<>0 OR last_challenge_kind IS NOT NULL)
+            UPDATE scfd.host_lane SET consecutive_failures=0,last_challenge_type=NULL,updated_at=@now
+            WHERE host_key=@host AND lane=@lane AND (consecutive_failures<>0 OR last_challenge_type IS NOT NULL)
             """, ct, ("host", claim.Item.HostKey), ("lane", claim.Item.Lane), ("now", now));
     }
 
@@ -938,7 +938,7 @@ public sealed class ScfdEngine(
         var lanes = new List<HostLaneUnpause>();
         await using (NpgsqlCommand read = connection.Command(transaction,
             """
-            SELECT lane,paused_until,consecutive_failures,last_challenge_kind FROM scfd.host_lane
+            SELECT lane,paused_until,consecutive_failures,last_challenge_type FROM scfd.host_lane
             WHERE host_key=@host AND (@lane::text IS NULL OR lane=@lane) ORDER BY lane FOR UPDATE
             """, ("host", hostKey), ("lane", lane)))
         await using (NpgsqlDataReader reader = await read.ExecuteReaderAsync(ct))
@@ -975,14 +975,14 @@ public sealed class ScfdEngine(
         return await command.ExecuteScalarAsync(ct) is true;
     }
 
-    private static bool IsRefusal(FetchOutcome outcome)
+    private static bool IsRefusal(FetchOutcomeType outcome)
     {
-        return outcome is FetchOutcome.Challenge or FetchOutcome.WaitingRoom or FetchOutcome.Blocked
-            or FetchOutcome.RateLimited or FetchOutcome.RobotsDisallowed or FetchOutcome.Restricted or FetchOutcome.LoginRequired;
+        return outcome is FetchOutcomeType.Challenge or FetchOutcomeType.WaitingRoom or FetchOutcomeType.Blocked
+            or FetchOutcomeType.RateLimited or FetchOutcomeType.RobotsDisallowed or FetchOutcomeType.Restricted or FetchOutcomeType.LoginRequired;
     }
 
     /// <summary>Names the pool a claim draws from.</summary>
-    internal enum ClaimPool
+    internal enum ClaimPoolType
     {
         /// <summary>The runs that fetch one item at a time: one running item per host lane.</summary>
         Shared,

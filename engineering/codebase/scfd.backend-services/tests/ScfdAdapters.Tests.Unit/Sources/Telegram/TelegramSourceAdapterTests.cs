@@ -4,6 +4,7 @@ using WoW.Two.Sdk.Beta.Be.Foundation.Results;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module.Readers;
 using WoW.Two.Sdk.Beta.Be.Scfd.Pipelines;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
+using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostSources.Enums;
 using WoW.Two.Sdk.Beta.Be.Scfd.Steps;
 using WoW.Two.Sdk.Beta.Be.ScfdAdapters.Module.Ocharo;
 using WoW.Two.Sdk.Beta.Be.ScfdAdapters.Telegram;
@@ -36,10 +37,10 @@ public sealed class TelegramSourceAdapterTests
         second.SourceUrl.Should().Be("https://t.me/s/other_channel");
         first.HostKey.Should().Be("t.me").And.Be(second.HostKey);
         var step = first.Steps.Should().ContainSingle().Subject;
-        (step.Key, step.Role, step.Requires.MinDelay).Should().Be(("enumerate", StepRole.Enumerate, (TimeSpan?)TimeSpan.FromSeconds(10)));
-        first.Plans[WorkKind.Capture].Should().Equal("enumerate");
-        first.Plans[WorkKind.Sweep].Should().Equal("enumerate");
-        first.Plans.Should().NotContainKey(WorkKind.Check, "a preview offers no deletion check");
+        (step.Key, step.RoleType, step.Requires.MinDelay).Should().Be(("enumerate", StepRoleType.Enumerate, (TimeSpan?)TimeSpan.FromSeconds(10)));
+        first.Plans[WorkType.Capture].Should().Equal("enumerate");
+        first.Plans[WorkType.Sweep].Should().Equal("enumerate");
+        first.Plans.Should().NotContainKey(WorkType.Check, "a preview offers no deletion check");
         Adapter.Key.Should().Be("telegram-preview");
         Adapter.Family.Should().Be(PostSourceFamily.Telegram);
     }
@@ -54,9 +55,9 @@ public sealed class TelegramSourceAdapterTests
         var source = PostSource(PostSourceFamily.Telegram, "tg:demo_channel");
         var limits = new PipelineLimits { MaxPages = saved, MaxItems = 150 };
 
-        Adapter.ResolveRunLimits(source, limits, WorkKind.Capture).Should().Be(limits with { MaxPages = resolved });
-        Adapter.ResolveRunLimits(source, limits, WorkKind.Sweep).MaxPages.Should().Be(resolved);
-        Adapter.ResolveRunLimits(source, limits, WorkKind.Check).Should().Be(limits);
+        Adapter.ResolveRunLimits(source, limits, WorkType.Capture).Should().Be(limits with { MaxPages = resolved });
+        Adapter.ResolveRunLimits(source, limits, WorkType.Sweep).MaxPages.Should().Be(resolved);
+        Adapter.ResolveRunLimits(source, limits, WorkType.Check).Should().Be(limits);
     }
 
     [Theory]
@@ -89,7 +90,7 @@ public sealed class TelegramSourceAdapterTests
     {
         var model = Adapter.DescribeConfiguration(PostSource(PostSourceFamily.Telegram, "tg:demo_channel"));
 
-        model.Readiness.Should().Be(PostSourceReadiness.Ready);
+        model.ReadinessType.Should().Be(PostSourceReadinessType.Ready);
         model.ScopeSchema.GetProperty("properties").GetProperty("url").GetProperty("const").GetString().Should().Be("https://t.me/s/demo_channel");
         model.ScopeSchema.GetProperty("limits").GetProperty("maxPages").GetProperty("maximum").GetInt32().Should().Be(3);
         model.PostView.ShouldShowSourceText.Should().BeTrue();
@@ -134,8 +135,8 @@ public sealed class TelegramSourceAdapterTests
         PostPublisherId = Guid.CreateVersion7(),
         Id = Guid.NewGuid(), Family = family, Handle = handle,
         Posture = PostSourcePosture.OwnFetch,
-        Permission = PostSourcePermission.Open, RobotsPolicy = RobotsPolicy.Obey,
+        Permission = PostSourcePermission.Open, RobotsPolicyType = RobotsPolicyType.Obey,
         Authority = 80, RetentionClass = "standard", CapabilityPolicy = new(),
-        State = PostSourceState.Active, StateSinceUtc = DateTimeOffset.UnixEpoch, CreatedAtUtc = DateTimeOffset.UnixEpoch,
+        Status = PostSourceStatus.Active, StateSinceUtc = DateTimeOffset.UnixEpoch, CreatedAtUtc = DateTimeOffset.UnixEpoch,
     };
 }

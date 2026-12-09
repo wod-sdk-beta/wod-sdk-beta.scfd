@@ -14,9 +14,9 @@ internal sealed class ApiRunBroker(HttpClient http) : IRunBroker
     private const string Runs = "api/runs";
 
     /// <inheritdoc />
-    public Task<Result<RunModel>> StartAsync(Guid pipelineId, WorkKind kind = WorkKind.Capture, CancellationToken cancellationToken = default) =>
+    public Task<Result<RunModel>> StartAsync(Guid pipelineId, WorkType kind = WorkType.Capture, CancellationToken cancellationToken = default) =>
         !Enum.IsDefined(kind) ? Task.FromResult(Result<RunModel>.Fail(AppErrorFactory.Validation("Unknown work kind.")))
-            : ScfdDataHttp.SendAsync<RunModel>(http, HttpMethod.Post, Runs, new { PipelineId = pipelineId, Kind = kind }, cancellationToken);
+            : ScfdDataHttp.SendAsync<RunModel>(http, HttpMethod.Post, Runs, new { PipelineId = pipelineId, Type = kind }, cancellationToken);
 
     /// <inheritdoc />
     public Task<Result<RunModel>> GetAsync(Guid runId, CancellationToken cancellationToken = default) =>

@@ -7,10 +7,10 @@ public sealed record ScheduleModel
     public required Guid Id { get; init; }
 
     /// <summary>Gets the work the row runs.</summary>
-    public required WorkKind Kind { get; init; }
+    public required WorkType Type { get; init; }
 
     /// <summary>Gets how the row decides when its work is due.</summary>
-    public required ScheduleMode Mode { get; init; }
+    public required ScheduleModeType ModeType { get; init; }
 
     /// <summary>Gets the interval, or the shortest adaptive one.</summary>
     public TimeSpan? Every { get; init; }

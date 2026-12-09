@@ -11,7 +11,7 @@ A source runs up to three stages, in order, each as its own pipeline. The UI nam
 in rows, cells, chips, the sidebar and the top-bar trail, with the full words in its tooltip, and by the full words in
 headings and sentences.
 
-| Stage | Initials | What it does | Code (`WorkKind`) · wire |
+| Stage | Initials | What it does | Code (`WorkType`) · wire |
 |---|---|---|---|
 | Post Preview Capture | PPC | captures what a source's list or feed shows | `PostPreviewCapture` · `postPreviewCapture` |
 | Post FollowUp Capture | PFC | optional: opens each previewed post's own page and captures the rest | `PostFollowUpCapture` · `postFollowUpCapture` |

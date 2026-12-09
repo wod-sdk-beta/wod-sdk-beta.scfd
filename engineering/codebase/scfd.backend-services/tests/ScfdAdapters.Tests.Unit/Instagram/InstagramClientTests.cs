@@ -7,6 +7,7 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Steps;
 using WoW.Two.Sdk.Beta.Be.Integrations;
 using WoW.Two.Sdk.Beta.Be.Integrations.Instagram;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
+using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostSources.Enums;
 using WoW.Two.Sdk.Beta.Be.ScfdAdapters.Instagram;
 
 namespace ScfdAdapters.Tests.Unit.Instagram;
@@ -21,19 +22,19 @@ public sealed class InstagramClientTests
             PostPublisherId = Guid.CreateVersion7(),
             Id = Guid.NewGuid(), Family = PostSourceFamily.Instagram, Handle = "instagram.com",
             Posture = PostSourcePosture.Official,
-            Permission = PostSourcePermission.Open, IsAiAllowed = false, RobotsPolicy = RobotsPolicy.Obey,
+            Permission = PostSourcePermission.Open, IsAiAllowed = false, RobotsPolicyType = RobotsPolicyType.Obey,
             Authority = 50, RetentionClass = "standard", CapabilityPolicy = new(),
-            State = PostSourceState.Active, StateSinceUtc = DateTimeOffset.UnixEpoch, CreatedAtUtc = DateTimeOffset.UnixEpoch,
+            Status = PostSourceStatus.Active, StateSinceUtc = DateTimeOffset.UnixEpoch, CreatedAtUtc = DateTimeOffset.UnixEpoch,
         };
         InstagramOptions settings = Settings();
         var adapter = new InstagramSourceAdapter(Options.Create(settings));
-        adapter.DescribeConfiguration(source).Readiness.Should().Be(PostSourceReadiness.Ready);
+        adapter.DescribeConfiguration(source).ReadinessType.Should().Be(PostSourceReadinessType.Ready);
         JsonSerializer.Serialize(adapter.DescribeConfiguration(source)).Should().NotContain(settings.AccessToken).And.NotContain(settings.ProfessionalAccountId);
         settings.BaseAddress = "https://other.example/";
-        adapter.DescribeConfiguration(source).Readiness.Should().Be(PostSourceReadiness.ConfigurationRequired);
+        adapter.DescribeConfiguration(source).ReadinessType.Should().Be(PostSourceReadinessType.ConfigurationRequired);
         settings.BaseAddress = "https://graph.facebook.com/";
         settings.ProfessionalAccountId = "not-a-numeric-id";
-        adapter.DescribeConfiguration(source).Readiness.Should().Be(PostSourceReadiness.ConfigurationRequired);
+        adapter.DescribeConfiguration(source).ReadinessType.Should().Be(PostSourceReadinessType.ConfigurationRequired);
     }
 
     [Fact]
@@ -43,12 +44,12 @@ public sealed class InstagramClientTests
         var settings = Settings();
         var client = Client(http, settings);
         settings.AccessToken = "";
-        (await client.ReadAsync("teplofest")).Outcome.Should().Be(FetchOutcome.CapabilityUnavailable);
+        (await client.ReadAsync("teplofest")).OutcomeType.Should().Be(FetchOutcomeType.CapabilityUnavailable);
         settings.AccessToken = "secret-test-token";
-        (await client.ReadAsync("teplofest){id}")).Outcome.Should().Be(FetchOutcome.NotApproved);
-        (await client.ReadAsync("teplofest", pageSize: 0)).Outcome.Should().Be(FetchOutcome.NotApproved);
-        (await client.ReadAsync("teplofest", pageSize: 51)).Outcome.Should().Be(FetchOutcome.NotApproved);
-        (await client.ReadAsync("teplofest", after: "cursor){id}")).Outcome.Should().Be(FetchOutcome.UnexpectedContent);
+        (await client.ReadAsync("teplofest){id}")).OutcomeType.Should().Be(FetchOutcomeType.NotApproved);
+        (await client.ReadAsync("teplofest", pageSize: 0)).OutcomeType.Should().Be(FetchOutcomeType.NotApproved);
+        (await client.ReadAsync("teplofest", pageSize: 51)).OutcomeType.Should().Be(FetchOutcomeType.NotApproved);
+        (await client.ReadAsync("teplofest", after: "cursor){id}")).OutcomeType.Should().Be(FetchOutcomeType.UnexpectedContent);
         http.Calls.Should().BeEmpty();
     }
 
@@ -60,7 +61,7 @@ public sealed class InstagramClientTests
 
         var result = await Client(http, Settings()).ReadAsync("another.publisher", pageSize: 7);
 
-        result.Outcome.Should().Be(FetchOutcome.Ok);
+        result.OutcomeType.Should().Be(FetchOutcomeType.Ok);
         Uri.UnescapeDataString(http.Calls.Single().Uri.Query)
             .Should().Contain("business_discovery.username(another.publisher)").And.Contain("media.limit(7)");
     }
@@ -74,9 +75,9 @@ public sealed class InstagramClientTests
         var client = Client(http, Settings());
         var first = await client.ReadAsync("teplofest");
 
-        first.Outcome.Should().Be(FetchOutcome.Ok);
+        first.OutcomeType.Should().Be(FetchOutcomeType.Ok);
         first.After.Should().Be("opaqueCursor");
-        (await client.ReadAsync("teplofest", after: first.After)).Outcome.Should().Be(FetchOutcome.Ok);
+        (await client.ReadAsync("teplofest", after: first.After)).OutcomeType.Should().Be(FetchOutcomeType.Ok);
         http.Calls.Should().HaveCount(2).And.OnlyContain(call => call.Uri.Host == "graph.facebook.com" && call.Uri.Scheme == "https"
             && call.Headers["Authorization"] == "Bearer secret-test-token" && !call.Uri.AbsoluteUri.Contains("secret-test-token"));
         Uri.UnescapeDataString(http.Calls[1].Uri.Query).Should().Contain("business_discovery.username(teplofest)").And.Contain(".after(opaqueCursor)");
@@ -87,22 +88,22 @@ public sealed class InstagramClientTests
     }
 
     [Theory]
-    [InlineData(190, FetchOutcome.LoginRequired)]
-    [InlineData(4, FetchOutcome.RateLimited)]
-    [InlineData(613, FetchOutcome.RateLimited)]
-    [InlineData(10, FetchOutcome.Restricted)]
-    [InlineData(100, FetchOutcome.Restricted)]
-    [InlineData(200, FetchOutcome.Restricted)]
-    [InlineData(2, FetchOutcome.ProviderFailed)]
-    public async Task Platform_errors_are_not_deletions_or_silent_empty_feeds(int code, FetchOutcome expected)
+    [InlineData(190, FetchOutcomeType.LoginRequired)]
+    [InlineData(4, FetchOutcomeType.RateLimited)]
+    [InlineData(613, FetchOutcomeType.RateLimited)]
+    [InlineData(10, FetchOutcomeType.Restricted)]
+    [InlineData(100, FetchOutcomeType.Restricted)]
+    [InlineData(200, FetchOutcomeType.Restricted)]
+    [InlineData(2, FetchOutcomeType.ProviderFailed)]
+    public async Task Platform_errors_are_not_deletions_or_silent_empty_feeds(int code, FetchOutcomeType expected)
     {
         var http = new StubHttpFactory { Status = HttpStatusCode.BadRequest };
         http.Replies.Enqueue(JsonSerializer.Serialize(new { error = new { code, message = "sensitive-provider-detail" } }));
         var result = await Client(http, Settings()).ReadAsync("teplofest");
 
-        result.Outcome.Should().Be(expected);
+        result.OutcomeType.Should().Be(expected);
         result.Message.Should().NotContain("sensitive-provider-detail");
-        if (expected == FetchOutcome.RateLimited) result.RetryAfter.Should().Be(TimeSpan.FromMinutes(15));
+        if (expected == FetchOutcomeType.RateLimited) result.RetryAfter.Should().Be(TimeSpan.FromMinutes(15));
         http.Calls.Should().ContainSingle();
     }
 
@@ -119,22 +120,22 @@ public sealed class InstagramClientTests
         http.Replies.Enqueue(JsonSerializer.Serialize(new { business_discovery = new { username = "teplofest", media = new { data = new[] { new { id = "123" } }, paging = values } } }));
         var result = await Client(http, Settings()).ReadAsync("teplofest");
 
-        result.Outcome.Should().Be(FetchOutcome.UnexpectedContent);
+        result.OutcomeType.Should().Be(FetchOutcomeType.UnexpectedContent);
         result.After.Should().BeNull();
         http.Calls.Should().ContainSingle();
     }
 
     [Theory]
-    [InlineData(429, FetchOutcome.RateLimited)]
-    [InlineData(401, FetchOutcome.LoginRequired)]
-    [InlineData(403, FetchOutcome.Restricted)]
-    [InlineData(302, FetchOutcome.InvalidRedirect)]
-    public async Task Status_failures_need_no_json_and_are_never_retried(int status, FetchOutcome expected)
+    [InlineData(429, FetchOutcomeType.RateLimited)]
+    [InlineData(401, FetchOutcomeType.LoginRequired)]
+    [InlineData(403, FetchOutcomeType.Restricted)]
+    [InlineData(302, FetchOutcomeType.InvalidRedirect)]
+    public async Task Status_failures_need_no_json_and_are_never_retried(int status, FetchOutcomeType expected)
     {
         var http = new StubHttpFactory { Status = (HttpStatusCode)status };
         http.Replies.Enqueue("<html>Refused</html>");
         (await Client(http, Settings()).ReadAsync("teplofest"))
-            .Outcome.Should().Be(expected);
+            .OutcomeType.Should().Be(expected);
         http.Calls.Should().ContainSingle();
     }
 
@@ -145,11 +146,11 @@ public sealed class InstagramClientTests
         var settings = Settings();
         http.Replies.Enqueue(new string('x', 2048));
         var client = Client(http, settings, new() { BaseAddress = new Uri(settings.BaseAddress), MaximumResponseBytes = 1024 });
-        (await client.ReadAsync("teplofest")).Outcome.Should().Be(FetchOutcome.ResponseTooLarge);
+        (await client.ReadAsync("teplofest")).OutcomeType.Should().Be(FetchOutcomeType.ResponseTooLarge);
         http.Replies.Enqueue("""{"business_discovery":{"username":"other","media":{"data":[]}}}""");
         var wrongPublisher = await client.ReadAsync("teplofest");
 
-        wrongPublisher.Outcome.Should().Be(FetchOutcome.UnexpectedContent);
+        wrongPublisher.OutcomeType.Should().Be(FetchOutcomeType.UnexpectedContent);
         wrongPublisher.Media.Should().BeEmpty();
         wrongPublisher.After.Should().BeNull();
     }
@@ -160,7 +161,7 @@ public sealed class InstagramClientTests
         var http = new StubHttpFactory { BeforeReply = token => Task.Delay(Timeout.Infinite, token) };
         var settings = Settings();
         var client = Client(http, settings, new() { BaseAddress = new Uri(settings.BaseAddress), Timeout = TimeSpan.FromMilliseconds(10) });
-        (await client.ReadAsync("teplofest")).Outcome.Should().Be(FetchOutcome.FetchTimeout);
+        (await client.ReadAsync("teplofest")).OutcomeType.Should().Be(FetchOutcomeType.FetchTimeout);
         using var cancellation = new CancellationTokenSource();
         cancellation.Cancel();
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => client.ReadAsync("teplofest", cancellationToken: cancellation.Token));

@@ -2,7 +2,7 @@ using System.Text;
 using AwesomeAssertions;
 using WoW.Two.Sdk.Beta.Be.Files.Content;
 using WoW.Two.Sdk.Beta.Be.Foundation.Validation;
-using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostPublishers;
+using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostPublishers.Constants;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostPublishers.Models;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostPublishers.Validators;
 
@@ -11,7 +11,8 @@ namespace Scfd.Sources.Tests.Unit.PostPublishers;
 public sealed class PostPublisherSpecValidatorTests
 {
     private const string Svg = """<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1 1"><path d="M0 0h1v1H0z"/></svg>""";
-    private readonly IValidator<PostPublisherSpec> validator = PostPublisherSpecValidator.Default;
+    private readonly IValidator<PostPublisherSpec> validator =
+        new FluentValidationAdapter<PostPublisherSpec>([new PostPublisherSpecValidator()]);
 
     [Fact]
     public void Validate_ShouldRejectAMissingSpecification()

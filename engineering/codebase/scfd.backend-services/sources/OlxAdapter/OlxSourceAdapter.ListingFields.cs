@@ -50,7 +50,7 @@ public sealed partial class OlxSourceAdapter : IListingFieldMap
             category = new(uri.AbsolutePath, "/link/url");
         var route = category?.Raw;
         var kind = HousingKind(route);
-        if (kind is { } && category is { }) input.Record("/property/kind", category, "categoryPath");
+        if (kind is { } && category is { }) input.Record("/property/type", category, "categoryPath");
         if (kind is null)
         {
             var apartment = input.Attribute("В квартире есть", "Kvartirada bor");
@@ -59,28 +59,28 @@ public sealed partial class OlxSourceAdapter : IListingFieldMap
 
             if (apartment is null) return null;
 
-            kind = ListingPropertyKind.Apartment;
-            input.Record("/property/kind", apartment, "categoryFields");
+            kind = ListingPropertyType.Apartment;
+            input.Record("/property/type", apartment, "categoryFields");
         }
 
         var layout = input.Attribute("Планировка", "Rejalashtirish", "Joylashuvi");
         var connectivity = Alias(layout?.Raw, Connectivity);
         var style = Alias(layout?.Raw, Layouts);
-        if (connectivity is not null) input.Record("/unit/roomConnectivity", layout, "sourceLabel");
-        else if (style is not null) input.Record("/unit/layout", layout, "sourceLabel");
-        else input.Reject("/unit/layout", layout, "unmappedLabel");
+        if (connectivity is not null) input.Record("/unit/roomConnectivityType", layout, "sourceLabel");
+        else if (style is not null) input.Record("/unit/layoutType", layout, "sourceLabel");
+        else input.Reject("/unit/layoutType", layout, "unmappedLabel");
 
         var bath = input.Attribute("Санузел", "Sanuzel");
         var bathroomsMin = AliasKey(bath?.Raw) is "2 санузла и более" or "2 и более" ? (short?)2 : null;
-        var arrangement = bathroomsMin is null ? input.Enum("/unit/bathroomArrangement", bath, Bathrooms) : null;
+        var arrangement = bathroomsMin is null ? input.Enum("/unit/bathroomArrangementType", bath, Bathrooms) : null;
         if (bathroomsMin is not null) input.Record("/unit/bathroomsMin", bath, "lowerBound");
 
         var finish = input.Attribute("Ремонт", "Ta’mir", "Ta'mir", "Ta'mirlash");
         var stage = Alias(finish?.Raw, Finishes);
         var renovation = Alias(finish?.Raw, Renovations);
-        if (stage is not null) input.Record("/property/finishing", finish, "sourceLabel");
-        else if (renovation is not null) input.Record("/property/renovation", finish, "sourceLabel");
-        else input.Reject("/property/renovation", finish, "unmappedLabel");
+        if (stage is not null) input.Record("/property/finishingType", finish, "sourceLabel");
+        else if (renovation is not null) input.Record("/property/renovationType", finish, "sourceLabel");
+        else input.Reject("/property/renovationType", finish, "unmappedLabel");
 
         var unit = new ListingUnit(
             Rooms: input.Count("/unit/rooms", input.Attribute("Количество комнат", "Xonalar soni", "Xonalar"), 0, 250),
@@ -91,14 +91,14 @@ public sealed partial class OlxSourceAdapter : IListingFieldMap
             KitchenAreaM2: input.Area("/unit/kitchenAreaM2", input.Attribute("Площадь кухни", "Oshxona maydoni")),
             LotAreaM2: input.LotArea(input.Attribute("Площадь участка", "Yer maydoni", "Uchastka maydoni")),
             CeilingHeightM: input.Ceiling(input.Attribute("Высота потолков", "Shift balandligi")),
-            BathroomArrangement: arrangement,
+            BathroomArrangementType: arrangement,
             BathroomsMin: bathroomsMin,
-            Furnishing: input.Furnishing(input.Attribute("Меблирована", "Меблирован", "Mebelli")),
-            Layout: style,
-            RoomConnectivity: connectivity);
+            FurnishingType: input.Furnishing(input.Attribute("Меблирована", "Меблирован", "Mebelli")),
+            LayoutType: style,
+            RoomConnectivityType: connectivity);
         input.CheckMeasurements(unit, kind.Value);
         var transaction = TransactionFromRoute(route);
-        if (transaction is not null) input.Record("/offers/0/transaction", category, "categoryPath");
+        if (transaction is not null) input.Record("/offers/0/transactionType", category, "categoryPath");
         var current = OlxPrice(input);
         var negotiable = input.Bool("/offers/0/isNegotiable", input.Native("isNegotiable") ?? input.Native("price", "negotiable"));
         var commission = input.Bool("/offers/0/hasCommission", input.Attribute("Комиссионные", "Komissiya"));
@@ -109,19 +109,19 @@ public sealed partial class OlxSourceAdapter : IListingFieldMap
         var publisherFlag = input.Native("isBusiness");
         var business = Boolean(publisherFlag?.Raw);
         var sellerBadge = input.Attribute("Бизнес", "Частное лицо", "Biznes", "Jismoniy shaxs");
-        ListingAccountClass? account = business switch
+        ListingAccountClassType? account = business switch
         {
-            true => ListingAccountClass.Business,
-            false => ListingAccountClass.PrivateIndividual,
+            true => ListingAccountClassType.Business,
+            false => ListingAccountClassType.PrivateIndividual,
             _ => Alias(sellerBadge?.Raw, PublisherClasses),
         };
-        if (account is not null) input.Record("/publisher/accountClass", business is null ? sellerBadge : publisherFlag, "sourceField");
+        if (account is not null) input.Record("/publisher/accountClassType", business is null ? sellerBadge : publisherFlag, "sourceField");
 
         return new()
         {
             Property = new(kind,
-                input.Enum("/property/marketSegment", input.Attribute("Тип жилья", "Uy-joy turi"), MarketSegments),
-                input.Enum("/property/construction", input.Attribute("Тип строения", "Материал стен", "Qurilish turi", "Devor materiali"), Construction),
+                input.Enum("/property/marketSegmentType", input.Attribute("Тип жилья", "Uy-joy turi"), MarketSegments),
+                input.Enum("/property/constructionType", input.Attribute("Тип строения", "Материал стен", "Qurilish turi", "Devor materiali"), Construction),
                 input.Year(input.Attribute("Год постройки", "Qurilgan yili"), input.Attribute("Год постройки/сдачи")),
                 stage, renovation),
             Unit = unit,
@@ -137,9 +137,9 @@ public sealed partial class OlxSourceAdapter : IListingFieldMap
     private static ListingFeature[] Features(ListingFieldInput input)
     {
         var results = new List<ListingFeature>();
-        input.AddFeatures(results, input.Attribute("В квартире есть", "Kvartirada bor"), ListingFeatureScope.Unit, UnitFeatures);
-        input.AddFeatures(results, input.Attribute("Рядом есть", "Yaqinida"), ListingFeatureScope.Nearby, NearbyFeatures);
-        input.AddFeatures(results, input.Attribute("Коммуникации"), ListingFeatureScope.Building, UtilityFeatures);
+        input.AddFeatures(results, input.Attribute("В квартире есть", "Kvartirada bor"), ListingFeatureScopeType.Unit, UnitFeatures);
+        input.AddFeatures(results, input.Attribute("Рядом есть", "Yaqinida"), ListingFeatureScopeType.Nearby, NearbyFeatures);
+        input.AddFeatures(results, input.Attribute("Коммуникации"), ListingFeatureScopeType.Building, UtilityFeatures);
         return results.ToArray();
     }
 
@@ -163,29 +163,29 @@ public sealed partial class OlxSourceAdapter : IListingFieldMap
 
     private static bool IsFreeText(string? raw) => AliasKey(raw) is "бесплатно" or "bepul";
 
-    private static ListingPropertyKind? HousingKind(string? path)
+    private static ListingPropertyType? HousingKind(string? path)
     {
         if (path is null) return null;
 
         var parts = path.Split('/', StringSplitOptions.RemoveEmptyEntries);
 
         if (!parts.Contains("nedvizhimost") && !parts.Contains("kochmas-mulk")) return null;
-        if (parts.Any(part => part is "kvartiry" or "kvartiralar")) return ListingPropertyKind.Apartment;
-        if (parts.Any(part => part is "doma" or "uylar")) return ListingPropertyKind.House;
-        if (parts.Any(part => part is "komnaty" or "xonalar")) return ListingPropertyKind.Room;
-        if (parts.Any(part => part is "zemlya" or "yer-uchastkalari")) return ListingPropertyKind.Land;
+        if (parts.Any(part => part is "kvartiry" or "kvartiralar")) return ListingPropertyType.Apartment;
+        if (parts.Any(part => part is "doma" or "uylar")) return ListingPropertyType.House;
+        if (parts.Any(part => part is "komnaty" or "xonalar")) return ListingPropertyType.Room;
+        if (parts.Any(part => part is "zemlya" or "yer-uchastkalari")) return ListingPropertyType.Land;
 
         return null;
     }
 
-    private static ListingTransaction? TransactionFromRoute(string? path)
+    private static ListingTransactionType? TransactionFromRoute(string? path)
     {
         var parts = path?.Split('/', StringSplitOptions.RemoveEmptyEntries) ?? [];
 
         if (parts.Any(part => part is "arenda-dolgosrochnaya" or "arenda" or "posutochno_pochasovo" or "ijara"))
-            return ListingTransaction.Rent;
+            return ListingTransactionType.Rent;
 
-        return parts.Any(part => part is "prodazha" or "sotish" or "sotuv") ? ListingTransaction.Sale : null;
+        return parts.Any(part => part is "prodazha" or "sotish" or "sotuv") ? ListingTransactionType.Sale : null;
     }
 
     /// <summary>Reads a seller badge, compared single-spaced, lowercased and with <c>ё</c> as <c>е</c>.</summary>
@@ -199,38 +199,38 @@ public sealed partial class OlxSourceAdapter : IListingFieldMap
     [GeneratedRegex(@"\s+", RegexOptions.CultureInvariant)]
     private static partial Regex BadgeSpace();
 
-    private static readonly IReadOnlyDictionary<string, ListingMarketSegment> MarketSegments = Aliases(
-        ("Новостройки", ListingMarketSegment.NewBuild), ("Новостройка", ListingMarketSegment.NewBuild),
-        ("Вторичный рынок", ListingMarketSegment.Resale), ("Ikkilamchi bozor", ListingMarketSegment.Resale));
+    private static readonly IReadOnlyDictionary<string, ListingMarketSegmentType> MarketSegments = Aliases(
+        ("Новостройки", ListingMarketSegmentType.NewBuild), ("Новостройка", ListingMarketSegmentType.NewBuild),
+        ("Вторичный рынок", ListingMarketSegmentType.Resale), ("Ikkilamchi bozor", ListingMarketSegmentType.Resale));
 
-    private static readonly IReadOnlyDictionary<string, ListingConstruction> Construction = Aliases(
-        ("Кирпичный", ListingConstruction.Brick), ("Панельный", ListingConstruction.Panel), ("Монолитный", ListingConstruction.Monolith),
-        ("Блочный", ListingConstruction.Block), ("Деревянный", ListingConstruction.Wood),
-        ("G'ishtli", ListingConstruction.Brick), ("Panel", ListingConstruction.Panel), ("Monolit", ListingConstruction.Monolith));
+    private static readonly IReadOnlyDictionary<string, ListingConstructionType> Construction = Aliases(
+        ("Кирпичный", ListingConstructionType.Brick), ("Панельный", ListingConstructionType.Panel), ("Монолитный", ListingConstructionType.Monolith),
+        ("Блочный", ListingConstructionType.Block), ("Деревянный", ListingConstructionType.Wood),
+        ("G'ishtli", ListingConstructionType.Brick), ("Panel", ListingConstructionType.Panel), ("Monolit", ListingConstructionType.Monolith));
 
-    private static readonly IReadOnlyDictionary<string, ListingRoomConnectivity> Connectivity = Aliases(
-        ("Раздельная", ListingRoomConnectivity.Separate), ("Смежная", ListingRoomConnectivity.Adjacent),
-        ("Смежно-раздельная", ListingRoomConnectivity.Mixed), ("Alohida", ListingRoomConnectivity.Separate));
+    private static readonly IReadOnlyDictionary<string, ListingRoomConnectivityType> Connectivity = Aliases(
+        ("Раздельная", ListingRoomConnectivityType.Separate), ("Смежная", ListingRoomConnectivityType.Adjacent),
+        ("Смежно-раздельная", ListingRoomConnectivityType.Mixed), ("Alohida", ListingRoomConnectivityType.Separate));
 
-    private static readonly IReadOnlyDictionary<string, ListingLayout> Layouts = Aliases(
-        ("Студия", ListingLayout.Studio), ("Studiya", ListingLayout.Studio), ("Многоуровневая", ListingLayout.MultiLevel),
-        ("Пентхаус", ListingLayout.Penthouse), ("Малосемейка", ListingLayout.CompactFamily));
+    private static readonly IReadOnlyDictionary<string, ListingLayoutType> Layouts = Aliases(
+        ("Студия", ListingLayoutType.Studio), ("Studiya", ListingLayoutType.Studio), ("Многоуровневая", ListingLayoutType.MultiLevel),
+        ("Пентхаус", ListingLayoutType.Penthouse), ("Малосемейка", ListingLayoutType.CompactFamily));
 
-    private static readonly IReadOnlyDictionary<string, ListingFinishing> Finishes = Aliases(
-        ("Черновая отделка", ListingFinishing.Shell), ("Предчистовая отделка", ListingFinishing.PreFinish),
-        ("Чистовая отделка", ListingFinishing.Finished));
+    private static readonly IReadOnlyDictionary<string, ListingFinishingType> Finishes = Aliases(
+        ("Черновая отделка", ListingFinishingType.Shell), ("Предчистовая отделка", ListingFinishingType.PreFinish),
+        ("Чистовая отделка", ListingFinishingType.Finished));
 
-    private static readonly IReadOnlyDictionary<string, ListingRenovation> Renovations = Aliases(
-        ("Евроремонт", ListingRenovation.Euro), ("Yevrota'mir", ListingRenovation.Euro),
-        ("Авторский проект", ListingRenovation.Designer), ("Средний", ListingRenovation.Average),
-        ("Требует ремонта", ListingRenovation.NeedsRepair));
+    private static readonly IReadOnlyDictionary<string, ListingRenovationType> Renovations = Aliases(
+        ("Евроремонт", ListingRenovationType.Euro), ("Yevrota'mir", ListingRenovationType.Euro),
+        ("Авторский проект", ListingRenovationType.Designer), ("Средний", ListingRenovationType.Average),
+        ("Требует ремонта", ListingRenovationType.NeedsRepair));
 
-    private static readonly IReadOnlyDictionary<string, ListingBathroomArrangement> Bathrooms = Aliases(
-        ("Раздельный", ListingBathroomArrangement.Separate), ("Совмещенный", ListingBathroomArrangement.Combined));
+    private static readonly IReadOnlyDictionary<string, ListingBathroomArrangementType> Bathrooms = Aliases(
+        ("Раздельный", ListingBathroomArrangementType.Separate), ("Совмещенный", ListingBathroomArrangementType.Combined));
 
-    private static readonly IReadOnlyDictionary<string, ListingAccountClass> PublisherClasses = Aliases(
-        ("Бизнес", ListingAccountClass.Business), ("Biznes", ListingAccountClass.Business),
-        ("Частное лицо", ListingAccountClass.PrivateIndividual), ("Jismoniy shaxs", ListingAccountClass.PrivateIndividual));
+    private static readonly IReadOnlyDictionary<string, ListingAccountClassType> PublisherClasses = Aliases(
+        ("Бизнес", ListingAccountClassType.Business), ("Biznes", ListingAccountClassType.Business),
+        ("Частное лицо", ListingAccountClassType.PrivateIndividual), ("Jismoniy shaxs", ListingAccountClassType.PrivateIndividual));
 
     private static readonly IReadOnlyDictionary<string, string> UnitFeatures = Aliases(
         ("Кухня", "kitchen"), ("Интернет", "internet"), ("Балкон", "balcony"), ("Холодильник", "refrigerator"),

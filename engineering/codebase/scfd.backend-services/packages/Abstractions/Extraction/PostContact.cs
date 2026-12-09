@@ -4,7 +4,7 @@ namespace WoW.Two.Sdk.Beta.Be.Scfd.Extraction;
 public sealed record PostContact
 {
     /// <summary>Gets the kind of contact point.</summary>
-    public required ContactKind Kind { get; init; }
+    public required ContactType Type { get; init; }
 
     /// <summary>Gets the contact value.</summary>
     /// <remarks>The value is normalized plain text.</remarks>

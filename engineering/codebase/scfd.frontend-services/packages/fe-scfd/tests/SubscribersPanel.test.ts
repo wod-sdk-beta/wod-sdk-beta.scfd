@@ -26,7 +26,7 @@ const tenant: TenantModel = {
   id: 't1',
   slug: 'events',
   name: 'Events',
-  state: 'active',
+  status: 'active',
   isPlatformCredentialsAllowed: false,
   createdAtUtc: Since,
 } as TenantModel;
@@ -34,8 +34,8 @@ const pipeline = { id: 'p1', postSourceId: 'afisha' } as PipelineModel;
 const subscriptionOf = (id: string, fields: Partial<SubscriptionModel>): SubscriptionModel => ({
   id,
   tenantId: 't1',
-  mode: 'pull',
-  state: 'active',
+  modeType: 'pull',
+  status: 'active',
   context: {},
   createdAtUtc: Since,
   ...fields,

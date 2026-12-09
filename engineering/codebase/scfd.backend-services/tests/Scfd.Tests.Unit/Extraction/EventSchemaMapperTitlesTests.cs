@@ -82,14 +82,14 @@ public sealed class EventSchemaMapperTitlesTests
     [Fact]
     public void Map_ShouldReturnNull_ForAPostThatIsNotAnEvent()
     {
-        var listing = PostTagsOverlay.Apply(Envelope() with { Kind = PostKind.Listing }, Stored("Flat for rent"));
+        var listing = PostTagsOverlay.Apply(Envelope() with { Type = PostType.Listing }, Stored("Flat for rent"));
 
         EventSchemaMapper.Map(listing).Should().BeNull();
     }
 
     private static PostEnvelope Envelope() => new()
     {
-        Kind = PostKind.Event, Title = "Выставка CAEx Build & Co 2026", Text = "Выставка строительных материалов.", Extraction = Stamp,
+        Type = PostType.Event, Title = "Выставка CAEx Build & Co 2026", Text = "Выставка строительных материалов.", Extraction = Stamp,
     };
 
     private static StoredPostTags Stored(string? titleEn) => new("event", [new("business-and-finance", true)], ["construction"], titleEn, 0.9m, 3);

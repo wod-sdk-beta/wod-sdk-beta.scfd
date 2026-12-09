@@ -27,7 +27,7 @@ public static class ListingSchemaMapper
         var extras = new Dictionary<string, JsonElement>(envelope.Extras) { ["listing"] = mapped };
         var sources = new Dictionary<string, FieldSource>(envelope.FieldSources)
         {
-            ["listing"] = new() { Tier = ExtractionTier.Deterministic, Rule = RuleVersion },
+            ["listing"] = new() { TierLevel = ExtractionTierLevel.Deterministic, Rule = RuleVersion },
         };
         return envelope with { Extras = extras, FieldSources = sources };
     }
@@ -36,7 +36,7 @@ public static class ListingSchemaMapper
 
     private static ListingProjection? Project(PostEnvelope envelope, ListingFieldMaps maps, string? sourceUrl)
     {
-        if (envelope.Kind != PostKind.Listing || maps.Find(envelope) is not { } found)
+        if (envelope.Type != PostType.Listing || maps.Find(envelope) is not { } found)
             return null;
 
         var (map, native, fields) = found;

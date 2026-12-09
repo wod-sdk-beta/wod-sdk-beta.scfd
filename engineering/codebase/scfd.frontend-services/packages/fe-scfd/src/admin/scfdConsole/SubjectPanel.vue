@@ -187,7 +187,7 @@ function postPlace(post: SubjectPostModel) {
             <div>
               <dt class="text-muted-foreground">Cadence</dt>
               <dd class="font-semibold">
-                {{ cadenceWords(subject.cadence) }}
+                {{ cadenceWords(subject.cadenceType) }}
                 <span v-if="subject.cadenceConfidence" class="font-normal text-muted-foreground">
                   · {{ Math.round(subject.cadenceConfidence * 100) }}% sure
                 </span>
@@ -248,7 +248,7 @@ function postPlace(post: SubjectPostModel) {
                     {{ occurrenceStatusWords(occurrence) }}
                   </InertPill>
                   <span
-                    v-if="occurrence.certainty === Certainty.Estimated && !occurrence.isPredicted"
+                    v-if="occurrence.certaintyType === Certainty.Estimated && !occurrence.isPredicted"
                     class="text-muted-foreground"
                   >
                     estimated
@@ -264,7 +264,7 @@ function postPlace(post: SubjectPostModel) {
                   :key="post.postId"
                   class="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-sm"
                 >
-                  <InertPill :variant="roleTone(post.role)">{{ roleWords(post) }}</InertPill>
+                  <InertPill :variant="roleTone(post.roleType)">{{ roleWords(post) }}</InertPill>
                   <ConsoleLink
                     v-if="postPlace(post)"
                     :to="postPlace(post)!"

@@ -29,7 +29,7 @@ public sealed class FetchEncodingTests
         var result = await host.Fetcher.FetchAsync(Request());
 
         wire.Length.Should().BeLessThan(page.Length / 4);
-        result.Outcome.Should().Be(FetchOutcome.Ok);
+        result.OutcomeType.Should().Be(FetchOutcomeType.Ok);
         result.Document!.Body.ToArray().Should().Equal(page);
         result.ResourceUsage.Requests.Should().Be(1);
         result.ResourceUsage.Bytes.Should().Be(wire.Length);
@@ -51,16 +51,16 @@ public sealed class FetchEncodingTests
         host.Transport.Responses.Enqueue(FetchTestHost.Encoded(robotsWire, "gzip"));
         host.Transport.Responses.Enqueue(FetchTestHost.Encoded(pageWire, "br"));
 
-        var allowed = await host.Fetcher.FetchAsync(Request() with { RobotsPolicy = RobotsPolicy.Obey });
+        var allowed = await host.Fetcher.FetchAsync(Request() with { RobotsPolicyType = RobotsPolicyType.Obey });
         if (proxy)
             host.Transport.Responses.Enqueue(FetchTestHost.Encoded(robotsWire, "gzip")); // A private route reads robots again.
-        var refused = await host.Fetcher.FetchAsync(Request() with { Uri = new Uri("https://example.com/private/x"), RobotsPolicy = RobotsPolicy.Obey });
+        var refused = await host.Fetcher.FetchAsync(Request() with { Uri = new Uri("https://example.com/private/x"), RobotsPolicyType = RobotsPolicyType.Obey });
 
-        allowed.Outcome.Should().Be(FetchOutcome.Ok);
+        allowed.OutcomeType.Should().Be(FetchOutcomeType.Ok);
         allowed.Document!.Body.ToArray().Should().Equal(page);
         allowed.ResourceUsage.Requests.Should().Be(2);
         allowed.ResourceUsage.Bytes.Should().Be(robotsWire.Length + pageWire.Length);
-        refused.Outcome.Should().Be(FetchOutcome.RobotsDisallowed, "the rules were decoded before they were parsed");
+        refused.OutcomeType.Should().Be(FetchOutcomeType.RobotsDisallowed, "the rules were decoded before they were parsed");
         refused.ResourceUsage.Bytes.Should().Be(proxy ? robotsWire.Length : 0);
     }
 
@@ -76,10 +76,10 @@ public sealed class FetchEncodingTests
         redirect.Headers.Location = new Uri("/final", UriKind.Relative);
         host.Transport.Responses.Enqueue(redirect);
         host.Transport.Responses.Enqueue(FetchTestHost.Response(body: "final"));
-        var request = Request(paced) with { RobotsPolicy = RobotsPolicy.Obey };
+        var request = Request(paced) with { RobotsPolicyType = RobotsPolicyType.Obey };
         var result = await host.Fetcher.FetchAsync(request);
 
-        result.Outcome.Should().Be(FetchOutcome.Ok);
+        result.OutcomeType.Should().Be(FetchOutcomeType.Ok);
         host.Transport.Requests.Select(item => item.Uri.AbsolutePath).Should().Equal("/robots.txt", "/event", "/final");
         host.Transport.Requests.Should().OnlyContain(item => item.Headers["Accept-Encoding"] == "gzip, br");
     }
@@ -97,7 +97,7 @@ public sealed class FetchEncodingTests
 
         var result = await host.Fetcher.FetchAsync(Request());
 
-        result.Outcome.Should().Be(FetchOutcome.Ok);
+        result.OutcomeType.Should().Be(FetchOutcomeType.Ok);
         result.Document!.Body.ToArray().Should().Equal(page);
         result.ResourceUsage.Bytes.Should().Be(page.Length);
     }
@@ -137,7 +137,7 @@ public sealed class FetchEncodingTests
 
         var result = await host.Fetcher.FetchAsync(Request(paced));
 
-        result.Outcome.Should().Be(FetchOutcome.DecodeError);
+        result.OutcomeType.Should().Be(FetchOutcomeType.DecodeError);
         result.Message.Should().Contain("content encoding");
         result.Document!.StatusCode.Should().Be(502);
         result.RetryAfter.Should().BeNull();
@@ -163,15 +163,15 @@ public sealed class FetchEncodingTests
         var result = await host.Fetcher.FetchAsync(Request(paced));
 
         bomb.Length.Should().BeLessThan(64 * 1024, "the wire length passes the Content-Length check");
-        result.Outcome.Should().Be(FetchOutcome.ResponseTooLarge);
+        result.OutcomeType.Should().Be(FetchOutcomeType.ResponseTooLarge);
         result.ResourceUsage.Bytes.Should().BeGreaterThan(0).And.BeLessThanOrEqualTo(bomb.Length);
-        host.Hosts.State.PauseReason.Should().Be(nameof(FetchOutcome.ResponseTooLarge));
+        host.Hosts.State.PauseReason.Should().Be(nameof(FetchOutcomeType.ResponseTooLarge));
     }
 
     [Theory]
-    [InlineData(4096, FetchOutcome.Ok)]
-    [InlineData(4097, FetchOutcome.ResponseTooLarge)]
-    public async Task Fetch_ShouldApplyTheLimitToDecodedBytes_AtItsEdge(int decoded, FetchOutcome expected)
+    [InlineData(4096, FetchOutcomeType.Ok)]
+    [InlineData(4097, FetchOutcomeType.ResponseTooLarge)]
+    public async Task Fetch_ShouldApplyTheLimitToDecodedBytes_AtItsEdge(int decoded, FetchOutcomeType expected)
     {
         var host = Create(false);
         host.Options.MaximumResponseBytes = 4096;
@@ -179,7 +179,7 @@ public sealed class FetchEncodingTests
 
         var result = await host.Fetcher.FetchAsync(Request());
 
-        result.Outcome.Should().Be(expected);
+        result.OutcomeType.Should().Be(expected);
     }
 
     [Fact]
@@ -193,7 +193,7 @@ public sealed class FetchEncodingTests
 
         var result = await host.Fetcher.FetchAsync(Request());
 
-        result.Outcome.Should().Be(FetchOutcome.ResponseTooLarge);
+        result.OutcomeType.Should().Be(FetchOutcomeType.ResponseTooLarge);
         result.ResourceUsage.Bytes.Should().Be(0, "nothing was read past the Content-Length check");
     }
 
@@ -209,7 +209,7 @@ public sealed class FetchEncodingTests
 
         var result = await host.Fetcher.FetchAsync(Request());
 
-        result.Outcome.Should().Be(FetchOutcome.Ok);
+        result.OutcomeType.Should().Be(FetchOutcomeType.Ok);
         result.Document!.Body.Length.Should().Be(0);
     }
 
@@ -223,7 +223,7 @@ public sealed class FetchEncodingTests
 
         var result = await host.Fetcher.FetchAsync(Request());
 
-        result.Outcome.Should().Be(FetchOutcome.Ok);
+        result.OutcomeType.Should().Be(FetchOutcomeType.Ok);
         result.Document!.Body.ToArray().Should().Equal(page);
         result.ResourceUsage.Bytes.Should().Be(wire.Length);
     }
@@ -238,7 +238,7 @@ public sealed class FetchEncodingTests
 
         var result = await host.Fetcher.FetchAsync(Request());
 
-        result.Outcome.Should().Be(FetchOutcome.Ok);
+        result.OutcomeType.Should().Be(FetchOutcomeType.Ok);
         result.Document!.Body.Length.Should().Be(0);
         result.ResourceUsage.Bytes.Should().Be(0);
     }
@@ -255,7 +255,7 @@ public sealed class FetchEncodingTests
     private static FetchRequest Request(bool paced = false) => new()
     {
         Uri = new Uri("https://example.com/event"),
-        RobotsPolicy = RobotsPolicy.Ignore,
+        RobotsPolicyType = RobotsPolicyType.Ignore,
         Pace = paced ? new RequestPace { Gap = TimeSpan.Zero } : null,
     };
 

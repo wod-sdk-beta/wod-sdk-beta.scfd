@@ -26,7 +26,7 @@ public sealed record SubjectSummaryModel
 
     /// <summary>Gets how often an event runs: <c>annual</c>, <c>semiannual</c>, <c>quarterly</c>, <c>monthly</c>,
     /// <c>irregular</c> or <c>unknown</c>.</summary>
-    public required Cadence Cadence { get; init; }
+    public required CadenceType CadenceType { get; init; }
 
     /// <summary>Gets how similar its name or an alias is to the query, 0 to 1; null when the search had no query.</summary>
     public decimal? Score { get; init; }

@@ -149,7 +149,7 @@ public sealed class ConfiguredFetchTransportTests
     public async Task Acquire_ShouldUseOneChosenProxyAndNeverRotate_WhenThePostSourceRefuses()
     {
         var host = new IntegrationTestHost();
-        host.AddRoute(FetchRouteMode.Proxy).Proxy = new ProxyConnectionOptions
+        host.AddRoute(FetchRouteModeType.Proxy).Proxy = new ProxyConnectionOptions
         {
             Server = "socks5://proxy.example.test:1080", Username = "proxy-user", Password = "proxy-secret",
         };
@@ -164,7 +164,7 @@ public sealed class ConfiguredFetchTransportTests
     [Fact]
     public async Task Acquire_ShouldFailClosedWithoutAFallback_WhenProxySettingsAreMissing()
     {
-        var host = new IntegrationTestHost(); host.AddRoute(FetchRouteMode.Proxy);
+        var host = new IntegrationTestHost(); host.AddRoute(FetchRouteModeType.Proxy);
         await Assert.ThrowsAsync<FetchTransportUnavailableException>(async () => await host.Routes.AcquireAsync(Source));
         host.Http.Clients.Should().BeEmpty(); host.Proxies.Calls.Should().BeEmpty();
     }
@@ -239,7 +239,7 @@ public sealed class ConfiguredFetchTransportTests
     public async Task Acquire_ShouldReleaseAnIpLeaseExactlyOnce_WithoutForwardingTheBrokerKeyToThePostSource()
     {
         var host = new IntegrationTestHost();
-        host.AddRoute(FetchRouteMode.IpLease).IpLease = Broker();
+        host.AddRoute(FetchRouteModeType.IpLease).IpLease = Broker();
         host.Http.Replies.Enqueue("""{"leaseId":"lease-1","proxyUri":"https://proxy.example.test:8443","username":"route-user","password":"route-password","expiresAtUtc":"2026-10-27T10:00:00Z"}""");
         IFetchTransportLease lease = await host.Routes.AcquireAsync(Source);
 
@@ -269,7 +269,7 @@ public sealed class ConfiguredFetchTransportTests
     [InlineData("http://127.0.0.1:8080", "2026-10-27T10:00:00Z")]
     public async Task Acquire_ShouldRejectUnapprovedOrExpiredIpLeases_WithoutRetrying(string proxy, string expiry)
     {
-        var host = new IntegrationTestHost(); host.AddRoute(FetchRouteMode.IpLease).IpLease = Broker();
+        var host = new IntegrationTestHost(); host.AddRoute(FetchRouteModeType.IpLease).IpLease = Broker();
         host.Http.Replies.Enqueue(JsonSerializer.Serialize(new { leaseId = "lease-1", proxyUri = proxy, expiresAtUtc = expiry }));
         await Assert.ThrowsAsync<FetchTransportUnavailableException>(async () => await host.Routes.AcquireAsync(Source));
         host.Http.Calls.Should().HaveCount(1); host.Proxies.Calls.Should().BeEmpty();
@@ -278,11 +278,11 @@ public sealed class ConfiguredFetchTransportTests
     [Fact]
     public async Task Acquire_ShouldReleaseItsAccountSlot_WhenTheIpBrokerFails()
     {
-        var host = new IntegrationTestHost(); FetchRouteOptions route = host.AddRoute(FetchRouteMode.IpLease);
+        var host = new IntegrationTestHost(); FetchRouteOptions route = host.AddRoute(FetchRouteModeType.IpLease);
         route.SessionIds.Add("account"); route.IpLease = Broker(); host.AddSession("account", "cookie");
         host.Http.Status = HttpStatusCode.ServiceUnavailable;
         await Assert.ThrowsAsync<FetchTransportUnavailableException>(async () => await host.Routes.AcquireAsync(Source));
-        route.Mode = FetchRouteMode.Direct;
+        route.ModeType = FetchRouteModeType.Direct;
         await using IFetchTransportLease retry = await host.Routes.AcquireAsync(Source);
 
         retry.Cookies!.GetCookieHeader(Source).Should().Be("session=cookie");
@@ -296,7 +296,7 @@ public sealed class ConfiguredFetchTransportTests
     {
         var host = new IntegrationTestHost();
         IpLeaseBrokerOptions broker = Broker(); broker.ApiKeyHeader = header;
-        host.AddRoute(FetchRouteMode.IpLease).IpLease = broker;
+        host.AddRoute(FetchRouteModeType.IpLease).IpLease = broker;
         await Assert.ThrowsAsync<FetchTransportUnavailableException>(async () => await host.Routes.AcquireAsync(Source));
         host.Http.Calls.Should().BeEmpty(); host.Proxies.Calls.Should().BeEmpty();
     }

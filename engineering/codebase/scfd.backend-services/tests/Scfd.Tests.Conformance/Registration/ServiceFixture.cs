@@ -4,6 +4,7 @@ using Scfd.Tests.Conformance.Skipping;
 using Scfd.Tests.Shared;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Scfd.Api;
 using WoW.Two.Sdk.Beta.Be.Scfd.Client;
 using WoW.Two.Sdk.Beta.Be.Testing;
 

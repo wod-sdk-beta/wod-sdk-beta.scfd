@@ -6,6 +6,7 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Module.Extraction;
 using WoW.Two.Sdk.Beta.Be.Scfd.Pipelines;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources.Readers;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
+using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostSources.Enums;
 
 namespace Scfd.Tests.Unit.Extraction;
 
@@ -23,10 +24,10 @@ public sealed class SellerPhonesExtractionTests
         var post = await Extract(Olx("+998 90 123 45 67"));
 
         var contact = post.Contacts.Should().ContainSingle().Which;
-        contact.Kind.Should().Be(ContactKind.Phone);
+        contact.Type.Should().Be(ContactType.Phone);
         contact.Value.Should().Be("+998901234567");
         contact.Raw.Should().Be("+998 90 123 45 67");
-        post.FieldSources["contacts"].Tier.Should().Be(ExtractionTier.Rules);
+        post.FieldSources["contacts"].TierLevel.Should().Be(ExtractionTierLevel.Rules);
         post.FieldSources["contacts"].Rule.Should().Be("e164-and-email@3");
         post.Author!.Name.Should().Be("+998 90 123 45 67");
         post.Title.Should().Be("Oak desk");
@@ -198,7 +199,7 @@ public sealed class SellerPhonesExtractionTests
 
     private static JsonElement Metadata(string? author, object? attributes, string[]? contacts, string? schema, string text) => JsonSerializer.SerializeToElement(new
     {
-        reader = "page", source = "olx-uz", title = "Oak desk", text, author, contacts = contacts ?? [],
+        reader = "page", source = "olx_uz_website", title = "Oak desk", text, author, contacts = contacts ?? [],
         sourceFields = new { schema = schema ?? "olx.ad.v1", parserVersion = "olx-html@2", fields = new { attributes } },
     });
 

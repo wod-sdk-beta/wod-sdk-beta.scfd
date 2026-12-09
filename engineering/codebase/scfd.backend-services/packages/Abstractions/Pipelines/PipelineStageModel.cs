@@ -4,7 +4,7 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Pipelines;
 
 /// <summary>Represents one stage in a source section.</summary>
-/// <param name="Kind">The stage's work kind.</param>
+/// <param name="Type">The stage's work kind.</param>
 /// <param name="IsAvailable">Whether the source section can run this stage.</param>
 /// <param name="Schedule">The saved schedule, if configured.</param>
 /// <param name="Options">The effective batch and filter settings.</param>
@@ -13,7 +13,7 @@ namespace WoW.Two.Sdk.Beta.Be.Scfd.Pipelines;
 /// <param name="Failed">The number of discoveries whose details capture failed (<c>detail_state</c> <c>failed</c>, the
 /// parked ones included) on the Post FollowUp Capture stage; null on the other stages.</param>
 /// <param name="Runs">Recent runs of this stage, latest first.</param>
-public sealed record PipelineStageModel(WorkKind Kind, bool IsAvailable, ScheduleModel? Schedule,
+public sealed record PipelineStageModel(WorkType Type, bool IsAvailable, ScheduleModel? Schedule,
     PipelineStageOptions Options, long? Pending, long? Failed, IReadOnlyList<RunModel> Runs)
 {
     /// <summary>Gets the published entry link for discovery.</summary>

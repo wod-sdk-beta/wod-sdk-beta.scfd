@@ -36,14 +36,14 @@ public sealed class ProcessingAdmissionTests
 
         ScheduleDeclaration Settings(bool? disabled, int batch) => new()
         {
-            Kind = WorkKind.PostContentProcessing, IsEnabled = true, Mode = ScheduleMode.Interval, Every = TimeSpan.FromHours(1),
+            Type = WorkType.PostContentProcessing, IsEnabled = true, ModeType = ScheduleModeType.Interval, Every = TimeSpan.FromHours(1),
             Stage = new() { BatchSize = batch, Processor = processor.Key, Model = "fixture/model", PromptVersion = 9, IsDisabled = disabled },
         };
 
         (await stages.SaveAsync(pipeline, source, Settings(true, 1), false, CancellationToken.None)).ValueOrThrow().Should().BeTrue();
         (await stages.SaveAsync(pipeline, source, Settings(null, 2), false, CancellationToken.None)).ValueOrThrow().Should().BeTrue();
 
-        var saved = (await registry.GetPipelineAsync(pipeline.Id)).ValueOrThrow().Schedules.Single(schedule => schedule.Kind == WorkKind.PostContentProcessing);
+        var saved = (await registry.GetPipelineAsync(pipeline.Id)).ValueOrThrow().Schedules.Single(schedule => schedule.Type == WorkType.PostContentProcessing);
 
         saved.Stage!.IsDisabled.Should().BeTrue();
         saved.Stage.BatchSize.Should().Be(2);
@@ -65,7 +65,7 @@ public sealed class ProcessingAdmissionTests
         var source = (await registry.UpdatePostSourceAsync(pipeline.PostSourceId, new PostSourceUpdate { IsAiAllowed = true })).ValueOrThrow();
         var schedule = new ScheduleDeclaration
         {
-            Kind = WorkKind.PostContentProcessing, IsEnabled = true, Mode = ScheduleMode.Interval, Every = TimeSpan.FromHours(1),
+            Type = WorkType.PostContentProcessing, IsEnabled = true, ModeType = ScheduleModeType.Interval, Every = TimeSpan.FromHours(1),
             Stage = new() { BatchSize = 1, Processor = processor.Key, Model = "fixture/model", PromptVersion = 9 },
         };
         var declared = await registry.DeclarePipelineAsync(new()
@@ -86,9 +86,9 @@ public sealed class ProcessingAdmissionTests
         await SetPromptAsync(services, pipeline, source, processor.Key, 9);
         pipeline = (await registry.GetPipelineAsync(pipeline.Id)).ValueOrThrow();
 
-        (await stages.ListAsync(pipeline, source, CancellationToken.None)).Single(stage => stage.Kind == WorkKind.PostContentProcessing)
+        (await stages.ListAsync(pipeline, source, CancellationToken.None)).Single(stage => stage.Type == WorkType.PostContentProcessing)
             .ReadinessError.Should().Be("The pinned prompt is unavailable.");
-        (await services.GetRequiredService<IRunBroker>().StartAsync(pipeline.Id, WorkKind.PostContentProcessing))
+        (await services.GetRequiredService<IRunBroker>().StartAsync(pipeline.Id, WorkType.PostContentProcessing))
             .Should().BeOfType<Result<RunModel>.Failure>();
         processor.Calls.Should().BeEmpty();
     }
@@ -110,14 +110,14 @@ public sealed class ProcessingAdmissionTests
 
         (await registry.UpdatePostSourceAsync(source.Id, new PostSourceUpdate { IsAiAllowed = false })).ValueOrThrow().IsAiAllowed.Should().BeFalse();
 
-        var refused = await runs.StartAsync(pipeline.Id, WorkKind.PostContentProcessing);
+        var refused = await runs.StartAsync(pipeline.Id, WorkType.PostContentProcessing);
 
         refused.Should().BeOfType<Result<RunModel>.Failure>().Which.Error.Message.Should().Contain("disabled for this source");
         (await runs.ListAsync(pipeline.Id)).ValueOrThrow().Should().BeEmpty();
 
         (await registry.UpdatePostSourceAsync(source.Id, new PostSourceUpdate { IsAiAllowed = true })).ValueOrThrow().IsAiAllowed.Should().BeTrue();
 
-        var queued = (await runs.StartAsync(pipeline.Id, WorkKind.PostContentProcessing)).ValueOrThrow();
+        var queued = (await runs.StartAsync(pipeline.Id, WorkType.PostContentProcessing)).ValueOrThrow();
 
         queued.Status.Should().Be(RunStatus.Queued);
         (await registry.UpdatePostSourceAsync(source.Id, new PostSourceUpdate { IsAiAllowed = false })).ValueOrThrow().IsAiAllowed.Should().BeFalse();
@@ -151,27 +151,27 @@ public sealed class ProcessingAdmissionTests
 
         (await engine.QueueDueAsync()).Should().Be(1, "a scheduled run queued while the source was automatic");
 
-        source = (await registry.UpdatePostSourceAsync(source.Id, new PostSourceUpdate { ModelProcessing = ModelProcessingMode.Manual })).ValueOrThrow();
+        source = (await registry.UpdatePostSourceAsync(source.Id, new PostSourceUpdate { ModelProcessingModeType = ModelProcessingModeType.Manual })).ValueOrThrow();
 
         source.IsAiAllowed.Should().BeTrue();
         (await host.DrainAsync()).Should().Be(1);
         processor.Calls.Should().BeEmpty("a manual source no longer runs a scheduled Post Content Processing stage");
         var automatic = new ScheduleDeclaration
         {
-            Kind = WorkKind.PostContentProcessing, IsEnabled = true, Mode = ScheduleMode.Interval, Every = every,
+            Type = WorkType.PostContentProcessing, IsEnabled = true, ModeType = ScheduleModeType.Interval, Every = every,
             Stage = new() { BatchSize = 5, Processor = processor.Key, Model = "fixture/model", PromptVersion = 1 },
         };
         (await stages.SaveAsync(pipeline, source, automatic, false, CancellationToken.None))
             .Should().BeOfType<Result<bool>.Failure>().Which.Error.Message.Should().Contain("manual for this source");
 
         host.Clock.Advance(TimeSpan.FromMinutes(6)); // past the refused item's retry delay
-        (await runs.StartAsync(pipeline.Id, WorkKind.PostContentProcessing)).ValueOrThrow().Status.Should().Be(RunStatus.Queued);
+        (await runs.StartAsync(pipeline.Id, WorkType.PostContentProcessing)).ValueOrThrow().Status.Should().Be(RunStatus.Queued);
         (await host.DrainAsync()).Should().Be(1);
         processor.Calls.Should().Equal((capture.CaptureId!.Value, (int?)1));
 
-        (await registry.UpdatePostSourceAsync(source.Id, new PostSourceUpdate { ModelProcessing = ModelProcessingMode.Off })).ValueOrThrow();
+        (await registry.UpdatePostSourceAsync(source.Id, new PostSourceUpdate { ModelProcessingModeType = ModelProcessingModeType.Off })).ValueOrThrow();
         host.Clock.Advance(TimeSpan.FromMinutes(1));
-        (await runs.StartAsync(pipeline.Id, WorkKind.PostContentProcessing)).Should().BeOfType<Result<RunModel>.Failure>()
+        (await runs.StartAsync(pipeline.Id, WorkType.PostContentProcessing)).Should().BeOfType<Result<RunModel>.Failure>()
             .Which.Error.Message.Should().Contain("disabled for this source");
     }
 
@@ -191,21 +191,21 @@ public sealed class ProcessingAdmissionTests
         var captureId = capture.CaptureId!.Value;
         await SetPromptAsync(services, pipeline, source, processor.Key, 1);
 
-        (await runs.StartAsync(pipeline.Id, WorkKind.PostContentProcessing)).ValueOrThrow().Status.Should().Be(RunStatus.Queued);
+        (await runs.StartAsync(pipeline.Id, WorkType.PostContentProcessing)).ValueOrThrow().Status.Should().Be(RunStatus.Queued);
 
         await SetPromptAsync(services, pipeline, source, processor.Key, 2);
 
         (await host.DrainAsync()).Should().Be(1);
         processor.Calls.Should().Equal((captureId, (int?)1));
         host.Clock.Advance(TimeSpan.FromMinutes(1));
-        (await runs.StartAsync(pipeline.Id, WorkKind.PostContentProcessing)).ValueOrThrow().Status.Should().Be(RunStatus.Queued);
+        (await runs.StartAsync(pipeline.Id, WorkType.PostContentProcessing)).ValueOrThrow().Status.Should().Be(RunStatus.Queued);
         (await host.DrainAsync()).Should().Be(1);
         processor.Calls.Should().Equal((captureId, (int?)1), (captureId, (int?)2));
 
         host.Clock.Advance(TimeSpan.FromMinutes(1));
-        var repeat = (await runs.StartAsync(pipeline.Id, WorkKind.PostContentProcessing)).ValueOrThrow();
+        var repeat = (await runs.StartAsync(pipeline.Id, WorkType.PostContentProcessing)).ValueOrThrow();
 
-        repeat.CompletionReason.Should().Be(RunReason.NoItems);
+        repeat.CompletionReasonType.Should().Be(RunReasonType.NoItems);
         (await host.DrainAsync()).Should().Be(0);
         processor.Calls.Should().HaveCount(2);
 
@@ -274,7 +274,7 @@ public sealed class ProcessingAdmissionTests
         var source = (await registry.GetPostSourceAsync(pipeline.PostSourceId)).ValueOrThrow();
         var capture = await SaveReadingAsync(services, pipeline, source, host.Clock.GetUtcNow());
         await SetPromptAsync(services, pipeline, source, processor.Key, 1);
-        (await services.GetRequiredService<IRunBroker>().StartAsync(pipeline.Id, WorkKind.PostContentProcessing)).ValueOrThrow();
+        (await services.GetRequiredService<IRunBroker>().StartAsync(pipeline.Id, WorkType.PostContentProcessing)).ValueOrThrow();
         (await host.DrainAsync()).Should().Be(1);
         var unlocked = JsonSerializer.Serialize((await broker.ListAsync(capture.Post.Id)).ValueOrThrow());
 
@@ -321,7 +321,7 @@ public sealed class ProcessingAdmissionTests
         var capture = await SaveReadingAsync(services, pipeline, source, host.Clock.GetUtcNow());
         await SetPromptAsync(services, pipeline, source, processor.Key, 1);
         var runs = services.GetRequiredService<IRunBroker>();
-        var queued = (await runs.StartAsync(pipeline.Id, WorkKind.PostContentProcessing)).ValueOrThrow();
+        var queued = (await runs.StartAsync(pipeline.Id, WorkType.PostContentProcessing)).ValueOrThrow();
 
         var execution = host.ProcessAsync();
 
@@ -347,7 +347,7 @@ public sealed class ProcessingAdmissionTests
     {
         var stage = new ScheduleDeclaration
         {
-            Kind = WorkKind.PostContentProcessing, Mode = every is null ? ScheduleMode.Manual : ScheduleMode.Interval, Every = every,
+            Type = WorkType.PostContentProcessing, ModeType = every is null ? ScheduleModeType.Manual : ScheduleModeType.Interval, Every = every,
             Stage = new PipelineStageOptions { BatchSize = 5, Processor = processor, Model = "fixture/model", PromptVersion = version },
         };
         (await services.GetRequiredService<PipelineStages>().SaveAsync(pipeline, source, stage, seedOnly: false, CancellationToken.None))
@@ -392,9 +392,9 @@ public sealed class ProcessingAdmissionTests
                 await beforeAnswer(cancellationToken);
 
             if (rejectedPromptVersion is { } rejected && input.PromptVersion == rejected)
-                return new(new StepResult { Outcome = FetchOutcome.UnexpectedContent }, CanRetry: false);
+                return new(new StepResult { OutcomeType = FetchOutcomeType.UnexpectedContent }, CanRetry: false);
 
-            return new(new StepResult { Outcome = FetchOutcome.Ok },
+            return new(new StepResult { OutcomeType = FetchOutcomeType.Ok },
                 JsonSerializer.SerializeToElement(new { promptVersion = input.PromptVersion }));
         }
     }

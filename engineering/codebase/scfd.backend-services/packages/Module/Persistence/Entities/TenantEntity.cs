@@ -13,7 +13,7 @@ internal sealed class TenantEntity
 
     public required string Name { get; set; }
 
-    public required TenantState State { get; set; }
+    public required TenantStatus Status { get; set; }
 
     public required bool IsPlatformCredentialsAllowed { get; set; }
 

@@ -73,7 +73,7 @@ const limit = 100;
 function matches(candidate: RunModel) {
   return (
     candidate.id === props.runId &&
-    (!props.stage || candidate.kind === props.stage) &&
+    (!props.stage || candidate.type === props.stage) &&
     (props.pipelineId
       ? candidate.pipelineId === props.pipelineId
       : session.pipelineOf(candidate.pipelineId)?.postSourceId === props.postSourceId)
@@ -96,7 +96,7 @@ const planned = computed(() => !active.value && !operations.value.length);
 const attemptChoices = computed(() => [
   { value: '', label: 'Follow latest attempt' },
   ...attempts.value.map((row) => {
-    const label = `${targetLabel(row.target)} · #${row.attempt} · ${outcome(row.outcome)}`;
+    const label = `${targetLabel(row.target)} · #${row.attempt} · ${outcome(row.outcomeType)}`;
     return { value: attemptKey(row), label, text: `${label} ${row.target}` };
   }),
 ]);
@@ -250,15 +250,17 @@ function movePage(delta: number) {
             :is="embedded ? 'h2' : 'h1'"
             :class="embedded ? 'text-lg font-semibold' : 'text-2xl font-semibold tracking-tight wrap-anywhere'"
           >
-            {{ WorkLabels[run.kind] }} run
+            {{ WorkLabels[run.type] }} run
           </component>
           <InertPill :variant="RunTones[run.status]" v-bind="{ 'aria-live': 'polite' }">
             {{ statusWords(run.status) }}
           </InertPill>
         </div>
         <div aria-live="polite"><RunFacts :run="run" /></div>
-        <p v-if="run.completionReason || run.message" class="text-sm wrap-anywhere text-muted-foreground">
-          {{ [run.completionReason ? outcome(run.completionReason) : '', run.message].filter(Boolean).join(' · ') }}
+        <p v-if="run.completionReasonType || run.message" class="text-sm wrap-anywhere text-muted-foreground">
+          {{
+            [run.completionReasonType ? outcome(run.completionReasonType) : '', run.message].filter(Boolean).join(' · ')
+          }}
         </p>
       </header>
       <section v-if="client && !canvas" class="min-w-0" aria-label="Step attempts">
@@ -282,8 +284,8 @@ function movePage(delta: number) {
                 <div class="grid min-w-0 flex-1 basis-48 gap-0.5">
                   <div class="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
                     <span class="text-sm font-semibold wrap-anywhere">{{ targetLabel(group.final.target) }}</span>
-                    <InertPill :variant="outcomeTone(group.final.outcome)">
-                      {{ outcomeWords(group.final.outcome) }}
+                    <InertPill :variant="outcomeTone(group.final.outcomeType)">
+                      {{ outcomeWords(group.final.outcomeType) }}
                     </InertPill>
                     <InertPill
                       v-if="group.previous.length"
@@ -357,8 +359,8 @@ function movePage(delta: number) {
                         {{ dateTimeOf(earlier.startedAtUtc) }}
                       </time>
                     </span>
-                    <InertPill :variant="outcomeTone(earlier.outcome)" class="w-fit">
-                      {{ outcomeWords(earlier.outcome) }}
+                    <InertPill :variant="outcomeTone(earlier.outcomeType)" class="w-fit">
+                      {{ outcomeWords(earlier.outcomeType) }}
                     </InertPill>
                     <span class="min-w-0 break-words text-muted-foreground">{{ previousLine(earlier) }}</span>
                     <span class="flex flex-wrap items-center gap-2 tabular-nums">
@@ -420,7 +422,7 @@ function movePage(delta: number) {
           </div>
         </div>
         <div v-if="attempt" class="grid min-w-0 gap-0.5 text-sm wrap-anywhere text-muted-foreground">
-          <span>{{ attempt.target }} · attempt {{ attempt.attempt }} · {{ outcomeWords(attempt.outcome) }}</span>
+          <span>{{ attempt.target }} · attempt {{ attempt.attempt }} · {{ outcomeWords(attempt.outcomeType) }}</span>
           <span v-if="attempt.message">{{ attempt.message }}</span>
           <span v-if="attempt.retryAtUtc">Retry after {{ dateTimeOf(attempt.retryAtUtc) }}</span>
         </div>
