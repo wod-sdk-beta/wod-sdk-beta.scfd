@@ -10,7 +10,7 @@ tags subscriptions and later steps rely on — subject type, IAB domains, open E
 - Owns: `scfd.taxonomy_nodes` (011), `scfd.post_tags` and `scfd.post_work` (012).
 - Taxonomy: IAB Tech Lab Content Taxonomy 3.1 (CC BY 3.0) — its 34 subject domains and their 623 descendants, keyed by
   our slug path (`style-fashion/womens-fashion`), English labels; `Events`, `Genres` and `Sensitive Topics` stay out.
-  `tools/iab-taxonomy-seed.py` generates the seed once from the 3.1 TSV; the TSV is not committed. Our own nodes join
+  The seed was generated once from the 3.1 TSV; neither the TSV nor the script is committed. Our own nodes join
   as `extension` rows.
 - Queue: a post write whose title or text has no `done` answer queues `post-tags` in `scfd.post_work`, inside the
   write's transaction — only when `Scfd:Processing:Tags:Enabled` is set, the host composes the AI module, and every

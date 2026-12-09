@@ -52,8 +52,6 @@ The code lives in `scfd.backend-services/` (.NET) and `scfd.frontend-services/` 
   `postgres:18-alpine` in Testcontainers through `tests/Shared/PostgresServer.cs` and `tests/Shared/PostSourcePostgres.cs`
   — one server per test assembly, a fresh database per fixture — so they need Docker. Run them with
   `dotnet test Scfd.BackendServices.slnx`; fixtures and fake providers make no live request.
-- `tools/iab-taxonomy-seed.py`: generates `011-taxonomy`'s seed once from IAB Tech Lab's Content Taxonomy 3.1 TSV
-  (CC BY 3.0); the SQL is committed, the TSV is not.
 - `tools/verify-olx-live.py`: a separately requested, bounded capture against a local source host (default
   `https://localhost:8400`); `--ca-file` trusts its development certificate, API redirects are refused and the
   operator key stays out of evidence and errors. Offline tests: `python3 -m unittest discover -s tools/tests`.
