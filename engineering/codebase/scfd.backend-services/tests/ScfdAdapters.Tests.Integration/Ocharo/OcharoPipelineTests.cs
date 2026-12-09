@@ -36,7 +36,7 @@ public sealed class OcharoPipelineTests
         services.AddScfdFetching();
         services.AddScfdReaders().AddScfdExtraction().AddScfdPosts().AddScfdDelivery();
         services.AddScfdEngine();
-        services.AddOcharoEventPostSources();
+        services.AddOcharoEventPostSources().UseEveryOcharoSource();
         services.AddScfdInstagram();
         services.AddSingleton<IInstagramMediaBroker, InstagramFixtureClient>();
         await using var provider = services.BuildServiceProvider(validateScopes: true);

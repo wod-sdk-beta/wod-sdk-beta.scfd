@@ -46,7 +46,6 @@
 | Releases — versions, tags, verification | `engineering/scripts/scripts.md` |
 | Source and provider reviews, research batches | `engineering/research/research.md` |
 | Ocharo publisher and channel inventory | `engineering/research/ocharo-source-registry.md` |
-| OLX.uz category tree: keys, OLX ids, names, routes, how to regenerate | `engineering/research/olx-category-registry.md` |
 
 ## Source projects (`engineering/codebase/`)
 
@@ -81,9 +80,7 @@
 | `tests/Contract` | golden `wow2.event.v1` pull pages Events replays, written and checked by the E2E tier |
 | `tools/InterfaceDocumentation` | the analyzer that checks interface implementations inherit their XML docs |
 | `tools/ListingReplay` | offline replay of archived OLX rows and saved Joymee responses through the current listing mapper |
-| `tools/iab-taxonomy-seed.py` | generates `011-taxonomy`'s seed once from the IAB Content Taxonomy 3.1 TSV |
 | `tools/verify-olx-live.py` | a separately requested, bounded OLX capture against a local source host |
-| `tools/olx-categories.py` | regenerates `sources/Olx/olx-uz.categories.json` and the OLX category registry from a fresh read |
 
 ### `codebase/scfd.frontend-services/`
 | Project | What it is |

@@ -24,16 +24,23 @@ public sealed class OcharoPostSourceProvisioner
     private readonly IPostSourceDeclarations declarations;
     private readonly IDeliveryBroker delivery;
     private readonly IPostSourceCatalogRecords? records;
+    private readonly OcharoRegisteredSources registered;
 
     /// <summary>Composes setup over the registry, the host's publisher declarations, delivery and the instance's catalog
     /// records. Internal: publishers are declared inside the host only, so DI builds the provisioner.</summary>
+    /// <param name="registry">The registry setup writes to.</param>
+    /// <param name="declarations">The host's publisher and source declarations.</param>
+    /// <param name="delivery">The delivery broker subscriptions are made in.</param>
+    /// <param name="records">The instance's catalog records, or none.</param>
+    /// <param name="registered">The sources setup provisions, or none for the instance's (<see cref="OcharoRegisteredSources.Current"/>).</param>
     internal OcharoPostSourceProvisioner(IRegistrationBroker registry, IPostSourceDeclarations declarations, IDeliveryBroker delivery,
-        IPostSourceCatalogRecords? records = null)
+        IPostSourceCatalogRecords? records = null, OcharoRegisteredSources? registered = null)
     {
         this.registry = registry;
         this.declarations = declarations;
         this.delivery = delivery;
         this.records = records;
+        this.registered = registered ?? OcharoRegisteredSources.Current;
     }
 
     /// <summary>Holds the slug of the tenant that owns Ocharo's sources by default.</summary>
@@ -61,6 +68,8 @@ public sealed class OcharoPostSourceProvisioner
     /// that follows the registry binds every provisioned publisher and refuses only when there is none.
     /// <paramref name="selectorReset"/> puts the file's selector back on an existing subscription as a selector change by
     /// <c>ocharo setup</c> and requires <paramref name="selector"/>. An equal selector keeps the current version.
+    /// Only registered sources are set up (<see cref="OcharoRegisteredSources"/>): a publisher or channel type outside the set is no
+    /// collector, and naming its publisher is refused as an unavailable one.
     /// With the instance's catalog records (<see cref="IPostSourceCatalogRecords"/>) every publisher entry it sets up is stamped on its
     /// sources and turned on (<c>setup</c>). A setup that names no publisher skips the entries the instance turned off, lists their keys
     /// in <see cref="OcharoSetup.Skipped"/> and leaves them off; naming a publisher (<paramref name="postPublisherIds"/>) turns that entry on even when
@@ -83,7 +92,7 @@ public sealed class OcharoPostSourceProvisioner
             || selection.Any(id => !catalog.PostPublishers.Any(publisher => publisher.Id == id))))
             return Invalid("Select one or more distinct publisher IDs from the Ocharo post source registry.");
 
-        var routes = catalog.Routes(includeInstagram || instagramHourly.HasValue, selection)
+        var routes = catalog.RegisteredRoutes(includeInstagram || instagramHourly.HasValue, selection, registered)
             .Where(route => instagramHourly is null || route.Profile.Type == PostSourceType.Instagram).ToArray();
         List<string> skipped = [];
         if (selection is null && records is not null && recordCatalog)

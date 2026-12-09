@@ -65,6 +65,7 @@ public sealed class DeploymentVerbsTests
             {
                 builder.Configuration.AddInMemoryCollection(settings);
                 builder.Configure();
+                builder.Services.AddEveryRegisteredSource(builder.Configuration);
             },
             _ => throw new InvalidOperationException("Deployment commands must not start the source host."),
             null, output, error, CancellationToken.None);

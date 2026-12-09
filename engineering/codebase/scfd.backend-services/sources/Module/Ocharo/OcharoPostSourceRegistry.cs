@@ -69,6 +69,19 @@ public sealed partial record OcharoPostSourceRegistry
         }
     }
 
+    /// <summary>Returns the routes <see cref="Routes"/> gives that the instance registers (<see cref="OcharoRegisteredSources.Current"/>
+    /// unless another set is passed): the view the catalog and setup read, while <see cref="Routes"/> keeps returning every route.</summary>
+    /// <param name="includeInstagram">Whether Instagram channels are listed before the registered set filters them.</param>
+    /// <param name="postPublisherIds">The publishers to select, or none for the default channels of every publisher.</param>
+    /// <param name="registered">The registered set, or none for the instance's.</param>
+    internal IEnumerable<CollectionRoute> RegisteredRoutes(bool includeInstagram, IReadOnlySet<string>? postPublisherIds = null,
+        OcharoRegisteredSources? registered = null)
+    {
+        registered ??= OcharoRegisteredSources.Current;
+
+        return Routes(includeInstagram, postPublisherIds).Where(registered.Includes);
+    }
+
     internal static IReadOnlyList<OcharoPostSourcePreset> DefaultPresets() => Current.Routes(includeInstagram: true)
         .GroupBy(route => route.Profile)
         .Select(routes => new OcharoPostSourcePreset(routes.Key.Key, routes.Key.Name,

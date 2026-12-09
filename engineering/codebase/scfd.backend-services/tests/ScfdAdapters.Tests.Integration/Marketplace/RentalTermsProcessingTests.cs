@@ -173,7 +173,7 @@ public sealed class RentalTermsProcessingTests
         services.AddScfdFetching();
         services.AddScfdReaders().AddScfdExtraction().AddScfdPosts().AddScfdDelivery();
         services.AddScfdEngine();
-        services.AddScfdListingPostSources();
+        services.AddScfdListingPostSources().UseEveryMarketplaceSite();
         services.AddKeyedSingleton<IChatClient>(Model, chat);
         var provider = services.BuildServiceProvider(validateScopes: true);
         await provider.MigrateScfdOnStartupAsync("rental-terms-fixture");

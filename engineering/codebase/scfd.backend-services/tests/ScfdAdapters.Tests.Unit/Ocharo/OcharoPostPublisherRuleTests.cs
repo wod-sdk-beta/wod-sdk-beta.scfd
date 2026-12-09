@@ -153,7 +153,7 @@ public sealed class OcharoPostPublisherRuleTests
     private static string Describe(PostSourceModel source) => $"{source.Type}/{source.Url.AbsolutePath.Trim('/')}";
 
     private static OcharoPostSourceProvisioner Provisioner(FakeRegistrationBroker registry) =>
-        new(registry, new FakePostSourceDeclarations(registry), new FakeDeliveryBroker(new FakePostBroker(registry), registry, null, [new OcharoFashionFilter()]));
+        new(registry, new FakePostSourceDeclarations(registry), new FakeDeliveryBroker(new FakePostBroker(registry), registry, null, [new OcharoFashionFilter()]), registered: EverySource.Ocharo);
 
     private static T Value<T>(Result<T> result) where T : notnull => result is Result<T>.Success success
         ? success.Value : throw new Xunit.Sdk.XunitException(((Result<T>.Failure)result).Error.Message);

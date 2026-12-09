@@ -380,6 +380,7 @@ ChatGPT builds these in the pull order of wow-two-ws `system/sessions/events-int
 | Hunarmand bot check | decision | 2026-11-21: hunarmandlar.uz (`hunarmand/association-calls`) and craftfair.uz answer a captcha or a JavaScript interstitial on dev, so both hosts pause; never bypassed. A dedicated outgoing server per source is allowed, rotating proxies are not |
 | Zero-post sitemap seeds | feature | 2026-11-21: texworld-apparel.uz, emkp.org and visituzbek.uz hold 0 posts after their sitemap runs at `MaxPages` 5; seed an events page or let the site reader follow event paths first |
 | Category search and subscription across post sources | feature | today a consumer lists the internal categories of each post source it includes; let it search categories and subscribe to them across post sources (developer, 2026-12-09) |
+| Register the other sources again | engineering | 2026-12-09: SCFD registers only OLX's website (Haven) and Afisha's website (Ocharo). Once both have run cleanly for a week, register the other readers again: add each broker in `AddOcharoEventPostSources` or `AddScfdListingPostSources` and its publisher or site to `OcharoRegisteredSources` or `MarketplaceRegisteredSites` ([Registered sources](../development/source-catalog.md#registered-sources)); the stamped keys the boot marked `off` / `unregistered` turn on from the console |
 
 ## Engine
 

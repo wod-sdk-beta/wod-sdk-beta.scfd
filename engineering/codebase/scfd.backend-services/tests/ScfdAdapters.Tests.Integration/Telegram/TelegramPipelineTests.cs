@@ -21,6 +21,7 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Runs;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
 using WoW.Two.Sdk.Beta.Be.Scfd.Steps;
 using WoW.Two.Sdk.Beta.Be.ScfdAdapters.Module.Ocharo;
+using WoW.Two.Sdk.Beta.Be.ScfdAdapters.Telegram;
 using WoW.Two.Sdk.Beta.Be.SocialMedia.PostSources.Enums;
 
 namespace ScfdAdapters.Tests.Integration.Telegram;
@@ -156,7 +157,7 @@ public sealed class TelegramPipelineTests
             services.AddScfdFetching();
             services.AddScfdReaders().AddScfdExtraction().AddScfdPosts().AddScfdDelivery();
             services.AddScfdEngine();
-            services.AddOcharoEventPostSources();
+            services.AddScfdWebBroker<TelegramSourceAdapter, TelegramPreviewCaptureReader>();
             services.AddSingleton<IPageFetcher>(fetcher);
             var provider = services.BuildServiceProvider(validateScopes: true);
             await provider.MigrateScfdOnStartupAsync("telegram-fixture");

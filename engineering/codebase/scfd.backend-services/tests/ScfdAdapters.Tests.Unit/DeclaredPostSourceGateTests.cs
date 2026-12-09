@@ -167,10 +167,10 @@ public sealed class DeclaredPostSourceGateTests
     ];
 
     private static OcharoPostSourceProvisioner NewOcharo(FakeRegistrationBroker registry, FakePostSourceDeclarations declarations) =>
-        new(registry, declarations, new FakeDeliveryBroker(new FakePostBroker(registry), registry, null, [new OcharoFashionFilter()]));
+        new(registry, declarations, new FakeDeliveryBroker(new FakePostBroker(registry), registry, null, [new OcharoFashionFilter()]), registered: EverySource.Ocharo);
 
     private static MarketplaceProvisioner NewMarketplace(FakeRegistrationBroker registry, FakePostSourceDeclarations declarations) =>
-        new(registry, declarations, new FakeDeliveryBroker(new FakePostBroker(registry), registry, null, [new MarketplaceListingFilter()]));
+        new(registry, declarations, new FakeDeliveryBroker(new FakePostBroker(registry), registry, null, [new MarketplaceListingFilter()]), registered: EverySource.Marketplace);
 
     private static T Value<T>(Result<T> result) where T : notnull => result is Result<T>.Success success
         ? success.Value : throw new Xunit.Sdk.XunitException(((Result<T>.Failure)result).Error.Message);

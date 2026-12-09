@@ -6,9 +6,11 @@ using WoW.Two.Sdk.Beta.Be.SocialMedia.PostSources.Enums;
 
 namespace WoW.Two.Sdk.Beta.Be.ScfdAdapters.Module.Ocharo;
 
-/// <summary>Offers the Ocharo registry's publishers to the instance's source catalog: one entry per publisher with at least one
-/// channel in <c>reader</c> or <c>provider</c> mode, keyed <c>ocharo.{postPublisherId}</c>.</summary>
-/// <remarks>A publisher with no collectible channel is no entry, since nothing of it could run. An entry's sources land in the owning
+/// <summary>Offers the Ocharo registry's registered publishers (<see cref="OcharoRegisteredSources.Current"/>) to the instance's source
+/// catalog: one entry per registered publisher with at least one registered channel in <c>reader</c> or <c>provider</c> mode, keyed
+/// <c>ocharo.{postPublisherId}</c>.</summary>
+/// <remarks>A publisher or channel that is not registered is no entry or channel, and a publisher with no collectible channel is no
+/// entry, since nothing of it could run. An entry's sources land in the owning
 /// tenant's <c>ocharo-events</c> container, as <c>ocharo setup</c> puts them, one per host (an Instagram channel's host is its username, a Telegram channel's its <c>tg:{username}</c>).
 /// Listing the entries performs no I/O.</remarks>
 /// <param name="registry">The registry the entry's sources are found in.</param>
@@ -55,7 +57,7 @@ public sealed class OcharoPostSourceCatalog(IRegistrationBroker registry, Ocharo
             return [];
 
         var specs = OcharoPostSourceRegistry.Current
-            .Routes(includeInstagram: true, OcharoPostSourceRegistry.Current.PostPublishers.Select(publisher => publisher.Id).ToHashSet(StringComparer.Ordinal))
+            .RegisteredRoutes(includeInstagram: true, OcharoPostSourceRegistry.Current.PostPublishers.Select(publisher => publisher.Id).ToHashSet(StringComparer.Ordinal))
             .Select(route => (Entry: EntryKey(route.PostPublisher.Id), Spec: OcharoPostSourceProvisioner.SpecOf(route)))
             .Where(row => row.Spec is not null)
             .ToArray();
@@ -72,7 +74,7 @@ public sealed class OcharoPostSourceCatalog(IRegistrationBroker registry, Ocharo
     private static IReadOnlyList<CatalogEntry> Build()
     {
         OcharoPostSourceRegistry registry = OcharoPostSourceRegistry.Current;
-        var routes = registry.Routes(includeInstagram: true, registry.PostPublishers.Select(publisher => publisher.Id).ToHashSet(StringComparer.Ordinal))
+        var routes = registry.RegisteredRoutes(includeInstagram: true, registry.PostPublishers.Select(publisher => publisher.Id).ToHashSet(StringComparer.Ordinal))
             .ToLookup(route => route.PostPublisher.Id, StringComparer.Ordinal);
         var entries = new List<CatalogEntry>();
         foreach (OcharoPostPublisher publisher in registry.PostPublishers.OrderBy(publisher => publisher.Rank))

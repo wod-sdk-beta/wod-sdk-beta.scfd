@@ -9,7 +9,7 @@ namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Catalog;
 /// <param name="Key">The entry's key.</param>
 /// <param name="IsTurnedOn">Whether the entry is on.</param>
 /// <param name="UpdatedAtUtc">When the record last changed (UTC).</param>
-/// <param name="UpdatedBy">Who changed it: an Identity subject, <c>operator-key</c>, <c>setup</c> or <c>existing</c>.</param>
+/// <param name="UpdatedBy">Who changed it: an Identity subject, <c>operator-key</c>, <c>setup</c>, <c>existing</c> or <c>unregistered</c>.</param>
 public sealed record CatalogRecord(string Key, bool IsTurnedOn, DateTimeOffset UpdatedAtUtc, string UpdatedBy);
 
 /// <summary>Reads and writes <c>scfd.catalog_sources</c> and the <c>catalog_key</c> of <c>scfd.post_sources</c>: the instance's choice
@@ -86,6 +86,30 @@ public sealed class PostgresPostSourceCatalogRepository([FromKeyedServices(ScfdM
         await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
         await connection.ExecuteAsync(null, "UPDATE scfd.post_sources SET catalog_key=@key,updated_at=@now WHERE id=ANY(@ids) AND catalog_key IS NULL",
             cancellationToken, ("key", key), ("ids", postSourceIds.ToArray()), ("now", clock.GetUtcNow()));
+    }
+
+    /// <summary>The <c>updated_by</c> of an <c>off</c> record the boot reconcile wrote for a stamped key no catalog offers any more.</summary>
+    internal const string UpdatedByUnregistered = "unregistered";
+
+    /// <summary>Writes an <c>off</c> record, changed by <c>unregistered</c>, for every stamped key that has none and that no catalog
+    /// offers; an existing record never changes. Run before <see cref="RecordExistingAsync"/>, which then finds the record.</summary>
+    /// <param name="offeredKeys">The keys of every entry the registered catalogs offer.</param>
+    /// <param name="cancellationToken">The token that cancels the call.</param>
+    /// <returns>How many records it wrote.</returns>
+    public async Task<int> RecordUnregisteredAsync(IReadOnlySet<string> offeredKeys, CancellationToken cancellationToken = default)
+    {
+        await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
+        await using var transaction = await connection.BeginTransactionAsync(cancellationToken);
+        await connection.ExecuteAsync(transaction, AdvisoryLocks.LockScheduler, cancellationToken);
+        int written = await connection.ExecuteAsync(transaction, """
+            INSERT INTO scfd.catalog_sources(key,is_turned_on,updated_at,updated_by)
+            SELECT DISTINCT s.catalog_key,false,@now,@by FROM scfd.post_sources s
+            WHERE s.catalog_key IS NOT NULL AND NOT s.catalog_key=ANY(@offered)
+            ON CONFLICT(key) DO NOTHING
+            """, cancellationToken, ("now", clock.GetUtcNow()), ("by", UpdatedByUnregistered), ("offered", offeredKeys.ToArray()));
+        await transaction.CommitAsync(cancellationToken);
+
+        return written;
     }
 
     /// <summary>Writes an <c>on</c> record, changed by <c>existing</c>, for every stamped key that has none; an existing record never changes.</summary>

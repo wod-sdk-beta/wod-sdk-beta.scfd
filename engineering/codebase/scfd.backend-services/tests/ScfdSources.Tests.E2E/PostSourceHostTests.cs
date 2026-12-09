@@ -39,7 +39,9 @@ public sealed class PostSourceHostTests
             ["Logging:LogLevel:Default"] = "Warning",
         });
         builder.WebHost.UseTestServer();
-        await using var host = builder.Configure().Build();
+        builder.Configure();
+        builder.Services.AddEveryRegisteredSource(builder.Configuration);
+        await using var host = builder.Build();
         await host.ConfigureAsync();
         await host.StartAsync();
         using HttpClient client = host.GetTestClient();
@@ -91,6 +93,8 @@ public sealed class PostSourceHostTests
                 ["Logging:LogLevel:Default"] = "Warning",
                 ["Scfd:Instagram:AccessToken"] = "synthetic-provider-token-must-stay-private",
             }),
+       
+            ConfigureServicesHook = services => services.AddEveryRegisteredSource(),
         };
         using HttpClient anonymous = host.CreateClient();
         (await anonymous.GetAsync("/api/system/status")).StatusCode.Should().Be(HttpStatusCode.OK);

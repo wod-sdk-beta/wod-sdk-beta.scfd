@@ -13,12 +13,35 @@ Code: the seam `IPostSourceCatalog` in `packages/Abstractions/Sources/`; the rec
 `service/Scfd.Api/Sources/`. Developer, 2026-11-21: "instance itself will be able to configure which sources
 will be ever turned on - saved in db"; "we can remove afisha etc from this one - like disable not completely remove".
 
+## Registered sources
+
+Developer, 2026-12-09: SCFD registers only two sources, OLX's website (Haven) and Afisha's website (Ocharo), until they run
+cleanly for a week. Every other reader project (Anons, BirBir, Caex, Craftfair, Domtut, Etagi, Hata, Immo, Joymee, Realt24,
+Realting, SalomUy, Telegram, Uybor, Uzexpocentre, Instagram) stays in the solution with its own tests; the deployed host
+no longer registers it and the catalogs no longer offer it. Nothing is deleted: no project, test project, data file or migration.
+
+| Catalog | Registered set | Lives in |
+|---|---|---|
+| Ocharo | publisher `afisha`, channel type `Web` | `OcharoRegisteredSources.Current` (`sources/Module/Ocharo/`), read through `OcharoPostSourceRegistry.RegisteredRoutes` |
+| Marketplace | site `olx_uz` | `MarketplaceRegisteredSites.Current` (`sources/Module/Marketplace/`) |
+
+- Each catalog (entries, find, set-up) and each provisioner (setup) reads only its registered set. `OcharoPostSourceRegistry.Routes`
+  and `MarketplaceProfiles` keep declaring every route and site, so the registry data checks and the reader, pipeline and
+  registry-rule tests still cover them all.
+- To register a source again: add its broker in `AddOcharoEventPostSources` or `AddScfdListingPostSources`
+  (`services.AddScfdWebBroker<...>()`), and add its publisher ID (and channel type) or site key to the set. Nothing else changes.
+- An instance that already stamped an entry no catalog offers any more gets an `off` record at the next boot (`updated_by`
+  `unregistered`, unless a record exists), so that source never schedules, captures or delivers (`catalog.md`).
+
 ## Entries
 
 | Catalog | Entry | Key | 2026-11-21 |
 |---|---|---|---|
 | Ocharo registry (`ocharo-event-sources.json`) | a publisher with at least one channel in `mode` `reader` or `provider` | `ocharo.{postPublisherId}`, e.g. `ocharo.afisha` | 57 entries |
 | Marketplace (`MarketplaceProfile` sites) | a site | `marketplace.{siteKey}`, e.g. `marketplace.olx_uz` | 4 entries (BirBir's import and collection sites share `birbir_uz`) |
+
+The 2026-11-21 counts are history: since 2026-12-09 only Afisha (`ocharo.afisha`, its web channels) and OLX (`marketplace.olx_uz`)
+are offered.
 
 - An entry is the unit the console and the developer name: a publisher (Afisha, ANONS) or a site (OLX, BirBir). Its
   channels or searches turn on and off with it; a channel's own choice stays with its pipeline (sections, pause).
@@ -211,7 +234,7 @@ static SVG originals by URL so consumers can display them as images at any size.
 Migration `019-source-catalog` (expand-only, lock-safe, as the migration lint requires):
 
 - `scfd.catalog_sources`: `key text primary key`, `is_turned_on boolean not null`, `updated_at timestamptz not null`,
-  `updated_by text not null` (an Identity subject, `operator-key`, `setup` or `existing`)
+  `updated_by text not null` (an Identity subject, `operator-key`, `setup`, `existing` or `unregistered`)
 - `scfd.post_sources.catalog_key text null`, indexed
 - the rollback drops both
 
@@ -246,7 +269,10 @@ it, and every gate reads it when it acts, not when the work was queued.
 - Existing sources stay on: at boot, each catalog stamps `catalog_key` on the sources it set up, matched by key or by type and
   URL, and writes `on` (`updated_by` `existing`) for each stamped key with no record. An existing
   record never changes, and a rerun changes nothing.
-- On `harvest-dev`, Afisha, ANONS, CAEx, Uzexpocentre and Haven's listing sites therefore stay on.
+- A stamped key that no catalog offers any more (a source that is no longer registered) gets an `off` record
+  (`updated_by` `unregistered`) when it has none; an existing record, off or on, never changes.
+- On `harvest-dev`, Afisha, ANONS, CAEx, Uzexpocentre and Haven's listing sites stayed on until 2026-12-09; since then only
+  Afisha and OLX are offered, and the stamped keys of the others read `off`.
 - A fresh instance starts with every entry `new`.
 
 ## Who switches

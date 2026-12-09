@@ -6,8 +6,8 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Tenants;
 
 namespace WoW.Two.Sdk.Beta.Be.ScfdAdapters.Module.Marketplace;
 
-/// <summary>Offers the marketplace sites to the instance's source catalog: one entry per distinct site across the reviewed profiles,
-/// keyed <c>marketplace.{siteKey}</c>.</summary>
+/// <summary>Offers the registered marketplace sites (<see cref="MarketplaceRegisteredSites.Current"/>) to the instance's source catalog:
+/// one entry per distinct registered site across the reviewed profiles, keyed <c>marketplace.{siteKey}</c>.</summary>
 /// <remarks>A site's searches turn on and off with its entry, whichever profile lists them; its sources land in each profile's private
 /// container, one per site and intake mode, so a site with a collected and an import-only variant (BirBir) is one entry covering two
 /// sources. Listing the entries performs no I/O.</remarks>
@@ -19,6 +19,8 @@ public sealed class MarketplacePostSourceCatalog(IRegistrationBroker registry, M
     public const string CatalogKey = "marketplace";
 
     private const string Prefix = CatalogKey + ".";
+
+    private static readonly MarketplaceRegisteredSites Registered = MarketplaceRegisteredSites.Current;
 
     private static readonly IReadOnlyList<CatalogEntry> All = Build();
 
@@ -40,7 +42,7 @@ public sealed class MarketplacePostSourceCatalog(IRegistrationBroker registry, M
 
         string siteKey = entryKey[Prefix.Length..];
         var postSourceIds = new List<Guid>();
-        foreach (MarketplaceProfile profile in MarketplaceProfiles.All.Where(profile => profile.Searches.Any(search => search.Site.Key == siteKey)))
+        foreach (MarketplaceProfile profile in MarketplaceProfiles.All.Where(profile => profile.Searches.Any(search => search.Site.Key == siteKey && Registered.Includes(search.Site))))
         {
             var setup = await provisioner.EnsureAsync(profile, enableSchedules: false, MarketplaceKeyActionType.None, allowAi: false, modelProcessing: null,
                 cancellationToken, siteKey: siteKey, recordCatalog: false);
@@ -65,7 +67,7 @@ public sealed class MarketplacePostSourceCatalog(IRegistrationBroker registry, M
                 || await registry.ListPostSourcesAsync(cancellationToken) is not Result<IReadOnlyList<PostSourceModel>>.Success { Value: var sources })
                 continue;
 
-            foreach (MarketplaceSite site in profile.Searches.Select(search => search.Site).Distinct())
+            foreach (MarketplaceSite site in profile.Searches.Select(search => search.Site).Where(Registered.Includes).Distinct())
                 if (MarketplaceProvisioner.FindPostSource(sources, site) is { } source)
                     links.Add(new CatalogPostSourceLink(EntryKey(site.Key), source.Id));
         }
@@ -75,7 +77,7 @@ public sealed class MarketplacePostSourceCatalog(IRegistrationBroker registry, M
 
     private static IReadOnlyList<CatalogEntry> Build()
     {
-        var searches = MarketplaceProfiles.All.SelectMany(profile => profile.Searches).ToArray();
+        var searches = MarketplaceProfiles.All.SelectMany(profile => profile.Searches).Where(search => Registered.Includes(search.Site)).ToArray();
         return [.. searches.GroupBy(search => search.Site.Key, StringComparer.Ordinal).Select(site => new CatalogEntry
         {
             Key = EntryKey(site.Key), Catalog = CatalogKey, Name = site.First().Site.Name, Type = CatalogType.Listings,

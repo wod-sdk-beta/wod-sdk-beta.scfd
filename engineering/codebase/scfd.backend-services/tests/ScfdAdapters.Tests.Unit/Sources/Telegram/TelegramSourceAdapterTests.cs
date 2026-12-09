@@ -98,7 +98,7 @@ public sealed class TelegramSourceAdapterTests
     [Fact]
     public void The_reader_takes_precedence_for_a_telegram_source_and_serves_no_other_family()
     {
-        using var provider = new ServiceCollection().AddScfdReaders().AddOcharoEventPostSources().BuildServiceProvider();
+        using var provider = new ServiceCollection().AddScfdReaders().AddScfdWebBroker<TelegramSourceAdapter, TelegramPreviewCaptureReader>().BuildServiceProvider();
         var adapters = provider.GetServices<ISourceAdapter>().ToList();
 
         adapters.Last(adapter => adapter.CanServe(PostSource(PostSourceType.Telegram, "https://t.me/demo_channel"))).Key.Should().Be("telegram-preview");

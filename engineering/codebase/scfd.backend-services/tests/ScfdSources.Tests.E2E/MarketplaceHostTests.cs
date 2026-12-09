@@ -241,10 +241,9 @@ public sealed class MarketplaceHostTests
         admin.DefaultRequestHeaders.Add("X-Api-Key", OperatorKey);
 
         var sources = await Data(await admin.GetAsync("/api/post-sources/catalog"));
-        var entry = sources.EnumerateArray().Single(row => row.GetProperty("key").GetString() == "marketplace.salomuy_uz");
 
-        entry.GetProperty("status").GetString().Should().Be("new");
-        entry.GetProperty("name").GetString().Should().Be("SalomUy");
+        sources.EnumerateArray().Select(row => row.GetProperty("key").GetString()).Should().Equal(["ocharo.afisha", "marketplace.olx_uz"],
+            "SalomUy is not registered, so the catalog does not offer it; this host registers its reader itself");
 
         var setup = await Data(await admin.PostAsJsonAsync("/api/marketplace/listings/setup", new { shouldIssueKey = true }));
         var search = setup.GetProperty("searches").EnumerateArray()
@@ -290,6 +289,7 @@ public sealed class MarketplaceHostTests
         });
         builder.WebHost.UseTestServer();
         builder.Configure();
+        builder.Services.AddEveryRegisteredSource(builder.Configuration);
         builder.Services.RemoveAll<IPageFetcher>();
         builder.Services.AddSingleton<IPageFetcher>(fetcher);
         var host = builder.Build();

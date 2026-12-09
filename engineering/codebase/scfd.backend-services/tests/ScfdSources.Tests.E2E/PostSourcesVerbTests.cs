@@ -114,6 +114,7 @@ public sealed partial class PostSourcesVerbTests
                     ["DB_CONNECTION"] = "Host=127.0.0.1;Port=1;Database=unreachable;Username=synthetic;Timeout=1",
                 });
                 builder.Configure();
+                builder.Services.AddEveryRegisteredSource(builder.Configuration);
             },
             _ => throw new InvalidOperationException("A verb must not start the source host."),
             verbs => verbs.AddHostVerb(PostSourcesVerb.Name, (services, verb, ct) =>
@@ -165,6 +166,7 @@ public sealed partial class PostSourcesVerbTests
         });
         builder.WebHost.UseTestServer();
         builder.Configure();
+        builder.Services.AddEveryRegisteredSource(builder.Configuration);
         var host = builder.Build();
         await host.ConfigureAsync();
 

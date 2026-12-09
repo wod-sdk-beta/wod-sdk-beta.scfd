@@ -17,5 +17,7 @@ records the choice, and an off source never schedules, captures, is processed by
 - `PostSourceCatalogBroker` lists entries with their record and stamped sources, and switches one: on sets a `new` entry up first
   (schedules and model processing off; a failure is a `Conflict` and the record stays), off writes the record. A switch takes the
   scheduler lock the master pause takes.
-- Boot: `ReconcileScfdPostSourceCatalogAsync` stamps the sources each catalog finds and writes `on` / `existing` for stamped keys with
-  no record; an existing record never changes, and a rerun changes nothing.
+- Boot: `ReconcileScfdPostSourceCatalogAsync` stamps the sources each catalog finds, writes `off` / `unregistered` for a stamped key
+  that no catalog offers any more (a source no longer registered) and `on` / `existing` for the other stamped keys with no record;
+  an existing record never changes, and a rerun changes nothing. An unregistered source is off by the gate above: it never
+  schedules, captures or delivers, and nothing is deleted.

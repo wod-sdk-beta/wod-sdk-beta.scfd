@@ -169,6 +169,38 @@ public sealed class PostSourceCatalogBrokerTests
         byHand.PipelineId.Should().NotBeEmpty();
     }
 
+    [Fact]
+    public async Task Reconcile_ShouldRecordAStampedKeyNoCatalogOffersAsOffUnregistered_KeepAnExistingRecord_AndBeIdempotent()
+    {
+        var catalog = Catalog();
+        await using var host = await StartAsync(catalog);
+        var gone = await host.RegisterAsync(host: "gone.example");
+        var kept = await host.RegisterAsync(host: "kept.example");
+        var offered = await host.RegisterAsync(host: "anons.uz");
+        using var scope = host.Services.CreateScope();
+        var sources = new[]
+        {
+            await PostSourceOfAsync(scope, gone.PipelineId), await PostSourceOfAsync(scope, kept.PipelineId), await PostSourceOfAsync(scope, offered.PipelineId),
+        };
+        await host.ExecuteAsync("UPDATE scfd.post_sources SET catalog_key='test.gone' WHERE id=@id", ("id", sources[0]));
+        await host.ExecuteAsync("UPDATE scfd.post_sources SET catalog_key='test.kept' WHERE id=@id", ("id", sources[1]));
+        await CatalogSql.SetAsync(host.ConnectionString, "test.kept", true);
+        catalog.Links = [new(Anons, sources[2])];
+
+        await host.Services.ReconcileScfdPostSourceCatalogAsync(CancellationToken.None);
+
+        (await host.ScalarAsync<string>("SELECT string_agg(key || ':' || is_turned_on || ':' || updated_by, ',' ORDER BY key) FROM scfd.catalog_sources"))
+            .Should().Be("test.anons:true:existing,test.gone:false:unregistered,test.kept:true:test",
+                "a stamped key no catalog offers is off, an offered one is on, and an existing record never changes");
+        (await host.ScalarAsync<bool>("SELECT NOT is_turned_on FROM scfd.catalog_sources WHERE key='test.gone'")).Should().BeTrue();
+
+        var recorded = await host.ScalarAsync<string>("SELECT string_agg(key || updated_at::text, ',' ORDER BY key) FROM scfd.catalog_sources");
+
+        await host.Services.ReconcileScfdPostSourceCatalogAsync(CancellationToken.None);
+
+        (await host.ScalarAsync<string>("SELECT string_agg(key || updated_at::text, ',' ORDER BY key) FROM scfd.catalog_sources")).Should().Be(recorded);
+    }
+
     private static TestCatalog Catalog() => new("test", TestCatalog.Entry(Afisha, "Afisha"), TestCatalog.Entry(Anons, "ANONS"), TestCatalog.Entry(Caex, "CAEx"));
 
     private static Task<EngineHost> StartAsync(IPostSourceCatalog catalog) => EngineHost.StartAsync(services =>

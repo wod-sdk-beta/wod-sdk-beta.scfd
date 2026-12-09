@@ -24,19 +24,27 @@ public sealed class MarketplaceProvisioner
     private readonly IPostSourceDeclarations declarations;
     private readonly IDeliveryBroker delivery;
     private readonly IPostSourceCatalogRecords? records;
+    private readonly MarketplaceRegisteredSites registered;
 
     /// <summary>Composes setup over the registry, the host's publisher declarations, delivery and the instance's catalog
     /// records. Internal: publishers are declared inside the host only, so DI builds the provisioner.</summary>
+    /// <param name="registry">The registry setup writes to.</param>
+    /// <param name="declarations">The host's publisher and source declarations.</param>
+    /// <param name="delivery">The delivery broker subscriptions are made in.</param>
+    /// <param name="records">The instance's catalog records, or none.</param>
+    /// <param name="registered">The sites setup provisions, or none for the instance's (<see cref="MarketplaceRegisteredSites.Current"/>).</param>
     internal MarketplaceProvisioner(IRegistrationBroker registry, IPostSourceDeclarations declarations, IDeliveryBroker delivery,
-        IPostSourceCatalogRecords? records = null)
+        IPostSourceCatalogRecords? records = null, MarketplaceRegisteredSites? registered = null)
     {
         this.registry = registry;
         this.declarations = declarations;
         this.delivery = delivery;
         this.records = records;
+        this.registered = registered ?? MarketplaceRegisteredSites.Current;
     }
 
-    /// <summary>Creates what the profile names and is missing. Schedules start disabled unless requested; a request also
+    /// <summary>Creates what the profile names and is missing, for the registered sites only (<see cref="MarketplaceRegisteredSites"/>):
+    /// a search on a site outside the set is left alone. Schedules start disabled unless requested; a request also
     /// switches on the profile's cadences of pipelines that already exist, keeping an operator-tuned interval.</summary>
     /// <remarks>Repeat calls reuse identities and issue no key unless <paramref name="keys"/> asks. Call setup through one
     /// operator host at a time; the registry rejects conflicting creates. Collected sources start closed to models
@@ -76,23 +84,24 @@ public sealed class MarketplaceProvisioner
                 || url.Scheme != Uri.UriSchemeHttps || url.IdnHost != search.Site.Host) is { } stray)
             return Invalid($"Search {stray.Key} must be an https URL on {stray.Site.Host}.");
 
-        IReadOnlyList<MarketplaceSearch> selected = profile.Searches;
+        MarketplaceSearch[] offered = [.. profile.Searches.Where(search => registered.Includes(search.Site))];
+        IReadOnlyList<MarketplaceSearch> selected = offered;
         List<string> skipped = [];
         if (siteKey is not null)
         {
-            selected = [.. profile.Searches.Where(search => search.Site.Key == siteKey)];
+            selected = [.. offered.Where(search => search.Site.Key == siteKey)];
 
             if (selected.Count == 0)
-                return Invalid($"The profile {profile.Key} has no searches on the site {siteKey}.");
+                return Invalid($"The profile {profile.Key} has no registered searches on the site {siteKey}.");
         }
         else if (records is not null && recordCatalog)
         {
             // A whole-profile setup never turns a site the operator deliberately turned off back on.
             var off = await records.OffKeysAsync(cancellationToken);
-            var held = profile.Searches.Where(search => off.Contains(MarketplacePostSourceCatalog.EntryKey(search.Site.Key))).ToArray();
+            var held = offered.Where(search => off.Contains(MarketplacePostSourceCatalog.EntryKey(search.Site.Key))).ToArray();
             foreach (string key in held.Select(search => MarketplacePostSourceCatalog.EntryKey(search.Site.Key)).Distinct(StringComparer.Ordinal))
                 skipped.Add(key);
-            selected = [.. profile.Searches.Except(held)];
+            selected = [.. offered.Except(held)];
         }
 
         await SetupGate.WaitAsync(cancellationToken);

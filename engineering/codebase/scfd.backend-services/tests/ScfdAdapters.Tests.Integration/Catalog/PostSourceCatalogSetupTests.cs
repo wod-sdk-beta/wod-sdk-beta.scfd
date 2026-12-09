@@ -101,7 +101,7 @@ public sealed class PostSourceCatalogSetupTests
 
         var list = await host.Scoped<PostSourceCatalogBroker>().ListAsync();
 
-        list.Single(entry => entry.Key == "ocharo.anons").Status.Should().Be(CatalogStatus.Off);
+        list.Select(entry => entry.Key).Should().NotContain("ocharo.anons", "Anons is not registered, so no catalog offers its entry");
         list.Single(entry => entry.Key == "ocharo.afisha").Status.Should().Be(CatalogStatus.On);
     }
 
@@ -110,16 +110,17 @@ public sealed class PostSourceCatalogSetupTests
     {
         await using var host = await StartAsync();
         var broker = host.Scoped<PostSourceCatalogBroker>();
-        (await broker.ListAsync()).Should().HaveCount(67 + 10).And.OnlyContain(entry => entry.Status == CatalogStatus.New, "a fresh instance starts with every entry new");
+        (await broker.ListAsync()).Select(entry => entry.Key).Should().Equal("ocharo.afisha", "marketplace.olx_uz");
+        (await broker.ListAsync()).Should().OnlyContain(entry => entry.Status == CatalogStatus.New, "a fresh instance starts with every entry new");
 
         var on = Value(await broker.SwitchAsync("ocharo.afisha", true, "subject-1"));
 
         on.Status.Should().Be(CatalogStatus.On);
-        (on.UpdatedBy, on.PostSources.Count).Should().Be(("subject-1", 2));
+        (on.UpdatedBy, on.PostSources.Count).Should().Be(("subject-1", 1));
         var registry = host.Scoped<IRegistrationBroker>();
         var sources = Value(await registry.ListPostSourcesAsync());
 
-        sources.Select(source => source.Url.AbsoluteUri).Should().BeEquivalentTo(new[] { "https://www.afisha.uz/", "https://www.instagram.com/afishauzb/" });
+        sources.Select(source => source.Url.AbsoluteUri).Should().BeEquivalentTo(new[] { "https://www.afisha.uz/" }, "Afisha's Instagram channel is not registered");
         sources.Should().OnlyContain(source => source.CatalogKey == "ocharo.afisha" && source.IsTurnedOn
             && source.ModelProcessingModeType == ModelProcessingModeType.Off);
 
@@ -127,7 +128,7 @@ public sealed class PostSourceCatalogSetupTests
 
         pipelines.Should().NotBeEmpty();
         pipelines.SelectMany(pipeline => pipeline.Schedules).Should().OnlyContain(schedule => !schedule.IsEnabled, "the source reads Manual until its schedules are switched on");
-        (await host.ScalarAsync<long>("SELECT count(*) FROM scfd.post_sources")).Should().Be(2, "only the entry's own hosts are set up");
+        (await host.ScalarAsync<long>("SELECT count(*) FROM scfd.post_sources")).Should().Be(1, "only the entry's own registered hosts are set up");
     }
 
     [Fact]
@@ -159,9 +160,22 @@ public sealed class PostSourceCatalogSetupTests
     }
 
     [Fact]
-    public async Task MarketplaceSetup_ShouldStampAndTurnOnItsSites_AndSkipAnOffSiteForAProfile()
+    public async Task MarketplaceSetup_ShouldSetUpTheRegisteredSiteOnly_StampItAndTurnItOn()
     {
         await using var host = await StartAsync();
+
+        var setup = Value(await host.Scoped<MarketplaceProvisioner>().EnsureAsync(MarketplaceProfiles.Haven));
+
+        setup.Searches.Select(search => search.Key).Should().Equal("apartments-rent", "houses-rent", "daily-rent");
+        (await host.ScalarAsync<string>("SELECT string_agg(catalog_key, ',' ORDER BY catalog_key) FROM scfd.post_sources")).Should().Be("marketplace.olx_uz");
+        (await host.ScalarAsync<string>("SELECT string_agg(key || ':' || is_turned_on || ':' || updated_by, ',' ORDER BY key) FROM scfd.catalog_sources"))
+            .Should().Be("marketplace.olx_uz:true:setup");
+    }
+
+    [Fact]
+    public async Task MarketplaceSetup_ShouldStampAndTurnOnEverySiteItIsGiven_AndSkipAnOffSiteForAProfile()
+    {
+        await using var host = await StartAsync(everyMarketplaceSite: true);
         await host.Scoped<PostgresPostSourceCatalogRepository>().SetAsync("marketplace.olx_uz", false, "subject-1");
 
         var setup = Value(await host.Scoped<MarketplaceProvisioner>().EnsureAsync(MarketplaceProfiles.Haven));
@@ -175,7 +189,7 @@ public sealed class PostSourceCatalogSetupTests
             .Should().Be("marketplace.birbir_uz:true:setup,marketplace.domtut_uz:true:setup,marketplace.joymee_uz:true:setup,marketplace.olx_uz:false:subject-1");
     }
 
-    private static async Task<CatalogHost> StartAsync()
+    private static async Task<CatalogHost> StartAsync(bool everyMarketplaceSite = false)
     {
         string connectionString = await PostSourcePostgres.NewDatabaseAsync();
         var services = new ServiceCollection().AddLogging();
@@ -186,6 +200,8 @@ public sealed class PostSourceCatalogSetupTests
         services.AddScfdPostSources();
         services.AddOcharoEventPostSources();
         services.AddScfdListingPostSources();
+        if (everyMarketplaceSite)
+            services.UseEveryMarketplaceSite();
         var provider = services.BuildServiceProvider(validateScopes: true);
         await provider.MigrateScfdOnStartupAsync("catalog-fixture");
 

@@ -59,7 +59,7 @@ public sealed class PostSourceCatalogImportTests
         services.AddScfdReaders().AddScfdExtraction().AddScfdPosts().AddScfdDelivery();
         services.AddScfdEngine();
         services.AddScfdPostSources();
-        services.AddScfdListingPostSources();
+        services.AddScfdListingPostSources().UseEveryMarketplaceSite();
         var provider = services.BuildServiceProvider(validateScopes: true);
         await provider.MigrateScfdOnStartupAsync("catalog-import-fixture");
 

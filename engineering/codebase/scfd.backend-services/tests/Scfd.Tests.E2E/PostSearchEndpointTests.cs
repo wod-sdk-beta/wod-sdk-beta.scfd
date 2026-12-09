@@ -160,7 +160,7 @@ public sealed class PostSearchEndpointTests(ScfdApiFixture fixture)
     public async Task RealEstateSearch_ShouldFindImportedBirBirRentalsFromTheirSavedPostSourceFacts()
     {
         string database = (await PostgresServer.SharedAsync()).NewDatabase("birbir_search");
-        await using var collector = ScfdApiFixture.CreateHost(database);
+        await using var collector = ScfdApiFixture.CreateHost(database, services: services => services.AddEveryRegisteredSource());
         using var importer = collector.CreateClient();
         importer.DefaultRequestHeaders.Add("X-Api-Key", ScfdApiFixture.OperatorKey);
 

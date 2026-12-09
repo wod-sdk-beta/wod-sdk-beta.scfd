@@ -31,15 +31,15 @@ public sealed class PostSourceCatalogTests
 
         var entries = (await DataAsync(response)).EnumerateArray().ToArray();
 
-        entries.Should().HaveCount(77, "67 Ocharo publishers and 10 marketplace sites");
+        entries.Select(entry => entry.GetProperty("key").GetString()).Should().Equal(["ocharo.afisha", "marketplace.olx_uz"], "the host registers Afisha's and OLX's websites only");
         entries.Should().OnlyContain(entry => entry.GetProperty("status").GetString() == "new", "a fresh instance starts with every entry new");
         var afisha = entries.Single(entry => entry.GetProperty("key").GetString() == "ocharo.afisha");
         afisha.GetProperty("catalog").GetString().Should().Be("ocharo");
         afisha.GetProperty("name").GetString().Should().Be("Afisha Uzbekistan");
         afisha.GetProperty("type").GetString().Should().Be("events");
-        afisha.GetProperty("channels").GetInt32().Should().Be(3);
+        afisha.GetProperty("channels").GetInt32().Should().Be(2);
         afisha.GetProperty("hosts").EnumerateArray().Select(host => host.GetProperty("url").GetString())
-            .Should().Contain(url => url!.Contains("www.afisha.uz")).And.Contain(url => url!.Contains("/afishauzb"));
+            .Should().Contain(url => url!.Contains("www.afisha.uz")).And.NotContain(url => url!.Contains("instagram"));
         afisha.GetProperty("postSources").GetArrayLength().Should().Be(0);
         (await tenant.GetAsync("/api/post-sources/catalog")).StatusCode.Should().Be(HttpStatusCode.Forbidden);
         (await anonymous.GetAsync("/api/post-sources/catalog")).StatusCode.Should().Be(HttpStatusCode.Unauthorized);
@@ -56,14 +56,17 @@ public sealed class PostSourceCatalogTests
         (await client.PutAsJsonAsync("/api/post-sources/catalog/ocharo.nothing", new { isTurnedOn = true })).StatusCode.Should().Be(HttpStatusCode.NotFound);
         (await client.GetAsync("/api/post-sources/catalog")).StatusCode.Should().Be(HttpStatusCode.OK);
 
-        var off = await client.PutAsJsonAsync("/api/post-sources/catalog/ocharo.anons", new { isTurnedOn = false });
+        (await client.PutAsJsonAsync("/api/post-sources/catalog/ocharo.anons", new { isTurnedOn = false })).StatusCode.Should().Be(HttpStatusCode.NotFound,
+            "Anons is not registered, so no catalog offers its entry");
+
+        var off = await client.PutAsJsonAsync("/api/post-sources/catalog/marketplace.olx_uz", new { isTurnedOn = false });
 
         off.StatusCode.Should().Be(HttpStatusCode.OK);
 
-        var anons = await DataAsync(off);
+        var olx = await DataAsync(off);
 
-        (anons.GetProperty("status").GetString(), anons.GetProperty("updatedBy").GetString()).Should().Be(("off", "operator-key"));
-        anons.GetProperty("postSources").GetArrayLength().Should().Be(0, "a new entry turned off is not set up");
+        (olx.GetProperty("status").GetString(), olx.GetProperty("updatedBy").GetString()).Should().Be(("off", "operator-key"));
+        olx.GetProperty("postSources").GetArrayLength().Should().Be(0, "a new entry turned off is not set up");
 
         var on = await client.PutAsJsonAsync("/api/post-sources/catalog/ocharo.afisha", new { isTurnedOn = true });
 
@@ -73,7 +76,7 @@ public sealed class PostSourceCatalogTests
 
         afisha.GetProperty("status").GetString().Should().Be("on");
         var sources = afisha.GetProperty("postSources").EnumerateArray().ToArray();
-        sources.Should().HaveCount(2, "Afisha has a website and Instagram source");
+        sources.Should().HaveCount(1, "Afisha's website is its one registered source; its Instagram source is not registered");
         var overview = await DataAsync(await client.GetAsync($"/api/post-sources/overview"));
 
         overview.EnumerateArray().Where(item => item.GetProperty("catalogKey").GetString() == "ocharo.afisha")
@@ -93,13 +96,13 @@ public sealed class PostSourceCatalogTests
             (byId.GetProperty("isTurnedOn").GetBoolean(), byId.GetProperty("catalogKey").GetString()).Should().Be((false, "ocharo.afisha"));
         }
         (await DataAsync(await client.PostAsJsonAsync("/api/ocharo/post-sources/setup", new { }))).GetProperty("skipped").EnumerateArray()
-            .Select(item => item.GetString()).Should().Equal("ocharo.afisha", "ocharo.anons");
+            .Select(item => item.GetString()).Should().Equal("ocharo.afisha");
 
         var listed = (await DataAsync(await client.GetAsync("/api/post-sources/catalog"))).EnumerateArray()
             .Single(entry => entry.GetProperty("key").GetString() == "ocharo.afisha");
 
         listed.GetProperty("status").GetString().Should().Be("off");
-        listed.GetProperty("postSources").GetArrayLength().Should().Be(2, "the entry still names both sources");
+        listed.GetProperty("postSources").GetArrayLength().Should().Be(1, "the entry still names its source");
         (await DataAsync(await client.PutAsJsonAsync("/api/post-sources/catalog/ocharo.afisha", new { isTurnedOn = true }))).GetProperty("status").GetString().Should().Be("on");
     }
 
@@ -109,7 +112,7 @@ public sealed class PostSourceCatalogTests
         await using var host = await StartAsync();
 
         var list = await VerbAsync(host.Services, "catalog");
-        var off = await VerbAsync(host.Services, "catalog", "off", "ocharo.anons");
+        var off = await VerbAsync(host.Services, "catalog", "off", "marketplace.olx_uz");
         var offOnly = await VerbAsync(host.Services, "catalog", "--state", "off");
         var on = await VerbAsync(host.Services, "catalog", "on", "ocharo.afisha");
         var onOnly = await VerbAsync(host.Services, "catalog", "--state", "on");
@@ -118,15 +121,15 @@ public sealed class PostSourceCatalogTests
 
         list.Exit.Should().Be(0, list.Error);
         Lines(list.Output).Should().ContainSingle();
-        Parse(list.Output).GetProperty("entries").GetArrayLength().Should().Be(77);
+        Parse(list.Output).GetProperty("entries").GetArrayLength().Should().Be(2);
         off.Exit.Should().Be(0, off.Error);
-        var anons = Parse(off.Output).GetProperty("entry");
-        (anons.GetProperty("key").GetString(), anons.GetProperty("status").GetString(), anons.GetProperty("updatedBy").GetString()).Should().Be(("ocharo.anons", "off", "operator-key"));
-        Parse(offOnly.Output).GetProperty("entries").EnumerateArray().Select(entry => entry.GetProperty("key").GetString()).Should().Equal("ocharo.anons");
+        var olx = Parse(off.Output).GetProperty("entry");
+        (olx.GetProperty("key").GetString(), olx.GetProperty("status").GetString(), olx.GetProperty("updatedBy").GetString()).Should().Be(("marketplace.olx_uz", "off", "operator-key"));
+        Parse(offOnly.Output).GetProperty("entries").EnumerateArray().Select(entry => entry.GetProperty("key").GetString()).Should().Equal("marketplace.olx_uz");
         on.Exit.Should().Be(0, on.Error);
         var afisha = Parse(on.Output).GetProperty("entry");
         afisha.GetProperty("status").GetString().Should().Be("on");
-        afisha.GetProperty("postSources").GetArrayLength().Should().Be(2, "turning on a new entry sets up both sources");
+        afisha.GetProperty("postSources").GetArrayLength().Should().Be(1, "turning on a new entry sets up its registered source");
         Parse(onOnly.Output).GetProperty("entries").EnumerateArray().Select(entry => entry.GetProperty("key").GetString()).Should().Equal("ocharo.afisha");
         unknown.Exit.Should().Be(1);
         unknown.Error.Should().Contain("No catalog entry has the key 'ocharo.nothing'");
