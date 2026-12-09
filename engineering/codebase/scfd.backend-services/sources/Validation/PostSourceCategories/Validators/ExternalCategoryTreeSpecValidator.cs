@@ -7,19 +7,6 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Sources.Extensions;
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostSourceCategories.Validators;
 
 /// <summary>Validates a post source's own category tree specification.</summary>
-/// <remarks>
-/// A passing spec may load a <see cref="ExternalCategoryTree"/>, which checks none of this data again. The spec holds
-/// no host, so a route is checked as a relative path here; its host is matched against the post source's URL when the
-/// tree loads.
-///
-/// Nested validators, outer to inner:
-///
-/// | Member | Validator |
-/// |---|---|
-/// | <see cref="ExternalCategoryTreeSpec.Categories"/> | <see cref="ExternalCategorySpecValidator"/> |
-///
-/// Extending <see cref="ExternalCategorySpec"/> requires updating its validator.
-/// </remarks>
 public sealed class ExternalCategoryTreeSpecValidator : AbstractValidator<ExternalCategoryTreeSpec>
 {
     /// <summary>Initializes the rules for external category tree specifications.</summary>

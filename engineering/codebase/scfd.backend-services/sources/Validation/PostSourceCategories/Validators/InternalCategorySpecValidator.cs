@@ -6,8 +6,6 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostSourceCategories.Models;
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostSourceCategories.Validators;
 
 /// <summary>Validates one category's declaration specification in a source's internal tree.</summary>
-/// <remarks>The checks that need the external tree, such as the merges, belong to
-/// <see cref="CategoryMapSpecValidator"/>.</remarks>
 public sealed class InternalCategorySpecValidator : AbstractValidator<InternalCategorySpec>
 {
     /// <summary>Initializes the rules for internal category specifications.</summary>

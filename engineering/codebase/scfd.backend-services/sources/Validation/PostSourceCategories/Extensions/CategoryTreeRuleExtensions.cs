@@ -31,8 +31,6 @@ public static class CategoryTreeRuleExtensions
     /// <typeparam name="T">The validated type.</typeparam>
     /// <typeparam name="TNode">The node type.</typeparam>
     /// <returns>The rule builder, for chaining.</returns>
-    /// <remarks>A node whose key lacks the key form is left to <see cref="MustBeCategoryKey{T}"/> on the node, and a
-    /// failure names the category by its key.</remarks>
     public static IRuleBuilder<T, IReadOnlyList<TNode>> MustFormACategoryTree<T, TNode>(
         this IRuleBuilder<T, IReadOnlyList<TNode>> rule)
         where TNode : class, ICategoryNode

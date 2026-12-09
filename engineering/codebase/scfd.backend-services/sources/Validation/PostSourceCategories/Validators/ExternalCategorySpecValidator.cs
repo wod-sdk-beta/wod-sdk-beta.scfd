@@ -7,8 +7,6 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Sources.Extensions;
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostSourceCategories.Validators;
 
 /// <summary>Validates one category's declaration specification in a source's external tree.</summary>
-/// <remarks>The checks that need the whole tree, such as repeats and routes, belong to
-/// <see cref="ExternalCategoryTreeSpecValidator"/>.</remarks>
 public sealed class ExternalCategorySpecValidator : AbstractValidator<ExternalCategorySpec>
 {
     /// <summary>Initializes the rules for external category specifications.</summary>

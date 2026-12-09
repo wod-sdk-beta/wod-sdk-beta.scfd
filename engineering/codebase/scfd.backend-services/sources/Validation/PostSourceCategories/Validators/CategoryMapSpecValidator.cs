@@ -6,18 +6,6 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostSourceCategories.Models;
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostSourceCategories.Validators;
 
 /// <summary>Validates a post source's internal tree specification and its map onto the source's own tree.</summary>
-/// <remarks>
-/// A passing spec may build a <see cref="CategoryMap"/>, which checks none of this data again.
-///
-/// Nested validators, outer to inner:
-///
-/// | Member | Validator |
-/// |---|---|
-/// | <see cref="CategoryMapSpec.External"/> | <see cref="ExternalCategoryTreeSpecValidator"/> |
-/// | <see cref="CategoryMapSpec.InternalCategories"/> | <see cref="InternalCategorySpecValidator"/> |
-///
-/// Extending <see cref="CategoryMapSpec"/> requires updating this validator.
-/// </remarks>
 public sealed class CategoryMapSpecValidator : AbstractValidator<CategoryMapSpec>
 {
     /// <summary>Initializes the rules for category map specifications.</summary>

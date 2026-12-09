@@ -9,8 +9,7 @@ public sealed record InternalCategorySpec : ICategoryNode
     /// <inheritdoc />
     public required IReadOnlyDictionary<string, string> Labels { get; init; }
 
-    /// <summary>Gets the keys of the source's own categories this node merges, each taken with its whole subtree; empty
-    /// for a node that only groups its internal children.</summary>
+    /// <summary>Gets the keys of the source's own categories this node merges.</summary>
     public IReadOnlyList<string> Merges { get; init; } = [];
 
     /// <inheritdoc />
