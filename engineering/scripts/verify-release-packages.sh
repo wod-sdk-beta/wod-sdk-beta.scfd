@@ -3,7 +3,7 @@
 # packable-projects.sh prints (Scfd.*, Scfd.Sources.*, Scfd.Collection, Scfd.Delivery.* and the to-extract SocialMedia.*), each at the release version, MIT, README, the
 # release commit, its assembly; family dependencies (SCFD, Sources and Collection, one be line) at the same version; every
 # dependency on the be sdk at the core pin; the pure Scfd.Domain package on the BCL; Scfd.Sources.Abstractions on the
-# kernel and Files.Abstractions, Scfd.Sources.Aggregates on Scfd.Sources.Abstractions, the kernel and the be data abstractions, and
+# kernel, Files.Abstractions and SocialMedia.Abstractions, Scfd.Sources.Aggregates on Scfd.Sources.Abstractions, the kernel and the be data abstractions, and
 # Scfd.Abstractions on the kernel, Scfd.Domain, Scfd.Sources.Abstractions and the AI contract, none with a framework
 # reference; no Scfd.Sources or Scfd.Collection package on an SCFD engine package or on Scfd.Delivery (the family after
 # them); a Scfd.Delivery package on the SDK, the earlier families and its own packages, never an SCFD engine package,
@@ -101,7 +101,7 @@ for project in "${projects[@]}"; do
   fi
   if [[ "$id" == *.Abstractions ]]; then
     if [[ "$id" == WoW2.Sdk.Beta.Be.Scfd.Sources.Abstractions ]]; then
-      allowed='^dependency id="WoW2\.Sdk\.Beta\.Be\.(Files\.)?Abstractions"$'
+      allowed='^dependency id="WoW2\.Sdk\.Beta\.Be\.((Files\.)?Abstractions|SocialMedia\.Abstractions)"$'
     elif [[ "$id" == WoW2.Sdk.Beta.Be.Scfd.Delivery.Abstractions ]]; then
       allowed='^dependency id="WoW2\.Sdk\.Beta\.Be\.(Abstractions|Scfd\.Sources\.Abstractions)"$'
     elif [[ "$id" == WoW2.Sdk.Beta.Be.SocialMedia.Abstractions ]]; then

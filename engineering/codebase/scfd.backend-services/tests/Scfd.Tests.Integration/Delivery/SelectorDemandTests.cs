@@ -16,10 +16,10 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Module.Delivery;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module.PostExtraction;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module.Posts;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
-using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostSources.Enums;
 using WoW.Two.Sdk.Beta.Be.Scfd.Subjects.Enums;
 using WoW.Two.Sdk.Beta.Be.Scfd.Tenants;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources.Readers;
+using WoW.Two.Sdk.Beta.Be.SocialMedia.PostSources.Enums;
 
 namespace Scfd.Tests.Integration.Delivery;
 

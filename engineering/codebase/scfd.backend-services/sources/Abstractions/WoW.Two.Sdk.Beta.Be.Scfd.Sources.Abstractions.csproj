@@ -2,7 +2,7 @@
   <!--
     The registry-neutral Sources contract: the reader, fetch, challenge and render seams, captures and source
     category trees, and post publisher and post source specs and bounds. It uses the backend kernel and Files.Abstractions for file
-    content (engineering/development/sources-family.md).
+    content, and the social media package for a post source's type and read method (engineering/development/sources-family.md).
   -->
   <PropertyGroup>
     <RootNamespace>WoW.Two.Sdk.Beta.Be.Scfd.Sources</RootNamespace>
@@ -11,5 +11,6 @@
   <ItemGroup>
     <PackageReference Include="WoW2.Sdk.Beta.Be.Abstractions" />
     <PackageReference Include="WoW2.Sdk.Beta.Be.Files.Abstractions" />
+    <ProjectReference Include="..\..\to-extract\social-media\packages\Abstractions\WoW.Two.Sdk.Beta.Be.SocialMedia.Abstractions.csproj" />
   </ItemGroup>
 </Project>

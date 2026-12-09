@@ -2,7 +2,7 @@ using WoW.Two.Sdk.Beta.Be.Foundation.Errors;
 using WoW.Two.Sdk.Beta.Be.Foundation.Results;
 using WoW.Two.Sdk.Beta.Be.Scfd.Registration;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
-using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostSources.Enums;
+using WoW.Two.Sdk.Beta.Be.SocialMedia.PostSources.Enums;
 
 namespace WoW.Two.Sdk.Beta.Be.ScfdAdapters.Module.Ocharo;
 

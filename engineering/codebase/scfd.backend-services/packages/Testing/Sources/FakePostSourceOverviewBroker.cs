@@ -14,7 +14,7 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Testing.Registration;
 using WoW.Two.Sdk.Beta.Be.Scfd.Testing.Runs;
 using WoW.Two.Sdk.Beta.Be.Scfd.Posts.Enums;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources.Enums;
-using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostSources.Enums;
+using WoW.Two.Sdk.Beta.Be.SocialMedia.PostSources.Enums;
 
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Testing.Sources;
 

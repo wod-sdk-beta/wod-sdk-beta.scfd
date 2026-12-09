@@ -8,9 +8,9 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Sources.Readers;
 using WoW.Two.Sdk.Beta.Be.Scfd.Registration;
 using WoW.Two.Sdk.Beta.Be.Scfd.Search;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
-using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostSources.Enums;
 using WoW.Two.Sdk.Beta.Be.Scfd.Tenants;
 using WoW.Two.Sdk.Beta.Be.Scfd.Testing.Registration;
+using WoW.Two.Sdk.Beta.Be.SocialMedia.PostSources.Enums;
 using Xunit;
 
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Testing.Reads;

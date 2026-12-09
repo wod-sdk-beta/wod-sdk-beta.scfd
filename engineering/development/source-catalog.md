@@ -77,11 +77,27 @@ A registry groups each source under its owning publisher. `PostSourceSpec` carri
 | `PostPublisherKey` | The key of the publisher that runs the source. |
 | `Name` | The source's name; every source has one. |
 | `Type` | The platform the source publishes on: `Web`, `Telegram`, `Instagram`, `X`, `Facebook`, `WhatsApp`, `YouTube`, `Threads` or `TikTok`. |
-| `Url` | The address the source is read from, absolute http or https, up to 2048 characters. Required for every source. |
+| `Url` | The address the source is read from, absolute http or https, up to 2048 characters, in its exact absolute form (stored as declared, never rewritten). Required for every source. A website takes any such address; every other type takes exactly its platform's address (the table below). |
 | `ReadMethod` | How the source is read, required for every source: `Page` (an HTML page and the posts it links; reads JSON-LD when present), `Sitemap` (every URL the site's sitemap lists), `Feed` (RSS, Atom or ICS) or `Api` (a provider's API). |
 
-The validator also checks the key's, the publisher key's and the name's shape and bounds, and that the read method is a
-defined value for every type.
+The validator also checks the key's, the publisher key's and the name's shape and bounds. It refuses any address that is not
+exactly its type's shape and any read method its type does not allow; a refused address is a failure on `Url` and a refused
+pair a failure on `ReadMethod`. The social media package (`WoW2.Sdk.Beta.Be.SocialMedia.Abstractions`) owns the type and
+read method enums, the allowed pairs (`PostSourceTypeConstants`) and each platform's host, address shape and handle pattern
+(`TelegramConstants`, `InstagramConstants`, `XConstants`, `FacebookConstants`, `WhatsAppConstants`, `YouTubeConstants`,
+`ThreadsConstants`, `TikTokConstants`).
+
+| `Type` | `Url`, exactly | Handle pattern | `ReadMethod` allowed |
+|---|---|---|---|
+| `Web` | any absolute http or https address | none | `Page`, `Sitemap`, `Feed`, `Api` |
+| `Telegram` | `https://t.me/{channel}` | `^[a-z][a-z0-9_]{3,31}$` | `Page` |
+| `Instagram` | `https://www.instagram.com/{account}/` | `^[a-z0-9._]{1,30}$` | `Api` |
+| `X` | `https://x.com/{handle}` | `^[a-z0-9_]{1,15}$` | `Page` |
+| `Facebook` | `https://www.facebook.com/{username}` | `^[a-z0-9.]{5,50}$` | `Page` |
+| `WhatsApp` | `https://www.whatsapp.com/channel/{id}` | `^[A-Za-z0-9]{20,30}$` (case kept) | `Page` |
+| `YouTube` | `https://www.youtube.com/@{handle}` | `^[a-z0-9._-]{3,30}$` | `Page` |
+| `Threads` | `https://www.threads.com/@{handle}` | `^[a-z0-9._]{1,30}$` | `Page` |
+| `TikTok` | `https://www.tiktok.com/@{handle}` | `^[a-z0-9._]{2,24}$` | `Page` |
 
 Every source states its read method, a named-reader source included. A named web reader claims a web source by its host;
 it does not look at the read method. So Uybor and Joymee state `Api`, the other named web readers state `Page`, a generic

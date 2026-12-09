@@ -1,4 +1,4 @@
-namespace WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostSources.Enums;
+namespace WoW.Two.Sdk.Beta.Be.SocialMedia.PostSources.Enums;
 
 /// <summary>Refers to the type of a post source: the platform it publishes on.</summary>
 public enum PostSourceType

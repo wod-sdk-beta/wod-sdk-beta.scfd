@@ -5,9 +5,9 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Registration;
 using WoW.Two.Sdk.Beta.Be.Scfd.Runs;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostSources.Constants;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
-using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostSources.Enums;
 using WoW.Two.Sdk.Beta.Be.Scfd.Steps;
 using WoW.Two.Sdk.Beta.Be.Scfd.Testing.Registration;
+using WoW.Two.Sdk.Beta.Be.SocialMedia.PostSources.Enums;
 using WoW.Two.Sdk.Beta.Be.Web.Contracts.Paging;
 
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Testing.Runs;

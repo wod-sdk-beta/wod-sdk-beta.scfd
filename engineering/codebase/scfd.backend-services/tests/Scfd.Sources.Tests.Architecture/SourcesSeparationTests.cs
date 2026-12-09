@@ -23,6 +23,7 @@ public sealed class SourcesSeparationTests
     private const string CollectionName = "WoW.Two.Sdk.Beta.Be.Scfd.Collection";
     private const string KernelName = "WoW.Two.Sdk.Beta.Be.Abstractions";
     private const string FilesAbstractionsName = "WoW.Two.Sdk.Beta.Be.Files.Abstractions";
+    private const string SocialMediaAbstractionsName = "WoW.Two.Sdk.Beta.Be.SocialMedia.Abstractions";
     private const string DataAbstractionsName = "WoW.Two.Sdk.Beta.Be.Data.Abstractions";
     // The SCFD names: its packages and adapters (WoW.Two.Sdk.Beta.Be.Scfd*), its test tiers (Scfd.Tests.*,
     // ScfdAdapters.Tests.*, ScfdSources.Tests.*) and its hosts (SCFD.*).
@@ -59,8 +60,8 @@ public sealed class SourcesSeparationTests
             .Should().BeEmpty("the Sources aggregates take no framework reference, third-party package, DI or ORM");
 
     [Fact]
-    public void Contract_ShouldReferenceOnlyTheKernelTheFilesAbstractionsAndTheRuntime() =>
-        OtherReferences(ContractName, KernelName, FilesAbstractionsName)
+    public void Contract_ShouldReferenceOnlyTheKernelTheFilesAbstractionsTheSocialMediaAbstractionsAndTheRuntime() =>
+        OtherReferences(ContractName, KernelName, FilesAbstractionsName, SocialMediaAbstractionsName)
             .Should().BeEmpty("the Sources contract takes no aggregates, framework reference, third-party package, DI or options");
 
     [Fact]

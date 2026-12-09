@@ -12,7 +12,7 @@ The registry-neutral Sources contract used by registry libraries, readers and SC
 | `Rendering` | `IBrowserRenderer`, `RenderRequest` / `RenderResult`, `RenderNeedType` |
 | `Categories` | `ExternalCategorySpec`, `ExternalCategoryTreeSpec`, `ExternalCategoryTree` — a registry's category tree; its validators are in `Sources.Validation` |
 | `PostPublishers` | `Models/PostPublisherSpec` — a publisher declared in code, its one-line description required; `PostPublisherConstants` — its bounds and key pattern |
-| `PostSources` | `Models/PostSourceSpec`, its `PostSourceType` and `PostSourceReadMethod` enums and `PostSourceConstants` — a registry source's key, publisher key, name, type, URL, read method and render flag |
+| `PostSources` | `Models/PostSourceSpec` and `PostSourceConstants`; its `PostSourceType` and `PostSourceReadMethod` enums come from `WoW2.Sdk.Beta.Be.SocialMedia.Abstractions` — a registry source's key, publisher key, name, type, URL, read method and render flag |
 
 ```bash
 dotnet add package WoW2.Sdk.Beta.Be.Scfd.Sources.Abstractions --prerelease

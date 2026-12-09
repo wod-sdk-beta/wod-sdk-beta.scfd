@@ -7,7 +7,7 @@ using WoW.Two.Sdk.Beta.Be.Foundation.Results;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module;
 using WoW.Two.Sdk.Beta.Be.Scfd.Registration;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
-using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostSources.Enums;
+using WoW.Two.Sdk.Beta.Be.SocialMedia.PostSources.Enums;
 
 namespace Scfd.Tests.Integration.Store;
 
@@ -50,7 +50,7 @@ public sealed class StoreBootTests
         var broker = scope.ServiceProvider.GetRequiredService<IRegistrationBroker>();
         var registered = (await broker.Declarer().DeclarePostSourceAsync(new PostSourceRegistration
         {
-            Spec = PostSourceSpecs.Web("enums.example", PostSourceReadMethod.Sitemap),
+            Spec = PostSourceSpecs.Web("enums.example"),
             PostPublisherId = await broker.Declarer().PublisherIdAsync("enums.example"),
         })).ValueOrThrow();
         // A multi-word enum label is written to the row directly.
@@ -58,7 +58,7 @@ public sealed class StoreBootTests
         await using (var update = dataSource.CreateCommand($"UPDATE scfd.post_sources SET type = 'you_tube' WHERE id = '{registered.Id}'"))
             await update.ExecuteNonQueryAsync();
         var read = (await broker.GetPostSourceAsync(registered.Id)).ValueOrThrow();
-        (read.Type, read.ReadMethod, read.Status).Should().Be((PostSourceType.YouTube, PostSourceReadMethod.Sitemap, PostSourceStatus.Active));
+        (read.Type, read.ReadMethod, read.Status).Should().Be((PostSourceType.YouTube, PostSourceReadMethod.Page, PostSourceStatus.Active));
 
         await using var command = dataSource.CreateCommand("SELECT type, status, read_method::text FROM scfd.post_sources WHERE type = $1");
         command.Parameters.Add(new NpgsqlParameter<PostSourceType> { TypedValue = PostSourceType.YouTube });
@@ -66,7 +66,7 @@ public sealed class StoreBootTests
         (await reader.ReadAsync()).Should().BeTrue();
         reader.GetFieldValue<PostSourceType>(0).Should().Be(PostSourceType.YouTube);
         reader.GetFieldValue<PostSourceStatus>(1).Should().Be(PostSourceStatus.Active);
-        reader.GetString(2).Should().Be("sitemap");
+        reader.GetString(2).Should().Be("page");
     }
 
     [Fact]

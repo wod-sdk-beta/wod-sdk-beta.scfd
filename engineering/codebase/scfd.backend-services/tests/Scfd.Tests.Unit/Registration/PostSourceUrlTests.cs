@@ -1,10 +1,10 @@
 using AwesomeAssertions;
 using WoW.Two.Sdk.Beta.Be.Foundation.Validation;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostSources.Constants;
-using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostSources.Enums;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostSources.Models;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostSources.Validators;
 using WoW.Two.Sdk.Beta.Be.Scfd.Testing.Registration;
+using WoW.Two.Sdk.Beta.Be.SocialMedia.PostSources.Enums;
 
 namespace Scfd.Tests.Unit.Registration;
 
@@ -21,6 +21,11 @@ public sealed class PostSourceUrlTests
     [InlineData(PostSourceType.Web, "https://www.mstar.uz/Events/Page?page=2")]
     [InlineData(PostSourceType.Web, "https://mstar.uz:8443/events")]
     [InlineData(PostSourceType.YouTube, "https://www.youtube.com/@wowtwo")]
+    [InlineData(PostSourceType.X, "https://x.com/wowtwo")]
+    [InlineData(PostSourceType.Facebook, "https://www.facebook.com/wowtwo.uz")]
+    [InlineData(PostSourceType.WhatsApp, "https://www.whatsapp.com/channel/0029VaAbCdEfGhIjKlMnOp")]
+    [InlineData(PostSourceType.Threads, "https://www.threads.com/@wowtwo")]
+    [InlineData(PostSourceType.TikTok, "https://www.tiktok.com/@wowtwo")]
     [InlineData(PostSourceType.Telegram, "https://t.me/afisha_uz")]
     [InlineData(PostSourceType.Telegram, "https://t.me/a1b2")]
     [InlineData(PostSourceType.Telegram, "https://t.me/a1234567890123456789012345678901")]
@@ -172,6 +177,34 @@ public sealed class PostSourceUrlTests
         validator.Validate(PostSourceSpecs.Instagram("mstar.uz")).Should().BeNull();
     }
 
+    [Theory]
+    [InlineData(PostSourceType.X, "WoWTwo", "https://x.com/wowtwo")]
+    [InlineData(PostSourceType.Facebook, "WoWTwo.uz", "https://www.facebook.com/wowtwo.uz")]
+    [InlineData(PostSourceType.WhatsApp, "0029VaAbCdEfGhIjKlMnOp", "https://www.whatsapp.com/channel/0029VaAbCdEfGhIjKlMnOp")]
+    [InlineData(PostSourceType.YouTube, "@WoWTwo", "https://www.youtube.com/@wowtwo")]
+    [InlineData(PostSourceType.Threads, "@wowtwo", "https://www.threads.com/@wowtwo")]
+    [InlineData(PostSourceType.TikTok, "wowtwo", "https://www.tiktok.com/@wowtwo")]
+    public void Platform_ShouldBuildASpecificationAtTheExactAddressTheValidatorAccepts_WhenGivenAHandle(PostSourceType type, string handle, string url)
+    {
+        var spec = PostSourceSpecs.Platform(type, handle);
+
+        spec.Type.Should().Be(type);
+        spec.Url.AbsoluteUri.Should().Be(url);
+        spec.ReadMethod.Should().Be(PostSourceReadMethod.Page);
+        validator.Validate(spec).Should().BeNull();
+    }
+
+    [Theory]
+    [InlineData(PostSourceType.Web)]
+    [InlineData(PostSourceType.Telegram)]
+    [InlineData(PostSourceType.Instagram)]
+    public void Platform_ShouldRefuse_WhenTheTypeHasItsOwnBuilder(PostSourceType type)
+    {
+        var build = () => PostSourceSpecs.Platform(type, "wowtwo");
+
+        build.Should().Throw<ArgumentException>();
+    }
+
     private static PostSourceSpec Spec(PostSourceType type, Uri url) => new()
     {
         Key = "mstar_uz_source",
@@ -179,7 +212,7 @@ public sealed class PostSourceUrlTests
         Name = "Mstar",
         Type = type,
         Url = url,
-        ReadMethod = PostSourceReadMethod.Page,
+        ReadMethod = type == PostSourceType.Instagram ? PostSourceReadMethod.Api : PostSourceReadMethod.Page,
     };
 
     private static void AssertRefused(ValidationError? error)

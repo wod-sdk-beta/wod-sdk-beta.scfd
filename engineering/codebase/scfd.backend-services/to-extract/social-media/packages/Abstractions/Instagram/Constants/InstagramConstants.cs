@@ -1,6 +1,7 @@
 namespace WoW.Two.Sdk.Beta.Be.SocialMedia.Instagram.Constants;
 
-/// <summary>Holds Instagram constants: the hosts of an account's address and of the media CDNs its images come from.</summary>
+/// <summary>Holds Instagram constants: the hosts of an account's address and of the media CDNs its images come from, and the exact form of
+/// an account's address, <c>https://www.instagram.com/{account}/</c>.</summary>
 public static class InstagramConstants
 {
     /// <summary>Holds the host of an Instagram account's canonical address.</summary>
@@ -14,4 +15,14 @@ public static class InstagramConstants
 
     /// <summary>Holds the host suffix of Meta's Facebook media CDN, the leading dot included, that Instagram images are also served from.</summary>
     public const string FacebookCdnHostSuffix = ".fbcdn.net";
+
+    /// <summary>Holds what precedes the account in its address: <c>https://www.instagram.com/</c>.</summary>
+    public const string UrlPrefix = $"https://{Host}/";
+
+    /// <summary>Holds what follows the account in its address: a trailing slash, with no query.</summary>
+    public const string UrlSuffix = "/";
+
+    /// <summary>Holds the pattern of an account's name, the segment of its address before the trailing slash: 1 to 30 lowercase letters,
+    /// digits, periods or underscores.</summary>
+    public const string AccountPattern = "^[a-z0-9._]{1,30}$";
 }
