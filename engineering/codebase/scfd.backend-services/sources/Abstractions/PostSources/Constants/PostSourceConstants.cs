@@ -28,7 +28,4 @@ public static class PostSourceConstants
 
     /// <summary>Holds the gap between two requests to a host that has no stored pace, in milliseconds.</summary>
     public const int DefaultReadingDelayMs = 2000;
-
-    /// <summary>Gets the seeded deletion-check policies: a direct fetch with age bands, and no checks.</summary>
-    public static IReadOnlyList<string> CheckPolicies { get; } = ["web-direct", "none"];
 }
