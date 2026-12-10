@@ -20,7 +20,7 @@ ARG VCS_REF
 # Vite only: CI's Frontend check already ran the typechecks on the same commit.
 RUN pnpm --filter @wow-two-beta/fe-scfd exec vite build && pnpm --filter @scfd/web exec vite build
 
-FROM --platform=$BUILDPLATFORM mcr.microsoft.com/dotnet/sdk:11.0.100 AS build
+FROM --platform=$BUILDPLATFORM mcr.microsoft.com/dotnet/sdk:11.0.101 AS build
 ARG TARGETARCH
 # Restore from the project files alone, so a source change keeps this layer; the NuGet packages live in a BuildKit
 # cache mount, so a changed project file downloads only the packages it adds.

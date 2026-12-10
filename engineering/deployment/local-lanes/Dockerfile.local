@@ -6,7 +6,7 @@
 # `lanes.sh build` does both steps. When the SDK publishes those exports and the pin moves, use ../Dockerfile again.
 # Build context is engineering/codebase, as for the main Dockerfile.
 
-FROM --platform=$BUILDPLATFORM mcr.microsoft.com/dotnet/sdk:11.0.100 AS build
+FROM --platform=$BUILDPLATFORM mcr.microsoft.com/dotnet/sdk:11.0.101 AS build
 ARG TARGETARCH
 ARG APP_VERSION
 ARG VCS_REF
