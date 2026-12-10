@@ -61,9 +61,10 @@
 | `packages/Testing` | the fakes (`FakeRegistrationBroker`, `FakeSubjectsBroker`, …) and the conformance suites |
 | `packages/Hosting` | shared startup, access policies and HTTP controllers both hosts compose |
 | `sources/Aggregates` | the packable Scfd.Sources.Aggregates (`WoW.Two.Sdk.Beta.Be.Scfd.Sources.Aggregates`): the publisher entities; references Scfd.Sources.Abstractions |
-| `sources/Abstractions` | the packable Scfd.Sources.Abstractions: the specs and constants |
-| `sources/Collection` | the packable Scfd.Collection (`WoW2.Sdk.Beta.Be.Scfd.Collection`), its own family after Sources: the fetching (robots, pacing, safety) and the collection brokers; its seams stay in Scfd.Sources.Abstractions for now (`engineering/development/sources-family.md`) |
-| `sources/{Olx,Testing}` | the packable Scfd.Sources family: the OLX source and the test kit (`engineering/development/sources-family.md`) |
+| `sources/Abstractions` | the packable Scfd.Sources.Abstractions, the base layer: the publisher and source specs, the categories and their constants; no collection type |
+| `sources/Collection` | the packable Scfd.Collection (`WoW2.Sdk.Beta.Be.Scfd.Collection`), its own family after Sources: the fetching (robots, pacing, safety) and the collection brokers (`engineering/development/sources-family.md`) |
+| `sources/Collection.{Abstractions,Testing}` | the Collection family's contract (the readers, fetching, collection, rendering and challenge seams, the reading pace limits) and its test kit (`FakePageFetcher`, `FakeBrowserRenderer`, `SourceCollectionBrokerConformance`) |
+| `sources/Olx` | the packable Scfd.Sources family: the OLX source (`engineering/development/sources-family.md`) |
 | `sources/{Source}` | the 17 named source readers (events, Telegram and the marketplace sites): adapter (`OlxAdapter` among them) and capture reader; readers only parse, brokers fetch via `IPageFetcher`, `IFetchHostGate` or collectors; the list: `engineering/architecture/package-registry.md` § Source readers |
 | `sources/Instagram` | opt-in Business Discovery client and source broker, disabled by default |
 | `sources/Integrations` | opt-in proxy/IP lease, supplied-session and CAPTCHA clients, disabled by default |
@@ -75,7 +76,7 @@
 | `tests/Scfd.Tests.Architecture` | the architecture tier: entity naming rules over the Module assembly and the EF model; no I/O |
 | `tests/ScfdAdapters.Tests.{Unit,Integration}` · `tests/ScfdSources.Tests.E2E` | the source tiers: reader fixtures, pipelines over PostgreSQL, the source host and its verbs |
 | `tests/Scfd.Sources.Tests.{Unit,Architecture}` | the Sources family's tiers: categories and the OLX source; the separation rules, NetArchTest layer rules and entity naming of the aggregates (no I/O) |
-| `tests/Scfd.Collection.Tests.{Unit,Architecture}` | the Collection family's tiers: collection, fetching and pipelines; the one dependency rule (no I/O) |
+| `tests/Scfd.Collection.Tests.{Unit,Architecture}` | the Collection family's tiers: collection, fetching and pipelines; the dependency rules of the package and its contract (no I/O) |
 | `tests/Shared` | the Testcontainers PostgreSQL server and database helpers the database tiers share |
 | `tests/Contract` | golden `wow2.event.v1` pull pages Events replays, written and checked by the E2E tier |
 | `tools/InterfaceDocumentation` | the analyzer that checks interface implementations inherit their XML docs |
