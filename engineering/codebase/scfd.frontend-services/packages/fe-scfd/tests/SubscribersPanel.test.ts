@@ -75,9 +75,9 @@ describe('subscriptions', () => {
   it('reads tag and keyword subscriptions as what they follow, never as removed sources', () => {
     const rows = rowsOf(
       show([
-        subscriptionOf('tag', { filterKey: 'tag:fashion', schema: 'wow2.event.v1' }),
+        subscriptionOf('tag', { filterKey: 'tag:fashion', schema: 'wod.event.v1' }),
         subscriptionOf('keyword', { filterKey: 'keyword:visa' }),
-        subscriptionOf('selection', { schema: 'wow2.event.v1' }),
+        subscriptionOf('selection', { schema: 'wod.event.v1' }),
       ]),
     );
     expect(rows.map((row) => row.get('[data-selection]').text())).toEqual([
@@ -85,7 +85,7 @@ describe('subscriptions', () => {
       'Keyword · visa',
       'A selection of posts',
     ]);
-    expect(rows[2]!.get('[data-selection]').attributes('title')).toBe('wow2.event.v1');
+    expect(rows[2]!.get('[data-selection]').attributes('title')).toBe('wod.event.v1');
     for (const row of rows) {
       expect(row.text()).not.toContain('no longer');
       expect(row.text()).toContain(`since ${dateOf(Since)}`);

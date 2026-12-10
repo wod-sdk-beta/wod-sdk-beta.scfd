@@ -10,7 +10,7 @@ import {
 import { CardPriceKind } from './CardPriceKind';
 
 /** The schema id a listing extraction carries. @internal */
-const ListingSchemaId = 'wow2.listing.v1';
+const ListingSchemaId = 'wod.listing.v1';
 
 /** The boundary between a lower-case and an upper-case letter. @internal */
 const CamelCaseBoundary = /([a-z])([A-Z])/g;

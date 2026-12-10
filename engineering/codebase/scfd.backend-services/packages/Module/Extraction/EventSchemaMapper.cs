@@ -15,9 +15,9 @@ public static class EventSchemaMapper
         Converters = { new StrictEnumConverter(JsonNamingPolicy.CamelCase) },
     };
 
-    /// <summary>Maps an event envelope into <c>wow2.event.v1</c>, or returns null for another post kind.</summary>
+    /// <summary>Maps an event envelope into <c>wod.event.v1</c>, or returns null for another post kind.</summary>
     /// <param name="envelope">The deterministic base-envelope reading.</param>
-    /// <returns>The <c>wow2.event.v1</c> payload.</returns>
+    /// <returns>The <c>wod.event.v1</c> payload.</returns>
     public static JsonElement? Map(PostEnvelope envelope)
     {
         if (envelope.Type != PostType.Event) return null;

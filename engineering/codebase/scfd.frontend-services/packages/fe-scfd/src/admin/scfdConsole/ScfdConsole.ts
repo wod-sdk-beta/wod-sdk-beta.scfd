@@ -1214,7 +1214,7 @@ export function createScfdConsole(options: ScfdConsoleOptions) {
           {
             tenantId: draft.tenantId,
             pipelineId: draft.pipelineId,
-            schema: 'wow2.event.v1',
+            schema: 'wod.event.v1',
             ...(tag ? { filterKey: `tag:${tag}` } : {}),
           },
           signal,

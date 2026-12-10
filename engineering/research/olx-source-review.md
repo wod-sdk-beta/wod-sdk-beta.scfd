@@ -20,7 +20,7 @@ storage, run budgets and delivery. The source host registers the marketplace com
 | Capture | Title, complete description, price text, structured price/currency, displayed seller, parameters and source photos |
 | Dates | Native `createdTime` is publication time; refresh/expiry times and relative display labels remain separate |
 | Initial fields | `olx.ad.v1`, parser `olx-html@1`; public ad fields, original Product JSON-LD and raw source labels |
-| Mapped fields | `wow2.post.v1`, kind `listing`; listed price, seller, place, media, contacts explicitly published in description, and extraction evidence |
+| Mapped fields | `wod.post.v1`, kind `listing`; listed price, seller, place, media, contacts explicitly published in description, and extraction evidence |
 | Photos | Published CDN URL references, deduplicated by file identity; no invented original URL or image download step |
 | Semantic changes | Content, price, attributes and photos drive revisions; refresh time, expiry extension and session state do not |
 | Delivery | Ordinary tenant subscription; OLX is not inserted into the Ocharo event stream |

@@ -78,7 +78,7 @@ public sealed class OcharoRegistryHostTests
         delivery.GetProperty("context").GetProperty("postPublisher").GetString().Should().Be("caex");
         delivery.GetProperty("context").GetProperty("postSourceChannel").GetString().Should().Be("calendar");
         delivery.GetProperty("context").TryGetProperty("review", out _).Should().BeFalse();
-        payload.GetProperty("schema").GetString().Should().Be("wow2.event.v1");
+        payload.GetProperty("schema").GetString().Should().Be("wod.event.v1");
         payload.GetProperty("title").GetString().Should().Be("TITF 2026");
         payload.GetProperty("starts").GetProperty("value").GetString().Should().StartWith("2026-11-25");
         payload.GetProperty("schemaOrg").GetProperty("caex").GetProperty("calendarUrl").GetString()

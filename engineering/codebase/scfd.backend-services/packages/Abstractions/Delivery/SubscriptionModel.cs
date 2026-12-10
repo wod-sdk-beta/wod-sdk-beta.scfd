@@ -36,7 +36,7 @@ public sealed record SubscriptionModel
     /// <summary>Gets the host-registered post filter, or null when the subscription accepts all posts.</summary>
     public string? FilterKey { get; init; }
 
-    /// <summary>Gets the consumer schema extraction maps to, such as <c>wow2.event.v1</c>.</summary>
+    /// <summary>Gets the consumer schema extraction maps to, such as <c>wod.event.v1</c>.</summary>
     public string? Schema { get; init; }
 
     /// <summary>Gets how long posts may go unchecked; the pipeline's interval follows the smallest.</summary>

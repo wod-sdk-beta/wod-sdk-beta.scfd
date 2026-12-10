@@ -99,7 +99,7 @@ public sealed class PostSourceCatalogExtractedAndAdoptTests
 
     private static SubscriptionDeclaration Channel(PostHost host) => new()
     {
-        TenantId = host.TenantId, PipelineId = host.PipelineId, Schema = "wow2.event.v1", BackfillModeType = BackfillModeType.None,
+        TenantId = host.TenantId, PipelineId = host.PipelineId, Schema = "wod.event.v1", BackfillModeType = BackfillModeType.None,
     };
 
     private static SubscriptionDeclaration Selector(PostHost host, string name) => new()

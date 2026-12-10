@@ -106,6 +106,6 @@ describe('housing listing display', () => {
 
   it('accepts only the housing projection when reading older post extras', () => {
     expect(listingOf({ schema: 'olx.ad.v1', property: {}, unit: {} })).toBeUndefined();
-    expect(listingOf({ schema: 'wow2.listing.v1', property: {}, unit: { floor: 2 } })?.unit.floor).toBe(2);
+    expect(listingOf({ schema: 'wod.listing.v1', property: {}, unit: { floor: 2 } })?.unit.floor).toBe(2);
   });
 });

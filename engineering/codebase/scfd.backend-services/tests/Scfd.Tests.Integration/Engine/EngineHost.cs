@@ -99,7 +99,7 @@ internal sealed class EngineHost : IAsyncDisposable
         var subscription = Data(await scope.ServiceProvider.GetRequiredService<IDeliveryBroker>().SubscribeAsync(new()
         {
             TenantId = tenant.Id, PipelineId = pipeline.Id,
-            Schema = "wow2.event.v1", BackfillModeType = BackfillModeType.None,
+            Schema = "wod.event.v1", BackfillModeType = BackfillModeType.None,
         }));
 
         return (tenant.Id, pipeline.Id, subscription.Id);

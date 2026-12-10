@@ -139,7 +139,7 @@ the step contract. Every type references the BCL and the kernel only.
 | `IChallengeDetector` (`ChallengeProbe` → `ChallengeVerdict`: challenge, block or rate limit; `ChallengeType`) | `Capabilities.Challenges` | Fetching lane (generic) · adapters (their own) | step brokers |
 | `IBrowserRenderer` | `Capabilities.Rendering` | declared, unbound in v0.1; a step that needs it reports `capabilityUnavailable` | Engine |
 | `ICaptureReader` → `CaptureReadResult` (`Capture`, `DiscoveredUrl`) over `FetchedDocument` | `Readers` | Readers lane (iteration 4) | step brokers |
-| `IPostExtractor` → `PostEnvelope` (`wow2.post.v1`) | `Extraction` | Extraction lane (iteration 5) | Engine |
+| `IPostExtractor` → `PostEnvelope` (`wod.post.v1`) | `Extraction` | Extraction lane (iteration 5) | Engine |
 | `PostStatus` · `LinkStatus` · `LinkRoleType` | `Posts` | Posts lane (iteration 6) over its tables | Delivery, console |
 | `SubscriptionModel` · `DeliveryEvent` · `Enums.DeliveryEventType` · `CursorPage<T>` | `Delivery` | Delivery lane (iteration 7), which declares the subscription broker | consumers |
 
@@ -285,7 +285,7 @@ the step contract. Every type references the BCL and the kernel only.
   in `scfd.subject_relations`, keeps edition history in `scfd.subject_occurrences`, flags a weak or ambiguous match
   instead of binding it, and never writes the post or a delivery event; § Subjects reads them;
   `development/subjects.md`
-- delivery stores immutable revision snapshots; `wow2.event.v1` selects the event projection while retaining post identity and provenance
+- delivery stores immutable revision snapshots; `wod.event.v1` selects the event projection while retaining post identity and provenance
 - a selector subscription follows tags and sources instead of one pipeline: § Subscription selectors
 - a post the subscription holds whose newest revision fails its filter or section arrives once as `post.unmatched`
   (that revision's identity, number and payload); later failing revisions, a restore from gone included, are withheld,
@@ -383,7 +383,7 @@ decides ends it:
 ```text
 input: selector, post facts (envelope, links [linkId, postSourceId, postPublisherId, url], primaryLinkId),
        sections (pipelineId → postSourceId, PipelineScope), schema, subscription context
-1  schema == "wow2.event.v1" and envelope.Kind != Event          → noMatch [no-schema]
+1  schema == "wod.event.v1" and envelope.Kind != Event          → noMatch [no-schema]
 2  ref matches link: publisher = link.postPublisherId | source = link.postSourceId
                      | section: section.postSourceId = link.postSourceId and section.scope.HasUrl(link.url)
    eligible = links where (include empty or some include ref matches) and no exclude ref matches
@@ -417,7 +417,7 @@ MostSpecific(set): drop n when another m in set has m starting with n + "/"
   Plurals stay explicit.
 - A post with no `SmallModel` or `Rules` tag, or no `type:` tag while `subjectTypes` is set, is **pending**: no event, no
   `post.unmatched`. The tags' own `post.changed` re-judges it.
-- A `wow2.event.v1` selector needs `Base.Kind == Event`, else `noMatch` (`no-schema`).
+- A `wod.event.v1` selector needs `Base.Kind == Event`, else `noMatch` (`no-schema`).
 - `excludeTimeframes` reads a `timeframe:` tag on the envelope; a post without one is never vetoed and never pending.
   The tag comes from the Layer 1 overlay when it writes one; until then the clause has no effect.
 - Clauses: `type:{type}` · `domain:{key}` · `topic:{term}` · `postSources` for a match; `except:{key}` ·
@@ -448,7 +448,7 @@ other type is a lifecycle write (`link.state`, `post.merged`, `post.unmerged`, `
 
 - `DeliveryEvent.match` (`SubscriptionMatch`): `{ selectorVersion, verdict: match | noMatch | pending, clauses[] }`;
   omitted for channel subscriptions. It rides each event and is stored in `scfd.subscription_event.matched`
-  (`{ selectorVersion, verdict, clauses, context }`); it is never written to the shared post, and the `wow2.event.v1`
+  (`{ selectorVersion, verdict, clauses, context }`); it is never written to the shared post, and the `wod.event.v1`
   payload bytes stay as they were.
 - Payload: for a selector event, after the schema's render, the top-level `context` is the stored `matched.context`, for
   any schema: each include ref's opaque `context` is the "defaults in the payload" (a channel's `defaultKind`), and it
@@ -754,7 +754,7 @@ operator setup (`Scfd:Sources:Audience` `internal` only):
   AI-disabled and robots-obeying; differing existing
   AI/robots settings need operator review. The host verb `ocharo setup|status`:
   `engineering/deployment/deployment.md` § Provisioning Ocharo on a target.
-- Subscriptions request `wow2.event.v1` with filter `ocharo-fashion-v1` and context `catalog=ocharo-fashion`,
+- Subscriptions request `wod.event.v1` with filter `ocharo-fashion-v1` and context `catalog=ocharo-fashion`,
   `postPublisher`, `postSourceChannel` and optional `eventFamily`. Existing subscriptions keep their IDs and context; the
   setup response maps them to publishers. Each observed event keeps its own source link; publishers never auto-merge
   editions.
@@ -771,26 +771,26 @@ operator setup (`Scfd:Sources:Audience` `internal` only):
   `certainty` is `stated` for a date the post states and `estimated` for one the extraction pass estimated from an
   undated post (S17, `../development/extraction.md` § Estimated dates; additive). A stated date always replaces an
   estimate. An application deadline a reader states travels in the
-  top-level `deadlines` list (additive to `wow2.event.v1`; `[]` when none is stated):
+  top-level `deadlines` list (additive to `wod.event.v1`; `[]` when none is stated):
   `{ kind: "application", value, precision, raw, status: open | closed | unknown }`, copied from
   `schemaOrg.craftfair.applicationDeadline` (status from its badge), `schemaOrg.uzexpocentre.applicationDeadline` and
   `schemaOrg.afisha.applicationDeadlineEvidence.date`. The namespaces stay as recorded, with participation evidence;
   missing eligibility, fees or routes are unknown. Afisha/ANONS articles without an event announcement stay raw posts
   outside this stream.
-- No relevance verdict (decided 2026-11-30): neither `wow2.post.v1` nor `wow2.event.v1` carries `classification`, and
+- No relevance verdict (decided 2026-11-30): neither `wod.post.v1` nor `wod.event.v1` carries `classification`, and
   no read or filter key exposes one. Whether a post is relevant depends on the tags and filters each subscriber uses and
   changes with them, so it is the subscriber's call (`../development/post-tags.md` § No relevance verdict); migration
   `037-drop-post-verdict` removed the stored ones.
 - The top-level `kind` is the event kind: the `format` of a done `extract-event` answer about the post's tagged title and
   text (`runway`, `trade-fair`, `exhibition`, …), null without one or when the answer was unsure. Its home is the
-  envelope's own `PostEnvelope.EventKind` (`eventKind` on `wow2.post.v1`, omitted when null), which the extraction
+  envelope's own `PostEnvelope.EventKind` (`eventKind` on `wod.post.v1`, omitted when null), which the extraction
   overlay writes on every resolve; it used to ride as `classification.kind`, which also fell back to the tags' subject
   type, so a tags-only revision now reads `kind: null` where it read `event` (golden `11`, `12`). The wire name and
   place of `kind` are unchanged; Events maps an unknown or null kind to its own default.
 - Filter `ocharo-relevance-v1` passes what `ocharo-fashion-v1` passes plus a post the model tagged `type:event` and
   `domain:style-fashion`, both tier `SmallModel` with a score of 0.5 or above: the posts the retired verdict passed for
   Ocharo's pair. The key stays, since stored subscriptions name it; no subscription uses it until the selector (S09).
-- `titles` `[{ text, language: "en", machine: true }]` follows `title` (additive to `wow2.event.v1`): SCFD's English title
+- `titles` `[{ text, language: "en", machine: true }]` follows `title` (additive to `wod.event.v1`): SCFD's English title
   for the post, from the `title_en` of the newest done `post-tags` answer (`extras.postTags.titleEn`, trimmed). It is
   absent, never `null` or `[]`, for a post with no answer or an answer without one, so such a post keeps its earlier
   bytes. `title` stays the source's verbatim text in the post's `language`; `machine: true` marks a model's translation,
@@ -843,7 +843,7 @@ each mirrored by a `processing` verb, and mounts the AI module's own API
   its mode, a new one being declared `off`. `isAiAllowed` alone is the older form: it opens a closed collected source to `auto` and
   never changes a `manual` or `auto` one; with `modelProcessing` it is refused unless that is `auto`. The mode decides what
   the AI passes do with Haven's ads (§ Listing delivery). One
-  pipeline and one `wow2.post.v1` subscription per search, context `catalog` and `search`. The consumer's tenant key holds `events:read` only;
+  pipeline and one `wod.post.v1` subscription per search, context `catalog` and `search`. The consumer's tenant key holds `events:read` only;
   `consumerKey.secret` is present only in the response that issued it. Haven's profile and target steps:
   `engineering/deployment/deployment.md` § Provisioning Haven on a target.
 - OLX implements `IFetchDestinationPolicy` and `ILinkAvailabilityReader`: initial and redirected requests stay on
@@ -873,7 +873,7 @@ listing answer delivers: a failed or unavailable one, an `extract-event` one, an
 since changed raise nothing.
 
 - **The event.** `type` `post.extracted`, `postId`, `reason` `ingest`, `revision` the post's own at the time (an answer adds no
-  revision), and `data` the post's snapshot as `post.new` carries it (`wow2.post.v1`: `base`, `links` with `captureId`,
+  revision), and `data` the post's snapshot as `post.new` carries it (`wod.post.v1`: `base`, `links` with `captureId`,
   `externalKey` and `sourceFields`) with `base.extras.listingAi` added. The stored post and its `post.new` and
   `post.changed` snapshots never hold the answer.
 - **Who gets it.** A channel subscription, a marketplace search's `marketplace-listing-v1` one included, that already holds

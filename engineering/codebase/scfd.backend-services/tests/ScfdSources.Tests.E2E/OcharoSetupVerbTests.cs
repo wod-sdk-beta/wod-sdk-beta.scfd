@@ -325,7 +325,7 @@ public sealed class OcharoSetupVerbTests
 
         stored.Id.Should().Be(created.GetProperty("selectorSubscriptionId").GetGuid());
         stored.Name.Should().Be("ocharo-events");
-        stored.Schema.Should().Be("wow2.event.v1");
+        stored.Schema.Should().Be("wod.event.v1");
         stored.Status.Should().Be(SubscriptionStatus.Active);
         stored.BackfillModeType.Should().Be(BackfillModeType.Live);
         stored.PipelineId.Should().BeNull();

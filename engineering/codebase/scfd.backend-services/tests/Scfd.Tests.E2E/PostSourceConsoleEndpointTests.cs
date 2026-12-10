@@ -296,7 +296,7 @@ public sealed class PostSourceConsoleEndpointTests(ScfdApiFixture fixture)
             },
             envelope = new
             {
-                schema = "wow2.post.v1", type = "event", title, text = title, media = media ?? [],
+                schema = "wod.post.v1", type = "event", title, text = title, media = media ?? [],
                 location,
                 extraction = new { normVersion = "norm@1", rulesVersion = "rules@1" },
             },

@@ -101,14 +101,14 @@ public sealed class RulesPostExtractorTests
 
         result.IsSuccess.Should().BeTrue();
         var post = result.Data();
-        post.Schema.Should().Be("wow2.post.v1");
+        post.Schema.Should().Be("wod.post.v1");
         post.Type.Should().Be(PostType.Event);
         post.Title.Should().Be("The concert");
         post.Dates.Should().Contain(date => date.RoleType == DateRoleType.Start && date.Value == "2026-11-03T19:00:00+05:00");
         post.Prices[0].Amount.Should().Be(150000);
         post.Location!.Mentions.Should().Contain(place => place.Type == LocationType.City && place.Text == "Tashkent");
         post.Media[0].Url.Should().Be("https://mstar.uz/poster.jpg");
-        post.Extras["event"].GetProperty("schema").GetString().Should().Be("wow2.event.v1");
+        post.Extras["event"].GetProperty("schema").GetString().Should().Be("wod.event.v1");
         post.Extras["event"].GetProperty("starts").GetProperty("precisionLevel").GetString().Should().Be("second");
         post.FieldSources["prices"].TierLevel.Should().Be(ExtractionTierLevel.Deterministic);
         post.Extraction.Ai.Should().BeNull();

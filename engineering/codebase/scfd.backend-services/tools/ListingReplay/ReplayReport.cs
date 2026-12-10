@@ -55,7 +55,7 @@ internal sealed class ReplayReport
 		}
 
 		if (ListingSchemaMapper.Map(envelope, Maps, url) is not { } output
-		    || ListingInputs.Text(output, "schema") != "wow2.listing.v1")
+		    || ListingInputs.Text(output, "schema") != "wod.listing.v1")
 		{
 			Increment(Failures, "projectionMissing");
 			return;

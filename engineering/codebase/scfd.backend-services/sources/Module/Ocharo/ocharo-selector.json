@@ -1,7 +1,7 @@
 {
   "format": "ocharo-selector@1",
   "name": "ocharo-events",
-  "schema": "wow2.event.v1",
+  "schema": "wod.event.v1",
   "context": { "catalog": "ocharo-fashion" },
   "followRegistry": true,
   "selector": {

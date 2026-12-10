@@ -340,7 +340,7 @@ function fixtureFetch({ groups = 1, restrictIdle = false }: { groups?: 1 | 2; re
                           status: 'live',
                           revision: 2,
                           base: {
-                            schema: 'wow2.post.v1',
+                            schema: 'wod.post.v1',
                             type: 'event',
                             title: 'Fashion Show Line 2026',
                             media: [
@@ -371,7 +371,7 @@ function fixtureFetch({ groups = 1, restrictIdle = false }: { groups?: 1 | 2; re
                             status: 'live',
                             revision: 1,
                             base: {
-                              schema: 'wow2.post.v1',
+                              schema: 'wod.post.v1',
                               type: 'article',
                               title: 'A guide to the season’s fabrics',
                               media: [],

@@ -137,7 +137,7 @@ public sealed class OcharoPipelineTests
         page.Data.Should().ContainSingle();
         page.Data[0].Context["catalog"].Should().Be("ocharo-fashion");
         JsonElement data = page.Data[0].Data!.Value;
-        data.GetProperty("schema").GetString().Should().Be("wow2.event.v1");
+        data.GetProperty("schema").GetString().Should().Be("wod.event.v1");
         data.GetProperty("title").GetString().Should().Be("Fashline fashion show");
         data.GetProperty("starts").GetProperty("value").GetString().Should().StartWith("2026-11-21");
         data.GetProperty("contentLinks").EnumerateArray().Should().Contain(link =>

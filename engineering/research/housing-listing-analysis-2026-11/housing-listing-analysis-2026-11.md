@@ -1,6 +1,6 @@
 # Housing listing data and shared SCFD model
 
-Reviewed 2026-11-15 in the local Haven SCFD stack. The proposed SCFD projection is `wow2.listing.v1`. Every housing post can carry this projection even when the source supplies only a title and a description.
+Reviewed 2026-11-15 in the local Haven SCFD stack. The proposed SCFD projection is `wod.listing.v1`. Every housing post can carry this projection even when the source supplies only a title and a description.
 
 ## Sample and coverage
 
@@ -63,9 +63,9 @@ Archive rooms have median 2 and p95 4. Parsed total area has median 64 and p95 1
 
 Joymee JSON `detail.area_m2` and `pricing.price` are decimal strings. `detail.room_quantity`, `floor_number` and `floors_count` are JSON numbers. All 64 bodies have `detail.apartment_type` (codes 1 and 2) and `detail.repair` (3, 4, 5, 6). All have an address line and 55 have a latitude/longitude pair. Twelve supply a previous price. `mortgage_available` is false across the rental sample. Leave sale-financing interpretation to sale evidence. Mapped currencies are 63 USD and one UZS. The aggregate inventory records observed code frequencies. Meaning remains unverified for repair, apartment type and advertiser type. [Aggregate inventory](sample-profile.json)
 
-## Proposed `wow2.listing.v1` fields
+## Proposed `wod.listing.v1` fields
 
-Extend `PostEnvelope` for real-estate listings alongside `wow2.post.v1`. Keep the per-link native snapshot and mapper version. The typed housing model carries the same groups for every source. A project can carry multiple project offers. A multi-property message keeps distinct subjects with their own terms and evidence. Usable typed fields can be projected to query columns without flattening repeating objects or creating a second authoritative record. [Post envelope](../../codebase/scfd.backend-services/packages/Abstractions/Extraction/PostEnvelope.cs), [Event mapper pattern](../../codebase/scfd.backend-services/packages/Module/Extraction/EventSchemaMapper.cs)
+Extend `PostEnvelope` for real-estate listings alongside `wod.post.v1`. Keep the per-link native snapshot and mapper version. The typed housing model carries the same groups for every source. A project can carry multiple project offers. A multi-property message keeps distinct subjects with their own terms and evidence. Usable typed fields can be projected to query columns without flattening repeating objects or creating a second authoritative record. [Post envelope](../../codebase/scfd.backend-services/packages/Abstractions/Extraction/PostEnvelope.cs), [Event mapper pattern](../../codebase/scfd.backend-services/packages/Module/Extraction/EventSchemaMapper.cs)
 
 | Group | Fields and types |
 |---|---|
@@ -90,7 +90,7 @@ This synthetic example shows a unit, its building, an independent monthly offer 
 
 ```json
 {
-  "schema": "wow2.listing.v1",
+  "schema": "wod.listing.v1",
   "intent": "offer",
   "property": {
     "kind": "apartment",
@@ -162,7 +162,7 @@ RESO provides property vocabulary. JSON Schema defines versioned shape validatio
 
 ## Implementation order
 
-1. Define and validate `wow2.listing.v1` in SCFD. Extend registry entries with native JSON path, type/units, scope, documented values and limits, adapter cap, observed range, source of evidence and mapper coverage. Add OLX and Joymee deterministic mappings first. Retain native codes and preserve meaningful field changes in the capture content projection. Verify replay stability, language aliases, exact decimals, unknowns, and source conflicts against the saved sample.
+1. Define and validate `wod.listing.v1` in SCFD. Extend registry entries with native JSON path, type/units, scope, documented values and limits, adapter cap, observed range, source of evidence and mapper coverage. Add OLX and Joymee deterministic mappings first. Retain native codes and preserve meaningful field changes in the capture content projection. Verify replay stability, language aliases, exact decimals, unknowns, and source conflicts against the saved sample.
 2. Run the mapper on the retained sample and measure source-present, mapped, invalid, conflicting and unknown values per source, field and category. Add coverage from BirBir captures, Domtut rentals and daily/house/sale categories. Verify codebooks and provider input bounds against publisher documentation or an authorized form test.
 3. Have AI propose values only for description-only or unresolved fields such as deposits, leases, project names and prose amenities. Require a text span and extraction/version evidence. Compare precision and coverage against rules-only output on reviewed Russian, Uzbek Latin, Uzbek Cyrillic and mixed-language ads with different offer types. Retain disagreements for review and evaluate whether the field is fit for automatic use.
 4. Deliver the validated projection to Haven after replay and compatibility tests. Today Haven's `PropertyType` represents market segment and its classified import rounds prices and can use capture time as a posting fallback. Add an explicit consumer policy for unresolved currency, posting date and floor, and preserve source identities and revisions through the handoff. [Haven listing entity](../../../../../maxs-projects/ventures/saas/10x-ven-haven/engineering/codebase/haven.backend-services/Haven.Supply/Haven.Supply.Domain/Listings/Core/Entities/ListingEntity.cs), [Haven classified mapper](../../../../../maxs-projects/ventures/saas/10x-ven-haven/engineering/codebase/haven.backend-services/Haven.Supply/Haven.Supply.Infrastructure/Classification/FoundationServices/ClassifiedListingMapper.cs)
@@ -171,7 +171,7 @@ RESO provides property vocabulary. JSON Schema defines versioned shape validatio
 
 OLX and Joymee publish a native field schema in source capabilities. Joymee's first reader wrote only a small fixed set of properties to `joymee.ad.v1`, even though the raw capture retained the full detail JSON. The reader now includes repair and apartment-type codes, location, previous price, and the selected publisher and media facts. OLX's capture projection includes stable native facts so a change to the facts can produce a new revision. [Joymee reader](../../codebase/scfd.backend-services/sources/Joymee/JoymeeCaptureReader.cs), [OLX reader](../../codebase/scfd.backend-services/sources/Olx/OlxCaptureReader.cs)
 
-The first `wow2.listing.v1` projection covers the structured facts in those adapters and lives at `extras.listing` on the post. Existing records with materialized housing fields receive the projection on read. The synthetic illustration above describes the proposed broader shape. The implemented schema is generated from the contract types and identifies each mapped value's input path. [Typed contract](../../codebase/scfd.backend-services/packages/Abstractions/Extraction/ListingProjection.cs), [Deterministic mapper](../../codebase/scfd.backend-services/packages/Module/Extraction/ListingSchemaMapper.cs)
+The first `wod.listing.v1` projection covers the structured facts in those adapters and lives at `extras.listing` on the post. Existing records with materialized housing fields receive the projection on read. The synthetic illustration above describes the proposed broader shape. The implemented schema is generated from the contract types and identifies each mapped value's input path. [Typed contract](../../codebase/scfd.backend-services/packages/Abstractions/Extraction/ListingProjection.cs), [Deterministic mapper](../../codebase/scfd.backend-services/packages/Module/Extraction/ListingSchemaMapper.cs)
 
 | Replay group | Mapped | Rows with data quality flags | Selected results |
 |---|---:|---:|---|

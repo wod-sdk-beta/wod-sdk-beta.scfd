@@ -15,7 +15,7 @@ the registry-neutral `WoW2.Sdk.Beta.Be.Scfd.Collection.Abstractions`, and the so
 | `Registration` | `IRegistrationBroker` — tenants, API keys, containers, sources, pipelines — its routes and errors |
 | `Tenants` · `Containers` · `Sources` · `Pipelines` | the registry's models, posture switches, capability policy, schedules, step overrides |
 | `Steps` | the step-broker contract source adapters implement: `ISourceAdapter`, `IStepBroker`, `IStepContext`, requirements, outcomes |
-| `Extraction` | `IPostExtractor` and the base envelope `wow2.post.v1` (`PostEnvelope`) |
+| `Extraction` | `IPostExtractor` and the base envelope `wod.post.v1` (`PostEnvelope`) |
 | `Sources` | `IPostSourceOverviewBroker` — the console's per-source overview, a source's posts and a post's revisions — and post publishers |
 | `PostPublishers` | `PostPublisherModel` — a stored post publisher; its spec and bounds come from `Scfd.Sources.Abstractions` |
 | `Posts` · `Runs` · `Delivery` | link and post states, post revisions, run vocabulary, subscriptions, events and the cursor page |

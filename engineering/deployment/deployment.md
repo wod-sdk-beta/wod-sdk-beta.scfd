@@ -154,7 +154,7 @@ database, API audience and operator credentials.
 runs on the target's own settings through Wheelhouse Run, with no listener and no operator token.
 
 - It creates or reuses tenant `ocharo`, one pipeline per reader channel of each
-  selected publisher and one `wow2.event.v1` subscription per pipeline (filter `ocharo-fashion-v1`, context
+  selected publisher and one `wod.event.v1` subscription per pipeline (filter `ocharo-fashion-v1`, context
   `catalog=ocharo-fashion`). Repeating the verb keeps every existing row.
 - Afisha's adapter registers Russian Fashion, Exhibitions and Concerts when the source is created. Host
   startup fills missing sections for existing sources. Only the selected Ocharo channels receive the setup cadence and
@@ -170,7 +170,7 @@ runs on the target's own settings through Wheelhouse Run, with no listener and n
   (a different robots posture still refuses). harvest-dev switches Afisha with
   `ocharo setup --publisher afisha --model-processing auto`; `sources processing --list` reads the result
   (`ai-operations.md` § Setting the mode from the host).
-- `--selector` also provisions Ocharo's one selector subscription, `ocharo-events` (schema `wow2.event.v1`, context
+- `--selector` also provisions Ocharo's one selector subscription, `ocharo-events` (schema `wod.event.v1`, context
   `catalog=ocharo-fashion`, live from now on), from the file the image ships, `ocharo-selector.json`: the type, domain,
   topic and timeframe clauses and `followRegistry: true`: the selector follows every registry publisher the instance
   provisions, in registry rank order, so a publisher joins by being provisioned and needs no file edit. The file's four
@@ -295,7 +295,7 @@ A profile is data (`sources/Module/Marketplace/MarketplaceProfiles.cs`); another
   Joymee reads Tashkent apartments for long-term rent. The BirBir collection pipeline starts with the apartment
   rental category and setup declares the public site source with open permission. BirBir and Domtut also accept
   authorized rental imports.
-  Each pipeline gets one `wow2.post.v1` subscription
+  Each pipeline gets one `wod.post.v1` subscription
   with filter `marketplace-listing-v1` (listings only) and context `catalog=haven-rent-res`, `search=<key>`. Repeating
   the verb keeps every existing row.
 - `--schedules` enables capture every 2 h for OLX, Joymee and BirBir, plus OLX's daily link check, keeping tuned intervals.

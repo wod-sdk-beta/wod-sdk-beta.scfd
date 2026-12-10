@@ -29,7 +29,7 @@ namespace Scfd.Tests.E2E.Contract;
 public sealed class SelectorContractPagesTests
 {
     private const string WriteSwitch = "SCFD_WRITE_CONTRACT";
-    private const string Schema = "wow2.event.v1";
+    private const string Schema = "wod.event.v1";
     private const string PostSourceHost = "selector.example.test";
     private const string Name = "ocharo-events";
     private const string Folder = "selector";
@@ -257,7 +257,7 @@ public sealed class SelectorContractPagesTests
     private static string Next(JsonElement page) => page.GetProperty("next").GetString()!;
 }
 
-/// <summary>Finds <c>tests/Contract/wow2.event.v1/selector/</c> above the test assembly.</summary>
+/// <summary>Finds <c>tests/Contract/wod.event.v1/selector/</c> above the test assembly.</summary>
 internal static class SelectorFolder
 {
     /// <summary>Returns the selector folder's path, which may not exist yet.</summary>
@@ -265,7 +265,7 @@ internal static class SelectorFolder
     {
         for (var directory = new DirectoryInfo(AppContext.BaseDirectory); directory is not null; directory = directory.Parent)
             if (File.Exists(Path.Combine(directory.FullName, "Scfd.BackendServices.slnx")))
-                return Path.Combine(directory.FullName, "tests", "Contract", "wow2.event.v1", "selector");
+                return Path.Combine(directory.FullName, "tests", "Contract", "wod.event.v1", "selector");
         throw new InvalidOperationException("Scfd.BackendServices.slnx was not found above the test assembly.");
     }
 }

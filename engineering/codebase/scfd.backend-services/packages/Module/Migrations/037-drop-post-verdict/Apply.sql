@@ -9,7 +9,7 @@
 --   - the verdict's kind moves to the base's own eventKind when it is an extract-event format, which is what the code
 --     writes there now; a kind copied from the entity type (event, listing, none) is dropped, as no code writes one
 --     any more, and an eventKind already present wins. So the next resolve of a post finds its base unchanged, and a
---     replayed wow2.event.v1 page keeps the same top-level kind for every formatted event
+--     replayed wod.event.v1 page keeps the same top-level kind for every formatted event
 --   - only rows that still hold the key change, so a rerun finds nothing left to do
 
 UPDATE scfd.posts

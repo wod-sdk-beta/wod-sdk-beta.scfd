@@ -29,7 +29,7 @@ afterEach(() => {
 });
 
 const listing: ListingProjection = {
-  schema: 'wow2.listing.v1',
+  schema: 'wod.listing.v1',
   property: { type: 'apartment' },
   unit: { rooms: 2, floor: 4, buildingFloors: 9, totalAreaM2: 58 },
   offers: [{ transactionType: 'rent', periodType: 'month', price: { amount: 400, currency: 'USD' } }],
@@ -41,7 +41,7 @@ function postOf(extras?: Record<string, unknown>): PostDetails {
     id: 'post-1',
     status: 'live',
     revision: 1,
-    base: { schema: 'wow2.post.v1', type: extras ? 'listing' : 'post', title: 'A post', extras },
+    base: { schema: 'wod.post.v1', type: extras ? 'listing' : 'post', title: 'A post', extras },
     links: [],
     fieldSources: {},
     firstSeenAtUtc: '2026-11-27T09:00:00Z',
@@ -127,7 +127,7 @@ function factOf(page: Awaited<ReturnType<typeof mountPost>>, label: string) {
 /** A stored listing with `value` under every key the page formats; `listOf` shapes each of its lists. */
 function storedListingOf(value: unknown, listOf: (...entries: unknown[]) => unknown) {
   return {
-    schema: 'wow2.listing.v1',
+    schema: 'wod.listing.v1',
     property: {
       type: value,
       marketSegmentType: value,

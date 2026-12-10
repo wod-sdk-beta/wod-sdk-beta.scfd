@@ -43,7 +43,7 @@ public sealed class OcharoSelectorTests
 
         file.Format.Should().Be("ocharo-selector@1");
         file.Name.Should().Be("ocharo-events");
-        file.Schema.Should().Be("wow2.event.v1");
+        file.Schema.Should().Be("wod.event.v1");
         file.Context.Should().Equal(new Dictionary<string, string> { ["catalog"] = "ocharo-fashion" });
         file.FollowRegistry.Should().BeTrue();
         file.PostSources.Select(source => source.PostPublisher).Should().Equal("afisha", "anons", "caex", "uzexpocentre");

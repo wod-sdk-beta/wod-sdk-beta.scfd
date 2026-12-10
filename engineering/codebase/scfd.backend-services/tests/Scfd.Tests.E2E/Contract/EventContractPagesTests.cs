@@ -28,11 +28,11 @@ using WoW.Two.Sdk.Beta.Be.SocialMedia.PostSources.Enums;
 
 namespace Scfd.Tests.E2E.Contract;
 
-/// <summary>Renders SCFD's golden <c>wow2.event.v1</c> pull pages through the real host and pins them.</summary>
+/// <summary>Renders SCFD's golden <c>wod.event.v1</c> pull pages through the real host and pins them.</summary>
 public sealed class EventContractPagesTests
 {
     private const string WriteSwitch = "SCFD_WRITE_CONTRACT";
-    private const string Schema = "wow2.event.v1";
+    private const string Schema = "wod.event.v1";
     private const string PostSourceHost = "afisha.example.test";
     private const string Catalog = "ocharo-fashion";
     private static readonly DateTimeOffset Start = new(2026, 11, 10, 9, 0, 0, TimeSpan.Zero);
@@ -524,7 +524,7 @@ public sealed class EventContractPagesTests
 /// <summary>Holds one contract file: its name, the cases it carries and its stable bytes.</summary>
 internal sealed record ContractFile(string Name, IReadOnlyList<string> Cases, byte[] Bytes);
 
-/// <summary>Writes or verifies <c>tests/Contract/wow2.event.v1/</c>, found above the test assembly.</summary>
+/// <summary>Writes or verifies <c>tests/Contract/wod.event.v1/</c>, found above the test assembly.</summary>
 internal static class ContractFolder
 {
     /// <summary>Writes the files when <paramref name="write"/> is set, else fails on a differing byte.</summary>
@@ -562,7 +562,7 @@ internal static class ContractFolder
     {
         for (var directory = new DirectoryInfo(AppContext.BaseDirectory); directory is not null; directory = directory.Parent)
             if (File.Exists(Path.Combine(directory.FullName, "Scfd.BackendServices.slnx")))
-                return Path.Combine(directory.FullName, "tests", "Contract", "wow2.event.v1");
+                return Path.Combine(directory.FullName, "tests", "Contract", "wod.event.v1");
         throw new InvalidOperationException("Scfd.BackendServices.slnx was not found above the test assembly.");
     }
 }

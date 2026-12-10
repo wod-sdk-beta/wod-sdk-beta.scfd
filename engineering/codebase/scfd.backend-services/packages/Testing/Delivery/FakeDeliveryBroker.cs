@@ -385,7 +385,7 @@ public sealed class FakeDeliveryBroker : IDeliveryBroker
 
     private static JsonElement? Render(JsonElement? data, string? schema)
     {
-        if (schema != "wow2.event.v1" || data is not { } payload || !payload.TryGetProperty("base", out var envelope)
+        if (schema != "wod.event.v1" || data is not { } payload || !payload.TryGetProperty("base", out var envelope)
             || !envelope.TryGetProperty("extras", out var extras) || !extras.TryGetProperty("event", out var mapped) || mapped.ValueKind != JsonValueKind.Object) return data;
 
         var values = mapped.EnumerateObject().ToDictionary(property => property.Name, property => property.Value.Clone());

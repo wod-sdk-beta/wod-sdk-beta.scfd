@@ -1,23 +1,23 @@
 {
-  "schema": "wow2.event.v1",
+  "schema": "wod.event.v1",
   "files": [
     {
       "name": "subscription.json",
-      "sha256": "76859e08ffe088f0be8e8f0d6b5d649ca6cfa771b075715af986c373f3ea208e",
+      "sha256": "2799c9f040bc1d9c1c7a32af29401575f50f8429423ce763a46b7d05e0c3fa23",
       "cases": [
         "subscription"
       ]
     },
     {
       "name": "01-match.json",
-      "sha256": "98fafcc4120646a89ad869a85480fae9ab4094420ea3c583855c7cf0fdd3e297",
+      "sha256": "f1ccc519a0d34a2b59e6be26d756d19864cd0ff13b66551af3039fcc07b1acd3",
       "cases": [
         "post.new:match"
       ]
     },
     {
       "name": "02-change.json",
-      "sha256": "ab574c9ea38a18c0106580cc7e1c515c9804935ce2a7cdb1852ac12602d07414",
+      "sha256": "f8954223ae770ace1958550fb8bc2c7ad26481ad598847f59e9eba9ecfd0e0c5",
       "cases": [
         "post.unmatched:resync"
       ]

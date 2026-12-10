@@ -14,7 +14,7 @@ SalomUy, Uybor), beside the Ocharo registry, setup and filter, and the opt-in In
 establish no live source access; developer acceptance stays in the version track.
 
 The dev SCFD runs this image. Ocharo pipelines capture on their profile cadence (cron windows for new pipelines; existing ones keep 6 hours
-until reset), with a daily link check for individual-link sources. Events pulls their `wow2.event.v1` subscriptions.
+until reset), with a daily link check for individual-link sources. Events pulls their `wod.event.v1` subscriptions.
 Tagging, extraction and subjects run on dev where an operator turned on shared AI (`Scfd:Processing:Ai:Enabled`) and a
 source's model processing (v0.2 Iteration 19). harvest-prod serves Haven's listing searches (OLX and the other
 marketplace sites; `engineering/deployment/deployment.md`). No proxy, CAPTCHA, session or Instagram provider is

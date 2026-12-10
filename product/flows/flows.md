@@ -17,5 +17,5 @@ Product flows; a flow that grows past a few steps gets its own `{flow-slug}.md`,
 
 1. Exchange the consumer's own client credential for a token bound to its SCFD tenant.
 2. Pull `GET /api/subscriptions/{id}/events` from the stored cursor and apply each post's highest revision.
-3. Events takes Ocharo's `wow2.event.v1` candidates into Ocharo's private catalog. Haven Supply owns intake and triage
-   of OLX listings (`wow2.post.v1`). Each judges relevance from the tags and its own filters; SCFD delivers no verdict.
+3. Events takes Ocharo's `wod.event.v1` candidates into Ocharo's private catalog. Haven Supply owns intake and triage
+   of OLX listings (`wod.post.v1`). Each judges relevance from the tags and its own filters; SCFD delivers no verdict.

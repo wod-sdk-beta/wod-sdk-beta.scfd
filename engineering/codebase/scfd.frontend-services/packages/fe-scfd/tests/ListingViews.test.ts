@@ -41,7 +41,7 @@ describe('apartment listing views', () => {
     const detail = mount(ListingPostFacts, {
       props: {
         listing: {
-          schema: 'wow2.listing.v1',
+          schema: 'wod.listing.v1',
           property: { type: 'apartment' },
           unit: { rooms: 2, floor: 4, buildingFloors: 9 },
           unknownValues: [

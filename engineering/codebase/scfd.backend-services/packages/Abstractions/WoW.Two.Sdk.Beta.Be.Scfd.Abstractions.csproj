@@ -9,7 +9,7 @@
   -->
   <PropertyGroup>
     <RootNamespace>WoW.Two.Sdk.Beta.Be.Scfd</RootNamespace>
-    <Description>SCFD contract: the registration broker, the step-broker contract, the wow2.post.v1 envelope and delivery types, over the Collection contract's seams and captures.</Description>
+    <Description>SCFD contract: the registration broker, the step-broker contract, the wod.post.v1 envelope and delivery types, over the Collection contract's seams and captures.</Description>
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="WoW2.Sdk.Beta.Be.Abstractions" />

@@ -44,7 +44,7 @@ export interface ListingMoney {
 
 /** The versioned housing extra of a resolved post. */
 export interface ListingProjection {
-  readonly schema: 'wow2.listing.v1';
+  readonly schema: 'wod.listing.v1';
   readonly property: {
     readonly type?: PropertyType;
     readonly marketSegmentType?: string;

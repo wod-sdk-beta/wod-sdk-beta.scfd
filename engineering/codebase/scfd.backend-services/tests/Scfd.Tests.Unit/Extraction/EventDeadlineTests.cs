@@ -10,7 +10,7 @@ using WoW.Two.Sdk.Beta.Be.SocialMedia.PostSources.Enums;
 
 namespace Scfd.Tests.Unit.Extraction;
 
-/// <summary>A reader's <c>schemaOrg.{reader}</c> deadlines become typed deadlines of <c>wow2.event.v1</c>.</summary>
+/// <summary>A reader's <c>schemaOrg.{reader}</c> deadlines become typed deadlines of <c>wod.event.v1</c>.</summary>
 public sealed class EventDeadlineTests
 {
     [Fact]

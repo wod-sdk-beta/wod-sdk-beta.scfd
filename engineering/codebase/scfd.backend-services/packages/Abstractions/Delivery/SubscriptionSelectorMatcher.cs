@@ -22,7 +22,7 @@ public static class SubscriptionSelectorMatcher
     /// <param name="selector">The selector, normalized.</param>
     /// <param name="post">The revision's envelope and links.</param>
     /// <param name="sections">The pipelines the selector's section refs name, by pipeline id.</param>
-    /// <param name="schema">The subscription's schema; <c>wow2.event.v1</c> admits events only.</param>
+    /// <param name="schema">The subscription's schema; <c>wod.event.v1</c> admits events only.</param>
     /// <param name="subscriptionContext">The subscription's own context, the lowest layer of the merge.</param>
     public static SelectorEvaluation Evaluate(SubscriptionSelector selector, SelectorPostFacts post,
         IReadOnlyDictionary<Guid, SelectorSection> sections, string? schema, IReadOnlyDictionary<string, string> subscriptionContext)

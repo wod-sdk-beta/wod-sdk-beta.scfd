@@ -96,7 +96,7 @@ def main():
                          if row["pipelineId"] == pipeline["id"] and row.get("filterKey") is None), None)
     if subscription is None:
         subscription = request("/api/subscriptions", {"tenantId": tenant["id"],
-                                                       "pipelineId": pipeline["id"], "schema": "wow2.post.v1",
+                                                       "pipelineId": pipeline["id"], "schema": "wod.post.v1",
                                                        "context": {"verification": "olx"}})
     run = request("/api/runs", {"pipelineId": pipeline["id"], "kind": "capture"})
     deadline = time.monotonic() + args.timeout

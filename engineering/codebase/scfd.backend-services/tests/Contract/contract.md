@@ -1,6 +1,6 @@
 # Contract/
 
-Golden pages of SCFD's pull wire. `wow2.event.v1/` holds `GET api/subscriptions/{id}/events` answers exactly as
+Golden pages of SCFD's pull wire. `wod.event.v1/` holds `GET api/subscriptions/{id}/events` answers exactly as
 `Scfd.Api` serves them, one case per file, plus `subscription.json` (the subscription's own `GET`) and
 `manifest.json` (`sha256` and case names per file). Events replays them to pin the wire it reads.
 
@@ -9,7 +9,7 @@ Golden pages of SCFD's pull wire. `wow2.event.v1/` holds `GET api/subscriptions/
 - Regenerate, only for a deliberate wire change:
   `SCFD_WRITE_CONTRACT=1 dotnet test tests/Scfd.Tests.E2E --filter FullyQualifiedName~EventContractPagesTests`,
   run from `scfd.backend-services/`
-- The subscription is Ocharo's: `wow2.event.v1`, filter `ocharo-fashion-v1`, context `catalog=ocharo-fashion`, as
+- The subscription is Ocharo's: `wod.event.v1`, filter `ocharo-fashion-v1`, context `catalog=ocharo-fashion`, as
   `ocharo setup` provisions it; `subscription.json` carries the `filterKey` Events requires. Every post on a page
   passes the filter, and a concert saved before `01` shows a rejected post never appears.
 - Pages chain: each pull sends the previous page's `next`; `04-empty` returns the cursor it was sent. No `02` exists;
@@ -45,28 +45,28 @@ Golden pages of SCFD's pull wire. `wow2.event.v1/` holds `GET api/subscriptions/
   `fileRef: null`, since no copy exists for it.
 - The host runs with the shared AI module on and Ocharo's wanted pair, tagging off; only case 11 runs the passes, for
   its one post, so no other case carries an answer.
-- Events copies `wow2.event.v1/` unchanged and records the tag and commit it copied from (§ Copying the pages).
+- Events copies `wod.event.v1/` unchanged and records the tag and commit it copied from (§ Copying the pages).
 
 ## Copying the pages
 
-Events holds its copy in `tests/Events.Tests.Unit/Intake/Contract/wow2.event.v1/`. To re-copy, from the Events repo root,
+Events holds its copy in `tests/Events.Tests.Unit/Intake/Contract/wod.event.v1/`. To re-copy, from the Events repo root,
 with `SCFD` the path of this repo and `TAG` the first tag that holds the pages to pin:
 
 ```sh
-rm -rf engineering/codebase/events.backend-services/tests/Events.Tests.Unit/Intake/Contract/wow2.event.v1
-git -C "$SCFD" archive "$TAG" engineering/codebase/scfd.backend-services/tests/Contract/wow2.event.v1 \
+rm -rf engineering/codebase/events.backend-services/tests/Events.Tests.Unit/Intake/Contract/wod.event.v1
+git -C "$SCFD" archive "$TAG" engineering/codebase/scfd.backend-services/tests/Contract/wod.event.v1 \
   | tar -x --strip-components=5 -C engineering/codebase/events.backend-services/tests/Events.Tests.Unit/Intake/Contract
 ```
 
 - The `rm` first: a page renamed or removed here must not linger in the copy.
 - Then set the copy's `source.json`: `repository` `wow-two-sdk-beta/wow-two-sdk-beta.scfd`, `path`
-  `engineering/codebase/scfd.backend-services/tests/Contract/wow2.event.v1`, `tag`, `commit` (`git -C "$SCFD" rev-parse
+  `engineering/codebase/scfd.backend-services/tests/Contract/wod.event.v1`, `tag`, `commit` (`git -C "$SCFD" rev-parse
   "$TAG^{commit}"`) and `copiedOn`.
 - Point Events' page and replay tests at any renamed case file in the same pass.
 
 ## Wire changes
 
-The rule for `wow2.post.v1` and `wow2.event.v1`, the schemas these pages pin:
+The rule for `wod.post.v1` and `wod.event.v1`, the schemas these pages pin:
 
 - An added field keeps the schema id. Consumers ignore fields they do not read.
 - A removed field, a renamed field or a changed meaning (a value a consumer reads differently) is a `refactor!`. The
@@ -78,7 +78,7 @@ The rule for `wow2.post.v1` and `wow2.event.v1`, the schemas these pages pin:
 
 ## Change log
 
-`wow2.event.v1` (the pages' git history before 2026-11-30 lives under `harvest.backend-services/tests/Contract`):
+`wod.event.v1` (the pages' git history before 2026-11-30 lives under `harvest.backend-services/tests/Contract`):
 
 - 2026-12-09: enum-valued keys take the name of their enum member. On the pages: a subscription's `kind` is `type`, `mode` is
   `modeType`, `backfill` is `backfillModeType` and `state` is `status`; a link's `kind` is `type`, `role` is `roleType`, `state` is
@@ -125,9 +125,9 @@ The rule for `wow2.post.v1` and `wow2.event.v1`, the schemas these pages pin:
   `offers[].free` and `titles[].machine` stay. Breaking. Move: the Events golden copy and the `fe-scfd` `./contracts`
   mirror, which moved with it; Haven's `HarvestOlxClient` reads none of these keys.
 
-`wow2.post.v1`: no golden pages yet; log its wire changes here by the same rule, from the next one on.
+`wod.post.v1`: no golden pages yet; log its wire changes here by the same rule, from the next one on.
 
-## `wow2.event.v1/selector/`
+## `wod.event.v1/selector/`
 
 Golden pages of a selector subscription, the same `GET api/subscriptions/{id}/events` wire with `match` on each event and the
 payload's top-level `context`. Files: `subscription.json` (the subscription's own `GET`: `type`, `name`, `selector`,
@@ -137,7 +137,7 @@ to the folder). The existing channel files keep their bytes; Events copies the f
 - Writer and check: `Scfd.Tests.E2E/Contract/SelectorContractPagesTests`, run beside the channel pages by
   `SCFD_WRITE_CONTRACT=1 dotnet test tests/Scfd.Tests.E2E --filter FullyQualifiedName~ContractPages`, from
   `scfd.backend-services/`; it runs the real host over its own fresh database and writes only this folder.
-- The subscription: `ocharo-events`, schema `wow2.event.v1`, context `catalog=ocharo-fashion`, selector `subjectTypes [event]`,
+- The subscription: `ocharo-events`, schema `wod.event.v1`, context `catalog=ocharo-fashion`, selector `subjectTypes [event]`,
   `domains [style-fashion]`, one include ref to the container's post publisher with context `{"defaultKind":"exhibition"}`;
   one container, one publisher, one source. It is live from now on and matches `ocharo setup --selector` in the clauses
   that matter to the wire.

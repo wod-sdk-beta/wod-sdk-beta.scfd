@@ -307,7 +307,7 @@ public sealed class EngineAccessTests(ScfdApiFixture fixture)
             },
             envelope = new
             {
-                schema = "wow2.post.v1", type = "event", title, text = title,
+                schema = "wod.post.v1", type = "event", title, text = title,
                 extraction = new { normVersion = "norm@1", rulesVersion = "rules@1", tiersRun = new[] { "deterministic", "rules" } },
             },
         }));
@@ -332,7 +332,7 @@ public sealed class EngineAccessTests(ScfdApiFixture fixture)
             },
             envelope = new
             {
-                schema = "wow2.post.v1", type = "event", title = "Flat", text = "Flat",
+                schema = "wod.post.v1", type = "event", title = "Flat", text = "Flat",
                 extraction = new { normVersion = "norm@1", rulesVersion = "rules@1", tiersRun = new[] { "deterministic", "rules" } },
                 extras = new { listing = new { offers = new[] { new { periodType = period } } } },
             },

@@ -119,7 +119,7 @@ public sealed class FakeDeliveryFilterTests
     public async Task Pull_ShouldPreserveMappedContentLinks_WhenProjectingTheEventSchema()
     {
         var host = await CreateAsync();
-        var subscription = Value(await host.Delivery.SubscribeAsync(Declaration(host) with { FilterKey = null, Schema = "wow2.event.v1" }));
+        var subscription = Value(await host.Delivery.SubscribeAsync(Declaration(host) with { FilterKey = null, Schema = "wod.event.v1" }));
         var capture = Capture(host, "event", "Event description");
         var envelope = Envelope("Event") with
         {
@@ -127,7 +127,7 @@ public sealed class FakeDeliveryFilterTests
             {
                 ["event"] = JsonSerializer.SerializeToElement(new
                 {
-                    schema = "wow2.event.v1", title = "Event",
+                    schema = "wod.event.v1", title = "Event",
                     links = new[] { new { url = "https://organizer.example/register", rel = "registration" } },
                 }),
             },

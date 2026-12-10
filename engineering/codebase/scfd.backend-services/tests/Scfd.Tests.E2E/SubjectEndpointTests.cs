@@ -170,7 +170,7 @@ public sealed class SubjectEndpointTests(ScfdApiFixture fixture)
             },
             envelope = new
             {
-                schema = "wow2.post.v1", type = "event", title, text = "Private body text of the post",
+                schema = "wod.post.v1", type = "event", title, text = "Private body text of the post",
                 extraction = new { normVersion = "norm@1", rulesVersion = "rules@1", tiersRun = new[] { "deterministic", "rules" } },
             },
         }));

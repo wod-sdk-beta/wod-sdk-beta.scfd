@@ -26,7 +26,7 @@ Client ──HTTP + token or X-Api-Key──► service/Scfd.Api
 | Project | Responsibility |
 |---|---|
 | `packages/Domain` | provider-free search ranking and date enums shared by the SDK and host |
-| `packages/Abstractions` | the contract — `IRegistrationBroker`, the step-broker and capability seams, captures, `wow2.post.v1`, delivery types, the subject reads `ISubjectsBroker`; no DI, options or I/O |
+| `packages/Abstractions` | the contract — `IRegistrationBroker`, the step-broker and capability seams, captures, `wod.post.v1`, delivery types, the subject reads `ISubjectsBroker`; no DI, options or I/O |
 | `packages/Module` | Form 1: the store (own keyed Npgsql data source), the migration set and boot self-test, the registry broker, the API key store; folders `Persistence/` · `Store/` · `ApiKeys/` · `Migrations/` · `Registration/` · `ApiOperations/` · `Capabilities/` · `Engine/` · `Readers/` · `Extraction/` · `Posts/` · `Delivery/` · `Sources/` · `Catalog/` · `Search/` · `Tagging/` · `PostExtraction/` · `Subjects/` · `Reprocessing/` · `Budget/` |
 | `packages/Client` | Forms 2/3 over the service's HTTP API, authenticated by a service token or an API key |
 | `packages/Hosting` | shared ASP.NET startup, access policies, wire models and HTTP controllers |

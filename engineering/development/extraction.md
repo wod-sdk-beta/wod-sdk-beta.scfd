@@ -3,7 +3,7 @@
 Layer 2 extraction parses a tagged post's fields into one canonical shape per subject type: `extract-event` for events,
 `extract-listing` for listings. It runs only for the (subject type, domain) pairs a subscriber wants, keeps a verbatim
 quote behind every date, price and rental term, and stores each answer beside the post. The post takes two things from
-an `extract-event` answer: its format as the post's `eventKind` (`wow2.event.v1`'s top-level `kind`), and an estimated
+an `extract-event` answer: its format as the post's `eventKind` (`wod.event.v1`'s top-level `kind`), and an estimated
 date when the post states none.
 The subject layer (build plan step C) turns the answers into event and listing subjects.
 Design: wow-two-ws `ideas/scfd-entity-model.md` #3.1, #4, #9 and build plan step B; tags: `post-tags.md`.
@@ -211,7 +211,7 @@ readable. Register an updated event prompt through the command above to start as
 
 ## Envelope and listing field maps
 
-- `PostEnvelope` (`wow2.post.v1`): every field but the schema is nullable or empty; a missing value is null, never a
+- `PostEnvelope` (`wod.post.v1`): every field but the schema is nullable or empty; a missing value is null, never a
   default. Text stays in the source language; nothing is translated or generated. A product breaks the fields down its
   own way.
 - `PostEnvelope.Extras` holds one namespace per source family: `telegram`, `schemaOrg`, `openGraph`, `listing`,
@@ -221,7 +221,7 @@ readable. Register an updated event prompt through the command above to start as
 - `DateCertaintyType.Estimated` is the model's reading of the post, such as from a weekday or "next month".
 - `PostDate.Status`: for a `DateRoleType.Deadline`, whether the call it closes is open, closed or unknown, as the source
   states it.
-- `IListingFieldMap` maps one site's native source fields (the `source` extra of `wow2.post.v1`, with its own schema) to
+- `IListingFieldMap` maps one site's native source fields (the `source` extra of `wod.post.v1`, with its own schema) to
   what listing work reads: the deterministic `ListingProjection`, the attribute lines the listing prompt receives and the
   seller's account type. A source adapter implements it beside its reader, so the engine names no site; a site whose
   reader writes `example.ad.v1` maps its rooms, floor and price to the projection and its `isBusiness` flag to `business`.
@@ -278,7 +278,7 @@ Re-runs with `--prompt-before`, `--since` and `--dry-run`, and eval sets from st
   estimate on its next resolve. A stated date carries no `certainty` value; it reads as `stated`.
 - The answer used is the one about the same title and text as the post's applied tags, so the kind and the estimate
   always come from one reading; a new text keeps the old estimate until its own answers are done.
-- `wow2.event.v1` emits `starts.certainty` and `ends.certainty`, `stated` or `estimated` (`../architecture/contract.md`).
+- `wod.event.v1` emits `starts.certainty` and `ends.certainty`, `stated` or `estimated` (`../architecture/contract.md`).
 - Prompts never read an estimate as the post's own: the `dates` variable of both passes leaves estimated dates out.
 - The dedup number signature stays the readers' own dates and prices.
 - Eval subjects: `scfd:post:{id}@{revision}` resolves both use cases' variables exactly as the pass builds them, from

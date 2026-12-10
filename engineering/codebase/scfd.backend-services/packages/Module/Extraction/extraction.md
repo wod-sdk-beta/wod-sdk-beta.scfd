@@ -4,7 +4,7 @@ Deterministic and rule tiers implement `IPostExtractor` without model or provide
 
 | Implements (Abstractions) | Produces |
 |---|---|
-| `Extraction.IPostExtractor` | `Extraction.PostEnvelope` (`wow2.post.v1`) for every capture, plus the `wow2.event.v1` mapping from `extras.schemaOrg` |
+| `Extraction.IPostExtractor` | `Extraction.PostEnvelope` (`wod.post.v1`) for every capture, plus the `wod.event.v1` mapping from `extras.schemaOrg` |
 
 - Tiers run D → R → E → S → L; E, S and L stay off in v0.1 (`ExtractionRequest.Ai`, `IsAiAllowed`, budget).
 - Normalization `norm@1`; dates keep their precision; prices as published, never zero for unknown.
@@ -17,7 +17,7 @@ Deterministic and rule tiers implement `IPostExtractor` without model or provide
 prices and contacts. Every filled field records its parser or rule in `FieldSources`, and each envelope records
 `norm@1` and `rules@5`.
 
-- `Extras.schemaOrg` retains the original Event node; `Extras.event` contains the deterministic `wow2.event.v1` payload
+- `Extras.schemaOrg` retains the original Event node; `Extras.event` contains the deterministic `wod.event.v1` payload
 - `EventSchemaMapper.Map(envelope)` exposes that event mapping for a subscription's schema selection
 - the mapping fills `organizer` only from a declared organizer (`FieldSources.organizer`), never from a byline or
   publisher; it carries `postedAt` and a `mapping` stamp `{ schema, norm, rules, parser }`

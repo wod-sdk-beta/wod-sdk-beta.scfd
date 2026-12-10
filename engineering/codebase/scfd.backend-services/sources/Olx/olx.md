@@ -9,7 +9,7 @@ catalog page or one ad on demand through the static page collector and saves not
 
 Supports public Russian/Uzbek category and search URLs, saved query filters, forward pagination, stable ad IDs,
 description, seller, source attributes, explicit prices/currency, publication time, photos and native field snapshots.
-Locale and slug changes preserve the ad ID. Original fields use `olx.ad.v1`, independently of `wow2.post.v1` mappings.
+Locale and slug changes preserve the ad ID. Original fields use `olx.ad.v1`, independently of `wod.post.v1` mappings.
 A shown price in conventional units (`у.е.`, `y.e.`) reads as USD through `SourceCurrencies`, the shared currency map.
 
 Unknown layouts, login/challenge pages and unrelated redirects do not establish deletion. Explicit unavailable-ad

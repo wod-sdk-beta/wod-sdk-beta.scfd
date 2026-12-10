@@ -11,7 +11,7 @@ using WoW.Two.Sdk.Beta.Be.SocialMedia.PostSources.Enums;
 
 namespace ScfdAdapters.Tests.Unit.Extraction;
 
-/// <summary>A Craftfair event page to <c>wow2.event.v1</c>: its call's deadline becomes a typed deadline.</summary>
+/// <summary>A Craftfair event page to <c>wod.event.v1</c>: its call's deadline becomes a typed deadline.</summary>
 public sealed class CraftfairDeadlineTests
 {
     private const string Article = "https://craftfair.uz/events/craft-fair-2026?lang=en";

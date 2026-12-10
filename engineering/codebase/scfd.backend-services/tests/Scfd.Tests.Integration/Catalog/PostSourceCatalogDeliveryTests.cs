@@ -112,7 +112,7 @@ public sealed class PostSourceCatalogDeliveryTests
 
     private static SubscriptionDeclaration Channel(PostHost host, BackfillModeType backfill) => new()
     {
-        TenantId = host.TenantId, PipelineId = host.PipelineId, Schema = "wow2.event.v1", BackfillModeType = backfill,
+        TenantId = host.TenantId, PipelineId = host.PipelineId, Schema = "wod.event.v1", BackfillModeType = backfill,
     };
 
     private static SubscriptionDeclaration Selector(PostHost host, string name, SubscriptionSelector selector) => new()

@@ -265,7 +265,7 @@ public sealed partial class PostSourceAssetsTests
             postSourceId = lane.PostSource,
             capture = new { externalKey = url, url, requestUrl = url, finalUrl = url, httpStatus = 200, capturedAtUtc = DateTimeOffset.UtcNow,
                 body = Convert.ToBase64String(System.Text.Encoding.UTF8.GetBytes(url)), contentProjection = url, contentType = "text/plain" },
-            envelope = new { schema = "wow2.post.v1", type = "other", title = url, text = url,
+            envelope = new { schema = "wod.post.v1", type = "other", title = url, text = url,
                 contacts = contacts.Select(contact => new { type = contact.Kind, value = contact.Value, raw = contact.Value }).ToArray(),
                 extraction = new { normVersion = "norm@1", rulesVersion = "rules@1" } },
         }));

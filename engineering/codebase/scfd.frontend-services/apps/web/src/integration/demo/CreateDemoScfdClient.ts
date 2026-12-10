@@ -573,7 +573,7 @@ export function createDemoScfdClient(): ScfdClient {
       id: postId,
       status: 'live',
       revision,
-      base: { schema: 'wow2.post.v1', type: kind, title, language: languageOf(title), ...extra },
+      base: { schema: 'wod.post.v1', type: kind, title, language: languageOf(title), ...extra },
       links: [
         {
           id: id(),
@@ -754,7 +754,7 @@ export function createDemoScfdClient(): ScfdClient {
     id: id(),
     tenantId,
     pipelineId: pipeline.id,
-    schema: 'wow2.event.v1',
+    schema: 'wod.event.v1',
     modeType: 'pull',
     status: 'active',
     context: {},

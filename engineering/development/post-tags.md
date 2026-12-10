@@ -52,7 +52,7 @@ type and one taxonomy node). OLX apartments, houses and daily rent declare `list
   but not in its answers, subject types or domains.
 - A selector subscription's tag clauses read `SmallModel` and `Rules` tags alike (`SelectorRules.IsAnswerTag`;
   `subscription-selectors.md`), so a rule-tagged ad is judged, not pending: `subjectTypes: [listing]` matches it. The
-  post's `tags` on `wow2.post.v1` carry them too.
+  post's `tags` on `wod.post.v1` carry them too.
 - `SectionImpliedTagsTests` fixture adapter: serves `olx.uz` and declares four sections, two that imply tags, one that
   implies none and one that names a taxonomy node that does not exist; its `marketplace-listing-v1` stand-in passes
   listings and asks to go without tag-only revisions.
@@ -134,7 +134,7 @@ from stored posts: the `processing` verb and `api/processing` routes (`ai-operat
 - The post carries the newest done answer: tags tier `SmallModel` with keys `type:{subjectType}`, `domain:{node}` and
   each ancestor node, `topic:{slug}`, `timeframe:{value}` (every value, `unsure` included); `extras.postTags.titleEn`. A subscription filter `tag:domain:style-fashion`
   therefore matches a post tagged `style-fashion/womens-fashion`.
-- `wow2.event.v1` projects `extras.postTags.titleEn` as `titles` (`machine: true`, English), right after the source
+- `wod.event.v1` projects `extras.postTags.titleEn` as `titles` (`machine: true`, English), right after the source
   `title` and absent when the post has none, so a subscriber reads it beside the source title:
   `../architecture/contract.md` § Source host.
 - `PostEventKindTests` capture fixture: the capture envelope states the event start when given and the projection
@@ -152,7 +152,7 @@ from stored posts: the `processing` verb and `api/processing` routes (`ai-operat
 
 Decided 2026-11-30: SCFD writes no relevance verdict. Whether a post is relevant depends on the tags and filters each
 subscriber uses and changes with them, so it is the subscriber's call, made when it reads. The post-tags pass writes the
-tags and nothing that judges them; `wow2.post.v1` and `wow2.event.v1` carry no `classification`, and the processed views
+tags and nothing that judges them; `wod.post.v1` and `wod.event.v1` carry no `classification`, and the processed views
 show the tags alone. Migration `037-drop-post-verdict` removed the stored verdicts.
 
 - A selector subscription (`subscription-selectors.md`) decides delivery from the tags themselves (`type:`, `domain:`,
@@ -166,6 +166,6 @@ show the tags alone. Migration `037-drop-post-verdict` removed the stored verdic
   Ocharo's cutover to its selector is done (SL9). Until then `ocharo setup` still creates a per-pipeline subscription for
   `ocharo-fashion-v1`; `ocharo-relevance-v1` is registered but has no subscription.
 - The event kind (`runway`, `trade-fair`, …) is not a verdict and stays: the `format` of a done `extract-event` answer
-  about the same title and text, written as the post's `eventKind` and carried as `wow2.event.v1`'s top-level `kind`
+  about the same title and text, written as the post's `eventKind` and carried as `wod.event.v1`'s top-level `kind`
   (`extraction.md`). An extraction answer that changes it raises its own revision.
 - Tagging off (the default) writes no tags, and a selector subscription holds every post pending.

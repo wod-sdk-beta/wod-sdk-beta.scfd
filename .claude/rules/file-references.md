@@ -55,7 +55,7 @@
 | Project | What it is |
 |---|---|
 | `packages/Domain` | provider-free search ranking and date enums shared by the SDK and the hosts |
-| `packages/Abstractions` | the contract: `IRegistrationBroker`, the step-broker and capability seams, `Capture`, `wow2.post.v1`, delivery types, the subject reads `ISubjectsBroker` |
+| `packages/Abstractions` | the contract: `IRegistrationBroker`, the step-broker and capability seams, `Capture`, `wod.post.v1`, delivery types, the subject reads `ISubjectsBroker` |
 | `packages/Module` | Form 1: the store on PostgreSQL, `AddScfd()`, the SQL migration set and boot self-test, the lane folders |
 | `packages/Client` | Forms 2/3: the broker over the service's HTTP API, `AddScfdClient()` |
 | `packages/Testing` | the fakes (`FakeRegistrationBroker`, `FakeSubjectsBroker`, …) and the conformance suites |
@@ -78,7 +78,7 @@
 | `tests/Scfd.Sources.Tests.{Unit,Architecture}` | the Sources family's tiers: categories and the OLX source; the separation rules, NetArchTest layer rules and entity naming of the aggregates (no I/O) |
 | `tests/Scfd.Collection.Tests.{Unit,Architecture}` | the Collection family's tiers: collection, fetching and pipelines; the dependency rules of the package and its contract (no I/O) |
 | `tests/Shared` | the Testcontainers PostgreSQL server and database helpers the database tiers share |
-| `tests/Contract` | golden `wow2.event.v1` pull pages Events replays, written and checked by the E2E tier |
+| `tests/Contract` | golden `wod.event.v1` pull pages Events replays, written and checked by the E2E tier |
 | `tools/InterfaceDocumentation` | the analyzer that checks interface implementations inherit their XML docs |
 | `tools/ListingReplay` | offline replay of archived OLX rows and saved Joymee responses through the current listing mapper |
 | `tools/verify-olx-live.py` | a separately requested, bounded OLX capture against a local source host |

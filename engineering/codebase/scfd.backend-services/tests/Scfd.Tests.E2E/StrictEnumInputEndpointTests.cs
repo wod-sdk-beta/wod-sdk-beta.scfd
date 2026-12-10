@@ -114,7 +114,7 @@ public sealed class StrictEnumInputEndpointTests(ScfdApiFixture fixture)
                 "contentProjection": "Flat", "contentType": "text/plain"
               },
               "envelope": {
-                "schema": "wow2.post.v1", "type": "event", "title": "Flat", "text": "Flat",
+                "schema": "wod.post.v1", "type": "event", "title": "Flat", "text": "Flat",
                 "extraction": { "normVersion": "norm@1", "rulesVersion": "rules@1", "tiersRun": ["deterministic", "rules"] }
               }
             }

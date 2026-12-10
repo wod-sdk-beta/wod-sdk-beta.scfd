@@ -103,7 +103,7 @@ public sealed class PullDeliveryTests
     public async Task Pull_ShouldProjectEventSchema_WhenSubscriberRequestsEvents()
     {
         await using var host = await PostHost.StartAsync();
-        var subscription = PostHost.Value(await host.Delivery.SubscribeAsync(Declaration(host) with { Schema = "wow2.event.v1" }));
+        var subscription = PostHost.Value(await host.Delivery.SubscribeAsync(Declaration(host) with { Schema = "wod.event.v1" }));
         var capture = PostStoreTests.Capture(host, "event", "An event description.");
         var envelope = PostStoreTests.Envelope("Event", capture.ContentProjection) with
         {
@@ -111,7 +111,7 @@ public sealed class PullDeliveryTests
             {
                 ["event"] = System.Text.Json.JsonSerializer.SerializeToElement(new
                 {
-                    schema = "wow2.event.v1", title = "Event",
+                    schema = "wod.event.v1", title = "Event",
                     links = new[] { new { url = "https://organizer.example/register", rel = "registration" } },
                 }),
             },
@@ -120,7 +120,7 @@ public sealed class PullDeliveryTests
 
         var page = await host.PullUntilAsync(subscription.Id, page => page.Data.Count == 1);
 
-        page.Data[0].Data!.Value.GetProperty("schema").GetString().Should().Be("wow2.event.v1");
+        page.Data[0].Data!.Value.GetProperty("schema").GetString().Should().Be("wod.event.v1");
         page.Data[0].Data!.Value.GetProperty("postId").GetGuid().Should().Be(post.Post.Id);
         page.Data[0].Data!.Value.GetProperty("revision").GetInt32().Should().Be(1);
         page.Data[0].Data!.Value.GetProperty("links")[0].GetProperty("url").GetString().Should().Be(capture.Url);

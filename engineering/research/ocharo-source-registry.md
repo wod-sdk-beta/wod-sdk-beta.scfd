@@ -232,7 +232,7 @@ archived editions, application forms, and unverified social feeds never become f
 `GET /api/ocharo/sources/registry` returns the complete inventory to a Harvest operator.
 `POST /api/ocharo/sources/setup` with `{"groupIds":["caex"],"enableSchedules":false}` returns the stable source,
 pipeline and subscription IDs. Setup makes no external fetch. Run the returned pipeline through Harvest and pull its
-`wow2.event.v1` deliveries for review. The default setup provisions the five named website scopes, the 25 Wave 1
+`wod.event.v1` deliveries for review. The default setup provisions the five named website scopes, the 25 Wave 1
 channels, the 10 Wave 2 Telegram channels and the 21 Wave 5 channels (61 pipelines); CAEx requires explicit selection. Teplo's three provider channels are Instagram sources that code declares (Market `teplomarket_`, Fest `teplofest`, Store
 `teplostore_2022`, one publisher, `Teplo Store`) and none is set up without `includeInstagram: true`: with `groupIds: ["teplo"]` all three
 are, and without `groupIds` the Fest and Store channels are, beside the other default Instagram channels; Market needs its group. Each

@@ -35,7 +35,7 @@ implementation. Post publishers and display names are the registry's (`Registrat
   Sources overview.
 - A post belongs to the section whose run made its earliest capture from the source; merged posts are left out.
 - `imageUrl` is the source `url` of the first `image` in the post's `base.media`, omitted when there is none; a stored
-  copy (`fileRef`) is never used, since no step writes one onto the post; the `wow2.event.v1` pull fills it on the wire
+  copy (`fileRef`) is never used, since no step writes one onto the post; the `wod.event.v1` pull fills it on the wire
   from the source-asset copy (`../Delivery/delivery.md`).
 - Health: the planner resolves the host from adapter `SourceUrl`/`HostKey`, falling back to the source URL's host;
   publisher identities on one provider share that host. The pace is `scfd.host_state.min_delay_ms`

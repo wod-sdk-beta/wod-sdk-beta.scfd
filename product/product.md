@@ -8,8 +8,8 @@ Terms, including the three stage names: [glossary.md](glossary.md).
 
 Products need the same source collection, scheduling, capture history, duplicate resolution, deletion checks and
 delivery. SCFD owns that state once. A consumer subscribes to a pipeline and applies its highest post revision.
-Events is the first consumer: it pulls Ocharo's event subscriptions in the deterministic `wow2.event.v1` projection
-rather than own a second harvesting engine. OLX listings deliver as `wow2.post.v1` for Haven's intake.
+Events is the first consumer: it pulls Ocharo's event subscriptions in the deterministic `wod.event.v1` projection
+rather than own a second harvesting engine. OLX listings deliver as `wod.post.v1` for Haven's intake.
 
 Ocharo needs a reviewable stream of events where the brand may exhibit, sell or show its garments: Uzbekistan beyond
 Tashkent, regional opportunities and international calls. An event announcement, visitor ticket or accessible web

@@ -119,7 +119,7 @@ public sealed class PostSourceSummaryEndpointTests(ScfdApiFixture fixture)
             },
             envelope = new
             {
-                schema = "wow2.post.v1", type = "event", title, text = title, media = Array.Empty<object>(),
+                schema = "wod.post.v1", type = "event", title, text = title, media = Array.Empty<object>(),
                 extraction = new { normVersion = "norm@1", rulesVersion = "rules@1" },
             },
         })));
