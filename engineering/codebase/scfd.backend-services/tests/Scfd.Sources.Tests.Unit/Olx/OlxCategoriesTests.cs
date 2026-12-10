@@ -1,8 +1,10 @@
 using System.Text.Json;
 using AwesomeAssertions;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources.Olx;
-using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostSourceCategories;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostSourceCategories.Enums;
+using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostSourceCategories.Models;
+using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostSourceCategories.Parsers;
+using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostSourceCategories.Registries;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostSourceCategories.Validators;
 
 namespace Scfd.Sources.Tests.Unit.Olx;
@@ -10,12 +12,12 @@ namespace Scfd.Sources.Tests.Unit.Olx;
 /// <summary>Pins the lookups <see cref="OlxCategories.Current"/> gives on OLX.uz's declared categories.</summary>
 public sealed class OlxCategoriesTests
 {
-    private static readonly PostSourceCategories<OlxExternalCategoryType, OlxInternalCategoryType> Categories = OlxCategories.Current;
+    private static readonly PostSourceCategoryRegistry<OlxExternalCategoryType, OlxInternalCategoryType> Categories = OlxCategories.Current;
 
     [Fact]
-    public void Current_ShouldBeValid_ByThePostSourceCategoriesValidator()
+    public void Current_ShouldBeValid_ByThePostSourceCategoryRegistryValidator()
     {
-        var validator = new PostSourceCategoriesValidator<OlxExternalCategoryType, OlxInternalCategoryType>();
+        var validator = new PostSourceCategoryRegistryValidator<OlxExternalCategoryType, OlxInternalCategoryType>();
 
         var result = validator.Validate(OlxCategories.Current);
 
@@ -141,8 +143,8 @@ public sealed class OlxCategoriesTests
         var external = OlxExternalCategoryType.RealEstateApartmentsSale.ToRef();
         var inner = OlxInternalCategoryType.RealEstateApartmentsRental.ToRef();
 
-        external.Should().Be(new PostSourceCategoryRef("olx_uz_website", CategoryLayerType.External, "RealEstateApartmentsSale"));
-        inner.Should().Be(new PostSourceCategoryRef("olx_uz_website", CategoryLayerType.Internal, "RealEstateApartmentsRental"));
+        external.Should().Be(new PostSourceCategoryRefModel("olx_uz_website", PostSourceCategoryLayerType.External, "RealEstateApartmentsSale"));
+        inner.Should().Be(new PostSourceCategoryRefModel("olx_uz_website", PostSourceCategoryLayerType.Internal, "RealEstateApartmentsRental"));
         JsonSerializer.Serialize(inner).Should().Be("""{"source":"olx_uz_website","layerType":"internal","key":"RealEstateApartmentsRental"}""");
     }
 
@@ -163,7 +165,7 @@ public sealed class OlxCategoriesTests
         JsonSerializer.Deserialize<OlxInternalCategoryType>("\"OtherBarter\"").Should().Be(OlxInternalCategoryType.OtherBarter);
     }
 
-    private static string PathOf(string route) => CategoryPaths.RelativePathOf(route)!;
+    private static string PathOf(string route) => PostSourceCategoryPathParser.RelativePathOf(route)!;
 
     private static IEnumerable<string> Ancestors(string path)
     {

@@ -1,15 +1,15 @@
 using AwesomeAssertions;
-using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostSourceCategories;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostSourceCategories.Attributes;
+using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostSourceCategories.Registries;
 
 namespace Scfd.Sources.Tests.Unit.Categories;
 
 /// <summary>Pins what a registry's categories read from a small pair of enums, and each declaration error.</summary>
-public sealed class PostSourceCategoriesTests
+public sealed class PostSourceCategoryRegistryTests
 {
     private static readonly Uri SourceUrl = new("https://www.olx.uz/");
 
-    private static readonly PostSourceCategories<ShopExternalType, ShopInternalType> Categories = new(SourceUrl);
+    private static readonly PostSourceCategoryRegistry<ShopExternalType, ShopInternalType> Categories = new(SourceUrl);
 
     [Fact]
     public void RouteOf_ShouldGiveTheRouteAsDeclared()
@@ -29,7 +29,7 @@ public sealed class PostSourceCategoriesTests
     [Fact]
     public void RouteOf_ShouldRefuseAMemberThatCarriesNoRoute()
     {
-        var categories = new PostSourceCategories<RuleBreakExternalType, RuleBreakInternalType>(SourceUrl);
+        var categories = new PostSourceCategoryRegistry<RuleBreakExternalType, RuleBreakInternalType>(SourceUrl);
 
         var unrouted = () => categories.RouteOf(RuleBreakExternalType.Gifts);
 
@@ -171,8 +171,8 @@ public sealed class PostSourceCategoriesTests
     [Fact]
     public void Constructor_ShouldRefuseANullSourceUrl_AndARelativeOne()
     {
-        var noUrl = () => new PostSourceCategories<ShopExternalType, ShopInternalType>(null!);
-        var relative = () => new PostSourceCategories<ShopExternalType, ShopInternalType>(new Uri("/olx", UriKind.Relative));
+        var noUrl = () => new PostSourceCategoryRegistry<ShopExternalType, ShopInternalType>(null!);
+        var relative = () => new PostSourceCategoryRegistry<ShopExternalType, ShopInternalType>(new Uri("/olx", UriKind.Relative));
 
         noUrl.Should().Throw<ArgumentNullException>();
         relative.Should().Throw<ArgumentException>();
@@ -199,7 +199,7 @@ public sealed class PostSourceCategoriesTests
     [Fact]
     public void Constructor_ShouldTolerateRuleBreaks_LeavingThemToTheValidator()
     {
-        var categories = new PostSourceCategories<RuleBreakExternalType, RuleBreakInternalType>(SourceUrl);
+        var categories = new PostSourceCategoryRegistry<RuleBreakExternalType, RuleBreakInternalType>(SourceUrl);
 
         categories.Routes.Keys.Should().Equal(
             RuleBreakExternalType.Jobs, RuleBreakExternalType.JobsAgain, RuleBreakExternalType.Estate);
@@ -220,7 +220,7 @@ public sealed class PostSourceCategoriesTests
     [Fact]
     public void Constructor_ShouldThrow_WhenTwoExternalMembersShareAValue()
     {
-        var shared = () => new PostSourceCategories<SharedValueExternalType, ShopInternalType>(SourceUrl);
+        var shared = () => new PostSourceCategoryRegistry<SharedValueExternalType, ShopInternalType>(SourceUrl);
 
         shared.Should().Throw<InvalidOperationException>().Which.Message
             .Should().ContainAll("SharedValueExternalType", "First", "Second", "value");
@@ -229,7 +229,7 @@ public sealed class PostSourceCategoriesTests
     [Fact]
     public void Constructor_ShouldThrow_WhenTwoInternalMembersShareAValue()
     {
-        var shared = () => new PostSourceCategories<ShopExternalType, SharedValueInternalType>(SourceUrl);
+        var shared = () => new PostSourceCategoryRegistry<ShopExternalType, SharedValueInternalType>(SourceUrl);
 
         shared.Should().Throw<InvalidOperationException>().Which.Message
             .Should().ContainAll("SharedValueInternalType", "First", "Second", "value");
@@ -238,131 +238,131 @@ public sealed class PostSourceCategoriesTests
     [Fact]
     public void Constructor_ShouldThrow_WhenAParentIsNoDefinedInternalMember()
     {
-        var undefined = () => new PostSourceCategories<ShopExternalType, UndefinedParentInternalType>(SourceUrl);
+        var undefined = () => new PostSourceCategoryRegistry<ShopExternalType, UndefinedParentInternalType>(SourceUrl);
 
         undefined.Should().Throw<InvalidOperationException>()
-            .WithMessage("*UndefinedParentInternalType.Child*[ParentCategory]*42*");
+            .WithMessage("*UndefinedParentInternalType.Child*[PostSourceParentCategory]*42*");
     }
 
     [Fact]
     public void Constructor_ShouldThrow_WhenAParentIsAMemberOfAnotherEnum()
     {
-        var foreign = () => new PostSourceCategories<ShopExternalType, ForeignParentInternalType>(SourceUrl);
+        var foreign = () => new PostSourceCategoryRegistry<ShopExternalType, ForeignParentInternalType>(SourceUrl);
 
         foreign.Should().Throw<InvalidOperationException>()
-            .WithMessage("*ForeignParentInternalType.Child*[ParentCategory]*ShopExternalType*");
+            .WithMessage("*ForeignParentInternalType.Child*[PostSourceParentCategory]*ShopExternalType*");
     }
 
     [Fact]
     public void Constructor_ShouldThrow_WhenAMappedExternalIsNoDefinedExternalMember()
     {
-        var undefined = () => new PostSourceCategories<ShopExternalType, UndefinedMappingInternalType>(SourceUrl);
+        var undefined = () => new PostSourceCategoryRegistry<ShopExternalType, UndefinedMappingInternalType>(SourceUrl);
 
         undefined.Should().Throw<InvalidOperationException>()
-            .WithMessage("*UndefinedMappingInternalType.Leaf*[ExternalCategories]*99*");
+            .WithMessage("*UndefinedMappingInternalType.Leaf*[PostSourceExternalCategories]*99*");
     }
 
     [Fact]
     public void Constructor_ShouldThrow_WhenAMappedExternalIsAMemberOfAnotherEnum()
     {
-        var foreign = () => new PostSourceCategories<ShopExternalType, ForeignMappingInternalType>(SourceUrl);
+        var foreign = () => new PostSourceCategoryRegistry<ShopExternalType, ForeignMappingInternalType>(SourceUrl);
 
         foreign.Should().Throw<InvalidOperationException>()
-            .WithMessage("*ForeignMappingInternalType.Leaf*[ExternalCategories]*ForeignMappingInternalType*");
+            .WithMessage("*ForeignMappingInternalType.Leaf*[PostSourceExternalCategories]*ForeignMappingInternalType*");
     }
 
     [Fact]
     public void Constructor_ShouldThrow_WhenAnExternalMemberCarriesAParent()
     {
-        var parented = () => new PostSourceCategories<ParentedExternalType, ShopInternalType>(SourceUrl);
+        var parented = () => new PostSourceCategoryRegistry<ParentedExternalType, ShopInternalType>(SourceUrl);
 
         parented.Should().Throw<InvalidOperationException>()
-            .WithMessage("*ParentedExternalType.Estate*external*remove [ParentCategory]*");
+            .WithMessage("*ParentedExternalType.Estate*external*remove [PostSourceParentCategory]*");
     }
 
     [Fact]
-    public void Constructor_ShouldThrow_WhenAnExternalMemberCarriesExternalCategories()
+    public void Constructor_ShouldThrow_WhenAnExternalMemberCarriesPostSourceExternalCategories()
     {
-        var mapping = () => new PostSourceCategories<MappingExternalType, ShopInternalType>(SourceUrl);
+        var mapping = () => new PostSourceCategoryRegistry<MappingExternalType, ShopInternalType>(SourceUrl);
 
         mapping.Should().Throw<InvalidOperationException>()
-            .WithMessage("*MappingExternalType.Estate*external*remove [ExternalCategories]*");
+            .WithMessage("*MappingExternalType.Estate*external*remove [PostSourceExternalCategories]*");
     }
 
     [Fact]
     public void Constructor_ShouldThrow_WhenAnInternalMemberCarriesARoute()
     {
-        var routed = () => new PostSourceCategories<ShopExternalType, RoutedInternalType>(SourceUrl);
+        var routed = () => new PostSourceCategoryRegistry<ShopExternalType, RoutedInternalType>(SourceUrl);
 
         routed.Should().Throw<InvalidOperationException>()
-            .WithMessage("*RoutedInternalType.Estate*internal*remove [CategoryRoute]*");
+            .WithMessage("*RoutedInternalType.Estate*internal*remove [PostSourceCategoryRoute]*");
     }
 
     public enum ShopExternalType
     {
-        [CategoryRoute("/nedvizhimost/")]
+        [PostSourceCategoryRoute("/nedvizhimost/")]
         Estate = 1,
 
-        [CategoryRoute("/nedvizhimost/kvartiry/")]
+        [PostSourceCategoryRoute("/nedvizhimost/kvartiry/")]
         EstateFlats,
 
-        [CategoryRoute("/nedvizhimost/kvartiry/arenda/")]
+        [PostSourceCategoryRoute("/nedvizhimost/kvartiry/arenda/")]
         EstateFlatsRent,
 
-        [CategoryRoute("/nedvizhimost/kvartiry/arenda/komnaty/")]
+        [PostSourceCategoryRoute("/nedvizhimost/kvartiry/arenda/komnaty/")]
         EstateFlatsRentRooms,
 
-        [CategoryRoute("/nedvizhimost/kvartiry/prodazha/")]
+        [PostSourceCategoryRoute("/nedvizhimost/kvartiry/prodazha/")]
         EstateFlatsSale,
 
-        [CategoryRoute("/nedvizhimost/posutochno/")]
+        [PostSourceCategoryRoute("/nedvizhimost/posutochno/")]
         EstateDaily,
 
-        [CategoryRoute("/nedvizhimost/posutochno/kvartiry/")]
+        [PostSourceCategoryRoute("/nedvizhimost/posutochno/kvartiry/")]
         EstateDailyFlats,
 
-        [CategoryRoute("/rabota/")]
+        [PostSourceCategoryRoute("/rabota/")]
         Jobs,
 
-        [CategoryRoute("/rabota/voditeli/")]
+        [PostSourceCategoryRoute("/rabota/voditeli/")]
         JobsDrivers,
     }
 
     public enum ShopInternalType
     {
-        [ParentCategory(ShopInternalType.Flats)]
-        [ExternalCategories(ShopExternalType.EstateFlatsSale)]
+        [PostSourceParentCategory(ShopInternalType.Flats)]
+        [PostSourceExternalCategories(ShopExternalType.EstateFlatsSale)]
         FlatsSale = 1,
 
-        [ParentCategory(ShopInternalType.Estate)]
+        [PostSourceParentCategory(ShopInternalType.Estate)]
         Flats,
 
         Estate,
 
-        [ParentCategory(ShopInternalType.Flats)]
-        [ExternalCategories(ShopExternalType.EstateFlatsRent)]
+        [PostSourceParentCategory(ShopInternalType.Flats)]
+        [PostSourceExternalCategories(ShopExternalType.EstateFlatsRent)]
         FlatsRental,
 
-        [ParentCategory(ShopInternalType.Flats)]
-        [ExternalCategories(ShopExternalType.EstateDailyFlats)]
+        [PostSourceParentCategory(ShopInternalType.Flats)]
+        [PostSourceExternalCategories(ShopExternalType.EstateDailyFlats)]
         FlatsDaily,
 
         Work,
 
-        [ParentCategory(ShopInternalType.Work)]
-        [ExternalCategories(ShopExternalType.Jobs)]
+        [PostSourceParentCategory(ShopInternalType.Work)]
+        [PostSourceExternalCategories(ShopExternalType.Jobs)]
         Vacancies,
     }
 
     public enum RuleBreakExternalType
     {
-        [CategoryRoute("/rabota/")]
+        [PostSourceCategoryRoute("/rabota/")]
         Jobs = 1,
 
-        [CategoryRoute("/rabota/")]
+        [PostSourceCategoryRoute("/rabota/")]
         JobsAgain,
 
-        [CategoryRoute("https://example.com/x/")]
+        [PostSourceCategoryRoute("https://example.com/x/")]
         Estate,
 
         Gifts,
@@ -370,12 +370,12 @@ public sealed class PostSourceCategoriesTests
 
     public enum RuleBreakInternalType
     {
-        [ParentCategory(RuleBreakInternalType.Flats)]
-        [ExternalCategories(RuleBreakExternalType.Jobs, RuleBreakExternalType.Jobs, RuleBreakExternalType.Gifts)]
+        [PostSourceParentCategory(RuleBreakInternalType.Flats)]
+        [PostSourceExternalCategories(RuleBreakExternalType.Jobs, RuleBreakExternalType.Jobs, RuleBreakExternalType.Gifts)]
         Flats = 1,
 
-        [ParentCategory(RuleBreakInternalType.Flats)]
-        [ExternalCategories(RuleBreakExternalType.Jobs)]
+        [PostSourceParentCategory(RuleBreakInternalType.Flats)]
+        [PostSourceExternalCategories(RuleBreakExternalType.Jobs)]
         Estate,
 
         Work,
@@ -383,10 +383,10 @@ public sealed class PostSourceCategoriesTests
 
     public enum SharedValueExternalType
     {
-        [CategoryRoute("/first/")]
+        [PostSourceCategoryRoute("/first/")]
         First = 1,
 
-        [CategoryRoute("/second/")]
+        [PostSourceCategoryRoute("/second/")]
         Second = 1,
     }
 
@@ -400,7 +400,7 @@ public sealed class PostSourceCategoriesTests
     {
         Top = 1,
 
-        [ParentCategory((UndefinedParentInternalType)42)]
+        [PostSourceParentCategory((UndefinedParentInternalType)42)]
         Child,
     }
 
@@ -408,39 +408,39 @@ public sealed class PostSourceCategoriesTests
     {
         Top = 1,
 
-        [ParentCategory(ShopExternalType.Estate)]
+        [PostSourceParentCategory(ShopExternalType.Estate)]
         Child,
     }
 
     public enum UndefinedMappingInternalType
     {
-        [ExternalCategories(ShopExternalType.Jobs, (ShopExternalType)99)]
+        [PostSourceExternalCategories(ShopExternalType.Jobs, (ShopExternalType)99)]
         Leaf = 1,
     }
 
     public enum ForeignMappingInternalType
     {
-        [ExternalCategories(ForeignMappingInternalType.Leaf)]
+        [PostSourceExternalCategories(ForeignMappingInternalType.Leaf)]
         Leaf = 1,
     }
 
     public enum ParentedExternalType
     {
-        [CategoryRoute("/nedvizhimost/")]
-        [ParentCategory(ShopInternalType.Estate)]
+        [PostSourceCategoryRoute("/nedvizhimost/")]
+        [PostSourceParentCategory(ShopInternalType.Estate)]
         Estate = 1,
     }
 
     public enum MappingExternalType
     {
-        [CategoryRoute("/nedvizhimost/")]
-        [ExternalCategories(MappingExternalType.Estate)]
+        [PostSourceCategoryRoute("/nedvizhimost/")]
+        [PostSourceExternalCategories(MappingExternalType.Estate)]
         Estate = 1,
     }
 
     public enum RoutedInternalType
     {
-        [CategoryRoute("/nedvizhimost/")]
+        [PostSourceCategoryRoute("/nedvizhimost/")]
         Estate = 1,
     }
 }

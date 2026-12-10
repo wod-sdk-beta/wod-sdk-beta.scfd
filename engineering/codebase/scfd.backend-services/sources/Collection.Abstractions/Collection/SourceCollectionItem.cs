@@ -1,4 +1,4 @@
-using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostSourceCategories;
+using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostSourceCategories.Models;
 using WoW.Two.Sdk.Beta.Be.Scfd.Collection.Fetching;
 using WoW.Two.Sdk.Beta.Be.Scfd.Collection.Readers;
 
@@ -9,5 +9,5 @@ namespace WoW.Two.Sdk.Beta.Be.Scfd.Collection.Collection;
 /// <param name="ExternalCategory">The registry's own category, when the registry has a category tree.</param>
 /// <param name="InternalCategory">The curated internal category, when the registry maps one.</param>
 /// <param name="ResourceUsage">What the read spent.</param>
-public sealed record SourceCollectionItem(Capture Capture, PostSourceCategoryRef? ExternalCategory,
-    PostSourceCategoryRef? InternalCategory, FetchResourceUsage ResourceUsage);
+public sealed record SourceCollectionItem(Capture Capture, PostSourceCategoryRefModel? ExternalCategory,
+    PostSourceCategoryRefModel? InternalCategory, FetchResourceUsage ResourceUsage);

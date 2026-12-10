@@ -3,8 +3,8 @@ using Microsoft.Extensions.DependencyInjection;
 using WoW.Two.Sdk.Beta.Be.Foundation.Errors;
 using WoW.Two.Sdk.Beta.Be.Foundation.Results;
 using WoW.Two.Sdk.Beta.Be.Scfd.Collection.Collection;
-using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostSourceCategories;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostSourceCategories.Enums;
+using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostSourceCategories.Models;
 using WoW.Two.Sdk.Beta.Be.Scfd.Collection.Challenges;
 using WoW.Two.Sdk.Beta.Be.Scfd.Collection.DependencyInjection;
 using WoW.Two.Sdk.Beta.Be.Scfd.Collection.Fetching;
@@ -80,17 +80,17 @@ public sealed class OlxSourceCollectionBrokerTests
     }
 
     [Theory]
-    [InlineData(CategoryLayerType.Internal, "real-estate", "OLX has no internal category real-estate.")]
-    [InlineData(CategoryLayerType.External, "real-estate/castles", "OLX has no external category real-estate/castles.")]
-    [InlineData(CategoryLayerType.External, "RealEstateCastles", "OLX has no external category RealEstateCastles.")]
-    [InlineData(CategoryLayerType.Internal, "realestateapartments", "OLX has no internal category realestateapartments.")]
-    [InlineData(CategoryLayerType.External, "OtherBarter", "OLX has no external category OtherBarter.")]
-    [InlineData(CategoryLayerType.Internal, "RealEstate,Transport", "OLX has no internal category RealEstate,Transport.")]
-    [InlineData(CategoryLayerType.Internal, "1", "OLX has no internal category 1.")]
-    [InlineData(CategoryLayerType.External, "RealEstateApartmentsSale ", "OLX has no external category RealEstateApartmentsSale .")]
-    public async Task GetAll_ShouldFailValidation_WhenTheCategoryIsNotAMemberOfTheLayersEnum(CategoryLayerType layer, string key, string message)
+    [InlineData(PostSourceCategoryLayerType.Internal, "real-estate", "OLX has no internal category real-estate.")]
+    [InlineData(PostSourceCategoryLayerType.External, "real-estate/castles", "OLX has no external category real-estate/castles.")]
+    [InlineData(PostSourceCategoryLayerType.External, "RealEstateCastles", "OLX has no external category RealEstateCastles.")]
+    [InlineData(PostSourceCategoryLayerType.Internal, "realestateapartments", "OLX has no internal category realestateapartments.")]
+    [InlineData(PostSourceCategoryLayerType.External, "OtherBarter", "OLX has no external category OtherBarter.")]
+    [InlineData(PostSourceCategoryLayerType.Internal, "RealEstate,Transport", "OLX has no internal category RealEstate,Transport.")]
+    [InlineData(PostSourceCategoryLayerType.Internal, "1", "OLX has no internal category 1.")]
+    [InlineData(PostSourceCategoryLayerType.External, "RealEstateApartmentsSale ", "OLX has no external category RealEstateApartmentsSale .")]
+    public async Task GetAll_ShouldFailValidation_WhenTheCategoryIsNotAMemberOfTheLayersEnum(PostSourceCategoryLayerType layer, string key, string message)
     {
-        var request = new OlxGetAllRequest { Category = new PostSourceCategoryRef("olx_uz_website", layer, key) };
+        var request = new OlxGetAllRequest { Category = new PostSourceCategoryRefModel("olx_uz_website", layer, key) };
 
         ShouldBeRefused(await broker.GetAllAsync(request)).Message.Should().Be(message);
     }
@@ -186,8 +186,8 @@ public sealed class OlxSourceCollectionBrokerTests
         var item = Value(await broker.GetByIdAsync(new SourceGetByIdRequest { Url = OlxPages.Ad }));
 
         item.Capture.ExternalKey.Should().Be("Ab12");
-        item.ExternalCategory.Should().Be(external is null ? null : new PostSourceCategoryRef("olx_uz_website", CategoryLayerType.External, external));
-        item.InternalCategory.Should().Be(inner is null ? null : new PostSourceCategoryRef("olx_uz_website", CategoryLayerType.Internal, inner));
+        item.ExternalCategory.Should().Be(external is null ? null : new PostSourceCategoryRefModel("olx_uz_website", PostSourceCategoryLayerType.External, external));
+        item.InternalCategory.Should().Be(inner is null ? null : new PostSourceCategoryRefModel("olx_uz_website", PostSourceCategoryLayerType.Internal, inner));
     }
 
     [Fact]

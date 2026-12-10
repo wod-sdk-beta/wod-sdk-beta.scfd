@@ -45,9 +45,9 @@ var reader = new OlxCaptureReader();
 // document: a FetchedDocument of a public OLX catalog or ad page the caller fetched
 Result<CaptureReadResult> read = await reader.ReadAsync(document);
 
-PostSourceCategories<OlxExternalCategoryType, OlxInternalCategoryType> categories = OlxCategories.Current;
+PostSourceCategoryRegistry<OlxExternalCategoryType, OlxInternalCategoryType> categories = OlxCategories.Current;
 
-PostSourceCategoryRef sale = OlxExternalCategoryType.RealEstateApartmentsSale.ToRef(); // key: RealEstateApartmentsSale
+PostSourceCategoryRefModel sale = OlxExternalCategoryType.RealEstateApartmentsSale.ToRef(); // key: RealEstateApartmentsSale
 IReadOnlyList<string> routes = categories.RoutesFor(OlxInternalCategoryType.RealEstateApartments); // 4 OLX routes
 OlxInternalCategoryType? leaf = categories.InternalOf(OlxExternalCategoryType.RealEstateApartmentsLongTermRentRooms); // RealEstateApartmentsRental
 ```
@@ -57,9 +57,9 @@ OlxInternalCategoryType? leaf = categories.InternalOf(OlxExternalCategoryType.Re
 - `OlxUrls.IsHost` answers whether a host is OLX Uzbekistan's.
 - `OlxSourceFields` names the native field schema `olx.ad.v1` and gives its JSON Schema.
 - `OlxExternalCategoryType` is an enum with one member per category of OLX.uz's own tree (917), each carrying its route as
-  `[CategoryRoute]`, and `OlxInternalCategoryType` one per internal category (89), carrying its parent as
-  `[ParentCategory]` and, on a leaf, the OLX categories it covers as `[ExternalCategories]`; `OlxCategories.Current` holds
-  the lookups, and `ToRef()` makes the `PostSourceCategoryRef` of a member (source `olx_uz_website`, the layer and the
+  `[PostSourceCategoryRoute]`, and `OlxInternalCategoryType` one per internal category (89), carrying its parent as
+  `[PostSourceParentCategory]` and, on a leaf, the OLX categories it covers as `[PostSourceExternalCategories]`; `OlxCategories.Current` holds
+  the lookups, and `ToRef()` makes the `PostSourceCategoryRefModel` of a member (source `olx_uz_website`, the layer and the
   member's name as key). A test runs the declaration validator over them.
 
 ```bash

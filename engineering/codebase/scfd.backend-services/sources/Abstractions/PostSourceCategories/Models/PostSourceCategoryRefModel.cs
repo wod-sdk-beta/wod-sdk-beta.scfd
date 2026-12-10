@@ -1,11 +1,11 @@
 using System.Text.Json.Serialization;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostSourceCategories.Enums;
 
-namespace WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostSourceCategories;
+namespace WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostSourceCategories.Models;
 
 /// <summary>Points at one category of one source: the source key, the layer and the category key.</summary>
 /// <remarks>Described in <c>engineering/development/source-categories.md</c>.</remarks>
-public class PostSourceCategoryRef : IEquatable<PostSourceCategoryRef>
+public class PostSourceCategoryRefModel : IEquatable<PostSourceCategoryRefModel>
 {
     /// <summary>Initializes a ref.</summary>
     /// <param name="source">The post source's key, such as <c>olx_uz_website</c>.</param>
@@ -13,7 +13,7 @@ public class PostSourceCategoryRef : IEquatable<PostSourceCategoryRef>
     /// <param name="key">The name of the category's enum member, such as <c>RealEstateApartments</c>.</param>
     /// <remarks>Checks no data; a ref read from the wire is valid only after its validator passed it.</remarks>
     [JsonConstructor]
-    public PostSourceCategoryRef(string source, CategoryLayerType layerType, string key)
+    public PostSourceCategoryRefModel(string source, PostSourceCategoryLayerType layerType, string key)
     {
         ArgumentNullException.ThrowIfNull(source);
         ArgumentNullException.ThrowIfNull(key);
@@ -29,7 +29,7 @@ public class PostSourceCategoryRef : IEquatable<PostSourceCategoryRef>
 
     /// <summary>Gets the category enum the key belongs to.</summary>
     [JsonPropertyName("layerType")]
-    public CategoryLayerType LayerType { get; }
+    public PostSourceCategoryLayerType LayerType { get; }
 
     /// <summary>Gets the name of the category's enum member.</summary>
     [JsonPropertyName("key")]
@@ -39,7 +39,7 @@ public class PostSourceCategoryRef : IEquatable<PostSourceCategoryRef>
     /// <param name="left">The first ref.</param>
     /// <param name="right">The second ref.</param>
     /// <returns>Whether both are null, or both have the same source, layer and key.</returns>
-    public static bool operator ==(PostSourceCategoryRef? left, PostSourceCategoryRef? right)
+    public static bool operator ==(PostSourceCategoryRefModel? left, PostSourceCategoryRefModel? right)
     {
         return left is null ? right is null : left.Equals(right);
     }
@@ -48,14 +48,14 @@ public class PostSourceCategoryRef : IEquatable<PostSourceCategoryRef>
     /// <param name="left">The first ref.</param>
     /// <param name="right">The second ref.</param>
     /// <returns>Whether exactly one is null, or their source, layer or key differ.</returns>
-    public static bool operator !=(PostSourceCategoryRef? left, PostSourceCategoryRef? right)
+    public static bool operator !=(PostSourceCategoryRefModel? left, PostSourceCategoryRefModel? right)
     {
         return !(left == right);
     }
 
     /// <inheritdoc />
     /// <remarks>Compares the source, the layer and the key, ordinally.</remarks>
-    public bool Equals(PostSourceCategoryRef? other)
+    public bool Equals(PostSourceCategoryRefModel? other)
     {
         return other is not null
             && LayerType == other.LayerType
@@ -66,7 +66,7 @@ public class PostSourceCategoryRef : IEquatable<PostSourceCategoryRef>
     /// <inheritdoc />
     public sealed override bool Equals(object? obj)
     {
-        return Equals(obj as PostSourceCategoryRef);
+        return Equals(obj as PostSourceCategoryRefModel);
     }
 
     /// <inheritdoc />
@@ -80,7 +80,7 @@ public class PostSourceCategoryRef : IEquatable<PostSourceCategoryRef>
     /// <returns>The ref's text.</returns>
     public override string ToString()
     {
-        var layer = LayerType == CategoryLayerType.External ? "external" : "internal";
+        var layer = LayerType == PostSourceCategoryLayerType.External ? "external" : "internal";
 
         return $"{Source}:{layer}:{Key}";
     }

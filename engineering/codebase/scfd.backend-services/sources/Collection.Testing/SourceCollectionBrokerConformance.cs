@@ -2,8 +2,8 @@ using System.Text.RegularExpressions;
 using AwesomeAssertions;
 using WoW.Two.Sdk.Beta.Be.Foundation.Errors;
 using WoW.Two.Sdk.Beta.Be.Foundation.Results;
-using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostSourceCategories;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostSourceCategories.Enums;
+using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostSourceCategories.Models;
 using WoW.Two.Sdk.Beta.Be.Scfd.Collection.Collection;
 using WoW.Two.Sdk.Beta.Be.Scfd.Collection.Fetching;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostSources.Constants;
@@ -66,7 +66,7 @@ public abstract partial class SourceCollectionBrokerConformance
     {
         var request = new SourceGetAllRequest
         {
-            Category = new PostSourceCategoryRef(Broker.SourceKey, CategoryLayerType.External, "Any"), Url = new Uri("https://example.invalid/"),
+            Category = new PostSourceCategoryRefModel(Broker.SourceKey, PostSourceCategoryLayerType.External, "Any"), Url = new Uri("https://example.invalid/"),
         };
 
         Error(await Broker.GetAllAsync(request)).Type.Should().Be(AppErrorType.Validation);
@@ -76,7 +76,7 @@ public abstract partial class SourceCollectionBrokerConformance
     [Fact]
     public async Task GetAll_ShouldFailValidation_WhenTheCategoryBelongsToAnotherRegistry()
     {
-        var request = new SourceGetAllRequest { Category = new PostSourceCategoryRef("another-registry", CategoryLayerType.Internal, "RealEstate") };
+        var request = new SourceGetAllRequest { Category = new PostSourceCategoryRefModel("another-registry", PostSourceCategoryLayerType.Internal, "RealEstate") };
 
         Error(await Broker.GetAllAsync(request)).Type.Should().Be(AppErrorType.Validation);
     }

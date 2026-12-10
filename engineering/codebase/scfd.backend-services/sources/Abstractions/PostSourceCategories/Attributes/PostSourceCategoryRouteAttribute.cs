@@ -3,11 +3,11 @@ namespace WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostSourceCategories.Attributes;
 /// <summary>Declares the route of an external category: its listing page's path on the source's host.</summary>
 /// <remarks>Goes on a member of a registry's external category enum, never on an internal one.</remarks>
 [AttributeUsage(AttributeTargets.Field)]
-public sealed class CategoryRouteAttribute : Attribute
+public sealed class PostSourceCategoryRouteAttribute : Attribute
 {
     /// <summary>Initializes the route of an external category.</summary>
     /// <param name="route">The relative path of the category's page on the source's host.</param>
-    public CategoryRouteAttribute(string route)
+    public PostSourceCategoryRouteAttribute(string route)
     {
         Route = route;
     }

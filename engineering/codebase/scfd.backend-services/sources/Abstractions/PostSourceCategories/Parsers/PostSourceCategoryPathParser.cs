@@ -1,8 +1,8 @@
-namespace WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostSourceCategories;
+namespace WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostSourceCategories.Parsers;
 
 /// <summary>Reads the path a category route or URL names on a source's host.</summary>
 /// <remarks>Described in <c>engineering/development/source-categories.md</c>.</remarks>
-public static class CategoryPaths
+public static class PostSourceCategoryPathParser
 {
     /// <summary>Holds the root a relative route resolves against.</summary>
     private static readonly Uri RouteRoot = new("http://route.invalid/");

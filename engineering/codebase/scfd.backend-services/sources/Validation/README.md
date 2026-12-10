@@ -6,8 +6,8 @@ This file is the rule reference; the validators' XML docs carry only what each t
 
 A host using dependency injection scans the rule assembly with
 `AddFluentValidatorsFromAssemblies(typeof(PostPublisherSpecValidator).Assembly)` and resolves `IValidator<T>` for
-`PostPublisherSpec`, `PostSourceSpec` and `PostSourceCategoryRef`. The scan skips the open generic
-`PostSourceCategoriesValidator<TExternal, TInternal>`: a registry's unit test runs it on its own registry.
+`PostPublisherSpec`, `PostSourceSpec` and `PostSourceCategoryRefModel`. The scan skips the open generic
+`PostSourceCategoryRegistryValidator<TExternal, TInternal>`: a registry's unit test runs it on its own registry.
 
 ```csharp
 ValidationError? error = publisherValidator.Validate(publisherSpec);
@@ -69,30 +69,30 @@ A registry's categories are enums whose members carry their data as attributes
 
 | Validator | Checks |
 |---|---|
-| `PostSourceCategoryRefValidator` | a ref: a post source key, a defined layer, a non-empty key of at most 128 characters |
-| `PostSourceCategoriesValidator<TExternal, TInternal>` | a registry's declarations: both enums' attributes; each message names the member and the attribute |
+| `PostSourceCategoryRefModelValidator` | a ref: a post source key, a defined layer, a non-empty key of at most 128 characters |
+| `PostSourceCategoryRegistryValidator<TExternal, TInternal>` | a registry's declarations: both enums' attributes; each message names the member and the attribute |
 
 - the key is the name of a member of the registry's category enum for the layer, such as `RealEstateApartmentsSale`
 - whether the layer's enum has the member is a lookup in the registry (`Enum.TryParse` in its broker), not a validation
 - the declaration validator reports every offending member, not the first one
-- a declaration-shape error never reaches it: the registry's `PostSourceCategories` constructor throws it
+- a declaration-shape error never reaches it: the registry's `PostSourceCategoryRegistry` constructor throws it
 - a pass of the declaration validator says the attributes are whole and consistent; it does not say a route
   exists on the source's site
 
 ```csharp
-var result = new PostSourceCategoriesValidator<OlxExternalCategoryType, OlxInternalCategoryType>()
+var result = new PostSourceCategoryRegistryValidator<OlxExternalCategoryType, OlxInternalCategoryType>()
     .Validate(OlxCategories.Current);
 ```
 
-The eight rules of `PostSourceCategoriesValidator`:
+The eight rules of `PostSourceCategoryRegistryValidator`:
 
 | # | Part | Rule |
 |---|---|---|
-| 1 | external routes | every external member carries `[CategoryRoute]` |
-| 2 | external routes | every route is a relative path (`CategoryPaths.RelativePathOf` is not null) |
+| 1 | external routes | every external member carries `[PostSourceCategoryRoute]` |
+| 2 | external routes | every route is a relative path (`PostSourceCategoryPathParser.RelativePathOf` is not null) |
 | 3 | external routes | routes are unique after normalisation (a trailing `/`, the query and the fragment do not count) |
 | 4 | internal parents | a member is never its own parent and no parent chain loops, so every sub-category has exactly one parent and the tree is rooted |
-| 5 | mappings | a parent (an internal member with children) carries no `[ExternalCategories]`; every internal leaf carries one naming at least one external |
+| 5 | mappings | a parent (an internal member with children) carries no `[PostSourceExternalCategories]`; every internal leaf carries one naming at least one external |
 | 6 | mappings | no external is named twice, within one list or across members |
 | 7 | mappings | no mapped external nests under another mapped external (route prefix), which keeps a parent's routes free of another category's ads |
 | 8 | mappings | every external leaf (an external no other external nests under) is covered by a mapped external at or above it |

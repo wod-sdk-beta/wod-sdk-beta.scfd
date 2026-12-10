@@ -2,8 +2,8 @@ using AwesomeAssertions;
 using WoW.Two.Sdk.Beta.Be.Foundation.Errors;
 using WoW.Two.Sdk.Beta.Be.Foundation.Results;
 using WoW.Two.Sdk.Beta.Be.Scfd.Collection.Collection;
-using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostSourceCategories;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostSourceCategories.Enums;
+using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostSourceCategories.Models;
 using WoW.Two.Sdk.Beta.Be.Scfd.Collection.Challenges;
 using WoW.Two.Sdk.Beta.Be.Scfd.Collection.Fetching;
 using WoW.Two.Sdk.Beta.Be.Scfd.Collection.Readers;
@@ -23,7 +23,7 @@ public sealed class SourceCollectionBrokerTests
         pages.Page(TestRegistry.RouteA, $"item {TestRegistry.Ad("1")}\nnext https://www.test.uz/a?page=2")
             .Page(new Uri("https://www.test.uz/a?page=2"), $"item {TestRegistry.Ad("2")}\nnext https://www.test.uz/a?page=2")
             .Page(TestRegistry.RouteB, $"item {TestRegistry.Ad("3")}");
-        var request = new SourceGetAllRequest { Category = new PostSourceCategoryRef(TestRegistry.Key, CategoryLayerType.Internal, "two-routes") };
+        var request = new SourceGetAllRequest { Category = new PostSourceCategoryRefModel(TestRegistry.Key, PostSourceCategoryLayerType.Internal, "two-routes") };
         var seen = new List<string>();
 
         for (int page = 0; page < 5; page++)
@@ -65,7 +65,7 @@ public sealed class SourceCollectionBrokerTests
     [Fact]
     public async Task GetAll_ShouldFailValidation_WhenTheRegistryHasNoCategoryTree()
     {
-        var request = new SourceGetAllRequest { Category = new PostSourceCategoryRef(TestRegistry.Key, CategoryLayerType.External, "flats") };
+        var request = new SourceGetAllRequest { Category = new PostSourceCategoryRefModel(TestRegistry.Key, PostSourceCategoryLayerType.External, "flats") };
 
         Error(await Broker.GetAllAsync(request)).Type.Should().Be(AppErrorType.Validation);
     }

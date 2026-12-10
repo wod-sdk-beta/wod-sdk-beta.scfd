@@ -1,13 +1,13 @@
 using AwesomeAssertions;
 using FluentValidation.Results;
-using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostSourceCategories;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostSourceCategories.Attributes;
+using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostSourceCategories.Registries;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostSourceCategories.Validators;
 
 namespace Scfd.Sources.Tests.Unit.Categories;
 
 /// <summary>Pins the eight rules for a registry's category attributes, one broken declaration each.</summary>
-public sealed class PostSourceCategoriesValidatorTests
+public sealed class PostSourceCategoryRegistryValidatorTests
 {
     private static readonly Uri SourceUrl = new("https://www.shop.example/");
 
@@ -22,9 +22,9 @@ public sealed class PostSourceCategoriesValidatorTests
     [Fact]
     public void Validate_ShouldFail_ForNoRegistry()
     {
-        var validator = new PostSourceCategoriesValidator<PetExternalType, PetInternalType>();
+        var validator = new PostSourceCategoryRegistryValidator<PetExternalType, PetInternalType>();
 
-        var result = validator.Validate((PostSourceCategories<PetExternalType, PetInternalType>)null!);
+        var result = validator.Validate((PostSourceCategoryRegistry<PetExternalType, PetInternalType>)null!);
 
         result.Errors.Should().ContainSingle().Which.ErrorMessage.Should().Contain("post source categories");
     }
@@ -34,7 +34,7 @@ public sealed class PostSourceCategoriesValidatorTests
     {
         var result = Validate<UnroutedExternalType, BareInternalType>();
 
-        ShouldFailOnce(result, "ExternalRouteDeclared", "Routes", "Animals", "[CategoryRoute(");
+        ShouldFailOnce(result, "ExternalRouteDeclared", "Routes", "Animals", "[PostSourceCategoryRoute(");
     }
 
     [Fact]
@@ -62,7 +62,7 @@ public sealed class PostSourceCategoriesValidatorTests
     {
         var result = Validate<PetExternalType, SelfParentInternalType>();
 
-        ShouldFailOnce(result, "InternalParentValid", "Parents", "Goods", "its own", "[ParentCategory]");
+        ShouldFailOnce(result, "InternalParentValid", "Parents", "Goods", "its own", "[PostSourceParentCategory]");
     }
 
     [Fact]
@@ -80,15 +80,15 @@ public sealed class PostSourceCategoriesValidatorTests
     }
 
     [Fact]
-    public void Rule5_ShouldFail_WhenAParentCarriesExternalCategories()
+    public void Rule5_ShouldFail_WhenAParentCarriesPostSourceExternalCategories()
     {
         var result = Validate<PetExternalType, ParentMapsInternalType>();
 
-        ShouldFailOnce(result, "MappingLeafOnly", "Mappings", "Store", "children", "[ExternalCategories]");
+        ShouldFailOnce(result, "MappingLeafOnly", "Mappings", "Store", "children", "[PostSourceExternalCategories]");
     }
 
     [Fact]
-    public void Rule5_ShouldFail_WhenALeafCarriesNoExternalCategories()
+    public void Rule5_ShouldFail_WhenALeafCarriesNoPostSourceExternalCategories()
     {
         var result = Validate<PetExternalType, UnmappedLeafInternalType>();
 
@@ -145,9 +145,9 @@ public sealed class PostSourceCategoriesValidatorTests
         where TExternal : struct, Enum
         where TInternal : struct, Enum
     {
-        var registry = new PostSourceCategories<TExternal, TInternal>(SourceUrl);
+        var registry = new PostSourceCategoryRegistry<TExternal, TInternal>(SourceUrl);
 
-        return new PostSourceCategoriesValidator<TExternal, TInternal>().Validate(registry);
+        return new PostSourceCategoryRegistryValidator<TExternal, TInternal>().Validate(registry);
     }
 
     private static void ShouldFailOnce(ValidationResult result, string code, string member, params string[] named)
@@ -160,25 +160,25 @@ public sealed class PostSourceCategoriesValidatorTests
 
     public enum PetExternalType
     {
-        [CategoryRoute("/animals/")]
+        [PostSourceCategoryRoute("/animals/")]
         Animals = 1,
 
-        [CategoryRoute("/animals/dogs/")]
+        [PostSourceCategoryRoute("/animals/dogs/")]
         Dogs,
 
-        [CategoryRoute("/animals/dogs/puppies/")]
+        [PostSourceCategoryRoute("/animals/dogs/puppies/")]
         Puppies,
 
-        [CategoryRoute("/animals/cats/")]
+        [PostSourceCategoryRoute("/animals/cats/")]
         Cats,
 
-        [CategoryRoute("/food/")]
+        [PostSourceCategoryRoute("/food/")]
         Food,
 
-        [CategoryRoute("/toys/")]
+        [PostSourceCategoryRoute("/toys/")]
         Toys,
 
-        [CategoryRoute("/gifts/")]
+        [PostSourceCategoryRoute("/gifts/")]
         Gifts,
     }
 
@@ -186,16 +186,16 @@ public sealed class PostSourceCategoriesValidatorTests
     {
         Store = 1,
 
-        [ParentCategory(PetInternalType.Store)]
-        [ExternalCategories(PetExternalType.Dogs, PetExternalType.Cats)]
+        [PostSourceParentCategory(PetInternalType.Store)]
+        [PostSourceExternalCategories(PetExternalType.Dogs, PetExternalType.Cats)]
         Pets,
 
-        [ParentCategory(PetInternalType.Store)]
-        [ExternalCategories(PetExternalType.Food)]
+        [PostSourceParentCategory(PetInternalType.Store)]
+        [PostSourceExternalCategories(PetExternalType.Food)]
         Goods,
 
-        [ParentCategory(PetInternalType.Store)]
-        [ExternalCategories(PetExternalType.Toys, PetExternalType.Gifts)]
+        [PostSourceParentCategory(PetInternalType.Store)]
+        [PostSourceExternalCategories(PetExternalType.Toys, PetExternalType.Gifts)]
         Playthings,
     }
 
@@ -203,31 +203,31 @@ public sealed class PostSourceCategoriesValidatorTests
     {
         Animals = 1,
 
-        [CategoryRoute("/animals/dogs/")]
+        [PostSourceCategoryRoute("/animals/dogs/")]
         Dogs,
     }
 
     public enum AbsoluteExternalType
     {
-        [CategoryRoute("https://www.shop.example/food/")]
+        [PostSourceCategoryRoute("https://www.shop.example/food/")]
         Food = 1,
 
-        [CategoryRoute("http://other.example/food/")]
+        [PostSourceCategoryRoute("http://other.example/food/")]
         Toys,
 
-        [CategoryRoute("/gifts/")]
+        [PostSourceCategoryRoute("/gifts/")]
         Gifts,
     }
 
     public enum SharedRouteExternalType
     {
-        [CategoryRoute("/food/")]
+        [PostSourceCategoryRoute("/food/")]
         Food = 1,
 
-        [CategoryRoute("/food")]
+        [PostSourceCategoryRoute("/food")]
         Toys,
 
-        [CategoryRoute("/gifts/")]
+        [PostSourceCategoryRoute("/gifts/")]
         Gifts,
     }
 
@@ -240,52 +240,52 @@ public sealed class PostSourceCategoriesValidatorTests
     {
         Store = 1,
 
-        [ParentCategory(SelfParentInternalType.Store)]
-        [ExternalCategories(PetExternalType.Dogs, PetExternalType.Cats)]
+        [PostSourceParentCategory(SelfParentInternalType.Store)]
+        [PostSourceExternalCategories(PetExternalType.Dogs, PetExternalType.Cats)]
         Pets,
 
-        [ParentCategory(SelfParentInternalType.Goods)]
-        [ExternalCategories(PetExternalType.Food)]
+        [PostSourceParentCategory(SelfParentInternalType.Goods)]
+        [PostSourceExternalCategories(PetExternalType.Food)]
         Goods,
 
-        [ParentCategory(SelfParentInternalType.Store)]
-        [ExternalCategories(PetExternalType.Toys, PetExternalType.Gifts)]
+        [PostSourceParentCategory(SelfParentInternalType.Store)]
+        [PostSourceExternalCategories(PetExternalType.Toys, PetExternalType.Gifts)]
         Playthings,
     }
 
     public enum LoopInternalType
     {
-        [ParentCategory(LoopInternalType.Goods)]
+        [PostSourceParentCategory(LoopInternalType.Goods)]
         Store = 1,
 
-        [ParentCategory(LoopInternalType.Store)]
-        [ExternalCategories(PetExternalType.Dogs, PetExternalType.Cats)]
+        [PostSourceParentCategory(LoopInternalType.Store)]
+        [PostSourceExternalCategories(PetExternalType.Dogs, PetExternalType.Cats)]
         Pets,
 
-        [ParentCategory(LoopInternalType.Store)]
-        [ExternalCategories(PetExternalType.Food)]
+        [PostSourceParentCategory(LoopInternalType.Store)]
+        [PostSourceExternalCategories(PetExternalType.Food)]
         Goods,
 
-        [ParentCategory(LoopInternalType.Store)]
-        [ExternalCategories(PetExternalType.Toys, PetExternalType.Gifts)]
+        [PostSourceParentCategory(LoopInternalType.Store)]
+        [PostSourceExternalCategories(PetExternalType.Toys, PetExternalType.Gifts)]
         Playthings,
     }
 
     public enum ParentMapsInternalType
     {
-        [ExternalCategories(PetExternalType.Gifts)]
+        [PostSourceExternalCategories(PetExternalType.Gifts)]
         Store = 1,
 
-        [ParentCategory(ParentMapsInternalType.Store)]
-        [ExternalCategories(PetExternalType.Dogs, PetExternalType.Cats)]
+        [PostSourceParentCategory(ParentMapsInternalType.Store)]
+        [PostSourceExternalCategories(PetExternalType.Dogs, PetExternalType.Cats)]
         Pets,
 
-        [ParentCategory(ParentMapsInternalType.Store)]
-        [ExternalCategories(PetExternalType.Food)]
+        [PostSourceParentCategory(ParentMapsInternalType.Store)]
+        [PostSourceExternalCategories(PetExternalType.Food)]
         Goods,
 
-        [ParentCategory(ParentMapsInternalType.Store)]
-        [ExternalCategories(PetExternalType.Toys)]
+        [PostSourceParentCategory(ParentMapsInternalType.Store)]
+        [PostSourceExternalCategories(PetExternalType.Toys)]
         Playthings,
     }
 
@@ -293,15 +293,15 @@ public sealed class PostSourceCategoriesValidatorTests
     {
         Store = 1,
 
-        [ParentCategory(UnmappedLeafInternalType.Store)]
-        [ExternalCategories(PetExternalType.Dogs, PetExternalType.Cats)]
+        [PostSourceParentCategory(UnmappedLeafInternalType.Store)]
+        [PostSourceExternalCategories(PetExternalType.Dogs, PetExternalType.Cats)]
         Pets,
 
-        [ParentCategory(UnmappedLeafInternalType.Store)]
-        [ExternalCategories(PetExternalType.Food, PetExternalType.Toys, PetExternalType.Gifts)]
+        [PostSourceParentCategory(UnmappedLeafInternalType.Store)]
+        [PostSourceExternalCategories(PetExternalType.Food, PetExternalType.Toys, PetExternalType.Gifts)]
         Goods,
 
-        [ParentCategory(UnmappedLeafInternalType.Store)]
+        [PostSourceParentCategory(UnmappedLeafInternalType.Store)]
         Playthings,
     }
 
@@ -309,16 +309,16 @@ public sealed class PostSourceCategoriesValidatorTests
     {
         Store = 1,
 
-        [ParentCategory(EmptyListInternalType.Store)]
-        [ExternalCategories(PetExternalType.Dogs, PetExternalType.Cats)]
+        [PostSourceParentCategory(EmptyListInternalType.Store)]
+        [PostSourceExternalCategories(PetExternalType.Dogs, PetExternalType.Cats)]
         Pets,
 
-        [ParentCategory(EmptyListInternalType.Store)]
-        [ExternalCategories]
+        [PostSourceParentCategory(EmptyListInternalType.Store)]
+        [PostSourceExternalCategories]
         Goods,
 
-        [ParentCategory(EmptyListInternalType.Store)]
-        [ExternalCategories(PetExternalType.Food, PetExternalType.Toys, PetExternalType.Gifts)]
+        [PostSourceParentCategory(EmptyListInternalType.Store)]
+        [PostSourceExternalCategories(PetExternalType.Food, PetExternalType.Toys, PetExternalType.Gifts)]
         Playthings,
     }
 
@@ -326,16 +326,16 @@ public sealed class PostSourceCategoriesValidatorTests
     {
         Store = 1,
 
-        [ParentCategory(TwiceAcrossInternalType.Store)]
-        [ExternalCategories(PetExternalType.Dogs, PetExternalType.Cats)]
+        [PostSourceParentCategory(TwiceAcrossInternalType.Store)]
+        [PostSourceExternalCategories(PetExternalType.Dogs, PetExternalType.Cats)]
         Pets,
 
-        [ParentCategory(TwiceAcrossInternalType.Store)]
-        [ExternalCategories(PetExternalType.Food, PetExternalType.Toys)]
+        [PostSourceParentCategory(TwiceAcrossInternalType.Store)]
+        [PostSourceExternalCategories(PetExternalType.Food, PetExternalType.Toys)]
         Goods,
 
-        [ParentCategory(TwiceAcrossInternalType.Store)]
-        [ExternalCategories(PetExternalType.Toys, PetExternalType.Gifts)]
+        [PostSourceParentCategory(TwiceAcrossInternalType.Store)]
+        [PostSourceExternalCategories(PetExternalType.Toys, PetExternalType.Gifts)]
         Playthings,
     }
 
@@ -343,16 +343,16 @@ public sealed class PostSourceCategoriesValidatorTests
     {
         Store = 1,
 
-        [ParentCategory(TwiceWithinInternalType.Store)]
-        [ExternalCategories(PetExternalType.Dogs, PetExternalType.Cats)]
+        [PostSourceParentCategory(TwiceWithinInternalType.Store)]
+        [PostSourceExternalCategories(PetExternalType.Dogs, PetExternalType.Cats)]
         Pets,
 
-        [ParentCategory(TwiceWithinInternalType.Store)]
-        [ExternalCategories(PetExternalType.Food)]
+        [PostSourceParentCategory(TwiceWithinInternalType.Store)]
+        [PostSourceExternalCategories(PetExternalType.Food)]
         Goods,
 
-        [ParentCategory(TwiceWithinInternalType.Store)]
-        [ExternalCategories(PetExternalType.Toys, PetExternalType.Toys, PetExternalType.Gifts)]
+        [PostSourceParentCategory(TwiceWithinInternalType.Store)]
+        [PostSourceExternalCategories(PetExternalType.Toys, PetExternalType.Toys, PetExternalType.Gifts)]
         Playthings,
     }
 
@@ -360,16 +360,16 @@ public sealed class PostSourceCategoriesValidatorTests
     {
         Store = 1,
 
-        [ParentCategory(NestedInternalType.Store)]
-        [ExternalCategories(PetExternalType.Dogs, PetExternalType.Cats, PetExternalType.Puppies)]
+        [PostSourceParentCategory(NestedInternalType.Store)]
+        [PostSourceExternalCategories(PetExternalType.Dogs, PetExternalType.Cats, PetExternalType.Puppies)]
         Pets,
 
-        [ParentCategory(NestedInternalType.Store)]
-        [ExternalCategories(PetExternalType.Food)]
+        [PostSourceParentCategory(NestedInternalType.Store)]
+        [PostSourceExternalCategories(PetExternalType.Food)]
         Goods,
 
-        [ParentCategory(NestedInternalType.Store)]
-        [ExternalCategories(PetExternalType.Toys, PetExternalType.Gifts)]
+        [PostSourceParentCategory(NestedInternalType.Store)]
+        [PostSourceExternalCategories(PetExternalType.Toys, PetExternalType.Gifts)]
         Playthings,
     }
 
@@ -377,16 +377,16 @@ public sealed class PostSourceCategoriesValidatorTests
     {
         Store = 1,
 
-        [ParentCategory(UncoveredInternalType.Store)]
-        [ExternalCategories(PetExternalType.Dogs)]
+        [PostSourceParentCategory(UncoveredInternalType.Store)]
+        [PostSourceExternalCategories(PetExternalType.Dogs)]
         Pets,
 
-        [ParentCategory(UncoveredInternalType.Store)]
-        [ExternalCategories(PetExternalType.Food)]
+        [PostSourceParentCategory(UncoveredInternalType.Store)]
+        [PostSourceExternalCategories(PetExternalType.Food)]
         Goods,
 
-        [ParentCategory(UncoveredInternalType.Store)]
-        [ExternalCategories(PetExternalType.Toys, PetExternalType.Gifts)]
+        [PostSourceParentCategory(UncoveredInternalType.Store)]
+        [PostSourceExternalCategories(PetExternalType.Toys, PetExternalType.Gifts)]
         Playthings,
     }
 
@@ -394,16 +394,16 @@ public sealed class PostSourceCategoriesValidatorTests
     {
         Store = 1,
 
-        [ParentCategory(CoveredAboveInternalType.Store)]
-        [ExternalCategories(PetExternalType.Animals)]
+        [PostSourceParentCategory(CoveredAboveInternalType.Store)]
+        [PostSourceExternalCategories(PetExternalType.Animals)]
         Pets,
 
-        [ParentCategory(CoveredAboveInternalType.Store)]
-        [ExternalCategories(PetExternalType.Food)]
+        [PostSourceParentCategory(CoveredAboveInternalType.Store)]
+        [PostSourceExternalCategories(PetExternalType.Food)]
         Goods,
 
-        [ParentCategory(CoveredAboveInternalType.Store)]
-        [ExternalCategories(PetExternalType.Toys, PetExternalType.Gifts)]
+        [PostSourceParentCategory(CoveredAboveInternalType.Store)]
+        [PostSourceExternalCategories(PetExternalType.Toys, PetExternalType.Gifts)]
         Playthings,
     }
 }

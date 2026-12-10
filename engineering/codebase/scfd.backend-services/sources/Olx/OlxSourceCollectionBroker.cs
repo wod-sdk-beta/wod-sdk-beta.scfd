@@ -1,8 +1,8 @@
 using System.Text.RegularExpressions;
 using WoW.Two.Sdk.Beta.Be.Foundation.Results;
 using WoW.Two.Sdk.Beta.Be.Scfd.Collection.Collection;
-using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostSourceCategories;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostSourceCategories.Enums;
+using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostSourceCategories.Models;
 using WoW.Two.Sdk.Beta.Be.Scfd.Collection.Fetching;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources.Olx.Constants;
 using WoW.Two.Sdk.Beta.Be.Scfd.Collection.Readers;
@@ -92,14 +92,14 @@ public sealed partial class OlxSourceCollectionBroker : StaticSourceCollectionBr
 
     /// <summary>Gets the routes of a category ref: its own, or its subtree's for an internal one.</summary>
     /// <returns>The routes; null when the key is not the name of a member of the layer's enum.</returns>
-    private static IReadOnlyList<string>? RoutesOf(PostSourceCategoryRef category)
+    private static IReadOnlyList<string>? RoutesOf(PostSourceCategoryRefModel category)
     {
         var categories = OlxCategories.Current;
 
         return category.LayerType switch
         {
-            CategoryLayerType.External when Member<OlxExternalCategoryType>(category.Key) is { } external => [categories.RouteOf(external)],
-            CategoryLayerType.Internal when Member<OlxInternalCategoryType>(category.Key) is { } inner => categories.RoutesFor(inner),
+            PostSourceCategoryLayerType.External when Member<OlxExternalCategoryType>(category.Key) is { } external => [categories.RouteOf(external)],
+            PostSourceCategoryLayerType.Internal when Member<OlxInternalCategoryType>(category.Key) is { } inner => categories.RoutesFor(inner),
             _ => null,
         };
     }

@@ -1,16 +1,17 @@
 using FluentValidation;
 using FluentValidation.Results;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources.Extensions;
+using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostSourceCategories.Models;
 
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostSourceCategories.Validators;
 
 /// <summary>Validates a reference to one category of a post source.</summary>
-public sealed class PostSourceCategoryRefValidator : AbstractValidator<PostSourceCategoryRef>
+public sealed class PostSourceCategoryRefModelValidator : AbstractValidator<PostSourceCategoryRefModel>
 {
     private const int MaxKeyLength = 128;
 
     /// <summary>Initializes the rules for category references.</summary>
-    public PostSourceCategoryRefValidator()
+    public PostSourceCategoryRefModelValidator()
     {
         RuleLevelCascadeMode = CascadeMode.Stop;
 
@@ -26,7 +27,7 @@ public sealed class PostSourceCategoryRefValidator : AbstractValidator<PostSourc
     }
 
     /// <inheritdoc />
-    protected override bool PreValidate(ValidationContext<PostSourceCategoryRef> context, ValidationResult result)
+    protected override bool PreValidate(ValidationContext<PostSourceCategoryRefModel> context, ValidationResult result)
     {
         if (context.InstanceToValidate is not null)
             return true;

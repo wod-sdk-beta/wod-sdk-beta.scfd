@@ -1,13 +1,14 @@
 using System.Reflection;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostSourceCategories.Attributes;
+using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostSourceCategories.Parsers;
 
-namespace WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostSourceCategories;
+namespace WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostSourceCategories.Registries;
 
 /// <summary>Holds one registry's categories: its own, the curated internal tree and the map between them.</summary>
 /// <typeparam name="TExternal">The registry's external enum, such as <c>OlxExternalCategoryType</c>.</typeparam>
 /// <typeparam name="TInternal">The registry's internal enum, such as <c>OlxInternalCategoryType</c>.</typeparam>
 /// <remarks>Described in <c>engineering/development/source-categories.md</c>.</remarks>
-public sealed class PostSourceCategories<TExternal, TInternal>
+public sealed class PostSourceCategoryRegistry<TExternal, TInternal>
     where TExternal : struct, Enum
     where TInternal : struct, Enum
 {
@@ -25,7 +26,7 @@ public sealed class PostSourceCategories<TExternal, TInternal>
     /// <param name="sourceUrl">The absolute URL of the post source; a route's host is matched against its host.</param>
     /// <exception cref="ArgumentException"><paramref name="sourceUrl"/> is not an absolute URL.</exception>
     /// <exception cref="InvalidOperationException">An enum's declaration has the wrong shape.</exception>
-    public PostSourceCategories(Uri sourceUrl)
+    public PostSourceCategoryRegistry(Uri sourceUrl)
     {
         ArgumentNullException.ThrowIfNull(sourceUrl);
 
@@ -69,13 +70,13 @@ public sealed class PostSourceCategories<TExternal, TInternal>
         Mappings = mappings;
     }
 
-    /// <summary>Gets the routes of the external categories that carry a <see cref="CategoryRouteAttribute"/>.</summary>
+    /// <summary>Gets the external routes, per <see cref="PostSourceCategoryRouteAttribute"/>.</summary>
     public IReadOnlyDictionary<TExternal, string> Routes { get; }
 
-    /// <summary>Gets the parents of the internal categories with a <see cref="ParentCategoryAttribute"/>.</summary>
+    /// <summary>Gets the internal parents, per <see cref="PostSourceParentCategoryAttribute"/>.</summary>
     public IReadOnlyDictionary<TInternal, TInternal> Parents { get; }
 
-    /// <summary>Gets the externals each internal leaf merges, per <see cref="ExternalCategoriesAttribute"/>.</summary>
+    /// <summary>Gets the externals each leaf merges, per <see cref="PostSourceExternalCategoriesAttribute"/>.</summary>
     public IReadOnlyDictionary<TInternal, IReadOnlyList<TExternal>> Mappings { get; }
 
     /// <summary>Gets the route of a source category, as declared.</summary>
@@ -102,7 +103,7 @@ public sealed class PostSourceCategories<TExternal, TInternal>
 
         external = default;
 
-        if (CategoryPaths.PathOf(sourceUrl, pathOrUrl) is not { } path)
+        if (PostSourceCategoryPathParser.PathOf(sourceUrl, pathOrUrl) is not { } path)
             return false;
 
         while (!byPath.TryGetValue(path, out external))
@@ -169,7 +170,7 @@ public sealed class PostSourceCategories<TExternal, TInternal>
             return owner;
 
         return routes.TryGetValue(external, out var route)
-            && CategoryPaths.PathOf(sourceUrl, route) is { } path
+            && PostSourceCategoryPathParser.PathOf(sourceUrl, route) is { } path
             && TryFindOwnerAbove(path, out owner)
                 ? owner
                 : null;
@@ -227,35 +228,35 @@ public sealed class PostSourceCategories<TExternal, TInternal>
 
     private void ReadExternal(TExternal member)
     {
-        if (AttributeOf<TExternal, ParentCategoryAttribute>(member) is not null)
-            throw Misplaced(member, "ParentCategory", "external");
+        if (AttributeOf<TExternal, PostSourceParentCategoryAttribute>(member) is not null)
+            throw Misplaced(member, "PostSourceParentCategory", "external");
 
-        if (AttributeOf<TExternal, ExternalCategoriesAttribute>(member) is not null)
-            throw Misplaced(member, "ExternalCategories", "external");
+        if (AttributeOf<TExternal, PostSourceExternalCategoriesAttribute>(member) is not null)
+            throw Misplaced(member, "PostSourceExternalCategories", "external");
 
-        if (AttributeOf<TExternal, CategoryRouteAttribute>(member) is not { } declared)
+        if (AttributeOf<TExternal, PostSourceCategoryRouteAttribute>(member) is not { } declared)
             return;
 
         routes.Add(member, declared.Route);
 
-        if (CategoryPaths.PathOf(sourceUrl, declared.Route) is { } path)
+        if (PostSourceCategoryPathParser.PathOf(sourceUrl, declared.Route) is { } path)
             byPath.TryAdd(path, member);
     }
 
     private void ReadInternal(TInternal member)
     {
-        if (AttributeOf<TInternal, CategoryRouteAttribute>(member) is not null)
-            throw Misplaced(member, "CategoryRoute", "internal");
+        if (AttributeOf<TInternal, PostSourceCategoryRouteAttribute>(member) is not null)
+            throw Misplaced(member, "PostSourceCategoryRoute", "internal");
 
-        if (AttributeOf<TInternal, ParentCategoryAttribute>(member) is { } parent)
+        if (AttributeOf<TInternal, PostSourceParentCategoryAttribute>(member) is { } parent)
         {
             if (parent.Parent is not TInternal declared || !Enum.IsDefined(declared))
-                throw Undefined(member, "ParentCategory", parent.Parent);
+                throw Undefined(member, "PostSourceParentCategory", parent.Parent);
 
             parents.Add(member, declared);
         }
 
-        if (AttributeOf<TInternal, ExternalCategoriesAttribute>(member) is not { } merged)
+        if (AttributeOf<TInternal, PostSourceExternalCategoriesAttribute>(member) is not { } merged)
             return;
 
         var list = new List<TExternal>();
@@ -263,7 +264,7 @@ public sealed class PostSourceCategories<TExternal, TInternal>
         foreach (var argument in merged.Categories)
         {
             if (argument is not TExternal external || !Enum.IsDefined(external))
-                throw Undefined(member, "ExternalCategories", argument);
+                throw Undefined(member, "PostSourceExternalCategories", argument);
 
             list.Add(external);
         }

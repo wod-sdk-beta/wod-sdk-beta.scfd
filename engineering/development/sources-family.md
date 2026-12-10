@@ -145,9 +145,9 @@ Developer, 2026-12-09: sources must not define how much a query returns; queryin
   they flag pauses the host.
 - `OlxCategoriesTests`: the validator checks the attributes on the enum members, so `OlxCategories.Current` trusts them;
   the tests pin what the lookups give on it.
-- `PostSourceCategoriesTests` use a small OLX-shaped pair of enums: routes, the deepest route match, the host check, the
+- `PostSourceCategoryRegistryTests` use a small OLX-shaped pair of enums: routes, the deepest route match, the host check, the
   tree, what a parent covers and the internal leaf of an external category; then each declaration-shape error the
-  constructor throws. `PostSourceCategoriesValidatorTests` pin the eight rules, a valid registry first, then one broken
+  constructor throws. `PostSourceCategoryRegistryValidatorTests` pin the eight rules, a valid registry first, then one broken
   declaration per rule.
 
 ## Release

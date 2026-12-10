@@ -3,11 +3,11 @@ namespace WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostSourceCategories.Attributes;
 /// <summary>Declares the parent of an internal category.</summary>
 /// <remarks>Goes on a member of a registry's internal category enum; a top category carries none.</remarks>
 [AttributeUsage(AttributeTargets.Field)]
-public sealed class ParentCategoryAttribute : Attribute
+public sealed class PostSourceParentCategoryAttribute : Attribute
 {
     /// <summary>Initializes the parent of an internal category.</summary>
     /// <param name="parent">The parent's member of the registry's internal category enum.</param>
-    public ParentCategoryAttribute(object parent)
+    public PostSourceParentCategoryAttribute(object parent)
     {
         Parent = parent;
     }

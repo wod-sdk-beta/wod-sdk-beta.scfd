@@ -7,7 +7,7 @@ collection: the broker, reader, fetch, challenge and render seams are in `WoW2.S
 
 | Namespace | Holds |
 |---|---|
-| `PostSourceCategories` | `Attributes/` — `CategoryRouteAttribute` (an external member's route), `ParentCategoryAttribute` (an internal member's parent), `ExternalCategoriesAttribute` (the external members an internal leaf merges); `PostSourceCategories<TExternal, TInternal>` — a registry's categories read from those attributes, with the routes, the tree, the map and the lookups; `PostSourceCategoryRef`, `CategoryLayerType` and `CategoryPaths` |
+| `PostSourceCategories` | `Attributes/` — `PostSourceCategoryRouteAttribute` (an external member's route), `PostSourceParentCategoryAttribute` (an internal member's parent), `PostSourceExternalCategoriesAttribute` (the external members an internal leaf merges); `Registries/PostSourceCategoryRegistry<TExternal, TInternal>` — a registry's categories read from those attributes, with the routes, the tree, the map and the lookups; `Models/PostSourceCategoryRefModel`; `Enums/PostSourceCategoryLayerType`; `Parsers/PostSourceCategoryPathParser` |
 | `PostPublishers` | `Models/PostPublisherSpec` — a publisher declared in code; `PostPublisherConstants` — its bounds and key pattern |
 | `PostSources` | `Models/PostSourceSpec` — a source's key, publisher key, name, type, URL and read method; `PostSourceConstants`; the `PostSourceType` and `PostSourceReadMethod` enums come from `WoW2.Sdk.Beta.Be.SocialMedia.Abstractions` |
 
