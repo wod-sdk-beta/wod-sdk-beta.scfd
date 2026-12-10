@@ -5,6 +5,7 @@ hosts, one pnpm workspace for `fe-scfd` and the console, one image. Rules:
 wow-two-ws/conventions/development/repo/structure/domain-structure.md
 
 - [Architecture](architecture/architecture.md): forms, package graph, the source host and its readers.
+- [Real-world model](architecture/real-world-model/real-world-model.md): parties, platforms, accounts and posts, and how SCFD's names map onto them.
 - [Contract](architecture/contract.md): the broker contract, engine seams, Ocharo setup and marketplace sources.
 - [Packages](architecture/package-registry.md): the NuGet family, npm package and the image-only source readers.
 - [Composition](architecture/composition.md): standalone UI, capability discovery, the artifact boundary.

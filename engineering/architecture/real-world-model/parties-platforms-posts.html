@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8">
+<style>
+*{box-sizing:border-box}
+body{margin:0;padding:40px;background:#fff;color:#1e1e1e;font-family:-apple-system,"Helvetica Neue",Arial,sans-serif;font-size:20px;line-height:1.3}
+code,.m{font-family:Menlo,"SF Mono",monospace;font-size:20px}
+#stage{position:relative;width:1980px}
+h1{font-size:28px;margin:0 0 6px}
+.sub{font-size:20px;color:#666;margin:0 0 50px}
+.cap{font-size:16px;color:#666}
+.band{display:flex;width:1710px;background:#f6f6f6;border:1px solid #d4d4d4;border-radius:10px;margin-bottom:80px}
+.lab{width:200px;flex:none;padding:22px 20px;border-right:1px solid #d4d4d4}
+.lab b{font-size:28px;display:block;margin-bottom:6px}
+.body{flex:1;padding:24px;display:flex;flex-direction:column;gap:20px}
+.row{display:flex;gap:14px;align-items:stretch}
+.box{background:#fff;border:2px solid #1e1e1e;border-radius:8px;padding:12px 14px;flex:1;text-wrap:balance;display:flex;flex-direction:column;gap:8px}
+.box h3{margin:0;font-size:20px}
+.d{color:#444}.eg{color:#666;font-style:italic;margin-top:auto}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{border:1.5px solid #1e1e1e;border-radius:16px;padding:1px 12px;background:#fff;text-wrap:balance}
+.later{border:2px dashed #999;color:#777;border-radius:8px;padding:10px 14px;background:#fff}
+table{border-collapse:collapse;background:#fff;width:100%}
+td,th{border:1.5px solid #1e1e1e;padding:6px 12px;text-align:left;vertical-align:top;font-weight:normal}
+th{font-weight:bold;background:#eee}
+.steps{display:flex;align-items:center;gap:0}
+.steps .box{align-items:center;text-align:center;font-weight:bold}
+.steps svg{flex:none}
+svg#ov{position:absolute;left:0;top:0;pointer-events:none;overflow:visible}
+svg#ov text{font-family:-apple-system,"Helvetica Neue",Arial,sans-serif;font-size:20px;fill:#1e1e1e;paint-order:stroke;stroke:#f6f6f6;stroke-width:5px;stroke-linejoin:round}
+</style></head><body>
+<div id="stage">
+<h1>Parties, platforms, accounts and posts -- and where SCFD sits</h1>
+<p class="sub">Real-world model first; SCFD follows public surfaces and maps onto it</p>
+
+<div class="band" id="b1"><div class="lab"><b>Parties</b><span class="cap">who exists</span></div>
+<div class="body" style="padding-top:70px;padding-left:24px;padding-right:24px"><div class="row" style="gap:130px">
+ <div class="box" id="person"><h3>Person</h3><span class="d">an individual</span><span class="eg">e.g. a designer, a seller</span></div>
+ <div class="box" id="org"><h3>Organization</h3><span class="d">a legal entity: legal name, legal form, country, registration number</span><div class="chips"><span class="chip">Company</span><span class="chip">State body</span><span class="chip">NGO</span><span class="chip">Informal group</span></div><span class="eg">e.g. OLX Uzbekistan LLC</span></div>
+ <div class="box" id="brand"><h3>Brand</h3><span class="d">a name the public sees</span><span class="eg">e.g. OLX, a shop name</span></div>
+ <div class="box" id="bot"><h3>Bot</h3><span class="d">software acting for a party</span><span class="eg">e.g. an autoposting bot</span></div>
+</div></div></div>
+
+<div class="band" id="b2"><div class="lab"><b>Platforms</b><span class="cap">products an organization runs</span></div>
+<div class="body">
+ <div class="row">
+  <div class="box"><h3>Social network</h3><div class="chips"><span class="chip">Instagram</span><span class="chip">Facebook</span><span class="chip">X</span><span class="chip">Threads</span><span class="chip">TikTok</span></div></div>
+  <div class="box"><h3>Messenger</h3><div class="chips"><span class="chip">Telegram</span><span class="chip">WhatsApp</span></div></div>
+  <div class="box"><h3>Video</h3><div class="chips"><span class="chip">YouTube</span></div></div>
+  <div class="box"><h3>Marketplace</h3><div class="chips"><span class="chip">OLX</span><span class="chip">BirBir</span><span class="chip">Uybor</span></div></div>
+  <div class="box"><h3>Events</h3><div class="chips"><span class="chip">Afisha</span></div></div>
+  <div class="box"><h3>Media</h3><div class="chips"><span class="chip">a news site</span></div></div>
+  <div class="box"><h3>Own website</h3><div class="chips"><span class="chip">a party's site</span></div></div>
+ </div>
+ <div class="row">
+  <div class="box" id="market"><h3>Market</h3><span class="d">country and language a platform serves</span><span class="eg">e.g. <span class="m">olx.uz</span> · Uzbekistan, <span class="m">olx.pl</span> · Poland</span></div>
+  <div class="box" id="surfaces"><h3>Surfaces</h3><div class="chips"><span class="chip">Feed</span><span class="chip">Stories</span><span class="chip">Channels</span><span class="chip">Groups</span><span class="chip">Chats</span><span class="chip">Catalog</span><span class="chip">Event calendar</span><span class="chip">Comments</span></div></div>
+  <div class="box" id="tax"><h3>Taxonomy</h3><span class="d">a catalog's category tree</span><span class="eg">e.g. OLX › Real estate › Apartments for rent</span></div>
+ </div>
+</div></div>
+
+<div class="band" id="b3"><div class="lab"><b>Presence</b><span class="cap">an identity on one platform</span></div>
+<div class="body"><div class="row">
+ <div class="box" id="acct"><h3>Account</h3><span class="d">handle or address on one platform</span><div class="chips"><span class="chip">Personal</span><span class="chip">Business</span><span class="chip">Official</span><span class="chip">Channel</span><span class="chip">Group</span><span class="chip">Bot</span></div><span class="eg">e.g. @brand on Instagram, a Telegram channel, an OLX seller shop</span></div>
+</div></div></div>
+
+<div class="band" id="b4"><div class="lab"><b>Content</b><span class="cap">what is published publicly</span></div>
+<div class="body"><div class="row" style="gap:150px">
+ <div class="box" id="post" style="flex:none;width:880px">
+  <div style="display:flex;gap:14px;align-items:center;flex-wrap:wrap"><h3 style="font-size:20px">Post</h3>
+   <span class="chip">Social post</span><span class="chip">Channel message</span><span class="chip">Article</span><span class="chip">Video</span><span class="chip">Event</span><span class="chip" id="listing">Listing</span></div>
+  <table><tr><th style="width:160px">Role</th><th>Is</th></tr>
+  <tr><td>Platform</td><td>where it is published</td></tr>
+  <tr><td>Publisher</td><td>the account it appears under</td></tr>
+  <tr><td>Author</td><td>a person, a bot, an editorial team or an automation</td></tr>
+  <tr><td>Subject</td><td>who or what it is about</td></tr></table>
+ </div>
+ <div style="flex:1;display:flex;flex-direction:column;gap:14px">
+  <div class="box" id="rel" style="flex:none"><h3>Relations</h3><div class="chips"><span class="chip">repost</span><span class="chip">forward</span><span class="chip">crosspost</span><span class="chip">reply</span><span class="chip">edit</span></div></div>
+  <div class="box" style="flex:none"><h3>Lifecycle</h3><span class="d">published → edited → sold or expired → deleted</span></div>
+  <div class="box" style="flex:none"><h3>Visibility</h3><span class="d">public · members-only · private</span></div>
+  <div class="later">Chat message · private, not a post</div>
+  <div class="later">Places · later: venues, branches, coordinates</div>
+ </div>
+</div></div></div>
+
+<div class="band" id="b5"><div class="lab"><b>Examples</b><span class="cap">the four roles on real posts</span></div>
+<div class="body"><table><tr><th>Post</th><th>Platform</th><th>Publisher</th><th>Author</th><th>Subject</th></tr>
+<tr><td>OLX listing</td><td>OLX.uz</td><td>a seller's shop</td><td>the seller</td><td>the apartment</td></tr>
+<tr><td>Afisha event</td><td>Afisha</td><td>Afisha's own account</td><td>its editors</td><td>the organizer and the venue</td></tr>
+<tr><td>Telegram post</td><td>Telegram</td><td>a channel</td><td>an admin or a bot</td><td>what the post announces</td></tr></table></div></div>
+
+<div class="band" id="b6" style="margin-bottom:30px"><div class="lab"><b>SCFD</b><span class="cap">follows public surfaces and collects their posts</span></div>
+<div class="body">
+ <div class="row">
+  <div class="box" id="fsrc" style="flex:none;width:400px"><h3>Followed source</h3><span class="d">an account's feed, a channel, or a catalog section we read</span><span class="eg">e.g. OLX › Apartments for rent, @brand's feed</span></div>
+  <div class="box" id="tags" style="flex:none;width:260px"><h3>Our tags</h3><span class="d">SCFD's own taxonomy</span></div>
+  <div style="flex:1"><table><tr><th colspan="2" style="background:#fff;border-bottom:none">Today's SCFD names map to</th></tr>
+   <tr><th>SCFD</th><th>Real world</th></tr>
+   <tr><td><code>PostPublisher</code></td><td>Brand, linked to a legal entity</td></tr>
+   <tr><td><code>PostSource</code></td><td>an account or a catalog section on a platform</td></tr>
+   <tr><td><code>PostSourceType</code></td><td>Platform, by kind</td></tr>
+   <tr><td><code>PostSourceCategory</code></td><td>Platform taxonomy</td></tr>
+   <tr><td><code>PostAuthor</code></td><td>Author</td></tr></table></div>
+ </div>
+ <div class="steps">
+  <div class="box">Register</div><svg width="50" height="20"><path d="M4 10H40" stroke="#1e1e1e" stroke-width="2"/><path d="M34 4L44 10L34 16" fill="none" stroke="#1e1e1e" stroke-width="2"/></svg>
+  <div class="box">Collect</div><svg width="50" height="20"><path d="M4 10H40" stroke="#1e1e1e" stroke-width="2"/><path d="M34 4L44 10L34 16" fill="none" stroke="#1e1e1e" stroke-width="2"/></svg>
+  <div class="box">Process</div><svg width="50" height="20"><path d="M4 10H40" stroke="#1e1e1e" stroke-width="2"/><path d="M34 4L44 10L34 16" fill="none" stroke="#1e1e1e" stroke-width="2"/></svg>
+  <div class="box">Deliver</div>
+ </div>
+</div></div>
+<p class="cap" style="margin:0">Arrows point from the user of a thing to the thing; each layer depends only on the layers above</p>
+<svg id="ov"><defs><marker id="ah" markerWidth="12" markerHeight="12" refX="10" refY="6" orient="auto" markerUnits="userSpaceOnUse"><path d="M1 1L11 6L1 11" fill="none" stroke="#1e1e1e" stroke-width="2"/></marker></defs></svg>
+</div>
+<script>
+const S=document.getElementById('stage'),O=document.getElementById('ov'),sr=S.getBoundingClientRect();
+O.setAttribute('width',S.offsetWidth);O.setAttribute('height',S.offsetHeight);
+const R=id=>{const r=document.getElementById(id).getBoundingClientRect();return{l:r.left-sr.left,r:r.right-sr.left,t:r.top-sr.top,b:r.bottom-sr.top,cx:(r.left+r.right)/2-sr.left,cy:(r.top+r.bottom)/2-sr.top}};
+const NS='http://www.w3.org/2000/svg';
+function P(d,arrow=true){const p=document.createElementNS(NS,'path');p.setAttribute('d',d);p.setAttribute('fill','none');p.setAttribute('stroke','#1e1e1e');p.setAttribute('stroke-width','2');if(arrow)p.setAttribute('marker-end','url(#ah)');O.appendChild(p)}
+function T(x,y,s,rot,anchor){const t=document.createElementNS(NS,'text');t.textContent=s;t.setAttribute('x',x);t.setAttribute('y',y);t.setAttribute('text-anchor',anchor||'start');if(rot)t.setAttribute('transform',`rotate(-90 ${x} ${y})`);O.appendChild(t)}
+const b1=R('b1'),b2=R('b2'),b3=R('b3'),b4=R('b4'),b5=R('b5'),b6=R('b6');
+const pe=R('person'),or=R('org'),br=R('brand'),bo=R('bot'),ac=R('acct'),po=R('post'),li=R('listing'),tx=R('tax'),rel=R('rel'),fs=R('fsrc'),tg=R('tags');
+// Brand -> Person (over the top), Bot -> Org (over the top, higher)
+let y1=pe.t-22,y2=pe.t-48;
+P(`M${br.cx} ${br.t}V${y1}H${pe.cx}V${pe.t}`);T((br.cx+pe.cx)/2,y1-6,'carried by',0,'middle');
+// Brand -> Org (direct, in gap)
+P(`M${br.l} ${br.cy}H${or.r}`);T((br.l+or.r)/2,br.cy-8,'carried by',0,'middle');
+P(`M${bo.cx} ${bo.t}V${y2}H${or.cx+60}V${or.t}`);T((bo.cx+or.cx+60)/2,y2-6,'run by',0,'middle');
+// Org self-loop "owns" on left edge
+const ly=or.cy;P(`M${or.l} ${ly-24}H${or.l-40}V${ly+24}H${or.l}`);T(or.l-70,ly-30,'owns',0,'middle');
+// Org -> Platforms
+P(`M${or.cx-60} ${or.b}V${b2.t}`);T(or.cx-50,(or.b+b2.t)/2+7,'runs');
+// Account -> Platforms
+P(`M${ac.l+160} ${ac.t}V${b2.b}`);T(ac.l+170,(ac.t+b2.b)/2+7,'on');
+// Post -> Account
+P(`M${po.l+160} ${po.t}V${ac.b}`);T(po.l+170,(po.t+ac.b)/2+7,'published by');
+// lanes
+const gx=b1.r+40,xB=gx+30,xC=gx+90,xE=gx+150,xA=gx+210;
+const eB=tx.b-25,eC=tx.cy,eE=tx.t+25,aC=ac.t+30,aA=ac.t+60;
+// Brand -> Account (A)
+const gy=(br.b+b2.t)/2;
+P(`M${br.cx+60} ${br.b}V${gy}H${xA}V${aA}H${ac.r}`);
+T(xA-10,(gy+aA)/2+135,'owns · claimed or verified',1,'middle');
+// Listing -> Taxonomy (B)
+const g4=(ac.b+b4.t)/2+(b4.t-ac.b)/2*0; const gyL=(b3.b+b4.t)/2;
+P(`M${li.cx} ${li.t}V${gyL}H${xB}V${eB}H${tx.r}`);
+T(xB-10,(eB+aC)/2-10,'filed under',1,'middle');
+// Followed source -> Account + Taxonomy (C)
+const f1=b6.t-50;
+P(`M${fs.cx} ${fs.t}V${f1}H${xC}V${eC}H${tx.r}`);
+P(`M${xC} ${aC}H${ac.r}`);
+T(xC-10,(eC+aC)/2+40,'follows',1,'middle');
+// Our tags -> Taxonomy (E)
+const f2=b6.t-24;
+P(`M${tg.cx} ${tg.t}V${f2}H${xE}V${eE}H${tx.r}`);
+T(xE-10,(eE+aC)/2+65,'mapped from',1,'middle');
+// Post self-loop "relates to"
+const rx=po.r, rly=rel.cy;
+P(`M${rx} ${rly-30}H${rx+34}V${rly+30}H${rx}`);T(rx+44,rly-34,'relates to');
+</script></body></html>

@@ -5,6 +5,8 @@
 One contract, two registrations, one deployed host that composes the module with the source readers, and the engine
 lanes inside the module.
 
+- [Real-world model](real-world-model/real-world-model.md): parties, platforms, accounts and posts, and how SCFD's names map onto them.
+
 ```
 product Domain / Application ──► Abstractions (contract: registry broker, step and capability seams, envelope)
 Abstractions ──► Domain (shared search business types)

@@ -18,6 +18,7 @@
 | The broker contract, every form | `engineering/architecture/contract.md` |
 | Packages, layers, consumers | `engineering/architecture/package-registry.md` |
 | Runtime composition — standalone UI, capability discovery, artifact boundary | `engineering/architecture/composition.md` |
+| Real-world model -- parties, platforms, accounts, posts, SCFD's mapping | `engineering/architecture/real-world-model/real-world-model.md` |
 | Technical flows | `engineering/architecture/flows/flows.md` |
 | Architecture decisions | `engineering/architecture/decisions/decisions.md` |
 | What lives where in the code | `engineering/codebase/codebase.md` |
