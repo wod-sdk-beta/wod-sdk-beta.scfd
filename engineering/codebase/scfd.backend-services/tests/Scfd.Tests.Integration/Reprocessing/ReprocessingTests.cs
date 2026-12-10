@@ -19,7 +19,7 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Module.Reprocessing;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module.Tagging;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources.Enums;
-using WoW.Two.Sdk.Beta.Be.Scfd.Sources.Readers;
+using WoW.Two.Sdk.Beta.Be.Scfd.Collection.Readers;
 using WoW.Two.Sdk.Beta.Be.SocialMedia.PostSources.Enums;
 
 namespace Scfd.Tests.Integration.Reprocessing;

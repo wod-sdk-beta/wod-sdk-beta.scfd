@@ -2,11 +2,11 @@ using System.Diagnostics;
 using System.Net;
 using System.Net.Http.Headers;
 using AwesomeAssertions;
-using WoW.Two.Sdk.Beta.Be.Scfd.Sources.Fetching;
+using WoW.Two.Sdk.Beta.Be.Scfd.Collection.Fetching;
 
-using WoW.Two.Sdk.Beta.Be.Scfd.Sources.Challenges;
+using WoW.Two.Sdk.Beta.Be.Scfd.Collection.Challenges;
 using WoW.Two.Sdk.Beta.Be.Scfd.Collection.DependencyInjection;
-using WoW.Two.Sdk.Beta.Be.Scfd.Sources.Readers;
+using WoW.Two.Sdk.Beta.Be.Scfd.Collection.Readers;
 
 namespace Scfd.Collection.Tests.Unit.Fetching;
 

@@ -1,12 +1,11 @@
 ﻿<Project Sdk="Microsoft.NET.Sdk">
   <!--
-    The registry-neutral Sources contract: the reader, fetch, challenge and render seams, captures and source
-    category trees, and post publisher and post source specs and bounds. It uses the backend kernel and Files.Abstractions for file
+    The registry-neutral Sources contract: the source category trees, and the post publisher and post source specs and bounds. It uses the backend kernel and Files.Abstractions for file
     content, and the social media package for a post source's type and read method (engineering/development/sources-family.md).
   -->
   <PropertyGroup>
     <RootNamespace>WoW.Two.Sdk.Beta.Be.Scfd.Sources</RootNamespace>
-    <Description>Registry-neutral contracts for post publishers, post sources, readers, fetching, rendering and category trees.</Description>
+    <Description>Registry-neutral contracts for post publishers, post sources and category trees.</Description>
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="WoW2.Sdk.Beta.Be.Abstractions" />

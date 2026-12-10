@@ -2,7 +2,7 @@ using AwesomeAssertions;
 using Microsoft.Extensions.DependencyInjection;
 using WoW.Two.Sdk.Beta.Be.Foundation.Results;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module.Readers;
-using WoW.Two.Sdk.Beta.Be.Scfd.Sources.Readers;
+using WoW.Two.Sdk.Beta.Be.Scfd.Collection.Readers;
 
 namespace ScfdAdapters.Tests.Unit.Ocharo;
 

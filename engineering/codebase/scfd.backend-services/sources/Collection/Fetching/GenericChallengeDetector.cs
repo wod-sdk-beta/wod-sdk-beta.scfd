@@ -1,5 +1,5 @@
 using System.Globalization;
-using WoW.Two.Sdk.Beta.Be.Scfd.Sources.Challenges;
+using WoW.Two.Sdk.Beta.Be.Scfd.Collection.Challenges;
 
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Collection.Fetching;
 

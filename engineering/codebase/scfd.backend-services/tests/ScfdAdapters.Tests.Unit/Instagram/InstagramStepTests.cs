@@ -1,7 +1,7 @@
 using System.Text.Json;
 using AwesomeAssertions;
-using WoW.Two.Sdk.Beta.Be.Scfd.Sources.Challenges;
-using WoW.Two.Sdk.Beta.Be.Scfd.Sources.Rendering;
+using WoW.Two.Sdk.Beta.Be.Scfd.Collection.Challenges;
+using WoW.Two.Sdk.Beta.Be.Scfd.Collection.Rendering;
 using WoW.Two.Sdk.Beta.Be.Scfd.Pipelines;
 using WoW.Two.Sdk.Beta.Be.Scfd.Runs;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources;

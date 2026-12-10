@@ -16,7 +16,7 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Steps.Enums;
 using WoW.Two.Sdk.Beta.Be.Scfd.Subjects.Enums;
 using WoW.Two.Sdk.Beta.Be.Scfd.Tenants;
 using WoW.Two.Sdk.Beta.Be.Scfd.Tenants.Enums;
-using WoW.Two.Sdk.Beta.Be.Scfd.Sources.Fetching;
+using WoW.Two.Sdk.Beta.Be.Scfd.Collection.Fetching;
 
 namespace Scfd.Tests.Unit.Client;
 

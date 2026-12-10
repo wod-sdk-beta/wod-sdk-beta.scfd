@@ -3,7 +3,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Options;
 using WoW.Two.Sdk.Beta.Be.Scfd.Collection.DependencyInjection;
-using WoW.Two.Sdk.Beta.Be.Scfd.Sources.Fetching;
+using WoW.Two.Sdk.Beta.Be.Scfd.Collection.Fetching;
 
 namespace Scfd.Collection.Tests.Unit.Fetching;
 

@@ -1,0 +1,29 @@
+# WoW2.Sdk.Beta.Be.Scfd.Collection.Testing
+
+The test kit of the Collection family: fakes over the fetch and render seams, and the conformance suite every
+`ISourceCollectionBroker` passes. No network, no browser, no store.
+
+```csharp
+var pages = new FakePageFetcher()
+    .Page(new Uri("https://www.example.uz/catalog/"), catalogHtml)
+    .Page(new Uri("https://www.example.uz/ad/1"), adHtml);
+
+public sealed class ExampleBrokerConformance : SourceCollectionBrokerConformance
+{
+    // supply Broker, CatalogRequest, ItemRequest, ItemUrl and AnswerEveryRead over the fakes
+}
+```
+
+- `FakePageFetcher` answers each registered URL with its page, an unknown URL with a `404`, and records each request.
+- `FakeBrowserRenderer` answers each registered URL with its rendered HTML, or every render with one failure.
+- `SourceCollectionBrokerConformance` checks the key, the request validation, a catalog page, an ad, and the mapping of
+  `Gone`, `RobotsDisallowed`, `RateLimited` and `HttpError` to the kernel's error types and to a typed `SourceFailure`
+  with its group.
+- `ItemUrl` is the URL of the ad the fixtures answer: a gone ad named by that URL must fail `NotFound`, outcome `Gone`.
+
+## Reader notes
+
+- `FakePageFetcher` honours the request's destination policy and records every request; it applies no robots and no pace. A page with status `404` or `410` answers `Gone`, another non-success status `HttpError`.
+- Derive one test class per broker over fixtures: a `FakePageFetcher` for a static broker, a gate and `FakeBrowserRenderer` for a rendered one. xUnit makes a new instance per case, so build the fakes per instance; `AnswerEveryRead` then changes only the case that calls it.
+- `AnswerEveryRead(outcome, retryAfter)` answers every later read with one outcome; `retryAfter` is the host's wait for a rate limit.
+- The key check: a post source key is lowercase snake_case within the key length.

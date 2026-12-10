@@ -6,12 +6,12 @@ using Microsoft.Extensions.Hosting;
 using Scfd.Collection.Tests.Unit.Collection;
 using WoW.Two.Sdk.Beta.Be.Foundation.Errors;
 using WoW.Two.Sdk.Beta.Be.Foundation.Results;
-using WoW.Two.Sdk.Beta.Be.Scfd.Sources.Collection;
+using WoW.Two.Sdk.Beta.Be.Scfd.Collection.Collection;
 using WoW.Two.Sdk.Beta.Be.Scfd.Collection.DependencyInjection;
-using WoW.Two.Sdk.Beta.Be.Scfd.Sources.Fetching;
+using WoW.Two.Sdk.Beta.Be.Scfd.Collection.Fetching;
 using WoW.Two.Sdk.Beta.Be.Scfd.Collection.Pipelines;
-using WoW.Two.Sdk.Beta.Be.Scfd.Sources.Rendering;
-using WoW.Two.Sdk.Beta.Be.Scfd.Sources.Testing;
+using WoW.Two.Sdk.Beta.Be.Scfd.Collection.Rendering;
+using WoW.Two.Sdk.Beta.Be.Scfd.Collection.Testing;
 
 namespace Scfd.Collection.Tests.Unit.Pipelines;
 

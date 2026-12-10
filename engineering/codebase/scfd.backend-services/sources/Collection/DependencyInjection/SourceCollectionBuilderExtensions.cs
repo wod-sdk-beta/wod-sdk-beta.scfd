@@ -4,7 +4,6 @@ using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Options;
 using WoW.Two.Sdk.Beta.Be.Scfd.Collection.Collection;
-using WoW.Two.Sdk.Beta.Be.Scfd.Sources.Collection;
 using WoW.Two.Sdk.Beta.Be.Scfd.Collection.Pipelines;
 
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Collection.DependencyInjection;

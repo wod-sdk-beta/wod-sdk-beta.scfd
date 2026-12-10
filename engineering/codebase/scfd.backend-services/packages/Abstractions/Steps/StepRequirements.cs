@@ -1,4 +1,4 @@
-using WoW.Two.Sdk.Beta.Be.Scfd.Sources.Fetching;
+using WoW.Two.Sdk.Beta.Be.Scfd.Collection.Fetching;
 
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Steps;
 

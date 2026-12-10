@@ -1,6 +1,6 @@
 using System.Net;
 using Microsoft.Extensions.Options;
-using WoW.Two.Sdk.Beta.Be.Scfd.Sources.Fetching;
+using WoW.Two.Sdk.Beta.Be.Scfd.Collection.Fetching;
 using WoW.Two.Sdk.Beta.Be.ScfdAdapters.Integrations.Proxy;
 using WoW.Two.Sdk.Beta.Be.ScfdAdapters.Integrations.Sessions;
 using WoW.Two.Sdk.Beta.Be.Http.Safety;

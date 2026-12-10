@@ -1,5 +1,5 @@
-using WoW.Two.Sdk.Beta.Be.Scfd.Sources.Challenges;
-using WoW.Two.Sdk.Beta.Be.Scfd.Sources.Rendering;
+using WoW.Two.Sdk.Beta.Be.Scfd.Collection.Challenges;
+using WoW.Two.Sdk.Beta.Be.Scfd.Collection.Rendering;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module.Capabilities;
 using WoW.Two.Sdk.Beta.Be.Scfd.Pipelines;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources;

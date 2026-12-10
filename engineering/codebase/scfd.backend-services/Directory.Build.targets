@@ -3,22 +3,23 @@
   <!--
     The Sources and Collection families' layer rules, checked before any reference resolves
     (engineering/development/sources-family.md):
-      - a WoW.Two.Sdk.Beta.Be.Scfd.Sources.*, WoW.Two.Sdk.Beta.Be.Scfd.Collection, Scfd.Sources.Tests.* or Scfd.Collection.Tests.* project references
+      - a WoW.Two.Sdk.Beta.Be.Scfd.Sources.*, WoW.Two.Sdk.Beta.Be.Scfd.Collection[.*], Scfd.Sources.Tests.* or Scfd.Collection.Tests.* project references
         no SCFD engine project (a name starting WoW.Two.Sdk.Beta.Be.Scfd or Scfd, other than the Scfd.Sources.* and
-        Scfd.Collection projects themselves - the Scfd.Tests.*, ScfdAdapters.Tests.* and ScfdSources.Tests.* tiers and
-        the Scfd.* hosts) and no WoW2.Sdk.Beta.Be.Scfd.* engine package (Scfd.Sources.* and Scfd.Collection are the
+        Scfd.Collection[.*] projects themselves - the Scfd.Tests.*, ScfdAdapters.Tests.* and ScfdSources.Tests.* tiers and
+        the Scfd.* hosts) and no WoW2.Sdk.Beta.Be.Scfd.* engine package (Scfd.Sources.* and Scfd.Collection[.*] are the
         families; an analyzer, ReferenceOutputAssembly=false, is no reference);
+      - Collection.Abstractions takes Sources.Abstractions and the kernel alone, and Sources.Abstractions (the family before it) takes nothing of Collection;
       - Sources.Abstractions takes the kernel, Files.Abstractions and SocialMedia.Abstractions (the post source type and read method). Sources.Aggregates takes Sources.Abstractions,
         the kernel and the be data abstractions. Both rely on the runtime for framework types;
-      - a Scfd.Sources.* or Scfd.Collection project opens its internals to Scfd.Sources.Tests.* and Scfd.Collection.Tests.* only.
+      - a Scfd.Sources.* or Scfd.Collection[.*] project opens its internals to Scfd.Sources.Tests.* and Scfd.Collection.Tests.* only.
     SourcesSeparationTests (tests/Scfd.Sources.Tests.Architecture) and CollectionDependencyTests (tests/Scfd.Collection.Tests.Architecture) check the built assemblies, verify-release-packages.sh the nuspecs.
   -->
   <Target Name="CheckSourcesFamilySeparation"
           BeforeTargets="CollectPackageReferences;ResolveProjectReferences;PrepareForBuild"
           Condition="'$(IsSourcesFamily)' == 'true'">
-    <Error Condition="'%(ProjectReference.ReferenceOutputAssembly)' != 'false' And ($([System.String]::Copy('%(ProjectReference.Filename)').StartsWith('WoW.Two.Sdk.Beta.Be.Scfd')) Or $([System.String]::Copy('%(ProjectReference.Filename)').StartsWith('Scfd'))) And !$([System.String]::Copy('%(ProjectReference.Filename)').StartsWith('WoW.Two.Sdk.Beta.Be.Scfd.Sources.')) And '%(ProjectReference.Filename)' != 'WoW.Two.Sdk.Beta.Be.Scfd.Collection'"
+    <Error Condition="'%(ProjectReference.ReferenceOutputAssembly)' != 'false' And ($([System.String]::Copy('%(ProjectReference.Filename)').StartsWith('WoW.Two.Sdk.Beta.Be.Scfd')) Or $([System.String]::Copy('%(ProjectReference.Filename)').StartsWith('Scfd'))) And !$([System.String]::Copy('%(ProjectReference.Filename)').StartsWith('WoW.Two.Sdk.Beta.Be.Scfd.Sources.')) And !$([System.String]::Copy('%(ProjectReference.Filename)').StartsWith('WoW.Two.Sdk.Beta.Be.Scfd.Collection'))"
            Text="$(MSBuildProjectName): the Sources and Collection families must not reference the SCFD engine project %(ProjectReference.Filename) (engineering/development/sources-family.md)." />
-    <Error Condition="$([System.String]::Copy('%(PackageReference.Identity)').StartsWith('WoW2.Sdk.Beta.Be.Scfd')) And !$([System.String]::Copy('%(PackageReference.Identity)').StartsWith('WoW2.Sdk.Beta.Be.Scfd.Sources.')) And '%(PackageReference.Identity)' != 'WoW2.Sdk.Beta.Be.Scfd.Collection'"
+    <Error Condition="$([System.String]::Copy('%(PackageReference.Identity)').StartsWith('WoW2.Sdk.Beta.Be.Scfd')) And !$([System.String]::Copy('%(PackageReference.Identity)').StartsWith('WoW2.Sdk.Beta.Be.Scfd.Sources.')) And !$([System.String]::Copy('%(PackageReference.Identity)').StartsWith('WoW2.Sdk.Beta.Be.Scfd.Collection'))"
            Text="$(MSBuildProjectName): the Sources and Collection families must not reference the SCFD engine package %(PackageReference.Identity) (engineering/development/sources-family.md)." />
     <Error Condition="'%(InternalsVisibleTo.Identity)' != '' And !$([System.String]::Copy('%(InternalsVisibleTo.Identity)').StartsWith('Scfd.Sources.Tests.')) And !$([System.String]::Copy('%(InternalsVisibleTo.Identity)').StartsWith('Scfd.Collection.Tests.'))"
            Text="$(MSBuildProjectName): a Sources or Collection project opens its internals to Scfd.Sources.Tests.* and Scfd.Collection.Tests.* only, not %(InternalsVisibleTo.Identity)." />
@@ -27,16 +28,16 @@
   <!--
     The Delivery family's layer rules, checked before any reference resolves (engineering/development/sources-family.md):
     Delivery comes after Sources and Collection, so a WoW.Two.Sdk.Beta.Be.Scfd.Delivery.* or Scfd.Delivery.Tests.* project
-    references the SDK, the earlier families (Scfd.Sources.*, Scfd.Collection) and its own family only - no SCFD engine
+    references the SDK, the earlier families (Scfd.Sources.*, Scfd.Collection[.*]) and its own family only - no SCFD engine
     project and no WoW2.Sdk.Beta.Be.Scfd.* engine package (an analyzer, ReferenceOutputAssembly=false, is no reference). The
     Sources and Collection check above already refuses the reverse: a Sources or Collection project cannot reference Delivery.
   -->
   <Target Name="CheckDeliveryFamilySeparation"
           BeforeTargets="CollectPackageReferences;ResolveProjectReferences;PrepareForBuild"
           Condition="'$(IsDeliveryFamily)' == 'true'">
-    <Error Condition="'%(ProjectReference.Identity)' != '' And '%(ProjectReference.ReferenceOutputAssembly)' != 'false' And ($([System.String]::Copy('%(ProjectReference.Filename)').StartsWith('WoW.Two.Sdk.Beta.Be.Scfd')) Or $([System.String]::Copy('%(ProjectReference.Filename)').StartsWith('Scfd'))) And !$([System.String]::Copy('%(ProjectReference.Filename)').StartsWith('WoW.Two.Sdk.Beta.Be.Scfd.Sources.')) And '%(ProjectReference.Filename)' != 'WoW.Two.Sdk.Beta.Be.Scfd.Collection' And !$([System.String]::Copy('%(ProjectReference.Filename)').StartsWith('WoW.Two.Sdk.Beta.Be.Scfd.Delivery.'))"
+    <Error Condition="'%(ProjectReference.Identity)' != '' And '%(ProjectReference.ReferenceOutputAssembly)' != 'false' And ($([System.String]::Copy('%(ProjectReference.Filename)').StartsWith('WoW.Two.Sdk.Beta.Be.Scfd')) Or $([System.String]::Copy('%(ProjectReference.Filename)').StartsWith('Scfd'))) And !$([System.String]::Copy('%(ProjectReference.Filename)').StartsWith('WoW.Two.Sdk.Beta.Be.Scfd.Sources.')) And !$([System.String]::Copy('%(ProjectReference.Filename)').StartsWith('WoW.Two.Sdk.Beta.Be.Scfd.Collection')) And !$([System.String]::Copy('%(ProjectReference.Filename)').StartsWith('WoW.Two.Sdk.Beta.Be.Scfd.Delivery.'))"
            Text="$(MSBuildProjectName): the Delivery family references the SDK, the earlier families (Sources, Collection) and its own packages only, not the SCFD engine project %(ProjectReference.Filename) (engineering/development/sources-family.md)." />
-    <Error Condition="'%(PackageReference.Identity)' != '' And $([System.String]::Copy('%(PackageReference.Identity)').StartsWith('WoW2.Sdk.Beta.Be.Scfd')) And !$([System.String]::Copy('%(PackageReference.Identity)').StartsWith('WoW2.Sdk.Beta.Be.Scfd.Sources.')) And '%(PackageReference.Identity)' != 'WoW2.Sdk.Beta.Be.Scfd.Collection' And !$([System.String]::Copy('%(PackageReference.Identity)').StartsWith('WoW2.Sdk.Beta.Be.Scfd.Delivery.'))"
+    <Error Condition="'%(PackageReference.Identity)' != '' And $([System.String]::Copy('%(PackageReference.Identity)').StartsWith('WoW2.Sdk.Beta.Be.Scfd')) And !$([System.String]::Copy('%(PackageReference.Identity)').StartsWith('WoW2.Sdk.Beta.Be.Scfd.Sources.')) And !$([System.String]::Copy('%(PackageReference.Identity)').StartsWith('WoW2.Sdk.Beta.Be.Scfd.Collection')) And !$([System.String]::Copy('%(PackageReference.Identity)').StartsWith('WoW2.Sdk.Beta.Be.Scfd.Delivery.'))"
            Text="$(MSBuildProjectName): the Delivery family references the SDK, the earlier families (Sources, Collection) and its own packages only, not the SCFD engine package %(PackageReference.Identity) (engineering/development/sources-family.md)." />
     <Error Condition="'%(InternalsVisibleTo.Identity)' != '' And !$([System.String]::Copy('%(InternalsVisibleTo.Identity)').StartsWith('Scfd.Delivery.Tests.'))"
            Text="$(MSBuildProjectName): a Delivery project opens its internals to Scfd.Delivery.Tests.* only, not %(InternalsVisibleTo.Identity)." />
@@ -62,6 +63,17 @@
            Text="$(MSBuildProjectName): the Sources contract allows the kernel and Files abstractions. Unexpected package %(PackageReference.Identity)." />
     <Error Condition="'%(FrameworkReference.Identity)' != '' And '%(FrameworkReference.Identity)' != 'Microsoft.NETCore.App'"
            Text="$(MSBuildProjectName): the Sources contract carries no framework reference: %(FrameworkReference.Identity)." />
+  </Target>
+
+  <Target Name="CheckCollectionContractReferences"
+          BeforeTargets="CollectPackageReferences;ResolveProjectReferences;PrepareForBuild"
+          Condition="'$(MSBuildProjectName)' == 'WoW.Two.Sdk.Beta.Be.Scfd.Collection.Abstractions'">
+    <Error Condition="'%(ProjectReference.Identity)' != '' And '%(ProjectReference.ReferenceOutputAssembly)' != 'false' And '%(ProjectReference.Filename)' != 'WoW.Two.Sdk.Beta.Be.Scfd.Sources.Abstractions'"
+           Text="$(MSBuildProjectName): the Collection contract takes no project reference but Sources.Abstractions: %(ProjectReference.Identity)." />
+    <Error Condition="'%(PackageReference.Identity)' != '' And '%(PackageReference.IsImplicitlyDefined)' != 'true' And '%(PackageReference.Identity)' != 'WoW2.Sdk.Beta.Be.Abstractions'"
+           Text="$(MSBuildProjectName): the Collection contract allows the kernel alone. Unexpected package %(PackageReference.Identity)." />
+    <Error Condition="'%(FrameworkReference.Identity)' != '' And '%(FrameworkReference.Identity)' != 'Microsoft.NETCore.App'"
+           Text="$(MSBuildProjectName): the Collection contract carries no framework reference: %(FrameworkReference.Identity)." />
   </Target>
 
   <!--

@@ -17,7 +17,7 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Module.PostExtraction;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module.Posts.Models;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module.Tagging;
 using WoW.Two.Sdk.Beta.Be.Scfd.Posts;
-using WoW.Two.Sdk.Beta.Be.Scfd.Sources.Readers;
+using WoW.Two.Sdk.Beta.Be.Scfd.Collection.Readers;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
 
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Posts;

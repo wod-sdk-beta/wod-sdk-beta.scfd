@@ -1,7 +1,7 @@
 using System.Net;
 using System.Net.Http.Headers;
 using System.Text;
-using WoW.Two.Sdk.Beta.Be.Scfd.Sources.Challenges;
+using WoW.Two.Sdk.Beta.Be.Scfd.Collection.Challenges;
 using WoW.Two.Sdk.Beta.Be.Http.Safety;
 
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Collection.Fetching;

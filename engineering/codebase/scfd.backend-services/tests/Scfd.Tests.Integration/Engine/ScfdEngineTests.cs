@@ -2,8 +2,8 @@ using AwesomeAssertions;
 using Microsoft.Extensions.DependencyInjection;
 using WoW.Two.Sdk.Beta.Be.Foundation.Results;
 using WoW.Two.Sdk.Beta.Be.Scfd.Delivery.Enums;
-using WoW.Two.Sdk.Beta.Be.Scfd.Sources.Challenges;
-using WoW.Two.Sdk.Beta.Be.Scfd.Sources.Fetching;
+using WoW.Two.Sdk.Beta.Be.Scfd.Collection.Challenges;
+using WoW.Two.Sdk.Beta.Be.Scfd.Collection.Fetching;
 using WoW.Two.Sdk.Beta.Be.Scfd.Delivery;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module.Engine;
 using WoW.Two.Sdk.Beta.Be.Scfd.Pipelines;
@@ -710,7 +710,7 @@ public sealed class ScfdEngineTests
         var runs = scope.ServiceProvider.GetRequiredService<IRunBroker>();
         var run = EngineHost.Data(await runs.StartAsync(registration.PipelineId));
         await host.ProcessAsync();
-        host.Fetcher.Set("https://mstar.uz/events/1", (_, _) => Task.FromResult(new WoW.Two.Sdk.Beta.Be.Scfd.Sources.Fetching.FetchResponse
+        host.Fetcher.Set("https://mstar.uz/events/1", (_, _) => Task.FromResult(new WoW.Two.Sdk.Beta.Be.Scfd.Collection.Fetching.FetchResponse
         {
             OutcomeType = FetchOutcomeType.Challenge, ChallengeType = ChallengeType.CaptchaTurnstile, RetryAfter = TimeSpan.FromMinutes(20),
         }));

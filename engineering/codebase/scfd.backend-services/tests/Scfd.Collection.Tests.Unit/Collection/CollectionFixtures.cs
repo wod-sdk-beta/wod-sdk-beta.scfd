@@ -5,11 +5,10 @@ using Scfd.Collection.Tests.Unit.Fetching;
 using WoW.Two.Sdk.Beta.Be.Foundation.Errors;
 using WoW.Two.Sdk.Beta.Be.Foundation.Results;
 using WoW.Two.Sdk.Beta.Be.Scfd.Collection.Collection;
-using WoW.Two.Sdk.Beta.Be.Scfd.Sources.Challenges;
-using WoW.Two.Sdk.Beta.Be.Scfd.Sources.Collection;
-using WoW.Two.Sdk.Beta.Be.Scfd.Sources.Fetching;
-using WoW.Two.Sdk.Beta.Be.Scfd.Sources.Readers;
-using WoW.Two.Sdk.Beta.Be.Scfd.Sources.Rendering;
+using WoW.Two.Sdk.Beta.Be.Scfd.Collection.Challenges;
+using WoW.Two.Sdk.Beta.Be.Scfd.Collection.Fetching;
+using WoW.Two.Sdk.Beta.Be.Scfd.Collection.Readers;
+using WoW.Two.Sdk.Beta.Be.Scfd.Collection.Rendering;
 
 namespace Scfd.Collection.Tests.Unit.Collection;
 

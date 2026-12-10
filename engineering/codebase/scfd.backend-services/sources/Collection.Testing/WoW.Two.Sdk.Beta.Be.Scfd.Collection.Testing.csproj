@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    The Collection test kit: fakes over the fetch and render seams and the conformance suite every registry broker passes.
+    It references the Collection and Sources contracts and core's test kit alone, never an SCFD project
+    (engineering/development/sources-family.md).
+  -->
+  <PropertyGroup>
+    <Description>Collection test kit: a fake page fetcher, a fake browser renderer and the conformance suite every source collection broker must pass.</Description>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="WoW2.Sdk.Beta.Be.Testing" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Abstractions\WoW.Two.Sdk.Beta.Be.Scfd.Sources.Abstractions.csproj" />
+    <ProjectReference Include="..\Collection.Abstractions\WoW.Two.Sdk.Beta.Be.Scfd.Collection.Abstractions.csproj" />
+  </ItemGroup>
+
+</Project>

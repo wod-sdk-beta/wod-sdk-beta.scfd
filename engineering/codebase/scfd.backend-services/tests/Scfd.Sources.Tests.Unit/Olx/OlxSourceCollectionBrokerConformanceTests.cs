@@ -1,8 +1,7 @@
 using WoW.Two.Sdk.Beta.Be.Scfd.Collection.Collection;
-using WoW.Two.Sdk.Beta.Be.Scfd.Sources.Collection;
-using WoW.Two.Sdk.Beta.Be.Scfd.Sources.Fetching;
+using WoW.Two.Sdk.Beta.Be.Scfd.Collection.Fetching;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources.Olx;
-using WoW.Two.Sdk.Beta.Be.Scfd.Sources.Testing;
+using WoW.Two.Sdk.Beta.Be.Scfd.Collection.Testing;
 
 namespace Scfd.Sources.Tests.Unit.Olx;
 

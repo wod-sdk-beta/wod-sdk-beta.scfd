@@ -6,9 +6,9 @@ using AngleSharp.Dom;
 using AngleSharp.Html.Parser;
 using WoW.Two.Sdk.Beta.Be.Foundation.Errors;
 using WoW.Two.Sdk.Beta.Be.Foundation.Results;
-using WoW.Two.Sdk.Beta.Be.Scfd.Sources.Fetching;
-using WoW.Two.Sdk.Beta.Be.Scfd.Sources.Readers;
-using Capture = WoW.Two.Sdk.Beta.Be.Scfd.Sources.Readers.Capture;
+using WoW.Two.Sdk.Beta.Be.Scfd.Collection.Fetching;
+using WoW.Two.Sdk.Beta.Be.Scfd.Collection.Readers;
+using Capture = WoW.Two.Sdk.Beta.Be.Scfd.Collection.Readers.Capture;
 
 namespace WoW.Two.Sdk.Beta.Be.ScfdAdapters.Craftfair;
 

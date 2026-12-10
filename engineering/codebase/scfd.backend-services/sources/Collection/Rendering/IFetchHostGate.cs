@@ -1,5 +1,5 @@
-using WoW.Two.Sdk.Beta.Be.Scfd.Sources.Fetching;
-using WoW.Two.Sdk.Beta.Be.Scfd.Sources.Readers;
+using WoW.Two.Sdk.Beta.Be.Scfd.Collection.Fetching;
+using WoW.Two.Sdk.Beta.Be.Scfd.Collection.Readers;
 
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Collection.Rendering;
 

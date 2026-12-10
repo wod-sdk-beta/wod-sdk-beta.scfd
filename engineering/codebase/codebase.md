@@ -8,8 +8,8 @@ The code lives in `scfd.backend-services/` (.NET) and `scfd.frontend-services/` 
 - `packages/` holds the NuGet family `WoW2.Sdk.Beta.Be.Scfd.*`: `Domain` (shared business types),
   `Abstractions` (the contract, by concept:
   `Registration`, `Tenants`, `Containers`, `Sources`, `PostPublishers`, `Pipelines`, `Steps`, `Extraction`, `Posts`, `Runs`, `Delivery`,
-  `Subjects`, `Reads`, `Search`; the fetching, challenge, rendering and reader seams live in `sources/Abstractions` as
-  `WoW.Two.Sdk.Beta.Be.Scfd.Sources.{Fetching,Challenges,Rendering,Readers}`), `Module` (Form 1, with `Migrations/NNN-name/{Apply,Rollback}.sql`), `Client` (Forms
+  `Subjects`, `Reads`, `Search`; the fetching, challenge, rendering and reader seams live in `sources/Collection.Abstractions` as
+  `WoW.Two.Sdk.Beta.Be.Scfd.Collection.{Fetching,Challenges,Rendering,Readers}`), `Module` (Form 1, with `Migrations/NNN-name/{Apply,Rollback}.sql`), `Client` (Forms
   2/3), `Hosting` (shared startup and controllers) and `Testing` (fake + conformance suite). `Directory.Build.props`
   makes them packable by path; the core pin in `Directory.Packages.props` is their floor.
 - `Module`: `Persistence/` (the context and the registry rows), `Store/` (the boot self-test), `Registration/` (the
@@ -26,8 +26,9 @@ The code lives in `scfd.backend-services/` (.NET) and `scfd.frontend-services/` 
   folder beside the repository, and that `Subjects/Entities/` holds the subject, occurrence and subject event
   entities, which EF does not map). `Client/Subjects/`,
   `Hosting/Subjects/` and `Testing/Subjects/` hold the subject reads' HTTP form, routes, fake and conformance suite.
-- `sources/` holds the packable Sources family `Abstractions`, `Aggregates`, `Collection`, `Olx` and `Testing`
-  (`WoW2.Sdk.Beta.Be.Scfd.Sources.*`, `engineering/development/sources-family.md`), the 17 named source readers
+- `sources/` holds the packable Sources family `Abstractions`, `Aggregates`, `Olx` and `Validation`
+  (`WoW2.Sdk.Beta.Be.Scfd.Sources.*`) and the Collection family `Collection.Abstractions`, `Collection` and `Collection.Testing`
+  (`WoW2.Sdk.Beta.Be.Scfd.Collection[.*]`; `engineering/development/sources-family.md`), the 17 named source readers
   `sources/{Source}` (the list: `engineering/architecture/package-registry.md` § Source readers), the opt-in
   `Instagram` and `Integrations` clients, and `Module` (the Ocharo registry `Ocharo/ocharo-event-sources.json`,
   provisioner and filter; `Marketplace/` for the marketplace sites). The readers, the clients and `Module` are not

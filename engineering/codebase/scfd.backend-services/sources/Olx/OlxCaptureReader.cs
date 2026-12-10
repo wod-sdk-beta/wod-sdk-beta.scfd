@@ -6,11 +6,11 @@ using AngleSharp.Dom;
 using AngleSharp.Html.Parser;
 using WoW.Two.Sdk.Beta.Be.Foundation.Errors;
 using WoW.Two.Sdk.Beta.Be.Foundation.Results;
-using WoW.Two.Sdk.Beta.Be.Scfd.Sources.Challenges;
+using WoW.Two.Sdk.Beta.Be.Scfd.Collection.Challenges;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources.Olx.Constants;
-using WoW.Two.Sdk.Beta.Be.Scfd.Sources.Readers;
-using WoW.Two.Sdk.Beta.Be.Scfd.Sources.Fetching;
-using Capture = WoW.Two.Sdk.Beta.Be.Scfd.Sources.Readers.Capture;
+using WoW.Two.Sdk.Beta.Be.Scfd.Collection.Readers;
+using WoW.Two.Sdk.Beta.Be.Scfd.Collection.Fetching;
+using Capture = WoW.Two.Sdk.Beta.Be.Scfd.Collection.Readers.Capture;
 
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Sources.Olx;
 

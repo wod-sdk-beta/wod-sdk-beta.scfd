@@ -16,12 +16,12 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Testing.Registration;
 using WoW.Two.Sdk.Beta.Be.Scfd.Extraction;
 using WoW.Two.Sdk.Beta.Be.Scfd.Posts;
 using WoW.Two.Sdk.Beta.Be.Scfd.Subjects.Enums;
-using WoW.Two.Sdk.Beta.Be.Scfd.Sources.Readers;
+using WoW.Two.Sdk.Beta.Be.Scfd.Collection.Readers;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
 using WoW.Two.Sdk.Beta.Be.Identity.ApiKeys;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostPublishers.Models;
 using WoW.Two.Sdk.Beta.Be.SocialMedia.PostSources.Enums;
-using Capture = WoW.Two.Sdk.Beta.Be.Scfd.Sources.Readers.Capture;
+using Capture = WoW.Two.Sdk.Beta.Be.Scfd.Collection.Readers.Capture;
 
 namespace Scfd.Tests.E2E.Contract;
 

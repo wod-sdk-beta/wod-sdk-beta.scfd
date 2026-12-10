@@ -5,9 +5,9 @@
   </PropertyGroup>
 
   <!--
-    Architecture tier of the Collection family — one dependency rule that fails the build, zero I/O (no database, no
-    network, no Docker): the Collection assembly references only the Scfd.Sources.* family, the kernel, core and the
-    ASP.NET framework, never an SCFD engine package. It reads the built assembly's references, which NetArchTest cannot.
+    Architecture tier of the Collection family — two dependency rules that fail the build, zero I/O (no database, no
+    network, no Docker): the Collection assembly references only the Scfd.Sources.* and Scfd.Collection.* families, the kernel, core and the
+    ASP.NET framework, and the Collection contract only the Sources contract and the kernel; never an SCFD engine package. It reads the built assembly's references, which NetArchTest cannot.
   -->
   <ItemGroup>
     <PackageReference Include="Microsoft.NET.Test.Sdk" />
@@ -17,6 +17,7 @@
   </ItemGroup>
 
   <ItemGroup>
+    <ProjectReference Include="..\..\sources\Collection.Abstractions\WoW.Two.Sdk.Beta.Be.Scfd.Collection.Abstractions.csproj" />
     <ProjectReference Include="..\..\sources\Collection\WoW.Two.Sdk.Beta.Be.Scfd.Collection.csproj" />
   </ItemGroup>
 

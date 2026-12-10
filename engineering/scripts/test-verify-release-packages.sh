@@ -86,6 +86,22 @@ pack "WoW2.Sdk.Beta.Be=$core" "WoW2.Sdk.Beta.Be.Scfd.Sources.Abstractions=$versi
   "WoW2.Sdk.Beta.Be.Scfd.Delivery.Abstractions=$version"
 rejects 'a Sources or Collection package depends on an SCFD engine package' 'a Sources or Collection package on the Delivery family is rejected'
 
+setup sources/Collection.Abstractions WoW.Two.Sdk.Beta.Be.Scfd.Collection.Abstractions
+pack "WoW2.Sdk.Beta.Be.Abstractions=$core" "WoW2.Sdk.Beta.Be.Scfd.Sources.Abstractions=$version"
+accepts 'the Collection contract on the kernel and the Sources contract is accepted'
+
+pack "WoW2.Sdk.Beta.Be.Abstractions=$core" "WoW2.Sdk.Beta.Be.Files.Abstractions=11.0.2-beta"
+rejects 'the contract depends on more than its allowed contracts' 'the Collection contract on the Files abstractions is rejected'
+
+pack "WoW2.Sdk.Beta.Be.Abstractions=$core" "WoW2.Sdk.Beta.Be.Scfd.Sources.Abstractions=$version" \
+  "WoW2.Sdk.Beta.Be.Scfd.Abstractions=$version"
+rejects 'a Sources or Collection package depends on an SCFD engine package' 'the Collection contract on an SCFD engine package is rejected'
+
+setup sources/Collection.Testing WoW.Two.Sdk.Beta.Be.Scfd.Collection.Testing
+pack "WoW2.Sdk.Beta.Be.Testing=$core" "WoW2.Sdk.Beta.Be.Scfd.Collection.Abstractions=$version" \
+  "WoW2.Sdk.Beta.Be.Scfd.Sources.Abstractions=$version"
+accepts 'the Collection test kit on the SDK test kit and the Collection and Sources contracts is accepted'
+
 setup sources/Abstractions WoW.Two.Sdk.Beta.Be.Scfd.Sources.Abstractions
 pack "WoW2.Sdk.Beta.Be.Abstractions=$core" "WoW2.Sdk.Beta.Be.Files.Abstractions=11.0.2-beta"
 accepts 'the Sources contract on the kernel and Files abstractions is accepted'
@@ -98,6 +114,9 @@ rejects 'the contract depends on more than its allowed contracts' 'the Sources c
 
 pack "WoW2.Sdk.Beta.Be.Abstractions=$core" "WoW2.Sdk.Beta.Be.Scfd.Sources.Aggregates=$version"
 rejects 'the contract depends on more than its allowed contracts' 'the Sources contract on the Sources aggregates is rejected'
+
+pack "WoW2.Sdk.Beta.Be.Abstractions=$core" "WoW2.Sdk.Beta.Be.Scfd.Collection.Abstractions=$version"
+rejects 'the contract depends on more than its allowed contracts' 'the Sources contract on the Collection contract is rejected'
 
 setup sources/Aggregates WoW.Two.Sdk.Beta.Be.Scfd.Sources.Aggregates
 pack "WoW2.Sdk.Beta.Be.Abstractions=$core" "WoW2.Sdk.Beta.Be.Data.Abstractions=$core" \
@@ -115,6 +134,10 @@ accepts 'the SCFD contract on the kernel, its Domain and the Sources contract is
 pack "WoW2.Sdk.Beta.Be.Abstractions=$core" "WoW2.Sdk.Beta.Be.Scfd.Domain=$version" \
   "WoW2.Sdk.Beta.Be.Scfd.Collection=$version"
 rejects 'the contract depends on more than its allowed contracts' 'the SCFD contract on a Sources implementation is rejected'
+
+pack "WoW2.Sdk.Beta.Be.Abstractions=$core" "WoW2.Sdk.Beta.Be.Scfd.Domain=$version" \
+  "WoW2.Sdk.Beta.Be.Scfd.Sources.Abstractions=$version" "WoW2.Sdk.Beta.Be.Scfd.Collection.Abstractions=$version"
+accepts 'the SCFD contract on the kernel, its Domain, the Sources contract and the Collection contract is accepted'
 
 pack "WoW2.Sdk.Beta.Be.Abstractions=$core" "WoW2.Sdk.Beta.Be.Scfd.Domain=$version" \
   "WoW2.Sdk.Beta.Be.Scfd.Sources.Abstractions=$version" "WoW2.Sdk.Beta.Be.Scfd.Delivery.Abstractions=$version"

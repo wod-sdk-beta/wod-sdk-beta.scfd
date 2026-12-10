@@ -1,6 +1,6 @@
 using System.Text.Json;
 using WoW.Two.Sdk.Beta.Be.Scfd.Runs;
-using WoW.Two.Sdk.Beta.Be.Scfd.Sources.Readers;
+using WoW.Two.Sdk.Beta.Be.Scfd.Collection.Readers;
 
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Steps;
 

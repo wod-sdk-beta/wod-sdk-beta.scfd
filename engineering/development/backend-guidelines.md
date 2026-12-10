@@ -4,8 +4,8 @@ Defer to wow-two-ws/conventions/development/backend/ and the domain repo shape i
 wow-two-ws/conventions/development/repo/structure/domain-structure.md. Repo deltas:
 
 - `packages/*` are the NuGet family: packable, XML docs, warnings as errors, a `README.md` beside each csproj (all set
-  by path in `Directory.Build.props`). The source contract, entities, validators, readers and test kit ship in
-  `WoW2.Sdk.Beta.Be.Scfd.Sources.*`. `Scfd.Collection` ships beside them. The `ScfdAdapters.*` projects ship
+  by path in `Directory.Build.props`). The source contract, entities, validators and the OLX source ship in
+  `WoW2.Sdk.Beta.Be.Scfd.Sources.*`. `Scfd.Collection.*` (the seams, the fetching and the test kit) ships beside them. The `ScfdAdapters.*` projects ship
   in the image, and `service/` and `tests/` hold the hosts and test tiers. [Sources family](sources-family.md)
 - A new package is a `packages/{Layer}/WoW.Two.Sdk.Beta.Be.Scfd.{Layer}.csproj`; its id drops `.Two` (`WoW2.…`), its
   namespaces root at `WoW.Two.Sdk.Beta.Be.Scfd`, and its row joins `engineering/architecture/package-registry.md`.

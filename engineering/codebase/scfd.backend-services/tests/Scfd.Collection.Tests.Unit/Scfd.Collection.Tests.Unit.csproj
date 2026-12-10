@@ -19,15 +19,16 @@
   <ItemGroup>
     <ProjectReference Include="..\..\sources\Abstractions\WoW.Two.Sdk.Beta.Be.Scfd.Sources.Abstractions.csproj" />
     <ProjectReference Include="..\..\sources\Aggregates\WoW.Two.Sdk.Beta.Be.Scfd.Sources.Aggregates.csproj" />
+    <ProjectReference Include="..\..\sources\Collection.Abstractions\WoW.Two.Sdk.Beta.Be.Scfd.Collection.Abstractions.csproj" />
     <ProjectReference Include="..\..\sources\Collection\WoW.Two.Sdk.Beta.Be.Scfd.Collection.csproj" />
-    <ProjectReference Include="..\..\sources\Testing\WoW.Two.Sdk.Beta.Be.Scfd.Sources.Testing.csproj" />
+    <ProjectReference Include="..\..\sources\Collection.Testing\WoW.Two.Sdk.Beta.Be.Scfd.Collection.Testing.csproj" />
   </ItemGroup>
 
   <ItemGroup>
     <Using Include="Xunit" />
   </ItemGroup>
 
-  <!-- The Collection family names its own namespaces; the seams stay in Scfd.Sources.* until the sources phase. -->
+  <!-- The Collection family names its own namespaces; its seams are in Scfd.Collection.Abstractions. -->
   <ItemGroup>
     <Using Include="WoW.Two.Sdk.Beta.Be.Scfd.Collection" />
     <Using Include="WoW.Two.Sdk.Beta.Be.Scfd.Collection.Fetching" />

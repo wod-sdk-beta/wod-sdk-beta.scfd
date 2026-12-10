@@ -8,17 +8,18 @@
 | Package | Layer | References | Heavy deps | Forms | Consumers |
 |---|---|---|---|---|---|
 | `WoW2.Sdk.Beta.Be.Scfd.Domain` | domain | BCL | none | all | SCFD Abstractions and its consumers |
-| `WoW2.Sdk.Beta.Be.Scfd.Abstractions` | contract | SCFD Domain, `Scfd.Sources.Abstractions`, `Scfd.Delivery.Abstractions`, the AI contract `WoW2.Sdk.Beta.Be.Ai.Abstractions` and the kernel `WoW2.Sdk.Beta.Be.Abstractions` | none | all | product Domain/Application projects and `sources/*` |
+| `WoW2.Sdk.Beta.Be.Scfd.Abstractions` | contract | SCFD Domain, `Scfd.Sources.Abstractions`, `Scfd.Collection.Abstractions`, `Scfd.Delivery.Abstractions`, the AI contract `WoW2.Sdk.Beta.Be.Ai.Abstractions` and the kernel `WoW2.Sdk.Beta.Be.Abstractions` | none | all | product Domain/Application projects and `sources/*` |
 | `WoW2.Sdk.Beta.Be.Scfd.Module` | forms | Abstractions, `Scfd.Sources.Aggregates`, `Scfd.Sources.Validation`, `Scfd.Collection`, core (Npgsql, EF Core, SQL migrator), Identity.Auth, the AI contract `WoW2.Sdk.Beta.Be.Ai.Abstractions` (post-tags, extraction), AngleSharp, Cronos | HTML parser; no browser engine | 1 | products (Form 1), `sources/Module`, both hosts |
 | `WoW2.Sdk.Beta.Be.Scfd.Client` | forms | Abstractions, core, Identity.Auth | none | 2, 3 | Events, Haven, the ListingShelf view |
 | `WoW2.Sdk.Beta.Be.Scfd.Hosting` | hosting | Module, core, Identity.Client, ASP.NET shared framework | optional durable BFF session cache; no source or provider dependency | 2, 3 | `service/Scfd.Api` |
 | `WoW2.Sdk.Beta.Be.Scfd.Testing` | test kit | Abstractions, `Scfd.Sources.Validation`, `WoW2.Sdk.Beta.Be.Testing`; declared exception: core `WoW2.Sdk.Beta.Be` for its keyset paging (`Web.Contracts.Paging` in the fakes) | xunit (via be Testing) | all | test projects |
-| `WoW2.Sdk.Beta.Be.Scfd.Sources.Abstractions` | contract (Sources family) | the kernel `WoW2.Sdk.Beta.Be.Abstractions` and `WoW2.Sdk.Beta.Be.Files.Abstractions` | none | all | SCFD Abstractions, the Sources family, registry consumers that declare publishers and sources or read one registry without SCFD |
+| `WoW2.Sdk.Beta.Be.Scfd.Sources.Abstractions` | contract (Sources family) | the kernel `WoW2.Sdk.Beta.Be.Abstractions` and `WoW2.Sdk.Beta.Be.Files.Abstractions` | none | all | SCFD Abstractions, `Scfd.Collection.Abstractions`, the Sources family, registry consumers that declare publishers and sources without SCFD |
 | `WoW2.Sdk.Beta.Be.Scfd.Sources.Aggregates` | aggregates (Sources family) | Scfd.Sources.Abstractions, the kernel `WoW2.Sdk.Beta.Be.Abstractions`, `WoW2.Sdk.Beta.Be.Data.Abstractions` | none | all | Scfd.Module, products that store what the family declares |
 | `WoW2.Sdk.Beta.Be.Scfd.Sources.Validation` | edge (Sources family) | Scfd.Sources.Abstractions, `WoW2.Sdk.Beta.Be.SocialMedia.Validation`, `WoW2.Sdk.Beta.Be.Validation.Formats`, core `WoW2.Sdk.Beta.Be`, ASP.NET shared framework | none | all | SCFD Module, SCFD Testing and registry consumers that validate publisher declarations |
-| `WoW2.Sdk.Beta.Be.Scfd.Collection` | edge (Collection family) | Scfd.Sources.Abstractions, core, ASP.NET shared framework | none | all | Scfd.Module, `Scfd.Sources.Olx`, `ScfdAdapters.Integrations`, products that read one registry without SCFD |
-| `WoW2.Sdk.Beta.Be.Scfd.Sources.Testing` | test kit (Sources family) | Scfd.Sources.Abstractions, `WoW2.Sdk.Beta.Be.Testing` | xunit (via be Testing) | all | `Scfd.Sources.Tests.Unit`, `Scfd.Collection.Tests.Unit`, test projects |
-| `WoW2.Sdk.Beta.Be.Scfd.Sources.Olx` | edge (Sources family) | Scfd.Sources.Abstractions, Scfd.Collection, AngleSharp | HTML parser; no browser engine | all | `ScfdAdapters.Olx`, products that read one registry without SCFD |
+| `WoW2.Sdk.Beta.Be.Scfd.Collection.Abstractions` | contract (Collection family) | `Scfd.Sources.Abstractions`, the kernel `WoW2.Sdk.Beta.Be.Abstractions` | none | all | SCFD Abstractions, `Scfd.Collection`, `Scfd.Collection.Testing`, `Scfd.Sources.Olx`, registry consumers that read one registry without SCFD |
+| `WoW2.Sdk.Beta.Be.Scfd.Collection` | edge (Collection family) | Scfd.Sources.Abstractions, Scfd.Collection.Abstractions, core, ASP.NET shared framework | none | all | Scfd.Module, `Scfd.Sources.Olx`, `ScfdAdapters.Integrations`, products that read one registry without SCFD |
+| `WoW2.Sdk.Beta.Be.Scfd.Collection.Testing` | test kit (Collection family) | Scfd.Collection.Abstractions, Scfd.Sources.Abstractions, `WoW2.Sdk.Beta.Be.Testing` | xunit (via be Testing) | all | `Scfd.Sources.Tests.Unit`, `Scfd.Collection.Tests.Unit`, test projects |
+| `WoW2.Sdk.Beta.Be.Scfd.Sources.Olx` | edge (Sources family) | Scfd.Sources.Abstractions, Scfd.Collection.Abstractions, Scfd.Collection, AngleSharp | HTML parser; no browser engine | all | `ScfdAdapters.Olx`, products that read one registry without SCFD |
 | `WoW2.Sdk.Beta.Be.Scfd.Delivery.Abstractions` | contract (Delivery family) | none (BCL only) | none | all | SCFD Abstractions and through it Module, Client, Hosting and Testing; products that query posts without SCFD |
 | `WoW2.Sdk.Beta.Be.SocialMedia.Abstractions` | contract (to-extract, social media) | none (BCL only) | none | all | `SocialMedia.Validation`, Scfd.Sources.Abstractions (the post source type and read method), Scfd.Sources.Validation, Scfd.Module, Scfd.Testing, `ScfdAdapters.Telegram`, `ScfdAdapters.Instagram`, `ScfdAdapters.Module`, `Scfd.Infrastructure`, `Scfd.Persistence`; the social media repo once it exists |
 | `WoW2.Sdk.Beta.Be.SocialMedia.Validation` | edge (to-extract, social media) | `WoW2.Sdk.Beta.Be.SocialMedia.Abstractions`, FluentValidation | FluentValidation | all | Scfd.Sources.Validation (and through it Scfd.Module and Scfd.Testing); the social media repo once it exists |
@@ -58,7 +59,7 @@ itself never takes, and no SCFD project or package (an MSBuild error in `Directo
 
 ## Source readers
 
-Not packable (`Directory.Build.props` packs only the `Sources.*` projects under `sources/`; the readers get XML docs
+Not packable (`Directory.Build.props` packs only the `Sources.*` and `Collection[.*]` projects under `sources/`; the readers get XML docs
 and warnings as errors, no package); project IDs keep the
 `WoW.Two.Sdk.Beta.Be.ScfdAdapters.*` names and namespaces. `service/Scfd.Api` is their only consumer. OLX is split:
 its reader and collection broker ship as the packable `Scfd.Sources.Olx`, and `sources/OlxAdapter` holds the adapter alone.

@@ -3,11 +3,10 @@ using WoW.Two.Sdk.Beta.Be.Foundation.Results;
 using WoW.Two.Sdk.Beta.Be.Scfd.Collection.Collection;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostSourceCategories;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostSourceCategories.Enums;
-using WoW.Two.Sdk.Beta.Be.Scfd.Sources.Collection;
-using WoW.Two.Sdk.Beta.Be.Scfd.Sources.Fetching;
+using WoW.Two.Sdk.Beta.Be.Scfd.Collection.Fetching;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources.Olx.Constants;
-using WoW.Two.Sdk.Beta.Be.Scfd.Sources.Readers;
-using Capture = WoW.Two.Sdk.Beta.Be.Scfd.Sources.Readers.Capture;
+using WoW.Two.Sdk.Beta.Be.Scfd.Collection.Readers;
+using Capture = WoW.Two.Sdk.Beta.Be.Scfd.Collection.Readers.Capture;
 
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Sources.Olx;
 

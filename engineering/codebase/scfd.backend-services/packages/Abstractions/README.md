@@ -6,9 +6,9 @@ picks an implementation:
 - `WoW2.Sdk.Beta.Be.Scfd.Module` — Form 1, in process, over the product's own PostgreSQL database.
 - `WoW2.Sdk.Beta.Be.Scfd.Client` — Forms 2 and 3, over the running SCFD service.
 
-The capability seams (fetching, challenge detection, rendering), reader output (`Capture`, `ICaptureReader`) and
-source category trees come from the registry-neutral `WoW2.Sdk.Beta.Be.Scfd.Sources.Abstractions`, which this package
-depends on.
+The capability seams (fetching, challenge detection, rendering) and reader output (`Capture`, `ICaptureReader`) come from
+the registry-neutral `WoW2.Sdk.Beta.Be.Scfd.Collection.Abstractions`, and the source category trees from
+`WoW2.Sdk.Beta.Be.Scfd.Sources.Abstractions`; this package depends on both.
 
 | Namespace | Holds |
 |---|---|

@@ -1,5 +1,5 @@
 # Publishes the domain's packages from main, with versions derived from tags — CI never commits a version:
-#   line be  the NuGet families WoW2.Sdk.Beta.Be.Scfd.* and the registry-neutral WoW2.Sdk.Beta.Be.Scfd.Sources.* and WoW2.Sdk.Beta.Be.Scfd.Collection,
+#   line be  the NuGet families WoW2.Sdk.Beta.Be.Scfd.* and the registry-neutral WoW2.Sdk.Beta.Be.Scfd.Sources.* and WoW2.Sdk.Beta.Be.Scfd.Collection[.*],
 #            plus the Delivery family WoW2.Sdk.Beta.Be.Scfd.Delivery.* and the to-extract WoW2.Sdk.Beta.Be.SocialMedia.* and
 #            WoW2.Sdk.Beta.Be.Validation.* packages bound for their own repo or the SDK, one
 #            line 11.y.z-beta, tag be-v{version}, nuget.org; engineering/scripts/packable-projects.sh lists the projects
@@ -27,8 +27,9 @@ on:
       - 'engineering/codebase/scfd.backend-services/sources/Abstractions/**'
       - 'engineering/codebase/scfd.backend-services/sources/Aggregates/**'
       - 'engineering/codebase/scfd.backend-services/sources/Collection/**'
+      - 'engineering/codebase/scfd.backend-services/sources/Collection.Abstractions/**'
+      - 'engineering/codebase/scfd.backend-services/sources/Collection.Testing/**'
       - 'engineering/codebase/scfd.backend-services/sources/Olx/**'
-      - 'engineering/codebase/scfd.backend-services/sources/Testing/**'
       - 'engineering/codebase/scfd.backend-services/sources/Validation/**'
       - 'engineering/codebase/scfd.backend-services/to-extract/**'
       - 'engineering/codebase/scfd.backend-services/tools/InterfaceDocumentation/**'

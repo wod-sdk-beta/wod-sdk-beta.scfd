@@ -2,7 +2,7 @@ using System.Reflection;
 using System.Runtime.CompilerServices;
 using AwesomeAssertions;
 using NetArchTest.Rules;
-using WoW.Two.Sdk.Beta.Be.Scfd.Sources.Readers;
+using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostPublishers.Models;
 
 namespace Scfd.Sources.Tests.Architecture;
 
@@ -13,6 +13,7 @@ public sealed class SourcesSeparationTests
     private const string ContractName = "WoW.Two.Sdk.Beta.Be.Scfd.Sources.Abstractions";
     private const string AggregatesName = "WoW.Two.Sdk.Beta.Be.Scfd.Sources.Aggregates";
     private const string CollectionName = "WoW.Two.Sdk.Beta.Be.Scfd.Collection";
+    private const string CollectionFamilyPrefix = "WoW.Two.Sdk.Beta.Be.Scfd.Collection.";
     private const string KernelName = "WoW.Two.Sdk.Beta.Be.Abstractions";
     private const string FilesAbstractionsName = "WoW.Two.Sdk.Beta.Be.Files.Abstractions";
     private const string SocialMediaAbstractionsName = "WoW.Two.Sdk.Beta.Be.SocialMedia.Abstractions";
@@ -28,7 +29,7 @@ public sealed class SourcesSeparationTests
     public void Family_ShouldIncludeTheAggregatesAndTheContract()
     {
         FamilyAssemblies().Select(assembly => assembly.GetName().Name).Should().Contain([AggregatesName, ContractName]);
-        typeof(Capture).Assembly.GetName().Name.Should().Be(ContractName);
+        typeof(PostPublisherSpec).Assembly.GetName().Name.Should().Be(ContractName);
     }
 
     [Fact]
@@ -39,10 +40,31 @@ public sealed class SourcesSeparationTests
             var scfd = assembly.GetReferencedAssemblies()
                 .Select(reference => reference.Name ?? "")
                 .Where(name => ScfdPrefixes.Any(prefix => name.StartsWith(prefix, StringComparison.Ordinal)))
-                .Where(name => !name.StartsWith(FamilyPrefix, StringComparison.Ordinal) && name != CollectionName);
+                .Where(name => !name.StartsWith(FamilyPrefix, StringComparison.Ordinal) && !IsCollectionFamily(name));
 
             scfd.Should().BeEmpty($"{assembly.GetName().Name} belongs to the registry-neutral Sources family");
         }
+    }
+
+    [Fact]
+    public void Contract_ShouldReferenceNoCollectionAssembly()
+    {
+        var collection = FamilyAssemblies().Single(assembly => assembly.GetName().Name == ContractName)
+            .GetReferencedAssemblies()
+            .Select(reference => reference.Name ?? "")
+            .Where(IsCollectionFamily);
+
+        collection.Should().BeEmpty("Scfd.Sources comes before Scfd.Collection, so its contract knows nothing of collection");
+    }
+
+    [Fact]
+    public void Contract_ShouldNotUseAnyCollectionType()
+    {
+        var result = Types.InAssembly(FamilyAssemblies().Single(assembly => assembly.GetName().Name == ContractName))
+            .ShouldNot().HaveDependencyOn(CollectionName)
+            .GetResult();
+
+        Failing(result).Should().BeEmpty("the Sources contract holds no collection seam: publishers, sources and categories only");
     }
 
     [Fact]
@@ -115,9 +137,12 @@ public sealed class SourcesSeparationTests
                 && !name.StartsWith("System", StringComparison.Ordinal))
             .ToList();
 
+    private static bool IsCollectionFamily(string name) =>
+        name == CollectionName || name.StartsWith(CollectionFamilyPrefix, StringComparison.Ordinal);
+
     private static IReadOnlyList<Assembly> FamilyAssemblies() =>
         Directory.EnumerateFiles(AppContext.BaseDirectory, FamilyPrefix + "*.dll")
-            .Concat(Directory.EnumerateFiles(AppContext.BaseDirectory, CollectionName + ".dll"))
+            .Concat(Directory.EnumerateFiles(AppContext.BaseDirectory, CollectionName + "*.dll"))
             .Select(path => Assembly.Load(AssemblyName.GetAssemblyName(path)))
             .OrderBy(assembly => assembly.GetName().Name, StringComparer.Ordinal)
             .ToList();
