@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    The parties contracts: persons, organizations and the brands they carry. Bound for the wod-sdk-beta.parties repository, so it lives under to-extract/parties/ shaped as that repo will be; SCFD references it
+    as a class library until it ships as a package (wow-two-ws conventions/development/repo/structure/domain-structure.md
+    § To extract; Directory.Build.targets checks the isolation).
+  -->
+  <PropertyGroup>
+    <RootNamespace>WoD.Sdk.Beta.Be.Parties</RootNamespace>
+    <Description>Contracts for parties: organizations and brands.</Description>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="WoW2.Sdk.Beta.Be.Files.Abstractions" />
+  </ItemGroup>
+</Project>

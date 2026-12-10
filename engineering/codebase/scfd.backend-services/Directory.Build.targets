@@ -91,13 +91,31 @@
            Text="$(MSBuildProjectName): a social media package must not reference the SCFD package %(PackageReference.Identity) (domain-structure.md § To extract)." />
   </Target>
 
-  <Target Name="CheckWorldIsolation"
+  <Target Name="CheckPartiesIsolation"
           BeforeTargets="CollectPackageReferences;ResolveProjectReferences;PrepareForBuild"
-          Condition="$(DomainProjectFolder.StartsWith('to-extract/world/'))">
-    <Error Condition="'%(ProjectReference.Identity)' != '' And '%(ProjectReference.ReferenceOutputAssembly)' != 'false' And !$([System.String]::Copy('%(ProjectReference.Filename)').StartsWith('WoD.Sdk.Beta.Be.World.'))"
-           Text="$(MSBuildProjectName): a world package references the SDK and its own packages only, not the project %(ProjectReference.Identity) (domain-structure.md § To extract)." />
+          Condition="$(DomainProjectFolder.StartsWith('to-extract/parties/'))">
+    <Error Condition="'%(ProjectReference.Identity)' != '' And '%(ProjectReference.ReferenceOutputAssembly)' != 'false' And !($([System.String]::Copy('%(ProjectReference.Filename)').StartsWith('WoD.Sdk.Beta.Be.Parties.')))"
+           Text="$(MSBuildProjectName): a parties package references the SDK and its own or earlier layers' packages only, not the project %(ProjectReference.Identity) (domain-structure.md § To extract)." />
     <Error Condition="'%(PackageReference.Identity)' != '' And ($([System.String]::Copy('%(PackageReference.Identity)').StartsWith('WoW2.Sdk.Beta.Be.Scfd')) Or $([System.String]::Copy('%(PackageReference.Identity)').StartsWith('WoD.Sdk.Beta.Be.Scfd')))"
-           Text="$(MSBuildProjectName): a world package must not reference the SCFD package %(PackageReference.Identity) (domain-structure.md § To extract)." />
+           Text="$(MSBuildProjectName): a parties package must not reference the SCFD package %(PackageReference.Identity) (domain-structure.md § To extract)." />
+  </Target>
+
+  <Target Name="CheckPlatformsIsolation"
+          BeforeTargets="CollectPackageReferences;ResolveProjectReferences;PrepareForBuild"
+          Condition="$(DomainProjectFolder.StartsWith('to-extract/platforms/'))">
+    <Error Condition="'%(ProjectReference.Identity)' != '' And '%(ProjectReference.ReferenceOutputAssembly)' != 'false' And !($([System.String]::Copy('%(ProjectReference.Filename)').StartsWith('WoD.Sdk.Beta.Be.Platforms.')) Or $([System.String]::Copy('%(ProjectReference.Filename)').StartsWith('WoD.Sdk.Beta.Be.Parties.')))"
+           Text="$(MSBuildProjectName): a platforms package references the SDK and its own or earlier layers' packages only, not the project %(ProjectReference.Identity) (domain-structure.md § To extract)." />
+    <Error Condition="'%(PackageReference.Identity)' != '' And ($([System.String]::Copy('%(PackageReference.Identity)').StartsWith('WoW2.Sdk.Beta.Be.Scfd')) Or $([System.String]::Copy('%(PackageReference.Identity)').StartsWith('WoD.Sdk.Beta.Be.Scfd')))"
+           Text="$(MSBuildProjectName): a platforms package must not reference the SCFD package %(PackageReference.Identity) (domain-structure.md § To extract)." />
+  </Target>
+
+  <Target Name="CheckPostsIsolation"
+          BeforeTargets="CollectPackageReferences;ResolveProjectReferences;PrepareForBuild"
+          Condition="$(DomainProjectFolder.StartsWith('to-extract/posts/'))">
+    <Error Condition="'%(ProjectReference.Identity)' != '' And '%(ProjectReference.ReferenceOutputAssembly)' != 'false' And !($([System.String]::Copy('%(ProjectReference.Filename)').StartsWith('WoD.Sdk.Beta.Be.Posts.')) Or $([System.String]::Copy('%(ProjectReference.Filename)').StartsWith('WoD.Sdk.Beta.Be.Platforms.')) Or $([System.String]::Copy('%(ProjectReference.Filename)').StartsWith('WoD.Sdk.Beta.Be.Parties.')))"
+           Text="$(MSBuildProjectName): a posts package references the SDK and its own or earlier layers' packages only, not the project %(ProjectReference.Identity) (domain-structure.md § To extract)." />
+    <Error Condition="'%(PackageReference.Identity)' != '' And ($([System.String]::Copy('%(PackageReference.Identity)').StartsWith('WoW2.Sdk.Beta.Be.Scfd')) Or $([System.String]::Copy('%(PackageReference.Identity)').StartsWith('WoD.Sdk.Beta.Be.Scfd')))"
+           Text="$(MSBuildProjectName): a posts package must not reference the SCFD package %(PackageReference.Identity) (domain-structure.md § To extract)." />
   </Target>
 
   <Target Name="CheckValidationIsolation"

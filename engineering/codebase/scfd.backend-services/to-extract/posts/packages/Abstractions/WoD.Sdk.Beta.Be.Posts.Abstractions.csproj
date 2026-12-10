@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    The posts contracts: anything published publicly. Bound for the wod-sdk-beta.posts repository, so it lives under to-extract/posts/ shaped as that repo will be; SCFD references it
+    as a class library until it ships as a package (wow-two-ws conventions/development/repo/structure/domain-structure.md
+    § To extract; Directory.Build.targets checks the isolation).
+  -->
+  <PropertyGroup>
+    <RootNamespace>WoD.Sdk.Beta.Be.Posts</RootNamespace>
+    <Description>Contracts for posts: anything published publicly.</Description>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../../parties/packages/Abstractions/WoD.Sdk.Beta.Be.Parties.Abstractions.csproj" />
+    <ProjectReference Include="../../../platforms/packages/Abstractions/WoD.Sdk.Beta.Be.Platforms.Abstractions.csproj" />
+  </ItemGroup>
+</Project>

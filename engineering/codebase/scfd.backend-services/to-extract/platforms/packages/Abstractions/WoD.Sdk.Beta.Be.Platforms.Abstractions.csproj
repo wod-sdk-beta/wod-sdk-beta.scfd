@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    The platforms contracts: platforms, the accounts on them and their taxonomies. Bound for the wod-sdk-beta.platforms repository, so it lives under to-extract/platforms/ shaped as that repo will be; SCFD references it
+    as a class library until it ships as a package (wow-two-ws conventions/development/repo/structure/domain-structure.md
+    § To extract; Directory.Build.targets checks the isolation).
+  -->
+  <PropertyGroup>
+    <RootNamespace>WoD.Sdk.Beta.Be.Platforms</RootNamespace>
+    <Description>Contracts for platforms, accounts and taxonomies.</Description>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../../parties/packages/Abstractions/WoD.Sdk.Beta.Be.Parties.Abstractions.csproj" />
+  </ItemGroup>
+</Project>

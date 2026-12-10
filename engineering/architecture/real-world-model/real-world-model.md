@@ -80,10 +80,14 @@ sponsored posts.
 
 ## Packages
 
-- one `wod-sdk-beta.world` repository, a package family per layer: Parties, Platforms, Posts (developer, 2026-12-10)
-- Presence ships in Platforms: accounts and bots
-- facilities and memberships ship in Parties
-- until the repository exists: SCFD's [`to-extract/world/`](../../codebase/scfd.backend-services/to-extract/world/world.md)
+- one repository per layer (developer, 2026-12-10): `wod-sdk-beta.parties`, `wod-sdk-beta.platforms`, `wod-sdk-beta.posts`
+- the social media vector keeps its own repository, apart from the platforms layer
+- until each repository exists, SCFD holds it under `to-extract/` as a class library:
+  [parties](../../codebase/scfd.backend-services/to-extract/parties/parties.md),
+  [platforms](../../codebase/scfd.backend-services/to-extract/platforms/platforms.md),
+  [posts](../../codebase/scfd.backend-services/to-extract/posts/posts.md)
+- SCFD carves out `IParty`, `IOrganization`, `IBrand`, `IPlatform`, `IAccount`, `ITaxonomy` and `IPost`; the rest waits
+  in each lead doc's `## Later`
 
 ---
 

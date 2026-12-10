@@ -57,10 +57,17 @@ itself never takes, and no SCFD project or package (an MSBuild error in `Directo
 `verify-release-packages.sh` on the nuspec); `Scfd.Sources.Validation` references it and keeps its own refusal message with
 `.WithMessage(...)`.
 
-`WoD.Sdk.Beta.Be.World.Parties.Abstractions`, `WoD.Sdk.Beta.Be.World.Platforms.Abstractions` and `WoD.Sdk.Beta.Be.World.Posts.Abstractions` are
-the world family: bound for the `wod-sdk-beta.world` repository, they live in `to-extract/world/packages/` and hold empty model
-contracts (parties, platforms, posts) until each relation is confirmed. Not packed yet; they reference no SCFD project or package
-(an MSBuild error in `Directory.Build.targets`). See `to-extract/world/world.md`.
+`WoD.Sdk.Beta.Be.Parties.Abstractions` is bound for the `wod-sdk-beta.parties` repository: it lives in `to-extract/parties/packages/Abstractions/` and
+holds the party, organization and brand contracts. SCFD references it as a class library; it is not packed yet and references no SCFD
+project or package (an MSBuild error in `Directory.Build.targets`). See `to-extract/parties/parties.md`.
+
+`WoD.Sdk.Beta.Be.Platforms.Abstractions` is bound for the `wod-sdk-beta.platforms` repository: it lives in `to-extract/platforms/packages/Abstractions/` and
+holds the platform, account and taxonomy contracts. It references Parties only, is not packed yet and references no SCFD project or
+package (an MSBuild error in `Directory.Build.targets`). See `to-extract/platforms/platforms.md`.
+
+`WoD.Sdk.Beta.Be.Posts.Abstractions` is bound for the `wod-sdk-beta.posts` repository: it lives in `to-extract/posts/packages/Abstractions/` and
+holds the post contract. It references Parties and Platforms, is not packed yet and references no SCFD project or package
+(an MSBuild error in `Directory.Build.targets`). See `to-extract/posts/posts.md`.
 
 ## Source readers
 

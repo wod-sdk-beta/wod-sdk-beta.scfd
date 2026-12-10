@@ -43,7 +43,7 @@
     <PackageVersion Include="WoW2.Sdk.Beta.Be.Identity.Client" Version="$(IdentitySdkVersion)" />
     <PackageVersion Include="WoW2.Sdk.Beta.Be.Identity.Testing" Version="$(IdentitySdkVersion)" />
     <PackageVersion Include="WoW2.Sdk.Beta.Be.Files.Abstractions" Version="$(FilesSdkVersion)"
-                    Condition="'$(MSBuildProjectName)' == 'WoW.Two.Sdk.Beta.Be.Scfd.Sources.Abstractions'" />
+                    Condition="'$(MSBuildProjectName)' == 'WoW.Two.Sdk.Beta.Be.Scfd.Sources.Abstractions' Or '$(MSBuildProjectName)' == 'WoD.Sdk.Beta.Be.Parties.Abstractions'" />
     <PackageVersion Include="WoW2.Sdk.Beta.Be.Files.Client" Version="$(FilesSdkVersion)" />
     <PackageVersion Include="WoW2.Sdk.Beta.Be.Ai.Abstractions" Version="$(AiSdkVersion)" />
     <PackageVersion Include="WoW2.Sdk.Beta.Be.Ai.Hosting" Version="$(AiSdkVersion)" />
