@@ -2,7 +2,7 @@ using WoW.Two.Sdk.Beta.Be.Foundation.Identifiers;
 
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostSources.Constants;
 
-/// <summary>Holds post source constants: the declaration limits and the vocabularies and limits the store and the readers share.</summary>
+/// <summary>Holds the post source limits and defaults the store and the readers share.</summary>
 public static class PostSourceConstants
 {
     /// <summary>Holds the longest allowed source key length.</summary>
